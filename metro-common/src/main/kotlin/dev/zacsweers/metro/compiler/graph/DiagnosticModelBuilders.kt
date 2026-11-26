@@ -21,21 +21,23 @@ import org.jetbrains.kotlin.name.FqName
  *
  * These helpers stay in the graph package so generic graph validation and IR-specific reporting use
  * the same type-key, trace, and chain rendering inputs.
+ *
+ * Type spans use [BaseTypeKey.renderDiagnostic], so a key prints the way an error report shows it.
  */
 public fun BaseTypeKey<*, *, *>.toTypeSpan(): Text.Span.Type =
   Text.Span.Type(
-    fqName = render(short = false),
-    simpleRender = render(short = true),
-    fqRender = render(short = false),
+    fqName = renderDiagnostic(short = false),
+    simpleRender = renderDiagnostic(short = true),
+    fqRender = renderDiagnostic(short = false),
   )
 
 public fun BaseTypeKey<*, *, *>.toText(): Text = Text(listOf(toTypeSpan()))
 
 public fun BaseContextualTypeKey<*, *, *>.toTypeSpan(): Text.Span.Type =
   Text.Span.Type(
-    fqName = render(short = false),
-    simpleRender = render(short = true),
-    fqRender = render(short = false),
+    fqName = renderDiagnostic(short = false),
+    simpleRender = renderDiagnostic(short = true),
+    fqRender = renderDiagnostic(short = false),
   )
 
 public fun BaseContextualTypeKey<*, *, *>.toText(): Text = Text(listOf(toTypeSpan()))

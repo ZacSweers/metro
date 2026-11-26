@@ -202,7 +202,7 @@ internal class IrSuspendBindingValidator(
             SuspendValidationSite.GraphRequest<IrContextualTypeKey, IrBindingStack.Entry>,
           >()
         val request = site.request
-        val typeRender = request.contextKey.typeKey.render(short = true)
+        val typeRender = request.contextKey.typeKey.renderDiagnostic(short = true)
         val deferredForm = suspendFunctionRender(typeRender)
         appendLine()
         if (request.kind == SuspendGraphRequestKind.LIFECYCLE_PARAMETER) {

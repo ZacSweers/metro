@@ -238,8 +238,8 @@ internal class ParentBindingOverride(
     return parentBindingOverrideDiagnostic(
       typeKey = typeKey,
       severity = severity,
-      graphName = node.originalTypeKey.render(short = true),
-      ancestorGraphName = owner.originalTypeKey.render(short = true),
+      graphName = node.originalTypeKey.renderDiagnostic(short = true),
+      ancestorGraphName = owner.originalTypeKey.renderDiagnostic(short = true),
       locations = locations.map { it.toLocatedItem() },
       inheritedLocations = inheritedLocations.map { it.toLocatedItem() },
       extraNotes = notes,

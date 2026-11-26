@@ -261,7 +261,7 @@ internal interface IrBindingStack :
                 if (param == null) {
                   "()"
                 } else if (functionToUse.isPropertyAccessor) {
-                  ": $displayTypeKey"
+                  ": ${displayTypeKey.renderDiagnostic(short = false)}"
                 } else {
                   "(…, ${param.name.asString()})"
                 }
@@ -394,6 +394,7 @@ internal interface IrBindingStack :
   }
 }
 
+/** Appends [entries] as the trace of an error report. */
 internal fun Appendable.appendBindingStackEntries(
   graphName: FqName,
   entries: Collection<BaseBindingStack.BaseEntry<*, *, *>>,
@@ -403,7 +404,8 @@ internal fun Appendable.appendBindingStackEntries(
 ) {
   if (graphName == FqName.ROOT || entries.isEmpty()) return
   for (entry in entries) {
-    entry.render(graphName, short).prependIndent(indent).lineSequence().forEach { appendLine(it) }
+    val renderedEntry = entry.render(graphName, short, forDiagnostic = true)
+    renderedEntry.prependIndent(indent).lineSequence().forEach { appendLine(it) }
   }
   if (ellipse) {
     append(indent)

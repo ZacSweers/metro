@@ -188,6 +188,7 @@ internal class BindsCallable(
             short = short,
             includeQualifier = true,
             useOriginalQualifier = true,
+            omitDefaultedArguments = true,
           )
         val content = "$sourceName contributes a binding of $renderedType"
         appendLineWithUnderlinedRanges(

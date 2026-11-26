@@ -1296,7 +1296,7 @@ internal class IrBindingGraph(
         notes =
           listOf(
             Note.note(
-              "binding '${key.render(short = false, includeQualifier = true)}' is an error type and appears to be missing from the compile classpath",
+              "binding '${key.renderDiagnostic(short = false)}' is an error type and appears to be missing from the compile classpath",
             ),
           ),
       )
@@ -1324,7 +1324,7 @@ internal class IrBindingGraph(
       if (key in bindingLookup.getParentGraphPrivateKeys()) {
         add(
           Note.note(
-            "a binding for '${key.renderForDiagnostic(short = true)}' exists in a parent graph but is marked " +
+            "a binding for '${key.renderForDiagnostic(short = true, omitDefaultedArguments = true)}' exists in a parent graph but is marked " +
               "@GraphPrivate and cannot be accessed from this graph",
           ),
         )
@@ -1376,7 +1376,7 @@ internal class IrBindingGraph(
   /** Says which bound kept this generic provider from providing [key]. */
   private fun BoundRejectedCandidate.unsatisfiedBoundNoteFor(key: IrTypeKey): String {
     return DerivedBindingDiagnosticMessages.unsatisfiedBoundNote(
-      key = key.render(short = true),
+      key = key.renderDiagnostic(short = true),
       provider = candidate.function.kotlinFqName.asString(),
       typeParameter = bound.typeParameter.name.asString(),
       typeArgument = bound.argument.render(short = true),
@@ -1873,7 +1873,7 @@ internal class IrBindingGraph(
         .joinToString("\n\n") { (key, conflict) ->
           val text =
             DerivedBindingDiagnosticMessages.ambiguousDerivedBinding(
-              key = key.render(short = true),
+              key = key.renderDiagnostic(short = true),
               providerNames = conflict.candidates.renderedFunctionNames(),
             )
           "[${id.fullId}] $text"
@@ -1908,7 +1908,7 @@ internal class IrBindingGraph(
         .joinToString("\n\n") { (key, conflict) ->
           val text =
             DerivedBindingDiagnosticMessages.derivedBindingOverlap(
-              key = key.render(short = true),
+              key = key.renderDiagnostic(short = true),
               selectedProvider = conflict.selected.function.kotlinFqName.asString(),
               providerNames = conflict.candidates.renderedFunctionNames(),
             )
@@ -1995,12 +1995,12 @@ internal class IrBindingGraph(
               DivergentDerivedBinding.Reason.GROWING_KEY ->
                 DerivedBindingDiagnosticMessages.divergentDerivedBinding(
                   provider = rejection.candidate.function.kotlinFqName.asString(),
-                  chain = rejection.chain.map { it.render(short = true) },
+                  chain = rejection.chain.map { it.renderDiagnostic(short = true) },
                 )
 
               DivergentDerivedBinding.Reason.DEPTH_LIMIT ->
                 DerivedBindingDiagnosticMessages.derivedBindingDepthLimit(
-                  key = key.render(short = true),
+                  key = key.renderDiagnostic(short = true),
                   limit = MAX_DERIVED_BINDING_DEPTH,
                 )
             }
@@ -2081,11 +2081,11 @@ internal class IrBindingGraph(
       }
     }
     if (scopedSuspendKeys.isNotEmpty()) {
-      val key = scopedSuspendKeys.map { it.render(short = true) }.sorted().first()
+      val key = scopedSuspendKeys.map { it.renderDiagnostic(short = true) }.sorted().first()
       return SuspendDiagnosticMessages.scopedSuspendRuntimeTrigger(key)
     }
     if (suspendLazyKeys.isNotEmpty()) {
-      val key = suspendLazyKeys.map { it.render(short = true) }.sorted().first()
+      val key = suspendLazyKeys.map { it.renderDiagnostic(short = true) }.sorted().first()
       return SuspendDiagnosticMessages.suspendLazyRuntimeTrigger("`$key`")
     }
     return null
@@ -2116,13 +2116,13 @@ internal class IrBindingGraph(
     stack: IrBindingStack,
     diagnosticRoutes: IrDiagnosticRoutes,
   ) {
-    // Binding and graph scopes can share a toString, so disambiguate colliding renders.
+    // Binding and graph scopes can share a short render, so disambiguate colliding renders.
     val renders =
       disambiguateIncompatibleScopes(
         bindingScope = bindingScope,
         graphScopes = node.scopes,
-        shortRender = { "$it" },
-        fullRender = { it.render(short = false) },
+        shortRender = { it.renderForDiagnostic(short = true) },
+        fullRender = { it.renderForDiagnostic(short = false) },
       )
 
     val declarationToReport = node.sourceGraph.sourceGraphIfMetroGraph
