@@ -8,6 +8,7 @@ Changelog
 
 ### Fixes
 
+- **[IR]** Report duplicate map keys when a graph extension's `@IntoMap` entry uses the same key as a scoped entry from a parent graph, or as a parent `@Binds` entry with a `@GraphPrivate` source. Previously a conflict with a scoped parent entry compiled, and the child's map silently kept the parent's value.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
 
 1.6.1
