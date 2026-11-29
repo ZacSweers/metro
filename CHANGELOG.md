@@ -6,6 +6,38 @@ Changelog
 
 - Metro now builds with Kotlin 2.5.0.
 
+### New
+
+#### Implicit factory functions on graphs
+
+Graphs can now create `@AssistedInject` classes and graph extensions directly, without a declared factory type. The return type of the graph member decides what it does.
+
+```kotlin
+@AssistedInject class LoginScreen(api: ApiService, @Assisted token: UserToken)
+
+@GraphExtension
+interface LoggedInGraph {
+  val user: User
+}
+
+@DependencyGraph
+interface AppGraph {
+  // Creates a LoginScreen. Parameters match its @Assisted parameters by name and type.
+  fun createLoginScreen(token: UserToken): LoginScreen
+
+  // Creates a LoggedInGraph. Parameters follow the same rules as @GraphExtension.Factory.
+  fun createLoggedInGraph(@Provides user: User): LoggedInGraph
+}
+```
+
+A class with no `@Assisted` parameters can also be exposed as a property or a no-arg function. With Dagger interop, the second form supports component methods with `@BindsInstance` parameters that return a `@Subcomponent`. ([#171](https://github.com/ZacSweers/metro/issues/171), [#1892](https://github.com/ZacSweers/metro/issues/1892))
+
+See the [assisted injection](docs/injection-types.md#assisted-injection) and [graph extension](docs/dependency-graphs.md#creating-graph-extensions) docs for more info.
+
+### Enhancements
+
+- **[IDEA]** Graph validation, gutter icons, and Find Usages now understand graph functions that create `@AssistedInject` types and graph extensions.
+
 ### Fixes
 
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.

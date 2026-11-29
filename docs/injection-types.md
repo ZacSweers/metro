@@ -68,6 +68,20 @@ class HttpClient(
 !!! note "Difference from Dagger"
     Metro uses parameter names as assisted identifiers. It also supports explicit Dagger `@Assisted("identifier")` values through interop.
 
+A graph can also create an assisted type directly. Declare an abstract graph function that returns the type. Its parameters must match the `@Assisted` parameters by name and type.
+
+```kotlin
+@DependencyGraph
+interface AppGraph {
+  fun createHttpClient(
+    connectTimeout: Duration,
+    requestTimeout: Duration,
+  ): HttpClient
+}
+```
+
+If the type has no `@Assisted` parameters, a property or a no-arg function also works. Each access creates a new instance. Injected code still needs an `@AssistedFactory`.
+
 ### Automatic Assisted Factory Generation
 
 Assisted factory generation is opt-in and disabled by default. Enable it to generate a default nested `Factory` class in the injected type.
