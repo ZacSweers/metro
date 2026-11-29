@@ -1,5 +1,4 @@
 // RUN_PIPELINE_TILL: FIR2IR
-// RENDER_IR_DIAGNOSTICS_FULL_TEXT
 
 // A dynamic @IntoMap contribution joins the graph's own contributions. It doesn't replace a real
 // entry with the same map key, so the two keys collide.

@@ -1180,10 +1180,17 @@ internal class BindingLookup(
    * the same key, whether or not the graph requests the key. Full binding graph validation uses
    * this. Parent bindings that this graph hasn't requested aren't checked, because creating them
    * marks them as used in the parent.
+   *
+   * Only multibinding keys can conflict, so this walks those instead of every registered binding.
    */
   context(context: IrMetroContext)
   fun findRegisteredMultibindingConflicts(): List<MultibindingConflict> {
-    return bindingsCache.mapNotNull { (key, binding) ->
+    val multibindingKeys = mutableSetOf<IrTypeKey>()
+    multibindingKeys += multibindingsCache.keys
+    multibindingKeys += multibindsDeclarations.keys
+
+    return multibindingKeys.mapNotNull { key ->
+      val binding = bindingsCache[key] ?: return@mapNotNull null
       findMultibindingConflict(key, setOf(binding))
     }
   }
