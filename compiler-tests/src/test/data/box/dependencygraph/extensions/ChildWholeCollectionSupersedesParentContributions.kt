@@ -56,6 +56,31 @@ interface DeclaringChildGraph {
   @Provides fun provideStrings(): Set<String> = setOf("child")
 }
 
+// @Binds and contributed parent contributions are replaced too.
+interface Contributed
+
+@ContributesIntoSet(AppScope::class)
+@Inject
+class ContributedImpl : Contributed
+
+@Inject class BoundImpl : Contributed
+
+@DependencyGraph(AppScope::class)
+interface ContributingAppGraph {
+  val contributed: Set<Contributed>
+
+  @Binds @IntoSet val BoundImpl.bind: Contributed
+
+  fun child(): ContributingChildGraph
+}
+
+@GraphExtension
+interface ContributingChildGraph {
+  val contributed: Set<Contributed>
+
+  @Provides fun provideContributed(): Set<Contributed> = emptySet()
+}
+
 // The closest graph wins. The leaf sees the middle graph's set over the root's contributions.
 @DependencyGraph
 interface RootGraph {
@@ -94,6 +119,10 @@ fun box(): String {
   val declaringApp = createGraph<DeclaringAppGraph>()
   assertEquals(emptySet(), declaringApp.strings)
   assertEquals(setOf("child"), declaringApp.child().strings)
+
+  val contributingApp = createGraph<ContributingAppGraph>()
+  assertEquals(2, contributingApp.contributed.size)
+  assertEquals(emptySet(), contributingApp.child().contributed)
 
   val root = createGraph<RootGraph>()
   assertEquals(setOf("root"), root.strings)
