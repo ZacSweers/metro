@@ -21,6 +21,7 @@ import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
 import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.rawType
+import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
@@ -96,8 +97,19 @@ internal class IrGraphExtensionGenerator(
             }
           generateImplFromFactory(samFunction, typeKey)
         } else if (returnIsGraphExtension) {
-          // Simple case with no creator
-          generateImpl(returnType, creatorFunction = null, typeKey)
+          // An implicit factory function's parameters become the extension's inputs. Accessors
+          // without parameters have no creator.
+          val hasParameters = contributedAccessor.ir.regularParameters.isNotEmpty()
+          if (hasParameters) {
+            generateImpl(
+              returnType,
+              creatorFunction = contributedAccessor.ir,
+              typeKey,
+              isImplicitCreator = true,
+            )
+          } else {
+            generateImpl(returnType, creatorFunction = null, typeKey)
+          }
         } else {
           reportCompilerBug("Not a graph extension: ${returnType.kotlinFqName}")
         }
@@ -117,11 +129,19 @@ internal class IrGraphExtensionGenerator(
     }
   }
 
+  /**
+   * Generates the extension implementation for [sourceGraph].
+   *
+   * [creatorFunction]'s parameters become constructor parameters. When [isImplicitCreator] is true,
+   * it's a parent graph function that returns the extension directly, so there's no factory to
+   * implement.
+   */
   context(traceScope: TraceScope)
   private fun generateImpl(
     sourceGraph: IrClass,
     creatorFunction: IrSimpleFunction?,
     typeKey: IrTypeKey,
+    isImplicitCreator: Boolean = false,
   ): IrClass {
     val graphExtensionAnno =
       sourceGraph.annotationsIn(metroSymbols.classIds.graphExtensionAnnotations).firstOrNull()
@@ -163,13 +183,21 @@ internal class IrGraphExtensionGenerator(
         origin = Origins.GeneratedGraphExtension,
         supertype = sourceGraph.defaultType,
         creatorFunction = creatorFunction,
+        generateFactoryImpl = !isImplicitCreator,
       )
 
+    val implicitCreator =
+      if (isImplicitCreator) {
+        creatorFunction?.originalDeclarationIfOverride() as? IrSimpleFunction
+      } else {
+        null
+      }
     graphImpl.generatedGraphExtensionData =
       GeneratedGraphExtensionData(
         typeKey = typeKey,
         parentGraph = parentGraph,
         factoryImpl = factoryImpl,
+        implicitCreator = implicitCreator,
       )
 
     return graphImpl
@@ -234,11 +262,17 @@ private inline fun firstUnusedName(base: Name, isTaken: (Name) -> Boolean): Name
   return name
 }
 
-/** [parentGraph] supplies inherited bindings and exclusions even when the implementation moves. */
+/**
+ * [parentGraph] supplies inherited bindings and exclusions even when the implementation moves.
+ *
+ * [implicitCreator] is the source declaration of a parent graph function that creates this
+ * extension directly with parameters. Unused-input diagnostics point at its parameters.
+ */
 internal class GeneratedGraphExtensionData(
   val typeKey: IrTypeKey,
   val parentGraph: IrClass,
   val factoryImpl: IrClass? = null,
+  val implicitCreator: IrSimpleFunction? = null,
 )
 
 internal var IrClass.generatedGraphExtensionData: GeneratedGraphExtensionData? by

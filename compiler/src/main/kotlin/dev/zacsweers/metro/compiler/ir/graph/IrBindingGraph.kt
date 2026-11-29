@@ -87,6 +87,7 @@ import dev.zacsweers.metro.compiler.ir.resolveImplicitClassKeyType
 import dev.zacsweers.metro.compiler.ir.shouldUnwrapMapKeyValues
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.toDiagnosticSpan
+import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.safePathString
@@ -406,6 +407,12 @@ internal class IrBindingGraph(
   private val lifecycleRoots = mutableMapOf<IrContextualTypeKey, IrBindingStack.Entry>()
   private val inheritedAccessorRoots = mutableListOf<GraphAccessor>()
   private val injectors = mutableMapOf<IrContextualTypeKey, IrBindingStack.Entry>()
+  /** Provider-wrapped target dependencies requested by implicit assisted factory members. */
+  private val implicitAssistedFactoryRoots =
+    mutableMapOf<IrContextualTypeKey, IrBindingStack.Entry>()
+  /** Implicit assisted factory members and their targets, in registration order. */
+  private val implicitAssistedFactoryTargets =
+    mutableMapOf<ImplicitAssistedFactoryMember, IrBinding.ConstructorInjected>()
   private val extraKeeps = mutableMapOf<IrContextualTypeKey, IrBindingStack.Entry>()
   /**
    * Context keys that child graphs need from this parent. Used to ensure these bindings are
@@ -455,6 +462,7 @@ internal class IrBindingGraph(
   internal fun rootsOutsideClose(): List<IrTypeKey> = buildList {
     accessors.keys.mapTo(this) { it.typeKey }
     injectors.keys.mapTo(this) { it.typeKey }
+    implicitAssistedFactoryRoots.keys.mapTo(this) { it.typeKey }
     keeps().mapTo(this) { it.typeKey }
     for (callback in node.lifecycleCallbacks) {
       if (callback.phase == GraphLifecyclePhase.INIT) {
@@ -467,6 +475,47 @@ internal class IrBindingGraph(
     recordRuntimeCoroutinesUse(key)
     injectors.putGraphRoot(key, entry)
   }
+
+  /**
+   * Registers an implicit assisted factory [member] that creates [targetBinding]. The target stays
+   * out of the graph, like an `@AssistedFactory` target. Each of its non-assisted dependencies
+   * becomes a Provider-wrapped root, which matches what the target's factory takes.
+   */
+  fun addImplicitAssistedFactory(
+    member: ImplicitAssistedFactoryMember,
+    targetBinding: IrBinding.ConstructorInjected,
+  ) {
+    implicitAssistedFactoryTargets[member] = targetBinding
+    val parameters = targetBinding.parameters.nonDispatchParameters.filterNot { it.isAssisted }
+    for (parameter in parameters) {
+      val key = parameter.contextualTypeKey.wrapInProvider()
+      recordRuntimeCoroutinesUse(key)
+      implicitAssistedFactoryRoots.putGraphRoot(
+        key,
+        IrBindingStack.Entry.implicitAssistedFactoryParameterAt(key, member, parameter.ir),
+      )
+    }
+
+    for (memberKey in targetBinding.injectedMembers) {
+      val key = memberKey.wrapInProvider()
+      recordRuntimeCoroutinesUse(key)
+      implicitAssistedFactoryRoots.putGraphRoot(
+        key,
+        IrBindingStack.Entry.implicitAssistedFactoryParameterAt(key, member, parameter = null),
+      )
+    }
+  }
+
+  /** Returns the target binding that [member] creates. */
+  fun implicitAssistedFactoryTarget(
+    member: ImplicitAssistedFactoryMember,
+  ): IrBinding.ConstructorInjected =
+    implicitAssistedFactoryTargets[member]
+      ?: reportCompilerBug("No target binding registered for ${member.metroFunction}")
+
+  /** Dependency keys of every implicit assisted factory member, wrapped in Provider. */
+  fun implicitAssistedFactoryRootKeys(): Set<IrContextualTypeKey> =
+    implicitAssistedFactoryRoots.keys
 
   fun addBinding(key: IrTypeKey, binding: IrBinding, bindingStack: IrBindingStack) {
     val previousSize = realGraph.bindings.size
@@ -721,6 +770,7 @@ internal class IrBindingGraph(
       add(accessor.contextKey)
     }
     addAll(injectors.keys)
+    addAll(implicitAssistedFactoryRoots.keys)
     addAll(lifecycleRoots.keys)
     addAll(keeps())
   }
@@ -851,6 +901,9 @@ internal class IrBindingGraph(
         // other root keeps a required request from being weakened by an optional one.
         val roots = LinkedHashMap(accessors)
         for ((key, entry) in injectors) {
+          roots.putGraphRoot(key, entry)
+        }
+        for ((key, entry) in implicitAssistedFactoryRoots) {
           roots.putGraphRoot(key, entry)
         }
         for ((key, entry) in lifecycleRoots) {
@@ -1273,7 +1326,7 @@ internal class IrBindingGraph(
   private fun functionProviderMigrationHintForMissing(key: IrTypeKey): String? {
     if (!metroContext.options.enableFunctionProviders) return null
     val functionRawType =
-      sequenceOf(accessors, injectors, extraKeeps)
+      sequenceOf(accessors, injectors, implicitAssistedFactoryRoots, extraKeeps)
         .flatMap { it.keys.asSequence() }
         .firstOrNull { ctx ->
           val rawClassId = ctx.rawType?.rawTypeOrNull()?.classId
@@ -1755,6 +1808,38 @@ internal class IrBindingGraph(
     }
     if (hasDirectSuspendBinding) {
       validateSuspendBindings(bindings, roots, adjacency)
+      validateImplicitAssistedFactorySuspendUse()
+    }
+  }
+
+  /**
+   * Rejects implicit assisted factory members whose targets depend on suspend bindings. The member
+   * calls the target's generated factory, which can't await them. A suspend `@AssistedFactory`
+   * function can. Dependencies that are already deferred as suspend forms stay valid.
+   */
+  private fun validateImplicitAssistedFactorySuspendUse() {
+    for ((member, targetBinding) in implicitAssistedFactoryTargets) {
+      val suspendDependency =
+        targetBinding.dependencies.firstOrNull { dependency ->
+          val isSuspend = isTransitivelySuspend(dependency.typeKey)
+          val isDeferredAsSuspend = dependency.wrappedType.containsSuspendWrapper()
+          isSuspend && !isDeferredAsSuspend
+        } ?: continue
+
+      val function = member.metroFunction.ir
+      val memberDeclaration =
+        (function.correspondingPropertySymbol?.owner ?: function).originalDeclarationIfOverride()
+      val tag = "[${MetroDiagnosticId.ASSISTED_FACTORY_SUSPEND_REQUIRED.fullId}]"
+      val message =
+        "$tag '${member.metroFunction.callableId.callableName}' creates " +
+          "'${targetBinding.type.kotlinFqName}', which depends on suspend binding " +
+          "'${suspendDependency.typeKey.render(short = true)}'. Graph members can't await " +
+          "suspend dependencies. Use a suspend function on an @AssistedFactory instead."
+      reportError(
+        sequenceOf(memberDeclaration, node.sourceGraph),
+        message,
+        MetroDiagnosticId.ASSISTED_FACTORY_SUSPEND_REQUIRED.factory,
+      )
     }
   }
 

@@ -14,8 +14,6 @@ interface AppGraph {
   fun loggedInGraphFactory(): LoggedInGraph
 
   // Illegal
-  fun <!ADHOC_GRAPH_EXTENSION_FACTORY!>loggedInGraphFactory<!>(param1: Long, param2: Int): LoggedInGraph
-
   fun <!DEPENDENCY_GRAPH_ERROR!>String<!>.loggedInGraphFactory(): LoggedInGraph
 
   context(<!DEPENDENCY_GRAPH_ERROR!>int<!>: Int)

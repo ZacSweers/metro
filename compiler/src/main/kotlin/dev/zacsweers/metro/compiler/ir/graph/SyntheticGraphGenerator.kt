@@ -261,12 +261,17 @@ internal class SyntheticGraphGenerator(
     }
   }
 
+  /**
+   * Generates a graph implementation class whose constructor takes [creatorFunction]'s parameters.
+   * Pass false for [generateFactoryImpl] when [creatorFunction] isn't a factory's create function.
+   */
   fun generateImpl(
     name: Name,
     origin: IrDeclarationOrigin,
     supertype: IrType,
     creatorFunction: IrSimpleFunction?,
     storedParams: List<SyntheticGraphParameter> = emptyList(),
+    generateFactoryImpl: Boolean = true,
   ): CreatedGraphImpl {
     val graphImpl = irFactory.buildClass {
       this.name = name
@@ -343,16 +348,19 @@ internal class SyntheticGraphGenerator(
         }
 
     // If there's an extension, generate it into this impl
-    val factoryImpl = creatorFunction?.let { factory ->
-      // Don't need to do this if the parent implements the factory
-      if (parentGraph?.implements(factory.parentAsClass.classIdOrFail) == true) return@let null
-      generateFactoryImpl(
-        graphImpl = graphImpl,
-        graphCtor = ctor,
-        factoryInterface = factory.parentAsClass,
-        storedParams = storedParams,
-      )
-    }
+    val factoryImpl =
+      creatorFunction
+        ?.takeIf { generateFactoryImpl }
+        ?.let { factory ->
+          // Don't need to do this if the parent implements the factory
+          if (parentGraph?.implements(factory.parentAsClass.classIdOrFail) == true) return@let null
+          generateFactoryImpl(
+            graphImpl = graphImpl,
+            graphCtor = ctor,
+            factoryInterface = factory.parentAsClass,
+            storedParams = storedParams,
+          )
+        }
 
     graphImpl.addFakeOverrides(irTypeSystemContext)
 
