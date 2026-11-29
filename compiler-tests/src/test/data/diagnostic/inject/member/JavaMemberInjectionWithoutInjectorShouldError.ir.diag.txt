@@ -1,0 +1,1 @@
+/main.kt:22:7: error: Cannot inject members into Java class 'JavaTarget'. Metro cannot generate members injectors for Java classes. Move the injected members to a Kotlin class, or run Dagger's compiler on the Java sources and enable Dagger interop.

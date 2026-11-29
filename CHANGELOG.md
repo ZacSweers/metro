@@ -38,6 +38,7 @@ Changelog
 - **[IR]** Fix `@set:Inject` writing directly to the backing field and skipping the custom setter.
 - **[IR]** If a graph already exposed a provided `Map<String, String>`, Metro could reuse it for a `Map<String, () -> String>` accessor. Metro now reports a missing binding for the second accessor.
 - **[IR]** Fix a `ClassCastException` when injecting a provided `Map<Class<*>, V>` with `enableKClassToClassInterop` enabled. Metro tried to convert keys that were already Java classes.
+- **[IR]** Report an error when a graph inject function targets a Java class with injected members and no Dagger-generated `_MembersInjector`. Metro cannot generate members injectors for Java classes, so previously the inject function silently skipped those members.
 - **[IR]** Fix a compiler crash when a generic dependency graph declares a scoped provider.
 - **[IR]** Report a missing binding when a graph requests an unbound class with injected members. Previously, Metro could mistake a member injector for a binding for the class and crash during IR generation.
 - **[IR]** Fix a `NoSuchMethodError` when `createGraph()` tried to call a suspend function synchronously to get an extension receiver (e.g. `@Provides suspend fun next(): Int` for `@Provides fun Int.twice(): Long`).

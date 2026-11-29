@@ -100,6 +100,7 @@ import org.jetbrains.kotlin.ir.builders.irCall
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
+import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrProperty
@@ -119,6 +120,7 @@ import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.hasAnnotation
+import org.jetbrains.kotlin.ir.util.isFromJava
 import org.jetbrains.kotlin.ir.util.isPropertyAccessor
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.nestedClasses
@@ -787,6 +789,49 @@ internal class GraphNodes(
       qualifierMismatches.clear()
     }
 
+    /**
+     * Metro cannot generate members injectors for Java classes, so a Java class with injected
+     * members needs a Dagger-generated `_MembersInjector`. Without one, the inject function would
+     * silently skip those members.
+     */
+    private fun checkJavaMembersHaveInjector(injectFunction: IrSimpleFunction) {
+      val target = injectFunction.regularParameters[0].type.rawTypeOrNull() ?: return
+      if (!target.isFromJava() || !target.hasJavaInjectedMembers()) return
+      if (metroDeclarations.findInjector(target) != null) return
+
+      val message = buildString {
+        append("Cannot inject members into Java class '${target.kotlinFqName.asString()}'. ")
+        append("Metro cannot generate members injectors for Java classes")
+        if (options.enableDaggerRuntimeInterop) {
+          append(" and found no Dagger-generated '${target.name.asString()}_MembersInjector'")
+        }
+        append(". Move the injected members to a Kotlin class, or run Dagger's compiler on the ")
+        append("Java sources and enable Dagger interop.")
+      }
+      val originalDeclaration = injectFunction.overriddenSymbolsSequence().last().owner
+      reportCompat(
+        originalDeclaration.takeUnless { it.isExternalParent } ?: graphDeclaration,
+        MetroDiagnostics.MEMBERS_INJECT_ERROR,
+        message,
+      )
+      hasErrors = true
+    }
+
+    private fun IrClass.hasJavaInjectedMembers(): Boolean {
+      val injectAnnotations = metroSymbols.injectAnnotations
+      return declarations.any { member ->
+        when (member) {
+          is IrField -> member.isAnnotatedWithAny(injectAnnotations)
+          is IrSimpleFunction -> member.isAnnotatedWithAny(injectAnnotations)
+          is IrProperty ->
+            member.isAnnotatedWithAny(injectAnnotations) ||
+              member.backingField?.isAnnotatedWithAny(injectAnnotations) == true ||
+              member.setter?.isAnnotatedWithAny(injectAnnotations) == true
+          else -> false
+        }
+      }
+    }
+
     private fun isValidBindsCallable(callable: BindsCallable): Boolean {
       if (callable.source != null) return true
 
@@ -1198,6 +1243,7 @@ internal class GraphNodes(
                     )
                   }
                 }
+                checkJavaMembersHaveInjector(declaration)
                 injectors += InjectorFunction(finalContextKey, metroFunction)
               } else {
                 // Accessor or binds
