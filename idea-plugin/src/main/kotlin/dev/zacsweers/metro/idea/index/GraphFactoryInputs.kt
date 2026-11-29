@@ -63,68 +63,86 @@ internal fun KaClassSymbol.graphFactoryInputs(
         .toList()
     val function = abstractFunctions.singleOrNull() ?: return@with GraphFactoryInputs.EMPTY
     val callable = callableBindingView(function) ?: return@with GraphFactoryInputs.EMPTY
+    callableFactoryInputs(callable, options, pointerManager, graphId, includeInstanceBindings)
+  }
 
-    val bindingContainers = linkedSetOf<KaTypeKey>()
-    val graphDependencies = linkedSetOf<KaTypeKey>()
-    val inputs = mutableListOf<FactoryInputEntry>()
-    val cacheDependencies = linkedSetOf<PsiFile>()
-    val instanceBindings = mutableListOf<KaBinding.BoundInstance>()
-    callable.symbol.psi?.containingFile?.let(cacheDependencies::add)
-    for (parameter in callable.valueParameters) {
-      if (includeInstanceBindings) {
-        val source = parameter.symbol.psi
-        if (source != null) {
-          for (data in parameter.instanceBindingData(this, options)) {
-            instanceBindings +=
-              data.toKaBinding(
-                pointerManager.createSmartPsiElementPointer(source),
-                containerId = graphId.classId,
-                ownerGraphId = graphId,
-              ) as KaBinding.BoundInstance
-          }
+/**
+ * Extracts the inputs of one creating function's parameters. Graph factory SAMs and implicit
+ * extension creators on parent graphs share this. [isImplicitExtensionInput] marks the bound inputs
+ * of an implicit creator, which only belong to the extension it creates.
+ */
+internal fun KaSession.callableFactoryInputs(
+  callable: CallableBindingView,
+  options: MetroOptions,
+  pointerManager: SmartPointerManager,
+  graphId: GraphDeclarationId,
+  includeInstanceBindings: Boolean,
+  isImplicitExtensionInput: Boolean = false,
+): GraphFactoryInputs {
+  val bindingContainers = linkedSetOf<KaTypeKey>()
+  val graphDependencies = linkedSetOf<KaTypeKey>()
+  val inputs = mutableListOf<FactoryInputEntry>()
+  val cacheDependencies = linkedSetOf<PsiFile>()
+  val instanceBindings = mutableListOf<KaBinding.BoundInstance>()
+  callable.symbol.psi?.containingFile?.let(cacheDependencies::add)
+  for (parameter in callable.valueParameters) {
+    if (includeInstanceBindings) {
+      val source = parameter.symbol.psi
+      if (source != null) {
+        for (data in parameter.instanceBindingData(this, options)) {
+          instanceBindings +=
+            data.toKaBinding(
+              pointerManager.createSmartPsiElementPointer(source),
+              containerId = graphId.classId,
+              ownerGraphId = graphId,
+              isImplicitExtensionInput = isImplicitExtensionInput,
+            ) as KaBinding.BoundInstance
         }
       }
-      val isIncluded = parameter.symbol.annotations.any { it.classId == MetroClassIds.includes }
-      if (!isIncluded) continue
-      val parameterType = parameter.returnType.fullyExpandedType as? KaClassType ?: continue
-      val parameterClass = parameterType.symbol as? KaNamedClassSymbol ?: continue
-      parameterClass.psi?.containingFile?.let(cacheDependencies::add)
-      val parameterKey = typeKey(parameterType, qualifierAnnotation(parameter.symbol, options))
+    }
+    val isIncluded = parameter.symbol.annotations.any { it.classId == MetroClassIds.includes }
+    if (!isIncluded) continue
+    val parameterType = parameter.returnType.fullyExpandedType as? KaClassType ?: continue
+    val parameterClass = parameterType.symbol as? KaNamedClassSymbol ?: continue
+    parameterClass.psi?.containingFile?.let(cacheDependencies::add)
+    val parameterKey = typeKey(parameterType, qualifierAnnotation(parameter.symbol, options))
 
-      if (parameterClass.hasAnyAnnotation(options.bindingContainerAnnotations)) {
-        if (bindingContainers.add(parameterKey)) {
-          inputs +=
-            bindingContainerInput(
-              parameterType,
-              parameterKey,
-              parameter.symbol.psi ?: parameterType.symbol.psi,
-              options,
-              pointerManager,
-              cacheDependencies,
-              graphId,
-            )
-        }
-      } else if (graphDependencies.add(parameterKey)) {
+    if (parameterClass.hasAnyAnnotation(options.bindingContainerAnnotations)) {
+      if (bindingContainers.add(parameterKey)) {
         inputs +=
-          includedGraphDependency(
+          bindingContainerInput(
             parameterType,
             parameterKey,
-            parameter,
+            parameter.symbol.psi ?: parameterType.symbol.psi,
             options,
             pointerManager,
             cacheDependencies,
             graphId,
+            isImplicitExtensionInput,
           )
       }
+    } else if (graphDependencies.add(parameterKey)) {
+      inputs +=
+        includedGraphDependency(
+          parameterType,
+          parameterKey,
+          parameter,
+          options,
+          pointerManager,
+          cacheDependencies,
+          graphId,
+          isImplicitExtensionInput,
+        )
     }
-    GraphFactoryInputs(
-      bindingContainers,
-      graphDependencies,
-      inputs,
-      cacheDependencies,
-      instanceBindings,
-    )
   }
+  return GraphFactoryInputs(
+    bindingContainers,
+    graphDependencies,
+    inputs,
+    cacheDependencies,
+    instanceBindings,
+  )
+}
 
 private fun KaSession.includedGraphDependency(
   dependencyType: KaClassType,
@@ -134,6 +152,7 @@ private fun KaSession.includedGraphDependency(
   pointerManager: SmartPointerManager,
   cacheDependencies: MutableSet<PsiFile>,
   graphId: GraphDeclarationId,
+  isImplicitExtensionInput: Boolean,
 ): FactoryInputEntry {
   val bindings = mutableListOf<KaBinding>()
   val ownerElement = parameter.symbol.psi ?: dependencyType.symbol.psi
@@ -145,9 +164,11 @@ private fun KaSession.includedGraphDependency(
         containerId = null,
         isGraphInput = true,
         ownerGraphId = graphId,
+        isImplicitExtensionInput = isImplicitExtensionInput,
       )
   }
 
+  val isIncludedGraph = dependencyType.symbol.hasAnyAnnotation(options.dependencyGraphAnnotations)
   val dependencyScope = dependencyType.scope
   if (dependencyScope != null) {
     for (signature in dependencyScope.getCallableSignatures()) {
@@ -158,6 +179,13 @@ private fun KaSession.includedGraphDependency(
       if (symbol !is KaPropertySymbol && symbol !is KaNamedFunctionSymbol) continue
       if (symbol is KaNamedFunctionSymbol && callable.valueParameters.isNotEmpty()) continue
       if (callable.receiver != null || callable.returnType.isUnitType) continue
+      // An included graph's implicit assisted factory members create a new instance on each
+      // call, so they aren't bindings.
+      val isImplicitAssistedFactory =
+        isIncludedGraph && isImplicitAssistedFactoryAccessor(callable, options)
+      if (isImplicitAssistedFactory) {
+        continue
+      }
       val source = symbol.psi ?: continue
       bindings +=
         KaBinding.GraphDependency(
@@ -182,6 +210,29 @@ private fun KaSession.includedGraphDependency(
   )
 }
 
+/**
+ * Returns true if this no-arg graph member returns an unqualified class with an `@AssistedInject`
+ * constructor that has no `@Assisted` parameters. A graph implements such an abstract member as an
+ * implicit assisted factory.
+ */
+private fun KaSession.isImplicitAssistedFactoryAccessor(
+  callable: CallableBindingView,
+  options: MetroOptions,
+): Boolean {
+  val symbol = callable.symbol
+  if (symbol.modality != KaSymbolModality.ABSTRACT) {
+    return false
+  }
+
+  if (qualifierAnnotation(symbol, options) != null) {
+    return false
+  }
+
+  val classType = assistedInjectClassType(callable.returnType, options) ?: return false
+  // A no-arg member can't create a class with @Assisted parameters, so it stays an accessor.
+  return !hasAssistedConstructorParameters(classType, options)
+}
+
 internal fun KaSession.bindingContainerInput(
   containerType: KaClassType,
   containerKey: KaTypeKey,
@@ -190,6 +241,7 @@ internal fun KaSession.bindingContainerInput(
   pointerManager: SmartPointerManager,
   cacheDependencies: MutableSet<PsiFile>,
   graphId: GraphDeclarationId,
+  isImplicitExtensionInput: Boolean = false,
 ): FactoryInputEntry {
   val bindings = mutableListOf<KaBinding>()
   val consumers = mutableListOf<ConsumerEntry>()
@@ -201,6 +253,7 @@ internal fun KaSession.bindingContainerInput(
         containerId = null,
         isBindingContainerInput = true,
         ownerGraphId = graphId,
+        isImplicitExtensionInput = isImplicitExtensionInput,
       )
   }
   val containerScope = containerType.scope

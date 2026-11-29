@@ -53,6 +53,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtFile
+import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.KtProperty
 
@@ -1760,6 +1761,190 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     )
   }
 
+  fun testImplicitAssistedFactoryMembersValidate() {
+    val result =
+      validate(
+        """
+        @Inject class ApiService
+        @Inject class Logger
+        class UserToken
+
+        @AssistedInject
+        class LoginScreen(val api: ApiService, @Assisted val token: UserToken) {
+          @Inject lateinit var logger: Logger
+        }
+
+        @AssistedInject class Clock(val api: ApiService)
+
+        @DependencyGraph
+        interface AppGraph {
+          fun createLoginScreen(token: UserToken): LoginScreen
+          val clock: Clock
+          fun newClock(): Clock
+        }
+        """,
+      )
+
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+    val keys = result.topology!!.sortedKeys.map { it.renderedType }
+    assertTrue(keys.toString(), "test.ApiService" in keys)
+    assertTrue(keys.toString(), "test.Logger" in keys)
+    // The members create their targets, so the assisted classes aren't bindings.
+    assertFalse(keys.toString(), "test.LoginScreen" in keys)
+    assertFalse(keys.toString(), "test.Clock" in keys)
+  }
+
+  fun testImplicitAssistedFactoryMissingDependencyIsReportedAtMember() {
+    val result =
+      validate(
+        """
+        interface ApiService
+        class UserToken
+
+        @AssistedInject
+        class LoginScreen(val api: ApiService, @Assisted val token: UserToken)
+
+        @DependencyGraph
+        interface AppGraph {
+          fun createLoginScreen(token: UserToken): LoginScreen
+        }
+        """,
+      )
+
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.MISSING_BINDING, diagnostic.id)
+    val rendered = diagnostic.render()
+    assertTrue(rendered, "No binding found for ApiService" in rendered)
+    assertTrue(rendered, "is requested at test.AppGraph.createLoginScreen" in rendered)
+    val anchor = diagnostic.stack.first().pointer?.element as? KtNamedFunction
+    assertEquals("createLoginScreen", anchor?.name)
+  }
+
+  fun testInheritedAndContributedImplicitAssistedFactoryMembersRequestDependencies() {
+    val result =
+      validate(
+        """
+        interface ApiService
+        interface Database
+        class UserToken
+
+        @AssistedInject
+        class LoginScreen(val api: ApiService, @Assisted val token: UserToken)
+
+        @AssistedInject class Clock(val database: Database)
+
+        interface ScreenFactories {
+          fun createLoginScreen(token: UserToken): LoginScreen
+        }
+
+        @ContributesTo(AppScope::class)
+        interface ClockFactories {
+          val clock: Clock
+        }
+
+        @DependencyGraph(AppScope::class)
+        interface AppGraph : ScreenFactories
+        """,
+      )
+
+    val rendered = result.diagnostics.map { it.render() }
+    assertEquals(
+      rendered.toString(),
+      listOf(MetroDiagnosticId.MISSING_BINDING, MetroDiagnosticId.MISSING_BINDING),
+      result.diagnostics.map { it.id },
+    )
+    assertTrue(rendered.toString(), rendered.any { "No binding found for ApiService" in it })
+    assertTrue(rendered.toString(), rendered.any { "No binding found for Database" in it })
+  }
+
+  fun testIncludedGraphImplicitAssistedFactoryIsNotABinding() {
+    module.addKotlinStdlibLibrary()
+    val result =
+      validate(
+        """
+        @Inject class ApiService
+
+        @AssistedInject class Clock(val api: ApiService)
+
+        @DependencyGraph
+        interface LibGraph {
+          val clock: Clock
+        }
+
+        @DependencyGraph
+        interface AppGraph {
+          val clockProvider: () -> Clock
+
+          @DependencyGraph.Factory
+          fun interface Factory {
+            fun create(@Includes libGraph: LibGraph): AppGraph
+          }
+        }
+        """,
+      )
+
+    // LibGraph creates a new Clock on each call, so AppGraph requests the assisted class itself.
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.INVALID_BINDING, diagnostic.id)
+    val index = project.service<MetroResolutionService>().awaitIndex(myFixture.file as KtFile)
+    val clockAccessors =
+      index.bindings.filter {
+        it is KaBinding.GraphDependency && it.typeKey.renderedType == "test.Clock"
+      }
+    assertTrue(clockAccessors.toString(), clockAccessors.isEmpty())
+  }
+
+  fun testQualifiedAssistedAccessorStaysOrdinaryAccessor() {
+    val result =
+      validate(
+        """
+
+        @AssistedInject class Widget(@Assisted val id: String)
+
+        @AssistedFactory
+        interface WidgetFactory {
+          fun create(id: String): Widget
+        }
+
+        @DependencyGraph
+        interface AppGraph {
+          @Named("default") val widget: Widget
+
+          @Provides
+          @Named("default")
+          fun provideWidget(factory: WidgetFactory): Widget = factory.create("default")
+        }
+        """,
+      )
+
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+    val keys = result.topology!!.sortedKeys.map { it.render(short = false) }
+    assertTrue(keys.toString(), keys.any { "Named" in it && "test.Widget" in it })
+  }
+
+  fun testAssistedClassProviderAccessorIsStillRejected() {
+    val result =
+      validate(
+        """
+
+        @AssistedInject class Widget(@Assisted val id: String)
+
+        @AssistedFactory
+        interface WidgetFactory {
+          fun create(id: String): Widget
+        }
+
+        @DependencyGraph
+        interface AppGraph {
+          val widget: Provider<Widget>
+        }
+        """,
+      )
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.INVALID_BINDING, diagnostic.id)
+    assertTrue(diagnostic.render(), "uses assisted injection" in diagnostic.render())
+  }
+
   fun testAssistedClassDependencyIsRejected() {
     val result =
       validate(
@@ -2491,6 +2676,216 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
       )
     assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
     assertTrue(result.topology!!.sortedKeys.any { it.renderedType == "test.ChildThing" })
+  }
+
+  /** Validates every context of [graphName], keyed by its parent chain's graph names. */
+  private fun validateEachContext(
+    source: String,
+    graphName: String,
+  ): Map<List<String?>, KaGraphValidationResult.Completed> {
+    val file = myFixture.configureMetroFile(source)
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val graph = index.graphs.single { it.name == graphName }
+    val service = project.service<MetroGraphValidationService>()
+    return index.contextsFor(graph).associate { context ->
+      context.chain.map { it.name } to service.validate(file, context).requireCompleted()
+    }
+  }
+
+  private fun assertNoDiagnostics(results: Map<List<String?>, KaGraphValidationResult.Completed>) {
+    for ((chain, result) in results) {
+      assertTrue(
+        "$chain: ${result.diagnostics.joinToString { it.render() }}",
+        result.diagnostics.isEmpty(),
+      )
+    }
+  }
+
+  fun testImplicitExtensionFactoryProvidesInputIsBoundInChild() {
+    val source =
+      """
+      @GraphExtension
+      interface ChildGraph {
+        val input: String
+        val count: Int
+      }
+
+      @DependencyGraph
+      interface AppGraph {
+        @Provides fun provideCount(): Int = 3
+
+        fun createChild(@Provides input: String): ChildGraph
+      }
+      """
+    val parent = validate(source)
+    assertTrue(parent.diagnostics.joinToString { it.render() }, parent.diagnostics.isEmpty())
+    // The parent has no binding for the extension type or for the child's inputs.
+    val parentKeys = parent.topology!!.sortedKeys.map { it.renderedType }
+    assertFalse(parentKeys.toString(), "test.ChildGraph" in parentKeys)
+    assertFalse(parentKeys.toString(), "kotlin.String" in parentKeys)
+
+    val children = validateEachContext(source, "ChildGraph")
+    assertEquals(listOf(listOf("ChildGraph", "AppGraph")), children.keys.toList())
+    assertNoDiagnostics(children)
+    val childKeys = children.values.single().topology!!.sortedKeys.map { it.renderedType }
+    assertTrue(childKeys.toString(), "kotlin.String" in childKeys)
+  }
+
+  fun testImplicitExtensionFactoryInputsStayWithTheirParent() {
+    val children =
+      validateEachContext(
+        """
+        @GraphExtension
+        interface ChildGraph {
+          val label: String
+        }
+
+        @DependencyGraph
+        interface FirstParent {
+          fun createChild(@Provides label: String): ChildGraph
+        }
+
+        @DependencyGraph
+        interface SecondParent {
+          @Provides fun provideLabel(prefix: Char, id: Int): String = "${'$'}prefix${'$'}id"
+
+          fun createChild(@Provides prefix: Char, @Provides id: Int): ChildGraph
+        }
+
+        @DependencyGraph
+        interface ThirdParent {
+          fun createChild(@Provides label: String): ChildGraph
+        }
+
+        @DependencyGraph
+        interface FourthParent {
+          fun createChild(@Provides id: Long): ChildGraph
+        }
+        """,
+        "ChildGraph",
+      )
+
+    assertEquals(
+      setOf("FirstParent", "SecondParent", "ThirdParent", "FourthParent"),
+      children.keys.mapTo(mutableSetOf()) { it.last() },
+    )
+    // Another parent's input never reaches this parent's child.
+    val missing = children.getValue(listOf("ChildGraph", "FourthParent"))
+    assertEquals(
+      missing.diagnostics.joinToString { it.render() },
+      listOf(MetroDiagnosticId.MISSING_BINDING),
+      missing.diagnostics.map { it.id },
+    )
+    assertNoDiagnostics(children - listOf(listOf("ChildGraph", "FourthParent")))
+  }
+
+  fun testImplicitExtensionFactoryIncludesInputs() {
+    val source =
+      """
+      @BindingContainer
+      class ChildBindings(private val prefix: String) {
+        @Provides fun provideMessage(count: Int): String = "${'$'}prefix${'$'}count"
+      }
+
+      class Settings(val enabled: Boolean)
+
+      @GraphExtension
+      interface ChildGraph {
+        val message: String
+        val enabled: Boolean
+      }
+
+      @DependencyGraph
+      interface AppGraph {
+        @Provides fun provideCount(): Int = 3
+
+        fun createChild(@Includes bindings: ChildBindings, @Includes settings: Settings): ChildGraph
+      }
+      """
+    val parent = validate(source)
+    assertTrue(parent.diagnostics.joinToString { it.render() }, parent.diagnostics.isEmpty())
+    assertNoDiagnostics(validateEachContext(source, "ChildGraph"))
+  }
+
+  fun testInheritedAndContributedImplicitExtensionFactories() {
+    val source =
+      """
+      @GraphExtension
+      interface ChildGraph {
+        val input: String
+      }
+
+      @GraphExtension
+      interface OtherChildGraph {
+        val id: Long
+      }
+
+      interface ChildFactories {
+        fun createChild(@Provides input: String): ChildGraph
+      }
+
+      @ContributesTo(AppScope::class)
+      interface OtherChildFactories {
+        fun createOtherChild(@Provides id: Long): OtherChildGraph
+      }
+
+      @DependencyGraph(AppScope::class)
+      interface AppGraph : ChildFactories
+      """
+    val parent = validate(source)
+    assertTrue(parent.diagnostics.joinToString { it.render() }, parent.diagnostics.isEmpty())
+    assertNoDiagnostics(validateEachContext(source, "ChildGraph"))
+    assertNoDiagnostics(validateEachContext(source, "OtherChildGraph"))
+  }
+
+  fun testInheritedFactorySamProvidesInputStaysAFactoryInput() {
+    // BaseFactory looks like an implicit creator from its shape, but its function is a factory SAM.
+    val source =
+      """
+      interface BaseFactory {
+        fun create(@Provides input: String): ChildGraph
+      }
+
+      @GraphExtension
+      interface ChildGraph {
+        val input: String
+
+        @GraphExtension.Factory
+        interface Factory : BaseFactory
+      }
+
+      @DependencyGraph
+      interface AppGraph {
+        val childFactory: ChildGraph.Factory
+      }
+
+      @DependencyGraph
+      interface OtherGraph : ChildGraph.Factory
+      """
+    assertNoDiagnostics(validateEachContext(source, "ChildGraph"))
+  }
+
+  fun testImplicitExtensionFactoryMissingChildBindingIsReported() {
+    val children =
+      validateEachContext(
+        """
+        @GraphExtension
+        interface ChildGraph {
+          val input: String
+          val count: Int
+        }
+
+        @DependencyGraph
+        interface AppGraph {
+          fun createChild(@Provides input: String): ChildGraph
+        }
+        """,
+        "ChildGraph",
+      )
+
+    val diagnostic = children.values.single().diagnostics.single()
+    assertEquals(MetroDiagnosticId.MISSING_BINDING, diagnostic.id)
+    assertTrue(diagnostic.render(), "No binding found for Int" in diagnostic.render())
   }
 
   fun testSeparateGraphExtensionFactoryIsInjectableInProvider() {

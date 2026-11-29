@@ -132,6 +132,7 @@ internal class LibraryGraphDiscovery(
     hintBindings += found.metadata.bindings
     contributions += found.metadata.contributions
     graphInterfaces += found.metadata.graphInterfaces
+    factoryInputs += found.factoryInputs
     dependencies.include(found.dependencies)
     for (request in found.references) {
       enqueue(request)
@@ -243,21 +244,31 @@ internal class LibraryGraphDiscovery(
         val graphBindings = mutableListOf<KaBinding>()
         val graphConsumers = mutableListOf<ConsumerEntry>()
         val graphFactoryInputs = mutableListOf<FactoryInputEntry>()
+        val onFactoryInput: (FactoryInputEntry) -> Unit = { input ->
+          val instance = input.bindings.firstOrNull()
+          if (instance is KaBinding.BoundInstance) {
+            graphBindings += instance
+          }
+          graphFactoryInputs += input
+        }
         val graphMembers =
-          GraphMemberExtractor(options, pointerManager, graphBindings, recordFile, { _, _ -> }, {})
+          GraphMemberExtractor(
+            options,
+            pointerManager,
+            graphBindings,
+            recordFile,
+            { _, _ -> },
+            {},
+            onFactoryInput = onFactoryInput,
+            onInstanceBinding = graphBindings::add,
+          )
         val graphDeclarations =
           GraphDeclarationExtractor(
             options,
             pointerManager,
             graphMembers,
             graphConsumers,
-            { input ->
-              val instance = input.bindings.firstOrNull()
-              if (instance is KaBinding.BoundInstance) {
-                graphBindings += instance
-              }
-              graphFactoryInputs += input
-            },
+            onFactoryInput,
             recordFile,
             { _, _ -> },
             onInstanceBinding = graphBindings::add,

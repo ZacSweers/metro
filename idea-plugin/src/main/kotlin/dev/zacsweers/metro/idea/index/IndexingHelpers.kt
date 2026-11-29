@@ -87,6 +87,8 @@ internal fun BindingData.toKaBinding(
   isClassContribution: Boolean = this.isClassContribution,
   hintAvailability: HintAvailability? = null,
   ownerDependency: KaContextualTypeKey? = null,
+  /** See [KaBinding.BoundInstance.isImplicitExtensionInput]. */
+  isImplicitExtensionInput: Boolean = false,
 ): KaBinding {
   return when (kind) {
     BindingData.Kind.CONSTRUCTOR_INJECTED ->
@@ -173,6 +175,7 @@ internal fun BindingData.toKaBinding(
         containerId = containerId,
         ownerGraphId = ownerGraphId,
         isGraphPrivate = isGraphPrivate,
+        isImplicitExtensionInput = isImplicitExtensionInput,
       )
     BindingData.Kind.CUSTOM_WRAPPER ->
       KaBinding.CustomWrapper(
@@ -208,6 +211,39 @@ internal fun KaSession.instanceBindingContainerId(parameter: KtParameter): Class
     return it
   }
   return factory?.getClassId()
+}
+
+/**
+ * Returns the extension created by [parameter]'s function when that function is an implicit
+ * extension creator, like `fun createChild(@Provides input: String): ChildGraph` on a parent graph.
+ * Returns null for factory functions, including graph overrides of an extension factory's SAM.
+ */
+internal fun KaSession.implicitExtensionCreatorTarget(
+  parameter: KtParameter,
+  options: MetroOptions,
+): ClassId? {
+  val function = parameter.ownerFunction as? KtNamedFunction ?: return null
+  val owner = function.containingClassOrObject ?: return null
+  val factoryAnnotations =
+    options.dependencyGraphFactoryAnnotations + options.graphExtensionFactoryAnnotations
+  if (owner.symbol.hasAnyAnnotation(factoryAnnotations)) {
+    return null
+  }
+
+  val functionSymbol = function.symbol as? KaNamedFunctionSymbol ?: return null
+  val returnType = functionSymbol.returnType.fullyExpandedType as? KaClassType ?: return null
+  if (!returnType.symbol.hasAnyAnnotation(options.graphExtensionAnnotations)) {
+    return null
+  }
+
+  for (overridden in functionSymbol.allOverriddenSymbols) {
+    val overriddenOwner = overridden.callableId?.classId?.let(::findClass) ?: continue
+    if (overriddenOwner.hasAnyAnnotation(factoryAnnotations)) {
+      return null
+    }
+  }
+
+  return returnType.classId
 }
 
 /**

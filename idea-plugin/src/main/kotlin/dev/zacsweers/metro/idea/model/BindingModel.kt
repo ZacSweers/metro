@@ -56,6 +56,8 @@ internal class ConsumerEntry(
   val graphContribution: GraphReference? = null,
   /** Set for a lifecycle callback parameter. Keeps override selection on the callback. */
   val lifecycleRequest: LifecycleRequest? = null,
+  /** Set for a target dependency of an implicit assisted factory member. */
+  val implicitAssistedFactoryRequest: ImplicitAssistedFactoryRequest? = null,
 ) {
   val sourceIdentity: BindingIndex.SourcePointerIdentity? = sourcePointerIdentity(pointer)
   val injectedMemberSourceIdentity: BindingIndex.SourcePointerIdentity? =
@@ -84,6 +86,7 @@ internal class ConsumerEntry(
       isOptional = isOptional,
       graphContribution = contribution.declarationId,
       lifecycleRequest = lifecycleRequest,
+      implicitAssistedFactoryRequest = implicitAssistedFactoryRequest,
     )
   }
 
@@ -92,8 +95,28 @@ internal class ConsumerEntry(
     MEMBERS_INJECTOR,
     /** A lifecycle callback parameter. */
     LIFECYCLE_PARAMETER,
+    /**
+     * A Provider-wrapped dependency of the `@AssistedInject` class an abstract graph member
+     * returns. The member creates the class, so the class itself isn't requested.
+     */
+    IMPLICIT_ASSISTED_FACTORY,
   }
 }
+
+/**
+ * The implicit assisted factory member behind a [ConsumerEntry] for one of its target's
+ * dependencies. Suspend validation reads it to name the member and the unwrapped dependency.
+ */
+internal data class ImplicitAssistedFactoryRequest(
+  /** The member's simple name, like `createLoginScreen`. */
+  val memberName: String,
+  /** The created class. */
+  val targetClassId: ClassId,
+  /** The dependency as the target declares it, before the member's Provider wrapping. */
+  val dependency: KaContextualTypeKey,
+  /** True when [dependency] comes from the target's member injection. */
+  val isMemberInjection: Boolean,
+)
 
 /** The lifecycle callback behind a [ConsumerEntry] for one of its parameters. */
 internal class LifecycleRequest(
@@ -186,6 +209,8 @@ internal class KaGraphDeclaration(
   val extensionFactories: List<GraphExtensionFactoryAccessor> = emptyList(),
   /** Scope-matched candidates; visibility and removal are selected for each concrete graph path. */
   val contributedInterfaces: List<GraphInterfaceContribution> = emptyList(),
+  /** Written members with parameters that create a factory-less extension. */
+  val implicitExtensionCreators: List<ImplicitGraphExtensionCreator> = emptyList(),
   /** Written member overrides that determine which inherited graph requests remain active. */
   val memberOverrides: List<GraphMemberOverride> = emptyList(),
 ) {
@@ -219,6 +244,7 @@ internal class KaGraphDeclaration(
       supertypeDeclarations = supertypeDeclarations,
       extensionFactories = extensionFactories,
       contributedInterfaces = interfaces,
+      implicitExtensionCreators = implicitExtensionCreators,
       memberOverrides = memberOverrides,
     )
   }
@@ -337,6 +363,25 @@ internal class GraphExtensionFactoryAccessor(
   val sourceIdentity: BindingIndex.SourcePointerIdentity? = sourcePointerIdentity(pointer)
 }
 
+/**
+ * A parent graph function with parameters that creates a `@GraphExtension` without a
+ * `@GraphExtension.Factory`, like `fun createChild(@Provides input: String): ChildGraph`. Its
+ * parameters become the child's inputs the way a factory's parameters do, but only for children
+ * created through this parent.
+ */
+internal class ImplicitGraphExtensionCreator(
+  val pointer: SmartPsiElementPointer<out KtElement>,
+  val extension: GraphReference,
+  /** Concrete binding containers supplied through `@Includes` parameters. */
+  val includedBindingContainers: Set<KaTypeKey>,
+  /** Graph dependencies supplied through `@Includes` parameters. */
+  val includedDependencies: Set<KaTypeKey>,
+  /** Parameter declarations whose input bindings belong to the created extension. */
+  val inputSources: Set<BindingIndex.SourcePointerIdentity>,
+) {
+  val sourceIdentity: BindingIndex.SourcePointerIdentity? = sourcePointerIdentity(pointer)
+}
+
 /** One extracted interface surface, materialized for an exact candidate owning graph. */
 internal class GraphInterfaceContribution(
   val contribution: ContributionEntry,
@@ -348,6 +393,7 @@ internal class GraphInterfaceContribution(
   val consumers: List<ConsumerEntry>,
   val injectedMemberOwnerIds: Set<ClassId>,
   val memberOverrides: List<GraphMemberOverride> = emptyList(),
+  val implicitExtensionCreators: List<ImplicitGraphExtensionCreator> = emptyList(),
 )
 
 /** The effective interface surface of one graph in a concrete parent path and root module. */
@@ -359,6 +405,7 @@ internal class GraphComposition(
   val contributions: List<ContributionEntry>,
   val accessors: List<ConsumerEntry>,
   val injectedMemberOwnerIds: Set<ClassId>,
+  val implicitExtensionCreators: List<ImplicitGraphExtensionCreator> = emptyList(),
 )
 
 /** A concrete graph path, ordered from the graph itself through its ancestors. */
@@ -391,6 +438,11 @@ internal class GraphContext(
   val graphClassIds: Set<ClassId>,
   /** The dynamic call-site variant inherited by this graph and its extension children. */
   val dynamicGraph: DynamicGraphCall? = null,
+  /**
+   * Parameters of the implicit extension creators along this chain. Each one created a graph in the
+   * chain from its parent, so its input bindings belong to this context.
+   */
+  val implicitExtensionInputs: Set<BindingIndex.SourcePointerIdentity> = emptySet(),
 ) {
   val graph: KaGraphDeclaration
     get() = chain.first()

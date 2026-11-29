@@ -37,6 +37,8 @@ internal class GeneratedGraphBindings(
     }
 
     val composition = index.graphComposition(plan)
+    // Like factory SAMs, implicit creators give the parent no binding for the extension type.
+    val implicitlyCreated = composition.implicitExtensionCreators.mapTo(HashSet()) { it.extension }
     val activeGraphIds = context.graphIds
     val bindings = mutableListOf<KaBinding.GraphExtension>()
     for (extension in index.extensionsOf(plan)) {
@@ -45,6 +47,9 @@ internal class GeneratedGraphBindings(
       val classId = extension.classId ?: continue
       val reference = GraphReference(classId, extension.pointer.virtualFile)
       if (reference !in composition.extensionCreations) continue
+      if (reference in implicitlyCreated) {
+        continue
+      }
       val extensionKey = extension.graphTypeKey() ?: continue
       bindings += KaBinding.GraphExtension(extension.pointer, extensionKey, ownerKey)
     }
