@@ -1871,12 +1871,7 @@
   
 </li>
         
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
+          <li class="md-nav__item">
   <a href="#changes" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1885,8 +1880,7 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Changes">
-      <ul class="md-nav__list">
+</li>
         
           <li class="md-nav__item">
   <a href="#consider-sponsoring-metros-development" class="md-nav__link">
@@ -5524,12 +5518,7 @@
   
 </li>
         
-      </ul>
-    </nav>
-  
-</li>
-      
-        <li class="md-nav__item">
+          <li class="md-nav__item">
   <a href="#changes" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -5538,8 +5527,7 @@
     </span>
   </a>
   
-    <nav class="md-nav" aria-label="Changes">
-      <ul class="md-nav__list">
+</li>
         
           <li class="md-nav__item">
   <a href="#consider-sponsoring-metros-development" class="md-nav__link">
@@ -9112,8 +9100,34 @@
 <li><strong>[IDEA]</strong> In projects without graphs, <strong>Find Usages</strong> no longer reports consumers for generic providers when derived bindings are disabled.</li>
 <li><strong>[IDEA]</strong> Resolve a qualified <code>@Inject</code> class or <code>@AssistedFactory</code> for a request with no qualifier, like the compiler does. Previously, graph validation reported a missing binding and editor navigation found no binding for the request.</li>
 </ul>
-<h2 id="changes">Changes<a class="headerlink" href="#changes" title="Permanent link">&para;</a></h2>
+<h3 id="changes">Changes<a class="headerlink" href="#changes" title="Permanent link">&para;</a></h3>
 <ul>
+<li><strong>[core]</strong> Report a new <code>Metro/MultibindingConflict</code> error when a <code>Set</code> or <code>Map</code> key has both a direct binding and multibinding contributions or a <code>@Multibinds</code> declaration. Previously, this compiled and Metro silently dropped the contributions, so code that compiled before can now fail.<br />
+    <div class="highlight"><pre><span></span><code><span class="nd">@DependencyGraph</span>
+<span class="kd">interface</span><span class="w"> </span><span class="nc">AppGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">val</span><span class="w"> </span><span class="nv">strings</span><span class="p">:</span><span class="w"> </span><span class="n">Set</span><span class="o">&lt;</span><span class="kt">String</span><span class="o">&gt;</span>
+
+<span class="w">  </span><span class="c1">// Error: Metro/MultibindingConflict</span>
+<span class="w">  </span><span class="nd">@Provides</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">strings</span><span class="p">():</span><span class="w"> </span><span class="n">Set</span><span class="o">&lt;</span><span class="kt">String</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">setOf</span><span class="p">(</span><span class="s">"a"</span><span class="p">)</span>
+<span class="w">  </span><span class="nd">@Provides</span><span class="w"> </span><span class="nd">@IntoSet</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">b</span><span class="p">():</span><span class="w"> </span><span class="kt">String</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"b"</span>
+<span class="p">}</span>
+</code></pre></div><br />
+    A graph extension&rsquo;s contributions to a <code>Set</code> or <code>Map</code> that its parent provides directly are an error too.<br />
+    <div class="highlight"><pre><span></span><code><span class="nd">@DependencyGraph</span>
+<span class="kd">interface</span><span class="w"> </span><span class="nc">AppGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nd">@Provides</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">strings</span><span class="p">():</span><span class="w"> </span><span class="n">Set</span><span class="o">&lt;</span><span class="kt">String</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">setOf</span><span class="p">(</span><span class="s">"a"</span><span class="p">)</span>
+<span class="w">  </span><span class="kd">fun</span><span class="w"> </span><span class="nf">child</span><span class="p">():</span><span class="w"> </span><span class="n">ChildGraph</span>
+<span class="p">}</span>
+
+<span class="nd">@GraphExtension</span>
+<span class="kd">interface</span><span class="w"> </span><span class="nc">ChildGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">val</span><span class="w"> </span><span class="nv">strings</span><span class="p">:</span><span class="w"> </span><span class="n">Set</span><span class="o">&lt;</span><span class="kt">String</span><span class="o">&gt;</span>
+
+<span class="w">  </span><span class="c1">// Error: Metro/MultibindingConflict</span>
+<span class="w">  </span><span class="nd">@Provides</span><span class="w"> </span><span class="nd">@IntoSet</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">b</span><span class="p">():</span><span class="w"> </span><span class="kt">String</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"b"</span>
+<span class="p">}</span>
+</code></pre></div><br />
+    A graph extension&rsquo;s own whole <code>Set</code> or <code>Map</code> still replaces its parent&rsquo;s contributions.</li>
 <li>Test Kotlin <code>2.5.0-RC2</code>.</li>
 <li><strong>[compat]</strong> Support Kotlin <code>2.5.20-dev-6103</code>.</li>
 </ul>
@@ -11840,7 +11854,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 28, 2026 06:58:55 UTC">November 28, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 29, 2026 06:39:48 UTC">November 29, 2026</span>
   </span>
 
     

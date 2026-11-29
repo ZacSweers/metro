@@ -1290,6 +1290,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#multibindingconflict" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        MultibindingConflict
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#multibindingoversuspendbindings" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2473,6 +2484,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#multibindingconflict" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        MultibindingConflict
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#multibindingoversuspendbindings" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2703,6 +2725,10 @@
 <td>Suspend codegen needs the optional runtime-coroutines artifact.</td>
 </tr>
 <tr>
+<td><a href="#multibindingconflict"><code>Metro/MultibindingConflict</code></a></td>
+<td>A Set or Map has both a direct binding and multibinding contributions.</td>
+</tr>
+<tr>
 <td><a href="#multibindingoversuspendbindings"><code>Metro/MultibindingOverSuspendBindings</code></a></td>
 <td>A multibinding aggregates suspend bindings.</td>
 </tr>
@@ -2818,6 +2844,10 @@
 <p><strong>Diagnostic:</strong> <code>Metro/MissingRuntimeCoroutines</code></p>
 <p><strong>Summary:</strong> Suspend codegen needs the optional runtime-coroutines artifact.</p>
 <p>A binding or request needs runtime support from the optional <code>runtime-coroutines</code> artifact, such as a scoped suspend binding or a <code>SuspendLazy&lt;T&gt;</code> request, but that artifact is not on the classpath. Add <code>dev.zacsweers.metro:runtime-coroutines</code> to the compile and runtime classpath.</p>
+<h2 id="multibindingconflict">MultibindingConflict<a class="headerlink" href="#multibindingconflict" title="Permanent link">&para;</a></h2>
+<p><strong>Diagnostic:</strong> <code>Metro/MultibindingConflict</code></p>
+<p><strong>Summary:</strong> A Set or Map has both a direct binding and multibinding contributions.</p>
+<p>A <code>Set</code> or <code>Map</code> key has a binding for the whole collection, like an <code>@Provides</code> function. The same key also has multibinding contributions or a <code>@Multibinds</code> declaration. Metro would drop the contributions. Give one of them a qualifier, contribute a whole set with <code>@ElementsIntoSet</code>, or contribute map entries with <code>@IntoMap</code>. A graph extension&rsquo;s whole collection still replaces a parent graph&rsquo;s contributions.</p>
 <h2 id="multibindingoversuspendbindings">MultibindingOverSuspendBindings<a class="headerlink" href="#multibindingoversuspendbindings" title="Permanent link">&para;</a></h2>
 <p><strong>Diagnostic:</strong> <code>Metro/MultibindingOverSuspendBindings</code></p>
 <p><strong>Summary:</strong> A multibinding aggregates suspend bindings.</p>
@@ -2881,7 +2911,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 14, 2026 08:11:22 UTC">November 14, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 29, 2026 06:34:05 UTC">November 29, 2026</span>
   </span>
 
     
