@@ -66,7 +66,7 @@ Changelog
 - **[IDEA]** In projects without graphs, **Find Usages** no longer reports consumers for generic providers when derived bindings are disabled.
 - **[IDEA]** Resolve a qualified `@Inject` class or `@AssistedFactory` for a request with no qualifier, like the compiler does. Previously, graph validation reported a missing binding and editor navigation found no binding for the request.
 
-## Changes
+### Changes
 
 - **[core]** Report a new `Metro/MultibindingConflict` error when a `Set` or `Map` key has both a direct binding and multibinding contributions or a `@Multibinds` declaration. Previously, this compiled and Metro silently dropped the contributions, so code that compiled before can now fail.
     ```kotlin
