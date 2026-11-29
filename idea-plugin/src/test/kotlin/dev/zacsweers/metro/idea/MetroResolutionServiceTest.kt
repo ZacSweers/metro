@@ -7044,7 +7044,11 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
         .service<MetroGraphValidationService>()
         .validate(file, index.contextsFor(index.graphs.single()).single())
         .requireCompleted()
-    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+    assertEquals(
+      result.diagnostics.joinToString { it.render() },
+      listOf(MetroDiagnosticId.MULTIBINDING_CONFLICT),
+      result.diagnostics.map { it.id },
+    )
   }
 
   fun testCollectionNavigationShowsContributorsWithoutItsDeclaration() {
