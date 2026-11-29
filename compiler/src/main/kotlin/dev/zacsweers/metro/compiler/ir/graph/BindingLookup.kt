@@ -85,10 +85,27 @@ internal class BindingLookup(
   private val decisionCapture: BindingDecisionCapture? = null,
   /** Keys that a dynamic graph's containers replace. Empty for graphs that aren't dynamic. */
   private val dynamicTypeKeys: Set<IrTypeKey> = emptySet(),
+  /** Records which ancestor declares each inherited binding. Only graph reports read it. */
+  trackInheritedFrom: Boolean = false,
 ) {
 
   // The latest binding registered for each key.
   private val bindingsCache = mutableMapOf<IrTypeKey, IrBinding>()
+
+  // The ancestor source graph that declares each binding copied from a parent graph.
+  private val inheritedFromByKey: MutableMap<IrTypeKey, IrClass>? =
+    if (trackInheritedFrom) {
+      mutableMapOf()
+    } else {
+      null
+    }
+
+  /**
+   * Returns a copy of the keys whose current binding was copied from an ancestor's declarations,
+   * mapped to that ancestor's source graph. It's empty unless tracking is enabled.
+   */
+  fun inheritedFromSnapshot(): Map<IrTypeKey, IrClass> = inheritedFromByKey?.toMap().orEmpty()
+
   // Every binding for a key that was registered more than once, kept for duplicate reporting.
   private val duplicateBindings = mutableMapOf<IrTypeKey, MutableSet<IrBinding>>()
   private val classBindingsCache = mutableMapOf<ClassBindingKey, Set<IrBinding>>()
@@ -343,13 +360,27 @@ internal class BindingLookup(
    *
    * @param isLocallyDeclared If true, this binding is declared in the current graph (not inherited
    *   from parents). Used for unused key reporting.
+   * @param inheritedFrom The ancestor source graph whose declaration this binding copies. Pass null
+   *   for any other binding. The latest put for a key decides whether reports mark it inherited.
    */
   context(context: IrMetroContext)
-  fun putBinding(binding: IrBinding, isLocallyDeclared: Boolean = false) {
+  fun putBinding(
+    binding: IrBinding,
+    isLocallyDeclared: Boolean = false,
+    inheritedFrom: IrClass? = null,
+  ) {
     putBindingInner(binding)
 
     if (isLocallyDeclared) {
       locallyDeclaredKeys += binding.typeKey
+    }
+
+    if (inheritedFromByKey != null) {
+      if (inheritedFrom != null) {
+        inheritedFromByKey[binding.typeKey] = inheritedFrom
+      } else {
+        inheritedFromByKey.remove(binding.typeKey)
+      }
     }
 
     // If this is a multibinding contributor, register it
@@ -387,11 +418,13 @@ internal class BindingLookup(
   /** Clears all bindings for a given type key. */
   fun clearBindings(typeKey: IrTypeKey) {
     bindingsCache.remove(typeKey)
+    inheritedFromByKey?.remove(typeKey)
   }
 
   // Nukes all the caches and declarations here
   fun clear() {
     bindingsCache.clear()
+    inheritedFromByKey?.clear()
     duplicateBindings.clear()
     classBindingsCache.clear()
     scopedClassKeys.clear()
@@ -1415,7 +1448,11 @@ internal class BindingLookup(
     }
 
     // Register the binding under its key so later lookups find it as a registered binding.
-    putBinding(binding, isLocallyDeclared = selected.candidate.isLocallyDeclared)
+    putBinding(
+      binding,
+      isLocallyDeclared = selected.candidate.isLocallyDeclared,
+      inheritedFrom = selected.candidate.declaringGraph,
+    )
     derivedBindings[key] = selected
     decisionCapture?.selected(contextKey, stack, binding, conflicts)
 

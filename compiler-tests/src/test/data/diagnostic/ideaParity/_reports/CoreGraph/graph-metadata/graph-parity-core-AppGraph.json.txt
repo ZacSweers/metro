@@ -144,6 +144,9 @@
     {
       "key": "@dev/zacsweers/metro/Named(\"base\") kotlin/String",
       "renderedKey": "@dev.zacsweers.metro.Named(\"base\") kotlin.String",
+      "qualifierParameters": [
+        "name"
+      ],
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "name",

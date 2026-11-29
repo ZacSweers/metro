@@ -47,6 +47,11 @@ public data class GraphMetadata(
   val parentGraph: String? = null,
   /** Graph dependency instances supplied through Includes. */
   val includedGraphs: List<IncludedGraphMetadata> = emptyList(),
+  /**
+   * Absolute path of the source file that declares the user's graph class. For an extension, it's
+   * the file of the `@GraphExtension` type. It's null when the class comes from another module.
+   */
+  val sourceFile: String? = null,
 )
 
 /** A graph instance supplied through Includes. */
@@ -239,6 +244,19 @@ public data class BindingMetadata(
   val renderedKey: String = key,
   /** The generic provider this binding was derived from. It's null for other bindings. */
   val derivedFrom: DerivedFromMetadata? = null,
+  /**
+   * Fully qualified name of the ancestor graph whose `@Provides` or `@Binds` declaration this
+   * extension copied into itself. It uses the same form as [GraphDependencyMetadata.ownerGraph].
+   * It's null for other bindings, including scoped parent bindings reached through
+   * [graphDependency].
+   */
+  val inheritedFrom: String? = null,
+  /**
+   * Constructor parameter names of the key's qualifier annotation. Index i names positional
+   * argument i of the qualifier in [key]. It's empty for a qualifier with no parameters and null
+   * when the key has no qualifier.
+   */
+  val qualifierParameters: List<String>? = null,
 )
 
 /**
