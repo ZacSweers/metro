@@ -47,7 +47,6 @@ Changelog
 - **[IR]** Fix a compiler crash when a graph extension calls an inherited provider on a generic parent graph.
 - **[IR]** Fix graph diagnostics that could go missing when two of them fell back to the same declaration. Their messages are now joined in one report.
 - **[IR]** Fix a missing binding error when a compilation requests a qualified `@Inject` class or `@AssistedFactory` both with and without its qualifier. Previously, only the first request resolved.
-- **[IR]** Report a new `Metro/MultibindingConflict` error when a `Set` or `Map` key has both a direct binding, like `@Provides fun strings(): Set<String>`, and `@IntoSet`, `@IntoMap`, `@ElementsIntoSet`, or `@Multibinds` declarations. This also applies when a graph extension contributes to a `Set` or `Map` that its parent provides directly. A graph extension's own whole collection still replaces its parent's contributions. Previously, this compiled and Metro silently dropped the contributions, so code that compiled before can now fail.
 - **[IDEA]** Discard a file snapshot if its worker is canceled while reading it for the IDE index.
 - **[IDEA]** After a lookup in the inactive graph browser, unrelated edits no longer trigger an index build.
 - **[IDEA]** Selecting a module with Metro disabled no longer triggers index rebuilds in other modules on unrelated edits.
@@ -69,6 +68,34 @@ Changelog
 
 ## Changes
 
+- **[IR]** Report a new `Metro/MultibindingConflict` error when a `Set` or `Map` key has both a direct binding and multibinding contributions or a `@Multibinds` declaration. Previously, this compiled and Metro silently dropped the contributions, so code that compiled before can now fail.
+    ```kotlin
+    @DependencyGraph
+    interface AppGraph {
+      val strings: Set<String>
+
+      // Error: Metro/MultibindingConflict
+      @Provides fun strings(): Set<String> = setOf("a")
+      @Provides @IntoSet fun b(): String = "b"
+    }
+    ```
+    A graph extension's contributions to a `Set` or `Map` that its parent provides directly are an error too.
+    ```kotlin
+    @DependencyGraph
+    interface AppGraph {
+      @Provides fun strings(): Set<String> = setOf("a")
+      fun child(): ChildGraph
+    }
+
+    @GraphExtension
+    interface ChildGraph {
+      val strings: Set<String>
+
+      // Error: Metro/MultibindingConflict
+      @Provides @IntoSet fun b(): String = "b"
+    }
+    ```
+    A graph extension's own whole `Set` or `Map` still replaces its parent's contributions.
 - Test Kotlin `2.5.0-RC2`.
 - **[compat]** Support Kotlin `2.5.20-dev-6103`.
 
