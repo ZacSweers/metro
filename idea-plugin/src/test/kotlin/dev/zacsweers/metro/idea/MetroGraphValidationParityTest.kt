@@ -418,6 +418,28 @@ class MetroGraphValidationParityTest : BasePlatformTestCase() {
     }
   }
 
+  /**
+   * A qualified scoped `@Inject` class is inherited under both of its keys. A request for both keys
+   * with no declaration isn't an override.
+   */
+  fun testQualifiedScopedInjectClassOverridesMatchCompiler() {
+    val options = mapOf(PARENT_BINDING_OVERRIDE_OPTION to "ERROR")
+    val fixture = "ParentBindingOverrideQualifiedScopedInject"
+    val graphPackage = "parity.failures.parentoverridequalifiedscopedinject"
+    val chain = listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph")
+    assertParity(
+      ParityCase(
+        fixtureName = fixture,
+        graphPath = chain,
+        diagnosticReport = "$fixture.ir.diag.txt",
+        metroOptions = options,
+      ),
+    )
+    assertParity(
+      ParityCase(fixtureName = fixture, graphPath = chain.drop(1), metroOptions = options),
+    )
+  }
+
   /** A map entry with an inherited key is a duplicate map key, next to a regular override. */
   fun testParentMapEntryConflictMatchesCompiler() {
     val options = mapOf(PARENT_BINDING_OVERRIDE_OPTION to "ERROR")
