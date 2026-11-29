@@ -131,6 +131,7 @@ internal typealias InitStatement =
 
 private const val TRACE_KIND_ACCESSOR = "Accessor"
 private const val TRACE_KIND_MEMBER_INJECTOR = "Member Injector"
+private const val TRACE_KIND_ASSISTED_FACTORY = "Assisted Factory"
 
 internal class IrGraphGenerator(
   metroContext: IrMetroContext,
@@ -1149,13 +1150,15 @@ internal class IrGraphGenerator(
       // MembersInjector instances, so their dependencies are scalar accesses
       val injectorRoots = mutableSetOf<IrContextualTypeKey>()
 
-      // Collect roots (accessors + injectors) for refcount tracking
+      // Collect roots (accessors + injectors + implicit assisted factory dependencies) for refcount
+      // tracking
       val roots = buildList {
         node.accessors.mapTo(this) { it.contextKey }
         for (injector in node.injectors) {
           add(injector.contextKey)
           injectorRoots.add(injector.contextKey)
         }
+        addAll(bindingGraph.implicitAssistedFactoryRootKeys())
       }
       val providerRequests = buildList {
         addAll(roots)
@@ -2152,6 +2155,54 @@ internal class IrGraphGenerator(
       }
     }
 
+  /**
+   * Implements [member] by calling the target's generated factory with the member's arguments. The
+   * factory instance comes from the same code path as an `@AssistedFactory` binding's delegate
+   * factory, so it reads the target's dependencies from the graph's properties and shards.
+   */
+  private fun implementImplicitAssistedFactory(
+    member: ImplicitAssistedFactoryMember,
+    expressionGeneratorFactory: GraphExpressionGenerator.Factory,
+  ) {
+    val targetBinding = bindingGraph.implicitAssistedFactoryTarget(member)
+    val irFunction = member.metroFunction.ir
+    val declarationToFinalize =
+      irFunction.propertyIfAccessorCompat.expectAs<IrOverridableDeclaration<*>>()
+    if (declarationToFinalize.isFakeOverride) {
+      declarationToFinalize.finalizeFakeOverride(graphClass.thisReceiverOrFail)
+    }
+
+    val thisReceiver = irFunction.dispatchReceiverParameter!!
+    val memberParameters = irFunction.regularParameters
+    irFunction.body =
+      withIrBuilder(irFunction.symbol) {
+        irExprBodySafe(
+          traceGeneratedGraphEntryPoint(
+            thisReceiverParameter = thisReceiver,
+            function = irFunction,
+            contextualTypeKey = targetBinding.contextualTypeKey,
+            kind = TRACE_KIND_ASSISTED_FACTORY,
+            returnType = irFunction.returnType,
+          ) {
+            val targetFactory =
+              expressionGeneratorFactory
+                .create(thisReceiver)
+                .generateBindingCode(
+                  targetBinding,
+                  contextualTypeKey = targetBinding.contextualTypeKey,
+                  accessType = BindingExpressionGenerator.AccessType.INSTANCE,
+                )
+            irInvoke(
+              dispatchReceiver = targetFactory,
+              callee = targetBinding.classFactory.invokeFunctionSymbol,
+              typeHint = irFunction.returnType,
+              args = member.argumentIndices.map { index -> irGet(memberParameters[index]) },
+            )
+          },
+        )
+      }
+  }
+
   // TODO add asProvider support?
   private fun IrClass.addSimpleInstanceProperty(
     name: String,
@@ -2359,6 +2410,11 @@ internal class IrGraphGenerator(
       }
     }
 
+    // Implement implicit assisted factory members
+    for (member in implicitAssistedFactories) {
+      implementImplicitAssistedFactory(member, expressionGeneratorFactory)
+    }
+
     // Binds stub bodies are implemented in BindsMirrorClassTransformer on the original
     // declarations. KLIB backends still need the generated graph impl to satisfy inherited
     // abstract members during deserialization.
@@ -2402,8 +2458,9 @@ internal class IrGraphGenerator(
             // Handled in regular accessors
           } else {
             // Graph extension creator. Use regular binding code gen
-            // Could be a factory SAM function or a direct accessor. SAMs won't have a binding, but
-            // we can synthesize one here as needed
+            // Could be a factory SAM function, an implicit factory function with parameters, or a
+            // direct accessor. SAMs and implicit factories won't have a binding, but we can
+            // synthesize one here as needed
             val binding =
               bindingGraph.findBinding(typeKey)
                 ?: IrBinding.GraphExtension(

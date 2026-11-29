@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
@@ -15,11 +16,13 @@ import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.callableSymbols
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.compatContext
+import dev.zacsweers.metro.compiler.fir.findAssistedInjectConstructors
 import dev.zacsweers.metro.compiler.fir.findInjectLikeConstructors
 import dev.zacsweers.metro.compiler.fir.generators.findSamFunction
 import dev.zacsweers.metro.compiler.fir.generators.graphCreatorName
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.implements
+import dev.zacsweers.metro.compiler.fir.implementsAny
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isEffectivelyOpen
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
@@ -79,6 +82,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.types.ConeClassLikeType
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.coneType
+import org.jetbrains.kotlin.fir.types.isMarkedNullable
 import org.jetbrains.kotlin.fir.types.isNothing
 import org.jetbrains.kotlin.fir.types.isUnit
 import org.jetbrains.kotlin.name.ClassId
@@ -104,7 +108,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
 
   context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
   private fun checkImpl(declaration: FirClass) {
-    declaration.source ?: return
+    val graphSource = declaration.source ?: return
     val session = context.session
     val classIds = session.classIds
 
@@ -287,6 +291,9 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     }
     val lifecycleCallbackSet: Set<FirCallableSymbol<*>> = lifecycleCallbacks.toHashSet()
 
+    // Members that create each graph extension directly, keyed by the extension class.
+    val extensionCreationMembers = mutableMapOf<ClassId, MutableList<ExtensionCreationMember>>()
+
     fun walkCallables() {
       for (callable in callables) {
         // Metro generates close() for closeable graphs, so it's neither an accessor nor user code.
@@ -344,19 +351,18 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
             classIds.graphExtensionFactoryAnnotations,
           ) == true
 
-        // Check for ad-hoc graph extension factories (functions with parameters returning a
+        // Check for implicit graph extension factories (functions with parameters returning a
         // graph extension that are not overrides from @GraphExtension.Factory classes).
         // This check applies to both directly declared and inherited callables.
         val isGraphExtension =
           returnTypeClassSymbol?.isAnnotatedWithAny(session, classIds.graphExtensionAnnotations) ==
             true
+        val isAbstract = callable.rawStatus.modality == Modality.ABSTRACT
+        val functionWithParameters =
+          (callable as? FirNamedFunctionSymbol)?.takeIf { it.valueParameterSymbols.isNotEmpty() }
+        val directExtensionClass = returnTypeClassSymbol?.takeIf { isGraphExtension && isAbstract }
 
-        if (
-          isGraphExtension &&
-            callable is FirNamedFunctionSymbol &&
-            callable.valueParameterSymbols.isNotEmpty() &&
-            callable.rawStatus.modality == Modality.ABSTRACT
-        ) {
+        if (directExtensionClass != null && functionWithParameters != null) {
           // Check that it's not from a @GraphExtension.Factory-annotated class.
           val isFromFactory =
             if (isInherited) {
@@ -376,12 +382,29 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
                 }
             }
           if (!isFromFactory) {
-            reporter.reportOn(
-              if (isInherited) declaration.source else callable.source,
-              MetroDiagnostics.ADHOC_GRAPH_EXTENSION_FACTORY,
-            )
+            val isImplicitFactory =
+              checkImplicitGraphExtensionFactory(
+                function = functionWithParameters,
+                graphExtension = directExtensionClass,
+                parentGraph = declaration,
+                isInherited = isInherited,
+                parentScopeAnnotations = scopeAnnotations,
+                parentAggregationScopes = aggregationScopes,
+              )
+            if (isImplicitFactory) {
+              extensionCreationMembers
+                .getOrPut(directExtensionClass.classId, ::mutableListOf)
+                .add(ExtensionCreationMember(callable, isInherited, hasParameters = true))
+            }
           }
           continue
+        }
+
+        // Abstract accessors that return the extension directly also create it.
+        if (directExtensionClass != null) {
+          extensionCreationMembers
+            .getOrPut(directExtensionClass.classId, ::mutableListOf)
+            .add(ExtensionCreationMember(callable, isInherited, hasParameters = false))
         }
 
         // For all other checks, only process directly declared callables
@@ -437,9 +460,25 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
           }
         }
 
+        // Abstract members that return an @AssistedInject class create it directly.
+        // Binds-like members declare bindings instead, like IR's isBindsLike. @Binds is skipped
+        // above.
+        val isBindsLike = annotations.isMultibinds || annotations.isBindsOptionalOf
+        val isImplicitAssistedFactory =
+          !isBindsLike &&
+            checkImplicitAssistedFactoryMember(
+              callable = callable,
+              returnTypeClassSymbol = returnTypeClassSymbol,
+              isOptionalBinding = annotations.isOptionalBinding,
+              graphSource = graphSource,
+            )
+        if (isImplicitAssistedFactory) {
+          continue
+        }
+
         when {
           isGraphExtension -> {
-            // Functions with parameters are already handled above as ad-hoc factories.
+            // Functions with parameters are already handled above as implicit factories.
             // Check if that extension has a creator. If so, we either must implement that creator
             // or it's an error because they need to use it.
             val creator =
@@ -546,7 +585,9 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
               reporter.reportOn(
                 callable.resolvedReturnTypeRef.source,
                 MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
-                "Inject functions must not return anything other than Unit.",
+                "Inject functions must not return anything other than Unit. Abstract graph " +
+                  "functions with parameters can also return a class with an `@AssistedInject` " +
+                  "constructor whose `@Assisted` parameters match them.",
               )
             }
 
@@ -602,6 +643,307 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     }
 
     session.trace({ "Walk callables" }) { walkCallables() }
+
+    reportDuplicateExtensionCreationMembers(declaration, extensionCreationMembers)
+  }
+
+  /** A graph member that creates a graph extension directly. */
+  private class ExtensionCreationMember(
+    val callable: FirCallableSymbol<*>,
+    val isInherited: Boolean,
+    val hasParameters: Boolean,
+  )
+
+  /**
+   * Checks an abstract graph function with parameters that returns a graph extension directly.
+   *
+   * When the extension has no `@GraphExtension.Factory`, the function is an implicit factory for
+   * it. Its parameters follow the same rules as a factory's create function. When the extension has
+   * a factory, the factory must be used instead. Inherited functions report on [parentGraph].
+   *
+   * Returns true if [function] is a valid implicit factory shape.
+   */
+  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  private fun checkImplicitGraphExtensionFactory(
+    function: FirNamedFunctionSymbol,
+    graphExtension: FirClassSymbol<*>,
+    parentGraph: FirClass,
+    isInherited: Boolean,
+    parentScopeAnnotations: Set<MetroFirAnnotation>,
+    parentAggregationScopes: Set<ClassId>,
+  ): Boolean {
+    val session = context.session
+    val classIds = session.classIds
+    val source =
+      if (isInherited) {
+        parentGraph.source
+      } else {
+        function.source
+      }
+    val extensionName = graphExtension.classId.asSingleFqName()
+
+    val factory =
+      graphExtension.nestedClasses().firstOrNull { nestedClass ->
+        nestedClass.isAnnotatedWithAny(session, classIds.graphExtensionFactoryAnnotations)
+      }
+    if (factory != null) {
+      val factoryName = factory.classId.asSingleFqName()
+      reporter.reportOn(
+        source,
+        MetroDiagnostics.GRAPH_EXTENSION_FACTORY_REQUIRED,
+        "Graph extension '$extensionName' has a creator type '$factoryName' that must be used to create its instances. Make '${parentGraph.classId.asSingleFqName()}' implement '$factoryName' or expose an accessor for '$factoryName' instead of declaring '${function.name}' with parameters.",
+      )
+      return false
+    }
+
+    for (parameter in function.contextParameterSymbols) {
+      val parameterSource =
+        if (isInherited) {
+          source
+        } else {
+          parameter.source
+        }
+      reporter.reportOn(
+        parameterSource,
+        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        "Graph extension factory functions may not have context parameters.",
+      )
+    }
+
+    val receiver = function.receiverParameterSymbol
+    if (receiver != null) {
+      val receiverSource =
+        if (isInherited) {
+          source
+        } else {
+          receiver.source
+        }
+      reporter.reportOn(
+        receiverSource,
+        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        "Graph extension factory functions may not have extension receivers.",
+      )
+    }
+
+    if (function.typeParameterSymbols.isNotEmpty()) {
+      reporter.reportOn(
+        source,
+        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        "Graph extension factory functions may not have type parameters.",
+      )
+    }
+
+    // Suspend creators of closeable graphs await suspend init callbacks, which needs suspend
+    // support.
+    val createsCloseableGraph = graphExtension.implementsAny(session, MetroClassIds.lifecycleGraphs)
+    val suspendCreatesCloseableGraph = function.isSuspend && createsCloseableGraph
+    val suspendProvidersDisabled = !session.metroFirBuiltIns.options.enableSuspendProviders
+    if (suspendCreatesCloseableGraph && suspendProvidersDisabled) {
+      reporter.reportOn(
+        source,
+        MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+        SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
+      )
+    }
+
+    validateGraphExtension(
+      session = session,
+      classIds = classIds,
+      parentGraph = parentGraph,
+      graphExtension = graphExtension,
+      source = source,
+      parentScopeAnnotations = parentScopeAnnotations,
+      parentAggregationScopes = parentAggregationScopes,
+    )
+
+    val functionLabel =
+      if (isInherited) {
+        "Inherited graph extension factory function '${function.name}'"
+      } else {
+        "Graph extension factory function"
+      }
+    DependencyGraphCreatorChecker.checkCreatorParameters(
+      parameters = function.valueParameterSymbols,
+      targetGraphClassId = graphExtension.classId,
+      wording =
+        DependencyGraphCreatorChecker.CreatorParameterWording(
+          function = functionLabel,
+          declarations = "Graph extension factory functions",
+        ),
+      containerSource = parentGraph.source,
+      isDeclaredInContainer = !isInherited,
+    )
+
+    return true
+  }
+
+  /**
+   * Reports graph extensions that a parent creates through more than one member when one of those
+   * members has parameters.
+   *
+   * Metro generates one implementation of an extension per parent graph. An implicit factory's
+   * parameters become that implementation's constructor parameters, so no other member can create
+   * it. Several accessors without parameters are still fine.
+   */
+  context(context: CheckerContext, reporter: DiagnosticReporter)
+  private fun reportDuplicateExtensionCreationMembers(
+    parentGraph: FirClass,
+    membersByExtension: Map<ClassId, List<ExtensionCreationMember>>,
+  ) {
+    for ((extensionClassId, members) in membersByExtension) {
+      val hasImplicitFactory = members.any { it.hasParameters }
+      val hasMultipleMembers = members.size > 1
+      if (!hasImplicitFactory || !hasMultipleMembers) {
+        continue
+      }
+
+      val memberNames = members.joinToString { "'${it.callable.name}'" }
+      val message =
+        "'${parentGraph.classId.asSingleFqName()}' declares multiple members that create graph extension '${extensionClassId.asSingleFqName()}': $memberNames. A graph extension without a @GraphExtension.Factory can only have one creation member in a parent graph when that member has parameters. Remove all but one of them."
+
+      var reportedOnParent = false
+      for (member in members) {
+        if (!member.isInherited) {
+          reporter.reportOn(
+            member.callable.source,
+            MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+            message,
+          )
+        } else if (!reportedOnParent) {
+          reporter.reportOn(parentGraph.source, MetroDiagnostics.DEPENDENCY_GRAPH_ERROR, message)
+          reportedOnParent = true
+        }
+      }
+    }
+  }
+
+  /**
+   * Checks a directly declared graph member that creates an `@AssistedInject` class.
+   *
+   * An abstract member whose return type is exactly a class with an `@AssistedInject` constructor
+   * acts as an assisted factory function for that class. Its value parameters must match the
+   * constructor's `@Assisted` parameters. A property or no-arg function only fits a target with no
+   * `@Assisted` parameters. Members with bodies, nullable or wrapped return types, and qualified
+   * accessors don't have this shape. Qualified accessors request a separately provided binding.
+   *
+   * Returns true if [callable] has this shape, so the caller skips accessor and injector checks.
+   */
+  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  private fun checkImplicitAssistedFactoryMember(
+    callable: FirCallableSymbol<*>,
+    returnTypeClassSymbol: FirClassSymbol<*>?,
+    isOptionalBinding: Boolean,
+    graphSource: KtSourceElement,
+  ): Boolean {
+    if (returnTypeClassSymbol == null) {
+      return false
+    }
+
+    if (!callable.isAbstract) {
+      return false
+    }
+
+    val returnType = callable.resolvedReturnTypeRef.coneType
+    if (returnType.isMarkedNullable) {
+      return false
+    }
+
+    val session = context.session
+    val injectConstructor =
+      returnTypeClassSymbol.findAssistedInjectConstructors(session, checkClass = true).firstOrNull()
+    if (injectConstructor == null) {
+      return false
+    }
+
+    val function = callable as? FirNamedFunctionSymbol
+    val parameters = function?.valueParameterSymbols.orEmpty()
+    val qualifier = callable.qualifierAnnotation(session)
+    val isQualifiedAccessor = qualifier != null && parameters.isEmpty()
+    if (isQualifiedAccessor) {
+      return false
+    }
+
+    // Reject member shapes the generated implementation can't support.
+    if (callable.typeParameterSymbols.isNotEmpty()) {
+      reporter.reportOn(
+        callable.source,
+        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        "Graph members that return an @AssistedInject class cannot have type parameters.",
+      )
+    }
+
+    for (parameter in callable.contextParameterSymbols) {
+      reporter.reportOn(
+        parameter.source,
+        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        "Graph members that return an @AssistedInject class cannot have context parameters.",
+      )
+    }
+
+    val receiver = callable.receiverParameterSymbol
+    if (receiver != null) {
+      reporter.reportOn(
+        receiver.source,
+        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        "Graph members that return an @AssistedInject class cannot have extension receivers.",
+      )
+    }
+
+    if (qualifier != null) {
+      reporter.reportOn(
+        qualifier.fir.source ?: callable.source,
+        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        "Graph functions that return an @AssistedInject class cannot have qualifier annotations.",
+      )
+    }
+
+    if (isOptionalBinding) {
+      reporter.reportOn(
+        callable.source,
+        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        "Graph members that return an @AssistedInject class cannot be annotated with @OptionalBinding.",
+      )
+    }
+
+    if (function?.isSuspend == true) {
+      reporter.reportOn(
+        callable.source,
+        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        "Graph functions that return an @AssistedInject class cannot be suspend. Use a suspend function on an @AssistedFactory instead.",
+      )
+    }
+
+    if (callable is FirPropertySymbol && callable.isVar) {
+      reporter.reportOn(
+        callable.source,
+        MetroDiagnostics.DEPENDENCY_GRAPH_MUTABLE_PROPERTY,
+        "Graph accessor properties cannot be var. Either make it a val or implement its getter and setter.",
+      )
+    }
+
+    // Each call creates a new instance, so a scope can't apply here.
+    val scopeAnnotations = callable.allAnnotations().scopeAnnotations(session)
+    for (scopeAnnotation in scopeAnnotations) {
+      reporter.reportOn(scopeAnnotation.fir.source, MetroDiagnostics.SCOPED_GRAPH_ACCESSOR)
+    }
+
+    AssistedInjectChecker.checkAssistedParametersMatch(
+      session = session,
+      targetClass = returnTypeClassSymbol,
+      injectConstructor = injectConstructor,
+      returnType = returnType,
+      parameters = parameters,
+      memberName = callable.name.asString(),
+      memberSource = callable.source,
+      containerSource = graphSource,
+      isDeclaredInContainer = true,
+      wording =
+        AssistedInjectChecker.AssistedParameterMatchWording.GraphMember(
+          isProperty = callable is FirPropertySymbol,
+        ),
+    )
+
+    return true
   }
 
   /**
