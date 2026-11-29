@@ -1035,6 +1035,42 @@ internal fun KaSession.findInjectConstructorSymbol(
 }
 
 /**
+ * Returns [type] when it's exactly a non-null class with an `@AssistedInject` constructor, or null
+ * otherwise. Wrapped types like `Provider<T>` don't count. A graph member returning such a type
+ * creates it directly.
+ */
+internal fun KaSession.assistedInjectClassType(type: KaType, options: MetroOptions): KaClassType? {
+  if (type.isMarkedNullable) {
+    return null
+  }
+
+  val classType = type.fullyExpandedType as? KaClassType ?: return null
+  val classSymbol = classType.symbol as? KaNamedClassSymbol ?: return null
+  val constructor = findInjectConstructorSymbol(classSymbol, options) ?: return null
+  val isAssistedInject =
+    classSymbol.hasAnyAnnotation(options.assistedInjectAnnotations) ||
+      constructor.hasAnyAnnotation(options.assistedInjectAnnotations)
+  if (!isAssistedInject) {
+    return null
+  }
+
+  return classType
+}
+
+/**
+ * Returns true if [classType]'s inject constructor has any `@Assisted` parameters. A graph member
+ * without parameters can't supply them, so it can't create such a class.
+ */
+internal fun KaSession.hasAssistedConstructorParameters(
+  classType: KaClassType,
+  options: MetroOptions,
+): Boolean {
+  val classSymbol = classType.symbol as? KaNamedClassSymbol ?: return false
+  val constructor = findInjectConstructorSymbol(classSymbol, options) ?: return false
+  return constructor.valueParameters.any { it.hasAnyAnnotation(options.assistedAnnotations) }
+}
+
+/**
  * The dependency keys of [classSymbol]'s inject constructor. `@Assisted` parameters are excluded
  * because they are supplied at creation time, not by the graph.
  */

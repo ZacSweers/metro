@@ -213,6 +213,7 @@ internal class GraphDeclarationExtractor(
         supertypeKeys = supertypeKeys,
         supertypeDeclarations = supertypeDeclarations,
         extensionFactories = extensionFactories,
+        implicitExtensionCreators = memberTarget.implicitExtensionCreators,
         memberOverrides = memberTarget.memberOverrides,
       )
     }

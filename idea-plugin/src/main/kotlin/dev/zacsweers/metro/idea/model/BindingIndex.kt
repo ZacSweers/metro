@@ -36,6 +36,27 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   internal val resolutionInputs = data.resolutionInputs
   private val lookups = data.lookups
 
+  /**
+   * Parameters of every implicit extension creator in the index. The source sweep marks a parameter
+   * from its function's shape, so a `@Provides` parameter on a plain supertype of a factory looks
+   * the same. Only parameters listed here use the creator gate.
+   */
+  private val implicitExtensionInputSources: Set<SourcePointerIdentity> by lazy {
+    buildSet {
+      for (graph in graphs) {
+        ProgressManager.checkCanceled()
+        for (creator in graph.implicitExtensionCreators) {
+          addAll(creator.inputSources)
+        }
+        for (contribution in graph.contributedInterfaces) {
+          for (creator in contribution.implicitExtensionCreators) {
+            addAll(creator.inputSources)
+          }
+        }
+      }
+    }
+  }
+
   /** Creates mutable query state for one operation. Concurrent access is unsupported. */
   fun createResolutionSession(): BindingResolutionSession = BindingResolutionSession(this)
 
@@ -463,6 +484,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       val declarations = LinkedHashSet(graph.supertypeDeclarations)
       val creations = LinkedHashSet(graph.extensionCreations)
       val factories = ArrayList(graph.extensionFactories)
+      val implicitCreators = ArrayList(graph.implicitExtensionCreators)
       val memberOwners = LinkedHashSet(graph.injectedMemberOwnerIds)
       val selectedContributions = mutableListOf<ContributionEntry>()
       val contributionIds = linkedSetOf<GraphReference>()
@@ -544,6 +566,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         declarations += candidate.supertypeDeclarations
         creations += candidate.extensionCreations
         factories += candidate.extensionFactories
+        implicitCreators += candidate.implicitExtensionCreators
         memberOwners += candidate.injectedMemberOwnerIds
         addMemberOverrides(candidate.memberOverrides)
         for ((bindingIndex, binding) in candidate.bindings.withIndex()) {
@@ -579,6 +602,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
           selectedContributions.toList(),
           accessors.toList(),
           memberOwners.toSet(),
+          implicitCreators.toList(),
         ),
         selection,
         contributionIds.toSet(),
@@ -1095,6 +1119,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val excludes = collectFromChain { it.excludes }
     // Supertype members merge into the graph, so their classes gate membership like the graph
     val graphClassIds = collectFromChain { it.selfIds + it.supertypeIds }
+    val implicitInputs = implicitExtensionInputs(session, chain)
     var containerIndex = 0
     val includedBindingContainers = buildSet {
       for (graph in chain) {
@@ -1104,12 +1129,17 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
           add(container)
         }
       }
+      for (container in implicitInputs.includedBindingContainers) {
+        checkCanceledEvery(containerIndex++)
+        add(container)
+      }
       for (container in dynamicGraph?.containerKeys.orEmpty()) {
         checkCanceledEvery(containerIndex++)
         add(container)
       }
     }
-    val includedDependencies = collectFromChain { it.includedDependencies }
+    val includedDependencies =
+      collectFromChain { it.includedDependencies } + implicitInputs.includedDependencies
     val graphIds = buildSet {
       for ((index, graph) in chain.withIndex()) {
         checkCanceledEvery(index)
@@ -1136,7 +1166,58 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       graphIds = graphIds,
       graphClassIds = graphClassIds,
       dynamicGraph = dynamicGraph,
+      implicitExtensionInputs = implicitInputs.inputSources,
     )
+  }
+
+  /** The inputs that implicit creators on each parent in [chain] supply to the graph below it. */
+  private class ImplicitExtensionInputs(
+    val includedBindingContainers: Set<KaTypeKey>,
+    val includedDependencies: Set<KaTypeKey>,
+    val inputSources: Set<SourcePointerIdentity>,
+  )
+
+  /**
+   * Collects the inputs of implicit extension creators along [chain]. A creator only applies when
+   * its parent is the next graph in the chain, because another parent can create the same extension
+   * with different inputs.
+   */
+  private fun implicitExtensionInputs(
+    session: BindingResolutionSession,
+    chain: List<KaGraphDeclaration>,
+  ): ImplicitExtensionInputs {
+    val containers = mutableSetOf<KaTypeKey>()
+    val dependencies = mutableSetOf<KaTypeKey>()
+    val inputSources = mutableSetOf<SourcePointerIdentity>()
+    for (index in 0 until chain.size - 1) {
+      ProgressManager.checkCanceled()
+      val parent = chain[index + 1]
+      val hasWrittenCreators = parent.implicitExtensionCreators.isNotEmpty()
+      val hasContributedCreators =
+        parent.contributedInterfaces.any { it.implicitExtensionCreators.isNotEmpty() }
+      if (!hasWrittenCreators && !hasContributedCreators) {
+        continue
+      }
+
+      val parentChain = chain.subList(index + 1, chain.size)
+      val root = parentChain.last()
+      val view = session.resolutionViewFor(root.sourceIdentity, root.pointer) ?: continue
+      val composition =
+        selectedGraphComposition(session, parentChain, view.module, view.resolutionScope)
+          .composition
+      val child = chain[index]
+      for (creator in composition.implicitExtensionCreators) {
+        ProgressManager.checkCanceled()
+        if (creator.extension !in child.selfReferences) {
+          continue
+        }
+
+        containers += creator.includedBindingContainers
+        dependencies += creator.includedDependencies
+        inputSources += creator.inputSources
+      }
+    }
+    return ImplicitExtensionInputs(containers, dependencies, inputSources)
   }
 
   private fun containersFor(
@@ -1550,6 +1631,15 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       return BindingRejection.PRIVATE_TO_GRAPH
     val context = queryContext.graphContext
     if (isSupersededByDynamicBinding(entry, context)) return BindingRejection.DYNAMIC_REPLACEMENT
+    // An implicit creator's inputs only belong to contexts created through that creator.
+    val isImplicitExtensionInput =
+      entry is KaBinding.BoundInstance && entry.isImplicitExtensionInput
+    val source = bindingSourceIdentity(entry).takeIf { isImplicitExtensionInput }
+    val isKnownCreatorInput = source != null && source in implicitExtensionInputSources
+    if (isKnownCreatorInput) {
+      val isCreatedThroughInput = source in context.implicitExtensionInputs
+      return BindingRejection.OTHER_GRAPH.takeUnless { isCreatedThroughInput }
+    }
     val ownerGraphId = entry.ownerGraphId
     if (ownerGraphId != null) {
       if (entry is KaBinding.BoundInstance) {

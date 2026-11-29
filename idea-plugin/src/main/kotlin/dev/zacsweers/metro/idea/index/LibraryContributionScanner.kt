@@ -74,6 +74,7 @@ internal class LibraryContributionScanner(
     val bindings = mutableListOf<KaBinding>()
     val contributions = mutableListOf<ContributionEntry>()
     val graphInterfaces = mutableListOf<GraphInterfaceSurface>()
+    val factoryInputs = mutableListOf<FactoryInputEntry>()
     val references = mutableListOf<LibraryGraphRequest>()
     val dependencies = SourceClassDependencies.Builder(pointerManager, batch.dependencies)
     for (hint in captured) {
@@ -86,10 +87,12 @@ internal class LibraryContributionScanner(
       bindings += hint.metadata.bindings
       contributions += hint.metadata.contributions
       graphInterfaces += hint.metadata.graphInterfaces
+      factoryInputs += hint.factoryInputs
       references += hint.references
     }
     return LibraryContributionScan(
       LibraryContributions(bindings, contributions, graphInterfaces),
+      factoryInputs,
       references,
       dependencies.build(),
     )
@@ -160,6 +163,7 @@ internal class LibraryContributionScanner(
         null,
         LibraryContributions(emptyList(), emptyList(), emptyList()),
         emptyList(),
+        emptyList(),
         dependencies.build(),
       )
     val function = hint.pointer.element ?: return empty()
@@ -186,6 +190,7 @@ internal class LibraryContributionScanner(
       val bindings = mutableListOf<KaBinding>()
       val contributions = mutableListOf<ContributionEntry>()
       val graphInterfaces = mutableListOf<GraphInterfaceSurface>()
+      val factoryInputs = mutableListOf<FactoryInputEntry>()
       val references = mutableListOf<LibraryGraphRequest>()
       val fileIndex = ProjectFileIndex.getInstance(project)
       val recordFile: (PsiFile) -> Unit = { file ->
@@ -212,6 +217,7 @@ internal class LibraryContributionScanner(
         CapturedHint(
           id,
           LibraryContributions(bindings, contributions, graphInterfaces),
+          factoryInputs,
           references,
           dependencies.build(),
         )
@@ -265,8 +271,26 @@ internal class LibraryContributionScanner(
       }
       if (contribution.kind == ContributionEntry.Kind.GRAPH_INTERFACE) {
         val interfaceType = contributedType
+        // Implicit extension creators bind their parameters in the child they create. A factory
+        // input's leading instance joins the bindings the same way binary graph reads add it.
+        val onFactoryInput: (FactoryInputEntry) -> Unit = { input ->
+          val instance = input.bindings.firstOrNull()
+          if (instance is KaBinding.BoundInstance) {
+            bindings += instance
+          }
+          factoryInputs += input
+        }
         val graphMembers =
-          GraphMemberExtractor(options, pointerManager, bindings, recordFile, { _, _ -> }, {})
+          GraphMemberExtractor(
+            options,
+            pointerManager,
+            bindings,
+            recordFile,
+            { _, _ -> },
+            {},
+            onFactoryInput = onFactoryInput,
+            onInstanceBinding = bindings::add,
+          )
         val surface = graphMembers.interfaceSurface(this, contribution, interfaceType)
         graphInterfaces += surface
         for (reference in surface.extensionCreations) {
@@ -445,6 +469,8 @@ internal class LibraryContributionScanner(
   private class CapturedHint(
     val id: ContributionHintId?,
     val metadata: LibraryContributions,
+    /** Inputs of implicit extension creators that this hint's graph interface declares. */
+    val factoryInputs: List<FactoryInputEntry>,
     val references: List<LibraryGraphRequest>,
     val dependencies: SourceClassDependencies,
   )
@@ -453,6 +479,11 @@ internal class LibraryContributionScanner(
 /** Detached metadata and graph work discovered by one ordered hint batch. */
 internal class LibraryContributionScan(
   val metadata: LibraryContributions,
+  /**
+   * Inputs of contributed implicit extension creators. They merge with binary graph inputs, because
+   * each one belongs to the binary child it creates.
+   */
+  val factoryInputs: List<FactoryInputEntry>,
   val references: List<LibraryGraphRequest>,
   val dependencies: SourceClassDependencies,
 ) {
@@ -460,6 +491,7 @@ internal class LibraryContributionScan(
     val EMPTY =
       LibraryContributionScan(
         LibraryContributions(emptyList(), emptyList(), emptyList()),
+        emptyList(),
         emptyList(),
         SourceClassDependencies.EMPTY,
       )
