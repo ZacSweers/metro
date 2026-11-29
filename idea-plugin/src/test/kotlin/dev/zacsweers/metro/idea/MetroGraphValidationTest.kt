@@ -1415,6 +1415,7 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
   }
 
   fun testMultibindingConflictWithWrappedRequests() {
+    module.addKotlinStdlibLibrary()
     val result =
       validate(
         """
@@ -1422,19 +1423,23 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
         interface AppGraph {
           val strings: () -> Set<String>
           val ints: () -> Map<String, () -> Int>
+          val longs: Lazy<Set<Long>>
 
           @Provides fun provideStrings(): Set<String> = setOf("whole")
           @Provides @IntoSet fun provideString(): String = "a"
 
           @Provides fun provideInts(): Map<String, () -> Int> = mapOf("whole" to { 1 })
           @Provides @IntoMap @StringKey("a") fun provideInt(): Int = 2
+
+          @Provides fun provideLongs(): Set<Long> = setOf(1L)
+          @Provides @IntoSet fun provideLong(): Long = 2L
         }
         """,
       )
 
     assertEquals(
       result.diagnostics.joinToString { it.render() },
-      listOf(MetroDiagnosticId.MULTIBINDING_CONFLICT, MetroDiagnosticId.MULTIBINDING_CONFLICT),
+      List(3) { MetroDiagnosticId.MULTIBINDING_CONFLICT },
       result.diagnostics.map { it.id },
     )
   }
