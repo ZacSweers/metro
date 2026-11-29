@@ -1093,6 +1093,7 @@ class MetroIndexDependenciesTest : BasePlatformTestCase() {
   }
 
   fun testWrappedSetAccessorsMatchElementsContributions() {
+    module.addKotlinStdlibLibrary()
     val file =
       myFixture.configureMetroFile(
         """
@@ -1122,6 +1123,7 @@ class MetroIndexDependenciesTest : BasePlatformTestCase() {
   }
 
   fun testPlainSetContributionsStaySeparateFromWrappedSets() {
+    module.addKotlinStdlibLibrary()
     val file =
       myFixture.configureMetroFile(
         """
@@ -1151,6 +1153,7 @@ class MetroIndexDependenciesTest : BasePlatformTestCase() {
   }
 
   fun testMapValueWrappersShareContributions() {
+    module.addKotlinStdlibLibrary()
     val file =
       myFixture.configureMetroFile(
         """

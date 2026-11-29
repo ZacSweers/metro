@@ -103,6 +103,7 @@ internal class BindingGraphGenerator(
             parentContext = parentContext,
             bindingLookupCache = bindingLookupCache,
             decisionCapture = decisionCapture,
+            dynamicTypeKeys = node.dynamicTypeKeys.keys,
           )
         }
 
@@ -204,6 +205,10 @@ internal class BindingGraphGenerator(
     // Collect all inherited data from extended nodes in a single pass
     val inheritedData = trace("Collect inherited data") { collectInheritedData(node) }
     val inheritedProviderFactories = inheritedData.providerFactories
+    bindingLookup.registerGraphLevels(
+      ownKeys = node.directlyProvidedKeys,
+      inheritedKeyDepths = inheritedData.keyDepths,
+    )
 
     // Collect provider candidates (flatten from lists) before registering either binding kind.
     // Priority can compare a generated provider against an alias for the same contribution.
@@ -541,9 +546,26 @@ internal class BindingGraphGenerator(
       contextualTypeKey: IrContextualTypeKey,
       getter: IrSimpleFunction,
       multibinds: IrAnnotation,
+      isLocallyDeclared: Boolean,
+      sourceDeclaration: IrSimpleFunction =
+        getter.originalDeclarationIfOverride() as IrSimpleFunction,
     ) {
+      // This graph is level 0. A parent's level lets a closer whole-collection binding replace it.
+      val depth =
+        if (isLocallyDeclared) {
+          0
+        } else {
+          inheritedData.multibindsDeclarationDepths[contextualTypeKey.typeKey]
+        }
+
       // Register the @Multibinds declaration for lazy creation
-      bindingLookup.registerMultibindsDeclaration(contextualTypeKey.typeKey, getter, multibinds)
+      bindingLookup.registerMultibindsDeclaration(
+        contextualTypeKey.typeKey,
+        getter,
+        multibinds,
+        sourceDeclaration,
+        depth,
+      )
 
       // Record an IC lookup
       trackClassLookup(node.sourceGraph, getter.propertyIfAccessorCompat.parentAsClass)
@@ -569,6 +591,10 @@ internal class BindingGraphGenerator(
           contextKey,
           multibindsCallable.callableMetadata.signatureFunction,
           multibindsCallable.callableMetadata.annotations.multibinds!!,
+          isLocallyDeclared = multibindsCallable in node.multibindsCallables,
+          sourceDeclaration =
+            multibindsCallable.callableMetadata.function.originalDeclarationIfOverride()
+              as IrSimpleFunction,
         )
       }
     }
@@ -623,7 +649,8 @@ internal class BindingGraphGenerator(
         addAll(inheritedData.multibindingAccessors)
       }
 
-      for (accessor in accessorsToAdd) {
+      val ownAccessorCount = node.accessors.size
+      for ((index, accessor) in accessorsToAdd.withIndex()) {
         val (contextualTypeKey, getter, _) = accessor
         val multibinds = getter.annotations.multibinds
         val isMultibindingDeclaration = multibinds != null
@@ -633,7 +660,12 @@ internal class BindingGraphGenerator(
             accessor,
             IrBindingStack.Entry.requestedAt(contextualTypeKey, getter.ir),
           )
-          registerMultibindsDeclaration(contextualTypeKey, getter.ir, multibinds)
+          registerMultibindsDeclaration(
+            contextualTypeKey,
+            getter.ir,
+            multibinds,
+            isLocallyDeclared = index < ownAccessorCount,
+          )
         } else {
           graph.addAccessor(
             accessor,
@@ -1022,10 +1054,22 @@ internal class BindingGraphGenerator(
     val multibindingAccessors = mutableListOf<GraphAccessor>()
     // Generic candidates from closer parents. Parents iterate nearest first.
     val closerGenericCandidates = mutableListOf<GenericBindingCandidate>()
+    // The nearest parent level that declares each key. 1 is the direct parent.
+    val keyDepths = mutableMapOf<IrTypeKey, Int>()
+    val multibindsDeclarationDepths = mutableMapOf<IrTypeKey, Int>()
+    var depth = 0
 
     for ((typeKey, extendedNode) in node.allParentGraphs) {
+      depth++
       val isDynamicParent =
         extendedNode is GraphNode.Local && extendedNode.dynamicTypeKeys.isNotEmpty()
+
+      // Graph-private keys aren't visible to child graphs, so they don't count as declared here.
+      for (key in extendedNode.directlyProvidedKeys) {
+        if (key !in extendedNode.graphPrivateKeys) {
+          keyDepths.putIfAbsent(key, depth)
+        }
+      }
 
       // Candidates on one level don't shadow each other, so they join the closer list afterward.
       val levelGenericCandidates = mutableListOf<GenericBindingCandidate>()
@@ -1168,6 +1212,7 @@ internal class BindingGraphGenerator(
       for (callable in extendedNode.multibindsCallables) {
         if (callable.typeKey in extendedNode.graphPrivateKeys) continue
         multibindsCallables.add(callable)
+        multibindsDeclarationDepths.putIfAbsent(callable.typeKey, depth)
       }
 
       // Collect optional keys.
@@ -1194,6 +1239,7 @@ internal class BindingGraphGenerator(
       for (accessor in extendedNode.accessors) {
         if (accessor.contextKey.typeKey in extendedNode.graphPrivateKeys) continue
         if (accessor.metroFunction.annotations.isMultibinds) {
+          multibindsDeclarationDepths.putIfAbsent(accessor.contextKey.typeKey, depth)
           val function = accessor.metroFunction.ir
           val property = function.correspondingPropertySymbol?.owner
           val declaration = (property ?: function).originalDeclarationIfOverride()
@@ -1215,6 +1261,8 @@ internal class BindingGraphGenerator(
       optionalKeys = optionalKeys,
       supertypeAliases = supertypeAliases,
       multibindingAccessors = multibindingAccessors,
+      keyDepths = keyDepths,
+      multibindsDeclarationDepths = multibindsDeclarationDepths,
       rejectedCandidates = rejectedCandidates.orEmpty(),
     )
   }
@@ -1231,6 +1279,8 @@ private class RawInheritedGraphData(
   val optionalKeys: Map<IrTypeKey, Set<BindsOptionalOfCallable>>,
   val supertypeAliases: Map<IrTypeKey, IrTypeKey>,
   val multibindingAccessors: List<GraphAccessor>,
+  val keyDepths: Map<IrTypeKey, Int>,
+  val multibindsDeclarationDepths: Map<IrTypeKey, Int>,
   val rejectedCandidates: List<RejectedBindingDecision>,
 ) {
   fun applyDirectlyProvidedFilter(
@@ -1268,6 +1318,8 @@ private class RawInheritedGraphData(
       optionalKeys = optionalKeys,
       supertypeAliases = supertypeAliases,
       multibindingAccessors = multibindingAccessors,
+      keyDepths = keyDepths,
+      multibindsDeclarationDepths = multibindsDeclarationDepths,
     )
   }
 }
@@ -1317,4 +1369,7 @@ private data class InheritedGraphData(
   val optionalKeys: Map<IrTypeKey, Set<BindsOptionalOfCallable>>,
   val supertypeAliases: Map<IrTypeKey, IrTypeKey>,
   val multibindingAccessors: List<GraphAccessor>,
+  /** The nearest parent level that declares each key. 1 is the parent. */
+  val keyDepths: Map<IrTypeKey, Int>,
+  val multibindsDeclarationDepths: Map<IrTypeKey, Int>,
 )

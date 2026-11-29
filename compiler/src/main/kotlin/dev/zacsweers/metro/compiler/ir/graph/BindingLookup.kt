@@ -15,6 +15,7 @@ import dev.zacsweers.metro.compiler.graph.DerivedCandidateSelection
 import dev.zacsweers.metro.compiler.graph.MAX_DERIVED_BINDING_DEPTH
 import dev.zacsweers.metro.compiler.graph.explanation.BindingReason
 import dev.zacsweers.metro.compiler.graph.isDivergentDerivation
+import dev.zacsweers.metro.compiler.graph.isMultibindingReplacedByDirectBinding
 import dev.zacsweers.metro.compiler.graph.selectBinding
 import dev.zacsweers.metro.compiler.graph.selectMostSpecificCandidate
 import dev.zacsweers.metro.compiler.graph.toText
@@ -82,6 +83,8 @@ internal class BindingLookup(
   internal val parentContext: ParentContextReader?,
   private val bindingLookupCache: BindingLookupCache,
   private val decisionCapture: BindingDecisionCapture? = null,
+  /** Keys that a dynamic graph's containers replace. Empty for graphs that aren't dynamic. */
+  private val dynamicTypeKeys: Set<IrTypeKey> = emptySet(),
 ) {
 
   // The latest binding registered for each key.
@@ -118,11 +121,17 @@ internal class BindingLookup(
   // Index from bindingId to multibinding for lookup when registering contributions
   private val multibindingsByBindingId = mutableMapOf<String, IrBinding.Multibinding>()
 
-  /** Information about an explicit @Multibinds declaration */
+  /**
+   * Information about an explicit @Multibinds declaration. Diagnostics point at [sourceDeclaration]
+   * because [declaration] can be a generated signature mirror.
+   */
   private data class MultibindsDeclaration(
     val declaration: IrSimpleFunction,
     val annotation: IrAnnotation,
     val allowEmpty: Boolean,
+    val sourceDeclaration: IrSimpleFunction = declaration,
+    /** See [graphDepthOf]. */
+    val depth: Int?,
   )
 
   // Explicit @Multibinds declarations
@@ -136,6 +145,10 @@ internal class BindingLookup(
   private val optionalBindingsCache = mutableMapOf<IrTypeKey, IrBinding.CustomWrapper>()
   // Keys explicitly declared in this graph (for unused key reporting)
   private val locallyDeclaredKeys = mutableSetOf<IrTypeKey>()
+
+  // Graph levels for graphDepthOf.
+  private var ownKeys: Set<IrTypeKey> = emptySet()
+  private var inheritedKeyDepths: Map<IrTypeKey, Int> = emptyMap()
 
   // Keep the selected declaration for diagnostics, including derived bindings.
   val skippedDirectMapRequests: Map<IrTypeKey, Pair<IrContextualTypeKey, IrBinding>>
@@ -539,12 +552,15 @@ internal class BindingLookup(
    * @param typeKey The multibinding type key (Set<T> or Map<K, V>)
    * @param declaration The getter function with @Multibinds
    * @param annotation The @Multibinds annotation
+   * @param sourceDeclaration The function the user wrote, if [declaration] is a generated mirror
    */
   context(context: IrMetroContext)
   fun registerMultibindsDeclaration(
     typeKey: IrTypeKey,
     declaration: IrSimpleFunction,
     annotation: IrAnnotation,
+    sourceDeclaration: IrSimpleFunction = declaration,
+    depth: Int?,
   ) {
     val existing = multibindsDeclarations[typeKey]
     if (existing != null) {
@@ -552,11 +568,42 @@ internal class BindingLookup(
       // Prefer the one with allowEmpty = true if either has it
       val newAllowEmpty = existing.allowEmpty || annotation.allowEmpty()
       multibindsDeclarations[typeKey] =
-        MultibindsDeclaration(declaration, annotation, newAllowEmpty)
+        MultibindsDeclaration(
+          declaration,
+          annotation,
+          newAllowEmpty,
+          sourceDeclaration,
+          depth = closerDepth(existing.depth, depth),
+        )
     } else {
       multibindsDeclarations[typeKey] =
-        MultibindsDeclaration(declaration, annotation, annotation.allowEmpty())
+        MultibindsDeclaration(
+          declaration,
+          annotation,
+          annotation.allowEmpty(),
+          sourceDeclaration,
+          depth,
+        )
     }
+  }
+
+  /** Records the keys this graph declares and the parent level that declares each other key. */
+  fun registerGraphLevels(ownKeys: Set<IrTypeKey>, inheritedKeyDepths: Map<IrTypeKey, Int>) {
+    this.ownKeys = ownKeys
+    this.inheritedKeyDepths = inheritedKeyDepths
+  }
+
+  /**
+   * Returns how many graph levels up [key] is declared. This graph is 0 and its parent is 1.
+   * Returns null for an unknown level, like an included graph's accessor in a parent graph.
+   */
+  private fun graphDepthOf(key: IrTypeKey): Int? {
+    val isOwnKey = key in ownKeys || key in locallyDeclaredKeys
+    if (isOwnKey) {
+      return 0
+    }
+
+    return inheritedKeyDepths[key]
   }
 
   /**
@@ -794,6 +841,7 @@ internal class BindingLookup(
     contextKey: IrContextualTypeKey,
     currentBindings: ScatterMap<IrTypeKey, IrBinding>,
     stack: IrBindingStack,
+    onMultibindingConflict: (MultibindingConflict) -> Unit = {},
     onDuplicateBindings: (IrTypeKey, List<IrBinding>) -> Unit,
   ): Set<IrBinding> =
     context(metroContext) {
@@ -801,13 +849,25 @@ internal class BindingLookup(
 
       val selected =
         selectBinding<Set<IrBinding>>(
-          registered = { lookupRegisteredOrDynamic(contextKey, stack, onDuplicateBindings) },
+          registered = {
+            lookupRegisteredOrDynamic(
+              contextKey,
+              stack,
+              onMultibindingConflict,
+              onDuplicateBindings,
+            )
+          },
           multibinding = { lookupMultibinding(contextKey, stack) },
           optional = { lookupOptionalBinding(contextKey, stack) },
           derived = { deriveBinding(contextKey, stack, onlyDynamic = false) },
           implicit = {
-            lookupClassMapAdapter(contextKey, currentBindings, stack, onDuplicateBindings)
-              ?: lookupImplicitBinding(contextKey, currentBindings, stack)
+            lookupClassMapAdapter(
+              contextKey,
+              currentBindings,
+              stack,
+              onMultibindingConflict,
+              onDuplicateBindings,
+            ) ?: lookupImplicitBinding(contextKey, currentBindings, stack)
           },
         )
 
@@ -827,11 +887,13 @@ internal class BindingLookup(
     requested: IrContextualTypeKey,
     currentBindings: ScatterMap<IrTypeKey, IrBinding>,
     stack: IrBindingStack,
+    onMultibindingConflict: (MultibindingConflict) -> Unit,
     onDuplicateBindings: (IrTypeKey, List<IrBinding>) -> Unit,
   ): Set<IrBinding>? {
     val sourceKey = requested.typeKey.kotlinClassMapKey() ?: return null
     val source = requested.classMapSource(sourceKey)
-    val matches = lookup(source, currentBindings, stack, onDuplicateBindings)
+    val matches =
+      lookup(source, currentBindings, stack, onMultibindingConflict, onDuplicateBindings)
     if (matches.none { !it.isTransient }) {
       return null
     }
@@ -857,10 +919,13 @@ internal class BindingLookup(
   private fun lookupRegisteredOrDynamic(
     contextKey: IrContextualTypeKey,
     stack: IrBindingStack,
+    onMultibindingConflict: (MultibindingConflict) -> Unit,
     onDuplicateBindings: (IrTypeKey, List<IrBinding>) -> Unit,
   ): Set<IrBinding>? {
     val registered = lookupRegisteredBinding(contextKey, stack, onDuplicateBindings)
     if (registered != null) {
+      // The registered binding still wins so the rest of the graph can be validated.
+      findMultibindingConflict(contextKey.typeKey, registered)?.let(onMultibindingConflict)
       return registered
     }
 
@@ -1011,6 +1076,89 @@ internal class BindingLookup(
     val multibinding = getOrCreateMultibindingIfNeeded(contextKey.typeKey) ?: return null
     decisionCapture?.selected(contextKey, stack, multibinding)
     return setOf(multibinding)
+  }
+
+  /**
+   * Returns the conflict when [registered], a whole `Set` or `Map` binding, would hide [key]'s
+   * contributions or `@Multibinds` declaration. Dynamic replacements and contributions don't
+   * conflict. Contributions from farther graphs are replaced, as decided by
+   * [isMultibindingReplacedByDirectBinding].
+   */
+  context(context: IrMetroContext)
+  private fun findMultibindingConflict(
+    key: IrTypeKey,
+    registered: Set<IrBinding>,
+  ): MultibindingConflict? {
+    if (key in dynamicTypeKeys) {
+      return null
+    }
+
+    val multibinding = multibindingsCache[key]
+    val registeredDeclaration = multibindsDeclarations[key]
+    val hasNoMultibinding = multibinding == null && registeredDeclaration == null
+    if (hasNoMultibinding) {
+      return null
+    }
+
+    // Keep only the contributions and declaration that the whole binding doesn't replace.
+    val directDepth = graphDepthOf(key)
+    val contributionKeys =
+      multibinding?.sourceBindings.orEmpty().filter { contributionKey ->
+        val isDynamic = contributionKey in dynamicTypeKeys
+        val isReplaced =
+          isMultibindingReplacedByDirectBinding(graphDepthOf(contributionKey), directDepth)
+        !isDynamic && !isReplaced
+      }
+    val declaration = registeredDeclaration?.takeUnless {
+      isMultibindingReplacedByDirectBinding(it.depth, directDepth)
+    }
+    if (contributionKeys.isEmpty() && declaration == null) {
+      return null
+    }
+
+    // Duplicates are reported on their own, but list them all here too.
+    val duplicates = duplicateBindings[key]
+    val cached = bindingsCache[key]
+    val directBindings =
+      when {
+        duplicates != null -> duplicates.toList()
+        cached != null -> listOf(cached)
+        else -> registered.toList()
+      }
+
+    // Scoped contributions from a parent graph are only reachable through the parent's instance.
+    val contributions = contributionKeys.mapNotNull { bindingsCache[it] }
+    val declarationBinding = declaration?.let {
+      IrBinding.Multibinding.fromMultibindsDeclaration(
+        getter = it.sourceDeclaration,
+        multibinds = it.annotation,
+        contextualTypeKey = IrContextualTypeKey(key),
+      )
+    }
+
+    return MultibindingConflict(
+      key = key,
+      directBindings = directBindings,
+      contributions = contributions,
+      parentContributionCount = contributionKeys.size - contributions.size,
+      declaration = declarationBinding,
+    )
+  }
+
+  /**
+   * Returns the conflicts for registered keys, requested or not, for full binding graph validation.
+   * Unrequested parent bindings aren't checked because creating them marks them as used.
+   */
+  context(context: IrMetroContext)
+  fun findRegisteredMultibindingConflicts(): List<MultibindingConflict> {
+    val multibindingKeys = mutableSetOf<IrTypeKey>()
+    multibindingKeys += multibindingsCache.keys
+    multibindingKeys += multibindsDeclarations.keys
+
+    return multibindingKeys.mapNotNull { key ->
+      val binding = bindingsCache[key] ?: return@mapNotNull null
+      findMultibindingConflict(key, setOf(binding))
+    }
   }
 
   /** Returns the optional binding for [contextKey] if it has a `@BindsOptionalOf` declaration. */
@@ -1855,3 +2003,24 @@ internal class DerivedBindingConflict(
   val selected: GenericBindingCandidate,
   val candidates: List<GenericBindingCandidate>,
 )
+
+/**
+ * A `Set` or `Map` [key] with a whole-collection binding and contributions or a `@Multibinds`
+ * [declaration]. [parentContributionCount] counts scoped contributions only a parent can locate.
+ */
+internal class MultibindingConflict(
+  val key: IrTypeKey,
+  val directBindings: List<IrBinding>,
+  val contributions: List<IrBinding>,
+  val parentContributionCount: Int,
+  val declaration: IrBinding.Multibinding?,
+)
+
+/** Returns the closer of two graph levels. An unknown level wins, so it's never replaced. */
+private fun closerDepth(first: Int?, second: Int?): Int? {
+  if (first == null || second == null) {
+    return null
+  }
+
+  return minOf(first, second)
+}

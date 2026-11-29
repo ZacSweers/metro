@@ -1388,6 +1388,250 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
   }
 
+  fun testMultibindingConflictWithWholeSetOrMapInOneGraph() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val strings: Set<String>
+          val ints: Map<String, Int>
+
+          @Provides fun provideStrings(): Set<String> = setOf("whole")
+          @Provides @IntoSet fun provideString(): String = "a"
+
+          @Provides fun provideInts(): Map<String, Int> = mapOf("whole" to 1)
+          @Provides @IntoMap @StringKey("a") fun provideInt(): Int = 2
+        }
+        """,
+      )
+
+    assertEquals(
+      listOf(MetroDiagnosticId.MULTIBINDING_CONFLICT, MetroDiagnosticId.MULTIBINDING_CONFLICT),
+      result.diagnostics.map { it.id },
+    )
+    // The whole binding and the contribution ride along for navigation.
+    assertEquals(listOf(2, 2), result.diagnostics.map { it.related.size })
+  }
+
+  fun testMultibindingConflictWithWrappedRequests() {
+    module.addKotlinStdlibLibrary()
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val strings: () -> Set<String>
+          val ints: () -> Map<String, () -> Int>
+          val longs: Lazy<Set<Long>>
+
+          @Provides fun provideStrings(): Set<String> = setOf("whole")
+          @Provides @IntoSet fun provideString(): String = "a"
+
+          @Provides fun provideInts(): Map<String, () -> Int> = mapOf("whole" to { 1 })
+          @Provides @IntoMap @StringKey("a") fun provideInt(): Int = 2
+
+          @Provides fun provideLongs(): Set<Long> = setOf(1L)
+          @Provides @IntoSet fun provideLong(): Long = 2L
+        }
+        """,
+      )
+
+    assertEquals(
+      result.diagnostics.joinToString { it.render() },
+      List(3) { MetroDiagnosticId.MULTIBINDING_CONFLICT },
+      result.diagnostics.map { it.id },
+    )
+  }
+
+  /** A provider-map request can't use a plain direct map, so it uses the multibinding instead. */
+  fun testProviderMapRequestOverPlainDirectMapIsNotAConflict() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val ints: Map<String, () -> Int>
+
+          @Provides fun provideInts(): Map<String, Int> = mapOf("whole" to 1)
+          @Provides @IntoMap @StringKey("a") fun provideInt(): Int = 2
+        }
+        """,
+      )
+
+    val ids = result.diagnostics.map { it.id }
+    assertFalse(ids.toString(), MetroDiagnosticId.MULTIBINDING_CONFLICT in ids)
+  }
+
+  fun testMultibindingConflictWithMultibindsDeclaration() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          @Multibinds(allowEmpty = true) val strings: Set<String>
+
+          @Provides fun provideStrings(): Set<String> = setOf("whole")
+        }
+        """,
+      )
+
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.MULTIBINDING_CONFLICT, diagnostic.id)
+    assertEquals(1, diagnostic.related.filterIsInstance<KaBinding.Multibinding>().size)
+  }
+
+  fun testMultibindingConflictWithIncludedAccessor() {
+    val result =
+      validate(
+        """
+        interface Dependencies {
+          val strings: Set<String>
+        }
+
+        @DependencyGraph
+        interface AppGraph {
+          val strings: Set<String>
+
+          @Provides @IntoSet fun provideString(): String = "a"
+
+          @DependencyGraph.Factory
+          fun interface Factory {
+            fun create(@Includes dependencies: Dependencies): AppGraph
+          }
+        }
+        """,
+      )
+
+    assertEquals(
+      listOf(MetroDiagnosticId.MULTIBINDING_CONFLICT),
+      result.diagnostics.map { it.id },
+    )
+  }
+
+  /** A child's contribution adds to a collection, so it can't replace the parent's whole set. */
+  fun testMultibindingConflictWithParentWholeSetAndChildContribution() {
+    val result =
+      validate(
+        """
+        @GraphExtension
+        interface ChildGraph {
+          val strings: Set<String>
+
+          @Provides @IntoSet fun provideChild(): String = "child"
+        }
+
+        @DependencyGraph
+        interface AppGraph {
+          val child: ChildGraph
+
+          @Provides fun provideStrings(): Set<String> = setOf("parent")
+        }
+        """,
+        graphName = "ChildGraph",
+      )
+
+    assertEquals(
+      listOf(MetroDiagnosticId.MULTIBINDING_CONFLICT),
+      result.diagnostics.map { it.id },
+    )
+  }
+
+  /** A child's whole set replaces every kind of parent contribution, like other parent bindings. */
+  fun testChildWholeSetReplacesParentContributions() {
+    val result =
+      validate(
+        """
+        interface Service
+
+        @Inject @ContributesIntoSet(AppScope::class) class ContributedService : Service
+
+        @Inject class BoundService : Service
+
+        @GraphExtension
+        interface ChildGraph {
+          val strings: Set<String>
+          val services: Set<Service>
+
+          @Provides fun provideStrings(): Set<String> = setOf("child")
+          @Provides fun provideServices(): Set<Service> = emptySet()
+        }
+
+        @DependencyGraph(AppScope::class)
+        interface AppGraph {
+          val child: ChildGraph
+
+          @Multibinds(allowEmpty = true) val strings: Set<String>
+
+          @Provides @IntoSet fun provideParent(): String = "parent"
+          @Provides @IntoSet @SingleIn(AppScope::class) fun provideScoped(): String = "scoped"
+          @Binds @IntoSet val BoundService.bind: Service
+        }
+        """,
+        graphName = "ChildGraph",
+      )
+
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
+  /** A child's own contributions still conflict with its own whole set. */
+  fun testMultibindingConflictListsOnlyTheChildContributions() {
+    val result =
+      validate(
+        """
+        @GraphExtension
+        interface ChildGraph {
+          val strings: Set<String>
+
+          @Provides fun provideStrings(): Set<String> = setOf("child")
+          @Provides @IntoSet fun provideChild(): String = "child"
+        }
+
+        @DependencyGraph
+        interface AppGraph {
+          val child: ChildGraph
+
+          @Provides @IntoSet fun provideParent(): String = "parent"
+        }
+        """,
+        graphName = "ChildGraph",
+      )
+
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.MULTIBINDING_CONFLICT, diagnostic.id)
+    assertEquals(2, diagnostic.related.size)
+    assertFalse(diagnostic.render(), "provideParent" in diagnostic.render())
+  }
+
+  fun testMiddleWholeSetReplacesRootContributionsForLeaf() {
+    val result =
+      validate(
+        """
+        @GraphExtension
+        interface LeafGraph {
+          val strings: Set<String>
+        }
+
+        @GraphExtension
+        interface MiddleGraph {
+          val leaf: LeafGraph
+
+          @Provides fun provideStrings(): Set<String> = setOf("middle")
+        }
+
+        @DependencyGraph
+        interface AppGraph {
+          val middle: MiddleGraph
+
+          @Provides @IntoSet fun provideRoot(): String = "root"
+        }
+        """,
+        graphName = "LeafGraph",
+      )
+
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
   fun testAnyMultibindsDeclarationCanAllowEmpty() {
     val result =
       validate(

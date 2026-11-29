@@ -27,3 +27,20 @@ public inline fun <T : Any> selectBinding(
   if (derivedBinding != null) return derivedBinding
   return implicit()
 }
+
+/**
+ * Returns true when a whole `Set` or `Map` binding replaces a contribution or `@Multibinds`
+ * declaration. Each depth is a graph level, where 0 is the graph doing the lookup and 1 is its
+ * parent. Only a closer whole binding replaces a farther contribution. An unknown level never
+ * replaces anything.
+ */
+public fun isMultibindingReplacedByDirectBinding(
+  contributionDepth: Int?,
+  directDepth: Int?,
+): Boolean {
+  if (contributionDepth == null || directDepth == null) {
+    return false
+  }
+
+  return contributionDepth > directDepth
+}

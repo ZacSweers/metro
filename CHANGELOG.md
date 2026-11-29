@@ -66,8 +66,36 @@ Changelog
 - **[IDEA]** In projects without graphs, **Find Usages** no longer reports consumers for generic providers when derived bindings are disabled.
 - **[IDEA]** Resolve a qualified `@Inject` class or `@AssistedFactory` for a request with no qualifier, like the compiler does. Previously, graph validation reported a missing binding and editor navigation found no binding for the request.
 
-## Changes
+### Changes
 
+- **[core]** Report a new `Metro/MultibindingConflict` error when a `Set` or `Map` key has both a direct binding and multibinding contributions or a `@Multibinds` declaration. Previously, this compiled and Metro silently dropped the contributions, so code that compiled before can now fail.
+    ```kotlin
+    @DependencyGraph
+    interface AppGraph {
+      val strings: Set<String>
+
+      // Error: Metro/MultibindingConflict
+      @Provides fun strings(): Set<String> = setOf("a")
+      @Provides @IntoSet fun b(): String = "b"
+    }
+    ```
+    A graph extension's contributions to a `Set` or `Map` that its parent provides directly are an error too.
+    ```kotlin
+    @DependencyGraph
+    interface AppGraph {
+      @Provides fun strings(): Set<String> = setOf("a")
+      fun child(): ChildGraph
+    }
+
+    @GraphExtension
+    interface ChildGraph {
+      val strings: Set<String>
+
+      // Error: Metro/MultibindingConflict
+      @Provides @IntoSet fun b(): String = "b"
+    }
+    ```
+    A graph extension's own whole `Set` or `Map` still replaces its parent's contributions.
 - Test Kotlin `2.5.0-RC2`.
 - **[compat]** Support Kotlin `2.5.20-dev-6103`.
 
