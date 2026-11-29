@@ -336,6 +336,42 @@ class MetroDynamicGraphTest : BasePlatformTestCase() {
     )
   }
 
+  /** A dynamic container's whole set replaces the real contributions without a conflict. */
+  fun testDynamicWholeSetReplacesContributionsWithoutConflict() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @BindingContainer
+        object RealBindings {
+          @Provides @IntoSet fun realString(): String = "real"
+        }
+
+        @BindingContainer
+        object FakeBindings {
+          @Provides fun fakeStrings(): Set<String> = setOf("fake")
+        }
+
+        @DependencyGraph(bindingContainers = [RealBindings::class])
+        interface AppGraph {
+          val strings: Set<String>
+        }
+
+        val dynamicGraph = createDynamicGraph<AppGraph>(FakeBindings)
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val graph = index.graphs.single { it.name == "AppGraph" }
+    val context = index.contextsFor(graph).single { it.dynamicGraph != null }
+    val diagnostics =
+      project
+        .service<MetroGraphValidationService>()
+        .validate(file, context)
+        .requireCompleted()
+        .diagnostics
+
+    assertTrue(diagnostics.joinToString { it.render() }, diagnostics.isEmpty())
+  }
+
   fun testMultipleDynamicBindingsForOneKeyRemainDuplicates() {
     val file =
       myFixture.configureMetroFile(

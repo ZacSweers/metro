@@ -15,6 +15,7 @@ import dev.zacsweers.metro.compiler.graph.DerivedCandidateSelection
 import dev.zacsweers.metro.compiler.graph.MAX_DERIVED_BINDING_DEPTH
 import dev.zacsweers.metro.compiler.graph.explanation.BindingReason
 import dev.zacsweers.metro.compiler.graph.isDivergentDerivation
+import dev.zacsweers.metro.compiler.graph.isMultibindingReplacedByDirectBinding
 import dev.zacsweers.metro.compiler.graph.selectBinding
 import dev.zacsweers.metro.compiler.graph.selectMostSpecificCandidate
 import dev.zacsweers.metro.compiler.graph.toText
@@ -1094,7 +1095,7 @@ internal class BindingLookup(
    *
    * A graph extension's binding replaces a parent graph's binding for the same key. The same rule
    * applies here. Contributions and declarations from a farther graph than the whole binding are
-   * replaced by it, so they don't conflict. See [isReplacedByDirectBinding].
+   * replaced by it, so they don't conflict. See [isMultibindingReplacedByDirectBinding].
    *
    * A direct map whose value wrappers don't match the request never gets here. That request uses
    * the multibinding, so nothing is dropped.
@@ -1120,11 +1121,12 @@ internal class BindingLookup(
     val contributionKeys =
       multibinding?.sourceBindings.orEmpty().filter { contributionKey ->
         val isDynamic = contributionKey in dynamicTypeKeys
-        val isReplaced = isReplacedByDirectBinding(graphDepthOf(contributionKey), directDepth)
+        val isReplaced =
+          isMultibindingReplacedByDirectBinding(graphDepthOf(contributionKey), directDepth)
         !isDynamic && !isReplaced
       }
     val declaration = registeredDeclaration?.takeUnless {
-      isReplacedByDirectBinding(it.depth, directDepth)
+      isMultibindingReplacedByDirectBinding(it.depth, directDepth)
     }
     if (contributionKeys.isEmpty() && declaration == null) {
       return null
@@ -1157,22 +1159,6 @@ internal class BindingLookup(
       parentContributionCount = contributionKeys.size - contributions.size,
       declaration = declarationBinding,
     )
-  }
-
-  /**
-   * Returns true when a whole-collection binding [directDepth] levels up replaces a contribution or
-   * `@Multibinds` declaration [contributionDepth] levels up. This follows Metro's rule that a graph
-   * extension's own binding replaces a parent graph's binding for the same key. Only a closer
-   * binding replaces a farther one. A child's contributions next to a parent's whole collection
-   * still conflict, because a contribution adds to a collection and can't replace one. An unknown
-   * level never replaces anything.
-   */
-  private fun isReplacedByDirectBinding(contributionDepth: Int?, directDepth: Int?): Boolean {
-    if (contributionDepth == null || directDepth == null) {
-      return false
-    }
-
-    return contributionDepth > directDepth
   }
 
   /**

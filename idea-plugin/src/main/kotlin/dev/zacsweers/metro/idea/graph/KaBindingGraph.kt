@@ -131,7 +131,11 @@ internal class KaBindingGraph(
       computeBindings = { contextKey, _, stack ->
         val requestingKey = stack.requestingKeyFor(contextKey.typeKey)
         val resolved =
-          bindingLookup.lookup(contextKey, requestingKey) { key, bindings ->
+          bindingLookup.lookup(
+            contextKey,
+            requestingKey,
+            onMultibindingConflict = { conflict -> reportMultibindingConflict(conflict, stack) },
+          ) { key, bindings ->
             reportDuplicateBindings(key, bindings, stack)
           }
         for (binding in resolved) {
@@ -306,6 +310,30 @@ internal class KaBindingGraph(
     pendingRelated = bindings
     try {
       realGraph.reportDuplicateBindings(key, bindings, stack)
+    } finally {
+      pendingRelated = emptyList()
+    }
+  }
+
+  /** Keys already reported as multibinding conflicts, so each key is reported once. */
+  private val reportedMultibindingConflicts = HashSet<KaTypeKey>()
+
+  private fun reportMultibindingConflict(conflict: KaMultibindingConflict, stack: KaBindingStack) {
+    if (!reportedMultibindingConflicts.add(conflict.key)) {
+      return
+    }
+
+    // The IDE can locate parent contributions, so none are counted as unlocated.
+    pendingRelated = conflict.directBindings + conflict.contributions
+    try {
+      realGraph.reportMultibindingConflict(
+        key = conflict.key,
+        directBindings = conflict.directBindings,
+        contributions = conflict.contributions,
+        unlocatedContributionCount = 0,
+        isMap = conflict.isMap,
+        bindingStack = stack,
+      )
     } finally {
       pendingRelated = emptyList()
     }

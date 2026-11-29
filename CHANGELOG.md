@@ -68,7 +68,7 @@ Changelog
 
 ## Changes
 
-- **[IR]** Report a new `Metro/MultibindingConflict` error when a `Set` or `Map` key has both a direct binding and multibinding contributions or a `@Multibinds` declaration. Previously, this compiled and Metro silently dropped the contributions, so code that compiled before can now fail.
+- **[core]** Report a new `Metro/MultibindingConflict` error when a `Set` or `Map` key has both a direct binding and multibinding contributions or a `@Multibinds` declaration. Previously, this compiled and Metro silently dropped the contributions, so code that compiled before can now fail.
     ```kotlin
     @DependencyGraph
     interface AppGraph {

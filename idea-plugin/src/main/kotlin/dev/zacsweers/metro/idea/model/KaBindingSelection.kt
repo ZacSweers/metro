@@ -252,14 +252,7 @@ private fun BindingIndex.nearestExplicitBindings(
 
   // Included dependency accessors retain the compiler's duplicate checks against inherited
   // bindings.
-  val allDirectDeclarations = candidates.all {
-    when (it) {
-      is KaBinding.Provided,
-      is KaBinding.Alias -> true
-      is KaBinding.BoundInstance -> !it.isGraphInput && !it.isBindingContainerInput
-      else -> false
-    }
-  }
+  val allDirectDeclarations = candidates.all { it.isDirectGraphDeclaration() }
   if (!allDirectDeclarations) {
     return candidates
   }
@@ -272,6 +265,38 @@ private fun BindingIndex.nearestExplicitBindings(
     }
   }
   return candidates
+}
+
+/**
+ * True for a provider, alias, or bound instance that a graph declares itself. Only these replace a
+ * parent graph's binding for the same key. Included dependency accessors and graph inputs don't.
+ */
+internal fun KaBinding.isDirectGraphDeclaration(): Boolean {
+  return when (this) {
+    is KaBinding.Provided,
+    is KaBinding.Alias -> true
+    is KaBinding.BoundInstance -> !isGraphInput && !isBindingContainerInput
+    else -> false
+  }
+}
+
+/**
+ * Returns how many graphs up the parent chain [binding] is declared. The graph being validated is
+ * 0, its parent is 1, and so on. Returns null when no graph in the chain owns it.
+ */
+internal fun BindingIndex.graphDepthOf(
+  binding: KaBinding,
+  plan: BindingIndex.GraphQueryPlan,
+): Int? {
+  val chain = plan.structure.queryContext.graphContext.chain
+  for ((graphIndex, graph) in chain.withIndex()) {
+    checkCanceledEvery(graphIndex)
+    if (isBindingOwnedByGraph(binding, graph, plan)) {
+      return graphIndex
+    }
+  }
+
+  return null
 }
 
 private fun KaBinding.selectionTier(unqualified: Boolean): BindingTier {

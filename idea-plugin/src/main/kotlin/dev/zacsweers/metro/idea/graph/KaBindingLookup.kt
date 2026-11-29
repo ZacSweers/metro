@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.graph.MAX_DERIVED_BINDING_DEPTH
 import dev.zacsweers.metro.compiler.graph.isDivergentDerivation
+import dev.zacsweers.metro.compiler.graph.isMultibindingReplacedByDirectBinding
 import dev.zacsweers.metro.idea.model.BindingIndex
 import dev.zacsweers.metro.idea.model.BindingResolutionSession
 import dev.zacsweers.metro.idea.model.BindingTier
@@ -22,11 +23,25 @@ import dev.zacsweers.metro.idea.model.KaContextualTypeKey
 import dev.zacsweers.metro.idea.model.KaGraphDeclaration
 import dev.zacsweers.metro.idea.model.KaTypeKey
 import dev.zacsweers.metro.idea.model.canonicalContextKey
+import dev.zacsweers.metro.idea.model.graphDepthOf
 import dev.zacsweers.metro.idea.model.graphTypeKey
+import dev.zacsweers.metro.idea.model.isDirectGraphDeclaration
 import dev.zacsweers.metro.idea.model.multibindingId
 import dev.zacsweers.metro.idea.model.selectBindingsForKey
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.StandardClassIds
+
+/**
+ * A whole `Set` or `Map` binding for [key] that hides multibinding [contributions] for the same
+ * key. [contributions] also holds any `@Multibinds` declarations. Lookup uses the whole binding.
+ */
+internal class KaMultibindingConflict(
+  val key: KaTypeKey,
+  val isMap: Boolean,
+  val directBindings: List<KaBinding>,
+  val contributions: List<KaBinding>,
+)
 
 /** The session and compiler options belonging to a parent graph's own declaration module. */
 internal class ParentGraphLookup(
@@ -169,15 +184,17 @@ internal class KaBindingLookup(
 
   /**
    * Resolves the bindings satisfying [contextKey]. An empty result means missing. Duplicates are
-   * reported through [onDuplicate] and resolution continues with the first. [requestingKey] is the
-   * key of the binding that requested [contextKey], or null for a root.
+   * reported through [onDuplicate] and resolution continues with the first. A whole `Set` or `Map`
+   * binding that hides contributions is reported through [onMultibindingConflict] and still wins.
+   * [requestingKey] is the key of the binding that requested [contextKey], or null for a root.
    */
   fun lookup(
     contextKey: KaContextualTypeKey,
     requestingKey: KaTypeKey? = null,
+    onMultibindingConflict: (KaMultibindingConflict) -> Unit = {},
     onDuplicate: (KaTypeKey, List<KaBinding>) -> Unit,
   ): Set<KaBinding> {
-    val resolved = resolve(contextKey, requestingKey, onDuplicate)
+    val resolved = resolve(contextKey, requestingKey, onMultibindingConflict, onDuplicate)
     if (index.hasGenericBindings) {
       recordRequester(contextKey.typeKey, requestingKey, resolved)
     }
@@ -204,6 +221,7 @@ internal class KaBindingLookup(
   private fun resolve(
     contextKey: KaContextualTypeKey,
     requestingKey: KaTypeKey?,
+    onMultibindingConflict: (KaMultibindingConflict) -> Unit,
     onDuplicate: (KaTypeKey, List<KaBinding>) -> Unit,
   ): Set<KaBinding> {
     ProgressManager.checkCanceled()
@@ -235,6 +253,12 @@ internal class KaBindingLookup(
       BindingTier.IMPLICIT -> {
         // Only collisions within the selected tier are duplicates.
         if (selection.bindings.size > 1) onDuplicate(typeKey, selection.bindings)
+
+        // The explicit binding still wins so the rest of the graph can be validated.
+        if (selection.tier == BindingTier.EXPLICIT) {
+          findMultibindingConflict(contextKey, selection.bindings)?.let(onMultibindingConflict)
+        }
+
         val binding = selection.bindings.first()
 
         // A scoped class requested under a second key reads the first key's binding.
@@ -286,6 +310,78 @@ internal class KaBindingLookup(
         isSynthetic = true,
       )
     }
+  }
+
+  /**
+   * Mirrors the compiler's `Metro/MultibindingConflict` check. Returns the conflict when the whole
+   * `Set` or `Map` [directBindings] for [contextKey] hide multibinding contributions or
+   * `@Multibinds` declarations. Returns null otherwise.
+   *
+   * A closer graph's whole binding replaces contributions and declarations from farther graphs, as
+   * decided by [isMultibindingReplacedByDirectBinding]. A dynamic container's whole binding
+   * replaces the multibinding on purpose, and contributions from dynamic containers never conflict.
+   */
+  private fun findMultibindingConflict(
+    contextKey: KaContextualTypeKey,
+    directBindings: List<KaBinding>,
+  ): KaMultibindingConflict? {
+    val collectionId = contextKey.multibindingId() ?: return null
+    val typeKey = contextKey.typeKey
+    val dynamicGraph = queryContext.graphContext.dynamicGraph
+    val isDynamicReplacement = dynamicGraph != null && typeKey in dynamicGraph.bindingKeys
+    if (isDynamicReplacement) {
+      return null
+    }
+
+    // Keep only the contributions and declarations that the whole binding doesn't replace.
+    val directDepth = directDepthOf(directBindings)
+    val dynamicContainerKeys = dynamicGraph?.containerKeys.orEmpty()
+    val contributions =
+      index.multibindingContributions(collectionId, queryPlan).filter { contribution ->
+        val isDynamic = contribution.includedContainerKey in dynamicContainerKeys
+        !isDynamic && !isReplacedBy(contribution, directDepth)
+      }
+    val declarations =
+      index.bindingsForKey(typeKey, queryPlan).filter { candidate ->
+        candidate is KaBinding.Multibinding && !isReplacedBy(candidate, directDepth)
+      }
+    if (contributions.isEmpty() && declarations.isEmpty()) {
+      return null
+    }
+
+    return KaMultibindingConflict(
+      key = typeKey,
+      isMap = typeKey.type.classId == StandardClassIds.Map,
+      directBindings = directBindings,
+      contributions = contributions + declarations,
+    )
+  }
+
+  /**
+   * Returns the graph level of the nearest whole binding in [directBindings]. Returns null if any
+   * of them isn't a graph's own declaration or has no known level. An unknown level never replaces
+   * a contribution.
+   */
+  private fun directDepthOf(directBindings: List<KaBinding>): Int? {
+    var nearest: Int? = null
+    for (binding in directBindings) {
+      if (!binding.isDirectGraphDeclaration()) {
+        return null
+      }
+
+      val depth = index.graphDepthOf(binding, queryPlan) ?: return null
+      val current = nearest
+      if (current == null || depth < current) {
+        nearest = depth
+      }
+    }
+
+    return nearest
+  }
+
+  private fun isReplacedBy(contribution: KaBinding, directDepth: Int?): Boolean {
+    val contributionDepth = index.graphDepthOf(contribution, queryPlan)
+    return isMultibindingReplacedByDirectBinding(contributionDepth, directDepth)
   }
 
   /**
