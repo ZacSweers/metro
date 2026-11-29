@@ -129,6 +129,8 @@ internal class BindingLookup(
     val annotation: IrAnnotation,
     val allowEmpty: Boolean,
     val sourceDeclaration: IrSimpleFunction = declaration,
+    /** How many graph levels up the nearest declaration is. See [graphDepthOf]. */
+    val depth: Int?,
   )
 
   // Explicit @Multibinds declarations
@@ -142,6 +144,11 @@ internal class BindingLookup(
   private val optionalBindingsCache = mutableMapOf<IrTypeKey, IrBinding.CustomWrapper>()
   // Keys explicitly declared in this graph (for unused key reporting)
   private val locallyDeclaredKeys = mutableSetOf<IrTypeKey>()
+
+  // Keys this graph provides itself, which replace a parent graph's bindings for the same key.
+  private var ownKeys: Set<IrTypeKey> = emptySet()
+  // How many levels up the nearest parent graph that declares each key is. 1 is the direct parent.
+  private var inheritedKeyDepths: Map<IrTypeKey, Int> = emptyMap()
 
   // Keep the selected declaration for diagnostics, including derived bindings.
   val skippedDirectMapRequests: Map<IrTypeKey, Pair<IrContextualTypeKey, IrBinding>>
@@ -553,6 +560,7 @@ internal class BindingLookup(
     declaration: IrSimpleFunction,
     annotation: IrAnnotation,
     sourceDeclaration: IrSimpleFunction = declaration,
+    depth: Int?,
   ) {
     val existing = multibindsDeclarations[typeKey]
     if (existing != null) {
@@ -560,11 +568,47 @@ internal class BindingLookup(
       // Prefer the one with allowEmpty = true if either has it
       val newAllowEmpty = existing.allowEmpty || annotation.allowEmpty()
       multibindsDeclarations[typeKey] =
-        MultibindsDeclaration(declaration, annotation, newAllowEmpty, sourceDeclaration)
+        MultibindsDeclaration(
+          declaration,
+          annotation,
+          newAllowEmpty,
+          sourceDeclaration,
+          depth = closerDepth(existing.depth, depth),
+        )
     } else {
       multibindsDeclarations[typeKey] =
-        MultibindsDeclaration(declaration, annotation, annotation.allowEmpty(), sourceDeclaration)
+        MultibindsDeclaration(
+          declaration,
+          annotation,
+          annotation.allowEmpty(),
+          sourceDeclaration,
+          depth,
+        )
     }
+  }
+
+  /**
+   * Records which graph level declares each key, so a graph extension's own binding can replace a
+   * parent's multibinding. [ownKeys] are the keys this graph provides itself. [inheritedKeyDepths]
+   * maps each key a parent graph declares to how many levels up that parent is.
+   */
+  fun registerGraphLevels(ownKeys: Set<IrTypeKey>, inheritedKeyDepths: Map<IrTypeKey, Int>) {
+    this.ownKeys = ownKeys
+    this.inheritedKeyDepths = inheritedKeyDepths
+  }
+
+  /**
+   * Returns how many graph levels up the declaration of [key] is. This graph is 0 and its direct
+   * parent is 1. Returns null when the level isn't known, like for an included graph's accessor in
+   * a parent graph.
+   */
+  private fun graphDepthOf(key: IrTypeKey): Int? {
+    val isOwnKey = key in ownKeys || key in locallyDeclaredKeys
+    if (isOwnKey) {
+      return 0
+    }
+
+    return inheritedKeyDepths[key]
   }
 
   /**
@@ -1042,11 +1086,15 @@ internal class BindingLookup(
   /**
    * Returns the conflict between [registered], a binding for a whole `Set` or `Map`, and the
    * multibinding for the same [key]. Returns null when [key] has no contributions or `@Multibinds`
-   * declaration.
+   * declaration that conflict with it.
    *
    * Lookup picks the registered binding first, which drops the contributions. A dynamic container's
    * binding for [key] replaces the multibinding on purpose, so it isn't a conflict. Contributions
    * from dynamic containers are skipped too. Adding one to a dynamic graph never causes this error.
+   *
+   * A graph extension's binding replaces a parent graph's binding for the same key. The same rule
+   * applies here. Contributions and declarations from a farther graph than the whole binding are
+   * replaced by it, so they don't conflict. See [isReplacedByDirectBinding].
    *
    * A direct map whose value wrappers don't match the request never gets here. That request uses
    * the multibinding, so nothing is dropped.
@@ -1061,13 +1109,23 @@ internal class BindingLookup(
     }
 
     val multibinding = multibindingsCache[key]
-    val declaration = multibindsDeclarations[key]
-    val hasNoMultibinding = multibinding == null && declaration == null
+    val registeredDeclaration = multibindsDeclarations[key]
+    val hasNoMultibinding = multibinding == null && registeredDeclaration == null
     if (hasNoMultibinding) {
       return null
     }
 
-    val contributionKeys = multibinding?.sourceBindings.orEmpty().filter { it !in dynamicTypeKeys }
+    // Keep only the contributions and declaration that the whole binding doesn't replace.
+    val directDepth = graphDepthOf(key)
+    val contributionKeys =
+      multibinding?.sourceBindings.orEmpty().filter { contributionKey ->
+        val isDynamic = contributionKey in dynamicTypeKeys
+        val isReplaced = isReplacedByDirectBinding(graphDepthOf(contributionKey), directDepth)
+        !isDynamic && !isReplaced
+      }
+    val declaration = registeredDeclaration?.takeUnless {
+      isReplacedByDirectBinding(it.depth, directDepth)
+    }
     if (contributionKeys.isEmpty() && declaration == null) {
       return null
     }
@@ -1099,6 +1157,22 @@ internal class BindingLookup(
       parentContributionCount = contributionKeys.size - contributions.size,
       declaration = declarationBinding,
     )
+  }
+
+  /**
+   * Returns true when a whole-collection binding [directDepth] levels up replaces a contribution or
+   * `@Multibinds` declaration [contributionDepth] levels up. This follows Metro's rule that a graph
+   * extension's own binding replaces a parent graph's binding for the same key. Only a closer
+   * binding replaces a farther one. A child's contributions next to a parent's whole collection
+   * still conflict, because a contribution adds to a collection and can't replace one. An unknown
+   * level never replaces anything.
+   */
+  private fun isReplacedByDirectBinding(contributionDepth: Int?, directDepth: Int?): Boolean {
+    if (contributionDepth == null || directDepth == null) {
+      return false
+    }
+
+    return contributionDepth > directDepth
   }
 
   /**
@@ -1973,3 +2047,12 @@ internal class MultibindingConflict(
   val parentContributionCount: Int,
   val declaration: IrBinding.Multibinding?,
 )
+
+/** Returns the closer of two graph levels. An unknown level wins, so it's never replaced. */
+private fun closerDepth(first: Int?, second: Int?): Int? {
+  if (first == null || second == null) {
+    return null
+  }
+
+  return minOf(first, second)
+}

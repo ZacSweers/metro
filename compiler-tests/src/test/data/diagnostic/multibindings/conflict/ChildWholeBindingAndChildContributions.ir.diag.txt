@@ -1,12 +1,14 @@
-/ScopedParentContributionsChildWholeBinding.kt:8:11: error: [Metro/MultibindingConflict] Set<String> has both a direct binding and multibinding contributions
+/ChildWholeBindingAndChildContributions.kt:7:11: error: [Metro/MultibindingConflict] Set<String> has both a direct binding and multibinding contributions
 
   Direct bindings:
-      ScopedParentContributionsChildWholeBinding.kt:20:13
+      ChildWholeBindingAndChildContributions.kt:19:13
         @Provides fun provideStrings(): Set<String>
                                         ~~~~~~~~~~~
 
   Set contributions and declarations:
-      1 scoped contribution from a parent graph
+      ChildWholeBindingAndChildContributions.kt:21:22
+        @Provides @IntoSet fun provideChild(): String
+                                               ~~~~~~
 
   help: Metro would use the direct binding and drop every contribution. Remove one of them, give one
         a qualifier, or contribute the whole set with `@ElementsIntoSet`

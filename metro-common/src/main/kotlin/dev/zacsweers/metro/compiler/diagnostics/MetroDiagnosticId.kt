@@ -61,10 +61,11 @@ public enum class MetroDiagnosticId(
     A `Set` or `Map` key has a binding for the whole collection, such as an `@Provides` function, a
     graph input, or an included graph's accessor. The same key also has `@IntoSet`, `@IntoMap`, or
     `@ElementsIntoSet` contributions or a `@Multibinds` declaration. Metro would use the direct
-    binding and drop the contributions, so this is an error. This also applies across graph
-    extensions, in both directions. Give one of them a qualifier, contribute a whole set with
-    `@ElementsIntoSet`, or contribute map entries with `@IntoMap`. A dynamic graph's binding
-    container can still replace a multibinding with a whole collection.
+    binding and drop the contributions, so this is an error. A graph extension's contributions
+    next to a parent graph's whole collection are an error too. Give one of them a qualifier,
+    contribute a whole set with `@ElementsIntoSet`, or contribute map entries with `@IntoMap`. Like
+    other bindings, a graph extension's whole collection replaces a parent graph's contributions. A
+    dynamic graph's binding container can also replace a multibinding with a whole collection.
     """,
   ),
   EMPTY_MULTIBINDING(

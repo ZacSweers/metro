@@ -188,7 +188,7 @@ interface MapMultibinding {
 
 Unlike Dagger, Metro reports an empty multibinding as a compile error by default. Allow one explicitly with `@Multibinds(allowEmpty = true)`.
 
-A `Set` or `Map` key can't have both a direct binding, such as `@Provides fun strings(): Set<String>`, and contributions or a `@Multibinds` declaration. Metro reports [`Metro/MultibindingConflict`](diagnostics.md#multibindingconflict). To fix it, give one of them a qualifier or contribute the whole set with `@ElementsIntoSet`.
+A `Set` or `Map` key can't have both a direct binding, such as `@Provides fun strings(): Set<String>`, and contributions or a `@Multibinds` declaration. Metro reports [`Metro/MultibindingConflict`](diagnostics.md#multibindingconflict). To fix it, give one of them a qualifier or contribute the whole set with `@ElementsIntoSet`. A graph extension's direct binding replaces its parent graph's contributions, the same way it replaces other parent bindings.
 
 ??? note "Implementation Notes"
 
