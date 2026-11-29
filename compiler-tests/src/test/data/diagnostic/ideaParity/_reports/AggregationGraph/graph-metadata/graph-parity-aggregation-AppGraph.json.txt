@@ -176,6 +176,10 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String|parity/aggregation/Handler\",\"-678079832#parity.aggregation.AggregateBindings.Companion.primaryHandler(parity/aggregation/AggregateBindings.Companion,parity/aggregation/Repo): parity/aggregation/Handler\") parity/aggregation/Handler",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"-678079832#parity.aggregation.AggregateBindings.Companion.primaryHandler(parity/aggregation/AggregateBindings.Companion,parity/aggregation/Repo): parity/aggregation/Handler\") parity.aggregation.Handler",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "primaryHandler",
@@ -192,6 +196,10 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String|parity/aggregation/Handler\",\"42302901#parity.aggregation.AggregateBindings.Companion.secondaryHandler(parity/aggregation/AggregateBindings.Companion): parity/aggregation/Handler\") parity/aggregation/Handler",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"42302901#parity.aggregation.AggregateBindings.Companion.secondaryHandler(parity/aggregation/AggregateBindings.Companion): parity/aggregation/Handler\") parity.aggregation.Handler",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "secondaryHandler",
@@ -202,6 +210,10 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String|parity/aggregation/Handler\",\"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey(\\\"first\\\")\") parity/aggregation/Handler",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey(\"first\")\") parity.aggregation.Handler",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "bindIntoMapAsHandler3275361069",
@@ -219,6 +231,10 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String|parity/aggregation/Handler\",\"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey(\\\"second\\\")\") parity/aggregation/Handler",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey(\"second\")\") parity.aggregation.Handler",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "bindIntoMapAsHandler4245348933",
@@ -236,6 +252,10 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"parity/aggregation/Handler\",\"-235419834#val parity.aggregation.AppGraph.localHandler(parity/aggregation/AppGraph,parity/aggregation/LocalHandler): parity/aggregation/Handler\") parity/aggregation/Handler",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"parity/aggregation/Handler\", \"-235419834#val parity.aggregation.AppGraph.localHandler(parity/aggregation/AppGraph,parity/aggregation/LocalHandler): parity/aggregation/Handler\") parity.aggregation.Handler",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "<get-localHandler>",
@@ -253,6 +273,10 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"parity/aggregation/Handler\",\"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope\") parity/aggregation/Handler",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"parity/aggregation/Handler\", \"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope\") parity.aggregation.Handler",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "bindIntoSetAsHandler",

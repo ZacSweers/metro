@@ -257,6 +257,10 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"Handler\",\"KeptHandler|dev/zacsweers/metro/AppScope\") Handler",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"Handler\", \"KeptHandler|dev/zacsweers/metro/AppScope\") Handler",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "bindIntoSetAsHandler",
@@ -274,6 +278,10 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String|kotlin/Int\",\"1629395126#AppGraph.mapValue(AppGraph): kotlin/Int\") kotlin/Int",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|kotlin/Int\", \"1629395126#AppGraph.mapValue(AppGraph): kotlin/Int\") kotlin.Int",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "mapValue",

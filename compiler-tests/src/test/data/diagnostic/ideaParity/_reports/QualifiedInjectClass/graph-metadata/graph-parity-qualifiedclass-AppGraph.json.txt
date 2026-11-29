@@ -190,6 +190,7 @@
     {
       "key": "@parity/qualifiedclass/Chosen parity/qualifiedclass/Antenna",
       "renderedKey": "@parity.qualifiedclass.Chosen parity.qualifiedclass.Antenna",
+      "qualifierParameters": [],
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "Antenna",
@@ -206,6 +207,7 @@
     {
       "key": "@parity/qualifiedclass/Chosen parity/qualifiedclass/Battery",
       "renderedKey": "@parity.qualifiedclass.Chosen parity.qualifiedclass.Battery",
+      "qualifierParameters": [],
       "bindingKind": "ConstructorInjected",
       "scope": "@dev.zacsweers.metro.SingleIn(dev.zacsweers.metro.AppScope::class)",
       "isScoped": true,
@@ -217,6 +219,7 @@
     {
       "key": "@parity/qualifiedclass/Chosen parity/qualifiedclass/Engine",
       "renderedKey": "@parity.qualifiedclass.Chosen parity.qualifiedclass.Engine",
+      "qualifierParameters": [],
       "bindingKind": "ConstructorInjected",
       "isScoped": false,
       "nameHint": "Engine",
@@ -227,6 +230,7 @@
     {
       "key": "@parity/qualifiedclass/Chosen parity/qualifiedclass/Radio",
       "renderedKey": "@parity.qualifiedclass.Chosen parity.qualifiedclass.Radio",
+      "qualifierParameters": [],
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "Radio",

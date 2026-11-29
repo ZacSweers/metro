@@ -1,0 +1,1407 @@
+{
+  "graph": "AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+  "key": "AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+  "graphType": "GrandchildGraph",
+  "parentGraph": "AppGraph.Impl.ChildGraphImpl",
+  "scopes": [],
+  "aggregationScopes": [],
+  "roots": {
+    "accessors": [
+      {
+        "key": "GrandchildConsumer",
+        "renderedKey": "GrandchildConsumer",
+        "name": "consumer",
+        "isProperty": true,
+        "isDeferrable": false
+      },
+      {
+        "key": "Presenter.Factory",
+        "renderedKey": "Presenter.Factory",
+        "name": "presenterFactory",
+        "isProperty": true,
+        "isDeferrable": false
+      },
+      {
+        "key": "kotlin/collections/Set<kotlin/String>",
+        "renderedKey": "kotlin.collections.Set<kotlin.String>",
+        "name": "plugins",
+        "isProperty": true,
+        "isDeferrable": false
+      }
+    ],
+    "injectors": []
+  },
+  "extensions": {
+    "accessors": [],
+    "factoryAccessors": [],
+    "factoriesImplemented": []
+  },
+  "config": {
+    "debug": false,
+    "enabled": true,
+    "generateAssistedFactories": false,
+    "enableTopLevelFunctionInjection": false,
+    "generateContributionHints": true,
+    "generateContributionHintsInFir": false,
+    "generateClassesInIr": false,
+    "enablePrivateProviderProperties": false,
+    "shrinkUnusedBindings": true,
+    "statementsPerInitFun": 25,
+    "enableGraphSharding": true,
+    "keysPerGraphShard": 2000,
+    "mergedSupertypeChunkSize": 0,
+    "multibindingGetterThreshold": 25,
+    "forceProviderGetters": false,
+    "enableSwitchingProviders": false,
+    "publicScopedProviderSeverity": "NONE",
+    "nonPublicContributionSeverity": "NONE",
+    "optionalBindingBehavior": "DEFAULT",
+    "warnOnInjectAnnotationPlacement": true,
+    "interopAnnotationsNamedArgSeverity": "NONE",
+    "unusedGraphInputsSeverity": "WARN",
+    "derivedBindingOverlapSeverity": "NONE",
+    "enabledLoggers": [],
+    "enableDaggerRuntimeInterop": false,
+    "enableGuiceRuntimeInterop": false,
+    "maxIrErrorsCount": 20,
+    "customProviderTypes": [],
+    "customLazyTypes": [],
+    "customAssistedAnnotations": [],
+    "customAssistedFactoryAnnotations": [],
+    "customAssistedInjectAnnotations": [],
+    "customBindsAnnotations": [],
+    "customContributesToAnnotations": [],
+    "customContributesBindingAnnotations": [],
+    "customContributesIntoSetAnnotations": [],
+    "customGraphExtensionAnnotations": [],
+    "customGraphExtensionFactoryAnnotations": [],
+    "customElementsIntoSetAnnotations": [],
+    "customGraphAnnotations": [],
+    "customGraphFactoryAnnotations": [],
+    "customInjectAnnotations": [],
+    "customIntoMapAnnotations": [],
+    "customIntoSetAnnotations": [],
+    "customMapKeyAnnotations": [],
+    "customMultibindsAnnotations": [],
+    "customProvidesAnnotations": [],
+    "customQualifierAnnotations": [],
+    "customScopeAnnotations": [],
+    "customBindingContainerAnnotations": [],
+    "enableDaggerAnvilInterop": false,
+    "enableFullBindingGraphValidation": false,
+    "enableGraphImplClassAsReturnType": false,
+    "customOriginAnnotations": [],
+    "customOptionalBindingAnnotations": [],
+    "contributesAsInject": false,
+    "enableKlibParamsCheck": false,
+    "patchKlibParams": true,
+    "forceEnableFirInIde": false,
+    "compilerVersionAliases": {},
+    "parallelThreads": 0,
+    "bufferedIcTracking": true,
+    "omitRedundantMirrors": false,
+    "fixEmptySmapRanges": false,
+    "enableProviderInlining": true,
+    "enableFunctionProviders": true,
+    "enableSuspendProviders": false,
+    "enableDerivedBindings": false,
+    "desugaredProviderSeverity": "WARN",
+    "enableKClassToClassInterop": false,
+    "generateContributionProviders": false,
+    "enableCircuitCodegen": false,
+    "enableHiltInterop": false,
+    "diagnosticsRenderMode": "PLAIN",
+    "generateStaticAnnotations": true,
+    "enableRuntimeTracing": false,
+    "memberNamingStrategy": "DESCRIPTIVE",
+    "maxGeneratedClassNameLength": 233,
+    "diagnosticLevels": {},
+    "companionMode": "COMPANION_OBJECT"
+  },
+  "stats": {
+    "providerFactories": 0,
+    "bindsCallables": 0,
+    "multibindsCallables": 0,
+    "optionalBindings": 0,
+    "accessors": 3,
+    "injectors": 0,
+    "graphExtensionAccessors": 0,
+    "graphExtensionFactories": 0,
+    "includedGraphs": 0,
+    "bindingContainers": 0,
+    "dynamicBindings": 0,
+    "graphPrivateKeys": 0,
+    "publishedBindsKeys": 0,
+    "populatedKeys": 18,
+    "validatedKeys": 18,
+    "reachableKeys": 18,
+    "deferredKeys": 0,
+    "unusedInputs": 0,
+    "providerProperties": 1,
+    "scopedProviderProperties": 0,
+    "shards": 0,
+    "optimizations": {
+      "bindingsPrunedByShrinking": 0,
+      "classConstructorDirectInvocations": 2,
+      "classConstructorNewInstanceCalls": 0,
+      "providerDirectInvocations": 5,
+      "providerNewInstanceCalls": 0,
+      "shardsGenerated": 0,
+      "shardedSupertypes": 0,
+      "shardedInitFunctions": 0,
+      "providerInlines": 0,
+      "providerInlineFallbacks": {
+        "deferredAccess": 0,
+        "unavailableValue": 0
+      }
+    }
+  },
+  "bindings": [
+    {
+      "key": "@Tags(\"main\",[\"a\",\"b\"]) kotlin/Int",
+      "renderedKey": "@Tags(\"main\", [\"a\", \"b\"]) kotlin.Int",
+      "qualifierParameters": [
+        "group",
+        "values"
+      ],
+      "inheritedFrom": "AppGraph",
+      "bindingKind": "Provided",
+      "isScoped": false,
+      "nameHint": "provideTagged",
+      "dependencies": [
+        {
+          "key": "AppGraph",
+          "renderedKey": "AppGraph",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "declaration": "provideTagged"
+    },
+    {
+      "key": "@dev/zacsweers/metro/Named(\"api\") kotlin/String",
+      "renderedKey": "@dev.zacsweers.metro.Named(\"api\") kotlin.String",
+      "qualifierParameters": [
+        "name"
+      ],
+      "inheritedFrom": "AppGraph",
+      "bindingKind": "Provided",
+      "isScoped": false,
+      "nameHint": "provideApiUrl",
+      "dependencies": [
+        {
+          "key": "AppGraph",
+          "renderedKey": "AppGraph",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "declaration": "provideApiUrl"
+    },
+    {
+      "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"-1235854474#AppGraph.rootPlugin(AppGraph): kotlin/String\") kotlin/String",
+      "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1235854474#AppGraph.rootPlugin(AppGraph): kotlin/String\") kotlin.String",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
+      "inheritedFrom": "AppGraph",
+      "bindingKind": "Provided",
+      "isScoped": false,
+      "nameHint": "rootPlugin",
+      "dependencies": [
+        {
+          "key": "AppGraph",
+          "renderedKey": "AppGraph",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "declaration": "rootPlugin"
+    },
+    {
+      "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"377913948#ChildGraph.childPlugin(ChildGraph): kotlin/String\") kotlin/String",
+      "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"377913948#ChildGraph.childPlugin(ChildGraph): kotlin/String\") kotlin.String",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
+      "inheritedFrom": "ChildGraph",
+      "bindingKind": "Provided",
+      "isScoped": false,
+      "nameHint": "childPlugin",
+      "dependencies": [
+        {
+          "key": "ChildGraph",
+          "renderedKey": "ChildGraph",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "declaration": "childPlugin"
+    },
+    {
+      "key": "Analytics",
+      "renderedKey": "Analytics",
+      "inheritedFrom": "AppGraph",
+      "bindingKind": "Provided",
+      "isScoped": false,
+      "nameHint": "provideAnalytics",
+      "dependencies": [
+        {
+          "key": "AppGraph",
+          "renderedKey": "AppGraph",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "declaration": "provideAnalytics"
+    },
+    {
+      "key": "AppGraph",
+      "renderedKey": "AppGraph",
+      "bindingKind": "BoundInstance",
+      "isScoped": false,
+      "nameHint": "parent",
+      "isGraphInput": false,
+      "dependencies": [],
+      "isSynthetic": false,
+      "declaration": "AppGraph"
+    },
+    {
+      "key": "AppGraph.Impl.ChildGraphImpl",
+      "renderedKey": "AppGraph.Impl.ChildGraphImpl",
+      "bindingKind": "BoundInstance",
+      "isScoped": false,
+      "nameHint": "parent",
+      "isGraphInput": false,
+      "dependencies": [],
+      "isSynthetic": false,
+      "declaration": "ChildGraphImpl"
+    },
+    {
+      "key": "Cache",
+      "renderedKey": "Cache",
+      "bindingKind": "GraphDependency",
+      "isScoped": false,
+      "nameHint": "GrandchildGraphImplCache",
+      "graphDependency": {
+        "ownerKey": "AppGraph",
+        "ownerGraph": "AppGraph",
+        "fromParent": true
+      },
+      "dependencies": [
+        {
+          "key": "AppGraph",
+          "renderedKey": "AppGraph",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false
+    },
+    {
+      "key": "ChildDep",
+      "renderedKey": "ChildDep",
+      "inheritedFrom": "ChildGraph",
+      "bindingKind": "Provided",
+      "isScoped": false,
+      "nameHint": "provideChildDep",
+      "dependencies": [
+        {
+          "key": "ChildGraph",
+          "renderedKey": "ChildGraph",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "declaration": "provideChildDep"
+    },
+    {
+      "key": "ChildGraph",
+      "renderedKey": "ChildGraph",
+      "bindingKind": "Alias",
+      "isScoped": false,
+      "nameHint": "ChildGraph",
+      "dependencies": [
+        {
+          "key": "AppGraph.Impl.ChildGraphImpl",
+          "renderedKey": "AppGraph.Impl.ChildGraphImpl",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": true,
+      "aliasTarget": "AppGraph.Impl.ChildGraphImpl"
+    },
+    {
+      "key": "Clock",
+      "renderedKey": "Clock",
+      "inheritedFrom": "AppGraph",
+      "bindingKind": "Provided",
+      "isScoped": false,
+      "nameHint": "provideClock",
+      "dependencies": [
+        {
+          "key": "AppGraph",
+          "renderedKey": "AppGraph",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "declaration": "provideClock"
+    },
+    {
+      "key": "Database",
+      "renderedKey": "Database",
+      "bindingKind": "GraphDependency",
+      "isScoped": false,
+      "nameHint": "GrandchildGraphImplDatabase",
+      "graphDependency": {
+        "ownerKey": "AppGraph",
+        "ownerGraph": "AppGraph",
+        "fromParent": true
+      },
+      "dependencies": [
+        {
+          "key": "AppGraph",
+          "renderedKey": "AppGraph",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false
+    },
+    {
+      "key": "GrandchildConsumer",
+      "renderedKey": "GrandchildConsumer",
+      "bindingKind": "ConstructorInjected",
+      "isScoped": false,
+      "nameHint": "GrandchildConsumer",
+      "dependencies": [
+        {
+          "key": "Cache",
+          "renderedKey": "Cache",
+          "hasDefault": false
+        },
+        {
+          "key": "Clock",
+          "renderedKey": "Clock",
+          "hasDefault": false
+        },
+        {
+          "key": "@dev/zacsweers/metro/Named(\"api\") kotlin/String",
+          "renderedKey": "@dev.zacsweers.metro.Named(\"api\") kotlin.String",
+          "hasDefault": false
+        },
+        {
+          "key": "@Tags(\"main\",[\"a\",\"b\"]) kotlin/Int",
+          "renderedKey": "@Tags(\"main\", [\"a\", \"b\"]) kotlin.Int",
+          "hasDefault": false
+        },
+        {
+          "key": "ChildDep",
+          "renderedKey": "ChildDep",
+          "hasDefault": false
+        },
+        {
+          "key": "Greeting",
+          "renderedKey": "Greeting",
+          "hasDefault": false
+        },
+        {
+          "key": "Logger",
+          "renderedKey": "Logger",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "declaration": "GrandchildConsumer"
+    },
+    {
+      "key": "Greeting",
+      "renderedKey": "Greeting",
+      "inheritedFrom": "ChildGraph",
+      "bindingKind": "Provided",
+      "isScoped": false,
+      "nameHint": "provideChildGreeting",
+      "dependencies": [
+        {
+          "key": "ChildGraph",
+          "renderedKey": "ChildGraph",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "declaration": "provideChildGreeting"
+    },
+    {
+      "key": "Logger",
+      "renderedKey": "Logger",
+      "inheritedFrom": "AppGraph",
+      "bindingKind": "Alias",
+      "isScoped": false,
+      "nameHint": "<get-bindLogger>",
+      "dependencies": [
+        {
+          "key": "RealLogger",
+          "renderedKey": "RealLogger",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "declaration": "<get-bindLogger>",
+      "aliasTarget": "RealLogger"
+    },
+    {
+      "key": "Presenter.Factory",
+      "renderedKey": "Presenter.Factory",
+      "bindingKind": "AssistedFactory",
+      "isScoped": false,
+      "nameHint": "Factory",
+      "dependencies": [],
+      "isSynthetic": false,
+      "declaration": "Factory",
+      "assistedTarget": {
+        "key": "Presenter",
+        "renderedKey": "Presenter",
+        "bindingKind": "ConstructorInjected",
+        "isScoped": false,
+        "nameHint": "Presenter",
+        "dependencies": [
+          {
+            "key": "Analytics",
+            "renderedKey": "Analytics",
+            "hasDefault": false
+          },
+          {
+            "key": "Database",
+            "renderedKey": "Database",
+            "hasDefault": false
+          }
+        ],
+        "isSynthetic": false,
+        "declaration": "Presenter",
+        "assistedParameters": [
+          {
+            "key": "kotlin.String",
+            "name": "id"
+          }
+        ]
+      }
+    },
+    {
+      "key": "RealLogger",
+      "renderedKey": "RealLogger",
+      "bindingKind": "ConstructorInjected",
+      "isScoped": false,
+      "nameHint": "RealLogger",
+      "dependencies": [],
+      "isSynthetic": false,
+      "declaration": "RealLogger"
+    },
+    {
+      "key": "kotlin/collections/Set<kotlin/String>",
+      "renderedKey": "kotlin.collections.Set<kotlin.String>",
+      "bindingKind": "Multibinding",
+      "isScoped": false,
+      "nameHint": "setOfString",
+      "dependencies": [
+        {
+          "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"-1235854474#AppGraph.rootPlugin(AppGraph): kotlin/String\") kotlin/String",
+          "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1235854474#AppGraph.rootPlugin(AppGraph): kotlin/String\") kotlin.String",
+          "hasDefault": false
+        },
+        {
+          "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"377913948#ChildGraph.childPlugin(ChildGraph): kotlin/String\") kotlin/String",
+          "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"377913948#ChildGraph.childPlugin(ChildGraph): kotlin/String\") kotlin.String",
+          "hasDefault": false
+        }
+      ],
+      "isSynthetic": false,
+      "multibinding": {
+        "type": "SET",
+        "allowEmpty": false,
+        "sources": [
+          "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"-1235854474#AppGraph.rootPlugin(AppGraph): kotlin/String\") kotlin/String",
+          "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"377913948#ChildGraph.childPlugin(ChildGraph): kotlin/String\") kotlin/String"
+        ]
+      }
+    }
+  ],
+  "bindingExplanations": [
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "candidate_filtering",
+      "outcome": "filtered",
+      "candidates": [
+        {
+          "id": "8:Greeting|44:AppGraph.provideGreeting(AppGraph): Greeting",
+          "key": "Greeting",
+          "status": "rejected",
+          "reason": "overridden",
+          "declaration": {
+            "id": "AppGraph.provideGreeting(AppGraph): Greeting",
+            "label": "AppGraph.provideGreeting"
+          },
+          "ownerGraphId": "8:AppGraph",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "Greeting"
+        }
+      ],
+      "details": [
+        "Records candidates removed while constructing this graph."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "34:@Tags(\"main\",[\"a\",\"b\"]) kotlin/Int|44:AppGraph.provideTagged(AppGraph): kotlin/Int",
+          "key": "@Tags(\"main\",[\"a\",\"b\"]) kotlin/Int",
+          "status": "selected",
+          "reason": "selected_explicit",
+          "declaration": {
+            "id": "AppGraph.provideTagged(AppGraph): kotlin/Int",
+            "label": "AppGraph.provideTagged"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "@Tags(\"main\", [\"a\", \"b\"]) kotlin.Int"
+        }
+      ],
+      "request": {
+        "key": "@Tags(\"main\",[\"a\",\"b\"]) kotlin/Int",
+        "declaration": {
+          "id": "GrandchildConsumer.MetroFactory.declarationMirror(GrandchildConsumer.MetroFactory,Cache,Clock,kotlin/String,kotlin/Int,ChildDep,Greeting,Logger): GrandchildConsumer#tagged",
+          "label": "GrandchildConsumer.MetroFactory.declarationMirror.tagged"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "@Tags(\"main\", [\"a\", \"b\"]) kotlin.Int"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "47:@dev/zacsweers/metro/Named(\"api\") kotlin/String|47:AppGraph.provideApiUrl(AppGraph): kotlin/String",
+          "key": "@dev/zacsweers/metro/Named(\"api\") kotlin/String",
+          "status": "selected",
+          "reason": "selected_explicit",
+          "declaration": {
+            "id": "AppGraph.provideApiUrl(AppGraph): kotlin/String",
+            "label": "AppGraph.provideApiUrl"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "@dev.zacsweers.metro.Named(\"api\") kotlin.String"
+        }
+      ],
+      "request": {
+        "key": "@dev/zacsweers/metro/Named(\"api\") kotlin/String",
+        "declaration": {
+          "id": "GrandchildConsumer.MetroFactory.declarationMirror(GrandchildConsumer.MetroFactory,Cache,Clock,kotlin/String,kotlin/Int,ChildDep,Greeting,Logger): GrandchildConsumer#apiUrl",
+          "label": "GrandchildConsumer.MetroFactory.declarationMirror.apiUrl"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "@dev.zacsweers.metro.Named(\"api\") kotlin.String"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "139:@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"-1235854474#AppGraph.rootPlugin(AppGraph): kotlin/String\") kotlin/String|44:AppGraph.rootPlugin(AppGraph): kotlin/String",
+          "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"-1235854474#AppGraph.rootPlugin(AppGraph): kotlin/String\") kotlin/String",
+          "status": "selected",
+          "reason": "selected_explicit",
+          "declaration": {
+            "id": "AppGraph.rootPlugin(AppGraph): kotlin/String",
+            "label": "AppGraph.rootPlugin"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1235854474#AppGraph.rootPlugin(AppGraph): kotlin/String\") kotlin.String"
+        }
+      ],
+      "request": {
+        "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"-1235854474#AppGraph.rootPlugin(AppGraph): kotlin/String\") kotlin/String",
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1235854474#AppGraph.rootPlugin(AppGraph): kotlin/String\") kotlin.String"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "142:@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"377913948#ChildGraph.childPlugin(ChildGraph): kotlin/String\") kotlin/String|49:ChildGraph.childPlugin(ChildGraph): kotlin/String",
+          "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"377913948#ChildGraph.childPlugin(ChildGraph): kotlin/String\") kotlin/String",
+          "status": "selected",
+          "reason": "selected_explicit",
+          "declaration": {
+            "id": "ChildGraph.childPlugin(ChildGraph): kotlin/String",
+            "label": "ChildGraph.childPlugin"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"377913948#ChildGraph.childPlugin(ChildGraph): kotlin/String\") kotlin.String"
+        }
+      ],
+      "request": {
+        "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"377913948#ChildGraph.childPlugin(ChildGraph): kotlin/String\") kotlin/String",
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"377913948#ChildGraph.childPlugin(ChildGraph): kotlin/String\") kotlin.String"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "9:Analytics|46:AppGraph.provideAnalytics(AppGraph): Analytics",
+          "key": "Analytics",
+          "status": "selected",
+          "reason": "selected_explicit",
+          "declaration": {
+            "id": "AppGraph.provideAnalytics(AppGraph): Analytics",
+            "label": "AppGraph.provideAnalytics"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "Analytics"
+        }
+      ],
+      "request": {
+        "key": "Analytics",
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "Provider<Analytics>"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "8:AppGraph|8:AppGraph",
+          "key": "AppGraph",
+          "status": "selected",
+          "reason": "selected_parent",
+          "declaration": {
+            "id": "AppGraph",
+            "label": "AppGraph"
+          },
+          "ownerGraphId": "8:AppGraph",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "AppGraph"
+        }
+      ],
+      "request": {
+        "key": "AppGraph",
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "AppGraph"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "8:AppGraph|8:AppGraph",
+          "key": "AppGraph",
+          "status": "selected",
+          "reason": "selected_parent",
+          "declaration": {
+            "id": "AppGraph",
+            "label": "AppGraph"
+          },
+          "ownerGraphId": "8:AppGraph",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "AppGraph"
+        }
+      ],
+      "request": {
+        "key": "AppGraph",
+        "declaration": {
+          "id": "AppGraph.provideAnalytics(AppGraph): Analytics#<this>",
+          "label": "AppGraph.provideAnalytics.<this>"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "AppGraph"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "8:AppGraph|8:AppGraph",
+          "key": "AppGraph",
+          "status": "selected",
+          "reason": "selected_parent",
+          "declaration": {
+            "id": "AppGraph",
+            "label": "AppGraph"
+          },
+          "ownerGraphId": "8:AppGraph",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "AppGraph"
+        }
+      ],
+      "request": {
+        "key": "AppGraph",
+        "declaration": {
+          "id": "AppGraph.provideApiUrl(AppGraph): kotlin/String#<this>",
+          "label": "AppGraph.provideApiUrl.<this>"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "AppGraph"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "8:AppGraph|8:AppGraph",
+          "key": "AppGraph",
+          "status": "selected",
+          "reason": "selected_parent",
+          "declaration": {
+            "id": "AppGraph",
+            "label": "AppGraph"
+          },
+          "ownerGraphId": "8:AppGraph",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "AppGraph"
+        }
+      ],
+      "request": {
+        "key": "AppGraph",
+        "declaration": {
+          "id": "AppGraph.provideClock(AppGraph): Clock#<this>",
+          "label": "AppGraph.provideClock.<this>"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "AppGraph"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "8:AppGraph|8:AppGraph",
+          "key": "AppGraph",
+          "status": "selected",
+          "reason": "selected_parent",
+          "declaration": {
+            "id": "AppGraph",
+            "label": "AppGraph"
+          },
+          "ownerGraphId": "8:AppGraph",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "AppGraph"
+        }
+      ],
+      "request": {
+        "key": "AppGraph",
+        "declaration": {
+          "id": "AppGraph.provideTagged(AppGraph): kotlin/Int#<this>",
+          "label": "AppGraph.provideTagged.<this>"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "AppGraph"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "8:AppGraph|8:AppGraph",
+          "key": "AppGraph",
+          "status": "selected",
+          "reason": "selected_parent",
+          "declaration": {
+            "id": "AppGraph",
+            "label": "AppGraph"
+          },
+          "ownerGraphId": "8:AppGraph",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "AppGraph"
+        }
+      ],
+      "request": {
+        "key": "AppGraph",
+        "declaration": {
+          "id": "AppGraph.rootPlugin(AppGraph): kotlin/String#<this>",
+          "label": "AppGraph.rootPlugin.<this>"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "AppGraph"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "28:AppGraph.Impl.ChildGraphImpl|28:AppGraph.Impl.ChildGraphImpl",
+          "key": "AppGraph.Impl.ChildGraphImpl",
+          "status": "selected",
+          "reason": "selected_parent",
+          "declaration": {
+            "id": "AppGraph.Impl.ChildGraphImpl",
+            "label": "AppGraph.Impl.ChildGraphImpl"
+          },
+          "ownerGraphId": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "AppGraph.Impl.ChildGraphImpl"
+        }
+      ],
+      "request": {
+        "key": "AppGraph.Impl.ChildGraphImpl",
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "AppGraph.Impl.ChildGraphImpl"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "5:Cache|9:generated",
+          "key": "Cache",
+          "status": "selected",
+          "reason": "selected_parent",
+          "ownerGraphId": "8:AppGraph",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "Cache"
+        }
+      ],
+      "request": {
+        "key": "Cache",
+        "declaration": {
+          "id": "GrandchildConsumer.MetroFactory.declarationMirror(GrandchildConsumer.MetroFactory,Cache,Clock,kotlin/String,kotlin/Int,ChildDep,Greeting,Logger): GrandchildConsumer#cache",
+          "label": "GrandchildConsumer.MetroFactory.declarationMirror.cache"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "Cache"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "8:ChildDep|48:ChildGraph.provideChildDep(ChildGraph): ChildDep",
+          "key": "ChildDep",
+          "status": "selected",
+          "reason": "selected_explicit",
+          "declaration": {
+            "id": "ChildGraph.provideChildDep(ChildGraph): ChildDep",
+            "label": "ChildGraph.provideChildDep"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "ChildDep"
+        }
+      ],
+      "request": {
+        "key": "ChildDep",
+        "declaration": {
+          "id": "GrandchildConsumer.MetroFactory.declarationMirror(GrandchildConsumer.MetroFactory,Cache,Clock,kotlin/String,kotlin/Int,ChildDep,Greeting,Logger): GrandchildConsumer#childDep",
+          "label": "GrandchildConsumer.MetroFactory.declarationMirror.childDep"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "ChildDep"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "10:ChildGraph|9:generated",
+          "key": "ChildGraph",
+          "status": "selected",
+          "reason": "selected_generated",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "ChildGraph"
+        }
+      ],
+      "request": {
+        "key": "ChildGraph",
+        "declaration": {
+          "id": "ChildGraph.childPlugin(ChildGraph): kotlin/String#<this>",
+          "label": "ChildGraph.childPlugin.<this>"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "ChildGraph"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "10:ChildGraph|9:generated",
+          "key": "ChildGraph",
+          "status": "selected",
+          "reason": "selected_generated",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "ChildGraph"
+        }
+      ],
+      "request": {
+        "key": "ChildGraph",
+        "declaration": {
+          "id": "ChildGraph.provideChildDep(ChildGraph): ChildDep#<this>",
+          "label": "ChildGraph.provideChildDep.<this>"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "ChildGraph"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "10:ChildGraph|9:generated",
+          "key": "ChildGraph",
+          "status": "selected",
+          "reason": "selected_generated",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "ChildGraph"
+        }
+      ],
+      "request": {
+        "key": "ChildGraph",
+        "declaration": {
+          "id": "ChildGraph.provideChildGreeting(ChildGraph): Greeting#<this>",
+          "label": "ChildGraph.provideChildGreeting.<this>"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "ChildGraph"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "5:Clock|38:AppGraph.provideClock(AppGraph): Clock",
+          "key": "Clock",
+          "status": "selected",
+          "reason": "selected_explicit",
+          "declaration": {
+            "id": "AppGraph.provideClock(AppGraph): Clock",
+            "label": "AppGraph.provideClock"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "Clock"
+        }
+      ],
+      "request": {
+        "key": "Clock",
+        "declaration": {
+          "id": "GrandchildConsumer.MetroFactory.declarationMirror(GrandchildConsumer.MetroFactory,Cache,Clock,kotlin/String,kotlin/Int,ChildDep,Greeting,Logger): GrandchildConsumer#clock",
+          "label": "GrandchildConsumer.MetroFactory.declarationMirror.clock"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "Clock"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "8:Database|9:generated",
+          "key": "Database",
+          "status": "selected",
+          "reason": "selected_parent",
+          "ownerGraphId": "8:AppGraph",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "Database"
+        }
+      ],
+      "request": {
+        "key": "Database",
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "Provider<Database>"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "18:GrandchildConsumer|18:GrandchildConsumer",
+          "key": "GrandchildConsumer",
+          "status": "selected",
+          "reason": "selected_implicit",
+          "declaration": {
+            "id": "GrandchildConsumer",
+            "label": "GrandchildConsumer"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "GrandchildConsumer"
+        }
+      ],
+      "request": {
+        "key": "GrandchildConsumer",
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "GrandchildConsumer"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "8:Greeting|53:ChildGraph.provideChildGreeting(ChildGraph): Greeting",
+          "key": "Greeting",
+          "status": "selected",
+          "reason": "selected_explicit",
+          "declaration": {
+            "id": "ChildGraph.provideChildGreeting(ChildGraph): Greeting",
+            "label": "ChildGraph.provideChildGreeting"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "Greeting"
+        }
+      ],
+      "request": {
+        "key": "Greeting",
+        "declaration": {
+          "id": "GrandchildConsumer.MetroFactory.declarationMirror(GrandchildConsumer.MetroFactory,Cache,Clock,kotlin/String,kotlin/Int,ChildDep,Greeting,Logger): GrandchildConsumer#greeting",
+          "label": "GrandchildConsumer.MetroFactory.declarationMirror.greeting"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "Greeting"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "6:Logger|54:AppGraph.<get-bindLogger>(AppGraph,RealLogger): Logger",
+          "key": "Logger",
+          "status": "selected",
+          "reason": "selected_explicit",
+          "declaration": {
+            "id": "AppGraph.<get-bindLogger>(AppGraph,RealLogger): Logger",
+            "label": "AppGraph.<get-bindLogger>"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "Logger"
+        }
+      ],
+      "request": {
+        "key": "Logger",
+        "declaration": {
+          "id": "GrandchildConsumer.MetroFactory.declarationMirror(GrandchildConsumer.MetroFactory,Cache,Clock,kotlin/String,kotlin/Int,ChildDep,Greeting,Logger): GrandchildConsumer#logger",
+          "label": "GrandchildConsumer.MetroFactory.declarationMirror.logger"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "Logger"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "17:Presenter.Factory|17:Presenter.Factory",
+          "key": "Presenter.Factory",
+          "status": "selected",
+          "reason": "selected_implicit",
+          "declaration": {
+            "id": "Presenter.Factory",
+            "label": "Presenter.Factory"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "Presenter.Factory"
+        }
+      ],
+      "request": {
+        "key": "Presenter.Factory",
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "Presenter.Factory"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "10:RealLogger|10:RealLogger",
+          "key": "RealLogger",
+          "status": "selected",
+          "reason": "selected_implicit",
+          "declaration": {
+            "id": "RealLogger",
+            "label": "RealLogger"
+          },
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "RealLogger"
+        }
+      ],
+      "request": {
+        "key": "RealLogger",
+        "declaration": {
+          "id": "AppGraph.<get-bindLogger>(AppGraph,RealLogger): Logger#<this>",
+          "label": "AppGraph.<get-bindLogger>.<this>"
+        },
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "RealLogger"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    },
+    {
+      "context": {
+        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
+        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
+      },
+      "phase": "lookup",
+      "outcome": "selected",
+      "candidates": [
+        {
+          "id": "37:kotlin/collections/Set<kotlin/String>|9:generated",
+          "key": "kotlin/collections/Set<kotlin/String>",
+          "status": "selected",
+          "reason": "selected_multibinding",
+          "relatedDeclarations": [],
+          "details": [],
+          "renderedKey": "kotlin.collections.Set<kotlin.String>"
+        }
+      ],
+      "request": {
+        "key": "kotlin/collections/Set<kotlin/String>",
+        "hasDefault": false,
+        "isOptional": false,
+        "renderedKey": "kotlin.collections.Set<kotlin.String>"
+      },
+      "details": [
+        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
+      ]
+    }
+  ]
+}
