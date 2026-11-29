@@ -1,5 +1,4 @@
 // RUN_PIPELINE_TILL: FIR2IR
-// RENDER_IR_DIAGNOSTICS_FULL_TEXT
 
 // The middle graph's contributions would be dropped in favor of the root's set, even in the leaf.
 @DependencyGraph

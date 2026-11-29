@@ -1,5 +1,4 @@
 // RUN_PIPELINE_TILL: FIR2IR
-// RENDER_IR_DIAGNOSTICS_FULL_TEXT
 
 // Provider and Lazy requests use the same key as a plain request.
 @DependencyGraph

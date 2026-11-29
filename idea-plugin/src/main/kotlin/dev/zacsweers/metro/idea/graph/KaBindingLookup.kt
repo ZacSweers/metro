@@ -313,13 +313,8 @@ internal class KaBindingLookup(
   }
 
   /**
-   * Mirrors the compiler's `Metro/MultibindingConflict` check. Returns the conflict when the whole
-   * `Set` or `Map` [directBindings] for [contextKey] hide multibinding contributions or
-   * `@Multibinds` declarations. Returns null otherwise.
-   *
-   * A closer graph's whole binding replaces contributions and declarations from farther graphs, as
-   * decided by [isMultibindingReplacedByDirectBinding]. A dynamic container's whole binding
-   * replaces the multibinding on purpose, and contributions from dynamic containers never conflict.
+   * Mirrors the compiler's `Metro/MultibindingConflict` check for whole `Set` or `Map`
+   * [directBindings]. Dynamic replacements and contributions don't conflict.
    */
   private fun findMultibindingConflict(
     contextKey: KaContextualTypeKey,
@@ -357,11 +352,7 @@ internal class KaBindingLookup(
     )
   }
 
-  /**
-   * Returns the graph level of the nearest whole binding in [directBindings]. Returns null if any
-   * of them isn't a graph's own declaration or has no known level. An unknown level never replaces
-   * a contribution.
-   */
+  /** Returns the nearest level of [directBindings], or null if any level is unknown. */
   private fun directDepthOf(directBindings: List<KaBinding>): Int? {
     var nearest: Int? = null
     for (binding in directBindings) {

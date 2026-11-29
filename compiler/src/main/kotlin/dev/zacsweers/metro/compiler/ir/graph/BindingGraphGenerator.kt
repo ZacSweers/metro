@@ -54,7 +54,6 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.types.starProjectedType
 import org.jetbrains.kotlin.ir.types.typeWithArguments
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
-import org.jetbrains.kotlin.ir.util.isFakeOverride
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
@@ -548,7 +547,8 @@ internal class BindingGraphGenerator(
       getter: IrSimpleFunction,
       multibinds: IrAnnotation,
       isLocallyDeclared: Boolean,
-      sourceDeclaration: IrSimpleFunction = getter.sourceOfFakeOverride(),
+      sourceDeclaration: IrSimpleFunction =
+        getter.originalDeclarationIfOverride() as IrSimpleFunction,
     ) {
       // This graph is level 0. A parent's level lets a closer whole-collection binding replace it.
       val depth =
@@ -592,7 +592,9 @@ internal class BindingGraphGenerator(
           multibindsCallable.callableMetadata.signatureFunction,
           multibindsCallable.callableMetadata.annotations.multibinds!!,
           isLocallyDeclared = multibindsCallable in node.multibindsCallables,
-          sourceDeclaration = multibindsCallable.callableMetadata.function.sourceOfFakeOverride(),
+          sourceDeclaration =
+            multibindsCallable.callableMetadata.function.originalDeclarationIfOverride()
+              as IrSimpleFunction,
         )
       }
     }
@@ -1322,16 +1324,6 @@ private class RawInheritedGraphData(
   }
 }
 
-/** Returns the declaration a fake override inherits, which has a source location. */
-private fun IrSimpleFunction.sourceOfFakeOverride(): IrSimpleFunction {
-  if (!isFakeOverride) {
-    return this
-  }
-
-  val source = overriddenSymbolsSequence().firstOrNull { !it.owner.isFakeOverride }?.owner
-  return source ?: this
-}
-
 private data class RawProviderFactoryEntry(
   val key: IrTypeKey,
   val factory: ProviderFactory,
@@ -1377,8 +1369,7 @@ private data class InheritedGraphData(
   val optionalKeys: Map<IrTypeKey, Set<BindsOptionalOfCallable>>,
   val supertypeAliases: Map<IrTypeKey, IrTypeKey>,
   val multibindingAccessors: List<GraphAccessor>,
-  /** How many levels up the nearest parent graph that declares each key is. 1 is the parent. */
+  /** The nearest parent level that declares each key. 1 is the parent. */
   val keyDepths: Map<IrTypeKey, Int>,
-  /** Like [keyDepths], for `@Multibinds` declarations. */
   val multibindsDeclarationDepths: Map<IrTypeKey, Int>,
 )

@@ -29,14 +29,10 @@ public inline fun <T : Any> selectBinding(
 }
 
 /**
- * Returns true when a whole `Set` or `Map` binding [directDepth] graph levels up replaces a
- * multibinding contribution or `@Multibinds` declaration [contributionDepth] levels up. Level 0 is
- * the graph doing the lookup, 1 is its parent, and so on.
- *
- * This follows the rule that a graph extension's own binding replaces a parent graph's binding for
- * the same key. Only a closer whole binding replaces a farther contribution. A child's
- * contributions next to a parent's whole collection still conflict, because a contribution adds to
- * a collection and can't replace one. An unknown level never replaces anything.
+ * Returns true when a whole `Set` or `Map` binding replaces a contribution or `@Multibinds`
+ * declaration. Each depth is a graph level, where 0 is the graph doing the lookup and 1 is its
+ * parent. Only a closer whole binding replaces a farther contribution. An unknown level never
+ * replaces anything.
  */
 public fun isMultibindingReplacedByDirectBinding(
   contributionDepth: Int?,

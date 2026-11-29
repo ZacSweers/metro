@@ -1,5 +1,4 @@
 // RUN_PIPELINE_TILL: FIR2IR
-// RENDER_IR_DIAGNOSTICS_FULL_TEXT
 
 // A scoped parent binding reaches the child through the parent graph's instance.
 @SingleIn(AppScope::class)

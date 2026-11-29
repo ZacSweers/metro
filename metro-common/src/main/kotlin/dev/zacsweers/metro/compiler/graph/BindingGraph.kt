@@ -748,13 +748,8 @@ public open class MutableBindingGraph<
   }
 
   /**
-   * Reports a `Set` or `Map` [key] that has both [directBindings] for the whole collection and
-   * multibinding [contributions]. Lookup would use a direct binding and drop every contribution.
-   *
-   * @param contributions the contributions and `@Multibinds` declarations that have a location.
-   * @param unlocatedContributionCount contributions that can't be located from this graph, such as
-   *   scoped contributions owned by a parent graph.
-   * @param isMap true for a `Map` key, false for a `Set` key.
+   * Reports a `Set` or `Map` [key] that has both whole-collection [directBindings] and located
+   * [contributions]. [unlocatedContributionCount] counts contributions only a parent can locate.
    */
   public fun reportMultibindingConflict(
     key: TypeKey,

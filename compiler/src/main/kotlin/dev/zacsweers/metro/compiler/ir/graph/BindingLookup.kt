@@ -122,15 +122,15 @@ internal class BindingLookup(
   private val multibindingsByBindingId = mutableMapOf<String, IrBinding.Multibinding>()
 
   /**
-   * Information about an explicit @Multibinds declaration. [sourceDeclaration] is the function the
-   * user wrote, which diagnostics point at. [declaration] can be a generated signature mirror.
+   * Information about an explicit @Multibinds declaration. Diagnostics point at [sourceDeclaration]
+   * because [declaration] can be a generated signature mirror.
    */
   private data class MultibindsDeclaration(
     val declaration: IrSimpleFunction,
     val annotation: IrAnnotation,
     val allowEmpty: Boolean,
     val sourceDeclaration: IrSimpleFunction = declaration,
-    /** How many graph levels up the nearest declaration is. See [graphDepthOf]. */
+    /** See [graphDepthOf]. */
     val depth: Int?,
   )
 
@@ -146,9 +146,8 @@ internal class BindingLookup(
   // Keys explicitly declared in this graph (for unused key reporting)
   private val locallyDeclaredKeys = mutableSetOf<IrTypeKey>()
 
-  // Keys this graph provides itself, which replace a parent graph's bindings for the same key.
+  // Graph levels for graphDepthOf.
   private var ownKeys: Set<IrTypeKey> = emptySet()
-  // How many levels up the nearest parent graph that declares each key is. 1 is the direct parent.
   private var inheritedKeyDepths: Map<IrTypeKey, Int> = emptyMap()
 
   // Keep the selected declaration for diagnostics, including derived bindings.
@@ -588,20 +587,15 @@ internal class BindingLookup(
     }
   }
 
-  /**
-   * Records which graph level declares each key, so a graph extension's own binding can replace a
-   * parent's multibinding. [ownKeys] are the keys this graph provides itself. [inheritedKeyDepths]
-   * maps each key a parent graph declares to how many levels up that parent is.
-   */
+  /** Records the keys this graph declares and the parent level that declares each other key. */
   fun registerGraphLevels(ownKeys: Set<IrTypeKey>, inheritedKeyDepths: Map<IrTypeKey, Int>) {
     this.ownKeys = ownKeys
     this.inheritedKeyDepths = inheritedKeyDepths
   }
 
   /**
-   * Returns how many graph levels up the declaration of [key] is. This graph is 0 and its direct
-   * parent is 1. Returns null when the level isn't known, like for an included graph's accessor in
-   * a parent graph.
+   * Returns how many graph levels up [key] is declared. This graph is 0 and its parent is 1.
+   * Returns null for an unknown level, like an included graph's accessor in a parent graph.
    */
   private fun graphDepthOf(key: IrTypeKey): Int? {
     val isOwnKey = key in ownKeys || key in locallyDeclaredKeys
@@ -1085,20 +1079,10 @@ internal class BindingLookup(
   }
 
   /**
-   * Returns the conflict between [registered], a binding for a whole `Set` or `Map`, and the
-   * multibinding for the same [key]. Returns null when [key] has no contributions or `@Multibinds`
-   * declaration that conflict with it.
-   *
-   * Lookup picks the registered binding first, which drops the contributions. A dynamic container's
-   * binding for [key] replaces the multibinding on purpose, so it isn't a conflict. Contributions
-   * from dynamic containers are skipped too. Adding one to a dynamic graph never causes this error.
-   *
-   * A graph extension's binding replaces a parent graph's binding for the same key. The same rule
-   * applies here. Contributions and declarations from a farther graph than the whole binding are
-   * replaced by it, so they don't conflict. See [isMultibindingReplacedByDirectBinding].
-   *
-   * A direct map whose value wrappers don't match the request never gets here. That request uses
-   * the multibinding, so nothing is dropped.
+   * Returns the conflict when [registered], a whole `Set` or `Map` binding, would hide [key]'s
+   * contributions or `@Multibinds` declaration. Dynamic replacements and contributions don't
+   * conflict. Contributions from farther graphs are replaced, as decided by
+   * [isMultibindingReplacedByDirectBinding].
    */
   context(context: IrMetroContext)
   private fun findMultibindingConflict(
@@ -1162,12 +1146,8 @@ internal class BindingLookup(
   }
 
   /**
-   * Returns every conflict between a registered whole `Set` or `Map` binding and a multibinding for
-   * the same key, whether or not the graph requests the key. Full binding graph validation uses
-   * this. Parent bindings that this graph hasn't requested aren't checked, because creating them
-   * marks them as used in the parent.
-   *
-   * Only multibinding keys can conflict, so this walks those instead of every registered binding.
+   * Returns the conflicts for registered keys, requested or not, for full binding graph validation.
+   * Unrequested parent bindings aren't checked because creating them marks them as used.
    */
   context(context: IrMetroContext)
   fun findRegisteredMultibindingConflicts(): List<MultibindingConflict> {
@@ -2025,13 +2005,8 @@ internal class DerivedBindingConflict(
 )
 
 /**
- * A `Set` or `Map` [key] with both a binding for the whole collection and multibinding
- * contributions or a `@Multibinds` declaration.
- *
- * @property directBindings the bindings that provide the whole collection.
- * @property contributions the contributions this graph can locate.
- * @property parentContributionCount scoped contributions that only a parent graph can locate.
- * @property declaration the `@Multibinds` declaration for [key], if there is one.
+ * A `Set` or `Map` [key] with a whole-collection binding and contributions or a `@Multibinds`
+ * [declaration]. [parentContributionCount] counts scoped contributions only a parent can locate.
  */
 internal class MultibindingConflict(
   val key: IrTypeKey,
