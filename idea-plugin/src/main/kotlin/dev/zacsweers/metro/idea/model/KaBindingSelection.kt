@@ -286,6 +286,12 @@ internal fun KaBinding.isDirectGraphDeclaration(): Boolean {
   }
 }
 
+/** An ancestor also supplies the instances and accessors of its included dependencies. */
+internal fun KaBinding.isAncestorDeclaration(): Boolean {
+  val isInput = this is KaBinding.BoundInstance || this is KaBinding.GraphDependency
+  return isInput || isDirectGraphDeclaration()
+}
+
 /**
  * Returns how many graphs up the parent chain [binding] is declared. The graph being validated is
  * 0, its parent is 1, and so on. Returns null when no graph in the chain owns it.

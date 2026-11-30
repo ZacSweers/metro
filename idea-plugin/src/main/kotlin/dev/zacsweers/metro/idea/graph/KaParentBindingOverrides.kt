@@ -7,7 +7,7 @@ import dev.zacsweers.metro.idea.model.BindingIndex
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaGraphDeclaration
 import dev.zacsweers.metro.idea.model.KaTypeKey
-import dev.zacsweers.metro.idea.model.isDirectGraphDeclaration
+import dev.zacsweers.metro.idea.model.isAncestorDeclaration
 
 /**
  * A graph extension binding that replaces a binding the extension inherits from [owner]. The
@@ -106,7 +106,7 @@ internal class KaParentBindingOverrideResolver(
   private fun nearestInheritedDeclarations(key: KaTypeKey): InheritedDeclarations? {
     val candidates =
       index.bindingsForKey(key, plan).filter { candidate ->
-        candidate.isDirectGraphDeclaration() || candidate is KaBinding.GraphDependency
+        candidate.isAncestorDeclaration()
       }
     if (candidates.isEmpty()) {
       return null
@@ -133,50 +133,30 @@ internal class KaParentBindingOverrideResolver(
    * declares [key] itself.
    */
   private fun scopedInjectedClass(key: KaTypeKey): InheritedDeclarations? {
-    val injectedClass =
-      index.bindingsForKey(key, plan).firstNotNullOfOrNull { it.asScopedInjectedClass() }
-    val scope = injectedClass?.scope
-    if (injectedClass == null || scope == null) {
+    val injectedClass = index.injectedClassDeclaration(key, plan) ?: return null
+    val scope = injectedClass.scope ?: return null
+    if (injectedClass.isObject || injectedClass.isAssisted) {
       return null
     }
 
-    val ownsScope = scope in chain.first().scopingAnnotations
-    if (ownsScope) {
+    if (scope in chain.first().scopingAnnotations) {
       return null
     }
 
     for (depth in 1 until chain.size) {
       val ancestor = chain[depth]
 
-      // An ancestor's own declaration wins over the class there, even one this graph can't see.
-      if (index.declaresUninheritedBinding(key, ancestor, plan)) {
+      val ownsScope = scope in ancestor.scopingAnnotations
+      if (index.hidesScopedClass(key, ownsScope, ancestor, plan)) {
         return null
       }
 
-      if (scope in ancestor.scopingAnnotations) {
+      if (ownsScope) {
         return InheritedDeclarations(ancestor, listOf(injectedClass))
       }
     }
 
     return null
-  }
-
-  /**
-   * Returns this binding when it's a scoped class that the graph can build from its `@Inject`
-   * constructor. An object has no constructor, and an assisted-inject class is only reachable
-   * through its factory.
-   */
-  private fun KaBinding.asScopedInjectedClass(): KaBinding.ConstructorInjected? {
-    if (this !is KaBinding.ConstructorInjected) {
-      return null
-    }
-
-    val isBuiltByGraph = !isObject && !isAssisted
-    if (scope == null || !isBuiltByGraph) {
-      return null
-    }
-
-    return this
   }
 
   /**

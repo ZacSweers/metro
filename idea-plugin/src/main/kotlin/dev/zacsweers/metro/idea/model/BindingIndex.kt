@@ -205,6 +205,33 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     }
   }
 
+  /**
+   * Looks up the injected class declaration without requiring a specialized constructor binding.
+   * Override detection also checks keys that no graph member requests.
+   */
+  internal fun injectedClassDeclaration(
+    key: KaTypeKey,
+    plan: GraphQueryPlan,
+  ): KaBinding.ConstructorInjected? {
+    if (key.type.isMarkedNullable) {
+      return null
+    }
+
+    val classId = key.type.classId ?: return null
+    for (binding in lookups.bindingsByOrigin[classId].orEmpty()) {
+      if (binding !is KaBinding.ConstructorInjected) {
+        continue
+      }
+
+      val qualifierMatches = key.qualifier == null || key.qualifier == binding.classQualifier
+      if (qualifierMatches && isBindingInContext(binding, plan)) {
+        return binding
+      }
+    }
+
+    return null
+  }
+
   /** Whether any generic provider or binds declaration exists. Most projects have none. */
   internal val hasGenericBindings: Boolean
     get() = lookups.genericBindingsByRawKey.isNotEmpty()
@@ -1305,14 +1332,15 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   }
 
   /**
-   * Returns true when [graph] explicitly declares [key] but [plan]'s graph doesn't inherit that
-   * declaration. That's a `@GraphPrivate` declaration, or one that a dynamic graph replaces.
+   * Returns true when a hidden declaration blocks lookup of the scoped class for [key]. A private
+   * declaration can only replace the inherited instance at its scope owner.
    *
    * [bindingsForKey] leaves these out. A caller that needs every ancestor declaration checks here
    * too.
    */
-  internal fun declaresUninheritedBinding(
+  internal fun hidesScopedClass(
     key: KaTypeKey,
+    ownsScope: Boolean,
     graph: KaGraphDeclaration,
     plan: GraphQueryPlan,
   ): Boolean {
@@ -1320,14 +1348,13 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
 
     for ((index, binding) in candidates.withIndex()) {
       checkCanceledEvery(index)
-      val isDeclaration = binding.isDirectGraphDeclaration() || binding is KaBinding.GraphDependency
-      if (!isDeclaration) {
+      if (!binding.isAncestorDeclaration()) {
         continue
       }
 
       val rejection =
         bindingCandidateRejection(binding, plan.structure, includeIncompatibleScopes = true)
-      val isPrivate = rejection == BindingRejection.PRIVATE_TO_GRAPH
+      val isPrivate = ownsScope && rejection == BindingRejection.PRIVATE_TO_GRAPH
       val isReplaced = rejection == BindingRejection.DYNAMIC_REPLACEMENT
       val isUninherited = isPrivate || isReplaced
       if (isUninherited && isDeclaredByGraph(binding, graph, plan)) {

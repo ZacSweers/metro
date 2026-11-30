@@ -1494,8 +1494,8 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     )
   }
 
-  /** An ancestor's `@Includes` accessor counts as a declaration the child can override. */
-  fun testOverrideOfParentIncludesAccessorIsReported() {
+  /** A child can override the included instance and the bindings it exposes. */
+  fun testOverrideOfParentIncludesInputAndAccessorAreReported() {
     val result =
       validateOverrides(
         DiagnosticSeverity.ERROR,
@@ -1508,6 +1508,7 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
         interface ChildGraph {
           val string: String
 
+          @Provides fun dep(): StringDep = error("unused")
           @Provides fun childString(): String = "child"
         }
 
@@ -1525,12 +1526,11 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
       )
 
     assertEquals(
-      listOf(MetroDiagnosticId.PARENT_BINDING_OVERRIDE),
-      result.diagnostics.map { it.id },
-    )
-    assertEquals(
-      "ChildGraph overrides String inherited from AppGraph",
-      result.diagnostics.single().diagnostic.title.toString(),
+      listOf(
+        "ChildGraph overrides String inherited from AppGraph",
+        "ChildGraph overrides StringDep inherited from AppGraph",
+      ),
+      result.diagnostics.map { it.diagnostic.title.toString() }.sorted(),
     )
   }
 
@@ -1731,6 +1731,29 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     assertTrue(rendered, "Foo (injected class)" in rendered)
   }
 
+  /** The child declares Box<String> without requesting a specialized constructor. */
+  fun testUnrequestedOverrideOfScopedGenericClass() {
+    val result =
+      validateOverrides(
+        DiagnosticSeverity.ERROR,
+        """
+        @SingleIn(AppScope::class) @Inject open class Box<T>
+        @Inject class StringBox : Box<String>()
+
+        @GraphExtension interface ChildGraph {
+          @Binds val StringBox.bind: Box<String>
+        }
+
+        @DependencyGraph(AppScope::class) interface AppGraph { val child: ChildGraph }
+        """,
+      )
+
+    assertEquals(
+      "ChildGraph overrides Box<String> inherited from AppGraph",
+      result.diagnostics.single().diagnostic.title.toString(),
+    )
+  }
+
   /** Foo is scoped to AppGraph, two levels up. No ancestor requests it. */
   fun testOverrideOfScopedInjectClassNamesTheScopeOwner() {
     val result =
@@ -1752,6 +1775,7 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
 
         @GraphExtension(ChildScope::class)
         interface ChildGraph {
+          @GraphPrivate @Binds val GrandchildFoo.bind: Foo
           val grandchild: GrandchildGraph
         }
 
