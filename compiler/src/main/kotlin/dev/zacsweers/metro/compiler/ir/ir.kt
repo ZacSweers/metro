@@ -2586,8 +2586,12 @@ private fun reportSignatureCarrierParamMismatch(
     val message = buildString {
       appendLine("Signature carrier/create function parameter type mismatch:")
       appendLine("  - Source:                  ${function?.kotlinFqName?.asString()}")
-      appendLine("  - Signature carrier param: ${signatureParameter.typeKey}")
-      appendLine("  - create() param:          ${createParameter.typeKey}")
+      appendLine(
+        "  - Signature carrier param: ${signatureParameter.typeKey.renderDiagnostic(short = false)}",
+      )
+      appendLine(
+        "  - create() param:          ${createParameter.typeKey.renderDiagnostic(short = false)}",
+      )
       appendLine()
       appendLine(
         "This is a known bug in the Kotlin compiler, follow https://github.com/ZacSweers/metro/issues/1556",
