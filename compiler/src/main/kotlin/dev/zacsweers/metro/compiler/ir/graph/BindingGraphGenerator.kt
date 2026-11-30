@@ -730,6 +730,7 @@ internal class BindingGraphGenerator(
                 "${depNode.sourceGraph.name}Provider",
                 declaration,
                 isGraphInput = true,
+                isIncludes = true,
               )
             putBinding(binding.typeKey, isLocallyDeclared = true, binding)
             // Track as locally declared for unused key reporting
