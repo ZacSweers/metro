@@ -2,7 +2,7 @@
 // RENDER_IR_DIAGNOSTICS_FULL_TEXT
 // PARENT_BINDING_OVERRIDE_SEVERITY: ERROR
 
-// Overriding a binding that the parent gets from an @Includes accessor is reported.
+// The child can override both the included input and its accessor.
 
 interface StringDep {
   val string: String
@@ -25,6 +25,8 @@ interface ChildGraph {
   val string: String
 
   @Provides fun <!PARENT_BINDING_OVERRIDE_ERROR!>provideString<!>(): String = "child"
+
+  @Provides fun <!PARENT_BINDING_OVERRIDE_ERROR!>provideDep<!>(): StringDep = error("unused")
 
   @GraphExtension.Factory
   interface Factory {

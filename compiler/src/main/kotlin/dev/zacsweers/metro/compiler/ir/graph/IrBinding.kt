@@ -627,8 +627,8 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
    * @property token Token for accessing a parent graph's property. When non-null, this binding
    *   accesses a property from an ancestor graph. When null, this is a self-binding where the graph
    *   provides itself (use `thisReceiver` in code gen).
-   *     @property isGraphInput Indicates if this instance was passed as graph input (`@Provides`,
-   *       `@Includes`, etc).
+   * @property isGraphInput Whether this instance was passed as a graph input.
+   * @property isIncludes Whether the input came from an `@Includes` parameter.
    */
   data class BoundInstance(
     override val typeKey: IrTypeKey,
@@ -637,6 +637,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     val irElement: IrElement? = null,
     val token: ParentContext.Token? = null,
     val isGraphInput: Boolean = false,
+    val isIncludes: Boolean = false,
     override val contextualTypeKey: IrContextualTypeKey = IrContextualTypeKey(typeKey),
   ) : IrBinding {
     constructor(
@@ -648,6 +649,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       nameHint = "${parameter.name.asString()}Instance",
       reportableDeclaration = reportableLocation,
       isGraphInput = isGraphInput,
+      isIncludes = parameter.isIncludes,
       contextualTypeKey = parameter.contextualTypeKey,
     )
 
@@ -669,9 +671,15 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
         val renderedType = typeKey.renderForDiagnostic(short = short)
         when {
           isGraphInput && reportableDeclaration is IrValueParameter -> {
-            // Factory/creator parameter, e.g. "@Provides bar: Map<String, String>"
+            // Show the annotation on the factory or creator parameter.
             val param = reportableDeclaration
-            append("@Provides ")
+            append(
+              if (isIncludes) {
+                "@Includes "
+              } else {
+                "@Provides "
+              },
+            )
             append(param.name.asString())
             append(": ")
             if (underlineTypeKey) {
