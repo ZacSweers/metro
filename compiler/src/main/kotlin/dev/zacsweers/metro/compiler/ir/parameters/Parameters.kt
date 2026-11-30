@@ -145,11 +145,11 @@ internal class Parameters(
         append("fun ")
       }
       dispatchReceiverParameter?.let {
-        append(it.typeKey.renderForDiagnostic(short = true, includeQualifier = false))
+        append(it.typeKey.renderWithOptions(short = true, includeQualifier = false))
         append('.')
       }
       extensionReceiverParameter?.let {
-        append(it.typeKey.renderForDiagnostic(short = true, includeQualifier = false))
+        append(it.typeKey.renderWithOptions(short = true, includeQualifier = false))
         append('.')
       }
       val name: Name? =
@@ -171,7 +171,7 @@ internal class Parameters(
         if (!it.returnType.isUnit()) {
           append(": ")
           val typeKey = IrTypeKey(it.returnType)
-          append(typeKey.renderForDiagnostic(short = true, includeQualifier = false))
+          append(typeKey.renderWithOptions(short = true, includeQualifier = false))
         }
       }
     }

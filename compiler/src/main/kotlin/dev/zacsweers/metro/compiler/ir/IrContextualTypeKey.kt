@@ -50,13 +50,40 @@ internal class IrContextualTypeKey(
     short: Boolean,
     includeQualifier: Boolean,
     useRelativeClassNames: Boolean,
+  ): String =
+    renderKey(short, includeQualifier, useRelativeClassNames, omitDefaultedArguments = false)
+
+  /**
+   * Renders the same key as [render] for an error report. The qualifier leaves out the arguments
+   * its use site didn't write. See [IrAnnotation.renderForDiagnostic].
+   */
+  override fun renderDiagnostic(
+    short: Boolean,
+    includeQualifier: Boolean,
+    useRelativeClassNames: Boolean,
+  ): String =
+    renderKey(short, includeQualifier, useRelativeClassNames, omitDefaultedArguments = true)
+
+  /**
+   * [toString], report files and graph metadata print the text with [omitDefaultedArguments] off.
+   * That text must stay stable.
+   */
+  private fun renderKey(
+    short: Boolean,
+    includeQualifier: Boolean,
+    useRelativeClassNames: Boolean,
+    omitDefaultedArguments: Boolean,
   ): String = buildString {
+    val qualifierToRender = typeKey.qualifier.takeIf { includeQualifier }
     val qualifier =
-      if (includeQualifier) {
-        typeKey.qualifier?.render(short, useRelativeClassNames = useRelativeClassNames)
-      } else {
+      if (qualifierToRender == null) {
         null
+      } else if (omitDefaultedArguments) {
+        qualifierToRender.renderForDiagnostic(short, useRelativeClassNames = useRelativeClassNames)
+      } else {
+        qualifierToRender.render(short, useRelativeClassNames = useRelativeClassNames)
       }
+
     append(
       wrappedType.render(qualifier) { type ->
         type.render(short, useRelativeClassNames = useRelativeClassNames)

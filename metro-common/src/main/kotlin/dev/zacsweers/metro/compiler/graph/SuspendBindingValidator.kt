@@ -254,7 +254,7 @@ public class SuspendBindingValidator<
       checkNotNull(bindingMetadata(binding).multibinding) {
         "Only multibindings can produce suspend multibinding issues"
       }
-    val typeRender = binding.typeKey.render(short = true)
+    val typeRender = binding.typeKey.renderDiagnostic(short = true)
     return if (multibinding.isSet) {
       "$typeRender aggregates suspend bindings, which is unsupported. Provider-valued set " +
         "multibindings are not supported. Remove the suspend contribution(s) or provide them eagerly."
@@ -294,7 +294,7 @@ public class SuspendBindingValidator<
       }
       if (request.isSuspend || contextKey.isSuspendCapableBoundary) continue
 
-      val typeRender = contextKey.typeKey.render(short = true)
+      val typeRender = contextKey.typeKey.renderDiagnostic(short = true)
       issues +=
         issue(
           kind = SuspendValidationIssueKind.NON_SUSPEND_ACCESSOR,
@@ -375,7 +375,7 @@ public class SuspendBindingValidator<
     )
 
   private fun memberInjectionTitle(subject: String, dependency: ContextualTypeKey): String {
-    val dependencyRender = dependency.typeKey.render(short = true)
+    val dependencyRender = dependency.typeKey.renderDiagnostic(short = true)
     return "$subject depends on suspend binding '$dependencyRender', but member injection cannot " +
       "combine with suspend bindings. Defer the dependency as " +
       "`${suspendProviderRender(dependencyRender)}` (or `SuspendLazy<$dependencyRender>`) instead."
@@ -478,7 +478,7 @@ public class SuspendBindingValidator<
     wrapper: String,
     action: String,
   ): String {
-    val typeRender = dependency.typeKey.render(short = true)
+    val typeRender = dependency.typeKey.renderDiagnostic(short = true)
     val replacement =
       if (wrapper == "Provider") {
         "`${suspendProviderRender(typeRender)}`"
@@ -534,14 +534,14 @@ public class SuspendBindingValidator<
     }
 
     if (!scopedSuspendKeys.isNullOrEmpty()) {
-      val key = scopedSuspendKeys.map { it.render(short = true) }.sorted().first()
+      val key = scopedSuspendKeys.map { it.renderDiagnostic(short = true) }.sorted().first()
       return RuntimeRequirement(
         required = true,
         trigger = SuspendDiagnosticMessages.scopedSuspendRuntimeTrigger(key),
       )
     }
     if (!suspendLazyKeys.isNullOrEmpty()) {
-      val key = suspendLazyKeys.map { it.render(short = true) }.sorted().first()
+      val key = suspendLazyKeys.map { it.renderDiagnostic(short = true) }.sorted().first()
       return RuntimeRequirement(
         required = true,
         trigger = SuspendDiagnosticMessages.suspendLazyRuntimeTrigger("`$key`"),
