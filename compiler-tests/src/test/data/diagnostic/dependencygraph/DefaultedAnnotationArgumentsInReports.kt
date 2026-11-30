@@ -12,7 +12,7 @@
 
 @Scope annotation class Shared(val name: String = "default")
 
-@Inject class Consumer(@Tagged <!MISSING_BINDING!>val seed: Int<!>)
+@Inject class Consumer(<!MISSING_BINDING!>@Tagged seed: Int<!>)
 
 // The header, chain, trace, similar bindings and help note all name the missing key.
 @DependencyGraph

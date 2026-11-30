@@ -1,4 +1,4 @@
-/DefaultedAnnotationArgumentsInReports.kt:16:32: error: [Metro/MissingBinding] No binding found for @Tagged Int
+/DefaultedAnnotationArgumentsInReports.kt:16:24: error: [Metro/MissingBinding] No binding found for @Tagged Int
 
   MissingBindingGraph.consumer -> Consumer -> @Tagged Int
 
