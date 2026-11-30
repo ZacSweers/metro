@@ -5,14 +5,14 @@
         @Provides
         @dev.zacsweers.metro.SingleIn(dev.zacsweers.metro.AppScope::class)
         @IntoMap
-        @dev.zacsweers.metro.ClassKey(<null>)
+        @dev.zacsweers.metro.ClassKey
         fun provideParentEntry(impl: Impl)
         : Base
 
       DuplicateMapKeysAcrossExtensionsScopedParentImplicitClassKey.kt:29:32
         @Provides
         @IntoMap
-        @dev.zacsweers.metro.ClassKey(<null>)
+        @dev.zacsweers.metro.ClassKey
         fun provideChildEntry(impl: Impl)
         : Base
 
