@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrClassReferenceImpl
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.types.makeNotNull
 import org.jetbrains.kotlin.ir.types.removeAnnotations
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeWith
@@ -244,7 +245,7 @@ internal fun IrAnnotation.withPopulatedImplicitClassKey(implicitType: IrType): I
  * Resolves the implicit class type for a binding with an implicit class key. For injected class
  * bindings, this is the class itself. For provided/binds bindings, this is the input parameter type
  * (which should already be populated during contribution code gen for contributions). Validation
- * and map generation must resolve the same class.
+ * and map generation both need the original component type for JVM array class literals.
  *
  * [binding] must be the binding that declares the entry. A graph extension sees a scoped parent
  * entry as an [IrBinding.GraphDependency], which doesn't know the class. Resolve those through
@@ -254,7 +255,7 @@ internal fun resolveImplicitClassKeyType(binding: IrBinding): IrType {
   return when (binding) {
     is IrBinding.ConstructorInjected -> binding.type.defaultType
     is IrBinding.ObjectClass -> binding.type.defaultType
-    is IrBinding.Alias -> binding.aliasedType.type.rawType().defaultType
+    is IrBinding.Alias -> binding.aliasedType.type.makeNotNull()
     is IrBinding.Provided -> {
       // For @Binds, the implicit type is the single value parameter type.
       val function = binding.providerFactory.function
@@ -264,7 +265,7 @@ internal fun resolveImplicitClassKeyType(binding: IrBinding): IrType {
       if (parameterType == null) {
         reportCompilerBug("Cannot resolve implicit class key type for Provided binding $binding")
       }
-      parameterType.rawType().defaultType
+      parameterType.makeNotNull()
     }
     else ->
       reportCompilerBug(
