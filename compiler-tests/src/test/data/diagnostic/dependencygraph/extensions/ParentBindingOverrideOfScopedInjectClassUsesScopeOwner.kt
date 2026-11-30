@@ -18,6 +18,9 @@ interface AppGraph {
 
 @GraphExtension(ChildScope::class)
 interface ChildGraph {
+  // This private binding only replaces Foo in ChildGraph.
+  @GraphPrivate @Binds <!PARENT_BINDING_OVERRIDE_ERROR!>val GrandchildFoo.bind: Foo<!>
+
   fun grandchildGraphFactory(): GrandchildGraph.Factory
 
   @GraphExtension.Factory

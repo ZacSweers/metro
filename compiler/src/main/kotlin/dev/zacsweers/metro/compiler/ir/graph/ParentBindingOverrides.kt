@@ -108,8 +108,8 @@ internal sealed interface GraphBindingDeclaration {
   }
 
   /**
-   * A `@Provides` graph factory parameter. [declaration] is the user's parameter. For a graph
-   * extension it comes from the original factory, since that's the one with a source location.
+   * A graph factory input. [declaration] is the user's parameter. For a graph extension it comes
+   * from the original factory, since that's the one with a source location.
    */
   class CreatorParameter(val parameter: Parameter, val declaration: IrDeclarationWithName) :
     GraphBindingDeclaration {
@@ -401,13 +401,18 @@ internal class ParentBindingOverrideResolver(
     }
 
     for ((index, ancestor) in ancestors.withIndex()) {
-      // An explicit declaration wins over the class in its own graph, so the class isn't inherited.
+      // A private binding between this graph and the scope owner is invisible here.
+      val ownsScope = scope in ancestor.scopes
+      if (!ownsScope && key in ancestor.graphPrivateKeys) {
+        continue
+      }
+
       val declaresKey = explicitDeclarationsFor(ancestor, key).isNotEmpty()
       if (declaresKey) {
         return null
       }
 
-      if (scope in ancestor.scopes) {
+      if (ownsScope) {
         return InheritedDeclarations(index, ancestor, listOf(injectedClass))
       }
     }
@@ -473,7 +478,7 @@ internal class ParentBindingOverrideResolver(
 
   /**
    * Returns [graph]'s own explicit declarations for [key]. These are provider factories, binds
-   * callables, `@Provides` graph factory parameters, and accessors of included graphs.
+   * callables, graph factory inputs, and accessors of included graphs.
    */
   private fun explicitDeclarationsFor(
     graph: GraphNode,
@@ -511,8 +516,9 @@ internal class ParentBindingOverrideResolver(
     val originalCreator = graph.originalCreator ?: graph.creator
 
     for (parameter in parameters) {
-      val isProvidedParameter = parameter.isBindsInstance && parameter.typeKey == key
-      if (!isProvidedParameter) {
+      val isInheritedInput = graph !== node && parameter.isIncludes
+      val isDeclaration = parameter.isBindsInstance || isInheritedInput
+      if (!isDeclaration || parameter.typeKey != key) {
         continue
       }
 
