@@ -184,7 +184,7 @@ internal class BindsCallable(
       if (isContributed) {
         val sourceName = (sourceDeclaration as IrDeclarationParent).kotlinFqName.asString()
         val renderedType =
-          typeKey.renderForDiagnostic(
+          typeKey.renderWithOptions(
             short = short,
             includeQualifier = true,
             useOriginalQualifier = true,

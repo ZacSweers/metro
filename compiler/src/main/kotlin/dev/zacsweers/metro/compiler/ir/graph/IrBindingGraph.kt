@@ -1324,7 +1324,7 @@ internal class IrBindingGraph(
       if (key in bindingLookup.getParentGraphPrivateKeys()) {
         add(
           Note.note(
-            "a binding for '${key.renderForDiagnostic(short = true, omitDefaultedArguments = true)}' exists in a parent graph but is marked " +
+            "a binding for '${key.renderWithOptions(short = true, omitDefaultedArguments = true)}' exists in a parent graph but is marked " +
               "@GraphPrivate and cannot be accessed from this graph",
           ),
         )
@@ -2340,20 +2340,20 @@ internal class IrBindingGraph(
   }
 
   private fun Appendable.appendBinding(binding: IrBinding, short: Boolean, isNested: Boolean) {
-    appendLine("Type: ${binding.typeKey.renderForDiagnostic(short)}")
+    appendLine("Type: ${binding.typeKey.renderWithOptions(short)}")
     appendLine("├─ Binding: ${binding::class.simpleName}")
     appendLine("├─ Contextual Type: ${binding.contextualTypeKey.render(short)}")
 
     binding.scope?.let { scope -> appendLine("├─ Scope: $scope") }
 
     if (binding is IrBinding.Alias) {
-      appendLine("├─ Aliased type: ${binding.aliasedType.renderForDiagnostic(short)}")
+      appendLine("├─ Aliased type: ${binding.aliasedType.renderWithOptions(short)}")
     }
 
     if (binding.parameters.allParameters.isNotEmpty()) {
       appendLine("├─ Dependencies:")
       binding.parameters.allParameters.forEach { param ->
-        appendLine("│  ├─ ${param.typeKey.renderForDiagnostic(short)}")
+        appendLine("│  ├─ ${param.typeKey.renderWithOptions(short)}")
         appendLine("│  │  └─ Parameter: ${param.name} (${param.contextualTypeKey.render(short)})")
       }
     }

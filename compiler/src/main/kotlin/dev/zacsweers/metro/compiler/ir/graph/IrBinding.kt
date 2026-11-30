@@ -203,7 +203,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
             ?: binding.callableId.asSingleFqName().asString()
         listOf(
           Note.help(
-            "the constructor-injected binding for ${typeKey.renderForDiagnostic(short = true, omitDefaultedArguments = true)} is explicitly declared with a parameter-less `@Binds` at $location",
+            "the constructor-injected binding for ${typeKey.renderWithOptions(short = true, omitDefaultedArguments = true)} is explicitly declared with a parameter-less `@Binds` at $location",
           ),
         )
       } ?: emptyList()
@@ -386,7 +386,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
           // For contribution provider bindings, show the origin class instead of the
           // generated provides function
           val renderedType =
-            providerFactory.typeKey.renderForDiagnostic(
+            providerFactory.typeKey.renderWithOptions(
               short = short,
               omitDefaultedArguments = true,
             )
@@ -430,7 +430,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
             )
         }
       val renderedType =
-        providerFactory.typeKey.renderForDiagnostic(short = short, omitDefaultedArguments = true)
+        providerFactory.typeKey.renderWithOptions(short = short, omitDefaultedArguments = true)
       val content = "$originName contributes a binding of $renderedType"
       val description = buildString {
         appendContributionSummaryWithUnderlines(content, originName, renderedType)
@@ -532,9 +532,9 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       buildString {
         if (ir == null) {
           append("Synthetic alias of ")
-          append(aliasedType.renderForDiagnostic(short = short, omitDefaultedArguments = true))
+          append(aliasedType.renderWithOptions(short = short, omitDefaultedArguments = true))
           append(" to ")
-          append(typeKey.renderForDiagnostic(short = short, omitDefaultedArguments = true))
+          append(typeKey.renderWithOptions(short = short, omitDefaultedArguments = true))
           return@buildString
         }
         renderForDiagnostic(
@@ -606,7 +606,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
           append(it.name.asString())
           append('.')
         }
-        append(typeKey.renderForDiagnostic(short = short, includeQualifier = false))
+        append(typeKey.renderWithOptions(short = short, includeQualifier = false))
         append(')')
         append(' ')
         renderForDiagnostic(
@@ -671,7 +671,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
 
     override fun renderDescriptionDiagnostic(short: Boolean, underlineTypeKey: Boolean): String {
       return buildString {
-        val renderedType = typeKey.renderForDiagnostic(short = short, omitDefaultedArguments = true)
+        val renderedType = typeKey.renderWithOptions(short = short, omitDefaultedArguments = true)
         when {
           isGraphInput && reportableDeclaration is IrValueParameter -> {
             // Factory/creator parameter, e.g. "@Provides bar: Map<String, String>"
@@ -733,7 +733,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     override val isTransient: Boolean = true
 
     override fun renderDescriptionDiagnostic(short: Boolean, underlineTypeKey: Boolean): String {
-      return "Absent(${typeKey.renderForDiagnostic(short = short, omitDefaultedArguments = true)})"
+      return "Absent(${typeKey.renderWithOptions(short = short, omitDefaultedArguments = true)})"
     }
 
     override fun toString() = renderDescriptionDiagnostic(short = true, underlineTypeKey = false)
@@ -810,14 +810,14 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
           )
         } else if (token != null) {
           // For parent property access via token, show the parent graph and type being accessed
-          append(typeKey.renderForDiagnostic(short = short, omitDefaultedArguments = true))
+          append(typeKey.renderWithOptions(short = short, omitDefaultedArguments = true))
           append(" (from ")
-          append(ownerKey.renderForDiagnostic(short = short, includeQualifier = false))
+          append(ownerKey.renderWithOptions(short = short, includeQualifier = false))
           append(")")
         } else {
           // Fallback just in case
           append(
-            "GraphDependency(${typeKey.renderForDiagnostic(short = short, omitDefaultedArguments = true)})",
+            "GraphDependency(${typeKey.renderWithOptions(short = short, omitDefaultedArguments = true)})",
           )
         }
       }
@@ -917,7 +917,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
           } else {
             append("Map<")
           }
-          append(typeKey.renderForDiagnostic(short = short, includeQualifier = false))
+          append(typeKey.renderWithOptions(short = short, includeQualifier = false))
           append('>')
         }
       }

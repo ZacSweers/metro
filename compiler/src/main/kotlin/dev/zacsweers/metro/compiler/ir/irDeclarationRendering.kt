@@ -288,7 +288,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
       parameters.contextParameters.joinTo(this, ", ", prefix = "context(", postfix = ")\n") {
         it.name.asString() +
           ": " +
-          it.typeKey.renderForDiagnostic(
+          it.typeKey.renderWithOptions(
             short = short,
             includeQualifier = true,
             useOriginalQualifier = true,
@@ -319,7 +319,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
       append(' ')
     }
     append(
-      it.typeKey.renderForDiagnostic(
+      it.typeKey.renderWithOptions(
         short = short,
         includeQualifier = true,
         useOriginalQualifier = true,
@@ -350,7 +350,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
     paramsToDisplay.joinTo(this, ", ", prefix = "(", postfix = ")\n") {
       it.name.asString() +
         ": " +
-        it.typeKey.renderForDiagnostic(
+        it.typeKey.renderWithOptions(
           short = short,
           includeQualifier = true,
           useOriginalQualifier = true,
@@ -364,7 +364,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
   if (typeKey != null && !(declaration is IrFunction && type.isUnit())) {
     append(": ")
     val returnTypeString =
-      typeKey.renderForDiagnostic(
+      typeKey.renderWithOptions(
         short = short,
         includeQualifier = false,
         useOriginalQualifier = true,
