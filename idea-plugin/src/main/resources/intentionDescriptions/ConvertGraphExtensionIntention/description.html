@@ -1,0 +1,20 @@
+<html><body>
+Converts a <code>@GraphExtension</code> to a standalone <code>@DependencyGraph</code>.
+Run the graph dependencies Gradle task first, like <code>generateMainMetroGraphDependencies</code>.
+It generates the <code>Dependencies</code> interface that this action needs.
+<p>The action makes these changes:</p>
+<ul>
+  <li>It changes <code>@GraphExtension</code> to <code>@DependencyGraph</code> and keeps the arguments.</li>
+  <li>It changes the factory to a <code>@DependencyGraph.Factory</code> with an <code>@Includes</code> parameter of the interface type. It adds a factory when there isn't one. It removes <code>@ContributesTo</code> from the factory.</li>
+  <li>It removes the parent graph accessors and supertypes that create the extension.</li>
+  <li>It makes each parent graph implement the interface, unless the interface has <code>@ContributesTo</code>. It adds <code>override</code> to parent members that match the interface.</li>
+</ul>
+<p>Some things need manual changes:</p>
+<ul>
+  <li>Update the call sites that create the extension, like <code>createGraphFactory&lt;ChildGraph.Factory&gt;().create(appGraph)</code>.</li>
+  <li>For a contributed factory, the action finds parent graphs in the Metro graph data. Refresh the graph data first, or add the interface to those parents by hand.</li>
+  <li>The standalone graph merges contributions in its own module.</li>
+  <li>The parent graph no longer closes the standalone graph.</li>
+  <li>Follow the notes in the interface KDoc.</li>
+</ul>
+</body></html>
