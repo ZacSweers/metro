@@ -86,11 +86,17 @@ private constructor(
       useRelativeClassNames = useRelativeClassNames,
     )
 
+  /**
+   * [omitDefaultedArguments] renders the qualifier with [IrAnnotation.renderForDiagnostic]. That
+   * leaves out the arguments its use site didn't write. It's off by default because [render] and
+   * [toString] share this function. Report files and graph metadata print their text.
+   */
   fun renderForDiagnostic(
     short: Boolean,
     includeQualifier: Boolean = true,
     useOriginalQualifier: Boolean = includeQualifier,
     useRelativeClassNames: Boolean = false,
+    omitDefaultedArguments: Boolean = false,
   ): String = buildString {
     if (includeQualifier) {
       var qualifierToRender = qualifier
@@ -100,7 +106,13 @@ private constructor(
         multibindingKeyData?.multibindingTypeKey?.let { qualifierToRender = it.qualifier }
       }
       qualifierToRender?.let {
-        append(it.render(short, useRelativeClassNames = useRelativeClassNames))
+        val renderedQualifier =
+          if (omitDefaultedArguments) {
+            it.renderForDiagnostic(short, useRelativeClassNames = useRelativeClassNames)
+          } else {
+            it.render(short, useRelativeClassNames = useRelativeClassNames)
+          }
+        append(renderedQualifier)
         append(" ")
       }
     }

@@ -2256,7 +2256,7 @@ internal class IrBindingGraph(
               val emittedMapKey =
                 contribution.typeKey.multibindingKeyData?.mapKey
                   ?: checkNotNull(declaredMapKey(contribution))
-              reportedMapKey(emittedMapKey, contribution).render(short = false)
+              reportedMapKey(emittedMapKey, contribution).renderForDiagnostic(short = false)
             }
             .distinct()
         add(unwrappedMapKeysNote(mapKeys))
@@ -2266,7 +2266,7 @@ internal class IrBindingGraph(
     val diagnostic =
       duplicateMapKeysDiagnostic(
         typeKey = binding.typeKey,
-        mapKeyRender = mapKey.render(short = false),
+        mapKeyRender = mapKey.renderForDiagnostic(short = false),
         locations = locationItems,
         trace = stack.toTraceSection(),
         extraNotes = extraNotes,

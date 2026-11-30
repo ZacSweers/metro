@@ -1,0 +1,41 @@
+/DuplicateMapKeysWithDefaultedArguments.kt:18:7: error: [Metro/DuplicateMapKeys] Duplicate map keys found for multibinding Map<RouteKey, String>
+
+  The following bindings contribute the same map key '@RouteKey(id = 1)'
+      DuplicateMapKeysWithDefaultedArguments.kt:24:40
+        @Provides
+        @IntoMap
+        @RouteKey(id = 1)
+        fun provideFirstNamed(seed: @Tagged kotlin.Int): kotlin.String
+
+      DuplicateMapKeysWithDefaultedArguments.kt:26:48
+        @Provides
+        @Cached
+        @IntoMap
+        @RouteKey(id = 1)
+        fun provideSecondNamed(): kotlin.String
+
+  trace (in AppGraph):
+      Map<RouteKey, String> is requested at AppGraph.namedRoutes
+
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#duplicatemapkeys
+
+
+/DuplicateMapKeysWithDefaultedArguments.kt:19:7: error: [Metro/DuplicateMapKeys] Duplicate map keys found for multibinding Map<RouteKey, Long>
+
+  The following bindings contribute the same map key '@RouteKey("admin")'
+      DuplicateMapKeysWithDefaultedArguments.kt:29:41
+        @Provides
+        @IntoMap
+        @RouteKey("admin")
+        fun provideFirstPositional(): kotlin.Long
+
+      DuplicateMapKeysWithDefaultedArguments.kt:31:41
+        @Provides
+        @IntoMap
+        @RouteKey("admin")
+        fun provideSecondPositional(): kotlin.Long
+
+  trace (in AppGraph):
+      Map<RouteKey, Long> is requested at AppGraph.positionalRoutes
+
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#duplicatemapkeys
