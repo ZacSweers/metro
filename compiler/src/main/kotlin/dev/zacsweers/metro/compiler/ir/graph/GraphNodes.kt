@@ -703,9 +703,11 @@ internal class GraphNodes(
         QualifierMismatchEntry(
           type = type,
           declarationFqName = declarationName,
-          actualQualifier = actualQualifier?.let { "'$it'" } ?: "absent",
+          actualQualifier =
+            actualQualifier?.let { "'${it.renderForDiagnostic(short = true)}'" } ?: "absent",
           overriddenSymbolFqName = overriddenName,
-          expectedQualifier = expectedQualifier?.let { "'$it'" } ?: "none",
+          expectedQualifier =
+            expectedQualifier?.let { "'${it.renderForDiagnostic(short = true)}'" } ?: "none",
         )
       hasErrors = true
     }
@@ -801,7 +803,7 @@ internal class GraphNodes(
 
       if (hasClassFactory) return true
 
-      val target = callable.rawTarget.render(short = false)
+      val target = callable.rawTarget.renderDiagnostic(short = false)
       val message = buildString {
         append("[${MetroDiagnosticId.UNPROCESSED_UPSTREAM_DECLARATION.fullId}] ")
         append("Cannot use parameter-less @Binds for `$target` because the upstream ")
@@ -1632,7 +1634,7 @@ internal class GraphNodes(
             if (overlaps.isNotEmpty()) {
               for (overlap in overlaps) {
                 overlapErrors +=
-                  "- ${overlap.render(short = false)} (from ancestor '${depNode.sourceGraph.kotlinFqName}')"
+                  "- ${overlap.renderForDiagnostic(short = false)} (from ancestor '${depNode.sourceGraph.kotlinFqName}')"
               }
             }
           }

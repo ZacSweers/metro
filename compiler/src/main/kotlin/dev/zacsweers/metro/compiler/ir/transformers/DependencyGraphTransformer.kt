@@ -824,7 +824,7 @@ internal class DependencyGraphTransformer(
             factory = MetroDiagnostics.PRIVATE_BINDING_ERROR,
             candidates = sequenceOf(sourceDeclaration, dependencyGraphDeclaration),
             message =
-              "Cannot expose @GraphPrivate binding '${accessor.contextKey.typeKey.renderForDiagnostic(short = false)}' as a graph accessor. @GraphPrivate bindings are confined to the graph they are provided in.",
+              "Cannot expose @GraphPrivate binding '${accessor.contextKey.typeKey.renderWithOptions(short = false, omitDefaultedArguments = true)}' as a graph accessor. @GraphPrivate bindings are confined to the graph they are provided in.",
           )
         }
       }
