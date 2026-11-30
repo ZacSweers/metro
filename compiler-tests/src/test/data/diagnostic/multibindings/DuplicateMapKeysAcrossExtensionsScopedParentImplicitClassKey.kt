@@ -15,17 +15,19 @@ abstract class ChildScope private constructor()
 @BindingContainer
 @ContributesTo(AppScope::class)
 object AppProviders {
+  @Provides fun entries(impl: Impl): Array<Impl> = arrayOf(impl)
+
   @SingleIn(AppScope::class)
   @Provides
   @IntoMap
   @ClassKey
-  fun provideParentEntry(impl: Impl): Base = impl
+  fun provideParentEntry(entries: Array<Impl>): Base = entries.single()
 }
 
 @BindingContainer
 @ContributesTo(ChildScope::class)
 object ChildProviders {
-  @Provides @IntoMap @ClassKey fun provideChildEntry(impl: Impl): Base = impl
+  @Provides @IntoMap @ClassKey fun provideChildEntry(entries: Array<Impl>): Base = entries.single()
 }
 
 @GraphExtension(ChildScope::class)
