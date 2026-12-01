@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.asName
+import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.contributionProviderAnnotationIdentity
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
 import dev.zacsweers.metro.compiler.contributionProviderTypeIdentity
@@ -343,7 +344,7 @@ internal class ContributionIrTransformer(
             createThisReceiverParameter()
             addDeprecatedHiddenAnnotation()
             sourceFile.addChild(this)
-            metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(this)
+            metadataDeclarationRegistrarCompat.registerClassAsMetadataVisibleCompat(this)
           }
 
     holder.nestedClasses
@@ -371,7 +372,7 @@ internal class ContributionIrTransformer(
         addBindingContainerAnnotation()
         addContributesToAnnotation(scope)
         addOriginAnnotation(this@getOrCreateContributionProviderContainer)
-        metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(this)
+        metadataDeclarationRegistrarCompat.registerClassAsMetadataVisibleCompat(this)
         addDefaultConstructor().apply {
           visibility = DescriptorVisibilities.PRIVATE
           metadataDeclarationRegistrarCompat.registerConstructorAsMetadataVisible(this)
@@ -413,7 +414,7 @@ internal class ContributionIrTransformer(
           addOriginAnnotation(this@getOrCreateIrContributionMarker)
           addComptimeOnlyAnnotation()
         }
-        metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(this)
+        metadataDeclarationRegistrarCompat.registerClassAsMetadataVisibleCompat(this)
       }
   }
 

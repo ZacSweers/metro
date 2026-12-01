@@ -22,9 +22,7 @@ class AggregationTest : MetroCompilerTest() {
 
   private val usesDirectBindingDeclarations: Boolean
     get() =
-      metroOptions.omitRedundantMirrors &&
-        CompatContext.create(CompatContext.Factory.loadCompilerVersion())
-          .supportsAnnotationArgumentInvalidation
+      metroOptions.omitRedundantMirrors && CompatContext.supportsAnnotationArgumentInvalidation
 
   @Test
   fun `ContributesTo can be repeated to contribute to multiple scopes in a downstream module`() {

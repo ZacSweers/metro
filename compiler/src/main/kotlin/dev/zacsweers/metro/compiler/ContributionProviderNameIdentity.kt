@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler
 
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.render as renderFirType
 import dev.zacsweers.metro.compiler.fir.resolveClassIdForAnnotationValue
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
@@ -13,6 +12,7 @@ import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.render as renderIrType
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.declarations.evaluateAs
 import org.jetbrains.kotlin.fir.declarations.primaryConstructorIfAny
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassLikeSymbol
@@ -148,7 +148,7 @@ private fun FirExpression.contributionProviderArgumentIdentity(session: FirSessi
   }
 
   // Resolve const references and constant expressions before falling back to their declarations.
-  val evaluated = with(session.compatContext) { evaluateAsCompat(session, FirElement::class) }
+  val evaluated = evaluateAs<FirElement>(session)
   if (evaluated !== this) {
     when (evaluated) {
       is FirLiteralExpression,

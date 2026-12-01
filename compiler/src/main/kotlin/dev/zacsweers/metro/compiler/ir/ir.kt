@@ -105,6 +105,7 @@ import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.declarations.moduleDescriptor
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation as IrAnnotationKotlin
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrBody
 import org.jetbrains.kotlin.ir.expressions.IrCall
@@ -1990,7 +1991,7 @@ internal fun buildAnnotation(
   symbol: IrSymbol,
   callee: IrConstructorSymbol,
   body: IrBuilderWithScope.(IrConstructorCall) -> Unit = {},
-): IrConstructorCall {
+): IrAnnotationKotlin {
   return context.createIrBuilder(symbol).run {
     with(irAnnotationCompatContext) {
       irAnnotationCompat(callee = callee, typeArguments = emptyList()).also { body(it) }

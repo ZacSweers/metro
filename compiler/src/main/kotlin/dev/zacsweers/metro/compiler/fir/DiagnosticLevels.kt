@@ -5,9 +5,8 @@ package dev.zacsweers.metro.compiler.fir
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.MetroOptions.DiagnosticSeverity
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import org.jetbrains.kotlin.diagnostics.DiagnosticContext
+import org.jetbrains.kotlin.compiler.plugin.devkit.delegatingDiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.KtDiagnostic
 import org.jetbrains.kotlin.diagnostics.Severity
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
@@ -80,7 +79,16 @@ private constructor(
   private val compatContext: CompatContext,
 ) {
   fun wrap(reporter: DiagnosticReporter): DiagnosticReporter {
-    return LevelOverridingReporter(reporter)
+    return delegatingDiagnosticReporter(reporter) { diagnostic, context ->
+      if (diagnostic == null || diagnostic.factory.name !in severities) {
+        reporter.report(diagnostic, context)
+        return@delegatingDiagnosticReporter
+      }
+      val severity =
+        severities.getValue(diagnostic.factory.name) ?: return@delegatingDiagnosticReporter
+      val adjusted = with(compatContext) { diagnostic.withSeverityCompat(severity) }
+      reporter.report(adjusted, context)
+    }
   }
 
   fun <D : FirDeclaration> wrapDeclarationCheckers(
@@ -93,25 +101,6 @@ private constructor(
     checkers: Set<FirExpressionChecker<E>>,
   ): Set<FirExpressionChecker<E>> {
     return checkers.mapTo(LinkedHashSet()) { ExpressionCheckerWithLevels(it, this) }
-  }
-
-  private inner class LevelOverridingReporter(private val delegate: DiagnosticReporter) :
-    DiagnosticReporter() {
-    override fun report(diagnostic: KtDiagnostic?, context: DiagnosticContext) {
-      if (diagnostic == null || diagnostic.factory.name !in severities) {
-        delegate.report(diagnostic, context)
-        return
-      }
-      val severity = severities.getValue(diagnostic.factory.name) ?: return
-      val adjusted = with(compatContext) { diagnostic.withSeverityCompat(severity) }
-      delegate.report(adjusted, context)
-    }
-
-    override val hasErrors: Boolean
-      get() = delegate.hasErrors
-
-    override val hasWarningsForWError: Boolean
-      get() = delegate.hasWarningsForWError
   }
 
   companion object {

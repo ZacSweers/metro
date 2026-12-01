@@ -13,6 +13,7 @@ import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.capitalizeUS
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
+import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAs
@@ -1560,7 +1561,7 @@ internal class BindingContainerTransformer(
       .also {
         it.addCallableMetadataAnnotation(reference)
         if (options.generateClassesInIr) {
-          metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(it)
+          metadataDeclarationRegistrarCompat.registerClassAsMetadataVisibleCompat(it)
         }
         parentClass.declarations.add(it)
       }

@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.fir
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
+import org.jetbrains.kotlin.fir.FirImplementationDetail
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationArgumentMapping
@@ -36,6 +37,10 @@ private fun FirAnnotation.copy(newParent: FirBasedSymbol<*>): FirAnnotation {
   return NonAcceptingFirAnnotationCall(compatContext, this, newParent)
 }
 
+private interface FirAnnotationCallCompat {
+  @FirImplementationDetail fun replaceSource(newSource: KtSourceElement?)
+}
+
 /**
  * An [FirAnnotationCall] that no-ops [acceptChildren] because `FirGeneratedElementsValidator`
  * validates incorrectly when we copy annotations.
@@ -46,7 +51,7 @@ private class NonAcceptingFirAnnotationCall(
   private val compatContext: CompatContext,
   private val delegate: FirAnnotationCall,
   override val containingDeclarationSymbol: FirBasedSymbol<*>,
-) : FirAnnotationCall() {
+) : FirAnnotationCall(), FirAnnotationCallCompat {
   override val source: KtSourceElement?
     get() = with(compatContext) { delegate.source?.fakeElement(pluginGeneratedSourceElementKind) }
 
@@ -84,6 +89,11 @@ private class NonAcceptingFirAnnotationCall(
 
   override fun replaceAnnotations(newAnnotations: List<FirAnnotation>) {
     delegate.replaceAnnotations(newAnnotations)
+  }
+
+  @FirImplementationDetail
+  override fun replaceSource(newSource: KtSourceElement?) {
+    // Ignored
   }
 
   override fun replaceUseSiteTarget(newUseSiteTarget: AnnotationUseSiteTarget?) {

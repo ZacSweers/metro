@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.applyIf
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
+import dev.zacsweers.metro.compiler.compat.registerPropertyAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.ProviderTypeParameterOrder
@@ -67,6 +68,7 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrTypeParameter
 import org.jetbrains.kotlin.ir.declarations.IrTypeParametersContainer
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation as IrAnnotationKotlin
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
@@ -237,7 +239,7 @@ private fun transformStaticCreateFunction(
         with(context) {
           metadataDeclarationRegistrarCompat.addMetadataVisibleAnnotationsToElement(
             param,
-            listOf(qualifier.ir.deepCopyWithSymbols()),
+            listOf(qualifier.ir.deepCopyWithSymbols() as IrAnnotationKotlin),
           )
         }
       }
@@ -525,7 +527,7 @@ internal fun generateMetadataVisibleDeclarationMirror(
   addHiddenFromObjCAnnotation(function)
   if (registerAsMetadataVisible) {
     if (property != null) {
-      context.metadataDeclarationRegistrarCompat.registerPropertyAsMetadataVisible(property)
+      context.metadataDeclarationRegistrarCompat.registerPropertyAsMetadataVisibleCompat(property)
     } else {
       context.metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(function)
     }

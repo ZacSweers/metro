@@ -5,10 +5,10 @@ package dev.zacsweers.metro.compiler.circuit
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.ir.abstractFunctions
 import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
-import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
@@ -524,7 +524,7 @@ private class CircuitIrFactoryDeclarationGenerator(
 
     // Kotlin 2.4 requires the class shell to be registered without a constructor. The constructor
     // is then added and registered separately so both declarations receive valid FIR metadata.
-    generationSupport.metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(
+    generationSupport.metadataDeclarationRegistrarCompat.registerClassAsMetadataVisibleCompat(
       factoryClass,
     )
     factoryClass

@@ -85,6 +85,7 @@ import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation as IrAnnotationKotlin
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.defaultType
@@ -382,7 +383,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
 
             metadataDeclarationRegistrarCompat.addMetadataVisibleAnnotationsToElement(
               param,
-              listOf(qualifier.ir.deepCopyWithSymbols()),
+              listOf(qualifier.ir.deepCopyWithSymbols() as IrAnnotationKotlin),
             )
           }
 

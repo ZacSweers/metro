@@ -118,7 +118,7 @@ private fun Severity.convertSeverity(): CompilerMessageSeverity =
     Severity.ERROR -> ERROR
     Severity.WARNING -> WARNING
     Severity.FIXED_WARNING -> FIXED_WARNING
-    Severity.STRONG_WARNING -> STRONG_WARNING
+    else -> STRONG_WARNING
   }
 
 internal fun <A : Any> IrMetroContext.reportCompat(
