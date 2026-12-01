@@ -16,7 +16,7 @@ import org.jetbrains.kotlin.tooling.core.toKotlinVersion
 
 plugins {
   alias(libs.plugins.kotlin.jvm)
-  alias(libs.plugins.buildConfig)
+  id(libs.plugins.buildConfig.get().pluginId)
   java
   idea
 }

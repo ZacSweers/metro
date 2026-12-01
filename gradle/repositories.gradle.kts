@@ -78,6 +78,9 @@ extra["metroSettingsRepositories"] =
         includeModule("org.gradle.kotlin", "gradle-kotlin-dsl-plugins")
         includeModule("org.jetbrains.intellij.platform", "intellij-platform-gradle-plugin")
         includeModule("org.jetbrains.kotlinx", "kotlinx-benchmark-plugin")
+        includeModule("com.github.node-gradle", "gradle-node-plugin")
+        includeModule("org.jetbrains.kotlin.compiler.plugin.devkit", "settings")
+        includeModule("org.jetbrains.kotlin.compiler.plugin.devkit", "plugins")
       }
 
     fun RepositoryHandler.addMetroRepositories(forPlugins: Boolean) {
@@ -104,16 +107,17 @@ extra["metroSettingsRepositories"] =
           content { includeGroupAndSubgroups("org.jetbrains.kotlin") }
         }
 
-        if (includeKotlinIntellijDependencies) {
-          // Publications used by IJ
-          // https://kotlinlang.slack.com/archives/C7L3JB43G/p1757001642402909
-          maven("$kotlinRepositoryBase/intellij-dependencies/")
-        }
+        val intellijDependencies =
+          if (includeKotlinIntellijDependencies) {
+            // Publications used by IJ
+            // https://kotlinlang.slack.com/archives/C7L3JB43G/p1757001642402909
+            maven("$kotlinRepositoryBase/intellij-dependencies/")
+          } else null
 
         if (!forPlugins) {
           // Central rate limits too often. Only these repositories serve Kotlin dev versions.
           val devRepositories: Set<ArtifactRepository> =
-            setOfNotNull(overrideRepository, localRepository, kotlinBootstrap)
+            setOfNotNull(overrideRepository, localRepository, kotlinBootstrap, intellijDependencies)
 
           // A repository named in exclusiveContent only serves content that matches the filter.
           // The override and local repositories also hold other artifacts, such as Metro's own.

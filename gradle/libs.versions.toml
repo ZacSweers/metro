@@ -21,6 +21,7 @@ annotation = "1.11.0"
 anvil = "0.5.4"
 circuit = "0.39.0"
 compose-jb = "1.12.2"
+devkit = "0.2.0"
 jetbrains-lifecycle-navigation3 = "2.11.0"
 jetbrains-navigation3 = "1.2.0"
 dagger = "2.60.1"
@@ -65,6 +66,9 @@ binaryCompatibilityValidator = { id = "org.jetbrains.kotlinx.binary-compatibilit
 buildConfig = { id = "com.github.gmazzo.buildconfig", version = "6.1.2" }
 compose = { id = "org.jetbrains.compose", version.ref = "compose-jb" }
 dependencyGuard = { id = "com.dropbox.dependency-guard", version = "0.5.0" }
+devkit-compiler-plugin = { id = "org.jetbrains.kotlin.compiler.plugin.devkit.compiler-plugin", version.ref = "devkit" }
+devkit-compiler-library = { id = "org.jetbrains.kotlin.compiler.plugin.devkit.compiler-library", version.ref = "devkit" }
+devkit-functional-test-publishing = { id = "org.jetbrains.kotlin.compiler.plugin.devkit.functional-test-publishing", version.ref = "devkit" }
 dokka = { id = "org.jetbrains.dokka", version = "2.3.0" }
 gradleTestRetry = { id = "org.gradle.test-retry", version = "1.6.6" }
 intellijPlatform = { id = "org.jetbrains.intellij.platform", version = "2.20.1" }

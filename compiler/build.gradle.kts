@@ -28,7 +28,7 @@ plugins {
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.kotlin.plugin.serialization)
   alias(libs.plugins.poko)
-  alias(libs.plugins.buildConfig)
+  id(libs.plugins.buildConfig.get().pluginId)
   alias(libs.plugins.wire)
   alias(libs.plugins.shadow) apply false
   id("metro.publish")
