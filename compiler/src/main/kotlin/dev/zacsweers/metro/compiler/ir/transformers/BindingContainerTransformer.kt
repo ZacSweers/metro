@@ -1128,6 +1128,7 @@ internal class BindingContainerTransformer(
                     MetroAnnotations.Kind.ElementsIntoSet,
                     MetroAnnotations.Kind.IntoMap,
                     MetroAnnotations.Kind.MapKey,
+                    MetroAnnotations.Kind.Scope,
                   ),
               )
             if (
