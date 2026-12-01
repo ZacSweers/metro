@@ -36,27 +36,6 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   internal val resolutionInputs = data.resolutionInputs
   private val lookups = data.lookups
 
-  /**
-   * Parameters of every implicit extension creator in the index. The source sweep marks a parameter
-   * from its function's shape, so a `@Provides` parameter on a plain supertype of a factory looks
-   * the same. Only parameters listed here use the creator gate.
-   */
-  private val implicitExtensionInputSources: Set<SourcePointerIdentity> by lazy {
-    buildSet {
-      for (graph in graphs) {
-        ProgressManager.checkCanceled()
-        for (creator in graph.implicitExtensionCreators) {
-          addAll(creator.inputSources)
-        }
-        for (contribution in graph.contributedInterfaces) {
-          for (creator in contribution.implicitExtensionCreators) {
-            addAll(creator.inputSources)
-          }
-        }
-      }
-    }
-  }
-
   /** Creates mutable query state for one operation. Concurrent access is unsupported. */
   fun createResolutionSession(): BindingResolutionSession = BindingResolutionSession(this)
 
@@ -83,7 +62,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val plan = editorPlan(session, queryContext)
     val visible =
       visibleBindingsFor(consumer, queryContext.graphModule, queryContext.resolutionScope)
-    return filterBindingsInContext(consumer.contextKey, visible, plan)
+    return filterBindingsInContext(consumer, visible, plan)
   }
 
   internal fun resolveConsumer(
@@ -123,7 +102,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
             queryContext.resolutionScope,
           )
         }
-      perContext[context] = filterBindingsInContext(consumer.contextKey, visible, plan)
+      perContext[context] = filterBindingsInContext(consumer, visible, plan)
     }
     return ConsumerResolution(global, perContext, hasGraphs = true, index = this)
   }
@@ -178,21 +157,22 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
    * this returns an empty binding list.
    */
   private fun filterBindingsInContext(
-    contextKey: KaContextualTypeKey,
+    consumer: ConsumerEntry,
     visible: List<KaBinding>,
     plan: GraphQueryPlan,
   ): List<KaBinding> {
-    val selection = editorBindingSelection(contextKey, visible, plan) ?: return emptyList()
+    val selection = editorBindingSelection(consumer, visible, plan) ?: return emptyList()
     return selection.bindings.filterNot { it.isValidationOnlyAssistedTarget() }
   }
 
   private fun editorBindingSelection(
-    contextKey: KaContextualTypeKey,
+    consumer: ConsumerEntry,
     candidates: List<KaBinding>,
     plan: GraphQueryPlan,
   ): KaBindingSelection? {
     val available = applyReplaces(candidates.filter { isBindingInContext(it, plan) })
-    return selectBindingsForKey(contextKey, plan, available)
+    val isAccessor = consumer.graphRequestKind == ConsumerEntry.GraphRequestKind.ACCESSOR
+    return selectBindingsForKey(consumer.contextKey, plan, available, isGraphRoot = isAccessor)
   }
 
   /** Explains one exact graph path using the same membership and precedence as editor queries. */
@@ -203,7 +183,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   ): BindingExplanation {
     val plan = editorPlan(session, queryContext)
     val candidates = candidateBindingsFor(consumer)
-    val selection = editorBindingSelection(consumer.contextKey, candidates, plan)
+    val selection = editorBindingSelection(consumer, candidates, plan)
     val alternatives =
       bindingsWithType(consumer.key).filter { it.typeKey.qualifier != consumer.key.qualifier }
     return explainBindingSelection(
@@ -418,7 +398,12 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     session: BindingResolutionSession,
     queryContext: GraphQueryContext,
   ): List<ConsumerEntry> {
-    return graphComposition(session, queryContext).accessors
+    val accessors = graphComposition(session, queryContext).accessors
+    if (accessors.none { it.assistedAccessorKey != null }) {
+      return accessors
+    }
+    val structure = structureFor(session, queryContext)
+    return accessors.filter { isSelectedAssistedRequest(it, structure) }
   }
 
   internal fun graphComposition(
@@ -935,6 +920,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val nearestInputOwners = buildNearestFactoryInputOwners(context)
     ProgressManager.checkCanceled()
     return GraphQueryStructure(
+      session,
       queryContext,
       aggregateSelection,
       compositionsByOwner.toMap(),
@@ -1174,7 +1160,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   private class ImplicitExtensionInputs(
     val includedBindingContainers: Set<KaTypeKey>,
     val includedDependencies: Set<KaTypeKey>,
-    val inputSources: Set<SourcePointerIdentity>,
+    val inputSources: Set<ImplicitCreatorInput>,
   )
 
   /**
@@ -1188,7 +1174,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   ): ImplicitExtensionInputs {
     val containers = mutableSetOf<KaTypeKey>()
     val dependencies = mutableSetOf<KaTypeKey>()
-    val inputSources = mutableSetOf<SourcePointerIdentity>()
+    val inputSources = mutableSetOf<ImplicitCreatorInput>()
     for (index in 0 until chain.size - 1) {
       ProgressManager.checkCanceled()
       val parent = chain[index + 1]
@@ -1514,6 +1500,9 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     }
     val context = queryContext.graphContext
     if (!isContributedConsumerActive(consumer, structure)) return false
+    if (!isSelectedAssistedRequest(consumer, structure)) {
+      return false
+    }
 
     val isUnspecializedContainerConsumer = consumer.graphId == null && consumer.containerId != null
     if (isUnspecializedContainerConsumer) {
@@ -1604,11 +1593,54 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     includeIncompatibleScopes: Boolean,
   ): Boolean = bindingCandidateRejection(entry, structure, includeIncompatibleScopes) == null
 
+  /** A no-arg member either requests a supplied instance or the dependencies to create one. */
+  private fun isSelectedAssistedRequest(
+    consumer: ConsumerEntry,
+    structure: GraphQueryStructure,
+  ): Boolean {
+    val key = consumer.assistedAccessorKey ?: return true
+    val isAccessor = consumer.graphRequestKind == ConsumerEntry.GraphRequestKind.ACCESSOR
+    return isAccessor == suppliesAssistedKey(key, structure, emptySet())
+  }
+
+  private fun suppliesAssistedKey(
+    key: KaTypeKey,
+    structure: GraphQueryStructure,
+    visited: Set<GraphDeclarationId>,
+  ): Boolean {
+    return lookups.bindingsByKey[key].orEmpty().any { binding ->
+      binding.isExplicitBinding() &&
+        bindingCandidateRejection(binding, structure, true, visited) == null
+    }
+  }
+
+  /** An included graph exports an assisted accessor only when it uses an explicit binding. */
+  private fun isExportedAccessor(
+    binding: KaBinding.GraphDependency,
+    session: BindingResolutionSession,
+    visited: Set<GraphDeclarationId>,
+  ): Boolean {
+    val owner = binding.assistedAccessorOwner ?: return true
+    if (owner in visited) {
+      return false
+    }
+
+    val file = owner.file ?: return false
+    val graph =
+      lookups.graphsByFile[file].orEmpty().find { it.declarationId == owner } ?: return false
+    // An included dependency graph has one static context.
+    val context =
+      session.contextsFor(graph).singleOrNull { it.dynamicGraph == null } ?: return false
+    val query = session.queryContext(context) ?: return false
+    return suppliesAssistedKey(binding.typeKey, structureFor(session, query), visited + owner)
+  }
+
   /** Supplies both membership filtering and the reason displayed for an unavailable binding. */
   private fun bindingCandidateRejection(
     entry: KaBinding,
     structure: GraphQueryStructure,
     includeIncompatibleScopes: Boolean,
+    visited: Set<GraphDeclarationId> = emptySet(),
   ): BindingRejection? {
     val queryContext = structure.queryContext
     if (!isVisibleFrom(entry, queryContext)) return BindingRejection.NOT_VISIBLE
@@ -1632,13 +1664,12 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val context = queryContext.graphContext
     if (isSupersededByDynamicBinding(entry, context)) return BindingRejection.DYNAMIC_REPLACEMENT
     // An implicit creator's inputs only belong to contexts created through that creator.
-    val isImplicitExtensionInput =
-      entry is KaBinding.BoundInstance && entry.isImplicitExtensionInput
-    val source = bindingSourceIdentity(entry).takeIf { isImplicitExtensionInput }
-    val isKnownCreatorInput = source != null && source in implicitExtensionInputSources
-    if (isKnownCreatorInput) {
-      val isCreatedThroughInput = source in context.implicitExtensionInputs
-      return BindingRejection.OTHER_GRAPH.takeUnless { isCreatedThroughInput }
+    if (entry is KaBinding.BoundInstance && entry.isImplicitExtensionInput) {
+      val source = bindingSourceIdentity(entry) ?: return BindingRejection.OTHER_GRAPH
+      val input = ImplicitCreatorInput(source, entry.typeKey)
+      if (input !in context.implicitExtensionInputs) {
+        return BindingRejection.OTHER_GRAPH
+      }
     }
     val ownerGraphId = entry.ownerGraphId
     if (ownerGraphId != null) {
@@ -1698,7 +1729,9 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
             else -> entry.containerId in context.graphClassIds
           }
         }
-        is KaBinding.GraphDependency -> entry.ownerKey in context.includedDependencies
+        is KaBinding.GraphDependency ->
+          entry.ownerKey in context.includedDependencies &&
+            isExportedAccessor(entry, structure.session, visited)
         // Injected classes and assisted factories are implicit bindings. Graph instances are
         // seal-time nodes that never appear in the index.
         is KaBinding.ConstructorInjected,
@@ -2027,6 +2060,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   )
 
   internal class GraphQueryStructure(
+    val session: BindingResolutionSession,
     val queryContext: GraphQueryContext,
     val aggregateSelection: ContributionSelection,
     val compositionsByOwner: Map<GraphDeclarationId, SelectedGraphComposition>,

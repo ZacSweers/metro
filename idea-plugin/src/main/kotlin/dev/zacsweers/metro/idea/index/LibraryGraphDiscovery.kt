@@ -260,7 +260,6 @@ internal class LibraryGraphDiscovery(
             { _, _ -> },
             {},
             onFactoryInput = onFactoryInput,
-            onInstanceBinding = graphBindings::add,
           )
         val graphDeclarations =
           GraphDeclarationExtractor(

@@ -34,6 +34,7 @@ internal fun BindingIndex.selectBindingsForKey(
   plan: BindingIndex.GraphQueryPlan,
   visibleCandidates: List<KaBinding>? = null,
   derivedBindingVerifier: DerivedBindingVerifier? = null,
+  isGraphRoot: Boolean = false,
 ): KaBindingSelection? {
   val typeKey = contextKey.typeKey
   val instance = plan.generatedBindings.instance(typeKey)
@@ -48,6 +49,17 @@ internal fun BindingIndex.selectBindingsForKey(
   for ((index, candidate) in candidates.withIndex()) {
     checkCanceledEvery(index)
     val candidateTier = candidate.selectionTier(unqualified)
+    if (candidateTier == BindingTier.ASSISTED_TARGET && isGraphRoot) {
+      // A no-arg graph member can return an instance supplied by the graph.
+      val hasAccessor =
+        graphComposition(plan).accessors.any {
+          it.assistedAccessorKey == typeKey && it.contextKey == contextKey
+        }
+      if (hasAccessor) {
+        continue
+      }
+    }
+
     if (candidateTier == BindingTier.MULTIBINDING && collectionId == null) continue
     val previousTier = indexedTier
     if (previousTier == null || candidateTier < previousTier) indexedTier = candidateTier
@@ -298,6 +310,10 @@ internal fun BindingIndex.graphDepthOf(
 
   return null
 }
+
+/** Whether this declaration can supply a no-arg accessor for an assisted class. */
+internal fun KaBinding.isExplicitBinding(): Boolean =
+  selectionTier(unqualified = true) == BindingTier.EXPLICIT
 
 private fun KaBinding.selectionTier(unqualified: Boolean): BindingTier {
   if (multibindingId != null) return BindingTier.MULTIBINDING

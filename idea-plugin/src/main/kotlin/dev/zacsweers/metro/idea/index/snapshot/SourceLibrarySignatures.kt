@@ -8,7 +8,6 @@ import dev.zacsweers.metro.idea.index.FactoryInputEntry
 import dev.zacsweers.metro.idea.index.FileShard
 import dev.zacsweers.metro.idea.index.GraphInterfaceSurface
 import dev.zacsweers.metro.idea.index.writtenClassBudgetKey
-import dev.zacsweers.metro.idea.model.BindingIndex
 import dev.zacsweers.metro.idea.model.ConsumerEntry
 import dev.zacsweers.metro.idea.model.ContributionEntry
 import dev.zacsweers.metro.idea.model.DynamicGraphId
@@ -19,6 +18,7 @@ import dev.zacsweers.metro.idea.model.GraphExtensionFactoryAccessor
 import dev.zacsweers.metro.idea.model.GraphMemberOverride
 import dev.zacsweers.metro.idea.model.GraphReference
 import dev.zacsweers.metro.idea.model.ImplicitAssistedFactoryRequest
+import dev.zacsweers.metro.idea.model.ImplicitCreatorInput
 import dev.zacsweers.metro.idea.model.ImplicitGraphExtensionCreator
 import dev.zacsweers.metro.idea.model.KaAnnotationSnapshot
 import dev.zacsweers.metro.idea.model.KaBinding
@@ -118,6 +118,7 @@ private fun consumerLibrarySignature(consumer: ConsumerEntry): ConsumerLibrarySi
     consumer.isSuspend,
     consumer.isOptional,
     consumer.implicitAssistedFactoryRequest?.let(::implicitAssistedFactoryLibrarySignature),
+    consumer.assistedAccessorKey,
   )
 }
 
@@ -254,6 +255,7 @@ private fun bindingLibrarySignature(binding: KaBinding): BindingLibrarySignature
     graphInput?.isBindingContainerInput == true,
     (binding as? KaBinding.AssistedFactory)?.let(::assistedFactoryDefinitionSignature),
     graphInput?.isImplicitExtensionInput == true,
+    (binding as? KaBinding.GraphDependency)?.assistedAccessorOwner,
   )
 }
 
@@ -345,6 +347,7 @@ private data class ConsumerLibrarySignature(
   val isSuspend: Boolean,
   val isOptional: Boolean,
   val implicitAssistedFactory: ImplicitAssistedFactoryLibrarySignature?,
+  val assistedAccessorKey: KaTypeKey?,
 )
 
 private data class ImplicitAssistedFactoryLibrarySignature(
@@ -358,7 +361,7 @@ private data class ImplicitExtensionCreatorLibrarySignature(
   val extension: GraphReference,
   val includedContainers: Set<KaTypeKey>,
   val includedDependencies: Set<KaTypeKey>,
-  val inputSources: Set<BindingIndex.SourcePointerIdentity>,
+  val inputSources: Set<ImplicitCreatorInput>,
   val file: VirtualFile?,
   val pointerIsValid: Boolean,
 )
@@ -441,6 +444,7 @@ private data class BindingLibrarySignature(
   val isBindingContainerInput: Boolean,
   val factoryDefinition: AssistedFactoryDefinitionSignature?,
   val isImplicitExtensionInput: Boolean,
+  val assistedAccessorOwner: GraphDeclarationId?,
 )
 
 private fun contextKeyLibrarySignature(key: KaContextualTypeKey): ContextKeyLibrarySignature =

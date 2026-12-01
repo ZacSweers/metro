@@ -127,6 +127,7 @@ internal class FileShardBuilder(
       ::addGraphFactoryInput,
       cacheDependencies::add,
       { annotated, useSite -> recordAnnotationDependencies(annotated, useSite) },
+      onInstanceBinding = bindings::add,
     )
   private var cancellationWorkIndex = 0
 
@@ -351,12 +352,12 @@ internal class FileShardBuilder(
       is KtParameter -> {
         if (!processedBindingCallables.add(target)) return
         analyze(target) {
-          // A parent graph function's parameters bind instances in the extension it creates.
-          val implicitExtension =
-            (target as? KtParameter)?.let { implicitExtensionCreatorTarget(it, options) }
+          // Index extension inputs from the selected creator's substituted signature.
+          if (target is KtParameter && returnsGraphExtension(target, options)) {
+            return@analyze
+          }
           val containerId =
             when {
-              implicitExtension != null -> implicitExtension
               target is KtParameter -> instanceBindingContainerId(target)
               target is KtCallableDeclaration -> target.containingClassOrObject?.containerClassId()
               else -> null
@@ -381,7 +382,6 @@ internal class FileShardBuilder(
                 ptr(target),
                 containerId = containerId,
                 ownerDependency = ownerDependency,
-                isImplicitExtensionInput = implicitExtension != null,
               )
             // The @Binds source/impl side is itself a consumer of the impl binding.
             val consumedKey = data.consumedKey

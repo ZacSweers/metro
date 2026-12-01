@@ -213,37 +213,15 @@ internal fun KaSession.instanceBindingContainerId(parameter: KtParameter): Class
   return factory?.getClassId()
 }
 
-/**
- * Returns the extension created by [parameter]'s function when that function is an implicit
- * extension creator, like `fun createChild(@Provides input: String): ChildGraph` on a parent graph.
- * Returns null for factory functions, including graph overrides of an extension factory's SAM.
- */
-internal fun KaSession.implicitExtensionCreatorTarget(
+/** Whether the parameter's enclosing function returns a graph extension. */
+internal fun KaSession.returnsGraphExtension(
   parameter: KtParameter,
   options: MetroOptions,
-): ClassId? {
-  val function = parameter.ownerFunction as? KtNamedFunction ?: return null
-  val owner = function.containingClassOrObject ?: return null
-  val factoryAnnotations =
-    options.dependencyGraphFactoryAnnotations + options.graphExtensionFactoryAnnotations
-  if (owner.symbol.hasAnyAnnotation(factoryAnnotations)) {
-    return null
-  }
-
-  val functionSymbol = function.symbol as? KaNamedFunctionSymbol ?: return null
-  val returnType = functionSymbol.returnType.fullyExpandedType as? KaClassType ?: return null
-  if (!returnType.symbol.hasAnyAnnotation(options.graphExtensionAnnotations)) {
-    return null
-  }
-
-  for (overridden in functionSymbol.allOverriddenSymbols) {
-    val overriddenOwner = overridden.callableId?.classId?.let(::findClass) ?: continue
-    if (overriddenOwner.hasAnyAnnotation(factoryAnnotations)) {
-      return null
-    }
-  }
-
-  return returnType.classId
+): Boolean {
+  val function = parameter.ownerFunction as? KtNamedFunction ?: return false
+  val symbol = function.symbol as? KaNamedFunctionSymbol ?: return false
+  val type = symbol.returnType.fullyExpandedType as? KaClassType ?: return false
+  return type.symbol.hasAnyAnnotation(options.graphExtensionAnnotations)
 }
 
 /**

@@ -58,6 +58,8 @@ internal class ConsumerEntry(
   val lifecycleRequest: LifecycleRequest? = null,
   /** Set for a target dependency of an implicit assisted factory member. */
   val implicitAssistedFactoryRequest: ImplicitAssistedFactoryRequest? = null,
+  /** A no-arg member uses an explicit binding for this key if its graph supplies one. */
+  val assistedAccessorKey: KaTypeKey? = null,
 ) {
   val sourceIdentity: BindingIndex.SourcePointerIdentity? = sourcePointerIdentity(pointer)
   val injectedMemberSourceIdentity: BindingIndex.SourcePointerIdentity? =
@@ -87,6 +89,7 @@ internal class ConsumerEntry(
       graphContribution = contribution.declarationId,
       lifecycleRequest = lifecycleRequest,
       implicitAssistedFactoryRequest = implicitAssistedFactoryRequest,
+      assistedAccessorKey = assistedAccessorKey,
     )
   }
 
@@ -363,6 +366,12 @@ internal class GraphExtensionFactoryAccessor(
   val sourceIdentity: BindingIndex.SourcePointerIdentity? = sourcePointerIdentity(pointer)
 }
 
+/** The same inherited creator parameter can bind different types in different parents. */
+internal data class ImplicitCreatorInput(
+  val source: BindingIndex.SourcePointerIdentity,
+  val key: KaTypeKey,
+)
+
 /**
  * A parent graph function with parameters that creates a `@GraphExtension` without a
  * `@GraphExtension.Factory`, like `fun createChild(@Provides input: String): ChildGraph`. Its
@@ -377,7 +386,7 @@ internal class ImplicitGraphExtensionCreator(
   /** Graph dependencies supplied through `@Includes` parameters. */
   val includedDependencies: Set<KaTypeKey>,
   /** Parameter declarations whose input bindings belong to the created extension. */
-  val inputSources: Set<BindingIndex.SourcePointerIdentity>,
+  val inputSources: Set<ImplicitCreatorInput>,
 ) {
   val sourceIdentity: BindingIndex.SourcePointerIdentity? = sourcePointerIdentity(pointer)
 }
@@ -442,7 +451,7 @@ internal class GraphContext(
    * Parameters of the implicit extension creators along this chain. Each one created a graph in the
    * chain from its parent, so its input bindings belong to this context.
    */
-  val implicitExtensionInputs: Set<BindingIndex.SourcePointerIdentity> = emptySet(),
+  val implicitExtensionInputs: Set<ImplicitCreatorInput> = emptySet(),
 ) {
   val graph: KaGraphDeclaration
     get() = chain.first()
