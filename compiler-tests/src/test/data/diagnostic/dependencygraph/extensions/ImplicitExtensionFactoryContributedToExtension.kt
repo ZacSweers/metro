@@ -75,3 +75,18 @@ interface <!DEPENDENCY_GRAPH_ERROR!>DuplicateChildGraph<!> {
 interface DuplicateAppGraph {
   val child: DuplicateChildGraph
 }
+
+// A contributed creator can't introduce type parameters.
+abstract class GenericScope private constructor()
+
+@GraphExtension interface Grandchild
+
+@ContributesTo(GenericScope::class)
+interface GenericCreator {
+  fun <T> create(@Provides input: T): Grandchild
+}
+
+@GraphExtension(GenericScope::class)
+interface <!DEPENDENCY_GRAPH_ERROR!>Child<!>
+
+@DependencyGraph interface Parent { val child: Child }

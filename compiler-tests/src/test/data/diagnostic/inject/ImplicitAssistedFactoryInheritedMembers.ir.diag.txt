@@ -2,7 +2,7 @@
   Missing from function:
     - token: String
   Missing from constructor:
-    - id: String
+    - token: Lazy<String>
 
 /ImplicitAssistedFactoryInheritedMembers.kt:28:11: error: Graph property 'PropertyLoginScreenProvider.loginScreen' can't supply the @Assisted constructor parameters of 'LoginScreen'. Declare a function with matching parameters instead.
   Missing from property:

@@ -34,7 +34,7 @@ interface ContributedLoginScreenProvider {
 class Box<T>(@Assisted val value: T)
 
 interface LoginScreenProvider {
-  fun createLoginScreen(token: String): LoginScreen
+  fun createLoginScreen(token: String): LoginScreen = error("overridden")
 }
 
 interface BoxProvider<T> {
@@ -42,7 +42,9 @@ interface BoxProvider<T> {
 }
 
 @DependencyGraph
-interface InheritedGraph : LoginScreenProvider, BoxProvider<Int>
+interface InheritedGraph : LoginScreenProvider, BoxProvider<Lazy<Int>> {
+  override fun createLoginScreen(token: String): LoginScreen
+}
 
 // A generic target resolves its type parameters from the member's return type.
 @AssistedInject
@@ -194,7 +196,8 @@ fun box(): String {
   // Inherited from supertype
   val inherited = createGraph<InheritedGraph>()
   assertEquals("token", inherited.createLoginScreen("token").token)
-  assertEquals(3, inherited.createBox(3).value)
+  val value = lazyOf(3)
+  assertSame(value, inherited.createBox(value).value)
 
   // Generic target
   val generic = createGraph<GenericGraph>()

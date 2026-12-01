@@ -11,13 +11,19 @@ interface ProvidesChildGraph {
   val greeter: Greeter
 }
 
-class Unrelated @Inject constructor(val count: Int)
+@Inject class Holder(val child: ProvidesChildGraph)
 
 @DependencyGraph
 interface ProvidesParentGraph {
   @Provides fun provideCount(): Int = 3
 
-  val unrelated: Unrelated
+  @Provides fun suppliedChild(): ProvidesChildGraph =
+    object : ProvidesChildGraph {
+      override val input = "supplied"
+      override val greeter = Greeter(input, 0)
+    }
+
+  val holder: Holder
 
   fun createChild(@Provides input: String): ProvidesChildGraph
 }
@@ -205,7 +211,7 @@ interface CloseableParent : CloseableGraph {
 fun box(): String {
   // @Provides parameters
   val providesParent = createGraph<ProvidesParentGraph>()
-  assertEquals(3, providesParent.unrelated.count)
+  assertEquals("supplied", providesParent.holder.child.input)
   val first = providesParent.createChild("first")
   val second = providesParent.createChild("second")
   assertNotSame(first, second)
