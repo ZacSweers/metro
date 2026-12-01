@@ -375,7 +375,8 @@ class GenerateGraphDependenciesTest {
 
     build(project.rootDir, TASK, "--graph=Group.Child")
     val nested = file.readText()
-    val single = buildAndFail(project.rootDir, TASK, "--graph=GroupChild")
+    val single =
+      buildAndFail(project.rootDir, "compileKotlin", "--rerun", TASK, "--graph=GroupChild")
     assertThat(single.output).contains("was generated for another extension")
     assertThat(file.readText()).isEqualTo(nested)
   }
