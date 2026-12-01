@@ -12,7 +12,6 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
 import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
-import org.jetbrains.kotlin.fir.declarations.utils.isInterface
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.resolve.defaultType
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
@@ -55,9 +54,8 @@ import org.jetbrains.kotlin.fir.types.classId
  * }
  * ```
  */
-internal class GraphFactoryFirSupertypeGenerator(
-  private val session: FirSession,
-) : FirSupertypeGenerator {
+internal class GraphFactoryFirSupertypeGenerator(session: FirSession) :
+  FirSupertypeGenerator(session) {
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.dependencyGraphPredicate)

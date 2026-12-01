@@ -285,7 +285,7 @@ public class MetroFirExtensionRegistrar(
           LoggingFirSupertypeGenerationExtension(logger, delegate(session))
         }
       // Tracing wrapper is no-op when tracing is disabled, so always wrap.
-      val traced = TracingFirSupertypeGenerationExtension(session, tag, withLogging)
+      val traced = TracingFirSupertypeGenerationExtension(tag, withLogging)
       compatContext.createSupertypeGenerationExtension(session, traced.kotlinOnly())
     }
   }

@@ -11,6 +11,7 @@ import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.ir.builders.irString
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetEnumValueImpl
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
@@ -120,7 +121,7 @@ internal class CircuitIrGenerationSupport(
   private fun buildOriginAnnotation(
     generatedClass: IrClass,
     originClass: IrClassSymbol,
-  ): IrConstructorCall {
+  ): IrAnnotation {
     return context(pluginContext) {
       buildAnnotation(generatedClass.symbol, originAnnotationCtor) { annotation ->
         annotation.arguments[0] = kClassReference(originClass)

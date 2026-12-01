@@ -69,7 +69,7 @@ class MetroIdeModeTest {
 
   @Test
   fun `IDE version aliases select the legacy path`() {
-    for (rawVersion in listOf("2.3.20-ij253-87", "2.3.255-dev-255", "2.4.255-dev-255")) {
+    for (rawVersion in listOf("2.3.20-ij253-87", "2.3.255-dev-255")) {
       val version = checkNotNull(CompilerVersionAliases.map(KotlinToolingVersion(rawVersion)))
       assertThat(configuration().isIdeMode(version) { true }).isTrue()
     }

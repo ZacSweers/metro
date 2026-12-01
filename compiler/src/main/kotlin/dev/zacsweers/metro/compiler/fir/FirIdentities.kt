@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.graph.identity.annotationIdentity
 import dev.zacsweers.metro.compiler.graph.identity.typeIdentity
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.declarations.evaluateAs
 import org.jetbrains.kotlin.fir.declarations.primaryConstructorIfAny
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassLikeSymbol
@@ -170,8 +171,7 @@ private class FirAnnotationReader(
     }
 
     // Resolve const references and constant expressions before falling back to their declarations.
-    val evaluated =
-      with(session.compatContext) { value.evaluateAsCompat(session, FirElement::class) }
+    val evaluated = value.evaluateAs<FirElement>(session)
     val wasEvaluated = evaluated !== value
     if (wasEvaluated && evaluated.isDirectValue()) {
       return value(evaluated as FirExpression)

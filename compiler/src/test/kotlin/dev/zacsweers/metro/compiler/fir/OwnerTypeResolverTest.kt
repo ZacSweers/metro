@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -15,6 +16,8 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeErrorType
+import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
+import org.jetbrains.kotlin.fir.types.FirUserTypeRef
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.fir.types.impl.FirImplicitTypeRefImplWithoutSource
 import org.jetbrains.kotlin.name.StandardClassIds
@@ -27,7 +30,8 @@ class OwnerTypeResolverTest {
   @Test
   fun resolvedTypesDoNotRequireAFile() {
     val type = StandardClassIds.String.constructClassLikeType()
-    val resolver = assertNotNull(files.forOwner(owner) { error("Already resolved") })
+    val resolver =
+      assertNotNull(files.forOwner(owner, CompatTypeResolver { error("Already resolved") }))
 
     assertSame(type, resolver.resolveType(type.toFirResolvedTypeRef()))
     assertEquals(0, files.lookups)
@@ -36,7 +40,8 @@ class OwnerTypeResolverTest {
   @Test
   fun missingFilePreservesTheErrorType() {
     val type = ConeErrorType(ConeSimpleDiagnostic("Unknown type", DiagnosticKind.Other))
-    val resolver = assertNotNull(files.forOwner(owner) { error("Already resolved") })
+    val resolver =
+      assertNotNull(files.forOwner(owner, CompatTypeResolver { error("Already resolved") }))
 
     assertSame(type, resolver.resolveType(type.toFirResolvedTypeRef()))
     assertEquals(1, files.lookups)
@@ -44,7 +49,10 @@ class OwnerTypeResolverTest {
 
   @Test
   fun missingFileReturnsAnErrorForAnImplicitType() {
-    val resolver = assertNotNull(files.forOwner(owner) { error("Expected an implicit type") })
+    val resolver =
+      assertNotNull(
+        files.forOwner(owner, CompatTypeResolver { error("Expected an implicit type") }),
+      )
 
     assertIs<ConeErrorType>(resolver.resolveType(FirImplicitTypeRefImplWithoutSource))
     assertEquals(1, files.lookups)
@@ -68,3 +76,7 @@ class OwnerTypeResolverTest {
     override fun create(functionSymbol: FirFunctionSymbol<*>): MetroFirTypeResolver? = null
   }
 }
+
+expect fun CompatTypeResolver(
+  resolveUserType: (FirUserTypeRef) -> FirResolvedTypeRef,
+): CompatTypeResolver

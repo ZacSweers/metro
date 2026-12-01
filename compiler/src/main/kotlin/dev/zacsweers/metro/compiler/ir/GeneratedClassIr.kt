@@ -6,6 +6,7 @@ import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
+import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -83,7 +84,7 @@ internal fun IrClass.createMetadataVisibleHiddenNestedClass(
       superTypes += superTypesProvider()
       addDeprecatedHiddenAnnotation()
       parentClass.addChild(this)
-      context.metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(this)
+      context.metadataDeclarationRegistrarCompat.registerClassAsMetadataVisibleCompat(this)
     }
 }
 
@@ -124,7 +125,7 @@ internal fun IrClass.getOrCreateGraphImplClassShell(): IrClass {
       addDeprecatedHiddenAnnotation()
       addMetroImplMarkerAnnotation()
       parentClass.addChild(this)
-      context.metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(this)
+      context.metadataDeclarationRegistrarCompat.registerClassAsMetadataVisibleCompat(this)
       if (primaryConstructor == null) {
         addConstructor {
           // Cross-module creation intrinsics need a callable constructor in NONE mode.

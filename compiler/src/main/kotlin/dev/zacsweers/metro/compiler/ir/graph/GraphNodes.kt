@@ -105,6 +105,7 @@ import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation as IrAnnotationKotlin
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.classFqName
@@ -927,9 +928,10 @@ internal class GraphNodes(
         // metadata anyway
         graphDeclaration.addAnnotationsCompat(inheritedScopes)
       } else {
+        @Suppress("UNCHECKED_CAST")
         metadataDeclarationRegistrarCompat.addMetadataVisibleAnnotationsToElement(
           graphDeclaration,
-          inheritedScopes,
+          inheritedScopes as List<IrAnnotationKotlin>,
         )
       }
 

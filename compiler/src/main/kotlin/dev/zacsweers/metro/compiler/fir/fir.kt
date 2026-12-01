@@ -41,6 +41,7 @@ import org.jetbrains.kotlin.fir.declarations.FirMemberDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.declaredFunctions
+import org.jetbrains.kotlin.fir.declarations.evaluateAs
 import org.jetbrains.kotlin.fir.declarations.findArgumentByName
 import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
 import org.jetbrains.kotlin.fir.declarations.getTargetType
@@ -1069,10 +1070,8 @@ internal fun FirAnnotation.getAnnotationKClassArgument(
   typeResolver: MetroFirTypeResolver? = null,
 ): ConeKotlinType? {
   val argument = findArgumentByNameSafe(name) ?: return null
-  return with(session.compatContext) {
-    argument.evaluateAsCompat(session, FirGetClassCall::class)?.getTargetType()
-      ?: (argument as? FirGetClassCall)?.resolvedArgumentConeKotlinType(typeResolver)
-  }
+  return argument.evaluateAs<FirGetClassCall>(session)?.getTargetType()
+    ?: (argument as? FirGetClassCall)?.resolvedArgumentConeKotlinType(typeResolver)
 }
 
 @OptIn(SymbolInternals::class)

@@ -4,8 +4,8 @@ package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.expectAsOrNull
-import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
@@ -198,7 +198,7 @@ private class CircuitSerializableIrDeclarationGenerator(
 
     // Kotlin 2.4 requires the class shell to be registered without a constructor. Register the
     // constructor separately so both declarations receive valid FIR metadata.
-    generationSupport.metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(
+    generationSupport.metadataDeclarationRegistrarCompat.registerClassAsMetadataVisibleCompat(
       registrationClass,
     )
     registrationClass

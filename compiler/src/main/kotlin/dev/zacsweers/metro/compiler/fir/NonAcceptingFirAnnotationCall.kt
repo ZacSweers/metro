@@ -37,6 +37,10 @@ private fun FirAnnotation.copy(newParent: FirBasedSymbol<*>): FirAnnotation {
   return NonAcceptingFirAnnotationCall(compatContext, this, newParent)
 }
 
+private interface FirAnnotationCallCompat {
+  @FirImplementationDetail fun replaceSource(newSource: KtSourceElement?)
+}
+
 /**
  * An [FirAnnotationCall] that no-ops [acceptChildren] because `FirGeneratedElementsValidator`
  * validates incorrectly when we copy annotations.
@@ -47,7 +51,7 @@ private class NonAcceptingFirAnnotationCall(
   private val compatContext: CompatContext,
   private val delegate: FirAnnotationCall,
   override val containingDeclarationSymbol: FirBasedSymbol<*>,
-) : FirAnnotationCall() {
+) : FirAnnotationCall(), FirAnnotationCallCompat {
   override val source: KtSourceElement?
     get() =
       with(compatContext) { delegate.source?.fakeElementCompat(pluginGeneratedSourceElementKind) }
@@ -82,7 +86,7 @@ private class NonAcceptingFirAnnotationCall(
 
   @FirImplementationDetail
   override fun replaceSource(newSource: KtSourceElement?) {
-    delegate.replaceSource(newSource)
+    // Ignored
   }
 
   override fun replaceConeTypeOrNull(newConeTypeOrNull: ConeKotlinType?) {

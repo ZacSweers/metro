@@ -177,8 +177,8 @@ internal class LoggingFirDeclarationGenerationExtension(
 
 internal class LoggingFirSupertypeGenerationExtension(
   private val logger: MetroLogger,
-  private val delegate: FirSupertypeGenerator,
-) : FirSupertypeGenerator by delegate {
+  delegate: FirSupertypeGenerator,
+) : DelegatingFirSupertypeGenerator(delegate) {
   override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean {
     val needsTransform = delegate.needTransformSupertypes(declaration)
     logger.log { "needTransformSupertypes: $needsTransform for ${declaration.classId}" }

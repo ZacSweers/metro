@@ -123,10 +123,9 @@ internal class TracingFirDeclarationGenerationExtension(
  * left untraced because it is a cheap predicate that fires on many declarations.
  */
 internal class TracingFirSupertypeGenerationExtension(
-  private val session: FirSession,
   private val tag: String,
-  private val delegate: FirSupertypeGenerator,
-) : FirSupertypeGenerator by delegate {
+  delegate: FirSupertypeGenerator,
+) : DelegatingFirSupertypeGenerator(delegate) {
 
   override fun computeAdditionalSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,

@@ -1469,8 +1469,13 @@ internal class DependencyGraphTransformer(
   }
 }
 
+private interface FakeOverrideBuilderStrategyCompat {
+  fun shouldSeeInternals(thisModule: ModuleDescriptor, memberModule: ModuleDescriptor): Boolean =
+    thisModule.shouldSeeInternalsOf(memberModule)
+}
+
 private object MetroFakeOverrideBuilderStrategy :
-  FakeOverrideBuilderStrategy.BindToPrivateSymbols() {
+  FakeOverrideBuilderStrategy.BindToPrivateSymbols(), FakeOverrideBuilderStrategyCompat {
   override fun postProcessGeneratedFakeOverride(
     fakeOverride: IrOverridableDeclaration<*>,
     clazz: IrClass,

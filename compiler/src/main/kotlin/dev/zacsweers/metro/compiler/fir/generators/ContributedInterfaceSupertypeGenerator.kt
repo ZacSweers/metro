@@ -82,9 +82,8 @@ import org.jetbrains.kotlin.platform.isWasm
  * [ContributionSupertypes], which [CompositeMetroFirDeclarationGenerationExtension] also uses for
  * graphs from Metro extensions.
  */
-internal class ContributedInterfaceSupertypeGenerator(
-  private val session: FirSession,
-) : FirSupertypeGenerator {
+internal class ContributedInterfaceSupertypeGenerator(session: FirSession) :
+  FirSupertypeGenerator(session) {
   // Session components become available after Kotlin has created the extensions.
   private val contributions
     get() = session.metroFirBuiltIns.contributionSupertypes
