@@ -8,6 +8,7 @@ import com.intellij.openapi.components.service
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import dev.zacsweers.metro.idea.index.MetroResolutionService
 import org.jetbrains.kotlin.idea.KotlinFileType
+import org.jetbrains.kotlin.psi.KtFile
 
 /** Exercises the rewrite from a graph extension to a standalone graph and where it's offered. */
 class ConvertGraphExtensionIntentionTest : BasePlatformTestCase() {
@@ -248,7 +249,6 @@ class ConvertGraphExtensionIntentionTest : BasePlatformTestCase() {
         }
         """,
       )
-    project.service<MetroResolutionService>().awaitIndex(file)
     myFixture.checkPreviewAndLaunchAction(intention())
     assertEquals(
       expectedSource(
@@ -444,6 +444,70 @@ class ConvertGraphExtensionIntentionTest : BasePlatformTestCase() {
     assertTrue(text, text.contains("@DependencyGraph\ninterface ChildGraph {"))
   }
 
+  fun testNewFactoryPreservesImplicitCreatorInputs() {
+    addDependencies()
+    myFixture.addFileToProject(
+      "app/AppGraph.kt",
+      """
+      package app
+      import dev.zacsweers.metro.*
+      import test.ChildGraph
+
+      class Settings
+      @DependencyGraph interface AppGraph {
+        fun child(@Provides @Named("name") dependencies: String, @Includes settings: Settings): ChildGraph
+      }
+      """
+        .trimIndent(),
+    )
+    val file = configureGraphFile("@GraphExtension interface <caret>ChildGraph")
+    myFixture.launchAction(intention())
+    assertTrue(file.text, "@Includes dependencies2: ChildGraphDependencies" in file.text)
+    assertTrue(file.text, "@Provides @Named(name = \"name\") dependencies: String" in file.text)
+    assertTrue(file.text, "@Includes settings: Settings" in file.text)
+    assertTrue(file.text, "import app.Settings" in file.text)
+  }
+
+  fun testNotOfferedWhenParentsSupplyDifferentInputs() {
+    addDependencies()
+    configureGraphFile(
+      """
+      @DependencyGraph interface App { fun create(@Provides id: Int): ChildGraph }
+      @DependencyGraph interface Other { fun create(@Provides name: String): ChildGraph }
+
+      @GraphExtension interface <caret>ChildGraph
+      """,
+    )
+    assertUnavailable()
+  }
+
+  fun testNotOfferedWhenFactoryInheritsItsCreator() {
+    addDependencies()
+    configureGraphFile(
+      """
+      interface Base<T> { fun create(): T }
+
+      @GraphExtension interface <caret>ChildGraph {
+        @GraphExtension.Factory interface Factory : Base<ChildGraph>
+      }
+      """,
+    )
+    assertUnavailable()
+  }
+
+  fun testNotOfferedWhenParentInheritsItsAccessor() {
+    addDependencies()
+    configureGraphFile(
+      """
+      interface ChildProvider<T> { val child: T }
+      @DependencyGraph interface AppGraph : ChildProvider<ChildGraph>
+
+      @GraphExtension interface <caret>ChildGraph
+      """,
+    )
+    assertUnavailable()
+  }
+
   fun testNotOfferedWithoutTheDependenciesInterface() {
     configureGraphFile(
       """
@@ -500,9 +564,12 @@ class ConvertGraphExtensionIntentionTest : BasePlatformTestCase() {
     )
   }
 
-  /** Configures a fixture file that starts with the shared scope and binding types. */
-  private fun configureGraphFile(source: String, fileName: String = "Test.kt") =
-    myFixture.configureMetroFile(TYPES + "\n\n" + source.trimIndent(), fileName)
+  /** Wait for parent discovery before asking the highlighting pass for the intention. */
+  private fun configureGraphFile(source: String, fileName: String = "Test.kt"): KtFile {
+    val file = myFixture.configureMetroFile(TYPES + "\n\n" + source.trimIndent(), fileName)
+    project.service<MetroResolutionService>().awaitIndex(file)
+    return file
+  }
 
   /** Matches the text that [configureGraphFile] writes for [source]. */
   private fun expectedSource(source: String): String {
