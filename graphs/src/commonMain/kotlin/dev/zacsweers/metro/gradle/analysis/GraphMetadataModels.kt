@@ -119,6 +119,19 @@ public data class RootsMetadata(
   val injectors: List<InjectorMetadata> = emptyList(),
   /** `@OnGraphInit` and `@OnGraphClose` callbacks and the bindings their parameters request. */
   val lifecycleCallbacks: List<LifecycleCallbackMetadata> = emptyList(),
+  /** Assisted factory members and the bindings their targets request. */
+  val implicitAssistedFactories: List<ImplicitAssistedFactoryMetadata> = emptyList(),
+)
+
+/** A graph member that creates an assisted class with dependencies from the graph. */
+@Serializable
+@ExperimentalMetroGraphApi
+public data class ImplicitAssistedFactoryMetadata(
+  val name: String,
+  val target: String,
+  val renderedTarget: String = target,
+  val isProperty: Boolean = false,
+  val dependencies: List<DependencyMetadata> = emptyList(),
 )
 
 /** A lifecycle entry point and its requests in declaration order. */
@@ -165,6 +178,9 @@ public data class AccessorMetadata(
   val origin: String? = null,
   /** The compiler's rendering of the full request, for display. Defaults to [key]. */
   val renderedKey: String = key,
+  val isSuspend: Boolean = false,
+  /** Whether the accessor explicitly declares a `@Multibinds` collection. */
+  val isMultibinds: Boolean = false,
 )
 
 /** Metadata for an injector function. */
@@ -245,10 +261,9 @@ public data class BindingMetadata(
   /** The generic provider this binding was derived from. It's null for other bindings. */
   val derivedFrom: DerivedFromMetadata? = null,
   /**
-   * Fully qualified name of the ancestor graph whose `@Provides` or `@Binds` declaration this
-   * extension copied into itself. It uses the same form as [GraphDependencyMetadata.ownerGraph].
-   * It's null for other bindings, including scoped parent bindings reached through
-   * [graphDependency].
+   * Fully qualified name of the ancestor supplying a copied binding or an empty multibinding. It
+   * uses the same form as [GraphDependencyMetadata.ownerGraph]. It's null for other bindings,
+   * including scoped parent bindings reached through [graphDependency].
    */
   val inheritedFrom: String? = null,
   /**
@@ -257,6 +272,10 @@ public data class BindingMetadata(
    * when the key has no qualifier.
    */
   val qualifierParameters: List<String>? = null,
+  /** Qualifier targets when they restrict the choice of a property or function accessor. */
+  val qualifierTargets: Set<AnnotationTarget>? = null,
+  /** Whether resolving an unwrapped value transitively requires a suspend context. */
+  val requiresSuspend: Boolean = false,
 )
 
 /**

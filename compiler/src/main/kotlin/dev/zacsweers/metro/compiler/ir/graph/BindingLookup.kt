@@ -104,7 +104,24 @@ internal class BindingLookup(
    * Returns a copy of the keys whose current binding was copied from an ancestor's declarations,
    * mapped to that ancestor's source graph. It's empty unless tracking is enabled.
    */
-  fun inheritedFromSnapshot(): Map<IrTypeKey, IrClass> = inheritedFromByKey?.toMap().orEmpty()
+  fun inheritedFromSnapshot(
+    node: GraphNode.Local,
+    bindings: ScatterMap<IrTypeKey, IrBinding>,
+  ): Map<IrTypeKey, IrClass> {
+    val owners = inheritedFromByKey?.toMutableMap() ?: return emptyMap()
+
+    // An empty aggregate is supplied by the nearest @Multibinds declaration. Non-empty
+    // aggregates report ownership through their individual contributions.
+    for ((key, declaration) in multibindsDeclarations) {
+      val depth = declaration.depth ?: continue
+      val aggregate = bindings[key] as? IrBinding.Multibinding ?: continue
+      if (depth > 0 && aggregate.sourceBindings.isEmpty()) {
+        owners[key] = node.allParentGraphs.values.elementAt(depth - 1).sourceGraph
+      }
+    }
+
+    return owners
+  }
 
   // Every binding for a key that was registered more than once, kept for duplicate reporting.
   private val duplicateBindings = mutableMapOf<IrTypeKey, MutableSet<IrBinding>>()
