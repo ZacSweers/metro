@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter.AssistedParameterKey.Companion.toAssistedParameterKey
-import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -37,7 +36,7 @@ internal data class AssistedFactoryFunction(
       originalDeclaration: IrSimpleFunction,
       remapper: TypeRemapper? = null,
     ): AssistedFactoryFunction {
-      val params = parameters()
+      val params = regularParameters
       return AssistedFactoryFunction(
         simpleName = originalDeclaration.name.asString(),
         qualifiedName = originalDeclaration.kotlinFqName.asString(),
@@ -45,11 +44,11 @@ internal data class AssistedFactoryFunction(
         originalFunction = originalDeclaration,
         parameterKeys =
           originalDeclaration.regularParameters.mapIndexed { index, param ->
-            val baseTypeKey = params.regularParameters[index].typeKey
-            val substitutedTypeKey = remapper?.let { baseTypeKey.remapTypes(it) } ?: baseTypeKey
+            val type = params[index].type
+            val substitutedType = remapper?.remapType(type) ?: type
             param.toAssistedParameterKey(
-              symbols = context.metroSymbols,
-              typeKey = substitutedTypeKey,
+              context.metroSymbols,
+              IrTypeKey(substitutedType, param.qualifierAnnotation()),
             )
           },
       )
@@ -66,14 +65,14 @@ context(context: IrMetroContext)
 internal fun IrConstructor.assistedParameterKeys(
   remapper: TypeRemapper,
 ): List<Parameter.AssistedParameterKey> {
-  return parameters()
-    .regularParameters
-    .filter { parameter -> parameter.isAssisted }
+  return regularParameters
+    .filter { parameter -> parameter.annotationsIn(context.metroSymbols.assistedAnnotations).any() }
     .map { parameter ->
-      val substitutedTypeKey = parameter.typeKey.remapTypes(remapper)
-      parameter
-        .copy(contextualTypeKey = parameter.contextualTypeKey.withIrTypeKey(substitutedTypeKey))
-        .assistedParameterKey
+      val type = remapper.remapType(parameter.type)
+      parameter.toAssistedParameterKey(
+        context.metroSymbols,
+        IrTypeKey(type, parameter.qualifierAnnotation()),
+      )
     }
 }
 

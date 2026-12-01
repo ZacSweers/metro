@@ -72,6 +72,7 @@ import dev.zacsweers.metro.compiler.ir.metroAnnotationsOf
 import dev.zacsweers.metro.compiler.ir.metroFunctionOf
 import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
 import dev.zacsweers.metro.compiler.ir.metroGraphOrNull
+import dev.zacsweers.metro.compiler.ir.metroMetadata
 import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.padForConsole
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
@@ -628,6 +629,22 @@ internal class GraphNodes(
         exitProcessing()
       }
 
+      val unsupported =
+        when {
+          function.typeParameters.isNotEmpty() -> "type parameters"
+          function.contextParameters.isNotEmpty() -> "context parameters"
+          function.extensionReceiverParameterCompat != null -> "extension receivers"
+          else -> null
+        }
+      if (unsupported != null) {
+        reportCompat(
+          reportCandidates,
+          MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+          "Graph extension factory functions may not have $unsupported.",
+        )
+        exitProcessing()
+      }
+
       for (parameter in function.parameters().regularParameters) {
         val hasOneBindingAnnotation = parameter.isBindsInstance != parameter.isIncludes
         if (!hasOneBindingAnnotation) {
@@ -781,6 +798,12 @@ internal class GraphNodes(
 
     private val qualifierMismatches = mutableListOf<QualifierMismatchEntry>()
 
+    /** An abstract override can replace a default implementation further up the hierarchy. */
+    private fun IrSimpleFunction.hasInheritedImplementation(): Boolean {
+      val effective = resolveFakeOverrideMaybeAbstract() ?: return false
+      return effective.modality != Modality.ABSTRACT
+    }
+
     /**
      * Returns the implicit assisted factory that [function] declares, or null if it has another
      * shape. [function] is a member function or a property getter.
@@ -889,14 +912,51 @@ internal class GraphNodes(
       )
     }
 
+    /** Once the inputs are known, keep existing bindings for eligible no-arg members. */
+    private fun resolveAssistedAccessors(graph: GraphNode) {
+      implicitAssistedFactories.removeAll { factory ->
+        val isNoArg = factory.argumentIndices.isEmpty()
+        if (!isNoArg || !graph.supplies(IrTypeKey(factory.targetType))) {
+          return@removeAll false
+        }
+
+        val function = factory.metroFunction
+        accessors += GraphAccessor(IrContextualTypeKey.from(function.ir), function, false)
+        true
+      }
+    }
+
+    /** An explicit binding takes precedence over constructing a new assisted instance. */
+    private fun GraphNode.supplies(key: IrTypeKey): Boolean {
+      for (graph in generateSequence(this) { it.parentGraph }) {
+        if (graph !== this && key in graph.graphPrivateKeys) {
+          continue
+        }
+        if (key in graph.directlyProvidedKeys || key in graph.includedGraphNodes) {
+          return true
+        }
+        if (graph.includedGraphNodes.values.any { key in it.publicAccessors }) {
+          return true
+        }
+      }
+
+      return false
+    }
+
     /**
      * Returns true if this no-arg member returns an unqualified class with an `@AssistedInject`
-     * constructor. A compiled graph implements such a member as an implicit assisted factory.
+     * constructor and the compiled graph didn't record it as an ordinary accessor.
      */
-    private fun MetroSimpleFunction.isImplicitAssistedFactoryAccessor(): Boolean {
+    private fun MetroSimpleFunction.isImplicitAssistedFactoryAccessor(
+      accessors: Set<String>,
+    ): Boolean {
+      if (ir.name.asString() in accessors) {
+        return false
+      }
+
       // The graph impl implements every member. Only members abstract in the source qualify.
       val hasDefaultImplementation =
-        ir.overriddenSymbolsSequence().any { it.owner.modality != Modality.ABSTRACT }
+        ir.overriddenSymbols.any { it.owner.hasInheritedImplementation() }
       if (hasDefaultImplementation) {
         return false
       }
@@ -1248,10 +1308,7 @@ internal class GraphNodes(
           // Metro implements close() on closeable graphs, so it's neither an accessor nor user
           // code.
           if (declaration is IrSimpleFunction && declaration.isGeneratedClose()) {
-            val implementation = declaration.resolveFakeOverrideMaybeAbstract()
-            val isImplemented =
-              implementation != null && implementation.modality != Modality.ABSTRACT
-            if (isImplemented && needsIrLifecycleChecks) {
+            if (declaration.hasInheritedImplementation() && needsIrLifecycleChecks) {
               reportCompat(
                 graphDeclaration.sourceGraphIfMetroGraph,
                 MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
@@ -1301,7 +1358,7 @@ internal class GraphNodes(
                           )
                           .isOptionalBinding
                     }
-                    hasDefaultImplementation = true
+                    hasDefaultImplementation = declaration.hasInheritedImplementation()
                     break
                   }
 
@@ -1567,7 +1624,7 @@ internal class GraphNodes(
                             )
                             .isOptionalBinding
                       }
-                      hasDefaultImplementation = true
+                      hasDefaultImplementation = getter.hasInheritedImplementation()
                       break
                     }
                   }
@@ -1928,6 +1985,7 @@ internal class GraphNodes(
               },
           )
 
+        resolveAssistedAccessors(graphNode)
         validateLifecycle(graphNode)
 
         // Check after creating a node for access to recursive allDependencies
@@ -2005,12 +2063,14 @@ internal class GraphNodes(
           }
         }
 
+      val accessorNames =
+        metroGraph?.metroMetadata?.dependency_graph?.accessor_callable_names.orEmpty().toSet()
       accessors +=
         accessorsToCheck
           .filter { it.isAccessorCandidate }
           // A compiled graph's implicit assisted factory members create a new instance on each
           // call, so they aren't bindings.
-          .filterNot { isGraph && it.isImplicitAssistedFactoryAccessor() }
+          .filterNot { isGraph && it.isImplicitAssistedFactoryAccessor(accessorNames) }
           .map { metroFunction ->
             GraphAccessor(
               IrContextualTypeKey.from(metroFunction.ir),

@@ -9,7 +9,7 @@ class LoginScreen(@Assisted val token: String, val api: Int)
 
 // Parameter mismatch
 interface MismatchLoginScreenProvider {
-  fun createLoginScreen(id: String): LoginScreen
+  fun createLoginScreen(token: Lazy<String>): LoginScreen
 }
 
 @DependencyGraph

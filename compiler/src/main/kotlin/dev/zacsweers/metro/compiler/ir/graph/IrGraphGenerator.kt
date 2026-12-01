@@ -2457,12 +2457,16 @@ internal class IrGraphGenerator(
           if (extensionAccessor.isFactory) {
             // Handled in regular accessors
           } else {
-            // Graph extension creator. Use regular binding code gen
-            // Could be a factory SAM function, an implicit factory function with parameters, or a
-            // direct accessor. SAMs and implicit factories won't have a binding, but we can
-            // synthesize one here as needed
+            // An implicit creator must pass its arguments to a new child, even when another
+            // binding supplies the child type to the graph.
+            val existing =
+              if (extensionAccessor.isImplicitFactory) {
+                null
+              } else {
+                bindingGraph.findBinding(typeKey)
+              }
             val binding =
-              bindingGraph.findBinding(typeKey)
+              existing
                 ?: IrBinding.GraphExtension(
                   typeKey = typeKey,
                   parent = metroGraphOrFail,
