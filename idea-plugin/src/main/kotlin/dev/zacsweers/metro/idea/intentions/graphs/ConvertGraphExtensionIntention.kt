@@ -34,8 +34,7 @@ class ConvertGraphExtensionIntention : PsiBasedModCommandAction<KtClass>(KtClass
   }
 
   override fun getPresentation(context: ActionContext, element: KtClass): Presentation? {
-    // Parent graphs are only searched when the user applies the action.
-    if (graphExtensionConversionTarget(element) == null) {
+    if (graphExtensionConversionPlan(element) == null) {
       return null
     }
 
