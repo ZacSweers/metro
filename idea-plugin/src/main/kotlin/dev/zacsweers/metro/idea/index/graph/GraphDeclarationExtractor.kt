@@ -51,8 +51,7 @@ internal class GraphDeclarationExtractor(
   private val onFactoryInput: (FactoryInputEntry) -> Unit,
   private val onDeclarationFile: (PsiFile) -> Unit,
   private val recordAnnotations: KaSession.(KaAnnotated, PsiElement?) -> Unit,
-  /** Source annotation sweeps already capture these parameters; binary callers supply a sink. */
-  private val onInstanceBinding: ((KaBinding.BoundInstance) -> Unit)? = null,
+  private val onInstanceBinding: (KaBinding.BoundInstance) -> Unit,
 ) {
   private var cancellationWorkIndex = 0
   private var missingParents: SourceClassDependencies.Builder? = null
@@ -118,15 +117,18 @@ internal class GraphDeclarationExtractor(
               continue
             }
             if (!memberSymbol.hasAnyAnnotation(factoryAnnotations)) continue
+            // Source extension inputs come from the selected SAM, including inherited parameters.
+            val extractInstances =
+              extensionAnnotations.isNotEmpty() || classSymbol.origin == KaSymbolOrigin.LIBRARY
             val graphInputs =
               memberSymbol.graphFactoryInputs(
                 this,
                 options,
                 pointerManager,
                 graphId,
-                includeInstanceBindings = onInstanceBinding != null,
+                includeInstanceBindings = extractInstances,
               )
-            for (binding in graphInputs.instanceBindings) onInstanceBinding?.invoke(binding)
+            graphInputs.instanceBindings.forEach(onInstanceBinding)
             graphInputs.cacheDependencies.forEach(onDeclarationFile)
             includedBindingContainers += graphInputs.bindingContainers
             includedDependencies += graphInputs.graphDependencies

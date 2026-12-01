@@ -179,13 +179,15 @@ private fun KaSession.includedGraphDependency(
       if (symbol !is KaPropertySymbol && symbol !is KaNamedFunctionSymbol) continue
       if (symbol is KaNamedFunctionSymbol && callable.valueParameters.isNotEmpty()) continue
       if (callable.receiver != null || callable.returnType.isUnitType) continue
-      // An included graph's implicit assisted factory members create a new instance on each
-      // call, so they aren't bindings.
-      val isImplicitAssistedFactory =
-        isIncludedGraph && isImplicitAssistedFactoryAccessor(callable, options)
-      if (isImplicitAssistedFactory) {
-        continue
-      }
+      val assistedOwner =
+        if (isIncludedGraph && isImplicitAssistedFactoryAccessor(callable, options)) {
+          GraphDeclarationId(
+            dependencyType.classId,
+            dependencyType.symbol.psi?.containingFile?.virtualFile,
+          )
+        } else {
+          null
+        }
       val source = symbol.psi ?: continue
       bindings +=
         KaBinding.GraphDependency(
@@ -197,6 +199,7 @@ private fun KaSession.includedGraphDependency(
           ),
           ownerKey = dependencyKey,
           accessorIsSuspend = (symbol as? KaNamedFunctionSymbol)?.isSuspend == true,
+          assistedAccessorOwner = assistedOwner,
         )
     }
   }

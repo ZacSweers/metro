@@ -1887,11 +1887,34 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     val diagnostic = result.diagnostics.single()
     assertEquals(MetroDiagnosticId.INVALID_BINDING, diagnostic.id)
     val index = project.service<MetroResolutionService>().awaitIndex(myFixture.file as KtFile)
+    val app = index.graphs.single { it.name == "AppGraph" }
+    val context = checkNotNull(index.queryContext(index.contextsFor(app).single()))
     val clockAccessors =
-      index.bindings.filter {
+      index.bindingsInContext(context).filter {
         it is KaBinding.GraphDependency && it.typeKey.renderedType == "test.Clock"
       }
     assertTrue(clockAccessors.toString(), clockAccessors.isEmpty())
+  }
+
+  fun testSuppliedInstanceTakesPrecedenceOverImplicitAssistedFactory() {
+    val source =
+      """
+      interface Api
+      @AssistedInject class Clock(val api: Api)
+      interface Accessor { val clock: Clock }
+
+      @DependencyGraph interface Library : Accessor {
+        @DependencyGraph.Factory interface Factory { fun create(@Provides clock: Clock): Library }
+      }
+
+      @DependencyGraph interface AppGraph : Accessor {
+        @DependencyGraph.Factory interface Factory { fun create(@Includes library: Library): AppGraph }
+      }
+      """
+
+    // Creating Clock would require an Api binding in each graph.
+    assertNoDiagnostics(validateEachContext(source, "Library"))
+    assertNoDiagnostics(validateEachContext(source, "AppGraph"))
   }
 
   fun testQualifiedAssistedAccessorStaysOrdinaryAccessor() {
@@ -2752,14 +2775,15 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
           fun createChild(@Provides prefix: Char, @Provides id: Int): ChildGraph
         }
 
-        @DependencyGraph
-        interface ThirdParent {
-          fun createChild(@Provides label: String): ChildGraph
+        interface Creator<T> {
+          fun createChild(@Provides input: T): ChildGraph
         }
 
-        @DependencyGraph
-        interface FourthParent {
-          fun createChild(@Provides id: Long): ChildGraph
+        @DependencyGraph interface ThirdParent : Creator<String>
+        @DependencyGraph interface FourthParent : Creator<Long>
+
+        interface Unrelated {
+          fun create(@Provides label: String): ChildGraph
         }
         """,
         "ChildGraph",

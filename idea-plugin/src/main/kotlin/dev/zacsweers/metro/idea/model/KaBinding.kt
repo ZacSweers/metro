@@ -358,6 +358,10 @@ internal sealed interface KaBinding :
     val ownerKey: KaTypeKey,
     /** Whether the included graph accessor itself is suspend. */
     val accessorIsSuspend: Boolean,
+    /**
+     * The included graph must supply this key explicitly for its assisted accessor to expose it.
+     */
+    val assistedAccessorOwner: GraphDeclarationId? = null,
     /** Whether this node stands in for a binding scoped to an ancestor graph. */
     val isParentScoped: Boolean = false,
     /** Collection information survives parent delegation for duplicate map-key checks. */

@@ -32,7 +32,6 @@ import dev.zacsweers.metro.idea.index.nonAccessorCallableAnnotations
 import dev.zacsweers.metro.idea.index.toKaBinding
 import dev.zacsweers.metro.idea.index.typeKey
 import dev.zacsweers.metro.idea.index.typeSnapshot
-import dev.zacsweers.metro.idea.model.BindingIndex
 import dev.zacsweers.metro.idea.model.ConsumerEntry
 import dev.zacsweers.metro.idea.model.ContributionEntry
 import dev.zacsweers.metro.idea.model.GraphCallableReference
@@ -42,6 +41,7 @@ import dev.zacsweers.metro.idea.model.GraphExtensionFactoryAccessor
 import dev.zacsweers.metro.idea.model.GraphMemberOverride
 import dev.zacsweers.metro.idea.model.GraphReference
 import dev.zacsweers.metro.idea.model.ImplicitAssistedFactoryRequest
+import dev.zacsweers.metro.idea.model.ImplicitCreatorInput
 import dev.zacsweers.metro.idea.model.ImplicitGraphExtensionCreator
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaContextualTypeKey
@@ -85,8 +85,6 @@ internal class GraphMemberExtractor(
   private val recordRequestedType: KaSession.(KaType) -> Unit,
   /** Receives the `@Includes` inputs of implicit extension creators. */
   private val onFactoryInput: ((FactoryInputEntry) -> Unit)? = null,
-  /** Source annotation sweeps capture `@Provides` inputs. Binary callers supply a sink. */
-  private val onInstanceBinding: ((KaBinding.BoundInstance) -> Unit)? = null,
 ) {
   private val processedInheritedBindingCallables = HashSet<InheritedBindingIdentity>()
   private var cancellationWorkIndex = 0
@@ -435,7 +433,17 @@ internal class GraphMemberExtractor(
     if (isAbstract && !isMultibindingAccessor) {
       val assistedTarget = implicitAssistedFactoryTarget(view)
       if (assistedTarget != null) {
-        processImplicitAssistedFactory(view, psi, assistedTarget, target)
+        // A no-arg member can use an instance supplied by a particular parent or creator.
+        // Record both kinds of requests. Graph resolution selects one for each context.
+        val accessorKey =
+          if (view.valueParameters.isEmpty()) {
+            val key = typeKey(assistedTarget, null)
+            addGraphAccessor(view, psi, target, isOptionalAccessor, key)
+            key
+          } else {
+            null
+          }
+        processImplicitAssistedFactory(view, psi, assistedTarget, target, accessorKey)
         return
       }
     }
@@ -461,6 +469,7 @@ internal class GraphMemberExtractor(
     psi: KtElement,
     target: GraphMemberTarget,
     isOptional: Boolean,
+    assistedAccessorKey: KaTypeKey? = null,
   ) {
     val site = consumedSite(view.returnType, view.symbol, options)
     recordRequestedType(this, view.returnType)
@@ -475,6 +484,7 @@ internal class GraphMemberExtractor(
         graphRequestKind = ConsumerEntry.GraphRequestKind.ACCESSOR,
         isSuspend = (view.symbol as? KaNamedFunctionSymbol)?.isSuspend == true,
         isOptional = isOptional,
+        assistedAccessorKey = assistedAccessorKey,
       )
   }
 
@@ -501,23 +511,25 @@ internal class GraphMemberExtractor(
         options,
         pointerManager,
         extensionId,
-        includeInstanceBindings = onInstanceBinding != null,
+        includeInstanceBindings = true,
         isImplicitExtensionInput = true,
       )
     inputs.cacheDependencies.forEach(onDeclarationFile)
-    for (binding in inputs.instanceBindings) {
-      onInstanceBinding?.invoke(binding)
-    }
+    bindings += inputs.instanceBindings
     for (input in inputs.inputs) {
       checkCanceled()
       onFactoryInput?.invoke(input)
     }
 
-    val inputSources = mutableSetOf<BindingIndex.SourcePointerIdentity>()
-    for (parameter in view.valueParameters) {
-      checkCanceled()
-      val source = parameter.symbol.psi as? KtElement ?: continue
-      sourcePointerIdentity(ptr(source))?.let(inputSources::add)
+    val inputSources = mutableSetOf<ImplicitCreatorInput>()
+    fun recordInput(binding: KaBinding.BoundInstance) {
+      val source = sourcePointerIdentity(binding.pointer) ?: return
+      inputSources += ImplicitCreatorInput(source, binding.typeKey)
+    }
+    inputs.instanceBindings.forEach(::recordInput)
+    for (input in inputs.inputs) {
+      // Each included surface starts with its input instance, when present.
+      (input.bindings.firstOrNull() as? KaBinding.BoundInstance)?.let(::recordInput)
     }
     target.implicitExtensionCreators +=
       ImplicitGraphExtensionCreator(
@@ -569,6 +581,7 @@ internal class GraphMemberExtractor(
     psi: KtElement,
     targetType: KaClassType,
     target: GraphMemberTarget,
+    assistedAccessorKey: KaTypeKey?,
   ) {
     val targetSymbol = targetType.symbol as? KaNamedClassSymbol ?: return
     val targetClassId = targetSymbol.classId ?: return
@@ -603,6 +616,7 @@ internal class GraphMemberExtractor(
           graphRequestKind = ConsumerEntry.GraphRequestKind.IMPLICIT_ASSISTED_FACTORY,
           isSuspend = isSuspend,
           isOptional = contextKey.hasDefault,
+          assistedAccessorKey = assistedAccessorKey,
           implicitAssistedFactoryRequest =
             ImplicitAssistedFactoryRequest(
               memberName = memberName,

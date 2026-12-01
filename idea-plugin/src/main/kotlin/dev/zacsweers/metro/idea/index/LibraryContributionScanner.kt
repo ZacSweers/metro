@@ -289,7 +289,6 @@ internal class LibraryContributionScanner(
             { _, _ -> },
             {},
             onFactoryInput = onFactoryInput,
-            onInstanceBinding = bindings::add,
           )
         val surface = graphMembers.interfaceSurface(this, contribution, interfaceType)
         graphInterfaces += surface
