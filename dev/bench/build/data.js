@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795849047059,
+  "lastUpdate": 1796157964230,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -29904,6 +29904,62 @@ window.BENCHMARK_DATA = {
             "value": 18538.081,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -2.00%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Andrew Glose",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Andrew Glose",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "3fac4d1c~1",
+          "message": "[before] Read Scope annotations from external Dagger module",
+          "timestamp": "2026-12-01T14:56:25-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/3fac4d1caaf8e24adb20eacce25fa7caf4bd35e9"
+        },
+        "date": 1796157964230,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14737.675,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Andrew Glose",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Andrew Glose",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "3fac4d1caaf8e24adb20eacce25fa7caf4bd35e9",
+          "message": "[after] Read Scope annotations from external Dagger module",
+          "timestamp": "2026-12-01T14:56:25-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/3fac4d1caaf8e24adb20eacce25fa7caf4bd35e9"
+        },
+        "date": 1796157964231,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14565.932,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -1.17%"
           }
         ]
       }
