@@ -11,7 +11,7 @@ plugins {
   alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.kotlin.plugin.serialization)
   `java-gradle-plugin`
-  alias(libs.plugins.buildConfig)
+  id(libs.plugins.buildConfig.get().pluginId)
   alias(libs.plugins.android.lint)
   alias(libs.plugins.shadow) apply false
   id("metro.base")

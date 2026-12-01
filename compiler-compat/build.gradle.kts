@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 plugins {
   alias(libs.plugins.kotlin.jvm)
-  alias(libs.plugins.buildConfig)
+  id(libs.plugins.buildConfig.get().pluginId)
   id("metro.publish")
 }
 
