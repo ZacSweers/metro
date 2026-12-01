@@ -12,6 +12,7 @@ import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.renderSourceLocation
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
@@ -24,8 +25,13 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
+import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
+import org.jetbrains.kotlin.ir.expressions.IrVararg
 import org.jetbrains.kotlin.ir.util.fileOrNull
+import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.ir.util.parentAsClass
+import org.jetbrains.kotlin.name.StandardClassIds
 
 internal class GraphMetadataReporter(
   private val context: IrMetroContext,
@@ -252,6 +258,24 @@ internal class GraphMetadataReporter(
       )
       put("name", JsonPrimitive(name.asString()))
       put("isProperty", JsonPrimitive(property != null))
+      if (function.isSuspend) {
+        put("isSuspend", JsonPrimitive(true))
+      }
+      if (accessor.metroFunction.annotations.isMultibinds) {
+        put("isMultibinds", JsonPrimitive(true))
+      }
+      // Keep the declaring interface for members merged into this graph.
+      val owner =
+        function
+          .overriddenSymbolsSequence()
+          .map { it.owner }
+          .filterNot { it.isFakeOverride }
+          .map { it.parentAsClass }
+          .distinct()
+          .singleOrNull()
+      if (owner != null && owner != function.parentAsClass.sourceGraphIfMetroGraph) {
+        put("declaringType", JsonPrimitive(owner.kotlinFqName.asString()))
+      }
       put("isDeferrable", JsonPrimitive(accessor.contextKey.wrappedType.isDeferrable()))
       accessor.contextKey.wrappedType.wrapperTypeName()?.let {
         put("wrapperType", JsonPrimitive(it))
@@ -358,8 +382,12 @@ internal class GraphMetadataReporter(
         JsonPrimitive(binding.contextualTypeKey.render(short = false, includeQualifier = true)),
       )
       if (bindingGraph != null) {
+        if (bindingGraph.isTransitivelySuspend(binding.typeKey)) {
+          put("requiresSuspend", JsonPrimitive(true))
+        }
         binding.typeKey.qualifier?.let { qualifier ->
           put("qualifierParameters", buildQualifierParametersJson(qualifier))
+          qualifierTargets(qualifier)?.let { put("qualifierTargets", it) }
         }
 
         val inheritedFrom = bindingGraph.inheritedFrom(binding.typeKey)
@@ -503,6 +531,21 @@ internal class GraphMetadataReporter(
     val call = qualifier.ir
     val parameters = call.symbol.owner.parameters
     return JsonArray(call.arguments.indices.map { JsonPrimitive(parameters[it].name.asString()) })
+  }
+
+  /** Read the annotation's `@Target` so a generated accessor can carry the same qualifier. */
+  private fun qualifierTargets(qualifier: IrAnnotation): JsonArray? {
+    val type = qualifier.ir.symbol.owner.parentAsClass
+    val target =
+      type.getAnnotation(StandardClassIds.Annotations.Target.asSingleFqName()) ?: return null
+    val targets = target.arguments[0] as? IrVararg ?: return null
+    val names =
+      targets.elements.filterIsInstance<IrGetEnumValue>().map { it.symbol.owner.name.asString() }
+    if ("PROPERTY" in names && "FUNCTION" in names) {
+      return null
+    }
+
+    return JsonArray(names.map(::JsonPrimitive))
   }
 
   private fun buildDependenciesArray(

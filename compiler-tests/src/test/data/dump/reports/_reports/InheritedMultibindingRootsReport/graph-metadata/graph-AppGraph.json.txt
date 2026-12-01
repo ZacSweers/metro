@@ -10,6 +10,8 @@
         "renderedKey": "kotlin.collections.Set<kotlin.String>",
         "name": "names",
         "isProperty": false,
+        "isMultibinds": true,
+        "declaringType": "ParentRoots",
         "isDeferrable": false
       },
       {
@@ -17,6 +19,8 @@
         "renderedKey": "kotlin.collections.Set<ValueFactory>",
         "name": "factories",
         "isProperty": true,
+        "isMultibinds": true,
+        "declaringType": "ParentRoots",
         "isDeferrable": false
       }
     ],

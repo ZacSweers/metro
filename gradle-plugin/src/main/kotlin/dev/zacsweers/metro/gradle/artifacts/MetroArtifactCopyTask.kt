@@ -18,8 +18,10 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.Internal
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.work.DisableCachingByDefault
@@ -44,11 +46,10 @@ internal abstract class MetroArtifactCopyTask : DefaultTask(), MetroArtifacts {
   /** The kotlinc compilation name. */
   @get:Input abstract val compilationName: Property<String>
 
-  /**
-   * The source directory where the Kotlin compiler writes Metro reports. Must be internal because
-   * there's no provider to chain from kotlinc's task.
-   */
-  @get:Internal abstract val kotlincReportsDir: DirectoryProperty
+  /** Track the reports and their manifest, including compilations that write no reports. */
+  @get:InputFiles
+  @get:PathSensitive(PathSensitivity.RELATIVE)
+  abstract val kotlincReportsDir: DirectoryProperty
 
   /** The destination directory where reports will be copied to. */
   @get:OutputDirectory abstract override val reportsDir: DirectoryProperty

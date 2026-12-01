@@ -341,7 +341,9 @@ internal class IrBindingGraph(
         field = value
         return
       }
-      field?.let { lookup -> inheritedFromSnapshot = lookup.inheritedFromSnapshot() }
+      field?.let { lookup ->
+        inheritedFromSnapshot = lookup.inheritedFromSnapshot(node, realGraph.bindings)
+      }
       field?.clear()
       parentSuspendBindingAnalysis = null
       field = null

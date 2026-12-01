@@ -25,7 +25,7 @@ class GenerateGraphDependenciesTest {
 
     val file = project.path("$SOURCE_DIR/ChildGraphDependencies.kt")
     assertThat(result.output).contains("Wrote ${file.absolutePathString()}")
-    assertThat(result.output).contains("  test.ChildGraph: 5 accessors")
+    assertThat(result.output).contains("  test.ChildGraph: 6 accessors")
     assertThat(file.readText())
       .isEqualTo(
         """
@@ -57,11 +57,7 @@ class GenerateGraphDependenciesTest {
           /**
            * Provided by `test.AppGraph`.
            */
-          @Tags(
-            group = "main",
-            values = ["a", "b"],
-          )
-          val tagsInt: Int
+          val mapOfStringAndString: Map<String, String>
 
           /**
            * Provided by `test.AppGraph`.
@@ -71,14 +67,23 @@ class GenerateGraphDependenciesTest {
 
           /**
            * Provided by `test.AppGraph`.
-           */
-          val clock: Clock
-
-          /**
-           * Provided by `test.AppGraph`.
            * Only extensions below `test.ChildGraph` use this binding. The standalone graph exposes it to them.
            */
           val logger: Logger
+
+          /**
+           * Provided by `test.AppGraph`.
+           */
+          @Tags(
+            group = "main",
+            values = ["a", "b"],
+          )
+          fun tagsInt(): Int
+
+          /**
+           * Provided by `test.AppGraph`.
+           */
+          suspend fun clock(): Clock
         }
 
         """
@@ -160,7 +165,7 @@ class GenerateGraphDependenciesTest {
 
         @DependencyGraph(ChildScope::class)
         interface ChildGraph {
-          val consumer: ChildConsumer
+          suspend fun consumer(): ChildConsumer
           val grandchildFactory: GrandchildGraph.Factory
 
           @Provides fun provideChildDep(): ChildDep = ChildDep()
@@ -341,7 +346,42 @@ class GenerateGraphDependenciesTest {
   }
 
   @Test
-  fun `second run reuses the configuration cache`() {
+  fun `colliding extension names are detected before writing`() {
+    val project =
+      object : MetroProject(multiplatform = false) {
+          override fun sources() =
+            listOf(
+              source(
+                """
+        object Group { @GraphExtension interface Child }
+        @GraphExtension interface GroupChild
+
+        @DependencyGraph interface Parent {
+          val nested: Group.Child
+          val topLevel: GroupChild
+        }
+        """,
+                "Parent",
+              ),
+            )
+        }
+        .gradleProject
+
+    val file = project.path("$SOURCE_DIR/GroupChildDependencies.kt")
+    val all = buildAndFail(project.rootDir, TASK, "--all")
+    assertThat(all.output)
+      .contains("test.Group.Child and test.GroupChild both generate GroupChildDependencies")
+    assertThat(file.toFile().exists()).isFalse()
+
+    build(project.rootDir, TASK, "--graph=Group.Child")
+    val nested = file.readText()
+    val single = buildAndFail(project.rootDir, TASK, "--graph=GroupChild")
+    assertThat(single.output).contains("was generated for another extension")
+    assertThat(file.readText()).isEqualTo(nested)
+  }
+
+  @Test
+  fun `second run with the configuration cache uses fresh reports`() {
     val project =
       ChainProject(
           additionalGradleProperties =
@@ -351,15 +391,26 @@ class GenerateGraphDependenciesTest {
             ),
         )
         .gradleProject
-    val arguments = arrayOf(TASK, "--graph=ChildGraph", "--isolated-projects", "--console=plain")
+    val arguments =
+      arrayOf(
+        "compileKotlin",
+        "--rerun",
+        TASK,
+        "--graph=ChildGraph",
+        "--isolated-projects",
+        "--console=plain",
+      )
 
     val first = build(project.rootDir, *arguments)
     assertThat(first.output).contains("Configuration cache entry stored")
+    val file = project.path("$SOURCE_DIR/ChildGraphDependencies.kt")
+    assertThat(file.readText()).contains("val cache: Cache")
+    val child = project.path("$SOURCE_DIR/ChildGraph.kt")
+    child.writeText(child.readText().replace("val cache: Cache,", ""))
 
     val second = build(project.rootDir, *arguments)
     assertThat(second.output).contains("Reusing configuration cache")
-    val file = project.path("$SOURCE_DIR/ChildGraphDependencies.kt")
-    assertThat(second.output).contains("Wrote ${file.absolutePathString()}")
+    assertThat(file.readText()).doesNotContain("val cache: Cache")
   }
 
   private fun GradleProject.path(relativePath: String): Path =
@@ -380,6 +431,8 @@ class GenerateGraphDependenciesTest {
       additionalGradleProperties = additionalGradleProperties,
     ) {
     override fun StringBuilder.onBuildScript() {
+      appendLine("@OptIn(dev.zacsweers.metro.gradle.ExperimentalMetroGradleApi::class)")
+      appendLine("metro { enableSuspendProviders.set(true) }")
       if (explicitApiWarning) {
         appendLine("kotlin { explicitApiWarning() }")
       }
@@ -406,7 +459,7 @@ class GenerateGraphDependenciesTest {
 
           @GraphExtension(ChildScope::class)
           interface ChildGraph {
-            val consumer: ChildConsumer
+            suspend fun consumer(): ChildConsumer
             val grandchildFactory: GrandchildGraph.Factory
 
             @Provides fun provideChildDep(): ChildDep = ChildDep()
@@ -428,6 +481,7 @@ class GenerateGraphDependenciesTest {
 
     val APP_GRAPH_TYPES =
       """
+      @Target(AnnotationTarget.FUNCTION, AnnotationTarget.VALUE_PARAMETER)
       @Qualifier annotation class Tags(val group: String, vararg val values: String)
 
       class Cache
@@ -446,7 +500,9 @@ class GenerateGraphDependenciesTest {
 
       @Provides @SingleIn(AppScope::class) fun provideCache(): Cache = Cache()
 
-      @Provides fun provideClock(): Clock = Clock()
+      @Multibinds(allowEmpty = true) val strings: Map<String, String>
+
+      @Provides suspend fun provideClock(): Clock = Clock()
 
       @Provides @Named("api") fun provideApiUrl(): String = "https://example.com"
 
@@ -466,6 +522,7 @@ class GenerateGraphDependenciesTest {
       class ChildConsumer(
         val cache: Cache,
         val clock: Clock,
+        val strings: Map<String, String>,
         @Named("api") apiUrl: String,
         @Tags("main", "a", "b") tagged: Int,
       )

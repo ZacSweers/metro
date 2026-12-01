@@ -8,6 +8,7 @@ import dev.zacsweers.metro.gradle.analysis.BindingMetadata
 import dev.zacsweers.metro.gradle.analysis.DependencyMetadata
 import dev.zacsweers.metro.gradle.analysis.GraphDependencyMetadata
 import dev.zacsweers.metro.gradle.analysis.GraphMetadata
+import dev.zacsweers.metro.gradle.analysis.ImplicitAssistedFactoryMetadata
 import dev.zacsweers.metro.gradle.analysis.InjectorMetadata
 import dev.zacsweers.metro.gradle.analysis.LifecycleCallbackMetadata
 import dev.zacsweers.metro.gradle.analysis.LifecycleParameterMetadata
@@ -73,6 +74,7 @@ internal class ReportFixture(
   private val accessors = mutableListOf<AccessorMetadata>()
   private val injectors = mutableListOf<InjectorMetadata>()
   private val lifecycleCallbacks = mutableListOf<LifecycleCallbackMetadata>()
+  private val assistedFactories = mutableListOf<ImplicitAssistedFactoryMetadata>()
 
   init {
     binding(binding(key, "BoundInstance", nameHint = "${key.substringAfterLast('.')}Provider"))
@@ -104,6 +106,15 @@ internal class ReportFixture(
 
   fun injector(key: String, name: String) {
     injectors += InjectorMetadata(key, name = name)
+  }
+
+  fun assistedFactory(target: String, dependency: String) {
+    assistedFactories +=
+      ImplicitAssistedFactoryMetadata(
+        name = "create$target",
+        target = target,
+        dependencies = listOf(DependencyMetadata(dependency, false)),
+      )
   }
 
   fun onClose(vararg keys: String) {
@@ -201,7 +212,13 @@ internal class ReportFixture(
       key = key,
       scopes = emptyList(),
       aggregationScopes = emptyList(),
-      roots = RootsMetadata(accessors.toList(), injectors.toList(), lifecycleCallbacks.toList()),
+      roots =
+        RootsMetadata(
+          accessors.toList(),
+          injectors.toList(),
+          lifecycleCallbacks.toList(),
+          assistedFactories.toList(),
+        ),
       bindings = bindings.toList(),
       graphType = graphType,
       parentGraph = parentGraph,

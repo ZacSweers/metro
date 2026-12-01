@@ -10,6 +10,7 @@
         "renderedKey": "parity.suspend.Repository",
         "name": "repository",
         "isProperty": false,
+        "isSuspend": true,
         "isDeferrable": false
       },
       {
@@ -170,6 +171,7 @@
     {
       "key": "parity/suspend/Database",
       "renderedKey": "parity.suspend.Database",
+      "requiresSuspend": true,
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "provideDatabase",
@@ -203,6 +205,7 @@
     {
       "key": "parity/suspend/Repository",
       "renderedKey": "parity.suspend.Repository",
+      "requiresSuspend": true,
       "bindingKind": "ConstructorInjected",
       "isScoped": false,
       "nameHint": "Repository",

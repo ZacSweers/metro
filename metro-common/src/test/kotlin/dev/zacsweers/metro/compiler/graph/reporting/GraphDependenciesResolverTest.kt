@@ -156,7 +156,7 @@ class GraphDependenciesResolverTest {
   }
 
   @Test
-  fun `injectors and lifecycle callbacks are roots`() {
+  fun `injectors, lifecycle callbacks and assisted factories are roots`() {
     val root = rootGraph("Root")
     val child =
       extensionGraph("Child", root) {
@@ -174,11 +174,15 @@ class GraphDependenciesResolverTest {
         fromParent("Clock", root)
         injector("dev/zacsweers/metro/MembersInjector<Target>", "inject")
         onClose("Clock")
+        fromParent("Logger", root)
+        assistedFactory("Screen", "Logger")
       }
 
     val spec = resolve(listOf(root, child), "Child")
 
-    assertThat(spec.accessors.map { it.key.encoded }).containsExactly("Cache", "Clock").inOrder()
+    assertThat(spec.accessors.map { it.key.encoded })
+      .containsExactly("Cache", "Clock", "Logger")
+      .inOrder()
   }
 
   @Test
@@ -466,6 +470,26 @@ class GraphDependenciesResolverTest {
         "b/Foo foo3 owners=[Root]",
       )
       .inOrder()
+  }
+
+  @Test
+  fun `a name used for different keys across parents cannot be reused`() {
+    val parents =
+      listOf(
+        rootGraph("Left") { accessor("Cache", "data") },
+        rootGraph("Right") { accessor("Clock", "data") },
+      )
+    val children = parents.map { parent ->
+      extensionGraph("Child", parent) {
+        fromParent("Cache", parent)
+        fromParent("Clock", parent)
+        accessor("Cache", "cache")
+        accessor("Clock", "clock")
+      }
+    }
+
+    val spec = resolve(parents + children, "Child")
+    assertThat(spec.accessors.map { it.name }).containsExactly("cache", "clock")
   }
 
   @Test

@@ -114,4 +114,8 @@ public data class DependencyAccessorSpec(
    * extension provides itself, so the parent must provide that binding too.
    */
   val notes: List<String> = emptyList(),
+  /** True when the accessor needs a suspend function. */
+  val isSuspend: Boolean = false,
+  /** Whether the qualifier requires the property's `@get:` use-site target. */
+  val qualifierOnGetter: Boolean = false,
 )

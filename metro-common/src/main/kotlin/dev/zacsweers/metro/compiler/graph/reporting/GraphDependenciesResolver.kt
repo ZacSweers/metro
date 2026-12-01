@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity
 import dev.zacsweers.metro.compiler.graph.identity.TypeKeyIdentity
 import dev.zacsweers.metro.compiler.graph.identity.TypeKeyIdentityDecoder
 import dev.zacsweers.metro.compiler.graph.identity.TypeKeyIdentityDecodingException
+import dev.zacsweers.metro.gradle.analysis.AccessorMetadata
 import dev.zacsweers.metro.gradle.analysis.BindingMetadata
 import dev.zacsweers.metro.gradle.analysis.GraphMetadata
 import dev.zacsweers.metro.graph.ExperimentalMetroGraphApi
@@ -115,11 +116,13 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
     val notes = mutableListOf<String>()
     val parents = parentSpecs(target, targetReports, notes)
     notes += collector.notes
-    val accessors = nameAccessors(collector, targetReports, notes)
+    val interfaceName = target.simpleNames.joinToString("") + "Dependencies"
+    val generatedType = target.fqName.removeSuffix(target.relativeName) + interfaceName
+    val accessors = nameAccessors(collector, targetReports, generatedType, notes)
 
     return GraphDependenciesSpec(
       extension = target,
-      interfaceName = target.simpleNames.joinToString("") + "Dependencies",
+      interfaceName = interfaceName,
       sourceFile = targetReports.firstNotNullOfOrNull { it.report.sourceFile },
       parents = parents,
       accessors = accessors,
@@ -161,10 +164,26 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
   private fun nameAccessors(
     collector: Collector,
     targetReports: List<ReportContext>,
+    generatedType: String,
     notes: MutableList<String>,
   ): List<DependencyAccessorSpec> {
     val parents = targetReports.mapNotNull { it.parent }.distinct().sortedBy { it.report.graph }
-    val reservedNames = parents.flatMapTo(mutableSetOf()) { it.memberNames() }
+    // A contributed interface from a previous run is already visible in its parents.
+    val declared =
+      parents
+        .flatMap { it.report.roots?.accessors.orEmpty() }
+        .filter { it.declaringType != generatedType && it.name != null }
+        .groupBy { it.name!! }
+    val otherNames = parents.flatMapTo(mutableSetOf()) { it.otherMemberNames() }
+    val reservedNames = otherNames + declared.keys
+
+    // A name can be reused only if every parent declaring it agrees on the key and signature.
+    val reusable =
+      declared
+        .filterKeys { name -> name !in otherNames }
+        .values
+        .mapNotNull { members -> members.map(::reusableAccessor).distinct().singleOrNull() }
+        .groupBy { it.key }
     val usedNames = mutableSetOf<String>()
 
     val candidates =
@@ -172,46 +191,46 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
         .filter { it.encodedKey !in collector.excludedKeys }
         .sortedBy { it.encodedKey }
 
-    // Reused names go first, so derived names can't take them.
-    val reused = mutableMapOf<String, ReusedAccessor>()
-    for (candidate in candidates) {
-      val matches =
-        parents.mapNotNull { parent -> parent.reusableAccessor(candidate.encodedKey) }.distinct()
-      val match = matches.firstOrNull() ?: continue
+    return candidates.mapNotNull { candidate ->
+      val targets = candidate.qualifierTargets
+      val allowsProperty = targets == null || AnnotationTarget.PROPERTY in targets
+      val allowsGetter = targets != null && AnnotationTarget.PROPERTY_GETTER in targets
+      val allowsFunction = targets == null || AnnotationTarget.FUNCTION in targets
+      val canUseProperty = !candidate.requiresSuspend && (allowsProperty || allowsGetter)
+      if (!canUseProperty && !allowsFunction) {
+        notes +=
+          "The qualifier on `${candidate.renderedKey}` can't annotate the required accessor. " +
+            "Extend its @Target or expose the binding under a different qualifier."
+        return@mapNotNull null
+      }
 
-      if (matches.size > 1) {
+      val matches =
+        reusable[candidate.encodedKey].orEmpty().filter { accessor ->
+          when {
+            accessor.isProperty -> canUseProperty
+            candidate.requiresSuspend -> allowsFunction && accessor.isSuspend
+            else -> allowsFunction
+          }
+        }
+      val match = matches.firstOrNull()
+      if (match != null && matches.size > 1) {
         val forms = matches.joinToString { it.describe() }
         notes +=
           "Parents declare ${candidate.renderedKey} with different accessors ($forms). The " +
             "interface uses ${match.describe()}."
       }
-      reused[candidate.encodedKey] = match
-      usedNames += match.name
-    }
 
-    return candidates.map { candidate ->
-      val match = reused[candidate.encodedKey]
       val name =
-        if (match != null) {
-          match.name
-        } else {
-          uniqueName(derivedName(candidate.identity), reservedNames, usedNames)
-        }
-
-      // New accessors are properties.
-      val isProperty =
-        if (match != null) {
-          match.isProperty
-        } else {
-          true
-        }
-
+        match?.name ?: uniqueName(derivedName(candidate.identity), reservedNames, usedNames)
+      val isProperty = match?.isProperty ?: canUseProperty
       DependencyAccessorSpec(
         key = candidate.identity,
         renderedKey = candidate.renderedKey,
         qualifierParameters = candidate.qualifierParameters,
         name = name,
         isProperty = isProperty,
+        isSuspend = match?.isSuspend ?: candidate.requiresSuspend,
+        qualifierOnGetter = isProperty && !allowsProperty,
         overridesParentAccessor = match != null,
         ownerGraphs = candidate.sortedOwners(targetReports),
         scope = candidate.scope,
@@ -241,6 +260,7 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
       val existing = accessors[binding.key]
       if (existing != null) {
         existing.owners += owners
+        existing.requiresSuspend = existing.requiresSuspend || binding.requiresSuspend
         existing.isForDescendant = existing.isForDescendant && isDescendant
         if (note != null) {
           existing.notes += note
@@ -275,6 +295,8 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
           identity = identity,
           renderedKey = binding.renderedKey,
           qualifierParameters = binding.qualifierParameters,
+          qualifierTargets = binding.qualifierTargets,
+          requiresSuspend = binding.requiresSuspend,
           owners = owners.toMutableSet(),
           scope = scope,
           isForDescendant = isDescendant,
@@ -294,6 +316,8 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
     val identity: TypeKeyIdentity,
     val renderedKey: String,
     val qualifierParameters: List<String>?,
+    val qualifierTargets: Set<AnnotationTarget>?,
+    var requiresSuspend: Boolean,
     val owners: MutableSet<String>,
     val scope: String?,
     var isForDescendant: Boolean,
@@ -403,6 +427,12 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
 
       for (injector in roots.injectors) {
         visit(root, injector.key)
+      }
+
+      for (factory in roots.implicitAssistedFactories) {
+        for (dependency in factory.dependencies) {
+          visit(root, dependency.key)
+        }
       }
 
       for (callback in roots.lifecycleCallbacks) {
@@ -711,43 +741,42 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
       return descendants
     }
 
-    /** Names of every member the report lists, which generated names must avoid. */
-    fun memberNames(): List<String> {
+    /** Other root members reserve names but cannot serve as dependency accessors. */
+    fun otherMemberNames(): List<String> {
       val roots = report.roots
       val extensions = report.extensions
       return buildList {
-        roots?.accessors?.mapNotNullTo(this) { it.name }
         roots?.injectors?.mapNotNullTo(this) { it.name }
+        roots?.implicitAssistedFactories?.mapTo(this) { it.name }
+        roots?.lifecycleCallbacks?.mapTo(this) { it.declaration.substringAfterLast('.') }
         extensions?.accessors?.mapNotNullTo(this) { it.name }
         extensions?.factoryAccessors?.mapNotNullTo(this) { it.name }
       }
     }
-
-    /** A declared, unwrapped root accessor for [key] whose name an override can reuse. */
-    fun reusableAccessor(key: String): ReusedAccessor? {
-      val accessors = report.roots?.accessors.orEmpty()
-      for (accessor in accessors) {
-        val name = accessor.name ?: continue
-        if (accessor.key != key) {
-          continue
-        }
-
-        val isDeclaredHere = !accessor.isInherited
-        val isUnwrapped = accessor.wrapperType == null
-        if (isDeclaredHere && isUnwrapped) {
-          return ReusedAccessor(name, accessor.isProperty)
-        }
-      }
-      return null
-    }
   }
 
-  private data class ReusedAccessor(val name: String, val isProperty: Boolean) {
+  /** A `@Multibinds` declaration must stay separate from the new interface's request. */
+  private fun reusableAccessor(accessor: AccessorMetadata): ReusedAccessor? {
+    val name = accessor.name ?: return null
+    val declaration = !accessor.isInherited && !accessor.isMultibinds
+    if (!declaration || accessor.wrapperType != null) {
+      return null
+    }
+
+    return ReusedAccessor(accessor.key, name, accessor.isProperty, accessor.isSuspend)
+  }
+
+  private data class ReusedAccessor(
+    val key: String,
+    val name: String,
+    val isProperty: Boolean,
+    val isSuspend: Boolean,
+  ) {
     fun describe(): String {
-      return if (isProperty) {
-        "val $name"
-      } else {
-        "fun $name()"
+      return when {
+        isProperty -> "val $name"
+        isSuspend -> "suspend fun $name()"
+        else -> "fun $name()"
       }
     }
   }
