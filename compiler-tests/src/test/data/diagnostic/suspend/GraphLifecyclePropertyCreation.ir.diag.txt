@@ -1,0 +1,1 @@
+/GraphLifecyclePropertyCreation.kt:8:27: error: 'Child' needs a graph factory with a suspend creation function because @OnGraphInit callback 'start' suspends.

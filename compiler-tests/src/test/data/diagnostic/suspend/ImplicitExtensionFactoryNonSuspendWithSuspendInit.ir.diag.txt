@@ -1,0 +1,1 @@
+/ImplicitExtensionFactoryNonSuspendWithSuspendInit.kt:7:27: error: 'Parent.createChild()' must be a suspend function because @OnGraphInit callback 'start' suspends.

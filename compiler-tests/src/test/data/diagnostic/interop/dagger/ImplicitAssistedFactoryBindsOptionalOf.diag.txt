@@ -1,0 +1,4 @@
+/ImplicitAssistedFactoryBindsOptionalOf.kt:15:33: error: Clock uses assisted injection and cannot be injected directly here
+
+  help: inject a corresponding @AssistedFactory type instead
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#invalidbinding

@@ -116,6 +116,7 @@ internal class FileShardBuilder(
       cacheDependencies::add,
       { annotated, useSite -> recordAnnotationDependencies(annotated, useSite) },
       { type -> processRequestedAssistedFactory(type) },
+      onFactoryInput = ::addGraphFactoryInput,
     )
   private val graphDeclarations =
     GraphDeclarationExtractor(
@@ -126,6 +127,7 @@ internal class FileShardBuilder(
       ::addGraphFactoryInput,
       cacheDependencies::add,
       { annotated, useSite -> recordAnnotationDependencies(annotated, useSite) },
+      onInstanceBinding = bindings::add,
     )
   private var cancellationWorkIndex = 0
 
@@ -350,10 +352,14 @@ internal class FileShardBuilder(
       is KtParameter -> {
         if (!processedBindingCallables.add(target)) return
         analyze(target) {
+          // Index extension inputs from the selected creator's substituted signature.
+          if (target is KtParameter && returnsGraphExtension(target, options)) {
+            return@analyze
+          }
           val containerId =
-            when (target) {
-              is KtParameter -> instanceBindingContainerId(target)
-              is KtCallableDeclaration -> target.containingClassOrObject?.containerClassId()
+            when {
+              target is KtParameter -> instanceBindingContainerId(target)
+              target is KtCallableDeclaration -> target.containingClassOrObject?.containerClassId()
               else -> null
             }
           (target.symbol as? KaAnnotated)?.let { recordAnnotationDependencies(it, target) }

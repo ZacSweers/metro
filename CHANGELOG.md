@@ -4,12 +4,41 @@ Changelog
 **Unreleased**
 --------------
 
+### New
+
+#### Implicit factory functions on graphs
+
+Graphs can now create `@AssistedInject` classes and graph extensions directly, without a declared factory type. The return type of the graph member decides what it does.
+
+```kotlin
+@AssistedInject class LoginScreen(api: ApiService, @Assisted token: UserToken)
+
+@GraphExtension
+interface LoggedInGraph {
+  val user: User
+}
+
+@DependencyGraph
+interface AppGraph {
+  // Creates a LoginScreen. Parameters match its @Assisted parameters by name and type.
+  fun createLoginScreen(token: UserToken): LoginScreen
+
+  // Creates a LoggedInGraph. Parameters follow the same rules as @GraphExtension.Factory.
+  fun createLoggedInGraph(@Provides user: User): LoggedInGraph
+}
+```
+
+A class with no `@Assisted` parameters can also be exposed as a property or a no-arg function. With Dagger interop, the second form supports component methods with `@BindsInstance` parameters that return a `@Subcomponent`. ([#171](https://github.com/ZacSweers/metro/issues/171), [#1892](https://github.com/ZacSweers/metro/issues/1892))
+
+See the [assisted injection](docs/injection-types.md#assisted-injection) and [graph extension](docs/dependency-graphs.md#creating-graph-extensions) docs for more info.
+
 ### Enhancements
 
 - **[core]** Stop copying and re-sorting each binding's dependencies when ordering the graph.
 - **[core]** Store one copy of the encoded type for each unqualified binding key.
 - **[FIR]** Skip formatting class and function names for FIR trace events when compiler tracing is disabled.
 - **[IR]** Compare shared bindings only once when compiling graph extensions. This cut compile time from 43.5 s to 3.2 s on a 58-class test graph.
+- **[IDEA]** Graph validation, gutter icons, and Find Usages now understand graph functions that create `@AssistedInject` types and graph extensions.
 - **[IDEA]** The IDE's Plugins dialog and JetBrains Marketplace now list IDEA and core changes and credit contributors.
 - **[IDEA]** Opening a second module with the same Metro options now reuses the existing graph index.
 - **[IDEA]** Reading cached gutter icons and inlay hints no longer queues extra work for the index.

@@ -423,6 +423,102 @@ class MetroLineMarkerProviderTest : BasePlatformTestCase() {
     }
   }
 
+  fun testImplicitAssistedFactoryMarkerSummarizesTargetDependencies() {
+    myFixture.configureMetroFile(
+      """
+      interface Api
+      interface Logger
+      interface Missing
+      class Token
+
+      @AssistedInject
+      class LoginScreen(val api: Api, @Assisted val token: Token) {
+        @Inject lateinit var logger: Logger
+      }
+
+      @AssistedInject class Clock(val api: Api)
+
+      @AssistedInject class Broken(val missing: Missing)
+
+      @AssistedInject class Widget(val api: Api, @Assisted val id: String)
+
+      @DependencyGraph
+      interface AppGraph {
+        fun createLoginScreen(token: Token): LoginScreen
+        val clock: Clock
+        fun newBroken(): Broken
+        // A no-arg member can't supply Widget's @Assisted id, so it stays an invalid accessor.
+        val widget: Widget
+
+        @Provides fun provideApi(): Api = object : Api {}
+        @Provides fun provideLogger(): Logger = object : Logger {}
+      }
+      """,
+    )
+    highlightMetroFile()
+    val gutters =
+      myFixture.findAllGutters().filter {
+        it.icon === MetroIcons.CONSUMER || it.icon === MetroIcons.CONSUMER_UNRESOLVED
+      }
+    val tooltips = gutters.associate { it.tooltipText to it.icon }
+    assertEquals(
+      tooltips.toString(),
+      MetroIcons.CONSUMER,
+      tooltips["Metro assisted factory: creates LoginScreen with 2 dependencies"],
+    )
+    assertEquals(
+      tooltips.toString(),
+      MetroIcons.CONSUMER,
+      tooltips["Metro assisted factory: creates Clock with 1 dependency"],
+    )
+    assertEquals(
+      tooltips.toString(),
+      MetroIcons.CONSUMER_UNRESOLVED,
+      tooltips["Metro assisted factory: creates Broken with 1 dependency · 1 unresolved"],
+    )
+    assertTrue(tooltips.toString()) {
+      tooltips.keys.none { it.orEmpty().startsWith("Metro assisted factory: creates Widget") }
+    }
+  }
+
+  fun testImplicitExtensionCreatorParameterIsInstanceBinding() {
+    myFixture.configureMetroFile(
+      """
+      @GraphExtension
+      interface ChildGraph {
+        val input: String
+      }
+
+      @DependencyGraph
+      interface AppGraph {
+        fun createChild(@Provides input: String): ChildGraph
+      }
+      """,
+    )
+    highlightMetroFile()
+    val gutters = myFixture.findAllGutters()
+    val providerTooltips =
+      gutters.filter { it.icon === MetroIcons.PROVIDER }.mapNotNull { it.tooltipText }
+    assertTrue(providerTooltips.toString()) {
+      providerTooltips.any { it == "Metro instance binding: String" }
+    }
+    // The creator isn't a request in the parent, and the child's accessor resolves to the input.
+    val consumerGutters = gutters.filter {
+      it.icon === MetroIcons.CONSUMER || it.icon === MetroIcons.CONSUMER_UNRESOLVED
+    }
+    val consumerTooltips = consumerGutters.associate { it.tooltipText to it.icon }
+    assertTrue(consumerTooltips.toString()) {
+      consumerTooltips.keys.none { it?.startsWith("Metro dependency: ChildGraph") == true }
+    }
+    assertEquals(
+      consumerTooltips.toString(),
+      MetroIcons.CONSUMER,
+      consumerTooltips.entries
+        .single { it.key?.startsWith("Metro dependency: String") == true }
+        .value,
+    )
+  }
+
   fun testDerivedConsumerResolvesAndNavigatesToTheGenericProvider() {
     project.setMetroOptions("enable-derived-bindings" to "true")
     val file =
