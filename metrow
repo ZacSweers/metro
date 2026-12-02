@@ -76,6 +76,17 @@ regen_step() {
     fi
 }
 
+# AGP and Metalava's bundled IntelliJ print these warnings while generating signatures.
+promote_metalava_baselines() {
+    ./gradlew metalavaGenerateSignature metalavaGenerateSignatureRelease --quiet --console=plain 2> >(perl -0777 -pe '
+        s/^Warning: SDK processing\. This version only understands SDK XML versions up to 3 but an SDK XML file of version 4 was encountered\. This can happen if you use versions of Android Studio and the command-line tools that were released at different times\.\n//mg;
+        s/^WARNING: A terminally deprecated method in sun\.misc\.Unsafe has been called
+WARNING: sun\.misc\.Unsafe::objectFieldOffset has been called by com\.intellij\.util\.containers\.Unsafe \(file:[^\n]+\/intellij-core-[^\/\n]+\.jar\)
+WARNING: Please consider reporting this to the maintainers of class com\.intellij\.util\.containers\.Unsafe
+WARNING: sun\.misc\.Unsafe::objectFieldOffset will be removed in a future release\n//mg;
+    ' >&2)
+}
+
 case "$1" in
    "publish")
        version=""
@@ -301,7 +312,7 @@ case "$1" in
        regen_start=$SECONDS
        if [[ "$locks_only" = false ]]; then
            echo "Regenerating project files..."
-           regen_step "Removing generated API files" find . -type d -name "api" -exec find {} -name "*.api" -delete \;
+           regen_step "Removing generated API files" find . -path "./.claude/worktrees" -prune -o -type d -name "api" -exec find {} -name "*.api" -delete \;
 
            regen_step "Cleaning all builds" run_gradle_all "clean --quiet --console=plain"
            regen_step "Formatting sources" kempt format --all
@@ -315,7 +326,7 @@ case "$1" in
                ./gradlew :compiler:generateDiagnosticsDocs dependencyGuardBaseline --quiet --console=plain
 
            if [[ "$release_baselines" = true ]]; then
-               regen_step "Promoting Metalava release baselines" ./gradlew metalavaGenerateSignature metalavaGenerateSignatureRelease --quiet --console=plain
+               regen_step "Promoting Metalava release baselines" promote_metalava_baselines
            fi
        else
            echo "Regenerating package locks only..."
