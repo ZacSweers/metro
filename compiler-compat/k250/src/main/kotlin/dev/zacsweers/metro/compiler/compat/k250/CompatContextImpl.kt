@@ -1,6 +1,6 @@
 // Copyright (C) 2026 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
-package dev.zacsweers.metro.compiler.compat.k250_dev_10106
+package dev.zacsweers.metro.compiler.compat.k250
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.k250_dev_7307.CompatContextImpl as DelegateType
@@ -11,7 +11,7 @@ import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrFile
 
-/** Adapts FIR declaration status copying and IR diagnostic reporting to Kotlin 2.5.0-dev-10106. */
+/** Adapts FIR declaration status copying and IR diagnostic reporting to Kotlin 2.5.0. */
 public class CompatContextImpl : CompatContext by DelegateType() {
   override fun FirDeclarationStatus.copyWithOverrideCompat(
     isOverride: Boolean,
@@ -28,7 +28,7 @@ public class CompatContextImpl : CompatContext by DelegateType() {
   }
 
   public class Factory : CompatContext.Factory {
-    override val minVersion: String = "2.5.0-dev-10106"
+    override val minVersion: String = "2.5.0"
 
     override fun create(): CompatContext = CompatContextImpl()
   }

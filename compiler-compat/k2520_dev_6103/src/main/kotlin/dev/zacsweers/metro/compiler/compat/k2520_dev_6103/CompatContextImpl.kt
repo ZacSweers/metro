@@ -3,7 +3,7 @@
 package dev.zacsweers.metro.compiler.compat.k2520_dev_6103
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.k250_dev_10106.CompatContextImpl as DelegateType
+import dev.zacsweers.metro.compiler.compat.k250.CompatContextImpl as DelegateType
 import kotlin.reflect.KClass
 import org.jetbrains.kotlin.diagnostics.AbstractSourceElementPositioningStrategy
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory0DelegateProvider
