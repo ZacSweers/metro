@@ -100,7 +100,7 @@ Changelog
     }
     ```
     A graph extension's own whole `Set` or `Map` still replaces its parent's contributions.
-- Test Kotlin `2.5.0-RC2`.
+- **[compat]** Support Kotlin `2.5.0`. Metro retains the Kotlin 2.5 dev adapters used by IntelliJ IDEA 2026.3 and Android Studio Stingray.
 - **[compat]** Support Kotlin `2.5.20-dev-6103`.
 
 ### [Consider sponsoring Metro's development](https://www.zacsweers.dev/sponsoring-metro/)
