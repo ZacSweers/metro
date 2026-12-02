@@ -1,0 +1,13 @@
+/DuplicateBindingsAreReportedParameterizedProvides.kt:11:11: error: [Metro/DuplicateBinding] Multiple bindings found for Greeting
+
+      DuplicateBindingsAreReportedParameterizedProvides.kt:20:13
+        @Provides fun provideGreeting(label: Label, count: Int): Greeting
+                                                                 ~~~~~~~~
+
+      DuplicateBindingsAreReportedParameterizedProvides.kt:22:13
+        @Provides fun provideOtherGreeting(greeting: @Named("raw") Greeting): Greeting
+                                                                              ~~~~~~~~
+
+  help: remove or disambiguate the duplicate bindings (e.g. with distinct qualifiers), or use
+        @IntoSet/@IntoMap if you intended a multibinding
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#duplicatebinding
