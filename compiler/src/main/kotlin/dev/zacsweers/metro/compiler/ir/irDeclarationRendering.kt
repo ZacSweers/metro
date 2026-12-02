@@ -266,7 +266,32 @@ private fun StringBuilder.renderForDiagnosticImpl(
   val isProperty = isProperty == true || property != null
 
   if (format.isDeclaration) {
+    val lengthBeforeAnnotations = length
     annotations?.let { renderAnnotations(it, short, isClass = false) }
+
+    // Context parameters go on their own line between the annotations and `fun` or `val`.
+    if (parameters.contextParameters.isNotEmpty()) {
+      val renderedAnnotations = length > lengthBeforeAnnotations
+      if (renderedAnnotations) {
+        // Annotations end with a space or a newline. Swap a trailing space for a newline.
+        if (last() == ' ') {
+          setLength(length - 1)
+        }
+        if (last() != '\n') {
+          appendLine()
+        }
+      }
+      parameters.contextParameters.joinTo(this, ", ", prefix = "context(", postfix = ")\n") {
+        it.name.asString() +
+          ": " +
+          it.typeKey.renderForDiagnostic(
+            short = short,
+            includeQualifier = true,
+            useOriginalQualifier = true,
+          )
+      }
+    }
+
     if (isProperty) {
       if (property != null) {
         if (property.isVar) {
@@ -282,18 +307,6 @@ private fun StringBuilder.renderForDiagnosticImpl(
       }
     } else {
       append("fun ")
-    }
-
-    if (parameters.contextParameters.isNotEmpty()) {
-      parameters.contextParameters.joinTo(this, ", ", prefix = "context(", postfix = ")\n") {
-        it.name.asString() +
-          ": " +
-          it.typeKey.renderForDiagnostic(
-            short = short,
-            includeQualifier = true,
-            useOriginalQualifier = true,
-          )
-      }
     }
   }
 
@@ -345,7 +358,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
       parameters.regularParameters
     }
   if (paramsToDisplay.isNotEmpty()) {
-    paramsToDisplay.joinTo(this, ", ", prefix = "(", postfix = ")\n") {
+    paramsToDisplay.joinTo(this, ", ", prefix = "(", postfix = ")") {
       it.name.asString() +
         ": " +
         it.typeKey.renderForDiagnostic(

@@ -21,8 +21,7 @@
 2.4.20
 # Retained for IntelliJ 2026.3 EAP (2.5.0-dev-6810).
 2.5.0-dev-6460
-2.5.0-Beta1
-2.5.0-Beta2
-2.5.0-RC
-2.5.0-RC2
+# IntelliJ 2026.3 and Android Studio Stingray map to 2.5.0-dev-9507.
+2.5.0-dev-7307
+2.5.0
 2.5.20-dev-6103

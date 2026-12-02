@@ -435,7 +435,7 @@ class CompatContextTest {
         "2.4.20",
         "2.5.0-dev-6460",
         "2.5.0-dev-7307",
-        "2.5.0-dev-10106",
+        "2.5.0",
         "2.5.20-dev-6103",
       )
 
@@ -461,16 +461,11 @@ class CompatContextTest {
         "2.5.0-dev-6810" to "2.5.0-dev-6460",
         "2.5.0-dev-7306" to "2.5.0-dev-6460",
         "2.5.0-dev-7307" to "2.5.0-dev-7307",
-        "2.5.0-dev-10106" to "2.5.0-dev-10106",
-        // Prerelease mappings pin each Beta to the compat module picked from its branch point.
-        "2.5.0-Beta1" to "2.5.0-dev-7307",
-        "2.5.0-Beta2" to "2.5.0-dev-10106",
-        // Unmapped prereleases fall back to the newest same-base dev factory.
-        "2.5.0-Beta1-123" to "2.5.0-dev-10106",
-        "2.5.0-Beta1-release-123" to "2.5.0-dev-10106",
-        "2.5.0-RC" to "2.5.0-dev-10106",
-        "2.5.0" to "2.5.0-dev-10106",
-        "2.5.20-dev-6102" to "2.5.0-dev-10106",
+        // IntelliJ 2026.3 and Android Studio Stingray bundle compilers mapped to dev-9507.
+        "2.5.0-ij263-56" to "2.5.0-dev-7307",
+        "2.5.255-dev-255" to "2.5.0-dev-7307",
+        "2.5.0" to "2.5.0",
+        "2.5.20-dev-6102" to "2.5.0",
         "2.5.20-dev-6103" to "2.5.20-dev-6103",
         "2.5.20-dev-6104" to "2.5.20-dev-6103",
       )

@@ -77,7 +77,7 @@ metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metro" 
 
 ## Companion blocks
 
-Kotlin 2.5 introduces experimental companion blocks. A `companion { }` block declares static members directly in a class or interface, so you don't need a companion object to hold them. On Kotlin 2.5.0-Beta1 and later, you can put `@Provides` functions and properties in these blocks.
+Kotlin 2.5 introduces experimental companion blocks. A `companion { }` block declares static members directly in a class or interface, so you don't need a companion object to hold them. You can put `@Provides` functions and properties in these blocks.
 
 ```kotlin
 @BindingContainer
@@ -89,9 +89,6 @@ interface AppBindings {
 ```
 
 Companion blocks are off by default. Enable them with Kotlin's `-Xcompanion-blocks` or `-Xcompanion-blocks-and-extensions` option in every compilation that uses them.
-
-!!! warning
-    Kotlin 2.5.0-Beta1 has a [JVM bytecode issue](https://youtrack.jetbrains.com/issue/KT-85853) with backing fields in interface companion blocks. Until it's fixed, give properties in interface companion blocks a getter, like `val endpoint: String get() = "..."`. Properties in class companion blocks can use backing fields.
 
 ### Generated creators and helpers
 

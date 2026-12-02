@@ -89,6 +89,171 @@ class MetroHiddenDependenciesTest {
   }
 
   @Test
+  fun `test fixtures do not require main dependencies on the fixture compile classpath`() {
+    val project =
+      HiddenDependenciesProject(
+          checkOnCompile = true,
+          exposeImplementation = true,
+          consumerCompiles = true,
+          useTestFixtures = true,
+        )
+        .gradleProject
+
+    val result =
+      build(project.rootDir, ":compileTestFixturesKotlin", "--isolated-projects", "--console=plain")
+
+    assertThat(result.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":checkMainMetroHiddenDependencies")?.outcome)
+      .isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":compileTestFixturesKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":checkTestFixturesMetroHiddenDependencies")?.outcome)
+      .isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(project.hiddenDependenciesReport("testFixtures")).isEmpty()
+  }
+
+  @Test
+  fun `test fixtures report contributions hidden behind a fixture dependency`() {
+    val project =
+      HiddenDependenciesProject(
+          checkOnCompile = true,
+          consumerCompiles = true,
+          useTestFixtures = true,
+        )
+        .gradleProject
+
+    project.rootDir
+      .resolve("build.gradle.kts")
+      .appendText(
+        "\ndependencies {\n" +
+          "  implementation(project(\":impl\"))\n" +
+          "  testFixturesImplementation(project(\":bridge\"))\n" +
+          "}\n",
+      )
+    val graph = project.rootDir.resolve("src/testFixtures/kotlin/test/FixtureGraph.kt")
+    graph.parentFile.mkdirs()
+    graph.writeText(
+      """
+      package test
+
+      import dev.zacsweers.metro.AppScope
+      import dev.zacsweers.metro.DependencyGraph
+
+      @DependencyGraph(AppScope::class)
+      interface FixtureGraph
+      """
+        .trimIndent(),
+    )
+
+    val result = buildAndFail(project.rootDir, ":compileTestFixturesKotlin", "--isolated-projects")
+    assertThat(result.task(":compileTestFixturesKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":checkTestFixturesMetroHiddenDependencies")?.outcome)
+      .isEqualTo(TaskOutcome.FAILED)
+    val report = project.hiddenDependenciesReport("testFixtures")
+    assertThat(report).contains("project ':bridge' -> project ':impl'")
+    assertThat(report).doesNotContain("Hidden Metro contribution: project ':bridge'")
+  }
+
+  @Test
+  fun `test fixtures check hidden contributions behind main API dependencies`() {
+    val project =
+      HiddenDependenciesProject(consumerCompiles = true, useTestFixtures = true).gradleProject
+    project.rootDir
+      .resolve("build.gradle.kts")
+      .appendText("\ndependencies { api(project(\":bridge\")) }\n")
+
+    val result = buildAndFail(project.rootDir, ":checkTestFixturesMetroHiddenDependencies")
+    assertThat(result.task(":compileTestFixturesKotlin")).isNull()
+    assertThat(project.hiddenDependenciesReport("testFixtures"))
+      .contains("project ':bridge' -> project ':impl'")
+  }
+
+  @Test
+  fun `tests skip contributions behind a fixture implementation dependency`() {
+    val project = testFixturesProject("testFixturesImplementation(project(\":client\"))")
+    val task = ":checkTestMetroHiddenDependencies"
+
+    val result = build(project.rootDir, task, "--isolated-projects")
+    assertThat(result.task(task)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(project.hiddenDependenciesReport("test")).isEmpty()
+  }
+
+  @Test
+  fun `tests check contributions hidden behind a fixture API dependency`() {
+    val project = testFixturesProject("testFixturesApi(project(\":gateway\"))")
+    val task = ":checkTestMetroHiddenDependencies"
+
+    val result = buildAndFail(project.rootDir, task, "--isolated-projects")
+    assertThat(result.task(task)?.outcome).isEqualTo(TaskOutcome.FAILED)
+    val report = project.hiddenDependenciesReport("test")
+    assertThat(report)
+      .contains("Path: root project 'the-project' -> project ':gateway' -> project ':client'")
+    assertThat(report).doesNotContain("Hidden Metro contribution: project ':gateway'")
+  }
+
+  @Test
+  fun `tests check a runtime dependency that fixtures also use privately`() {
+    val project =
+      testFixturesProject(
+        "testFixturesImplementation(project(\":client\"))",
+        "testRuntimeOnly(project(\":client\"))",
+      )
+    val task = ":checkTestMetroHiddenDependencies"
+
+    val result = buildAndFail(project.rootDir, task, "--isolated-projects")
+    assertThat(result.task(task)?.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(project.hiddenDependenciesReport("test"))
+      .contains("Path: root project 'the-project' -> project ':client'")
+  }
+
+  /**
+   * A fixtures project whose main dependencies are all visible to `test`. Only [dependencies] can
+   * add hidden contributions.
+   */
+  private fun testFixturesProject(vararg dependencies: String): GradleProject {
+    val project =
+      HiddenDependenciesProject(
+          exposeImplementation = true,
+          consumerCompiles = true,
+          useTestFixtures = true,
+        )
+        .gradleProject
+    val declarations = dependencies.joinToString("\n") { "  $it" }
+    project.rootDir.resolve("build.gradle.kts").appendText("\ndependencies {\n$declarations\n}\n")
+
+    return project
+  }
+
+  @Test
+  fun `custom source sets check their own dependencies without requiring main implementation`() {
+    val project = HiddenDependenciesProject(consumerCompiles = true).gradleProject
+    val buildScript = project.rootDir.resolve("build.gradle.kts")
+    buildScript.appendText(
+      """
+
+      sourceSets.create("integrationTest")
+      dependencies {
+        implementation(project(":impl"))
+        add("integrationTestImplementation", project(":"))
+      }
+      """
+        .trimIndent(),
+    )
+    val task = ":checkIntegrationTestMetroHiddenDependencies"
+
+    val result = build(project.rootDir, task, "--isolated-projects")
+    assertThat(result.task(task)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(project.hiddenDependenciesReport("integrationTest")).isEmpty()
+
+    buildScript.appendText(
+      "\ndependencies { add(\"integrationTestImplementation\", project(\":bridge\")) }\n",
+    )
+    val hiddenResult = buildAndFail(project.rootDir, task, "--isolated-projects")
+    assertThat(hiddenResult.task(task)?.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(project.hiddenDependenciesReport("integrationTest"))
+      .contains("project ':bridge' -> project ':impl'")
+  }
+
+  @Test
   fun `automatic KMP check finalizes only the selected compilation`() {
     val project =
       HiddenDependenciesProject(
@@ -466,6 +631,7 @@ class MetroHiddenDependenciesTest {
     private val filterByGradleProperty: Boolean = false,
     private val checkOnCompile: Boolean = false,
     private val consumerCompiles: Boolean = false,
+    private val useTestFixtures: Boolean = false,
     kmp: Boolean = false,
   ) :
     MetroProject(
@@ -527,6 +693,19 @@ class MetroHiddenDependenciesTest {
           // An accidental dependency on the consumer compile task makes validation fail here.
           sources(source("class Consumer(val value: MissingFromConsumerClasspath)"))
         }
+        if (useTestFixtures) {
+          // Fixtures declare no graph and see main's implementation dependencies only at runtime.
+          sources(
+            dev.zacsweers.metro.gradle.source("class TestFixture", sourceSet = "testFixtures"),
+          )
+          buildScript {
+            plugins(
+              GradlePlugins.Kotlin.jvm(),
+              GradlePlugins.metro,
+              Plugin("java-test-fixtures"),
+            )
+          }
+        }
       }
       subproject("bridge") {
         dependencies(
@@ -567,6 +746,23 @@ class MetroHiddenDependenciesTest {
         )
       }
       subproject("plain") { sources(source("class OrdinaryDependency")) }
+      // Nothing depends on these by default. Tests add them to the configurations they exercise.
+      subproject("gateway") {
+        dependencies(Dependency.implementation(":client"))
+        sources(source("class Gateway"))
+      }
+      subproject("client") {
+        sources(
+          source(
+            """
+            abstract class ClientScope
+
+            @ContributesTo(ClientScope::class)
+            interface ClientBindings
+            """,
+          ),
+        )
+      }
     }
   }
 

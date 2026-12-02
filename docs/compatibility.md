@@ -8,16 +8,16 @@ Metro normally tests prereleases during their development cycle. After the stabl
 
 | Kotlin version  | Metro versions (inclusive) | Notes                                                                    |
 |-----------------|----------------------------|--------------------------------------------------------------------------|
-| 2.5.20-dev-6103 | Unreleased                 |                                                                          |
+| 2.5.20-dev-6103 | 1.7.0-SNAPSHOT -           |                                                                          |
 | 2.5.20-dev-4223 | 1.6.0 - [1.6.0]            |                                                                          |
 | 2.5.20-dev-2623 | 1.5.2 - [1.5.2]            |                                                                          |
-| 2.5.0-RC2       | Unreleased                 | Branched from `2.5.0-dev-10257`, uses the `2.5.0-dev-10106` compat impl. |
-| 2.5.0-RC        | 1.6.0 -                    | Branched from `2.5.0-dev-10257`, uses the `2.5.0-dev-10106` compat impl. |
-| 2.5.0-Beta2     | 1.5.0 -                    | Branched from `2.5.0-dev-10257`, uses the `2.5.0-dev-10106` compat impl. |
+| 2.5.0           | 1.6.0 -                    |                                                                          |
+| 2.5.0-RC        | 1.6.0 - [1.6.0]            | Branched from `2.5.0-dev-10257`, uses the `2.5.0-dev-10106` compat impl. |
+| 2.5.0-Beta2     | 1.5.0 - [1.6.0]            | Branched from `2.5.0-dev-10257`, uses the `2.5.0-dev-10106` compat impl. |
 | 2.5.0-dev-10106 | 1.5.0 - [1.5.2]            |                                                                          |
-| 2.5.0-Beta1     | 1.5.0 -                    | Branched from `2.5.0-dev-7232`, uses the `2.5.0-dev-7307` compat impl.   |
-| 2.5.0-dev-7307  | 1.5.0 - [1.5.2]            |                                                                          |
-| 2.5.0-dev-6460  | 1.4.3 -                    |                                                                          |
+| 2.5.0-Beta1     | 1.5.0 - [1.6.0]            | Branched from `2.5.0-dev-7232`, uses the `2.5.0-dev-7307` compat impl.   |
+| 2.5.0-dev-7307  | 1.5.0 - [1.5.2]            | Used by IntelliJ IDEA 2026.3 and Android Studio Stingray.                |
+| 2.5.0-dev-6460  | 1.4.3 -                    | Used by early IntelliJ IDEA 2026.3 EAP builds.                           |
 | 2.5.0-dev-4967  | 1.4.3 - [1.4.3]            |                                                                          |
 | 2.5.0-dev-3513  | 1.4.2 - [1.4.2]            |                                                                          |
 | 2.5.0-dev-498   | 1.3.2 - [1.4.2]            |                                                                          |
@@ -104,11 +104,9 @@ The following Kotlin versions are tested via CI:
 | Kotlin Version  |
 |-----------------|
 | 2.5.20-dev-6103 |
+| 2.5.0-dev-7307  |
 | 2.5.0-dev-6460  |
-| 2.5.0-RC2       |
-| 2.5.0-RC        |
-| 2.5.0-Beta2     |
-| 2.5.0-Beta1     |
+| 2.5.0           |
 | 2.4.20-dev-6138 |
 | 2.4.20          |
 | 2.4.10          |
@@ -128,20 +126,23 @@ The following Kotlin versions are tested via CI:
 
 The following IDE versions are tested via IDE integration tests:
 
-| IntelliJ IDEA | Android Studio                 |
-|---------------|--------------------------------|
-| 2025.3.2      | 2025.3.1.8 (Panda 1 Patch 1)   |
-| 2026.1.1      | 2025.3.2.6 (Panda 2)           |
-| 2026.1.2      | 2025.3.3.6 (Panda 3)           |
-| 2026.1.3      | 2025.3.4.7 (Panda 4 Patch 1)   |
-| 2026.2        | 2026.1.1.8 (Quail 1)           |
-| 2026.2.1      | 2026.1.2.10 (Quail 2)          |
-| 2026.2.2      | 2026.1.3.7 (Quail 3)           |
-| 2026.2.3      | 2026.1.4.7 (Quail 4)           |
-| 2026.2.4      | 2026.2.1.8 (Rabbit 1)          |
-| 2026.3        | 2026.2.2.8 (Rabbit 2)          |
-|               | 2026.2.2.9 (Rabbit 2 Patch 1)  |
-|               | 2026.2.3.3 (Rabbit 3 Canary 3) |
+| IntelliJ IDEA | Android Studio                   |
+|---------------|----------------------------------|
+| 2025.3.2      | 2025.3.1.8 (Panda 1 Patch 1)     |
+| 2025.3.6.3    | 2025.3.2.6 (Panda 2)             |
+| 2026.1.1      | 2025.3.3.6 (Panda 3)             |
+| 2026.1.2      | 2025.3.4.7 (Panda 4 Patch 1)     |
+| 2026.1.3      | 2026.1.1.8 (Quail 1)             |
+| 2026.1.5.2    | 2026.1.2.10 (Quail 2)            |
+| 2026.2        | 2026.1.3.7 (Quail 3)             |
+| 2026.2.1      | 2026.1.4.7 (Quail 4)             |
+| 2026.2.2      | 2026.2.1.8 (Rabbit 1)            |
+| 2026.2.3      | 2026.2.2.8 (Rabbit 2)            |
+| 2026.2.4      | 2026.2.2.9 (Rabbit 2 Patch 1)    |
+| 2026.2.5.1    | 2026.2.2.11 (Rabbit 2 Patch 3)   |
+| 2026.3        | 2026.2.3.5 (Rabbit 3 RC 2)       |
+| 2026.3.0.1    | 2026.3.1.4 (Stingray 1 Canary 4) |
+| 263.8311.100  |                                  |
 
 ## Runtime Compatibility
 

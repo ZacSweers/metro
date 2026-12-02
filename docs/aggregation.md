@@ -59,7 +59,17 @@ Each supported Kotlin compilation task runs its associated check as a Gradle fin
 
 The report lists the resolved dependency, a path through the runtime dependency graph, and matching hint entries. Add the reported dependency directly in the graph project, or expose it with `api` upstream if it belongs in that project's public API.
 
-By default any Metro hints count. You can limit checks with `hiddenDependencies.scopes` using Kotlin ClassId strings. Slashes separate package segments and dots separate nested classes:
+Source sets in the same project can depend on each other. For example, test fixtures use `main`, and tests use test fixtures. The check ignores dependencies that only the other source set uses, like `main`'s `implementation` dependencies. It reports them if the checked source set also adds them itself. It also reports anything hidden behind the other source set's `api` dependencies.
+
+For example, `checkTestMetroHiddenDependencies` handles these declarations as follows:
+
+| Declaration | Result |
+| --- | --- |
+| `testFixturesImplementation(project(":client"))` | Ignores `:client`. |
+| `testFixturesApi(project(":gateway"))` | Reports contributions hidden behind `:gateway`. |
+| `testRuntimeOnly(project(":client"))` | Reports `:client`, even if test fixtures also use it. |
+
+By default, any Metro hints count. You can limit checks with `hiddenDependencies.scopes` using Kotlin ClassId strings. Slashes separate package segments and dots separate nested classes:
 
 ```kotlin
 @OptIn(ExperimentalMetroGradleApi::class)

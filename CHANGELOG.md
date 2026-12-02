@@ -18,6 +18,11 @@ Graph metadata reports now include each graph's `sourceFile` and each binding's 
 
 See the [graph analysis docs](https://zacsweers.github.io/metro/latest/graph-analysis#generating-graph-dependencies-interfaces) and [#1911](https://github.com/ZacSweers/metro/issues/1911).
 
+1.6.1
+-----
+
+_2026-12-02_
+
 ### Enhancements
 
 - **[core]** Stop copying and re-sorting each binding's dependencies when ordering the graph.
@@ -61,6 +66,10 @@ See the [graph analysis docs](https://zacsweers.github.io/metro/latest/graph-ana
 - **[IR]** Fix a compiler crash when a graph extension calls an inherited provider on a generic parent graph.
 - **[IR]** Fix graph diagnostics that could go missing when two of them fell back to the same declaration. Their messages are now joined in one report.
 - **[IR]** Fix a missing binding error when a compilation requests a qualified `@Inject` class or `@AssistedFactory` both with and without its qualifier. Previously, only the first request resolved.
+- **[IR]** Fix a JVM name clash between a graph accessor function such as `fun getFoo(): Foo` and the getter that Metro generates for a shared `Foo` binding. Before, the build failed with "Platform declaration clash" (Kotlin 2.4.10), or the graph class failed to load with `ClassFormatError` (Kotlin 2.4.20).
+- **[IR]** Keep the scope on `@Provides` functions in Dagger modules that come from another compilation. Previously, Metro treated these providers as unscoped and created a new instance on every request.
+- **[IR]** Fix how error messages such as duplicate binding errors print providers with parameters. The return type no longer wraps to its own line, and context parameters now print before `fun` or `val`.
+- **[Gradle]** The hidden dependency check no longer fails because of dependencies that only another source set in the same project uses. For example, adding test fixtures no longer makes the check report `main`'s `implementation` dependencies.
 - **[IDEA]** Discard a file snapshot if its worker is canceled while reading it for the IDE index.
 - **[IDEA]** After a lookup in the inactive graph browser, unrelated edits no longer trigger an index build.
 - **[IDEA]** Selecting a module with Metro disabled no longer triggers index rebuilds in other modules on unrelated edits.
@@ -110,8 +119,18 @@ See the [graph analysis docs](https://zacsweers.github.io/metro/latest/graph-ana
     }
     ```
     A graph extension's own whole `Set` or `Map` still replaces its parent's contributions.
-- Test Kotlin `2.5.0-RC2`.
+- Test IntelliJ IDEA `2025.3.6.3`, `2026.1.5.2`, `2026.2.5.1`, `2026.3.0.1`, and `2026.3.1 RC`.
+- Test Android Studio Rabbit 2 Patch 3, Rabbit 3 RC 2, and Stingray 1 Canary 4.
+- **[compat]** Support Kotlin `2.5.0`. Metro retains the Kotlin 2.5 dev adapters used by IntelliJ IDEA 2026.3 and Android Studio Stingray.
 - **[compat]** Support Kotlin `2.5.20-dev-6103`.
+
+### Contributors
+
+Special thanks to the following contributors for contributing to this release!
+
+- [@aglose](https://github.com/aglose)
+- [@IlyaGulya](https://github.com/IlyaGulya)
+- [@scottjasso](https://github.com/scottjasso)
 
 ### [Consider sponsoring Metro's development](https://www.zacsweers.dev/sponsoring-metro/)
 
