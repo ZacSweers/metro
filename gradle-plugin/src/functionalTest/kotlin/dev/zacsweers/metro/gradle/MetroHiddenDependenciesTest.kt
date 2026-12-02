@@ -168,6 +168,92 @@ class MetroHiddenDependenciesTest {
   }
 
   @Test
+  fun `tests skip contributions behind a fixture implementation dependency`() {
+    val project = testFixturesProject("testFixturesImplementation(project(\":client\"))")
+    val task = ":checkTestMetroHiddenDependencies"
+
+    val result = build(project.rootDir, task, "--isolated-projects")
+    assertThat(result.task(task)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(project.hiddenDependenciesReport("test")).isEmpty()
+  }
+
+  @Test
+  fun `tests check contributions hidden behind a fixture API dependency`() {
+    val project = testFixturesProject("testFixturesApi(project(\":gateway\"))")
+    val task = ":checkTestMetroHiddenDependencies"
+
+    val result = buildAndFail(project.rootDir, task, "--isolated-projects")
+    assertThat(result.task(task)?.outcome).isEqualTo(TaskOutcome.FAILED)
+    val report = project.hiddenDependenciesReport("test")
+    assertThat(report)
+      .contains("Path: root project 'the-project' -> project ':gateway' -> project ':client'")
+    assertThat(report).doesNotContain("Hidden Metro contribution: project ':gateway'")
+  }
+
+  @Test
+  fun `tests check a runtime dependency that fixtures also use privately`() {
+    val project =
+      testFixturesProject(
+        "testFixturesImplementation(project(\":client\"))",
+        "testRuntimeOnly(project(\":client\"))",
+      )
+    val task = ":checkTestMetroHiddenDependencies"
+
+    val result = buildAndFail(project.rootDir, task, "--isolated-projects")
+    assertThat(result.task(task)?.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(project.hiddenDependenciesReport("test"))
+      .contains("Path: root project 'the-project' -> project ':client'")
+  }
+
+  /**
+   * A fixtures project whose main dependencies are all visible to `test`. Only [dependencies] can
+   * add hidden contributions.
+   */
+  private fun testFixturesProject(vararg dependencies: String): GradleProject {
+    val project =
+      HiddenDependenciesProject(
+          exposeImplementation = true,
+          consumerCompiles = true,
+          useTestFixtures = true,
+        )
+        .gradleProject
+    val declarations = dependencies.joinToString("\n") { "  $it" }
+    project.rootDir.resolve("build.gradle.kts").appendText("\ndependencies {\n$declarations\n}\n")
+
+    return project
+  }
+
+  @Test
+  fun `custom source sets check their own dependencies without requiring main implementation`() {
+    val project = HiddenDependenciesProject(consumerCompiles = true).gradleProject
+    val buildScript = project.rootDir.resolve("build.gradle.kts")
+    buildScript.appendText(
+      """
+
+      sourceSets.create("integrationTest")
+      dependencies {
+        implementation(project(":impl"))
+        add("integrationTestImplementation", project(":"))
+      }
+      """
+        .trimIndent(),
+    )
+    val task = ":checkIntegrationTestMetroHiddenDependencies"
+
+    val result = build(project.rootDir, task, "--isolated-projects")
+    assertThat(result.task(task)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(project.hiddenDependenciesReport("integrationTest")).isEmpty()
+
+    buildScript.appendText(
+      "\ndependencies { add(\"integrationTestImplementation\", project(\":bridge\")) }\n",
+    )
+    val hiddenResult = buildAndFail(project.rootDir, task, "--isolated-projects")
+    assertThat(hiddenResult.task(task)?.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(project.hiddenDependenciesReport("integrationTest"))
+      .contains("project ':bridge' -> project ':impl'")
+  }
+
+  @Test
   fun `automatic KMP check finalizes only the selected compilation`() {
     val project =
       HiddenDependenciesProject(
@@ -660,6 +746,23 @@ class MetroHiddenDependenciesTest {
         )
       }
       subproject("plain") { sources(source("class OrdinaryDependency")) }
+      // Nothing depends on these by default. Tests add them to the configurations they exercise.
+      subproject("gateway") {
+        dependencies(Dependency.implementation(":client"))
+        sources(source("class Gateway"))
+      }
+      subproject("client") {
+        sources(
+          source(
+            """
+            abstract class ClientScope
+
+            @ContributesTo(ClientScope::class)
+            interface ClientBindings
+            """,
+          ),
+        )
+      }
     }
   }
 
