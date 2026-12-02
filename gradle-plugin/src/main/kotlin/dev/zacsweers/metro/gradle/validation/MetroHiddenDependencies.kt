@@ -36,6 +36,7 @@ internal fun registerHiddenDependencyTasks(
   val taskQualifier = segments.joinToString("") { it.capitalizeUS() }
   val compilationPath = segments.joinToString("/")
   val isAndroid = compilation.platformType == KotlinPlatformType.androidJvm
+  val isJvm = compilation.platformType == KotlinPlatformType.jvm
 
   val compileConfiguration =
     project.configurations.named(compilation.compileDependencyConfigurationName)
@@ -52,21 +53,21 @@ internal fun registerHiddenDependencyTasks(
       finalizeValueOnRead()
     }
 
-  val isTestFixtures =
-    compilation.name == "testFixtures" && compilation.platformType == KotlinPlatformType.jvm
   val runtimeGraph =
     project.objects.property(MetroDependencyGraph::class.java).apply {
       set(
         runtimeConfiguration
           .flatMap { it.incoming.resolutionResult.rootComponent }
           .map { root ->
-            val fixtureCompileIds =
-              if (isTestFixtures) {
+            val hasSameProjectVariant = root.dependents.any { !it.isConstraint }
+            val filterSameProjectVariant = isJvm && hasSameProjectVariant
+            val visibleCompileIds =
+              if (filterSameProjectVariant) {
                 compileIds.get()
               } else {
                 null
               }
-            dependencyGraph(root, fixtureCompileIds)
+            dependencyGraph(root, visibleCompileIds)
           },
       )
       finalizeValueOnRead()
@@ -88,7 +89,7 @@ internal fun registerHiddenDependencyTasks(
               val hidden = key !in compileIds.get()
               val androidVariant = isAndroid && key in runtimeGraph.get().androidComponents
               val hasComponent = id is ModuleComponentIdentifier || id is ProjectComponentIdentifier
-              if (isTestFixtures && hasComponent) {
+              if (runtimeGraph.get().filtersSameProjectVariant && hasComponent) {
                 return@componentFilter hidden && key in runtimeGraph.get().paths
               }
 
@@ -173,6 +174,7 @@ private fun Provider<Boolean>.formatIfEnabled(format: HintFormat): Provider<Set<
 private data class MetroDependencyGraph(
   val paths: Map<String, String>,
   val androidComponents: Set<String>,
+  val filtersSameProjectVariant: Boolean,
 ) : Serializable
 
 /**
@@ -193,7 +195,7 @@ private fun componentKey(id: ComponentIdentifier): String =
  */
 private fun dependencyGraph(
   root: ResolvedComponentResult,
-  fixtureCompileIds: Set<String>? = null,
+  visibleCompileIds: Set<String>? = null,
 ): MetroDependencyGraph {
   val rootPath = root.id.displayName
   val paths = mutableMapOf(componentKey(root.id) to rootPath)
@@ -201,9 +203,9 @@ private fun dependencyGraph(
   val visited = mutableSetOf<ResolvedVariantResult>()
   val pending = ArrayDeque<Pair<ResolvedDependencyResult, String>>()
 
-  // The fixture configuration and main's outgoing variant share the same project component.
+  // The compilation and its dependency on another local variant share a project component.
   val rootDependencies =
-    if (fixtureCompileIds != null) {
+    if (visibleCompileIds != null) {
       val incomingVariants =
         root.dependents.filterNot { it.isConstraint }.mapTo(mutableSetOf()) { it.resolvedVariant }
       root.variants.filterNot { it in incomingVariants }.flatMap(root::getDependenciesForVariant)
@@ -240,12 +242,11 @@ private fun dependencyGraph(
     }
 
     val children = selected.getDependenciesForVariant(variant)
-    if (selected.id == root.id && fixtureCompileIds != null) {
-      // Fixtures see main's API. Follow those dependencies to find contributions hidden behind
-      // them.
+    if (selected.id == root.id && visibleCompileIds != null) {
+      // Follow compile-visible dependencies to find contributions hidden behind them.
       val visible =
         children.filterIsInstance<ResolvedDependencyResult>().filter {
-          componentKey(it.selected.id) in fixtureCompileIds
+          componentKey(it.selected.id) in visibleCompileIds
         }
       enqueue(visible, parentPath)
     } else {
@@ -253,5 +254,5 @@ private fun dependencyGraph(
     }
   }
 
-  return MetroDependencyGraph(paths, androidComponents)
+  return MetroDependencyGraph(paths, androidComponents, visibleCompileIds != null)
 }

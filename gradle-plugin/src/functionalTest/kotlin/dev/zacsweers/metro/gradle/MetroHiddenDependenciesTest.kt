@@ -168,6 +168,36 @@ class MetroHiddenDependenciesTest {
   }
 
   @Test
+  fun `custom source sets check their own dependencies without requiring main implementation`() {
+    val project = HiddenDependenciesProject(consumerCompiles = true).gradleProject
+    val buildScript = project.rootDir.resolve("build.gradle.kts")
+    buildScript.appendText(
+      """
+
+      sourceSets.create("integrationTest")
+      dependencies {
+        implementation(project(":impl"))
+        add("integrationTestImplementation", project(":"))
+      }
+      """
+        .trimIndent(),
+    )
+    val task = ":checkIntegrationTestMetroHiddenDependencies"
+
+    val result = build(project.rootDir, task, "--isolated-projects")
+    assertThat(result.task(task)?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(project.hiddenDependenciesReport("integrationTest")).isEmpty()
+
+    buildScript.appendText(
+      "\ndependencies { add(\"integrationTestImplementation\", project(\":bridge\")) }\n",
+    )
+    val hiddenResult = buildAndFail(project.rootDir, task, "--isolated-projects")
+    assertThat(hiddenResult.task(task)?.outcome).isEqualTo(TaskOutcome.FAILED)
+    assertThat(project.hiddenDependenciesReport("integrationTest"))
+      .contains("project ':bridge' -> project ':impl'")
+  }
+
+  @Test
   fun `automatic KMP check finalizes only the selected compilation`() {
     val project =
       HiddenDependenciesProject(
