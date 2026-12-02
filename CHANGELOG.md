@@ -4,6 +4,11 @@ Changelog
 **Unreleased**
 --------------
 
+1.6.1
+-----
+
+_2026-12-02_
+
 ### Enhancements
 
 - **[core]** Stop copying and re-sorting each binding's dependencies when ordering the graph.

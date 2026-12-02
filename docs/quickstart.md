@@ -9,7 +9,7 @@ Apply the Metro Gradle plugin:
 ```kotlin
 plugins {
   kotlin("multiplatform") // or jvm, android, etc
-  id("dev.zacsweers.metro") version "1.6.0"
+  id("dev.zacsweers.metro") version "1.6.1"
 }
 ```
 
