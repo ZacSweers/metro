@@ -11,8 +11,10 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.component.ComponentIdentifier
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
+import org.gradle.api.artifacts.result.DependencyResult
 import org.gradle.api.artifacts.result.ResolvedComponentResult
 import org.gradle.api.artifacts.result.ResolvedDependencyResult
+import org.gradle.api.artifacts.result.ResolvedVariantResult
 import org.gradle.api.artifacts.type.ArtifactTypeDefinition
 import org.gradle.api.provider.Provider
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -50,12 +52,22 @@ internal fun registerHiddenDependencyTasks(
       finalizeValueOnRead()
     }
 
+  val isTestFixtures =
+    compilation.name == "testFixtures" && compilation.platformType == KotlinPlatformType.jvm
   val runtimeGraph =
     project.objects.property(MetroDependencyGraph::class.java).apply {
       set(
         runtimeConfiguration
           .flatMap { it.incoming.resolutionResult.rootComponent }
-          .map(::dependencyGraph),
+          .map { root ->
+            val fixtureCompileIds =
+              if (isTestFixtures) {
+                compileIds.get()
+              } else {
+                null
+              }
+            dependencyGraph(root, fixtureCompileIds)
+          },
       )
       finalizeValueOnRead()
     }
@@ -75,6 +87,11 @@ internal fun registerHiddenDependencyTasks(
               val key = componentKey(id)
               val hidden = key !in compileIds.get()
               val androidVariant = isAndroid && key in runtimeGraph.get().androidComponents
+              val hasComponent = id is ModuleComponentIdentifier || id is ProjectComponentIdentifier
+              if (isTestFixtures && hasComponent) {
+                return@componentFilter hidden && key in runtimeGraph.get().paths
+              }
+
               hidden && !androidVariant
             }
           },
@@ -174,30 +191,67 @@ private fun componentKey(id: ComponentIdentifier): String =
  * Android variants are identified from AGP's published attribute, which also covers non-KMP
  * modules.
  */
-private fun dependencyGraph(root: ResolvedComponentResult): MetroDependencyGraph {
-  val paths = mutableMapOf<String, String>()
+private fun dependencyGraph(
+  root: ResolvedComponentResult,
+  fixtureCompileIds: Set<String>? = null,
+): MetroDependencyGraph {
+  val rootPath = root.id.displayName
+  val paths = mutableMapOf(componentKey(root.id) to rootPath)
   val androidComponents = mutableSetOf<String>()
-  val pending = ArrayDeque<Pair<ResolvedComponentResult, String>>()
-  pending.add(root to root.id.displayName)
-  while (pending.isNotEmpty()) {
-    val (component, path) = pending.removeFirst()
-    val key = componentKey(component.id)
-    if (paths.putIfAbsent(key, path) != null) {
-      continue
+  val visited = mutableSetOf<ResolvedVariantResult>()
+  val pending = ArrayDeque<Pair<ResolvedDependencyResult, String>>()
+
+  // The fixture configuration and main's outgoing variant share the same project component.
+  val rootDependencies =
+    if (fixtureCompileIds != null) {
+      val incomingVariants =
+        root.dependents.filterNot { it.isConstraint }.mapTo(mutableSetOf()) { it.resolvedVariant }
+      root.variants.filterNot { it in incomingVariants }.flatMap(root::getDependenciesForVariant)
+    } else {
+      root.dependencies
     }
-    for (dependency in component.dependencies) {
+
+  fun enqueue(dependencies: Collection<DependencyResult>, path: String) {
+    for (dependency in dependencies) {
       if (dependency is ResolvedDependencyResult && !dependency.isConstraint) {
-        val selected = dependency.selected
-        val isAndroidVariant =
-          dependency.resolvedVariant.attributes.keySet().any {
-            it.name == "com.android.build.api.attributes.AgpVersionAttr"
-          }
-        if (isAndroidVariant) {
-          androidComponents += componentKey(selected.id)
-        }
-        pending.add(selected to "$path -> ${selected.id.displayName}")
+        pending.add(dependency to path)
       }
     }
   }
+
+  enqueue(rootDependencies, rootPath)
+  while (pending.isNotEmpty()) {
+    val (edge, parentPath) = pending.removeFirst()
+    val selected = edge.selected
+    val variant = edge.resolvedVariant
+    if (!visited.add(variant)) {
+      continue
+    }
+
+    val key = componentKey(selected.id)
+    val path = "$parentPath -> ${selected.id.displayName}"
+    paths.putIfAbsent(key, path)
+    val isAndroidVariant =
+      variant.attributes.keySet().any {
+        it.name == "com.android.build.api.attributes.AgpVersionAttr"
+      }
+    if (isAndroidVariant) {
+      androidComponents += key
+    }
+
+    val children = selected.getDependenciesForVariant(variant)
+    if (selected.id == root.id && fixtureCompileIds != null) {
+      // Fixtures see main's API. Follow those dependencies to find contributions hidden behind
+      // them.
+      val visible =
+        children.filterIsInstance<ResolvedDependencyResult>().filter {
+          componentKey(it.selected.id) in fixtureCompileIds
+        }
+      enqueue(visible, parentPath)
+    } else {
+      enqueue(children, path)
+    }
+  }
+
   return MetroDependencyGraph(paths, androidComponents)
 }

@@ -50,6 +50,7 @@ Changelog
 - **[IR]** Fix a JVM name clash between a graph accessor function such as `fun getFoo(): Foo` and the getter that Metro generates for a shared `Foo` binding. Before, the build failed with "Platform declaration clash" (Kotlin 2.4.10), or the graph class failed to load with `ClassFormatError` (Kotlin 2.4.20).
 - **[IR]** Keep the scope on `@Provides` functions in Dagger modules that come from another compilation. Previously, Metro treated these providers as unscoped and created a new instance on every request.
 - **[IR]** Fix how error messages such as duplicate binding errors print providers with parameters. The return type no longer wraps to its own line, and context parameters now print before `fun` or `val`.
+- **[Gradle]** Fix the JVM test fixtures check reporting hidden contributions reachable only through the main source set's `implementation` dependencies.
 - **[IDEA]** Discard a file snapshot if its worker is canceled while reading it for the IDE index.
 - **[IDEA]** After a lookup in the inactive graph browser, unrelated edits no longer trigger an index build.
 - **[IDEA]** Selecting a module with Metro disabled no longer triggers index rebuilds in other modules on unrelated edits.

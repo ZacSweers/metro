@@ -89,6 +89,85 @@ class MetroHiddenDependenciesTest {
   }
 
   @Test
+  fun `test fixtures do not require main dependencies on the fixture compile classpath`() {
+    val project =
+      HiddenDependenciesProject(
+          checkOnCompile = true,
+          exposeImplementation = true,
+          consumerCompiles = true,
+          useTestFixtures = true,
+        )
+        .gradleProject
+
+    val result =
+      build(project.rootDir, ":compileTestFixturesKotlin", "--isolated-projects", "--console=plain")
+
+    assertThat(result.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":checkMainMetroHiddenDependencies")?.outcome)
+      .isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":compileTestFixturesKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":checkTestFixturesMetroHiddenDependencies")?.outcome)
+      .isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(project.hiddenDependenciesReport("testFixtures")).isEmpty()
+  }
+
+  @Test
+  fun `test fixtures report contributions hidden behind a fixture dependency`() {
+    val project =
+      HiddenDependenciesProject(
+          checkOnCompile = true,
+          consumerCompiles = true,
+          useTestFixtures = true,
+        )
+        .gradleProject
+
+    project.rootDir
+      .resolve("build.gradle.kts")
+      .appendText(
+        "\ndependencies {\n" +
+          "  implementation(project(\":impl\"))\n" +
+          "  testFixturesImplementation(project(\":bridge\"))\n" +
+          "}\n",
+      )
+    val graph = project.rootDir.resolve("src/testFixtures/kotlin/test/FixtureGraph.kt")
+    graph.parentFile.mkdirs()
+    graph.writeText(
+      """
+      package test
+
+      import dev.zacsweers.metro.AppScope
+      import dev.zacsweers.metro.DependencyGraph
+
+      @DependencyGraph(AppScope::class)
+      interface FixtureGraph
+      """
+        .trimIndent(),
+    )
+
+    val result = buildAndFail(project.rootDir, ":compileTestFixturesKotlin", "--isolated-projects")
+    assertThat(result.task(":compileTestFixturesKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":checkTestFixturesMetroHiddenDependencies")?.outcome)
+      .isEqualTo(TaskOutcome.FAILED)
+    val report = project.hiddenDependenciesReport("testFixtures")
+    assertThat(report).contains("project ':bridge' -> project ':impl'")
+    assertThat(report).doesNotContain("Hidden Metro contribution: project ':bridge'")
+  }
+
+  @Test
+  fun `test fixtures check hidden contributions behind main API dependencies`() {
+    val project =
+      HiddenDependenciesProject(consumerCompiles = true, useTestFixtures = true).gradleProject
+    project.rootDir
+      .resolve("build.gradle.kts")
+      .appendText("\ndependencies { api(project(\":bridge\")) }\n")
+
+    val result = buildAndFail(project.rootDir, ":checkTestFixturesMetroHiddenDependencies")
+    assertThat(result.task(":compileTestFixturesKotlin")).isNull()
+    assertThat(project.hiddenDependenciesReport("testFixtures"))
+      .contains("project ':bridge' -> project ':impl'")
+  }
+
+  @Test
   fun `automatic KMP check finalizes only the selected compilation`() {
     val project =
       HiddenDependenciesProject(
@@ -466,6 +545,7 @@ class MetroHiddenDependenciesTest {
     private val filterByGradleProperty: Boolean = false,
     private val checkOnCompile: Boolean = false,
     private val consumerCompiles: Boolean = false,
+    private val useTestFixtures: Boolean = false,
     kmp: Boolean = false,
   ) :
     MetroProject(
@@ -526,6 +606,19 @@ class MetroHiddenDependenciesTest {
         } else {
           // An accidental dependency on the consumer compile task makes validation fail here.
           sources(source("class Consumer(val value: MissingFromConsumerClasspath)"))
+        }
+        if (useTestFixtures) {
+          // Fixtures declare no graph and see main's implementation dependencies only at runtime.
+          sources(
+            dev.zacsweers.metro.gradle.source("class TestFixture", sourceSet = "testFixtures"),
+          )
+          buildScript {
+            plugins(
+              GradlePlugins.Kotlin.jvm(),
+              GradlePlugins.metro,
+              Plugin("java-test-fixtures"),
+            )
+          }
         }
       }
       subproject("bridge") {
