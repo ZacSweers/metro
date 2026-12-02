@@ -36,7 +36,6 @@ internal fun registerHiddenDependencyTasks(
   val taskQualifier = segments.joinToString("") { it.capitalizeUS() }
   val compilationPath = segments.joinToString("/")
   val isAndroid = compilation.platformType == KotlinPlatformType.androidJvm
-  val isJvm = compilation.platformType == KotlinPlatformType.jvm
 
   val compileConfiguration =
     project.configurations.named(compilation.compileDependencyConfigurationName)
@@ -59,19 +58,27 @@ internal fun registerHiddenDependencyTasks(
         runtimeConfiguration
           .flatMap { it.incoming.resolutionResult.rootComponent }
           .map { root ->
-            val hasSameProjectVariant = root.dependents.any { !it.isConstraint }
-            val filterSameProjectVariant = isJvm && hasSameProjectVariant
-            val visibleCompileIds =
-              if (filterSameProjectVariant) {
-                compileIds.get()
-              } else {
-                null
-              }
-            dependencyGraph(root, visibleCompileIds)
+            val visibleIds = compileIds.get()
+            dependencyGraph(root) { it in visibleIds }
           },
       )
       finalizeValueOnRead()
     }
+
+  /**
+   * A component is checked when it's missing from the compile classpath and the runtime walk
+   * reaches it. File dependencies have no component in the resolved graph. They always count as
+   * reached.
+   */
+  fun isHiddenFromCompile(id: ComponentIdentifier): Boolean {
+    val key = componentKey(id)
+    if (key in compileIds.get()) {
+      return false
+    }
+
+    val isGraphComponent = id is ModuleComponentIdentifier || id is ProjectComponentIdentifier
+    return !isGraphComponent || key in runtimeGraph.get().paths
+  }
 
   val checkTask =
     project.tasks.register(
@@ -85,15 +92,9 @@ internal fun registerHiddenDependencyTasks(
         add(
           incoming.artifactView { view ->
             view.componentFilter { id ->
-              val key = componentKey(id)
-              val hidden = key !in compileIds.get()
-              val androidVariant = isAndroid && key in runtimeGraph.get().androidComponents
-              val hasComponent = id is ModuleComponentIdentifier || id is ProjectComponentIdentifier
-              if (runtimeGraph.get().filtersSameProjectVariant && hasComponent) {
-                return@componentFilter hidden && key in runtimeGraph.get().paths
-              }
-
-              hidden && !androidVariant
+              val androidVariant =
+                isAndroid && componentKey(id) in runtimeGraph.get().androidComponents
+              isHiddenFromCompile(id) && !androidVariant
             }
           },
         )
@@ -106,10 +107,8 @@ internal fun registerHiddenDependencyTasks(
                 "android-classes-jar",
               )
               view.componentFilter { id ->
-                val key = componentKey(id)
-                val hidden = key !in compileIds.get()
-                val androidVariant = key in runtimeGraph.get().androidComponents
-                hidden && androidVariant
+                val androidVariant = componentKey(id) in runtimeGraph.get().androidComponents
+                isHiddenFromCompile(id) && androidVariant
               }
             },
           )
@@ -174,7 +173,6 @@ private fun Provider<Boolean>.formatIfEnabled(format: HintFormat): Provider<Set<
 private data class MetroDependencyGraph(
   val paths: Map<String, String>,
   val androidComponents: Set<String>,
-  val filtersSameProjectVariant: Boolean,
 ) : Serializable
 
 /**
@@ -189,29 +187,27 @@ private fun componentKey(id: ComponentIdentifier): String =
   }
 
 /**
- * Chooses one shortest resolved path per component. Cycles and diamond paths stop at first visit.
+ * Walks the resolved graph from the root configuration and records one path per component. Cycles
+ * and diamond paths stop at first visit.
+ *
+ * A project can depend on another variant of itself, like test fixtures on main, or a custom source
+ * set on `project(":")`. That variant's own dependencies belong to a sibling source set. The walk
+ * follows them only when [isCompileVisible] accepts their component. This keeps a sibling's private
+ * dependencies out of the result unless the root configuration also reaches them another way.
+ * Dependencies of every other component are always followed.
+ *
  * Android variants are identified from AGP's published attribute, which also covers non-KMP
  * modules.
  */
 private fun dependencyGraph(
   root: ResolvedComponentResult,
-  visibleCompileIds: Set<String>? = null,
+  isCompileVisible: (String) -> Boolean = { true },
 ): MetroDependencyGraph {
   val rootPath = root.id.displayName
   val paths = mutableMapOf(componentKey(root.id) to rootPath)
   val androidComponents = mutableSetOf<String>()
   val visited = mutableSetOf<ResolvedVariantResult>()
   val pending = ArrayDeque<Pair<ResolvedDependencyResult, String>>()
-
-  // The compilation and its dependency on another local variant share a project component.
-  val rootDependencies =
-    if (visibleCompileIds != null) {
-      val incomingVariants =
-        root.dependents.filterNot { it.isConstraint }.mapTo(mutableSetOf()) { it.resolvedVariant }
-      root.variants.filterNot { it in incomingVariants }.flatMap(root::getDependenciesForVariant)
-    } else {
-      root.dependencies
-    }
 
   fun enqueue(dependencies: Collection<DependencyResult>, path: String) {
     for (dependency in dependencies) {
@@ -221,7 +217,8 @@ private fun dependencyGraph(
     }
   }
 
-  enqueue(rootDependencies, rootPath)
+  enqueue(rootConfigurationDependencies(root), rootPath)
+
   while (pending.isNotEmpty()) {
     val (edge, parentPath) = pending.removeFirst()
     val selected = edge.selected
@@ -233,6 +230,7 @@ private fun dependencyGraph(
     val key = componentKey(selected.id)
     val path = "$parentPath -> ${selected.id.displayName}"
     paths.putIfAbsent(key, path)
+
     val isAndroidVariant =
       variant.attributes.keySet().any {
         it.name == "com.android.build.api.attributes.AgpVersionAttr"
@@ -242,11 +240,12 @@ private fun dependencyGraph(
     }
 
     val children = selected.getDependenciesForVariant(variant)
-    if (selected.id == root.id && visibleCompileIds != null) {
-      // Follow compile-visible dependencies to find contributions hidden behind them.
+    val isSiblingVariant = selected.id == root.id
+    if (isSiblingVariant) {
+      // Paths skip the sibling hop because it's the same project as the root.
       val visible =
         children.filterIsInstance<ResolvedDependencyResult>().filter {
-          componentKey(it.selected.id) in visibleCompileIds
+          isCompileVisible(componentKey(it.selected.id))
         }
       enqueue(visible, parentPath)
     } else {
@@ -254,5 +253,21 @@ private fun dependencyGraph(
     }
   }
 
-  return MetroDependencyGraph(paths, androidComponents, visibleCompileIds != null)
+  return MetroDependencyGraph(paths, androidComponents)
+}
+
+/**
+ * Returns the dependencies declared by the resolved configuration itself.
+ * [ResolvedComponentResult.getDependencies] also includes the dependencies of every other selected
+ * variant of the root project. The root configuration's variant is the one no dependency selects.
+ */
+private fun rootConfigurationDependencies(root: ResolvedComponentResult): List<DependencyResult> {
+  val siblingVariants =
+    root.dependents.filterNot { it.isConstraint }.mapTo(mutableSetOf()) { it.resolvedVariant }
+  val rootVariants = root.variants.filterNot { it in siblingVariants }
+  if (rootVariants.isEmpty()) {
+    return root.dependencies.toList()
+  }
+
+  return rootVariants.flatMap(root::getDependenciesForVariant)
 }
