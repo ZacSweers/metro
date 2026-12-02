@@ -112,6 +112,62 @@ class MetroHiddenDependenciesTest {
   }
 
   @Test
+  fun `test fixtures report contributions hidden behind a fixture dependency`() {
+    val project =
+      HiddenDependenciesProject(
+          checkOnCompile = true,
+          consumerCompiles = true,
+          useTestFixtures = true,
+        )
+        .gradleProject
+
+    project.rootDir
+      .resolve("build.gradle.kts")
+      .appendText(
+        "\ndependencies {\n" +
+          "  implementation(project(\":impl\"))\n" +
+          "  testFixturesImplementation(project(\":bridge\"))\n" +
+          "}\n",
+      )
+    val graph = project.rootDir.resolve("src/testFixtures/kotlin/test/FixtureGraph.kt")
+    graph.parentFile.mkdirs()
+    graph.writeText(
+      """
+      package test
+
+      import dev.zacsweers.metro.AppScope
+      import dev.zacsweers.metro.DependencyGraph
+
+      @DependencyGraph(AppScope::class)
+      interface FixtureGraph
+      """
+        .trimIndent(),
+    )
+
+    val result = buildAndFail(project.rootDir, ":compileTestFixturesKotlin", "--isolated-projects")
+    assertThat(result.task(":compileTestFixturesKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(result.task(":checkTestFixturesMetroHiddenDependencies")?.outcome)
+      .isEqualTo(TaskOutcome.FAILED)
+    val report = project.hiddenDependenciesReport("testFixtures")
+    assertThat(report).contains("project ':bridge' -> project ':impl'")
+    assertThat(report).doesNotContain("Hidden Metro contribution: project ':bridge'")
+  }
+
+  @Test
+  fun `test fixtures check hidden contributions behind main API dependencies`() {
+    val project =
+      HiddenDependenciesProject(consumerCompiles = true, useTestFixtures = true).gradleProject
+    project.rootDir
+      .resolve("build.gradle.kts")
+      .appendText("\ndependencies { api(project(\":bridge\")) }\n")
+
+    val result = buildAndFail(project.rootDir, ":checkTestFixturesMetroHiddenDependencies")
+    assertThat(result.task(":compileTestFixturesKotlin")).isNull()
+    assertThat(project.hiddenDependenciesReport("testFixtures"))
+      .contains("project ':bridge' -> project ':impl'")
+  }
+
+  @Test
   fun `automatic KMP check finalizes only the selected compilation`() {
     val project =
       HiddenDependenciesProject(
