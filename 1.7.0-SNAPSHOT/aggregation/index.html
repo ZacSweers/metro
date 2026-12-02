@@ -2349,7 +2349,31 @@
 </code></pre></div>
 <p>Each supported Kotlin compilation task runs its associated check as a Gradle finalizer, including when compilation fails or is up to date. This option is experimental and disabled by default. It may be enabled by default in a future release. You can also enable it with the <code>metro.hiddenDependencies.checkOnCompile=true</code> Gradle property.</p>
 <p>The report lists the resolved dependency, a path through the runtime dependency graph, and matching hint entries. Add the reported dependency directly in the graph project, or expose it with <code>api</code> upstream if it belongs in that project&rsquo;s public API.</p>
-<p>By default any Metro hints count. You can limit checks with <code>hiddenDependencies.scopes</code> using Kotlin ClassId strings. Slashes separate package segments and dots separate nested classes:</p>
+<p>Source sets in the same project can depend on each other. For example, test fixtures use <code>main</code>, and tests use test fixtures. The check ignores dependencies that only the other source set uses, like <code>main</code>&rsquo;s <code>implementation</code> dependencies. It reports them if the checked source set also adds them itself. It also reports anything hidden behind the other source set&rsquo;s <code>api</code> dependencies.</p>
+<p>For example, <code>checkTestMetroHiddenDependencies</code> handles these declarations as follows:</p>
+<table>
+<thead>
+<tr>
+<th>Declaration</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>testFixturesImplementation(project(":client"))</code></td>
+<td>Ignores <code>:client</code>.</td>
+</tr>
+<tr>
+<td><code>testFixturesApi(project(":gateway"))</code></td>
+<td>Reports contributions hidden behind <code>:gateway</code>.</td>
+</tr>
+<tr>
+<td><code>testRuntimeOnly(project(":client"))</code></td>
+<td>Reports <code>:client</code>, even if test fixtures also use it.</td>
+</tr>
+</tbody>
+</table>
+<p>By default, any Metro hints count. You can limit checks with <code>hiddenDependencies.scopes</code> using Kotlin ClassId strings. Slashes separate package segments and dots separate nested classes:</p>
 <div class="highlight"><pre><span></span><code><span class="nd">@OptIn</span><span class="p">(</span><span class="n">ExperimentalMetroGradleApi</span><span class="o">::</span><span class="n">class</span><span class="p">)</span>
 <span class="n">metro</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="n">hiddenDependencies</span><span class="w"> </span><span class="p">{</span>
@@ -2640,7 +2664,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 24, 2026 06:32:14 UTC">November 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 2, 2026 16:51:26 UTC">December 2, 2026</span>
   </span>
 
     
