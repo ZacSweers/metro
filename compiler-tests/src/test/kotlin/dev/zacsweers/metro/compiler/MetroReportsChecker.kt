@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler
 
 import java.io.File
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -52,7 +51,6 @@ class MetroReportsChecker(testServices: TestServices) :
       Regex("""^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-(fir|ir)-(.+)\.perfetto-trace$""")
     private val REPORT_JSON = Json {
       prettyPrint = true
-      @OptIn(ExperimentalSerializationApi::class)
       prettyPrintIndent = "  "
     }
   }

@@ -6,6 +6,7 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.stableDeclarationOrder
 import dev.zacsweers.metro.compiler.compat.stableTypeOrder
 import dev.zacsweers.metro.compiler.ir.metroDumpKotlinLike
+import org.jetbrains.kotlin.compiler.plugin.devkit.assertEqualsToDump
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationContainer
@@ -19,7 +20,6 @@ import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.visitors.IrVisitor
 import org.jetbrains.kotlin.test.backend.handlers.AbstractIrHandler
 import org.jetbrains.kotlin.test.backend.handlers.IrTextDumpHandler.Companion.groupWithTestFiles
-import org.jetbrains.kotlin.test.backend.handlers.assertFileDoesntExist
 import org.jetbrains.kotlin.test.backend.ir.IrBackendInput
 import org.jetbrains.kotlin.test.directives.CodegenTestDirectives.EXTERNAL_FILE
 import org.jetbrains.kotlin.test.directives.FirDiagnosticsDirectives
@@ -29,7 +29,6 @@ import org.jetbrains.kotlin.test.model.TestModule
 import org.jetbrains.kotlin.test.services.TestServices
 import org.jetbrains.kotlin.test.services.moduleStructure
 import org.jetbrains.kotlin.test.utils.MultiModuleInfoDumper
-import org.jetbrains.kotlin.test.utils.withExtension
 
 /**
  * Like [org.jetbrains.kotlin.test.backend.handlers.IrPrettyKotlinDumpHandler] but uses
@@ -102,14 +101,7 @@ class MetroIrPrettyKotlinDumpHandler(
   }
 
   override fun processAfterAllModules(someAssertionWasFailed: Boolean) {
-    val moduleStructure = testServices.moduleStructure
-    val expectedFile = moduleStructure.originalTestDataFiles.first().withExtension(DUMP_EXTENSION)
-
-    if (dumper.isEmpty()) {
-      assertions.assertFileDoesntExist(expectedFile, MetroDirectives.METRO_DUMP_KT_IR)
-    } else {
-      assertions.assertEqualsToFile(expectedFile, dumper.generateResultingDump())
-    }
+    assertEqualsToDump(DUMP_EXTENSION, dumper.generateResultingDump())
   }
 
   /** Orders a dump copy so Kotlin's sorting changes don't affect the shared goldens. */

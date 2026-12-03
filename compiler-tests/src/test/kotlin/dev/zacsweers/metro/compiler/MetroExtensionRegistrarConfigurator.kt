@@ -67,8 +67,8 @@ fun TestConfigurationBuilder.configurePlugin(
     ::SerializationFirExtensionRegistrarConfigurator,
     { MetroExtensionRegistrarConfigurator(it, compatContext) },
     ::SerializationIrExtensionRegistrarConfigurator,
-    ::MetroRuntimeEnvironmentConfigurator,
   )
+  configureMetroLibraries()
 
   useDirectives(MetroDirectives, CliDirectives)
   configureTestPhaseCompat()
@@ -86,8 +86,6 @@ fun TestConfigurationBuilder.configurePlugin(
     // directive. Diagnostic fixtures keep it because some of them test the disabled option.
     defaultDirectives { +MetroDirectives.ENABLE_DERIVED_BINDINGS }
   }
-
-  useCustomRuntimeClasspathProviders(::MetroRuntimeClassPathProvider)
 
   useSourcePreprocessor(::MetroDefaultImportPreprocessor)
 
