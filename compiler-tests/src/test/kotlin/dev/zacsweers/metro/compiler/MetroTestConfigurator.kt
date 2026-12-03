@@ -4,8 +4,8 @@ package dev.zacsweers.metro.compiler
 
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
-import dev.zacsweers.metro.compiler.test.BUILD_COMPILER_VERSION
 import dev.zacsweers.metro.compiler.test.COMPILER_VERSION
+import org.jetbrains.kotlin.compiler.plugin.devkit.services.BUILD_COMPILER_VERSION
 import org.jetbrains.kotlin.test.builders.RegisteredDirectivesBuilder
 import org.jetbrains.kotlin.test.directives.DiagnosticsDirectives
 import org.jetbrains.kotlin.test.directives.LanguageSettingsDirectives.OPT_IN
@@ -123,12 +123,12 @@ class MetroTestConfigurator(testServices: TestServices) : MetaTestConfigurator(t
   }
 }
 
-private val BUILD_COMPILER_TOOLING_VERSION = KotlinToolingVersion(BUILD_COMPILER_VERSION)
+private val BUILD_COMPILER_TOOLING_VERSION = BUILD_COMPILER_VERSION
 
 // Prereleases rank above every same-base dev build, so version directives compare the dev build a
 // prerelease maps to.
 private val DIRECTIVE_COMPILER_TOOLING_VERSION =
-  CompilerVersionAliases.map(TEST_COMPILER_TOOLING_VERSION) ?: TEST_COMPILER_TOOLING_VERSION
+  CompilerVersionAliases.map(TEST_COMPILER_TOOLING_VERSION)
 
 fun RegisteredDirectivesBuilder.commonMetroTestDirectives() {
   OPT_IN.with("dev.zacsweers.metro.ExperimentalMetroApi")
