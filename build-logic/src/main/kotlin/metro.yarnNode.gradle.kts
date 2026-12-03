@@ -23,7 +23,7 @@ plugins.withType<NodeJsRootPlugin> {
   the<NpmExtension>().apply {
     override(webpack.name, webpack.version)
     // Karma and glob 7 still require minimatch 3's callable export.
-    override("minimatch@>=9", "11.0.4")
+    override("minimatch@>=9", "11.0.7")
     override("serialize-javascript", "7.1.3")
   }
 }

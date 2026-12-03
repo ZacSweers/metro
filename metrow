@@ -301,7 +301,7 @@ case "$1" in
        regen_start=$SECONDS
        if [[ "$locks_only" = false ]]; then
            echo "Regenerating project files..."
-           regen_step "Removing generated API files" find . -type d -name "api" -exec find {} -name "*.api" -delete \;
+           regen_step "Removing generated API files" find . -path "./.claude/worktrees" -prune -o -type d -name "api" -exec find {} -name "*.api" -delete \;
 
            regen_step "Cleaning all builds" run_gradle_all "clean --quiet --console=plain"
            regen_step "Formatting sources" kempt format --all

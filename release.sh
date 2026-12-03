@@ -97,7 +97,7 @@ get_latest_version() {
 update_gradle_properties() {
     local new_version=$1
 
-    find . -type f -name 'gradle.properties' | while read -r file; do
+    git ls-files -z -- 'gradle.properties' '*/gradle.properties' | while IFS= read -r -d '' file; do
         if grep -q "^VERSION_NAME=" "$file"; then
             sed -i '' "s/^VERSION_NAME=.*/VERSION_NAME=${new_version}/" "${file}"
         fi
