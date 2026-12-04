@@ -50,6 +50,7 @@ class MetroReportsChecker(testServices: TestServices) :
     const val DEFAULT_TRACES_DIR = "metro/traces"
     private val TRACE_FILENAME_PATTERN =
       Regex("""^([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})-(fir|ir)-(.+)\.perfetto-trace$""")
+    private val SOURCE_FILE_LINE = Regex("""^  "sourceFile": ".*",\n""", RegexOption.MULTILINE)
     private val REPORT_JSON = Json {
       prettyPrint = true
       @OptIn(ExperimentalSerializationApi::class)
@@ -123,7 +124,8 @@ class MetroReportsChecker(testServices: TestServices) :
       }
     }
 
-    val content = file.readText()
+    // Graph reports name their absolute source file, which differs on each machine.
+    val content = file.readText().replace(SOURCE_FILE_LINE, "")
     val normalize = MetroDirectives.NORMALIZE_REPORT_SOURCE_LOCATIONS in module.directives
     if (normalize && reportName.endsWith(".json")) {
       return normalizeReportSourceLocations(content)

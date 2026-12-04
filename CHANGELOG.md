@@ -4,6 +4,20 @@ Changelog
 **Unreleased**
 --------------
 
+### New
+
+#### Graph dependencies interfaces
+
+Moving a graph extension to a standalone `@DependencyGraph` lets its module compile in parallel with the parent graph's module. The new experimental `generate<Target><Compilation>MetroGraphDependencies` Gradle task helps with that move. It reads the graph reports and generates an interface with an accessor for each binding the extension takes from its parents. The parent graph implements the interface, and the standalone graph takes it as an `@Includes` parameter.
+
+```bash
+./gradlew :app:compileKotlin --rerun :app:generateMainMetroGraphDependencies --graph=LoggedInGraph -Pmetro.reportsDestination=metro
+```
+
+Graph metadata reports now include each graph's `sourceFile` and each binding's `inheritedFrom` graph and `qualifierParameters`.
+
+See the [graph analysis docs](https://zacsweers.github.io/metro/latest/graph-analysis#generating-graph-dependencies-interfaces) and [#1911](https://github.com/ZacSweers/metro/issues/1911).
+
 1.6.1
 -----
 

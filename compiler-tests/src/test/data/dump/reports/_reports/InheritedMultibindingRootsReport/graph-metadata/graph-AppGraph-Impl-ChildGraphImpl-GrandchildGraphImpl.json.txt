@@ -19,6 +19,7 @@
         "renderedKey": "kotlin.collections.Set<kotlin.String>",
         "name": "names",
         "isProperty": false,
+        "isMultibinds": true,
         "isDeferrable": false,
         "isInherited": true,
         "declaringGraph": "AppGraph.Impl.ChildGraphImpl",
@@ -29,10 +30,11 @@
         "renderedKey": "kotlin.collections.Set<ValueFactory>",
         "name": "factories",
         "isProperty": true,
+        "isMultibinds": true,
+        "declaringType": "ParentRoots",
         "isDeferrable": false,
         "isInherited": true,
-        "declaringGraph": "AppGraph",
-        "declaringType": "ParentRoots"
+        "declaringGraph": "AppGraph"
       }
     ],
     "injectors": []
@@ -166,6 +168,11 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"ValueFactory\",\"610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory\") ValueFactory",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"ValueFactory\", \"610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory\") ValueFactory",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
+      "inheritedFrom": "AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "factory",
@@ -182,6 +189,11 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String\") kotlin/String",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String\") kotlin.String",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
+      "inheritedFrom": "AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "name",

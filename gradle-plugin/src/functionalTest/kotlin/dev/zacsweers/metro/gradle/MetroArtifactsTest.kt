@@ -17,7 +17,9 @@ import dev.zacsweers.metro.compiler.graph.explanation.BindingReason
 import dev.zacsweers.metro.gradle.analysis.AggregatedGraphMetadata
 import dev.zacsweers.metro.gradle.analysis.FullAnalysisReport
 import java.io.File
+import kotlin.io.path.Path
 import kotlin.io.path.exists
+import kotlin.io.path.name
 import kotlin.io.path.readText
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -41,12 +43,15 @@ class MetroArtifactsTest {
     prettyPrintIndent = "  "
   }
 
-  /** Keeps the existing report snapshots focused while the tests check explanations separately. */
+  /**
+   * Keeps the existing report snapshots focused while the tests check explanations separately. It
+   * also drops each graph's `sourceFile` because it's an absolute path on the test machine.
+   */
   private fun withoutBindingExplanations(content: String): String {
     val report = reportJson.parseToJsonElement(content).jsonObject
     val graphs =
       report.getValue("graphs").jsonArray.map { graph ->
-        JsonObject(graph.jsonObject - "bindingExplanations")
+        JsonObject(graph.jsonObject - "bindingExplanations" - "sourceFile")
       }
     return reportJson.encodeToString(
       JsonObject.serializer(),
@@ -418,6 +423,10 @@ class MetroArtifactsTest {
     val content = metadataFile.readText()
     val candidates = bindingExplanations(content).single().flatMap { it.candidates }
     assertTrue(candidates.any { it.reason == BindingReason.SELECTED_EXPLICIT })
+    val graphMetadata = reportJson.decodeFromString<AggregatedGraphMetadata>(content)
+    val sourceFile = Path(graphMetadata.graphs.single().sourceFile!!)
+    assertThat(sourceFile.isAbsolute).isTrue()
+    assertThat(sourceFile.name).isEqualTo("AppGraph.kt")
     assertThat(withoutBindingExplanations(content))
       .isEqualTo(
         // language=JSON

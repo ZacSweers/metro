@@ -29,7 +29,7 @@ public interface MetroArtifacts {
  *
  * This directory contains one JSON file per dependency graph, with detailed information about
  * bindings, dependencies, scopes, and more. Each file follows the naming pattern
- * `graph-{fully.qualified.GraphName}.json`.
+ * `graph-{fully-qualified-GraphName}.json`, with dashes in place of dots.
  *
  * The directory structure is: `{reportsDestination}/{targetName}/{compilationName}/graph-metadata/`
  *

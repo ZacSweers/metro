@@ -94,6 +94,7 @@ import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.expressions.IrClassReference
@@ -331,11 +332,17 @@ internal class IrBindingGraph(
     pendingDiagnostics.clear()
   }
 
+  // Survives the lookup clear so the metadata report can read it after sealing.
+  private var inheritedFromSnapshot: Map<IrTypeKey, IrClass>? = null
+
   private var _bindingLookup: BindingLookup? = bindingLookup
     set(value) {
       if (value != null) {
         field = value
         return
+      }
+      field?.let { lookup ->
+        inheritedFromSnapshot = lookup.inheritedFromSnapshot(node, realGraph.bindings)
       }
       field?.clear()
       parentSuspendBindingAnalysis = null
@@ -429,6 +436,13 @@ internal class IrBindingGraph(
   }
 
   fun inheritedAccessors(): List<GraphAccessor> = inheritedAccessorRoots
+
+  /**
+   * Returns the ancestor source graph whose declaration [key]'s binding was copied from, or null if
+   * the binding wasn't copied from an ancestor. Only reports track this, and it's available once
+   * sealing has released the lookup.
+   */
+  fun inheritedFrom(key: IrTypeKey): IrClass? = inheritedFromSnapshot?.get(key)
 
   fun addAccessor(accessor: GraphAccessor, entry: IrBindingStack.Entry) {
     val key = accessor.contextKey

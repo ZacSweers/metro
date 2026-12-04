@@ -173,6 +173,7 @@
     {
       "key": "parity/extension/ParentApi",
       "renderedKey": "parity.extension.ParentApi",
+      "inheritedFrom": "parity.extension.AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "parentApi",
