@@ -53,6 +53,10 @@ Metro IDE support for Kotlin dependency injection projects.
       <className>dev.zacsweers.metro.idea.intentions.injection.MakeClassInjectableIntention</className>
       <category>Metro</category>
     </intentionAction>
+    <intentionAction>
+      <className>dev.zacsweers.metro.idea.intentions.graphs.ConvertGraphExtensionIntention</className>
+      <category>Metro</category>
+    </intentionAction>
     <localInspection
         language="kotlin"
         shortName="MetroContributeBinding"

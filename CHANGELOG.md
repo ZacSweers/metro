@@ -16,6 +16,8 @@ Moving a graph extension to a standalone `@DependencyGraph` lets its module comp
 
 Graph metadata reports now include each graph's `sourceFile` and each binding's `inheritedFrom` graph and `qualifierParameters`.
 
+- **[IDEA]** Add the **Convert graph extension to standalone graph** intention. After the task generates an extension's `Dependencies` interface, the intention changes the extension to a `@DependencyGraph` that includes the interface and updates the parent graphs that created it.
+
 See the [graph analysis docs](https://zacsweers.github.io/metro/latest/graph-analysis#generating-graph-dependencies-interfaces) and [#1911](https://github.com/ZacSweers/metro/issues/1911).
 
 1.6.1
