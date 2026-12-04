@@ -25,6 +25,7 @@ import kotlin.test.assertContains
 import kotlin.test.fail
 import org.gradle.testkit.runner.BuildResult
 import org.intellij.lang.annotations.Language
+import org.jetbrains.kotlin.compiler.plugin.devkit.test.TEST_COMPILER_VERSION
 
 // TODO dedupe with MetroCompilerTest
 private val CLASS_NAME_REGEX = Regex("(class|object|interface) (?<name>[a-zA-Z0-9_]+)")
@@ -163,14 +164,12 @@ fun BuildResult.assertOutputContainsOnDifferentKotlinVersions(map: Map<String, S
   assertOutputContains(outputForVersion)
 }
 
-fun getTestCompilerVersion(): String =
-  System.getProperty("dev.zacsweers.metro.gradle.test.kotlin-version")
+fun getTestCompilerVersion(): String = TEST_COMPILER_VERSION.toString()
 
 fun getTestCompilerRepositoryUrl(): String? =
   System.getProperty("dev.zacsweers.metro.gradle.test.kotlin-repo-url")
 
-fun getTestCompilerToolingVersion(): KotlinToolingVersion =
-  KotlinToolingVersion(getTestCompilerVersion())
+fun getTestCompilerToolingVersion(): KotlinToolingVersion = TEST_COMPILER_VERSION
 
 fun KotlinToolingVersion.supportsTopLevelFirGen(): Boolean {
   return isTopLevelFirGenerationSupported(isDev) { minimumVersion ->
