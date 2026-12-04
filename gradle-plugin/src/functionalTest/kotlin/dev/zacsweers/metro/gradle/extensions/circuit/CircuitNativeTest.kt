@@ -25,7 +25,7 @@ class CircuitNativeTest {
       "Compose UI Native artifacts require macOS",
       KmpTarget.NATIVE_HOST.gradleTargetName.startsWith("macos"),
     )
-    assumeTrue(getTestCompilerToolingVersion() >= KotlinToolingVersion("2.3.20"))
+    assumeTrue(getTestCompilerToolingVersion() >= KotlinToolingVersion("2.4.0"))
 
     val composePlugin = Plugin("org.jetbrains.kotlin.plugin.compose", getTestCompilerVersion())
     val circuit = implementation("com.slack.circuit:circuitx-subcircuit:${getTestCircuitVersion()}")
