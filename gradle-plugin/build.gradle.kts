@@ -5,15 +5,12 @@ import com.android.build.gradle.internal.lint.LintModelWriterTask
 import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
-import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 plugins {
-  alias(libs.plugins.kotlin.jvm)
   alias(libs.plugins.kotlin.plugin.serialization)
-  `java-gradle-plugin`
-  id(libs.plugins.buildConfig.get().pluginId)
   alias(libs.plugins.android.lint)
   alias(libs.plugins.shadow) apply false
+  id("devkit.gradle.plugin")
   id("metro.base")
   id("metro.publish")
 }
@@ -49,23 +46,21 @@ buildConfig {
     internalVisibility = true
   }
   buildConfigField("String", "VERSION", providers.gradleProperty("VERSION_NAME").map { "\"$it\"" })
-  buildConfigField("String", "PLUGIN_ID", libs.versions.pluginId.map { "\"$it\"" })
-
-  // Collect all supported Kotlin versions from compiler-compat modules
-  val versionAliasesFile =
-    rootProject.isolated.projectDirectory.dir("compiler-compat").file("version-aliases.txt")
-  val supportedVersions =
-    versionAliasesFile.asFile
-      .readLines()
-      .filterNot { it.isBlank() || it.startsWith('#') }
-      .map { KotlinToolingVersion(it) }
-      .sorted()
 
   buildConfigField(
     "List<String>",
     "SUPPORTED_KOTLIN_VERSIONS",
-    "listOf(${supportedVersions.joinToString { "\"$it\"" }})",
+    provider {
+      pluginDevKit.testAgainst.joinToString(separator = ", ", prefix = "listOf(", postfix = ")") {
+        "\"${it.version}\""
+      }
+    },
   )
+}
+
+pluginDevKit {
+  addRuntimeDependency = false
+  compilerPlugin(project(":compiler"))
 }
 
 gradlePlugin {
@@ -171,6 +166,7 @@ dependencies {
   functionalTestImplementation(project(":metro-common"))
   functionalTestImplementation(libs.testkit.support)
   functionalTestImplementation(libs.testkit.truth)
+  functionalTestImplementation(testFixtures(libs.devkit.gradle.plugin.runtime))
   functionalTestRuntimeOnly(project(":runtime"))
   functionalTestRuntimeOnly(project(":runtime-coroutines"))
   functionalTestRuntimeOnly(project(":interop-dagger"))
@@ -178,12 +174,6 @@ dependencies {
   functionalTestRuntimeOnly(libs.circuit.serialization)
 }
 
-val testCompilerVersion =
-  providers
-    .gradleProperty("metro.testCompilerVersion")
-    .orElse(providers.gradleProperty("kotlin_version"))
-    .orElse(libs.versions.kotlin)
-    .get()
 val testCompilerRepositoryUrl = providers.gradleProperty("kotlin_repo_url").orNull
 
 fun androidHomeOrNull(): File? {
@@ -242,7 +232,6 @@ tasks.withType<Test>().configureEach {
     "com.autonomousapps.plugin-under-test.version",
     providers.gradleProperty("VERSION_NAME").get(),
   )
-  systemProperty("dev.zacsweers.metro.gradle.test.kotlin-version", testCompilerVersion)
   testCompilerRepositoryUrl?.let {
     systemProperty("dev.zacsweers.metro.gradle.test.kotlin-repo-url", it)
   }
@@ -260,40 +249,43 @@ apply(from = "../gradle/repositories.gradle.kts")
 val metroMavenCentralMirrorUrl = extra["metroMavenCentralMirrorUrl"] as String
 val metroGradlePluginPortalMirrorUrl = extra["metroGradlePluginPortalMirrorUrl"] as String
 
-tasks.named<Test>("functionalTest") {
-  systemProperty("metro.mavenCentralMirrorUrl", metroMavenCentralMirrorUrl)
-  systemProperty("metro.gradlePluginPortalMirrorUrl", metroGradlePluginPortalMirrorUrl)
+pluginDevKit.testAgainst.configureEach {
+  testTask {
+    systemProperty("metro.mavenCentralMirrorUrl", metroMavenCentralMirrorUrl)
+    systemProperty("metro.gradlePluginPortalMirrorUrl", metroGradlePluginPortalMirrorUrl)
 
-  // The fixtures load the compiler from the repository as a Kotlin compiler plugin.
-  dependsOn(":compiler:installForFunctionalTest")
+    // The fixtures resolve native and web artifacts outside the test JVM classpath.
+    val repository =
+      rootProject.fileTree(rootProject.layout.buildDirectory.dir("functionalTestRepo"))
+    if (!project.version.toString().endsWith("-SNAPSHOT", ignoreCase = true)) {
+      // Fixed versions resolve by filename. Maven rewrites its indexes with each publication.
+      repository.exclude("**/maven-metadata.xml*")
+    }
 
-  // The fixtures resolve native and web artifacts outside the test JVM classpath.
-  val repository = rootProject.fileTree(rootProject.layout.buildDirectory.dir("functionalTestRepo"))
-  if (!project.version.toString().endsWith("-SNAPSHOT", ignoreCase = true)) {
-    // Fixed versions resolve by filename. Maven rewrites its indexes with each publication.
-    repository.exclude("**/maven-metadata.xml*")
-  }
-
-  inputs
-    .files(repository)
-    .withPropertyName("functionalTestRepository")
-    .withPathSensitivity(PathSensitivity.RELATIVE)
-  maxParallelForks = functionalTestMaxParallelForks.get()
-  val nativePatterns =
-    listOf(
-      "*[macos*",
-      "dev.zacsweers.metro.gradle.extensions.circuit.CircuitNativeTest*",
-      "dev.zacsweers.metro.gradle.incremental.NativeICTests*",
+    inputs
+      .files(repository)
+      .withPropertyName("functionalTestRepository")
+      .withPathSensitivity(PathSensitivity.RELATIVE)
+    maxParallelForks = functionalTestMaxParallelForks.get()
+    val nativePatterns =
+      listOf(
+        "*[macos*",
+        "dev.zacsweers.metro.gradle.extensions.circuit.CircuitNativeTest*",
+        "dev.zacsweers.metro.gradle.incremental.NativeICTests*",
+      )
+    when (functionalTestMacosPartition) {
+      "native" -> nativePatterns.forEach { filter.includeTestsMatching(it) }
+      "portable" -> nativePatterns.forEach { filter.excludeTestsMatching(it) }
+    }
+    providers.environmentVariable("METRO_TESTKIT_DIR").orNull?.let {
+      systemProperty("org.gradle.testkit.dir", it)
+    }
+    testkitConfigurationCache.orNull?.let { systemProperty("metro.testkitConfigurationCache", it) }
+    systemProperty(
+      "metro.testkitConfigurationCacheReadOnly",
+      testkitConfigurationCacheReadOnly.get(),
     )
-  when (functionalTestMacosPartition) {
-    "native" -> nativePatterns.forEach { filter.includeTestsMatching(it) }
-    "portable" -> nativePatterns.forEach { filter.excludeTestsMatching(it) }
   }
-  providers.environmentVariable("METRO_TESTKIT_DIR").orNull?.let {
-    systemProperty("org.gradle.testkit.dir", it)
-  }
-  testkitConfigurationCache.orNull?.let { systemProperty("metro.testkitConfigurationCache", it) }
-  systemProperty("metro.testkitConfigurationCacheReadOnly", testkitConfigurationCacheReadOnly.get())
 }
 
 tasks

@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.gradle
 
+import dev.zacsweers.metro.gradle.PluginInfo.PLUGIN_ARTIFACT
+import dev.zacsweers.metro.gradle.PluginInfo.PLUGIN_ID
 import dev.zacsweers.metro.gradle.analysis.AnalyzeGraphTask
 import dev.zacsweers.metro.gradle.analysis.GenerateGraphHtmlTask
 import dev.zacsweers.metro.gradle.artifacts.GenerateGraphMetadataTask
@@ -168,11 +170,7 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
 
   override fun getPluginArtifact(): SubpluginArtifact {
     val version = System.getProperty(COMPILER_VERSION_OVERRIDE, VERSION)
-    return SubpluginArtifact(
-      groupId = "dev.zacsweers.metro",
-      artifactId = "compiler",
-      version = version,
-    )
+    return SubpluginArtifact(PLUGIN_ARTIFACT.groupId, PLUGIN_ARTIFACT.artifactId, version)
   }
 
   override fun isApplicable(kotlinCompilation: KotlinCompilation<*>): Boolean {

@@ -151,6 +151,8 @@ dagger-compiler = { module = "com.google.dagger:dagger-compiler", version.ref = 
 hilt-core = { module = "com.google.dagger:hilt-core", version.ref = "dagger" }
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "dagger" }
 
+devkit-gradle-plugin-runtime = { module = "org.jetbrains.kotlin.compiler.plugin.devkit:gradle-plugin-runtime", version.ref = "devkit" }
+
 foundry-betterProps = "com.slack.foundry:better-gradle-properties:0.37.4"
 
 guice = "com.google.inject:guice:7.0.0"

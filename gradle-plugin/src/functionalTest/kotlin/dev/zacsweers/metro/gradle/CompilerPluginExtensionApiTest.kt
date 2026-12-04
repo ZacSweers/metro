@@ -153,6 +153,7 @@ class CompilerPluginExtensionApiTest {
       }
 
       kotlin {
+        compilerOptions { freeCompilerArgs.add("-Xskip-metadata-version-check") }
         sourceSets {
           commonMain {
             kotlin.setSrcDirs(listOf("src/main/kotlin"))
