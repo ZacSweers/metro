@@ -7,6 +7,7 @@ import com.autonomousapps.kit.GradleBuilder.build
 import com.autonomousapps.kit.GradleBuilder.buildAndFail
 import com.autonomousapps.kit.GradleProject
 import com.autonomousapps.kit.GradleProject.DslKind
+import com.autonomousapps.kit.gradle.Plugin
 import com.google.common.truth.Truth.assertThat
 import java.io.File
 import org.gradle.testkit.runner.TaskOutcome
@@ -20,6 +21,9 @@ import org.junit.Test
  * implements `MetroIrContributionExtension` to contribute a `@BindingContainer` from `:lib` to
  * graphs scoped to `AppScope`. The root module wires the plugin jar into its compilation via KGP's
  * `kotlinCompilerPluginClasspathMain` configuration.
+ *
+ * The plugin sets its DevKit `classLoaderId` to Metro's plugin id, so the compiler loads it in the
+ * same classloader as Metro.
  */
 class CompilerPluginExtensionApiTest {
 
@@ -58,6 +62,15 @@ class CompilerPluginExtensionApiTest {
             sources = listOf(appGraph)
             withBuildScript {
               applyMetroDefault()
+
+              plugins.add(
+                Plugin(
+                  "org.jetbrains.kotlin.multiplatform",
+                  getTestCompilerVersion(),
+                  apply = false,
+                ),
+              )
+
               withKotlin(appBuildScript())
             }
             withMetroSettings()
@@ -69,13 +82,13 @@ class CompilerPluginExtensionApiTest {
           .withSubproject("sample-extension") {
             sources += listOf(registrar, commandLineProcessor, contributionExtension)
             withBuildScript {
-              plugins(GradlePlugins.Kotlin.jvm())
+              plugins(*sampleExtensionPlugins().toTypedArray())
               withKotlin(sampleExtensionBuildScript())
             }
           }
           .write()
 
-      writePluginServiceFiles(project.rootDir)
+      writePluginServiceFile(project.rootDir)
       return project
     }
 
@@ -93,21 +106,50 @@ class CompilerPluginExtensionApiTest {
       appendLine("}")
     }
 
+    private fun sampleExtensionPlugins(): List<Plugin> =
+      listOf(
+        // The root project puts the multiplatform plugin on the classpath, so it applies here
+        // without a version.
+        Plugin("org.jetbrains.kotlin.multiplatform"),
+        Plugin(
+          "org.jetbrains.kotlin.compiler.plugin.devkit.compiler-plugin",
+          getDevkitVersion(),
+        ),
+        Plugin(
+          "org.jetbrains.kotlin.compiler.plugin.devkit.functional-test-publishing",
+          getDevkitVersion(),
+          apply = false,
+        ),
+      )
+
     private fun sampleExtensionBuildScript(): String =
       """
-      kotlin {
-        compilerOptions {
-          optIn.addAll(
-            "org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi",
-            "org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI",
-          )
-          freeCompilerArgs.add("-Xskip-metadata-version-check")
-        }
+      pluginDevKit {
+        pluginId.set("sample.compiler-plugin")
+
+        generatedClassesPackage.set("sample.devkit")
+
+        // Load in the same classloader as Metro so Metro's ServiceLoader can see the extension.
+        classLoaderId.set("dev.zacsweers.metro.compiler")
+
+        componentRegistrar.set("sample.SampleCompilerPluginRegistrar")
+        commandLineProcessor.set("sample.SampleCommandLineProcessor")
+        generateTestsEnabled.set(false)
       }
 
-      dependencies {
-        compileOnly("org.jetbrains.kotlin:kotlin-compiler:${getTestCompilerVersion()}")
-        compileOnly("dev.zacsweers.metro:compiler:$PLUGIN_UNDER_TEST_VERSION")
+      kotlin {
+        compilerOptions { freeCompilerArgs.add("-Xskip-metadata-version-check") }
+
+        sourceSets {
+          commonMain {
+            kotlin.setSrcDirs(listOf("src/main/kotlin"))
+            resources.setSrcDirs(listOf("src/main/resources"))
+
+            dependencies {
+              compileOnly("dev.zacsweers.metro:compiler:$PLUGIN_UNDER_TEST_VERSION")
+            }
+          }
+        }
       }
       """
         .trimIndent()
@@ -143,15 +185,11 @@ class CompilerPluginExtensionApiTest {
 
     private fun registrarSource() =
       source(
-        // The registrar gives the plugin the standard compiler plugin entry point. Metro loads
-        // its extensions itself via ServiceLoader, so there is nothing to register here.
         """
-        class SampleCompilerPluginRegistrar : CompilerPluginRegistrar() {
-          override val pluginId: String = "sample.compiler-plugin"
-
-          override val supportsK2: Boolean = true
-
-          override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
+        class SampleCompilerPluginRegistrar : DevKitComponentRegistrar {
+          override fun CompilerPluginRegistrar.ExtensionStorage.registerExtensions(
+            configuration: CompilerConfiguration,
+          ) {
           }
         }
         """,
@@ -160,6 +198,7 @@ class CompilerPluginExtensionApiTest {
         extraImports =
           arrayOf(
             "org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar",
+            "org.jetbrains.kotlin.compiler.plugin.devkit.DevKitComponentRegistrar",
             "org.jetbrains.kotlin.config.CompilerConfiguration",
           ),
       )
@@ -168,9 +207,7 @@ class CompilerPluginExtensionApiTest {
       source(
         $$"""
         @Suppress("unused") // Used via reflection.
-        class SampleCommandLineProcessor : CommandLineProcessor {
-          override val pluginId: String = "sample.compiler-plugin"
-
+        class SampleCommandLineProcessor : DevKitCLP {
           override val pluginOptions: Collection<AbstractCliOption> = emptyList()
 
           override fun processOption(
@@ -187,7 +224,7 @@ class CompilerPluginExtensionApiTest {
         extraImports =
           arrayOf(
             "org.jetbrains.kotlin.compiler.plugin.AbstractCliOption",
-            "org.jetbrains.kotlin.compiler.plugin.CommandLineProcessor",
+            "org.jetbrains.kotlin.compiler.plugin.devkit.DevKitCLP",
             "org.jetbrains.kotlin.config.CompilerConfiguration",
           ),
       )
@@ -252,16 +289,10 @@ class CompilerPluginExtensionApiTest {
           ),
       )
 
-    private fun writePluginServiceFiles(rootDir: File) {
+    private fun writePluginServiceFile(rootDir: File) {
       val servicesDir = rootDir.resolve("sample-extension/src/main/resources/META-INF/services")
       servicesDir.mkdirs()
 
-      servicesDir
-        .resolve("org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar")
-        .writeText("sample.SampleCompilerPluginRegistrar")
-      servicesDir
-        .resolve("org.jetbrains.kotlin.compiler.plugin.CommandLineProcessor")
-        .writeText("sample.SampleCommandLineProcessor")
       servicesDir
         .resolve($$"dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension$Factory")
         .writeText($$"sample.ExternalBindingsContributionExtension$Factory")
