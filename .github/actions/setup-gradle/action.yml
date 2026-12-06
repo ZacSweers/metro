@@ -24,7 +24,7 @@ inputs:
   kotlin-compiler-version:
     description: |
       Kotlin compiler version this run targets (e.g. matrix.kotlin-compiler from
-      version-aliases.txt). Used directly as the per-version segment of the konan klib cache key
+      generate-ci-matrix.sh). Used directly as the per-version segment of the konan klib cache key
       so each Kotlin version owns its own `kotlin-native-prebuilt-*` distribution. Leave empty
       when the caller uses the default Kotlin from libs.versions.toml.
     required: false

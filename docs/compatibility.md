@@ -104,13 +104,20 @@ The following Kotlin versions are tested via CI:
 | Kotlin Version  |
 |-----------------|
 | 2.5.20-dev-6103 |
-| 2.5.0-dev-7307  |
-| 2.5.0-dev-6460  |
+| 2.5.0-ij263-59  |
+| 2.5.0-ij263-56  |
 | 2.5.0           |
-| 2.4.20-dev-6138 |
+| 2.4.21          |
+| 2.4.20-ij262-52 |
+| 2.4.20-ij262-34 |
+| 2.4.20-dev-6724 |
 | 2.4.20          |
 | 2.4.10          |
-| 2.4.0-dev-2124  |
+| 2.4.0-ij261-71  |
+| 2.4.0-ij261-64  |
+| 2.4.0-ij261-50  |
+| 2.4.0-ij261-32  |
+| 2.4.0-dev-2631  |
 | 2.4.0           |
 | 2.3.21          |
 | 2.3.20          |
@@ -118,7 +125,7 @@ The following Kotlin versions are tested via CI:
 | 2.3.0           |
 
 !!! note
-    Versions without dedicated compiler-compat modules will use the nearest available implementation _below_ that version. See [`compiler-compat/version-aliases.txt`](https://github.com/ZacSweers/metro/blob/main/compiler-compat/version-aliases.txt) for the full list.
+    The compiler-compat `versionHierarchy` splits in [`compiler-compat/build.gradle.kts`](https://github.com/ZacSweers/metro/blob/main/compiler-compat/build.gradle.kts) define which Kotlin versions get their own compatibility source sets. A version without its own split uses the source set of the nearest split below it. A version below every split uses the lowest split's `pre` source set.
 
 ### IDE Tested Versions
 

@@ -8,7 +8,7 @@ Metro uses Kotlin's compiler test framework. Each fixture is a Kotlin source fil
 2. From the repository root, run your fixture. The test task generates the JUnit suites from the fixtures first. For a box fixture named `MyTest.kt`, start with the standard JVM suite.
 
    ```shell
-   ./gradlew :compiler-tests:test --tests 'BoxTestGenerated*testMyTest' --quiet
+   ./gradlew :compiler-tests:defaultTest --tests '*BoxTestGenerated*testMyTest' --quiet
    ```
 
    Use `--tests '*MyTest*'` to run all enabled variants of the box fixture, including JS. This filter also works for diagnostic and dump fixtures.
@@ -17,9 +17,9 @@ Metro uses Kotlin's compiler test framework. Each fixture is a Kotlin source fil
 
 To update expected files, add `-PupdateTestData` and review the diff.
 
-To test another Kotlin version, run `./gradlew :compiler-tests:test -Pmetro.testCompilerVersion=2.3.0 --tests '*MyTest*'`. Each version generates the suites with its own test framework.
+Tests for every registered Kotlin version co-exist as `k<version>Test` tasks, such as `:compiler-tests:k230Test`. The generated suites are in a per-version package, such as `dev.zacsweers.metro.compiler.k2420`, so prefer wildcard filters like `--tests '*MyTest*'` over fully qualified suite names. To run the `defaultTest` task against another registered version, set the DevKit's `kotlin.compiler.plugin.devkit.defaultTestVersion` property.
 
-The Compiler DevKit plugin lets you run or debug a fixture from its source file in IntelliJ IDEA and apply the resulting diff. The generated suites are in `compiler-tests/build/generated/compilerTests/`. On a fresh checkout or after you add a fixture, run `./gradlew :compiler-tests:generateTests` so the IDE can find them. [Compiler DevKit](https://github.com/JetBrains/kotlin-compiler-devkit)
+The Compiler DevKit plugin lets you run or debug a fixture from its source file in IntelliJ IDEA and apply the resulting diff. The generated suites are in `compiler-tests/build/test-gen/`. On a fresh checkout or after you add a fixture, run `./gradlew :compiler-tests:generateTests` so the IDE can find them. [Compiler DevKit](https://github.com/JetBrains/kotlin-compiler-devkit)
 
 ## Directives
 
@@ -65,7 +65,7 @@ If a fixture exercises the sample Metro compiler extensions, add `// WITH_SAMPLE
 Use the `StressTest` suffix for expensive fixtures such as `LargeGraphStressTest.kt`. Run them explicitly with `metro.enableLargeTests`. This selects only stress tests and sets the default test heap to 5 GB.
 
 ```shell
-./gradlew :compiler-tests:test -Pmetro.enableLargeTests --quiet
+./gradlew :compiler-tests:defaultTest -Pmetro.enableLargeTests --quiet
 ```
 
 #### More heap for focused tests
@@ -73,7 +73,7 @@ Use the `StressTest` suffix for expensive fixtures such as `LargeGraphStressTest
 Some Compose-heavy JS tests need more than the ordinary 2 GB test heap. Use `metro.compilerTestHeapSize` to adjust the heap independently of test selection. For example, run a fixture in the standard JS box suite with a 5 GB heap.
 
 ```shell
-./gradlew :compiler-tests:test -Pmetro.compilerTestHeapSize=5g --tests '*JsBoxTestGenerated*MyTest*' --quiet
+./gradlew :compiler-tests:defaultTest -Pmetro.compilerTestHeapSize=5g --tests '*JsBoxTestGenerated*MyTest*' --quiet
 ```
 
 ### Reports

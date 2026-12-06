@@ -7,8 +7,8 @@ Graph-metadata fixtures use `NORMALIZE_REPORT_SOURCE_LOCATIONS` because source l
 Regenerate compiler goldens after an intentional compiler behavior change:
 
 ```shell
-./gradlew :compiler-tests:test \
-  --tests 'dev.zacsweers.metro.compiler.DiagnosticTestGenerated$IdeaParity' \
+./gradlew :compiler-tests:defaultTest \
+  --tests 'dev.zacsweers.metro.compiler.*.DiagnosticTestGenerated$IdeaParity*' \
   -PupdateTestData=true --quiet
 ```
 

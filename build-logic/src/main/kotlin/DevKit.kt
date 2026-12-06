@@ -1,21 +1,24 @@
 // Copyright (C) 2026 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
+import org.jetbrains.kotlin.compiler.plugin.devkit.BetaAndRc
 import org.jetbrains.kotlin.compiler.plugin.devkit.DevKitPropertiesDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 fun DevKitPropertiesDsl<*>.configure() {
-  cliVersions("2.3.0")
+  pluginId.set("dev.zacsweers.metro.compiler")
+
+  // CI jobs set METRO_TEST_SINGLE_VERSION to test one Kotlin version at a time.
+  val singleVersionCi = project.providers.environmentVariable("METRO_TEST_SINGLE_VERSION").isPresent
+  if (singleVersionCi) return
+
+  project.providers.gradleProperty("kotlin_version").orNull?.let {
+    testAgainst(it)
+    return
+  }
+
+  cliVersions("2.3.0", betaAndRc = BetaAndRc.NONE)
   ideaVersions("261")
   useLatestBootstrap()
-  val testVersion =
-    project.providers
-      .gradleProperty("metro.testCompilerVersion")
-      .orElse(project.providers.gradleProperty("kotlin_version"))
-      .orNull
-
-  if (testVersion != null) defaultTestVersion(testVersion)
-
-  pluginId.set("dev.zacsweers.metro.compiler")
 }
 
 fun KotlinMultiplatformExtension.configureJavaLikeSourceSets() = sourceSets.apply {

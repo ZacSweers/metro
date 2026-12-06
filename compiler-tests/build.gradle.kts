@@ -248,3 +248,16 @@ pluginDevKit {
     splitDev(2, 3, 20)
   }
 }
+
+tasks.register("printTestVersions") {
+  description =
+    """Prints the Kotlin versions registered for tests, one tab-separated "<version> <cli|ide>" pair on each line."""
+  val versionLines =
+    pluginDevKit.testAgainst
+      .map { it.version to it.forIde }
+      .sortedBy { it.first }
+      .map { (version, forIde) -> "$version\t${if (forIde) "ide" else "cli"}" }
+
+  outputs.upToDateWhen { false }
+  doLast { versionLines.forEach(::println) }
+}

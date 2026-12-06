@@ -30,17 +30,36 @@ run_gradle_all() {
 
 # Function to run checks with optional compiler version
 run_checks() {
-    local compiler_version="$1"
+    local compiler_version="${1:-}"
+    local all_versions="${2:-}"
     local version_flag=""
+    local default_version_tasks=":compiler:defaultTest :compiler-tests:defaultTest :compiler-compat:defaultTest :gradle-plugin:defaultFunctionalTest"
+    # The excluded `check` tasks also run unversioned checks.
+    local unversioned_tasks=":compiler:checkDiagnosticsDocs"
+    local versioned_check_exclusions="-x :compiler:check -x :compiler-tests:check -x :compiler-compat:check -x :gradle-plugin:allVersionedFunctionalTests"
 
     if [[ -n "$compiler_version" ]]; then
-        version_flag="-Pmetro.testCompilerVersion=$compiler_version"
+        version_flag="-Pkotlin.compiler.plugin.devkit.defaultTestVersion=$compiler_version"
         echo "Running checks with Kotlin version $compiler_version..."
+    elif [[ "$all_versions" == true ]]; then
+        default_version_tasks=""
+        unversioned_tasks=""
+        versioned_check_exclusions=""
+        echo "Running checks against all registered Kotlin versions..."
     else
-        echo "Running checks..."
+        echo "Running checks (default Kotlin version)..."
     fi
 
-    ./gradlew check -x dokkaGeneratePublicationHtml $version_flag
+    ./gradlew check $default_version_tasks $unversioned_tasks $versioned_check_exclusions $version_flag -x dokkaGeneratePublicationHtml
+}
+
+run_gradle_tests() {
+    local versioned_tasks="$1"
+    local version_flag="${2:-}"
+
+    ./gradlew $versioned_tasks :graph-viewer:jvmTest :graph-viewer:jsNodeTest :runtime:allTests :runtime-coroutines:allTests $version_flag --quiet -x logLinkDokkaGeneratePublicationHtml -x dokkaGeneratePublicationHtml
+
+    run_sample_tests
 }
 
 # Function to run tests with optional compiler version
@@ -49,14 +68,23 @@ run_tests() {
     local version_flag=""
 
     if [[ -n "$compiler_version" ]]; then
-        version_flag="-Pmetro.testCompilerVersion=$compiler_version"
+        version_flag="-Pkotlin.compiler.plugin.devkit.defaultTestVersion=$compiler_version"
         echo "Running tests with Kotlin version $compiler_version..."
     else
         echo "Running tests..."
     fi
 
-    ./gradlew :compiler:test :compiler-tests:test :gradle-plugin:functionalTest :graph-viewer:jvmTest :graph-viewer:jsNodeTest :runtime:allTests :runtime-coroutines:allTests $version_flag --quiet -x logLinkDokkaGeneratePublicationHtml -x dokkaGeneratePublicationHtml
-    # We have to regen package locks because the kotlin yarn/node/etc build tooling is brittle
+    run_gradle_tests ":compiler:defaultTest :compiler-tests:defaultTest :gradle-plugin:defaultFunctionalTest" "$version_flag"
+}
+
+# Function to run tests against every registered Kotlin version.
+run_all_tests() {
+    echo "Running tests against all compiler versions..."
+    run_gradle_tests ":compiler:allTests :compiler-tests:allTests :gradle-plugin:allVersionedFunctionalTests"
+}
+
+# We have to regen package locks because the kotlin yarn/node/etc build tooling is brittle
+run_sample_tests() {
     ./gradlew -p samples kotlinWasmUpgradePackageLock kotlinUpgradePackageLock --rerun-tasks --no-build-cache --no-configuration-cache --quiet
     ./gradlew -p samples :integration-tests:allTests --quiet
 }
@@ -180,23 +208,7 @@ case "$1" in
        done
 
        if [[ "$all" = true ]]; then
-           echo "Running checks against all compiler versions..."
-
-           # Get all available versions using the CI script
-           if [[ ! -f "scripts/generate-ci-matrix.sh" ]]; then
-               echo "Error: scripts/generate-ci-matrix.sh not found"
-               exit 1
-           fi
-
-           # Get versions using the script's --versions-only mode
-           versions=$(./scripts/generate-ci-matrix.sh --versions-only | tr '\n' ' ')
-
-           echo "Testing against versions: $versions"
-
-           for ver in $versions; do
-               echo "=== Testing with Kotlin $ver ==="
-               run_checks "$ver" || exit 1
-           done
+           run_checks "" true
        else
            run_checks "$version"
        fi
@@ -227,21 +239,7 @@ case "$1" in
        done
 
        if [[ "$all" = true ]]; then
-           echo "Running tests against all compiler versions..."
-
-           if [[ ! -f "scripts/generate-ci-matrix.sh" ]]; then
-               echo "Error: scripts/generate-ci-matrix.sh not found"
-               exit 1
-           fi
-
-           versions=$(./scripts/generate-ci-matrix.sh --versions-only | tr '\n' ' ')
-
-           echo "Testing against versions: $versions"
-
-           for ver in $versions; do
-               echo "=== Testing with Kotlin $ver ==="
-               run_tests "$ver" || exit 1
-           done
+           run_all_tests
        else
            run_tests "$version"
        fi
@@ -295,7 +293,7 @@ case "$1" in
 
        version_flag=""
        if [[ -n "$version" ]]; then
-           version_flag="-Pmetro.testCompilerVersion=$version"
+           version_flag="-Pkotlin.compiler.plugin.devkit.defaultTestVersion=$version"
        fi
 
        regen_start=$SECONDS
@@ -414,14 +412,6 @@ case "$1" in
        echo "Regeneration complete ($((SECONDS - regen_start))s)."
        ;;
 
-   "gen-compat")
-       if [[ $# -lt 2 ]]; then
-           echo "Usage: metrow gen-compat <kotlin-version>"
-           exit 1
-       fi
-       ./compiler-compat/generate-compat-module.sh "$2"
-       ;;
-
    "trace")
        # Delegate to the script so the logic lives in one place.
        # Script takes: <project-dir> <gradle-task> [version]
@@ -464,7 +454,7 @@ case "$1" in
        ;;
 
    *)
-       echo "Usage: metrow (publish|publish-idea-plugin|check|test|clean|format|regen|gen-compat|trace|update-gradle)"
+       echo "Usage: metrow (publish|publish-idea-plugin|check|test|clean|format|regen|trace|update-gradle)"
        echo ""
        echo "publish options:"
        echo "  --version <version>  Specify version for publishing"
