@@ -5,19 +5,13 @@
 
 set -euo pipefail
 
-# Updates docs/compatibility.md with tested versions from compiler-compat/version-aliases.txt
+# Updates docs/compatibility.md with tested versions from the versions printed by `:compiler-tests:printTestVersions`
 # and IDE tested versions from ide-integration-tests/ide-versions.txt.
 # Also updates the Kotlin version badge in README.md
 
-ALIASES_FILE="compiler-compat/version-aliases.txt"
 IDE_VERSIONS_FILE="ide-integration-tests/ide-versions.txt"
 DOCS_FILE="docs/compatibility.md"
 README_FILE="README.md"
-
-if [ ! -f "$ALIASES_FILE" ]; then
-    echo "❌ Error: $ALIASES_FILE not found"
-    exit 1
-fi
 
 if [ ! -f "$DOCS_FILE" ]; then
     echo "❌ Error: $DOCS_FILE not found"
@@ -29,13 +23,15 @@ if [ ! -f "$README_FILE" ]; then
     exit 1
 fi
 
-echo "🔄 Updating $DOCS_FILE with tested versions from $ALIASES_FILE..."
+echo "🔄 Updating $DOCS_FILE with tested versions from :compiler-tests:printTestVersions..."
 
-# Read versions from version-aliases.txt (skip comments and blank lines)
-versions=$(grep -v '^#' "$ALIASES_FILE" | grep -v '^[[:space:]]*$' | sort -V -r)
+# Read versions from the print task output. Only keep "<version>\t<cli|ide>" lines,
+# skipping blank lines.
+version_line_re=$'^[0-9][^[:space:]]*\t(cli|ide)$'
+versions=$(./scripts/run-ci-gradle.sh :compiler-tests:printTestVersions --quiet | grep -E "$version_line_re" | cut -f1 | sort -V -r)
 
 if [ -z "$versions" ]; then
-    echo "❌ Error: No versions found in $ALIASES_FILE"
+    echo "❌ Error: No versions found from :compiler-tests:printTestVersions"
     exit 1
 fi
 
@@ -69,7 +65,7 @@ done
 tested_section="$tested_section
 
 !!! note
-    Versions without dedicated compiler-compat modules will use the nearest available implementation _below_ that version. See [\`compiler-compat/version-aliases.txt\`](https://github.com/ZacSweers/metro/blob/main/compiler-compat/version-aliases.txt) for the full list.
+    The compiler-compat \`versionHierarchy\` splits in [\`compiler-compat/build.gradle.kts\`](https://github.com/ZacSweers/metro/blob/main/compiler-compat/build.gradle.kts) define which Kotlin versions get their own compatibility source sets. A version without its own split uses the source set of the nearest split below it. A version below every split uses the lowest split's \`pre\` source set.
 "
 
 # Add IDE tested versions if ide-versions.txt exists

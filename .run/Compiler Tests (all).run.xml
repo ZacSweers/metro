@@ -10,8 +10,8 @@
       </option>
       <option name="taskNames">
         <list>
-          <option value=":compiler-tests:test" />
-          <option value=":compiler:test" />
+          <option value=":compiler-tests:defaultTest" />
+          <option value=":compiler:defaultTest" />
         </list>
       </option>
       <option name="vmOptions" />

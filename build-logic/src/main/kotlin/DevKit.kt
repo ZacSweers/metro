@@ -5,19 +5,21 @@ import org.jetbrains.kotlin.compiler.plugin.devkit.DevKitPropertiesDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 fun DevKitPropertiesDsl<*>.configure() {
+  pluginId.set("dev.zacsweers.metro.compiler")
+
+  // CI jobs set METRO_TEST_SINGLE_VERSION to test one Kotlin version at a time.
+  val singleVersionCi = project.providers.environmentVariable("METRO_TEST_SINGLE_VERSION").isPresent
+  if (singleVersionCi) return
+
+  project.providers.gradleProperty("kotlin_version").orNull?.let {
+    defaultTestVersion(it)
+    return
+  }
+
   cliVersions("2.3.0", betaAndRc = BetaAndRc.NONE)
   cliVersions("2.5.20", betaAndRc = BetaAndRc.LATEST)
   ideaVersions("261")
   testAgainst("2.5.20-dev-6103", forIde = false)
-  val testVersion =
-    project.providers
-      .gradleProperty("metro.testCompilerVersion")
-      .orElse(project.providers.gradleProperty("kotlin_version"))
-      .orNull
-
-  if (testVersion != null) defaultTestVersion(testVersion)
-
-  pluginId.set("dev.zacsweers.metro.compiler")
 }
 
 fun KotlinMultiplatformExtension.configureJavaLikeSourceSets() = sourceSets.apply {
