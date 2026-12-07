@@ -13,7 +13,6 @@ import dev.zacsweers.metro.compiler.ir.classReferenceArgument
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
-import dev.zacsweers.metro.compiler.ir.finderFor
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
@@ -22,6 +21,7 @@ import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.wasm.ir2wasm.allSuperInterfaces
+import org.jetbrains.kotlin.compiler.plugin.devkit.finder
 import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -83,6 +83,7 @@ import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.file
+import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.implicitCastIfNeededTo
 import org.jetbrains.kotlin.ir.util.isTopLevelDeclaration
@@ -173,7 +174,7 @@ public class CircuitIrExtension(
     // Circuit runs as a separate IR extension before Metro's main IR pipeline, so it cannot use
     // the DI-provided Symbols instance. Keep this local helper Circuit-focused and pass only the
     // Metro configuration bits this extension actually needs.
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltins })
+    val symbols = CircuitSymbols.Ir(pluginContext.finderForBuiltins)
     val targetResolver =
       CircuitIrFactoryTargetResolver(
         pluginContext = pluginContext,
@@ -204,9 +205,7 @@ private class CircuitIrFactoryTargetResolver(
   private val qualifierAnnotations: Set<ClassId>,
   private val compatContext: CompatContext,
 ) : CompatContext by compatContext {
-  private val builtinsFinder by lazy {
-    with(compatContext) { pluginContext.finderForBuiltins }
-  }
+  private val builtinsFinder by lazy { pluginContext.finderForBuiltins }
 
   fun resolve(
     targetClass: IrClass,
@@ -552,9 +551,8 @@ private class CircuitIrFactoryDeclarationGenerator(
     val scopeClass = requireNotNull(target.scopeClass)
     val originClass =
       target.originClassId?.let { originClassId ->
-        with(compatContext) {
-          pluginContext.finderFor(this@addFactoryAnnotations).findClass(originClassId)
-        } ?: error("Could not find Circuit origin class $originClassId")
+        context(pluginContext) { fileOrNull.finder.findClass(originClassId) }
+          ?: error("Could not find Circuit origin class $originClassId")
       }
     generationSupport.addGeneratedClassAnnotations(
       generatedClass = this,
@@ -577,9 +575,7 @@ private class CircuitIrFactoryTransformer(
   private val targetResolver: CircuitIrFactoryTargetResolver,
   private val compatContext: CompatContext,
 ) : IrElementTransformerVoid(), CompatContext by compatContext {
-  private val builtinsFinder by lazy {
-    with(compatContext) { pluginContext.finderForBuiltins }
-  }
+  private val builtinsFinder by lazy { pluginContext.finderForBuiltins }
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
 
   private val composableAnnotationCtor by lazy {
@@ -600,8 +596,8 @@ private class CircuitIrFactoryTransformer(
       // Find the target info from the factory class annotations
       val circuitTargetInfo = declaration.circuitFactoryTargetData()
       val screenClass =
-        with(compatContext) {
-          pluginContext.finderFor(declaration).findClass(circuitTargetInfo.screenType)
+        context(pluginContext) {
+          declaration.fileOrNull.finder.findClass(circuitTargetInfo.screenType)
         }!!
 
       if (declaration.circuitFactoryTargetData != null) {
@@ -609,8 +605,8 @@ private class CircuitIrFactoryTransformer(
         // here. IR-generated factories already get it as part of shell creation.
         circuitTargetInfo.originClassId?.let { originClassId ->
           val originClass =
-            with(compatContext) {
-              pluginContext.finderFor(declaration).findClass(originClassId)
+            context(pluginContext) {
+              declaration.fileOrNull.finder.findClass(originClassId)
             }!!
           generationSupport.addMetadataVisibleOrigin(declaration, originClass)
         }
@@ -689,8 +685,8 @@ private class CircuitIrFactoryTransformer(
     val firFunctionSymbol =
       circuitTargetInfo.originalFunctionFirSymbol
         ?: error("Function-based factory missing original function symbol")
-    return with(compatContext) {
-        pluginContext.finderFor(createFunction).findFunctions(firFunctionSymbol.callableId)
+    return context(pluginContext) {
+        createFunction.fileOrNull.finder.findFunctions(firFunctionSymbol.callableId)
       }
       .first { irSymbol ->
         (irSymbol.owner.metadata as? FirMetadataSource.Function)?.fir?.symbol == firFunctionSymbol
@@ -794,7 +790,7 @@ private class CircuitIrFactoryTransformer(
     val targetClassId =
       circuitTargetInfo.originClassId ?: error("Class-based factory missing origin class ID")
     val targetClass =
-      with(compatContext) { pluginContext.finderFor(factoryClass).findClass(targetClassId) }
+      context(pluginContext) { factoryClass.fileOrNull.finder.findClass(targetClassId) }
         ?: error("Could not find target class: $targetClassId")
     if (targetClass.owner.kind == ClassKind.OBJECT) {
       return irGetObject(targetClass)

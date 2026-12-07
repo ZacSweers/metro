@@ -3,8 +3,8 @@
 package dev.zacsweers.metro.compiler.compat
 
 import com.google.common.truth.Truth.assertThat
+import kotlin.test.Test
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
-import org.junit.Test
 
 class CompilerVersionAliasesTest {
 

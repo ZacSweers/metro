@@ -4,8 +4,9 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
-import dev.zacsweers.metro.compiler.compat.createCompat2
-import dev.zacsweers.metro.compiler.compat.getEffectiveSeverityCompat2
+import dev.zacsweers.metro.compiler.compat.createCompat
+import dev.zacsweers.metro.compiler.compat.getEffectiveSeverityCompat
+import dev.zacsweers.metro.compiler.compat.supportsSourcelessIrDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
@@ -157,11 +158,11 @@ internal fun <A : Any> IrMetroContext.reportCompat(
       // TODO https://youtrack.jetbrains.com/issue/KT-83491
       // val sourcelessFactory = factory.asSourcelessFactory()
       val sourcelessFactory = MetroDiagnostics.SOURCELESS_METRO_ERROR
-      if (dev.zacsweers.metro.compiler.compat.supportsSourcelessIrDiagnostics) {
+      if (supportsSourcelessIrDiagnostics) {
         diagnosticReporter.report(sourcelessFactory, a as String)
       } else {
         val diagnostic =
-          sourcelessFactory.createCompat2(
+          sourcelessFactory.createCompat(
             a as String,
             effectiveDeclaration.locationOrNull(),
             languageVersionSettings,
@@ -177,7 +178,7 @@ internal fun <A : Any> IrMetroContext.reportCompat(
       return
     }
     // Apply configured warning levels before sending diagnostics to the collector.
-    val effectiveSeverity = factory.getEffectiveSeverityCompat2(languageVersionSettings)
+    val effectiveSeverity = factory.getEffectiveSeverityCompat(languageVersionSettings)
     if (effectiveSeverity == null) {
       return
     }

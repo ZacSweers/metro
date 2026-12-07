@@ -29,6 +29,7 @@ import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirAnnotationContainer
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.SessionHolder
 import org.jetbrains.kotlin.fir.analysis.checkers.classKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaredMemberScope
@@ -153,7 +154,6 @@ import org.jetbrains.kotlin.fir.types.constructType
 import org.jetbrains.kotlin.fir.types.resolvedType
 import org.jetbrains.kotlin.fir.types.toLookupTag
 import org.jetbrains.kotlin.fir.types.type
-import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.ClassIdBasedLocality
@@ -741,6 +741,7 @@ internal fun List<FirAnnotation>.mapKeyAnnotation(session: FirSession): MetroFir
 /**
  * Checks if the given [mapKeyAnnotation]'s `@MapKey` meta-annotation has `implicitClassKey = true`.
  */
+context(@Suppress("UNUSED_PARAMETER") _: SessionHolder)
 internal fun MetroFirAnnotation.hasImplicitClassKey(session: FirSession): Boolean {
   val annotationClassId = fir.toAnnotationClassIdSafe(session) ?: return false
   val annotationClassSymbol =
@@ -749,9 +750,7 @@ internal fun MetroFirAnnotation.hasImplicitClassKey(session: FirSession): Boolea
     annotationClassSymbol.resolvedCompilerAnnotationsWithClassIds
       .annotationsIn(session, session.classIds.mapKeyAnnotations)
       .firstOrNull() ?: return false
-  return with(session.compatContext) {
-    withSession(session) { mapKeyAnno.getBooleanArgument(Symbols.Names.implicitClassKey) }
-  } == true
+  return mapKeyAnno.getBooleanArgument(Symbols.Names.implicitClassKey) == true
 }
 
 /**
@@ -836,20 +835,14 @@ internal fun FirClassLikeDeclaration.markImpl(session: FirSession) {
   )
 }
 
-context(compatContext: CompatContext)
 internal fun FirClassLikeDeclaration.markAsDeprecatedHidden(session: FirSession) {
-  with(compatContext) {
-    replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
-    this@markAsDeprecatedHidden.getDeprecationsProvider(session)?.let(::replaceDeprecationsProvider)
-  }
+  replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
+  getDeprecationsProvider(session).let(::replaceDeprecationsProvider)
 }
 
-context(compatContext: CompatContext)
 internal fun FirCallableDeclaration.markAsDeprecatedHidden(session: FirSession) {
-  with(compatContext) {
-    replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
-    this@markAsDeprecatedHidden.getDeprecationsProvider(session)?.let(::replaceDeprecationsProvider)
-  }
+  replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
+  getDeprecationsProvider(session).let(::replaceDeprecationsProvider)
 }
 
 internal fun ConeTypeProjection.wrapInProviderIfNecessary(
@@ -1896,16 +1889,13 @@ internal fun buildClassReference(session: FirSession, classId: ClassId): FirGetC
     classSymbol.constructType(Array(classSymbol.typeParameterSymbols.size) { ConeStarProjection })
   return buildGetClassCall {
     argumentList = buildArgumentList {
-      arguments +=
-        with(session.compatContext) {
-          buildResolvedQualifier {
-            packageFqName = classId.packageFqName
-            relativeClassFqName = classId.relativeClassName
-            setSymbolAndQualifier(classId, classSymbol)
-            resolvedToCompanionObject = false
-            coneTypeOrNull = classType
-          }
-        }
+      arguments += buildResolvedQualifier {
+        packageFqName = classId.packageFqName
+        relativeClassFqName = classId.relativeClassName
+        setSymbolAndQualifier(classId, classSymbol)
+        resolvedToCompanionObject = false
+        coneTypeOrNull = classType
+      }
     }
     coneTypeOrNull =
       StandardClassIds.KClass.toLookupTag()

@@ -103,7 +103,7 @@ public expect val supportsIrGeneratedClasses: Boolean
   reason = CompatApi.Reason.COMPAT,
   message = "Effective diagnostic severity is protected in Kotlin 2.3.0 and 2.3.10",
 )
-public expect fun AbstractKtDiagnosticFactory.getEffectiveSeverityCompat2(
+public expect fun AbstractKtDiagnosticFactory.getEffectiveSeverityCompat(
   languageVersionSettings: LanguageVersionSettings,
 ): Severity?
 
@@ -116,7 +116,7 @@ public expect fun AbstractKtDiagnosticFactory.getEffectiveSeverityCompat2(
         https://github.com/JetBrains/kotlin/commit/5ba8a58457f2e6b4f8a943d0c17104cda6cd4484
       """,
 )
-public expect fun KtSourcelessDiagnosticFactory.createCompat2(
+public expect fun KtSourcelessDiagnosticFactory.createCompat(
   message: String,
   location: CompilerMessageSourceLocation?,
   languageVersionSettings: LanguageVersionSettings,
@@ -273,7 +273,7 @@ public expect fun FirNamedFunction.markAsCompanionBlockMember(
   reason = CompatApi.Reason.COMPAT,
   message = "MessageCollector access is being phased out in favor of diagnostic reporters",
 )
-public fun CompilerConfiguration.messageCollectorCompat2(): MessageCollector {
+public fun CompilerConfiguration.messageCollectorCompat(): MessageCollector {
   // Do not fall back to PrintingMessageCollector here. It (and MessageRenderer) are CLI-only
   // classes that IDE kotlinc distributions don't ship, so referencing them throws
   // NoClassDefFoundError when the IDE's KtCompilerPluginsCache loads Metro's registrar and

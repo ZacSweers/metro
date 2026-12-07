@@ -83,7 +83,6 @@ import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.isNothing
 import org.jetbrains.kotlin.fir.types.isUnit
-import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.JsStandardClassIds
 import org.jetbrains.kotlin.name.JvmStandardClassIds
@@ -778,9 +777,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     // The instance member scope excludes source declarations in companion blocks.
     val candidates = mutableListOf<FirNamedFunctionSymbol>()
     graph.processAllDeclarations(session) { symbol ->
-      if (
-        symbol is FirNamedFunctionSymbol && with(compatContext) { symbol.isCompanionBlockMember }
-      ) {
+      if (symbol is FirNamedFunctionSymbol && symbol.isCompanionBlockMember) {
         candidates += symbol
       }
     }
@@ -808,12 +805,9 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
 
       val source = function.source ?: continue
       val renamed = nameAnnotation?.let { function.getAnnotationByClassId(it, session) }
-      val emittedName =
-        with(compatContext) {
-          renamed?.let { withSession(session) { it.getStringArgument("name".asName()) } }
-        }
+      val emittedName = renamed?.getStringArgument("name".asName())
       // Kotlin resolves block members by source name. Platforms use the @JvmName or @JsName.
-      val isBlockMember = with(compatContext) { function.isCompanionBlockMember }
+      val isBlockMember = function.isCompanionBlockMember
       val hasSourceConflict = isBlockMember && function.name == creatorName
       val platformName = emittedName ?: function.name.asString()
       val hasPlatformNameConflict = platformName == creatorName.asString()

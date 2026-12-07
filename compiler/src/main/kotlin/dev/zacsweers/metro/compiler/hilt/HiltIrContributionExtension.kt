@@ -5,15 +5,16 @@ package dev.zacsweers.metro.compiler.hilt
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.ir.finderFor
 import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.compiler.plugin.devkit.finder
 import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.fir.backend.Fir2IrComponents
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.defaultType
+import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 
@@ -38,10 +39,7 @@ public class HiltIrContributionExtension(
    */
   private val bridge: Bridge? by memoize {
     val anyHiltClass =
-      with(compatContext) {
-          pluginContext.finderForBuiltins.findClass(HiltSymbols.InstallIn)
-        }
-        ?.owner ?: return@memoize null
+      pluginContext.finderForBuiltins.findClass(HiltSymbols.InstallIn)?.owner ?: return@memoize null
     val components = anyHiltClass as? Fir2IrComponents ?: return@memoize null
     val session = components.session
     Bridge(
@@ -121,10 +119,7 @@ public class HiltIrContributionExtension(
   }
 
   private fun findClass(classId: ClassId, callingDeclaration: IrDeclaration): IrClass? {
-    return with(compatContext) {
-        pluginContext.finderFor(callingDeclaration).findClass(classId)
-      }
-      ?.owner
+    return context(pluginContext) { callingDeclaration.fileOrNull.finder.findClass(classId) }?.owner
   }
 
   public class Factory : MetroIrContributionExtension.Factory {

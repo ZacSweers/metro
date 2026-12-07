@@ -31,16 +31,11 @@ internal class CircuitIrGenerationSupport(
   private val pluginContext: IrPluginContext,
   private val compatContext: CompatContext,
 ) : CompatContext by compatContext {
-  private val builtinsFinder by lazy {
-    with(compatContext) { pluginContext.finderForBuiltins }
-  }
+  private val builtinsFinder by lazy { pluginContext.finderForBuiltins }
 
   val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrar by lazy {
     val registrar = pluginContext.metadataDeclarationRegistrar
-    if (
-      companionBlocksFeature?.let { pluginContext.languageVersionSettings.supportsFeature(it) } ==
-        true
-    )
+    if (companionBlocksFeature?.let(pluginContext.languageVersionSettings::supportsFeature) == true)
       registrar.workaroundCompanionBlockBugs()
     else registrar
   }

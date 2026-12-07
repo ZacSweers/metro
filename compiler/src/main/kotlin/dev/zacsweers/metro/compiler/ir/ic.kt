@@ -63,7 +63,7 @@ internal fun linkDeclarationsInCompilation(callingFile: IrFile?, calleeDeclarati
     // Does it have an origin?
     val origin = calleeDeclaration.originClassId()
     if (origin != null) {
-      val finder = with(context) { callingFile.finderForSource }
+      val finder = callingFile.finderForSource
       val originClass = finder.findClass(origin)?.owner
       if (originClass != null) {
         linkDeclarationsInCompilation(callingFile = callingFile, calleeDeclaration = originClass)

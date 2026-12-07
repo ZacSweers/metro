@@ -23,8 +23,4 @@ public fun IrElement.betterDumpKotlinLike(
   options: KotlinLikeDumpOptions = KotlinLikeDumpOptions(),
   classNameTransformer: (context: IrDeclaration?, declaration: IrDeclarationWithName) -> String =
     ::nestedClassNameRenderer,
-): String {
-  return with(compat) {
-    this@betterDumpKotlinLike.dumpKotlinLike(options, classNameTransformer)
-  }
-}
+): String = dumpKotlinLike(options, classNameTransformer)

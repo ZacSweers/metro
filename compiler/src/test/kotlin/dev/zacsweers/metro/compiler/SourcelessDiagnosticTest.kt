@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.supportsSourcelessIrDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import kotlin.test.assertEquals
@@ -21,13 +20,12 @@ class SourcelessDiagnosticTest {
   // https://github.com/ZacSweers/metro/pull/3032
   @Test
   fun reportsDiagnosticWithoutSourceLocation() {
-    val compat = CompatContext.create()
     assumeTrue(supportsSourcelessIrDiagnostics)
 
     val reporter = RecordingReporter()
     val factory = MetroDiagnostics.SOURCELESS_METRO_ERROR
     val message = "Missing upstream factory"
-    with(compat) { reporter.report(factory, message) }
+    reporter.report(factory, message)
 
     assertEquals(listOf(ReportedDiagnostic(factory, message, null)), reporter.diagnostics)
   }

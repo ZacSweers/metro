@@ -278,7 +278,6 @@ internal class JavaxSymbols(
   private val javaxInteropRuntime: IrPackageFragment by lazy {
     moduleFragment.createPackage(
       "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.javax",
-      compatContext,
     )
   }
 
@@ -326,7 +325,6 @@ internal class JakartaSymbols(
   private val jakartaInteropRuntime: IrPackageFragment by lazy {
     moduleFragment.createPackage(
       "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.jakarta",
-      compatContext,
     )
   }
 
@@ -374,14 +372,12 @@ internal class GuiceSymbols(
   private val guiceInteropRuntime: IrPackageFragment by lazy {
     moduleFragment.createPackage(
       "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.guice",
-      compatContext,
     )
   }
 
   private val guiceInteropRuntimeInternal: IrPackageFragment by lazy {
     moduleFragment.createPackage(
       "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.guice.internal",
-      compatContext,
     )
   }
 
@@ -468,20 +464,18 @@ internal class DaggerSymbols(
   lateinit var jakartaSymbols: JakartaSymbols
 
   private val daggerRuntimeInternal: IrPackageFragment by lazy {
-    moduleFragment.createPackage("dagger.internal", compatContext)
+    moduleFragment.createPackage("dagger.internal")
   }
 
   private val daggerInteropRuntime: IrPackageFragment by lazy {
     moduleFragment.createPackage(
       "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.dagger",
-      compatContext,
     )
   }
 
   private val daggerInteropRuntimeInternal: IrPackageFragment by lazy {
     moduleFragment.createPackage(
       "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.dagger.internal",
-      compatContext,
     )
   }
 

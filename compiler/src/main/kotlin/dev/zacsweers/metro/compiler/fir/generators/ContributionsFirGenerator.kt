@@ -6,6 +6,7 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
 import dev.zacsweers.metro.compiler.contributionProviderAnnotationIdentity
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
 import dev.zacsweers.metro.compiler.contributionProviderTypeIdentity
@@ -58,6 +59,7 @@ import org.jetbrains.kotlin.compiler.plugin.devkit.pluginGenerated
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.SessionHolder
 import org.jetbrains.kotlin.fir.backend.native.interop.parentsWithSelf
 import org.jetbrains.kotlin.fir.caches.FirCache
 import org.jetbrains.kotlin.fir.caches.firCachesFactory
@@ -123,7 +125,7 @@ internal class ContributionsFirGenerator(
   compatContext: CompatContext,
   omitRedundantMirrors: Boolean,
   private val externalExtensions: List<MetroFirDeclarationGenerationExtension>,
-) : FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+) : FirDeclarationGenerationExtension(session), CompatContext by compatContext, SessionHolder {
 
   companion object {
     /** Suffix appended to the contributing class name for the holder class. */
@@ -140,7 +142,7 @@ internal class ContributionsFirGenerator(
   private val useDirectBindingDeclarations =
     session.shouldUseDirectBindingDeclarations(
       omitRedundantMirrors,
-      dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation,
+      supportsAnnotationArgumentInvalidation,
     )
 
   /** Resolves the scope the same way for a contribution container and its provider functions. */
@@ -881,7 +883,7 @@ internal class ContributionsFirGenerator(
       resolveBoundTypeRef(contributingClassSymbol, contribution.annotation).first?.coneTypeOrNull
     val boundSuffix =
       if (boundType != null) {
-        val boundClassId = boundType.toRegularClassSymbol(session)?.classId
+        val boundClassId = boundType.toRegularClassSymbol()?.classId
         val boundName = boundClassId?.contributionSimpleName() ?: ""
         val nullableSuffix = if (boundType.isMarkedNullable) "Nullable" else ""
         "As$nullableSuffix$boundName"
@@ -907,7 +909,7 @@ internal class ContributionsFirGenerator(
 
     val effectiveBoundType = boundType ?: contributingClassSymbol.defaultType()
     val effectiveBoundClassId =
-      effectiveBoundType.toRegularClassSymbol(session)?.classId ?: contributingClassSymbol.classId
+      effectiveBoundType.toRegularClassSymbol()?.classId ?: contributingClassSymbol.classId
     val mapKey = contribution.mapKey
     val implicitMapKeyClass =
       if (mapKey?.hasImplicitClassKey(session) == true) {
@@ -989,12 +991,12 @@ internal class ContributionsFirGenerator(
     // Collect non-Any supertypes
     val supertypes =
       contributingClassSymbol.resolvedSuperTypeRefs.filter {
-        it.coneType.toRegularClassSymbol(session)?.classId != StandardClassIds.Any
+        it.coneType.toRegularClassSymbol()?.classId != StandardClassIds.Any
       }
 
     // Check supertypes for @DefaultBinding — matches IR's resolveDefaultBinding behavior
     for (superTypeRef in supertypes) {
-      val supertypeSymbol = superTypeRef.coneType.toRegularClassSymbol(session) ?: continue
+      val supertypeSymbol = superTypeRef.coneType.toRegularClassSymbol() ?: continue
       val classId = supertypeSymbol.classId
       val result =
         defaultBindingTypeKeyCache.getOrPut(classId) {

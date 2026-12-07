@@ -27,7 +27,7 @@ import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrDeclarationGene
 import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrExtension
 import dev.zacsweers.metro.compiler.circuit.configureCircuit
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.messageCollectorCompat2
+import dev.zacsweers.metro.compiler.compat.messageCollectorCompat
 import dev.zacsweers.metro.compiler.compat.supportsCompanionBlocks
 import dev.zacsweers.metro.compiler.fir.MetroFirExtensionRegistrar
 import dev.zacsweers.metro.compiler.hilt.HiltContributionExtension
@@ -425,7 +425,7 @@ class MetroExtensionRegistrarConfigurator(
         messageCollector =
           testServices.metroMessageCollector.wrap(
             module,
-            with(compatContext) { configuration.messageCollectorCompat2() },
+            with(compatContext) { configuration.messageCollectorCompat() },
           ),
         classIds = classIds,
         options = options,

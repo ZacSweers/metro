@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.FUNCTION_INJECT_ERROR
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.FUNCTION_INJECT_TYPE_PARAMETERS_ERROR
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
 import dev.zacsweers.metro.compiler.metroAnnotations
@@ -32,10 +31,9 @@ import org.jetbrains.kotlin.name.SpecialNames
 internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppCheckerKind.Common) {
   context(context: CheckerContext, reporter: DiagnosticReporter)
   override fun check(declaration: FirCallableDeclaration) {
-    // Only check named functions (FirSimpleFunction/FirNamedFunction)
-    if (declaration !is FirFunction) return
+    // Only check named functions
+    if (declaration !is FirNamedFunction) return
     val session = context.session
-    if (!with(session.compatContext) { declaration is FirNamedFunction }) return
     val source = declaration.source ?: return
     session.trace(name = { "FunctionInjectionChecker(${declaration.symbol.callableId})" }) {
       checkImpl(declaration, source)

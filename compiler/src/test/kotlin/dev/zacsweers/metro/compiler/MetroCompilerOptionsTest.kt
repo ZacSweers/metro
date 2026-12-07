@@ -3,16 +3,13 @@
 package dev.zacsweers.metro.compiler
 
 import com.google.common.truth.Truth.assertThat
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.createCompilerConfiguration
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.junit.Test
 
 class MetroCompilerOptionsTest {
-
-  private val compatContext by lazy { CompatContext.create() }
-
   @Test
   fun `provider getters are disabled by default`() {
     assertThat(MetroOptions.buildOptions {}.forceProviderGetters).isFalse()
@@ -273,9 +270,5 @@ class MetroCompilerOptionsTest {
 
     assertThat(valid).isEqualTo(errors.isEmpty())
     return errors
-  }
-
-  private fun createCompilerConfiguration(): CompilerConfiguration {
-    return with(compatContext) { createCompilerConfiguration() }
   }
 }

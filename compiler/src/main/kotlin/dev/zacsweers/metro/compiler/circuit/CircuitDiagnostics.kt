@@ -12,15 +12,14 @@ import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.TYPE_
 import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.VISIBILITY_MODIFIER
 import org.jetbrains.kotlin.diagnostics.rendering.BaseDiagnosticRendererFactory
 import org.jetbrains.kotlin.diagnostics.rendering.CommonRenderers.STRING
-import org.jetbrains.kotlin.psi.KtElement
 
 internal object CircuitDiagnostics : KtDiagnosticsContainer() {
-  val CIRCUIT_INJECT_ERROR by error1<KtElement, String>(NAME_IDENTIFIER)
-  val CIRCUIT_SERIALIZABLE_ERROR by error1<KtElement, String>(NAME_IDENTIFIER)
-  val CIRCUIT_SERIALIZABLE_VISIBILITY_ERROR by error1<KtElement, String>(VISIBILITY_MODIFIER)
-  val CIRCUIT_SERIALIZABLE_ABSTRACT_ERROR by error1<KtElement, String>(ABSTRACT_MODIFIER)
-  val CIRCUIT_SERIALIZABLE_INNER_ERROR by error1<KtElement, String>(INNER_MODIFIER)
-  val CIRCUIT_SERIALIZABLE_TYPE_PARAMETERS_ERROR by error1<KtElement, String>(TYPE_PARAMETERS_LIST)
+  val CIRCUIT_INJECT_ERROR by error1<String>(NAME_IDENTIFIER)
+  val CIRCUIT_SERIALIZABLE_ERROR by error1<String>(NAME_IDENTIFIER)
+  val CIRCUIT_SERIALIZABLE_VISIBILITY_ERROR by error1<String>(VISIBILITY_MODIFIER)
+  val CIRCUIT_SERIALIZABLE_ABSTRACT_ERROR by error1<String>(ABSTRACT_MODIFIER)
+  val CIRCUIT_SERIALIZABLE_INNER_ERROR by error1<String>(INNER_MODIFIER)
+  val CIRCUIT_SERIALIZABLE_TYPE_PARAMETERS_ERROR by error1<String>(TYPE_PARAMETERS_LIST)
 
   override fun getRendererFactory(): BaseDiagnosticRendererFactory = CircuitErrorMessages
 }

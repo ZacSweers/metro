@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
@@ -53,7 +54,7 @@ internal class BindingMirrorClassFirGenerator(
   private val useDirectBindingDeclarations =
     session.shouldUseDirectBindingDeclarations(
       omitRedundantMirrors,
-      dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation,
+      supportsAnnotationArgumentInvalidation,
     )
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {

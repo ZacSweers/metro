@@ -25,7 +25,7 @@ private val LEGACY_IS_IDE: Boolean by lazy {
  * versions we use [AnalysisFlags].
  */
 internal fun CompilerConfiguration.isIdeMode(
-  compilerVersion: org.jetbrains.kotlin.tooling.core.KotlinToolingVersion?,
+  compilerVersion: KotlinToolingVersion?,
   legacyIdeDetection: () -> Boolean = { LEGACY_IS_IDE },
 ): Boolean {
   // Older IDEs don't populate the language settings passed to compiler plugins.

@@ -63,7 +63,7 @@ public actual val supportsAutomaticDeclarationFinderTracking: Boolean
   reason = CompatApi.Reason.COMPAT,
   message = "Effective diagnostic severity is protected in Kotlin 2.3.0 and 2.3.10",
 )
-public actual fun AbstractKtDiagnosticFactory.getEffectiveSeverityCompat2(
+public actual fun AbstractKtDiagnosticFactory.getEffectiveSeverityCompat(
   languageVersionSettings: LanguageVersionSettings,
 ): Severity? = getEffectiveSeverity(languageVersionSettings)
 
@@ -80,7 +80,7 @@ private interface DiagnosticContextCompat {
         https://github.com/JetBrains/kotlin/commit/5ba8a58457f2e6b4f8a943d0c17104cda6cd4484
       """,
 )
-public actual fun KtSourcelessDiagnosticFactory.createCompat2(
+public actual fun KtSourcelessDiagnosticFactory.createCompat(
   message: String,
   location: CompilerMessageSourceLocation?,
   languageVersionSettings: LanguageVersionSettings,

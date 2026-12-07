@@ -99,8 +99,7 @@ internal interface IrDependencyGraph {
   ): IrGeneratedDeclarationsRegistrar {
     val registrar = pluginContext.metadataDeclarationRegistrar
     return if (
-      companionBlocksFeature?.let { pluginContext.languageVersionSettings.supportsFeature(it) } ==
-        true
+      companionBlocksFeature?.let(pluginContext.languageVersionSettings::supportsFeature) == true
     )
       registrar.workaroundCompanionBlockBugs()
     else registrar
@@ -178,7 +177,7 @@ internal interface IrDependencyGraph {
   fun provideBuiltinsFinder(
     pluginContext: IrPluginContext,
     compatContext: CompatContext,
-  ): DeclarationFinder = with(compatContext) { pluginContext.finderForBuiltins }
+  ): DeclarationFinder = pluginContext.finderForBuiltins
 
   @Provides
   @SingleIn(IrScope::class)

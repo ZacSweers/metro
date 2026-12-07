@@ -35,7 +35,7 @@ private fun List<FirAnnotation>.copy(newParent: FirBasedSymbol<*>): List<FirAnno
 context(compatContext: CompatContext)
 private fun FirAnnotation.copy(newParent: FirBasedSymbol<*>): FirAnnotation {
   if (this !is FirAnnotationCall) return this
-  return NonAcceptingFirAnnotationCall(compatContext, this, newParent)
+  return NonAcceptingFirAnnotationCall(this, newParent)
 }
 
 private interface FirAnnotationCallCompat {
@@ -49,12 +49,11 @@ private interface FirAnnotationCallCompat {
  * https://kotlinlang.slack.com/archives/C7L3JB43G/p1737173850965089
  */
 private class NonAcceptingFirAnnotationCall(
-  private val compatContext: CompatContext,
   private val delegate: FirAnnotationCall,
   override val containingDeclarationSymbol: FirBasedSymbol<*>,
 ) : FirAnnotationCall(), FirAnnotationCallCompat {
   override val source: KtSourceElement?
-    get() = with(compatContext) { delegate.source?.pluginGenerated() }
+    get() = delegate.source?.pluginGenerated()
 
   @UnresolvedExpressionTypeAccess
   override val coneTypeOrNull: ConeKotlinType?

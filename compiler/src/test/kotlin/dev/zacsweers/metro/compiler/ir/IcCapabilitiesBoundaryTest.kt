@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.ir
 
 import com.google.common.truth.Truth.assertThat
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
 import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
 import dev.zacsweers.metro.compiler.compat.supportsAutomaticDeclarationFinderTracking
@@ -17,7 +16,6 @@ class IcCapabilitiesBoundaryTest {
   fun `compat capabilities match their compiler boundaries`() {
     val compilerVersion =
       CompilerVersionAliases.map(KotlinToolingVersion(KotlinCompilerVersion.getVersion()!!))
-    val context = CompatContext
 
     assertThat(supportsAutomaticDeclarationFinderTracking)
       .isEqualTo(compilerVersion >= KotlinToolingVersion("2.3.20"))

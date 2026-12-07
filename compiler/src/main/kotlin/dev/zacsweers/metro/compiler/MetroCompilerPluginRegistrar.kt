@@ -11,7 +11,7 @@ import dev.zacsweers.metro.compiler.circuit.generateCircuitSerializerRegistratio
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
 import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
-import dev.zacsweers.metro.compiler.compat.messageCollectorCompat2
+import dev.zacsweers.metro.compiler.compat.messageCollectorCompat
 import dev.zacsweers.metro.compiler.compat.supportsCompanionBlocks
 import dev.zacsweers.metro.compiler.fir.MetroFirExtensionRegistrar
 import dev.zacsweers.metro.compiler.ir.MetroIrGenerationExtension
@@ -75,7 +75,7 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
 
     val classIds = ClassIds.fromOptions(options)
 
-    val realMessageCollector = with(compatContext) { configuration.messageCollectorCompat2() }
+    val realMessageCollector = with(compatContext) { configuration.messageCollectorCompat() }
     val messageCollector =
       if (options.debug) {
         DebugMessageCollector(realMessageCollector)
@@ -101,11 +101,7 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
         return
       }
       val blocksEnabled =
-        with(compatContext) {
-          companionBlocksFeature?.let {
-            configuration.languageVersionSettings.supportsFeature(it)
-          } == true
-        }
+        companionBlocksFeature?.let(configuration.languageVersionSettings::supportsFeature) == true
       if (!blocksEnabled) {
         messageCollector.report(
           CompilerMessageSeverity.ERROR,
@@ -173,65 +169,61 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
 
     val traceContext = TraceContext(options)
 
-    with(compatContext) {
-      FirExtensionRegistrarAdapter.registerExtension(
-        MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext),
-      )
-    }
+    FirExtensionRegistrarAdapter.registerExtension(
+      MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext),
+    )
 
     if (!isIde) {
       val lookupTracker = configuration[CommonConfigurationKeys.LOOKUP_TRACKER]
       val expectActualTracker: ExpectActualTracker =
         configuration[CommonConfigurationKeys.EXPECT_ACTUAL_TRACKER, ExpectActualTracker.DoNothing]
-      with(compatContext) {
-        if (options.enableCircuitCodegen) {
-          if (options.generateClassesInIr) {
-            if (!options.generateCircuitSerializerRegistrationsInFir) {
-              IrGenerationExtension.registerExtension(
-                CircuitSerializableIrDeclarationGenerationExtension.create(
-                  compatContext = compatContext,
-                ),
-              )
-            }
-            if (!options.generateCircuitFactoriesInFir) {
-              IrGenerationExtension.registerExtension(
-                CircuitIrDeclarationGenerationExtension.create(
-                  classIds = classIds,
-                  compatContext = compatContext,
-                ),
-              )
-            }
+      if (options.enableCircuitCodegen) {
+        if (options.generateClassesInIr) {
+          if (!options.generateCircuitSerializerRegistrationsInFir) {
+            IrGenerationExtension.registerExtension(
+              CircuitSerializableIrDeclarationGenerationExtension.create(
+                compatContext = compatContext,
+              ),
+            )
           }
-          // Register Circuit's body transformers before Metro's main IR pipeline.
-          IrGenerationExtension.registerExtension(
-            CircuitIrExtension(
-              generateClassesInIr = options.generateClassesInIr,
-              function0Types = classIds.function0Types,
-              assistedFactoryAnnotations = classIds.assistedFactoryAnnotations,
-              injectAnnotations = classIds.allInjectAnnotations,
-              qualifierAnnotations = classIds.qualifierAnnotations,
-              compatContext = compatContext,
-            ),
-          )
-          IrGenerationExtension.registerExtension(
-            CircuitSerializableIrExtension.create(
-              generateClassesInIr = options.generateClassesInIr,
-              compatContext = compatContext,
-            ),
-          )
+          if (!options.generateCircuitFactoriesInFir) {
+            IrGenerationExtension.registerExtension(
+              CircuitIrDeclarationGenerationExtension.create(
+                classIds = classIds,
+                compatContext = compatContext,
+              ),
+            )
+          }
         }
+        // Register Circuit's body transformers before Metro's main IR pipeline.
         IrGenerationExtension.registerExtension(
-          MetroIrGenerationExtension(
-            messageCollector = messageCollector,
-            classIds = classIds,
-            options = options,
-            lookupTracker = lookupTracker,
-            expectActualTracker = expectActualTracker,
+          CircuitIrExtension(
+            generateClassesInIr = options.generateClassesInIr,
+            function0Types = classIds.function0Types,
+            assistedFactoryAnnotations = classIds.assistedFactoryAnnotations,
+            injectAnnotations = classIds.allInjectAnnotations,
+            qualifierAnnotations = classIds.qualifierAnnotations,
             compatContext = compatContext,
-            traceContext = traceContext,
+          ),
+        )
+        IrGenerationExtension.registerExtension(
+          CircuitSerializableIrExtension.create(
+            generateClassesInIr = options.generateClassesInIr,
+            compatContext = compatContext,
           ),
         )
       }
+      IrGenerationExtension.registerExtension(
+        MetroIrGenerationExtension(
+          messageCollector = messageCollector,
+          classIds = classIds,
+          options = options,
+          lookupTracker = lookupTracker,
+          expectActualTracker = expectActualTracker,
+          compatContext = compatContext,
+          traceContext = traceContext,
+        ),
+      )
     }
   }
 }

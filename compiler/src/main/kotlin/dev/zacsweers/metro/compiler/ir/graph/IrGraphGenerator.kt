@@ -758,7 +758,7 @@ internal class IrGraphGenerator(
               .asName()
           visibility = DescriptorVisibilities.PRIVATE
         }
-          .apply apply2@{
+          .apply {
             addBackingField {
               type = parentGraphType
               visibility = DescriptorVisibilities.PRIVATE
@@ -1310,12 +1310,10 @@ internal class IrGraphGenerator(
           visibility = DescriptorVisibilities.INTERNAL
         }
           .apply {
-            this@apply.addBackingField(
-              {
-                type = shard.shardClass.typeWith()
-                visibility = DescriptorVisibilities.PRIVATE
-              },
-            )
+            addBackingField {
+              type = shard.shardClass.typeWith()
+              visibility = DescriptorVisibilities.PRIVATE
+            }
           }
         result[shard.index] = shardField
       }

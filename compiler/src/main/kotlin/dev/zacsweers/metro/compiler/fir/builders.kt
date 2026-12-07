@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.setSourceAndLocality
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
@@ -83,37 +82,34 @@ internal fun FirDeclarationGenerationExtension.generateMemberFunction(
   body: FirNamedFunctionBuilder.() -> Unit = {},
 ): FirFunction {
   contract { callsInPlace(body, InvocationKind.EXACTLY_ONCE) }
-  return with(session.compatContext) {
-    buildNamedFunction {
-      resolvePhase = FirResolvePhase.BODY_RESOLVE
-      moduleData = session.moduleData
-      this.origin = origin
+  return buildNamedFunction {
+    resolvePhase = FirResolvePhase.BODY_RESOLVE
+    moduleData = session.moduleData
+    this.origin = origin
 
-      setSourceAndLocality(owner)
+    setSourceAndLocality(owner)
 
-      val functionSymbol = FirNamedFunctionSymbol(callableId)
-      symbol = functionSymbol
-      name = callableId.callableName
+    val functionSymbol = FirNamedFunctionSymbol(callableId)
+    symbol = functionSymbol
+    name = callableId.callableName
 
-      status =
-        FirResolvedDeclarationStatusImpl(
-          visibility,
-          modality,
-          Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-        )
+    status =
+      FirResolvedDeclarationStatusImpl(
+        visibility,
+        modality,
+        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
+      )
 
-      dispatchReceiverType = owner.constructType()
+    dispatchReceiverType = owner.constructType()
 
-      body()
+    body()
 
-      // Must go after body() because type parameters are added there
-      returnTypeRef = returnTypeProvider(typeParameters).toFirResolvedTypeRef()
-    }
+    // Must go after body() because type parameters are added there
+    returnTypeRef = returnTypeProvider(typeParameters).toFirResolvedTypeRef()
   }
 }
 
 @OptIn(SymbolInternals::class)
-context(compatContext: CompatContext)
 internal fun FirDeclarationGenerationExtension.copyParameters(
   functionBuilder: FirNamedFunctionBuilder,
   sourceParameters: List<MetroFirValueParameter>,
@@ -152,35 +148,24 @@ internal fun FirDeclarationGenerationExtension.copyParameters(
             }
         }
         else -> {
-          with(compatContext) {
-              // We don't assign a source here. Even using fakeElement() still sometimes results
-              // in
-              // using mismatched offsets, regardless of the kind
-              buildValueParameterCopy(
-                originalFir as FirValueParameter,
-              ) // We don't assign a source here. Even using fakeElement() still sometimes results
-              // in
-              // using mismatched offsets, regardless of the kind
-              {
-                name = original.name
-                origin = Keys.RegularParameter.origin
-                symbol = FirValueParameterSymbol()
-                containingDeclarationSymbol = functionBuilder.symbol
-                parameterInit(original)
-                if (originalFir.symbol.hasDefaultValue) {
-                  if (originalFir.symbol.hasMetroDefault(session)) {
-                    if (!copyParameterDefaults) {
-                      defaultValue = buildSafeDefaultValueStub(session)
-                    }
-                  } else {
-                    defaultValue = null
+          buildValueParameterCopy(originalFir as FirValueParameter) {
+              name = original.name
+              origin = Keys.RegularParameter.origin
+              symbol = FirValueParameterSymbol()
+              containingDeclarationSymbol = functionBuilder.symbol
+              parameterInit(original)
+              if (originalFir.symbol.hasDefaultValue) {
+                if (originalFir.symbol.hasMetroDefault(session)) {
+                  if (!copyParameterDefaults) {
+                    defaultValue = buildSafeDefaultValueStub(session)
                   }
+                } else {
+                  defaultValue = null
                 }
-                // We don't assign a source here. Even using fakeElement() still sometimes results
-                // in
-                // using mismatched offsets, regardless of the kind
-                source = null
               }
+              // We don't assign a source here. Even using fakeElement() still sometimes results in
+              // using mismatched offsets, regardless of the kind
+              source = null
             }
             .apply {
               context(session.compatContext) { replaceAnnotationsSafe(original.symbol.annotations) }

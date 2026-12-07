@@ -93,7 +93,7 @@ class MetroIdeModeTest {
   }
 
   private fun configuration(ideMode: Boolean? = null): CompilerConfiguration {
-    val configuration = with(compatContext) { createCompilerConfiguration() }
+    val configuration = createCompilerConfiguration()
     if (ideMode != null) {
       configuration.languageVersionSettings =
         LanguageVersionSettingsImpl(

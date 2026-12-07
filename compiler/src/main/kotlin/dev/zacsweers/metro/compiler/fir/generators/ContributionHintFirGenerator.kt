@@ -31,7 +31,7 @@ import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
-import org.jetbrains.kotlin.fir.plugin.createTopLevelFunction as createTopLevelFunctionNative
+import org.jetbrains.kotlin.fir.plugin.createTopLevelFunction
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.scopes.getSingleClassifier
 import org.jetbrains.kotlin.fir.scopes.impl.declaredMemberScope
@@ -189,18 +189,17 @@ internal class ContributionHintFirGenerator(
       .map { contributingClass ->
         val containingFileName =
           HintGenerator.hintFileName(contributingClass.classId, callableId.callableName)
-        createTopLevelFunctionNative(
+        createTopLevelFunction(
             Keys.ContributionHint,
             callableId,
             session.builtinTypes.unitType.coneType,
             containingFileName = containingFileName,
-            config = {
-              visibility = contributingClass.visibility
-              valueParameter(Symbols.Names.contributed, { contributingClass.constructType(it) })
-            },
-          )
+          ) {
+            visibility = contributingClass.visibility
+            valueParameter(Symbols.Names.contributed, { contributingClass.constructType(it) })
+          }
           .apply { markAsDeprecatedHidden(session) }
-          .symbol as FirNamedFunctionSymbol
+          .symbol
       }
   }
 

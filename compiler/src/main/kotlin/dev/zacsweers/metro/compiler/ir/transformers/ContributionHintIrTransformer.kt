@@ -12,7 +12,6 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
-import dev.zacsweers.metro.compiler.ir.builtinsFinderCompat
 import dev.zacsweers.metro.compiler.ir.linkDeclarationsInCompilation
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.originClassId
@@ -25,6 +24,7 @@ import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.scopeHintFunctionName
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.builders.irString
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -105,7 +105,7 @@ internal class ContributionHintIrTransformer(
     if (isJvm) {
       file.fileForTopLevelPluginDeclarationsCompat = false
       val jvmNameConstructor =
-        builtinsFinderCompat()
+        finderForBuiltins
           .findClass(ClassId.topLevel(JvmStandardClassIds.JVM_NAME))!!
           .owner
           .primaryConstructor!!

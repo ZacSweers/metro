@@ -40,7 +40,6 @@ import dev.zacsweers.metro.compiler.toSafeIdentifier
 import java.io.File
 import kotlin.io.path.name
 import org.jetbrains.kotlin.DeprecatedForRemovalCompilerApi
-import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.common.ir.createExtensionReceiver
 import org.jetbrains.kotlin.backend.common.lower.DeclarationIrBuilder
@@ -49,8 +48,8 @@ import org.jetbrains.kotlin.backend.jvm.ir.isWithFlexibleNullability
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageLocationWithRange
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSourceLocation
+import org.jetbrains.kotlin.compiler.plugin.devkit.finder
 import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
-import org.jetbrains.kotlin.compiler.plugin.devkit.finderForSource
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -1999,9 +1998,7 @@ internal fun buildAnnotation(
   body: IrBuilderWithScope.(IrConstructorCall) -> Unit = {},
 ): IrAnnotationKotlin {
   return context.createIrBuilder(symbol).run {
-    with(irAnnotationCompatContext) {
-      this@run.irAnnotation(callee = callee, typeArguments = emptyList()).also { body(it) }
-    }
+    irAnnotation(callee = callee, typeArguments = emptyList()).also { body(it) }
   }
 }
 
@@ -2661,8 +2658,7 @@ internal fun IrBuilderWithScope.instanceFactory(
 
   val primitiveFactoryCidOrNull = primitiveFactoryClassId(type, arg)
   if (primitiveFactoryCidOrNull == Symbols.ClassIds.BooleanFactory) {
-    context
-      .builtinsFinderCompat()
+    context.finderForBuiltins
       .findClass(Symbols.ClassIds.BooleanFactory)
       ?.owner
       ?.companionObject()
@@ -2677,7 +2673,7 @@ internal fun IrBuilderWithScope.instanceFactory(
 
   primitiveFactoryCidOrNull?.let { primitiveFactoryClassId ->
     val constructor =
-      context.builtinsFinderCompat().findClass(primitiveFactoryClassId)?.owner?.primaryConstructor
+      context.finderForBuiltins.findClass(primitiveFactoryClassId)?.owner?.primaryConstructor
     if (constructor != null) {
       return irCallConstructor(constructor.symbol, emptyList()).apply { arguments[0] = arg }
     }
@@ -2991,17 +2987,6 @@ internal fun <T : Any> IrPluginContext.withIrBuilder(
   return createIrBuilder(symbol).run(block)
 }
 
-context(compatContext: CompatContext)
-internal fun IrPluginContext.finderFor(from: IrDeclaration): DeclarationFinder {
-  return with(compatContext) {
-    from.fileOrNull?.let { it.finderForSource } ?: this@finderFor.finderForBuiltins
-  }
-}
-
-internal fun IrMetroContext.builtinsFinderCompat(): DeclarationFinder {
-  return finderForBuiltins
-}
-
 context(context: IrMetroContext)
 internal fun IrDeclaration.lookupClass(classId: ClassId): IrClassSymbol? {
   if (
@@ -3010,7 +2995,7 @@ internal fun IrDeclaration.lookupClass(classId: ClassId): IrClassSymbol? {
   ) {
     trackClassLookup(this, classId)
   }
-  return with(context) { pluginContext.finderFor(this@lookupClass).findClass(classId) }
+  return fileOrNull.finder.findClass(classId)
 }
 
 context(context: IrMetroContext)
@@ -3023,7 +3008,7 @@ internal fun IrDeclaration.lookupFunctions(
   ) {
     trackCallableLookup(this, callableId)
   }
-  return with(context) { pluginContext.finderFor(this@lookupFunctions).findFunctions(callableId) }
+  return fileOrNull.finder.findFunctions(callableId)
 }
 
 context(context: IrMetroContext)
@@ -3047,7 +3032,7 @@ internal fun IrDeclaration.lookupProperties(callableId: CallableId): Collection<
   ) {
     trackCallableLookup(this, callableId)
   }
-  return with(context) { pluginContext.finderFor(this@lookupProperties).findProperties(callableId) }
+  return fileOrNull.finder.findProperties(callableId)
 }
 
 internal fun IrBuilderWithScope.irGetProperty(

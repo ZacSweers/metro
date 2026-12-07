@@ -285,16 +285,16 @@ internal class Symbols(
   }
 
   private val metroRuntime: IrPackageFragment by lazy {
-    moduleFragment.createPackage(StringNames.METRO_RUNTIME_PACKAGE, compatContext)
+    moduleFragment.createPackage(StringNames.METRO_RUNTIME_PACKAGE)
   }
   private val metroRuntimeInternal: IrPackageFragment by lazy {
-    moduleFragment.createPackage(StringNames.METRO_RUNTIME_INTERNAL_PACKAGE, compatContext)
+    moduleFragment.createPackage(StringNames.METRO_RUNTIME_INTERNAL_PACKAGE)
   }
   private val stdlib: IrPackageFragment by lazy {
-    moduleFragment.createPackage(kotlinPackageFqn.asString(), compatContext)
+    moduleFragment.createPackage(kotlinPackageFqn.asString())
   }
   private val stdlibCollections: IrPackageFragment by lazy {
-    moduleFragment.createPackage(kotlinCollectionsPackageFqn.asString(), compatContext)
+    moduleFragment.createPackage(kotlinCollectionsPackageFqn.asString())
   }
 
   /** Getter for the `kotlin.jvm.java` extension property on `KClass<T>` -> `Class<T>`. */
@@ -1036,11 +1036,8 @@ internal class Symbols(
     get() = classIds.lazyTypes
 }
 
-internal fun IrModuleFragment.createPackage(
-  packageName: String,
-  compatContext: CompatContext,
-): IrPackageFragment =
-  with(compatContext) { this@createPackage.createEmptyExternalPackageFragment(FqName(packageName)) }
+internal fun IrModuleFragment.createPackage(packageName: String): IrPackageFragment =
+  createEmptyExternalPackageFragment(FqName(packageName))
 
 internal val FqName.classId
   get() = ClassId.topLevel(this)
