@@ -57,8 +57,16 @@ pluginManager.withPlugin("java") {
   extensions.configure<JavaPluginExtension> {
     toolchain { languageVersion.convention(JavaLanguageVersion.of(jdkVersion)) }
   }
+}
+
+pluginManager.withPlugin("java-base") {
   tasks.withType<JavaCompile>().configureEach {
-    options.release.convention(metroExtension.jvmTarget.map(String::toInt))
+    // AGP manages its own Java compiles and rejects --release because it sets up the bootclasspath
+    // itself (see issuetracker.google.com/278800528).
+    val isAndroidProject = pluginManager.hasPlugin("com.android.base")
+    if (!isAndroidProject) {
+      options.release.convention(metroExtension.jvmTarget.map(String::toInt))
+    }
   }
 }
 
