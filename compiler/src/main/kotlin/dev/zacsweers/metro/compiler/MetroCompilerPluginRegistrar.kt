@@ -10,7 +10,6 @@ import dev.zacsweers.metro.compiler.circuit.generateCircuitFactoriesInFir
 import dev.zacsweers.metro.compiler.circuit.generateCircuitSerializerRegistrationsInFir
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
-import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
 import dev.zacsweers.metro.compiler.compat.messageCollectorCompat2
 import dev.zacsweers.metro.compiler.compat.supportsCompanionBlocks
@@ -29,6 +28,7 @@ import org.jetbrains.kotlin.config.KotlinCompilerVersion
 import org.jetbrains.kotlin.config.languageVersionSettings
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
   override fun CompilerPluginRegistrar.ExtensionStorage.registerExtensions(

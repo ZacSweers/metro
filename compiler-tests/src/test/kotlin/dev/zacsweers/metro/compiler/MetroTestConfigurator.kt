@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler
 
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
-import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import dev.zacsweers.metro.compiler.test.COMPILER_VERSION
 import org.jetbrains.kotlin.compiler.plugin.devkit.services.BUILD_COMPILER_VERSION
 import org.jetbrains.kotlin.test.builders.RegisteredDirectivesBuilder
@@ -14,6 +13,7 @@ import org.jetbrains.kotlin.test.services.MetaTestConfigurator
 import org.jetbrains.kotlin.test.services.TestServices
 import org.jetbrains.kotlin.test.services.moduleStructure
 import org.jetbrains.kotlin.test.services.testInfo
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 class MetroTestConfigurator(testServices: TestServices) : MetaTestConfigurator(testServices) {
   override val directiveContainers: List<DirectivesContainer>

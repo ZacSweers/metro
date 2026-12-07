@@ -12,7 +12,6 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.capitalizeUS
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.exitProcessing
@@ -147,7 +146,6 @@ import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
-import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isFakeOverride
@@ -159,6 +157,7 @@ import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.packageFqName
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.primaryConstructor
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.ir.util.simpleFunctions
 import org.jetbrains.kotlin.name.CallableId
@@ -703,7 +702,7 @@ internal class BindingContainerTransformer(
       val isPropertyAccessor = function.isPropertyAccessor
       val callableId =
         if (isPropertyAccessor) {
-          function.propertyIfAccessorCompat.expectAs<IrProperty>().callableId
+          function.propertyIfAccessor.expectAs<IrProperty>().callableId
         } else {
           function.callableId
         }
@@ -1154,7 +1153,7 @@ internal class BindingContainerTransformer(
                 is IrSimpleFunction -> {
                   callableId =
                     if (decl.isPropertyAccessor) {
-                      decl.propertyIfAccessorCompat.expectAs<IrProperty>().callableId
+                      decl.propertyIfAccessor.expectAs<IrProperty>().callableId
                     } else {
                       decl.callableId
                     }
@@ -1568,7 +1567,7 @@ internal class BindingContainerTransformer(
   }
 
   private fun IrClass.addCallableMetadataAnnotation(reference: CallableReference) {
-    val target = reference.callee?.owner?.propertyIfAccessorCompat ?: reference.backingField
+    val target = reference.callee?.owner?.propertyIfAccessor ?: reference.backingField
     val callableMetadata =
       buildAnnotation(symbol, metroSymbols.callableMetadataAnnotationConstructor) { annotation ->
         with(pluginContext.createIrBuilder(symbol)) {
@@ -1577,7 +1576,7 @@ internal class BindingContainerTransformer(
             irString(
               reference.callee
                 ?.owner
-                ?.propertyIfAccessorCompat
+                ?.propertyIfAccessor
                 ?.expectAsOrNull<IrProperty>()
                 ?.name
                 ?.asString() ?: "",
@@ -1661,7 +1660,7 @@ private fun IrOverridableDeclaration<*>.daggerProviderSourceName(): String {
       is IrProperty -> name.asString()
       is IrSimpleFunction ->
         if (isPropertyAccessor) {
-          propertyIfAccessorCompat.expectAs<IrProperty>().name.asString()
+          propertyIfAccessor.expectAs<IrProperty>().name.asString()
         } else {
           name.asString()
         }

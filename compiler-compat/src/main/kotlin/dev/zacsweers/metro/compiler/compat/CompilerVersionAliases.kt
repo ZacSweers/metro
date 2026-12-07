@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.compat
 
 import org.jetbrains.kotlin.compiler.plugin.devkit.CompilerVersionAliases as DevKitCompilerVersionAliases
 import org.jetbrains.kotlin.compiler.plugin.devkit.CompilerVersionAliases.ideBranchPoint
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 public object CompilerVersionAliases {
   /**

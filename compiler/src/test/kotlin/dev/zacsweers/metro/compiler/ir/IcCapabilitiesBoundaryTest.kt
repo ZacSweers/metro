@@ -5,11 +5,11 @@ package dev.zacsweers.metro.compiler.ir
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
-import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
 import dev.zacsweers.metro.compiler.compat.supportsAutomaticDeclarationFinderTracking
 import dev.zacsweers.metro.compiler.compat.supportsIrGeneratedClasses
 import org.jetbrains.kotlin.config.KotlinCompilerVersion
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.junit.Test
 
 class IcCapabilitiesBoundaryTest {

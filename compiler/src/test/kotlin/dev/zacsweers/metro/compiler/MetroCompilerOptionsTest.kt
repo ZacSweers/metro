@@ -4,9 +4,9 @@ package dev.zacsweers.metro.compiler
 
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.junit.Test
 
 class MetroCompilerOptionsTest {

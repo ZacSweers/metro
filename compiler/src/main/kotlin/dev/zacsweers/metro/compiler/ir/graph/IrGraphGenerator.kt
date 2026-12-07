@@ -8,7 +8,6 @@ import androidx.collection.emptyIntObjectMap
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.graph.WrappedType
@@ -115,6 +114,7 @@ import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.properties
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.ir.util.statements
 import org.jetbrains.kotlin.load.java.JavaDescriptorVisibilities
 import org.jetbrains.kotlin.load.java.JvmAbi
@@ -722,7 +722,7 @@ internal class IrGraphGenerator(
   }
 
   private fun runtimeTraceCallableName(function: IrSimpleFunction): String {
-    val declaration = function.propertyIfAccessorCompat
+    val declaration = function.propertyIfAccessor
     return if (declaration is IrProperty) {
       declaration.name.asString()
     } else {
@@ -2192,7 +2192,7 @@ internal class IrGraphGenerator(
       val irFunction = function.ir
       irFunction.apply {
         val declarationToFinalize =
-          irFunction.propertyIfAccessorCompat.expectAs<IrOverridableDeclaration<*>>()
+          irFunction.propertyIfAccessor.expectAs<IrOverridableDeclaration<*>>()
         if (declarationToFinalize.isFakeOverride) {
           declarationToFinalize.finalizeFakeOverride(graphClass.thisReceiverOrFail)
         }
@@ -2369,8 +2369,7 @@ internal class IrGraphGenerator(
         // original declarations and we need to implement their fake overrides here
         val irFunction = function.ir
         irFunction.apply {
-          val declarationToFinalize =
-            propertyIfAccessorCompat.expectAs<IrOverridableDeclaration<*>>()
+          val declarationToFinalize = propertyIfAccessor.expectAs<IrOverridableDeclaration<*>>()
           if (declarationToFinalize.isFakeOverride) {
             declarationToFinalize.finalizeFakeOverride(graphClass.thisReceiverOrFail)
           }
@@ -2394,7 +2393,7 @@ internal class IrGraphGenerator(
         val irFunction = function.ir
         irFunction.apply {
           val declarationToFinalize =
-            irFunction.propertyIfAccessorCompat.expectAs<IrOverridableDeclaration<*>>()
+            irFunction.propertyIfAccessor.expectAs<IrOverridableDeclaration<*>>()
           if (declarationToFinalize.isFakeOverride) {
             declarationToFinalize.finalizeFakeOverride(graphClass.thisReceiverOrFail)
           }

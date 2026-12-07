@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.ir.graph
 
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.Origins
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.graph.computeLowerPriorityContributions
 import dev.zacsweers.metro.compiler.graph.explanation.BindingReason
 import dev.zacsweers.metro.compiler.ir.BindsCallable
@@ -57,6 +56,7 @@ import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.name.ClassId
 
 /**
@@ -568,7 +568,7 @@ internal class BindingGraphGenerator(
       )
 
       // Record an IC lookup
-      trackClassLookup(node.sourceGraph, getter.propertyIfAccessorCompat.parentAsClass)
+      trackClassLookup(node.sourceGraph, getter.propertyIfAccessor.parentAsClass)
       trackFunctionCall(node.sourceGraph, getter)
     }
 
@@ -583,7 +583,7 @@ internal class BindingGraphGenerator(
         trackFunctionCall(node.sourceGraph, multibindsCallable.function)
         trackClassLookup(
           node.sourceGraph,
-          multibindsCallable.function.propertyIfAccessorCompat.parentAsClass,
+          multibindsCallable.function.propertyIfAccessor.parentAsClass,
         )
 
         val contextKey = IrContextualTypeKey(multibindsCallable.typeKey)
