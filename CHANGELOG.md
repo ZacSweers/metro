@@ -4,6 +4,10 @@ Changelog
 **Unreleased**
 --------------
 
+### Fixes
+
+- **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
+
 1.6.1
 -----
 
