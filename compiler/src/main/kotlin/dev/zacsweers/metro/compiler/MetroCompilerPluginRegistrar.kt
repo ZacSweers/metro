@@ -11,9 +11,13 @@ import dev.zacsweers.metro.compiler.circuit.generateCircuitSerializerRegistratio
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
+import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
+import dev.zacsweers.metro.compiler.compat.messageCollectorCompat2
+import dev.zacsweers.metro.compiler.compat.supportsCompanionBlocks
 import dev.zacsweers.metro.compiler.fir.MetroFirExtensionRegistrar
 import dev.zacsweers.metro.compiler.ir.MetroIrGenerationExtension
 import dev.zacsweers.metro.compiler.tracing.TraceContext
+import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSourceLocation
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
@@ -23,6 +27,7 @@ import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.KotlinCompilerVersion
 import org.jetbrains.kotlin.config.languageVersionSettings
+import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 
 public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
@@ -70,7 +75,7 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
 
     val classIds = ClassIds.fromOptions(options)
 
-    val realMessageCollector = with(compatContext) { configuration.messageCollectorCompat() }
+    val realMessageCollector = with(compatContext) { configuration.messageCollectorCompat2() }
     val messageCollector =
       if (options.debug) {
         DebugMessageCollector(realMessageCollector)
@@ -88,7 +93,7 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
 
     if (options.companionMode.requiresCompanionBlocks) {
       val modeOption = "companion-mode=${options.companionMode.cliValue}"
-      if (!compatContext.supportsCompanionBlocks) {
+      if (!supportsCompanionBlocks) {
         messageCollector.report(
           CompilerMessageSeverity.ERROR,
           "$modeOption requires Kotlin 2.5.0-Beta1 or later.",
@@ -97,7 +102,9 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
       }
       val blocksEnabled =
         with(compatContext) {
-          configuration.languageVersionSettings.companionBlocksEnabledCompat()
+          companionBlocksFeature?.let {
+            configuration.languageVersionSettings.supportsFeature(it)
+          } == true
         }
       if (!blocksEnabled) {
         messageCollector.report(
@@ -167,7 +174,7 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
     val traceContext = TraceContext(options)
 
     with(compatContext) {
-      registerFirExtensionCompat(
+      FirExtensionRegistrarAdapter.registerExtension(
         MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext),
       )
     }
@@ -180,14 +187,14 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
         if (options.enableCircuitCodegen) {
           if (options.generateClassesInIr) {
             if (!options.generateCircuitSerializerRegistrationsInFir) {
-              registerIrExtensionCompat(
+              IrGenerationExtension.registerExtension(
                 CircuitSerializableIrDeclarationGenerationExtension.create(
                   compatContext = compatContext,
                 ),
               )
             }
             if (!options.generateCircuitFactoriesInFir) {
-              registerIrExtensionCompat(
+              IrGenerationExtension.registerExtension(
                 CircuitIrDeclarationGenerationExtension.create(
                   classIds = classIds,
                   compatContext = compatContext,
@@ -196,7 +203,7 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
             }
           }
           // Register Circuit's body transformers before Metro's main IR pipeline.
-          registerIrExtensionCompat(
+          IrGenerationExtension.registerExtension(
             CircuitIrExtension(
               generateClassesInIr = options.generateClassesInIr,
               function0Types = classIds.function0Types,
@@ -206,14 +213,14 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
               compatContext = compatContext,
             ),
           )
-          registerIrExtensionCompat(
+          IrGenerationExtension.registerExtension(
             CircuitSerializableIrExtension.create(
               generateClassesInIr = options.generateClassesInIr,
               compatContext = compatContext,
             ),
           )
         }
-        registerIrExtensionCompat(
+        IrGenerationExtension.registerExtension(
           MetroIrGenerationExtension(
             messageCollector = messageCollector,
             classIds = classIds,

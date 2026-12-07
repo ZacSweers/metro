@@ -6,6 +6,9 @@ import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
+import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
+import dev.zacsweers.metro.compiler.compat.supportsAutomaticDeclarationFinderTracking
+import dev.zacsweers.metro.compiler.compat.supportsIrGeneratedClasses
 import org.jetbrains.kotlin.config.KotlinCompilerVersion
 import org.junit.Test
 
@@ -16,11 +19,11 @@ class IcCapabilitiesBoundaryTest {
       CompilerVersionAliases.map(KotlinToolingVersion(KotlinCompilerVersion.getVersion()!!))
     val context = CompatContext
 
-    assertThat(context.supportsAutomaticDeclarationFinderTracking)
+    assertThat(supportsAutomaticDeclarationFinderTracking)
       .isEqualTo(compilerVersion >= KotlinToolingVersion("2.3.20"))
-    assertThat(context.supportsAnnotationArgumentInvalidation)
+    assertThat(supportsAnnotationArgumentInvalidation)
       .isEqualTo(compilerVersion >= KotlinToolingVersion("2.4.0"))
-    assertThat(context.supportsIrGeneratedClasses)
+    assertThat(supportsIrGeneratedClasses)
       .isEqualTo(compilerVersion >= KotlinToolingVersion("2.4.20-dev-6138"))
   }
 }

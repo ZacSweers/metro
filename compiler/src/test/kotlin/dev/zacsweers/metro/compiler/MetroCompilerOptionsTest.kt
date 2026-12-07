@@ -276,6 +276,6 @@ class MetroCompilerOptionsTest {
   }
 
   private fun createCompilerConfiguration(): CompilerConfiguration {
-    return with(compatContext) { createCompilerConfigurationCompat() }
+    return with(compatContext) { createCompilerConfiguration() }
   }
 }

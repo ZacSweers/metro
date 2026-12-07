@@ -28,6 +28,8 @@ import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrExtension
 import dev.zacsweers.metro.compiler.circuit.configureCircuit
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
+import dev.zacsweers.metro.compiler.compat.messageCollectorCompat2
+import dev.zacsweers.metro.compiler.compat.supportsCompanionBlocks
 import dev.zacsweers.metro.compiler.fir.MetroFirExtensionRegistrar
 import dev.zacsweers.metro.compiler.hilt.HiltContributionExtension
 import dev.zacsweers.metro.compiler.hilt.HiltFirDeclarationExtension
@@ -72,7 +74,7 @@ fun TestConfigurationBuilder.configurePlugin(
   configureTestPhaseCompat()
   forTestsMatching("*/companionblocks/*") {
     // Skip before Kotlin parses module-level language directives.
-    assumeTrue(compatContext.supportsCompanionBlocks, "Compiler does not support companion blocks")
+    assumeTrue(supportsCompanionBlocks, "Compiler does not support companion blocks")
     defaultDirectives { LANGUAGE + "+CompanionBlocks" }
   }
   forTestsMatching("*/box/suspend/*") {
@@ -423,7 +425,7 @@ class MetroExtensionRegistrarConfigurator(
         messageCollector =
           testServices.metroMessageCollector.wrap(
             module,
-            with(compatContext) { configuration.messageCollectorCompat() },
+            with(compatContext) { configuration.messageCollectorCompat2() },
           ),
         classIds = classIds,
         options = options,

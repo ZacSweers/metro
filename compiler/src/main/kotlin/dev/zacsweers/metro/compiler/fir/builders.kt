@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.setSourceAndLocality
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
 import org.jetbrains.kotlin.descriptors.Modality
@@ -14,8 +15,12 @@ import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
+import org.jetbrains.kotlin.fir.declarations.builder.FirNamedFunctionBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.FirValueParameterBuilder
+import org.jetbrains.kotlin.fir.declarations.builder.buildNamedFunction
 import org.jetbrains.kotlin.fir.declarations.builder.buildValueParameter
+import org.jetbrains.kotlin.fir.declarations.builder.buildValueParameterCopy
+import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
 import org.jetbrains.kotlin.fir.expressions.buildResolvedArgumentList
@@ -34,10 +39,14 @@ import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
+import org.jetbrains.kotlin.fir.toEffectiveVisibility
+import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.coneType
+import org.jetbrains.kotlin.fir.types.constructType
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.types.ConstantValueKind
@@ -49,7 +58,7 @@ internal fun FirDeclarationGenerationExtension.generateMemberFunction(
   origin: FirDeclarationOrigin = Keys.Default.origin,
   visibility: Visibility = Visibilities.Public,
   modality: Modality = Modality.FINAL,
-  body: CompatContext.FunctionBuilderScope.() -> Unit = {},
+  body: FirNamedFunctionBuilder.() -> Unit = {},
 ): FirFunction {
   contract { callsInPlace(body, InvocationKind.EXACTLY_ONCE) }
   return generateMemberFunction(
@@ -71,18 +80,42 @@ internal fun FirDeclarationGenerationExtension.generateMemberFunction(
   origin: FirDeclarationOrigin = Keys.Default.origin,
   visibility: Visibility = Visibilities.Public,
   modality: Modality = Modality.FINAL,
-  body: CompatContext.FunctionBuilderScope.() -> Unit = {},
+  body: FirNamedFunctionBuilder.() -> Unit = {},
 ): FirFunction {
   contract { callsInPlace(body, InvocationKind.EXACTLY_ONCE) }
   return with(session.compatContext) {
-    buildMemberFunction(owner, returnTypeProvider, callableId, origin, visibility, modality, body)
+    buildNamedFunction {
+      resolvePhase = FirResolvePhase.BODY_RESOLVE
+      moduleData = session.moduleData
+      this.origin = origin
+
+      setSourceAndLocality(owner)
+
+      val functionSymbol = FirNamedFunctionSymbol(callableId)
+      symbol = functionSymbol
+      name = callableId.callableName
+
+      status =
+        FirResolvedDeclarationStatusImpl(
+          visibility,
+          modality,
+          Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
+        )
+
+      dispatchReceiverType = owner.constructType()
+
+      body()
+
+      // Must go after body() because type parameters are added there
+      returnTypeRef = returnTypeProvider(typeParameters).toFirResolvedTypeRef()
+    }
   }
 }
 
 @OptIn(SymbolInternals::class)
 context(compatContext: CompatContext)
 internal fun FirDeclarationGenerationExtension.copyParameters(
-  functionBuilder: CompatContext.FunctionBuilderScope,
+  functionBuilder: FirNamedFunctionBuilder,
   sourceParameters: List<MetroFirValueParameter>,
   // TODO it would be neat to transform default value expressions in FIR? Right now only
   //  simple ones are supported
@@ -120,7 +153,15 @@ internal fun FirDeclarationGenerationExtension.copyParameters(
         }
         else -> {
           with(compatContext) {
-              buildValueParameterCopyCompat(originalFir as FirValueParameter) {
+              // We don't assign a source here. Even using fakeElement() still sometimes results
+              // in
+              // using mismatched offsets, regardless of the kind
+              buildValueParameterCopy(
+                originalFir as FirValueParameter,
+              ) // We don't assign a source here. Even using fakeElement() still sometimes results
+              // in
+              // using mismatched offsets, regardless of the kind
+              {
                 name = original.name
                 origin = Keys.RegularParameter.origin
                 symbol = FirValueParameterSymbol()

@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.capitalizeUS
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.isCompanionBlockMember
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -224,7 +225,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
   }
 
   private fun FirCallableSymbol<*>.asProviderCallable(owner: FirClassSymbol<*>): ProviderCallable? {
-    val isCompanionBlockMember = isCompanionBlockMemberCompat
+    val isCompanionBlockMember = isCompanionBlockMember
     val instanceReceiver =
       if (owner.classKind.isObject || isCompanionBlockMember) {
         null

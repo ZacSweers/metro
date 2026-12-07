@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirCallableDeclarationChecker
 import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import org.jetbrains.kotlin.name.SpecialNames
 
 /**
@@ -34,7 +35,7 @@ internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppChec
     // Only check named functions (FirSimpleFunction/FirNamedFunction)
     if (declaration !is FirFunction) return
     val session = context.session
-    if (!with(session.compatContext) { declaration.isNamedFunction() }) return
+    if (!with(session.compatContext) { declaration is FirNamedFunction }) return
     val source = declaration.source ?: return
     session.trace(name = { "FunctionInjectionChecker(${declaration.symbol.callableId})" }) {
       checkImpl(declaration, source)

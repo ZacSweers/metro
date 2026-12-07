@@ -6,6 +6,7 @@ import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.markAsCompanionBlockMember
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
@@ -41,6 +42,7 @@ import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
 import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.declarations.utils.isInterface
@@ -52,6 +54,7 @@ import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.plugin.createCompanionObject
 import org.jetbrains.kotlin.fir.plugin.createConstructor
 import org.jetbrains.kotlin.fir.plugin.createDefaultPrivateConstructor
+import org.jetbrains.kotlin.fir.plugin.createMemberFunction as createMemberFunctionNative
 import org.jetbrains.kotlin.fir.plugin.createNestedClass
 import org.jetbrains.kotlin.fir.resolve.fullyExpandedType
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
@@ -853,7 +856,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
 
       val declaration =
         if (isBlockCreator) {
-          function.markAsCompanionBlockMemberCompat(owner)
+          (function as FirNamedFunction).markAsCompanionBlockMember(owner)
         } else {
           function
         }
@@ -865,30 +868,33 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
       sourceDefaults: Set<Int> = emptySet(),
     ): FirNamedFunctionSymbol {
       val generated =
-        createMemberFunction(
+        // These modifiers are syntactic, so the raw status is reliable before resolution.
+        createMemberFunctionNative(
             owner,
             Keys.MetroGraphCreatorsObjectInvokeDeclaration,
             function.name,
             returnType = function.resolvedReturnType,
-          ) {
             // These modifiers are syntactic, so the raw status is reliable before resolution.
-            status {
-              isOverride = !owner.isCompanion && !isBlockCreator
-              isOperator = function.rawStatus.isOperator
-              isSuspend = function.rawStatus.isSuspend
-            }
-            for ((index, parameter) in function.valueParameterSymbols.withIndex()) {
-              valueParameter(
-                name = parameter.name,
-                key = Keys.RegularParameter,
-                type = parameter.resolvedReturnType,
-                isVararg = parameter.isVararg,
-                isCrossinline = parameter.isCrossinline,
-                isNoinline = parameter.isNoinline,
-                hasDefaultValue = index in sourceDefaults,
-              )
-            }
-          }
+            config = { // These modifiers are syntactic, so the raw status is reliable before
+              // resolution.
+              status {
+                isOverride = !owner.isCompanion && !isBlockCreator
+                isOperator = function.rawStatus.isOperator
+                isSuspend = function.rawStatus.isSuspend
+              }
+              for ((index, parameter) in function.valueParameterSymbols.withIndex()) {
+                valueParameter(
+                  name = parameter.name,
+                  key = Keys.RegularParameter,
+                  type = parameter.resolvedReturnType,
+                  isVararg = parameter.isVararg,
+                  isCrossinline = parameter.isCrossinline,
+                  isNoinline = parameter.isNoinline,
+                  hasDefaultValue = index in sourceDefaults,
+                )
+              }
+            },
+          )
           .apply {
             // Copy factory input annotations to preserve bindings.
             // Work around https://youtrack.jetbrains.com/issue/KT-74361/.
@@ -909,17 +915,18 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
         // Generate a default invoke function. Block functions can't see the graph's type
         // parameters, so the creator declares copies.
         val generatedFunction =
-          createMemberFunction(
+          createMemberFunctionNative(
             owner,
             Keys.MetroGraphCreatorsObjectInvokeDeclaration,
             Symbols.Names.invoke,
-            returnTypeProvider = {
+            returnTypeProvider = { it: List<FirTypeParameter> ->
               graphClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
             },
-          ) {
-            copyTypeParametersFrom(graphClass, session, includeBounds = true)
-            status { isOperator = true }
-          }
+            config = {
+              copyTypeParametersFrom(graphClass, session, includeBounds = true)
+              status { isOperator = true }
+            },
+          )
         finishCreator(generatedFunction, marksGraphCreator = true)
       } else if (sam != null) {
         // The companion implements the factory interface, or the graph gets a block creator for it.
@@ -936,13 +943,14 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
         // Otherwise, generate a `factory()` function that returns the factory.
         val creatorClass = creator.classSymbol
         val generatedFunction =
-          createMemberFunction(
+          createMemberFunctionNative(
             owner,
             Keys.MetroGraphFactoryCompanionGetter,
             Symbols.Names.factory,
-            returnTypeProvider = {
+            returnTypeProvider = { it: List<FirTypeParameter> ->
               creatorClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
             },
+            config = {},
           )
         finishCreator(generatedFunction, marksGraphCreator = false)
       }

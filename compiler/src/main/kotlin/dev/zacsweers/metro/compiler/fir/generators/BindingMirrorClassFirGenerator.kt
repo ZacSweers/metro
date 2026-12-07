@@ -53,7 +53,7 @@ internal class BindingMirrorClassFirGenerator(
   private val useDirectBindingDeclarations =
     session.shouldUseDirectBindingDeclarations(
       omitRedundantMirrors,
-      supportsAnnotationArgumentInvalidation,
+      dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation,
     )
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {

@@ -282,12 +282,15 @@ internal class IrBindingGraph(
       // Rare non-declaration anchor — report immediately (no batch passes to share with).
       val prepared = DiagnosticBatch.prepare(listOf(diagnostic)).single()
       with(metroContext) {
-        diagnosticReporter.reportAt(
-          element,
-          node.metroGraphOrFail.file,
-          diagnostic.id.factory,
-          diagnosticRenderer.render(prepared.diagnostic, prepared.renderContext).padForConsole(),
-        )
+        diagnosticReporter
+          .at(
+            element,
+            node.metroGraphOrFail.file,
+          )
+          .report(
+            diagnostic.id.factory,
+            diagnosticRenderer.render(prepared.diagnostic, prepared.renderContext).padForConsole(),
+          )
       }
     }
   }

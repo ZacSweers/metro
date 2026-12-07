@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.symbols
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
+import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
@@ -67,7 +68,7 @@ internal abstract class BaseFrameworkSymbols : FrameworkSymbols {
 
 internal class MetroFrameworkSymbols(
   private val metroRuntimeInternal: IrPackageFragment,
-  private val builtinsFinder: CompatContext.DeclarationFinderCompat,
+  private val builtinsFinder: DeclarationFinder,
 ) : BaseFrameworkSymbols() {
   override val canonicalProviderType: IrClassSymbol by lazy {
     builtinsFinder.findClass(Symbols.ClassIds.metroProvider)!!
@@ -271,7 +272,7 @@ internal class MetroFrameworkSymbols(
 internal class JavaxSymbols(
   private val moduleFragment: IrModuleFragment,
   private val compatContext: CompatContext,
-  private val builtinsFinder: CompatContext.DeclarationFinderCompat,
+  private val builtinsFinder: DeclarationFinder,
   delegate: FrameworkSymbols,
 ) : FrameworkSymbols by delegate {
   private val javaxInteropRuntime: IrPackageFragment by lazy {
@@ -319,7 +320,7 @@ internal class JavaxSymbols(
 internal class JakartaSymbols(
   private val moduleFragment: IrModuleFragment,
   private val compatContext: CompatContext,
-  private val builtinsFinder: CompatContext.DeclarationFinderCompat,
+  private val builtinsFinder: DeclarationFinder,
   delegate: FrameworkSymbols,
 ) : FrameworkSymbols by delegate {
   private val jakartaInteropRuntime: IrPackageFragment by lazy {
@@ -367,7 +368,7 @@ internal class JakartaSymbols(
 internal class GuiceSymbols(
   private val moduleFragment: IrModuleFragment,
   private val compatContext: CompatContext,
-  private val builtinsFinder: CompatContext.DeclarationFinderCompat,
+  private val builtinsFinder: DeclarationFinder,
   metroFrameworkSymbols: MetroFrameworkSymbols,
 ) : FrameworkSymbols by metroFrameworkSymbols {
   private val guiceInteropRuntime: IrPackageFragment by lazy {
@@ -462,7 +463,7 @@ internal class GuiceSymbols(
 internal class DaggerSymbols(
   private val moduleFragment: IrModuleFragment,
   private val compatContext: CompatContext,
-  private val builtinsFinder: CompatContext.DeclarationFinderCompat,
+  private val builtinsFinder: DeclarationFinder,
 ) : BaseFrameworkSymbols() {
   lateinit var jakartaSymbols: JakartaSymbols
 

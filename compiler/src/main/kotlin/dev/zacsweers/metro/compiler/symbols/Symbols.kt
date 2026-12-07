@@ -9,11 +9,13 @@ import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.createEmptyExternalPackageFragment
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.symbols.Symbols.FqNames.kotlinCollectionsPackageFqn
+import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
@@ -46,7 +48,7 @@ internal class Symbols(
   private val moduleFragment: IrModuleFragment,
   val pluginContext: IrPluginContext,
   private val compatContext: CompatContext,
-  private val builtinsFinder: CompatContext.DeclarationFinderCompat,
+  private val builtinsFinder: DeclarationFinder,
   val classIds: dev.zacsweers.metro.compiler.ClassIds,
   val options: MetroOptions,
 ) {
@@ -1037,7 +1039,8 @@ internal class Symbols(
 internal fun IrModuleFragment.createPackage(
   packageName: String,
   compatContext: CompatContext,
-): IrPackageFragment = with(compatContext) { createEmptyExternalPackageFragmentCompat(packageName) }
+): IrPackageFragment =
+  with(compatContext) { this@createPackage.createEmptyExternalPackageFragment(FqName(packageName)) }
 
 internal val FqName.classId
   get() = ClassId.topLevel(this)

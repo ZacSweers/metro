@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.supportsSourcelessIrDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import kotlin.test.assertEquals
 import org.jetbrains.kotlin.AbstractKtSourceElement
@@ -21,12 +22,12 @@ class SourcelessDiagnosticTest {
   @Test
   fun reportsDiagnosticWithoutSourceLocation() {
     val compat = CompatContext.create()
-    assumeTrue(compat.supportsSourcelessIrDiagnostics)
+    assumeTrue(supportsSourcelessIrDiagnostics)
 
     val reporter = RecordingReporter()
     val factory = MetroDiagnostics.SOURCELESS_METRO_ERROR
     val message = "Missing upstream factory"
-    with(compat) { reporter.reportCompat(factory, message) }
+    with(compat) { reporter.report(factory, message) }
 
     assertEquals(listOf(ReportedDiagnostic(factory, message, null)), reporter.diagnostics)
   }

@@ -13,6 +13,8 @@ import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
+import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
+import dev.zacsweers.metro.compiler.compat.workaroundCompanionBlockBugs
 import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.diagnostics.render.DiagnosticRenderer
 import dev.zacsweers.metro.compiler.diagnostics.render.SourceFileCache
@@ -26,8 +28,10 @@ import java.nio.file.Path
 import java.util.ServiceLoader
 import java.util.concurrent.ForkJoinPool
 import kotlin.io.path.appendText
+import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 import org.jetbrains.kotlin.incremental.components.LookupTracker
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
@@ -92,8 +96,15 @@ internal interface IrDependencyGraph {
   fun provideMetadataRegistrar(
     pluginContext: IrPluginContext,
     compatContext: CompatContext,
-  ): IrGeneratedDeclarationsRegistrarCompat =
-    compatContext.createIrGeneratedDeclarationsRegistrar(pluginContext)
+  ): IrGeneratedDeclarationsRegistrarCompat {
+    val registrar = pluginContext.metadataDeclarationRegistrar
+    return if (
+      companionBlocksFeature?.let { pluginContext.languageVersionSettings.supportsFeature(it) } ==
+        true
+    )
+      registrar.workaroundCompanionBlockBugs()
+    else registrar
+  }
 
   @Provides
   @SingleIn(IrScope::class)
@@ -167,8 +178,7 @@ internal interface IrDependencyGraph {
   fun provideBuiltinsFinder(
     pluginContext: IrPluginContext,
     compatContext: CompatContext,
-  ): CompatContext.DeclarationFinderCompat =
-    with(compatContext) { pluginContext.finderForBuiltinsCompat() }
+  ): DeclarationFinder = with(compatContext) { pluginContext.finderForBuiltins }
 
   @Provides
   @SingleIn(IrScope::class)

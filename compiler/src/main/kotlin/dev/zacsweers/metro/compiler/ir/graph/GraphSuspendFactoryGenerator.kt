@@ -23,11 +23,11 @@ import dev.zacsweers.metro.compiler.ir.transformers.addMemberInjection
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.withIrBuilder
-import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
+import org.jetbrains.kotlin.ir.builders.declarations.addBackingField
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
 import org.jetbrains.kotlin.ir.builders.declarations.addFunction
 import org.jetbrains.kotlin.ir.builders.declarations.addProperty
@@ -172,7 +172,7 @@ internal class GraphSuspendFactoryGenerator(
                 name = valueParam.name
                 visibility = DescriptorVisibilities.PRIVATE
               }
-              .apply { addBackingFieldCompat { type = fieldType } }
+              .apply apply2@{ addBackingField { type = fieldType } }
           val field = property.backingField!!
           paramInits += valueParam to field
           paramFields += ParamField(param, field)

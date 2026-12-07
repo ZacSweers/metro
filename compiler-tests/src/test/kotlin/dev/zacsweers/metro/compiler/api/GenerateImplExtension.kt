@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import org.jetbrains.kotlin.GeneratedDeclarationKey
@@ -18,6 +19,7 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationArgumentMapping
 import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildGetClassCall
+import org.jetbrains.kotlin.fir.expressions.builder.buildResolvedQualifier
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
@@ -138,7 +140,13 @@ internal class GenerateImplExtension(session: FirSession, compatContext: CompatC
         mapping[Name.identifier("scope")] = buildGetClassCall {
           // The argument should be a FirResolvedQualifier for resolvedClassId() to work
           argumentList = buildArgumentList {
-            arguments += buildResolvedQualifierCompat(scopeClassId, scopeSymbol, scopeType)
+            arguments += buildResolvedQualifier {
+              packageFqName = scopeClassId.packageFqName
+              relativeClassFqName = scopeClassId.relativeClassName
+              setSymbolAndQualifier(scopeClassId, scopeSymbol)
+              resolvedToCompanionObject = false
+              coneTypeOrNull = scopeType
+            }
           }
           coneTypeOrNull =
             StandardClassIds.KClass.toLookupTag()

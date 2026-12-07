@@ -165,7 +165,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
 
           if (param.hasMetroDefault(session)) {
             val defaultValueSource =
-              with(session.compatContext) { param.defaultValueSourceCompat() }
+              with(session.compatContext) { param.resolvedDefaultValue?.source }
             reporter.reportOn(
               defaultValueSource ?: param.source,
               MetroDiagnostics.MEMBERS_INJECT_ERROR,

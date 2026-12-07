@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.computeMetroDefault
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -44,6 +45,8 @@ import org.jetbrains.kotlin.fir.declarations.declaredFunctions
 import org.jetbrains.kotlin.fir.declarations.evaluateAs
 import org.jetbrains.kotlin.fir.declarations.findArgumentByName
 import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
+import org.jetbrains.kotlin.fir.declarations.getBooleanArgument
+import org.jetbrains.kotlin.fir.declarations.getDeprecationsProvider
 import org.jetbrains.kotlin.fir.declarations.getTargetType
 import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.declarations.primaryConstructorIfAny
@@ -79,6 +82,7 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildEnumEntryDeserializedAccessExpression
 import org.jetbrains.kotlin.fir.expressions.builder.buildGetClassCall
 import org.jetbrains.kotlin.fir.expressions.builder.buildLiteralExpression
+import org.jetbrains.kotlin.fir.expressions.builder.buildResolvedQualifier
 import org.jetbrains.kotlin.fir.expressions.unexpandedClassId
 import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension.TypeResolveService
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
@@ -149,6 +153,7 @@ import org.jetbrains.kotlin.fir.types.constructType
 import org.jetbrains.kotlin.fir.types.resolvedType
 import org.jetbrains.kotlin.fir.types.toLookupTag
 import org.jetbrains.kotlin.fir.types.type
+import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.ClassIdBasedLocality
@@ -745,7 +750,7 @@ internal fun MetroFirAnnotation.hasImplicitClassKey(session: FirSession): Boolea
       .annotationsIn(session, session.classIds.mapKeyAnnotations)
       .firstOrNull() ?: return false
   return with(session.compatContext) {
-    mapKeyAnno.getBooleanArgumentCompat(Symbols.Names.implicitClassKey, session)
+    withSession(session) { mapKeyAnno.getBooleanArgument(Symbols.Names.implicitClassKey) }
   } == true
 }
 
@@ -835,7 +840,7 @@ context(compatContext: CompatContext)
 internal fun FirClassLikeDeclaration.markAsDeprecatedHidden(session: FirSession) {
   with(compatContext) {
     replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
-    getDeprecationsProviderCompat(session)?.let(::replaceDeprecationsProvider)
+    this@markAsDeprecatedHidden.getDeprecationsProvider(session)?.let(::replaceDeprecationsProvider)
   }
 }
 
@@ -843,7 +848,7 @@ context(compatContext: CompatContext)
 internal fun FirCallableDeclaration.markAsDeprecatedHidden(session: FirSession) {
   with(compatContext) {
     replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
-    getDeprecationsProviderCompat(session)?.let(::replaceDeprecationsProvider)
+    this@markAsDeprecatedHidden.getDeprecationsProvider(session)?.let(::replaceDeprecationsProvider)
   }
 }
 
@@ -1893,7 +1898,13 @@ internal fun buildClassReference(session: FirSession, classId: ClassId): FirGetC
     argumentList = buildArgumentList {
       arguments +=
         with(session.compatContext) {
-          buildResolvedQualifierCompat(classId, classSymbol, classType)
+          buildResolvedQualifier {
+            packageFqName = classId.packageFqName
+            relativeClassFqName = classId.relativeClassName
+            setSymbolAndQualifier(classId, classSymbol)
+            resolvedToCompanionObject = false
+            coneTypeOrNull = classType
+          }
         }
     }
     coneTypeOrNull =

@@ -31,6 +31,7 @@ import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirPropertyAccessor
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
+import org.jetbrains.kotlin.fir.declarations.getBooleanArgument
 import org.jetbrains.kotlin.fir.declarations.utils.isEnumClass
 import org.jetbrains.kotlin.fir.declarations.utils.isOverride
 import org.jetbrains.kotlin.fir.resolve.defaultType
@@ -47,6 +48,7 @@ import org.jetbrains.kotlin.fir.types.isPrimitive
 import org.jetbrains.kotlin.fir.types.isString
 import org.jetbrains.kotlin.fir.types.isSubtypeOf
 import org.jetbrains.kotlin.fir.types.type
+import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.StandardClassIds
 
@@ -214,7 +216,9 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
                         )
                       } else if (
                         with(session.compatContext) {
-                          mapKey.getBooleanArgumentCompat(Symbols.Names.unwrapValue, session)
+                          withSession(session) {
+                            mapKey.getBooleanArgument(Symbols.Names.unwrapValue)
+                          }
                         } != false
                       ) {
                         reporter.reportOn(

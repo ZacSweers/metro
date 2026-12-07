@@ -55,6 +55,7 @@ import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirConstructor
 import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import org.jetbrains.kotlin.fir.declarations.FirProperty
 import org.jetbrains.kotlin.fir.declarations.FirPropertyAccessor
 import org.jetbrains.kotlin.fir.declarations.FirReceiverParameter
@@ -488,7 +489,7 @@ internal object BindingContainerCallableChecker :
 
       val bodyExpression =
         when (declaration) {
-          is FirFunction if (with(session.compatContext) { declaration.isNamedFunction() }) ->
+          is FirFunction if (with(session.compatContext) { declaration is FirNamedFunction }) ->
             declaration.body
           is FirProperty -> {
             declaration.getter?.body ?: declaration.initializer
@@ -619,7 +620,7 @@ internal object BindingContainerCallableChecker :
               val returnTypeKey =
                 when (declaration) {
                   is FirFunction if
-                    (with(session.compatContext) { declaration.isNamedFunction() })
+                    (with(session.compatContext) { declaration is FirNamedFunction })
                    -> FirTypeKey.from(session, declaration)
                   is FirProperty -> FirTypeKey.from(session, declaration)
                   else -> return
@@ -649,7 +650,7 @@ internal object BindingContainerCallableChecker :
           val name =
             if (
               declaration is FirFunction &&
-                with(session.compatContext) { declaration.isNamedFunction() }
+                with(session.compatContext) { declaration is FirNamedFunction }
             ) {
               "functions"
             } else {
@@ -745,7 +746,7 @@ internal object BindingContainerCallableChecker :
 
         val isNamedFunction =
           declaration is FirFunction &&
-            with(session.compatContext) { declaration.isNamedFunction() }
+            with(session.compatContext) { declaration is FirNamedFunction }
         // Context parameters and value parameters are both dependencies.
         val dependencyParameters = buildList {
           addAll(declaration.contextParameters)
@@ -849,7 +850,7 @@ internal object BindingContainerCallableChecker :
     }
 
     val function = this
-    val isNamedFunction = with(session.compatContext) { function.isNamedFunction() }
+    val isNamedFunction = with(session.compatContext) { function is FirNamedFunction }
     if (!isNamedFunction) {
       return false
     }

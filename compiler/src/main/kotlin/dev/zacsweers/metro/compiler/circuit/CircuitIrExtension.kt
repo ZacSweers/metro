@@ -22,6 +22,7 @@ import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.wasm.ir2wasm.allSuperInterfaces
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
@@ -34,6 +35,7 @@ import org.jetbrains.kotlin.ir.builders.declarations.addField
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.builders.declarations.buildFun
+import org.jetbrains.kotlin.ir.builders.irAnnotation
 import org.jetbrains.kotlin.ir.builders.irBlock
 import org.jetbrains.kotlin.ir.builders.irBlockBody
 import org.jetbrains.kotlin.ir.builders.irBranch
@@ -171,7 +173,7 @@ public class CircuitIrExtension(
     // Circuit runs as a separate IR extension before Metro's main IR pipeline, so it cannot use
     // the DI-provided Symbols instance. Keep this local helper Circuit-focused and pass only the
     // Metro configuration bits this extension actually needs.
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
+    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltins })
     val targetResolver =
       CircuitIrFactoryTargetResolver(
         pluginContext = pluginContext,
@@ -203,7 +205,7 @@ private class CircuitIrFactoryTargetResolver(
   private val compatContext: CompatContext,
 ) : CompatContext by compatContext {
   private val builtinsFinder by lazy {
-    with(compatContext) { pluginContext.finderForBuiltinsCompat() }
+    with(compatContext) { pluginContext.finderForBuiltins }
   }
 
   fun resolve(
@@ -576,7 +578,7 @@ private class CircuitIrFactoryTransformer(
   private val compatContext: CompatContext,
 ) : IrElementTransformerVoid(), CompatContext by compatContext {
   private val builtinsFinder by lazy {
-    with(compatContext) { pluginContext.finderForBuiltinsCompat() }
+    with(compatContext) { pluginContext.finderForBuiltins }
   }
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
 
@@ -1131,7 +1133,7 @@ private class CircuitIrFactoryTransformer(
     if (!content.isAnnotatedWithAny(setOf(Symbols.ClassIds.Composable))) {
       content.addAnnotationCompat(
         pluginContext.createIrBuilder(content.symbol).run {
-          irAnnotationCompat(composableAnnotationCtor, typeArguments = emptyList())
+          irAnnotation(composableAnnotationCtor, typeArguments = emptyList())
         },
       )
     }
@@ -1181,7 +1183,7 @@ private class CircuitIrFactoryTransformer(
           // @Composable annotation so Compose compiler transforms this lambda
           addAnnotationCompat(
             pluginContext.createIrBuilder(symbol).run {
-              irAnnotationCompat(composableAnnotationCtor, typeArguments = emptyList())
+              irAnnotation(composableAnnotationCtor, typeArguments = emptyList())
             },
           )
 
