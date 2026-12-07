@@ -6,12 +6,8 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirRegularClass
 import org.jetbrains.kotlin.fir.extensions.ExperimentalSupertypesGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
-import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
-
-/** Resolves user types in the current generation callback's owner scope. */
-public typealias CompatTypeResolver = PluginTypeResolver
 
 /**
  * Adapts a [FirSupertypeGenerator] to the `TypeResolveService` callbacks of Kotlin's

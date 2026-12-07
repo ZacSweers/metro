@@ -11,7 +11,6 @@ import dev.zacsweers.metro.compiler.api.fir.MetroOriginData
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
@@ -43,6 +42,7 @@ import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGener
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.plugin.createConstructor
 import org.jetbrains.kotlin.fir.plugin.createNestedClass
@@ -222,7 +222,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
   private fun factoryType(
     owner: FirClassSymbol<*>,
     target: CircuitCodegenTarget,
-    resolver: CompatTypeResolver?,
+    resolver: PluginTypeResolver?,
   ): FactoryType? {
     val supertypeLookup = session.metroFirBuiltIns.supertypeLookup
     val queue = ArrayDeque<FirClassSymbol<*>>()
@@ -617,7 +617,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
   /** Gets or lazily computes and caches the factory target for a class-based factory. */
   private fun getOrComputeClassTarget(
     annotatedClass: AnnotatedCircuitClass,
-    resolver: CompatTypeResolver? = null,
+    resolver: PluginTypeResolver? = null,
   ): CircuitFactoryTarget? {
     val classSymbol = annotatedClass.symbol
     val codegenTarget = annotatedClass.target

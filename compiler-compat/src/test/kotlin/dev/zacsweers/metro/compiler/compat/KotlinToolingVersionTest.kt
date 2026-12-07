@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.compat
 import com.google.common.truth.Truth.assertThat
 import kotlin.test.Test
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
+import org.jetbrains.kotlin.tooling.core.classifierNumber
 
 class KotlinToolingVersionTest {
 
@@ -227,24 +228,5 @@ class KotlinToolingVersionTest {
     assertThat(KotlinToolingVersion("2.3.0").toString()).isEqualTo("2.3.0")
     assertThat(KotlinToolingVersion("2.3.0-RC3").toString()).isEqualTo("2.3.0-RC3")
     assertThat(KotlinToolingVersion("2.3.20-dev-5437").toString()).isEqualTo("2.3.20-dev-5437")
-  }
-
-  @Test
-  fun `isStable returns true for release`() {
-    assertThat(KotlinToolingVersion("2.3.0").isStable).isTrue()
-    assertThat(KotlinToolingVersion("2.3.0-RC3").isStable).isFalse()
-  }
-
-  @Test
-  fun `isPreRelease returns true for non-stable`() {
-    assertThat(KotlinToolingVersion("2.3.0").isPreRelease).isFalse()
-    assertThat(KotlinToolingVersion("2.3.0-RC3").isPreRelease).isTrue()
-    assertThat(KotlinToolingVersion("2.3.0-Beta1").isPreRelease).isTrue()
-  }
-
-  @Test
-  fun `isRC returns true for RC versions`() {
-    assertThat(KotlinToolingVersion("2.3.0-RC3").isRC).isTrue()
-    assertThat(KotlinToolingVersion("2.3.0").isRC).isFalse()
   }
 }

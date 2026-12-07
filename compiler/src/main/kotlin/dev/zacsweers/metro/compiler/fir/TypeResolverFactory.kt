@@ -3,12 +3,12 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.diagnostics.ConeSimpleDiagnostic
 import org.jetbrains.kotlin.fir.diagnostics.DiagnosticKind
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.resolve.ScopeSession
 import org.jetbrains.kotlin.fir.resolve.SupertypeSupplier
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
@@ -261,7 +261,7 @@ private val NULL_SENTINEL = Any()
  */
 internal fun MetroFirTypeResolver.Factory.forOwner(
   owner: FirClassLikeSymbol<*>,
-  resolver: CompatTypeResolver?,
+  resolver: PluginTypeResolver?,
 ): MetroFirTypeResolver? {
   if (resolver == null) {
     return create(owner)
@@ -272,7 +272,7 @@ internal fun MetroFirTypeResolver.Factory.forOwner(
 
 private class OwnerTypeResolver(
   private val owner: FirClassLikeSymbol<*>,
-  private val resolver: CompatTypeResolver,
+  private val resolver: PluginTypeResolver,
   private val factory: MetroFirTypeResolver.Factory,
 ) : MetroFirTypeResolver {
   override fun resolveType(typeRef: FirTypeRef): ConeKotlinType {
@@ -300,11 +300,11 @@ private class OwnerTypeResolver(
  * Resolves this type ref with Kotlin's owner [resolver]. Returns null if it can't be resolved or
  * resolves to an error type.
  */
-internal fun FirTypeRef.resolveInOwner(resolver: CompatTypeResolver?): FirResolvedTypeRef? =
+internal fun FirTypeRef.resolveInOwner(resolver: PluginTypeResolver?): FirResolvedTypeRef? =
   resolveInOwnerOrError(resolver)?.takeUnless { it.coneType is ConeErrorType }
 
 /** Resolves like [resolveInOwner] and keeps Kotlin's error types. */
-private fun FirTypeRef.resolveInOwnerOrError(resolver: CompatTypeResolver?): FirResolvedTypeRef? {
+private fun FirTypeRef.resolveInOwnerOrError(resolver: PluginTypeResolver?): FirResolvedTypeRef? {
   if (this is FirResolvedTypeRef) {
     return this
   }

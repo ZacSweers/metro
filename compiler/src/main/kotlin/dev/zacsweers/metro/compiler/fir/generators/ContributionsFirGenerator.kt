@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.contributionProviderAnnotationIdentity
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
 import dev.zacsweers.metro.compiler.contributionProviderTypeIdentity
@@ -82,6 +81,7 @@ import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.plugin.createDefaultPrivateConstructor
 import org.jetbrains.kotlin.fir.plugin.createNestedClass
@@ -275,7 +275,7 @@ internal class ContributionsFirGenerator(
 
   // For each contributing class, track its nested contribution classes and their scope arguments
   private val contributingClassToScopedContributions:
-    FirCache<FirClassSymbol<*>, Map<Name, FirGetClassCall?>, CompatTypeResolver?> =
+    FirCache<FirClassSymbol<*>, Map<Name, FirGetClassCall?>, PluginTypeResolver?> =
     session.firCachesFactory.createCache { contributingClassSymbol, ownerResolver ->
       val contributionAnnotations =
         contributingClassSymbol.resolvedCompilerAnnotationsWithClassIds

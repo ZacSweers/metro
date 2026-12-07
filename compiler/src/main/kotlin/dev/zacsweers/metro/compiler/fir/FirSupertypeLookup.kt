@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
@@ -34,7 +34,7 @@ internal class FirSupertypeLookup(private val session: FirSession) {
   fun directSuperClasses(
     classSymbol: FirClassSymbol<*>,
     visited: MutableSet<Pair<ClassId, List<Name>>> = mutableSetOf(),
-    ownerResolver: CompatTypeResolver? = null,
+    ownerResolver: PluginTypeResolver? = null,
   ): List<FirRegularClassSymbol> {
     val sourceClass =
       if (classSymbol.origin is FirDeclarationOrigin.Source) {

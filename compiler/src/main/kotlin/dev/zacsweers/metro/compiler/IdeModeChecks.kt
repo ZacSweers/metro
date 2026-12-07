@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import org.jetbrains.kotlin.config.AnalysisFlags
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.languageVersionSettings
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 private val MIN_KOTLIN_IDE_MODE_VERSION = KotlinToolingVersion("2.4.20")
 
@@ -25,7 +25,7 @@ private val LEGACY_IS_IDE: Boolean by lazy {
  * versions we use [AnalysisFlags].
  */
 internal fun CompilerConfiguration.isIdeMode(
-  compilerVersion: KotlinToolingVersion?,
+  compilerVersion: org.jetbrains.kotlin.tooling.core.KotlinToolingVersion?,
   legacyIdeDetection: () -> Boolean = { LEGACY_IS_IDE },
 ): Boolean {
   // Older IDEs don't populate the language settings passed to compiler plugins.

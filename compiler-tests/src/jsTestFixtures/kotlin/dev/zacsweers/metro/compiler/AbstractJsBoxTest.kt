@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import org.jetbrains.kotlin.compiler.plugin.devkit.runners.MultiVersionJsTest
 import org.jetbrains.kotlin.test.builders.RegisteredDirectivesBuilder
 import org.jetbrains.kotlin.test.directives.ConfigurationDirectives.WITH_STDLIB
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 open class AbstractJsBoxTest(configureVariant: RegisteredDirectivesBuilder.() -> Unit) :
   MultiVersionJsTest(

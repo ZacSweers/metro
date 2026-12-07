@@ -11,7 +11,6 @@ import dev.zacsweers.metro.compiler.LOG_PREFIX
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
 import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.createDiagnosticReportPath
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticBatch
@@ -24,6 +23,7 @@ import java.io.File
 import java.nio.file.Path
 import kotlin.io.path.appendText
 import kotlin.io.path.writeText
+import org.jetbrains.kotlin.backend.common.extensions.IrGeneratedDeclarationsRegistrar
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
@@ -42,7 +42,7 @@ internal interface IrMetroContext : IrPluginContext, CompatContext {
     get() = this
 
   val pluginContext: IrPluginContext
-  val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat
+  val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrar
   val metroSymbols: Symbols
 
   /** Metro-owned because Kotlin 2.5 no longer exposes a collector through [IrPluginContext]. */
@@ -163,7 +163,7 @@ internal class IrMetroContextImpl(
   override val traceDriver: AbstractTraceDriver,
   override val diagnosticRenderer: DiagnosticRenderer,
   override val irTypeSystemContext: IrTypeSystemContext,
-  override val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat,
+  override val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrar,
   @ReportFile("log.txt") logFile: Lazy<Path?>,
   @ReportFile("lookups.csv") lookupFile: Lazy<Path?>,
   @ReportFile("expectActualReports.csv") expectActualFile: Lazy<Path?>,

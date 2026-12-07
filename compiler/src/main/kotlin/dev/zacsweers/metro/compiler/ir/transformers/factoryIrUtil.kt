@@ -7,7 +7,6 @@ import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.applyIf
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.compat.registerPropertyAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -91,6 +90,7 @@ import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.parentAsClass
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.platform.jvm.isJvm
@@ -381,8 +381,7 @@ internal fun generateMetadataVisibleDeclarationMirror(
       ?: error("Either target or backingField must be non-null")
 
   val sourceProperty =
-    target?.propertyIfAccessorCompat as? IrProperty
-      ?: backingField?.correspondingPropertySymbol?.owner
+    target?.propertyIfAccessor as? IrProperty ?: backingField?.correspondingPropertySymbol?.owner
   // Mirrors declare context parameters and receivers as regular parameters, which getters can't
   // have.
   val hasReceiverDependencies = target?.hasContextOrExtensionParameters() == true

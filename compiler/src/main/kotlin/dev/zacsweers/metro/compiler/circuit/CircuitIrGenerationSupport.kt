@@ -3,12 +3,12 @@
 package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
 import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
 import dev.zacsweers.metro.compiler.compat.workaroundCompanionBlockBugs
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.kClassReference
 import dev.zacsweers.metro.compiler.symbols.Symbols
+import org.jetbrains.kotlin.backend.common.extensions.IrGeneratedDeclarationsRegistrar
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.ir.builders.irString
@@ -35,7 +35,7 @@ internal class CircuitIrGenerationSupport(
     with(compatContext) { pluginContext.finderForBuiltins }
   }
 
-  val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat by lazy {
+  val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrar by lazy {
     val registrar = pluginContext.metadataDeclarationRegistrar
     if (
       companionBlocksFeature?.let { pluginContext.languageVersionSettings.supportsFeature(it) } ==

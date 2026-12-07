@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.ExitProcessingException
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.Origins
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticSection
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
@@ -133,6 +132,7 @@ import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.properties
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.name.ClassId
 
@@ -406,7 +406,7 @@ internal class DependencyGraphTransformer(
     val accessors = parent.graphExtensions.getValue(extension.contributedGraphKey)
     val directAccessor = accessors.firstOrNull { it.isSimpleAccessor } ?: return true
     val declaration =
-      directAccessor.accessor.ir.propertyIfAccessorCompat
+      directAccessor.accessor.ir.propertyIfAccessor
         .originalDeclarationIfOverride()
         .expectAs<IrDeclarationWithName>()
     val parentGraph = parent.sourceGraph.sourceGraphIfMetroGraph
@@ -1173,7 +1173,7 @@ internal class DependencyGraphTransformer(
             .forEach { function ->
               with(function) {
                 val declarationToFinalize =
-                  propertyIfAccessorCompat.expectAs<IrOverridableDeclaration<*>>()
+                  propertyIfAccessor.expectAs<IrOverridableDeclaration<*>>()
                 if (declarationToFinalize.isFakeOverride) {
                   declarationToFinalize.finalizeFakeOverride(
                     metroGraph.thisReceiverOrFail.copyTo(this),

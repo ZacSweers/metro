@@ -12,7 +12,6 @@ import dev.zacsweers.metro.compiler.MemberNamingStrategy
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
 import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
 import dev.zacsweers.metro.compiler.compat.workaroundCompanionBlockBugs
 import dev.zacsweers.metro.compiler.createCompilerReport
@@ -29,6 +28,7 @@ import java.util.ServiceLoader
 import java.util.concurrent.ForkJoinPool
 import kotlin.io.path.appendText
 import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
+import org.jetbrains.kotlin.backend.common.extensions.IrGeneratedDeclarationsRegistrar
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
@@ -96,7 +96,7 @@ internal interface IrDependencyGraph {
   fun provideMetadataRegistrar(
     pluginContext: IrPluginContext,
     compatContext: CompatContext,
-  ): IrGeneratedDeclarationsRegistrarCompat {
+  ): IrGeneratedDeclarationsRegistrar {
     val registrar = pluginContext.metadataDeclarationRegistrar
     return if (
       companionBlocksFeature?.let { pluginContext.languageVersionSettings.supportsFeature(it) } ==

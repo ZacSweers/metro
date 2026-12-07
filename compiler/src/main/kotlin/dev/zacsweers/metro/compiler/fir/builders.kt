@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.compat.setSourceAndLocality
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
@@ -29,6 +28,7 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildFunctionCall
 import org.jetbrains.kotlin.fir.expressions.builder.buildLiteralExpression
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.java.declarations.FirJavaField
 import org.jetbrains.kotlin.fir.moduleData
 import org.jetbrains.kotlin.fir.plugin.DeclarationBuildingContext
@@ -48,7 +48,6 @@ import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.coneType
-import org.jetbrains.kotlin.fir.types.coneTypeOrNull
 import org.jetbrains.kotlin.fir.types.constructType
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.Name
@@ -259,7 +258,7 @@ internal fun DeclarationBuildingContext<*>.copyTypeParametersFrom(
   // to call resolvedBounds without it throwing (such as an "isResolved" or something first)
   includeBounds: Boolean = false,
   // Resolves bounds in the owner's scope when Kotlin hasn't resolved them yet.
-  ownerResolver: CompatTypeResolver? = null,
+  ownerResolver: PluginTypeResolver? = null,
 ) {
   for (parameter in classSymbol.typeParameterSymbols) {
     typeParameter(name = parameter.name, variance = parameter.variance) {
@@ -282,7 +281,7 @@ internal fun DeclarationBuildingContext<*>.copyTypeParametersFrom(
  */
 @OptIn(SymbolInternals::class)
 private fun FirTypeParameterSymbol.boundsForGeneration(
-  resolver: CompatTypeResolver?,
+  resolver: PluginTypeResolver?,
 ): List<ConeKotlinType> {
   if (resolver == null) {
     return resolvedBounds.map { it.coneType }
