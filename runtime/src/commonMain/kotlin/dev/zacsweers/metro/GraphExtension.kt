@@ -112,7 +112,7 @@ import kotlin.reflect.KClass
  * interface AppGraph {
  *   val httpClient: HttpClient
  *
- *   @Provides fun provideHttpClient: HttpClient = HttpClient()
+ *   @Provides fun provideHttpClient(): HttpClient = HttpClient()
  * }
  * ```
  *

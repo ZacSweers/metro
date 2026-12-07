@@ -20,14 +20,13 @@ import kotlin.reflect.KClass
  *
  * ```
  * // Explicit supertype is Base
- * @ClassKey(Impl::class)
  * @ContributesIntoSet(AppScope::class, binding = binding<Base>())
  * @Inject
  * class Impl : Base, AnotherBase
  * ```
  *
- * This annotation is _repeatable_, allowing for contributions as multiple bound types. Note that
- * all repeated annotations must use the same [scope].
+ * This annotation is _repeatable_, allowing for contributions to multiple scopes, as multiple bound
+ * types, or both.
  *
  * If this declaration is scoped, the [Scope] annotation will be propagated to the generated
  * [IntoSet] declaration.

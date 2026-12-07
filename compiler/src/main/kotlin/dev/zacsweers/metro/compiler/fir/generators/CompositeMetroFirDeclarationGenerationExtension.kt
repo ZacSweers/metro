@@ -29,10 +29,10 @@ import org.jetbrains.kotlin.name.Name
  * generators normally cannot see each other's generated code. External extensions are processed
  * BEFORE native extensions, allowing their generated code to be consumed by Metro's generators.
  *
- * Important: This composite maintains a mapping of which extension claimed responsibility for
- * generating each declaration. When `generate*` methods are called, only the extension that
- * originally claimed the name in `get*Names` is called. This preserves the 1:1 relationship between
- * "what names I said I'd generate" and "what I'm asked to generate".
+ * Important: This composite maintains a mapping of which extensions claimed responsibility for
+ * generating each declaration. When `generate*` methods are called, only the extensions that
+ * originally claimed the name in `get*Names` are called. This preserves the relationship between
+ * "what names I said I'd generate" and "what I'm asked to generate" for each extension.
  *
  * @param session The FIR session
  * @param externalExtensions Extensions loaded via ServiceLoader (processed first)

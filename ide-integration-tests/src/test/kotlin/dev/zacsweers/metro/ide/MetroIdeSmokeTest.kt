@@ -132,7 +132,7 @@ private fun String.normalizedForDiagnosticMatching(): String {
  * The Driver SDK highlight type exposes the highlighted text and message, but not a source offset
  * in the version compiled here. This gives us a lightweight locality check without depending on IDE
  * internals: a diagnostic can match only if its highlighted token appears near the expectation
- * marker, unless the IDE returns no highlighted text.
+ * marker, unless the test can’t locate the highlighted text.
  */
 private fun sourceLinesForHighlightedText(
   sourceLines: List<String>,

@@ -17,7 +17,7 @@ package dev.zacsweers.metro
 
 /**
  * The callable's return type is a `Collection<T>` and all values are contributed to the set. The
- * `Collection<T>` produced from the accumulation of values will be immutable.
+ * `Set<T>` produced from the accumulation of values will be immutable.
  */
 @MustBeDocumented
 @Target(

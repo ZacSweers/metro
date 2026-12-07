@@ -6,9 +6,8 @@ import kotlin.annotation.AnnotationTarget.CLASS
 import kotlin.reflect.KClass
 
 /**
- * Contributes the annotated interface to the given [scope]. This is _only_ applicable to
- * interfaces. The downstream merged graph of the same scope will extend this interface in its
- * implementation.
+ * Contributes the annotated interface or [BindingContainer] to the given [scope]. The downstream
+ * merged graph of the same scope will extend the interface or include the container's bindings.
  *
  * ```
  * @ContributesTo(AppScope::class)
@@ -21,8 +20,8 @@ import kotlin.reflect.KClass
  * interface AppGraph
  * ```
  *
- * @property scope The scope this interface contributes to.
- * @property replaces List of interface types that this interface replaces in the scope.
+ * @property scope The scope this declaration contributes to.
+ * @property replaces List of contributions that this declaration replaces in the scope.
  */
 @Target(CLASS)
 @Repeatable

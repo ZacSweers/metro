@@ -3,8 +3,8 @@
 package dev.zacsweers.metro
 
 /**
- * Indicates this `@Provides` or `@Binds` declaration shall be _private_ to the graph it's provided
- * in. This means the following:
+ * Indicates this `@Provides`, `@Binds`, or `@Multibinds` declaration shall be _private_ to the
+ * graph it's provided in. This means the following:
  * - This binding **may not** be exposed directly via accessor.
  * - This binding **will not** be exposed directly to extensions of this graph.
  *

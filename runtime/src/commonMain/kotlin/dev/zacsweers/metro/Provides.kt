@@ -4,8 +4,9 @@ package dev.zacsweers.metro
 
 /**
  * This annotation is used on callable declarations in a class to _provide_ instances of a given
- * type to dependency graph. Any class or interface can define providers, but they will not be
- * included unless they are or are a supertype of a [DependencyGraph]-annotated type.
+ * type to a dependency graph. Any class or interface can define providers, but they will only be
+ * included if declared on a [DependencyGraph], one of its supertypes, or an included
+ * [BindingContainer].
  *
  * ```
  * @DependencyGraph
@@ -19,14 +20,13 @@ package dev.zacsweers.metro
  * }
  * ```
  *
- * Providers are lazily evaluated, at runtime they are always wrapped up in [Provider] (the default)
- * or [Lazy] (if scoped).
+ * Providers are lazily evaluated.
  *
  * Provider callables _must_ have explicit return types, it is an error to have an implicit return
  * type.
  *
- * Provider callables may _not_ return nullable types. This may change in the future, see
- * [this discussion](https://github.com/ZacSweers/metro/discussions/153).
+ * Providers can return nullable types. Metro treats nullable and non-nullable types as distinct
+ * binding keys. See [this discussion](https://github.com/ZacSweers/metro/discussions/153).
  *
  * Provides can declare dependencies as parameters to their functions.
  *
@@ -57,7 +57,7 @@ package dev.zacsweers.metro
  * }
  * ```
  *
- * If a provider _qualified_, simply annotate the callable declaration with that qualifier.
+ * If a provider is _qualified_, simply annotate the callable declaration with that qualifier.
  *
  * ```
  * @DependencyGraph
@@ -80,9 +80,12 @@ package dev.zacsweers.metro
  * }
  * ```
  *
- * Providers may be _private_, though note that they will not be visible to downstream compilations
- * in other modules at the moment. Subscribe to
- * [this issue](https://github.com/ZacSweers/metro/issues/53) for updates.
+ * Provider functions may be _private_. Metro records their locations in metadata so downstream
+ * compilations in other modules can still use the bindings. See
+ * [this issue](https://github.com/ZacSweers/metro/issues/53) for background.
+ *
+ * The Gradle plugin enables private provider properties by default on Kotlin `2.4.20-Beta1` and
+ * newer.
  *
  * ```
  * @DependencyGraph
@@ -92,12 +95,12 @@ package dev.zacsweers.metro
  * }
  * ```
  *
- * To nudge or enforce private providers, you can control their severity via configurable option in
- * the Metro Gradle DSL.
+ * To nudge or enforce private scoped providers, you can control the diagnostic severity in the
+ * Metro Gradle DSL.
  *
  * ```
  * metro {
- *   publicScopedProviderSeverity.set(NONE|WARN|ERROR)
+ *   publicScopedProviderSeverity.set(DiagnosticSeverity.WARN) // NONE (default), WARN, or ERROR
  * }
  * ```
  *

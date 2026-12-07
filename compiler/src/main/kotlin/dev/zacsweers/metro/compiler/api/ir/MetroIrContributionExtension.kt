@@ -17,7 +17,7 @@ import org.jetbrains.kotlin.name.FqName
  *
  * Use this when an external framework needs to contribute bindings to Metro's graph at IR time -
  * typically because the contributing classes live on the compile classpath and cannot be discovered
- * through Metro's hint-function mechanism, which only sees in-compilation declarations.
+ * through Metro's hint-function mechanism.
  *
  * Extensions are loaded via [ServiceLoader][java.util.ServiceLoader] using [Factory]
  * implementations.

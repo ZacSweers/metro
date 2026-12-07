@@ -21,13 +21,13 @@ import kotlin.jvm.JvmStatic
 
 /**
  * A [Factory] implementation used to implement [Map] bindings. This factory returns a `Map<K,
- * Lazy<V>>` when calling [.get] (as specified by [Factory]).
+ * Lazy<V>>` when calling [invoke] (as specified by [Factory]).
  */
 public class MapLazyFactory<K : Any, V> private constructor(map: Map<K, Provider<V>>) :
   AbstractMapFactory<K, V, Lazy<V>>(map) {
   /**
-   * Returns a `Map<K, Lazy<V>>` whose iteration order is that of the elements given by each of the
-   * providers, which are invoked in the order given at creation.
+   * Returns a `Map<K, Lazy<V>>` whose iteration order matches the order in which the providers
+   * were added. Values are evaluated on first access.
    */
   override fun invoke(): Map<K, Lazy<V>> {
     // buildMap is already read-only and insertion-ordered, so the result needs no second copy.

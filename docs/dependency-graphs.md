@@ -3,12 +3,12 @@
 A dependency graph is Metro’s entry point to an object graph. Declare an interface or abstract class with `@DependencyGraph`. Its accessor properties and functions expose bindings. Use a `@DependencyGraph.Factory` when the graph needs runtime inputs.
 
 !!! tip
-    These are synonymous with *components* and `@Component`/`@Component.Factory` in Dagger and kotlin-inject.
+    Dagger and kotlin-inject call graphs *components*. In Dagger, `@Component` and `@Component.Factory` correspond to `@DependencyGraph` and `@DependencyGraph.Factory`.
 
 !!! tip
     “Accessors” in Metro are synonymous with Dagger’s [provision methods](https://dagger.dev/api/latest/dagger/Component.html#provision-methods).
 
-Metro resolves dependencies from accessor and member injection roots. Bindings come from `@Provides` declarations in the graph or its supertypes, injected constructors, and included graph dependencies.
+Metro resolves dependencies from accessor and member injection roots. Lifecycle callback parameters are also roots. Bindings come from `@Provides` declarations in the graph or its supertypes, injected constructors, and included graph dependencies.
 
 ```kotlin
 @DependencyGraph
@@ -878,12 +878,12 @@ Metro generates dependency graphs using patterns similar to Dagger components.
     * The traversal runs in O(V+E) time.
     * The ordered bindings determine provider field initialization order.
     * A binding that depends on a later binding in the order needs a `DelegateFactory`.
-* Dependencies are traversed from public accessors and `inject()` functions.
+* Dependencies are traversed from public accessors, `inject()` functions, and lifecycle callback parameters.
 * Metro generates a factory when it compiles each provider:
     * Factories can be reused to avoid duplicate code.
     * Factories copy default expressions to support optional dependencies. They are nested in the source class so those expressions can reference private members.
 * A generated graph implementation holds aggregated bindings and manages scoping.
-* Scoped bindings are stored in provider fields backed by `DoubleCheck`.
+* Scoped bindings are stored in provider fields backed by `DoubleCheck`. Suspending bindings use `SuspendDoubleCheck` instead.
 * Reused unscoped providers are stored in fields.
 * `@Provides` factory parameters are stored in a field backed by `InstanceFactory`.
 * Multibindings create new collection instances every time.
@@ -900,7 +900,7 @@ Metro applies several optimizations to generated graph code to reduce class size
 
 #### Unused binding elimination
 
-By default, Metro removes bindings that are not reachable from any accessor or member injector function. This reduces the size of generated code and avoids unnecessary initialization work.
+By default, Metro removes bindings that are not reachable from any accessor, member injector function, or lifecycle callback. This reduces the size of generated code and avoids unnecessary initialization work.
 
 ```kotlin
 @DependencyGraph
@@ -916,13 +916,13 @@ interface AppGraph {
 }
 ```
 
-This can be disabled via `metro.shrinkUnusedBindings=false` if you need all declared bindings to be generated (e.g., for debugging).
+This can be disabled via the `shrink-unused-bindings=false` compiler option if you need all declared bindings to be generated (e.g., for debugging).
 
 #### Property collection
 
 Not all bindings need dedicated provider fields. Metro analyzes the binding graph to determine which bindings require properties and what kind:
 
-**Scoping**: Scoped bindings (e.g. `@SingleIn`) always get a field backed by `DoubleCheck` to ensure lazy, thread-safe instantiation that is a singleton within the enclosing graph.
+**Scoping**: Synchronous scoped bindings (e.g. `@SingleIn`) get a field backed by `DoubleCheck` to ensure lazy, thread-safe instantiation that is a singleton within the enclosing graph. [Scoped suspend bindings](coroutines.md) use `SuspendDoubleCheck` and a coroutine mutex.
 
 **Reference counting**: Unscoped bindings used only once are inlined at their call site. Bindings used two or more times get a reusable provider field to avoid duplicate instantiation logic.
 
@@ -967,45 +967,32 @@ class AppGraph$Impl : AppGraph {
 
 #### Sharding
 
-For very large graphs, even chunking may not be enough — the class itself can exceed JVM's class file size limits. Sharding moves initialization logic into inner shard classes, distributing the code across multiple class files while keeping provider fields on the main graph class.
+For very large graphs, even chunking may not be enough — the class itself can exceed JVM's class file size limits. Sharding distributes provider fields and their initialization logic across private nested classes called shards. The graph keeps an instance of each shard.
 
 ```kotlin
 // Generated structure with sharding:
-class AppGraph$Impl : AppGraph {
-  // Provider fields stay on the main class
-  private val repoProvider: Provider<Repository>
-  private val apiProvider: Provider<ApiService>
-  // ... many more ...
+class Impl : AppGraph {
+  private val shard1 = Shard1()
+  private val shard2 = Shard2(this)
 
-  // Shards hold initialization logic
-  private inner class Shard1 {
-    fun initialize() {
-      repoProvider = provider { Repository.MetroFactory.create() }
-      apiProvider = provider { ApiService.MetroFactory.create(graph.repoProvider) }
-    }
+  private class Shard1 {
+    internal val repoProvider: Provider<Repository> = Repository.MetroFactory.create()
   }
 
-  private inner class Shard2 {
-    fun initialize() {
-      // ... next batch of initializations ...
-    }
-  }
-
-  init {
-    Shard1().initialize()
-    Shard2().initialize()
+  private class Shard2(graph: Impl) {
+    internal val apiProvider: Provider<ApiService> = ApiService.MetroFactory.create(graph.shard1.repoProvider)
   }
 }
 ```
 
-Sharding respects required binding initialization order and keeps strongly connected components (valid cycles broken by `Provider`/`Lazy`) together in the same shard.
+Sharding respects required binding initialization order and keeps strongly connected components (valid cycles broken by `Provider`/`Lazy`) together in the same shard. A component larger than `keysPerGraphShard` gets its own shard.
 
 !!! Configuration
 
     | Gradle Extension Property | Gradle/System Property | Compiler Option | Description |
     | ------------------ | --------------- | --------------- | ----------- |
     | enableGraphSharding | `metro.enableGraphSharding` | `enable-graph-sharding` | Enable/disable sharding (default: `true`) |
-    | keysPerGraphShard | `metro.keysPerGraphShard` | `keys-per-graph-shard` | Max bindings per shard (default: `2000`) |
+    | keysPerGraphShard | `metro.keysPerGraphShard` | `keys-per-graph-shard` | Target number of binding keys per shard (default: `2000`) |
 
 #### Switching Providers
 
@@ -1027,18 +1014,19 @@ interface AppGraph {
   val stringLength: Int
 }
 
-// Generated structure for a graph with switching providers
-class AppGraph$Impl : AppGraph {
-  private val provider1: Provider<String> DoubleCheck.provider(SwitchingProvider<String>(this, 0))
-  private val provider2: Provider<Int> DoubleCheck.provider(SwitchingProvider<Int>(this, 1))
+// Generated structure for a graph with switching providers (factory calls expanded)
+class Impl : AppGraph {
+  private val provider1: Provider<String> = DoubleCheck.provider(SwitchingProvider<String>(this, 0))
+  private val provider2: Provider<Int> = DoubleCheck.provider(SwitchingProvider<Int>(this, 1))
 
-  @Provides
+  override val stringLength: Int get() = provider2()
 
   private class SwitchingProvider<T>(private val graph: Impl, private val id: Int) : Provider<T> {
     override operator fun invoke(): T {
-      when (id) {
-        0 -> StringFactory.newInstance(...) as T
-        1 -> IntFactory.newInstance(graph.provider1()) as T
+      return when (id) {
+        0 -> graph.provideString() as T
+        1 -> graph.provideInt(graph.provider1()) as T
+        else -> error("Unknown provider ID: $id")
       }
     }
   }

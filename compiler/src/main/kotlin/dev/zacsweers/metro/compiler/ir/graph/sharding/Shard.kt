@@ -15,11 +15,11 @@ internal data class Shard(
   val bindings: List<ShardBinding>,
   /** Properties owned by this shard, keyed by binding contextual type key. */
   val properties: Map<IrContextualTypeKey, ShardProperty>,
-  /** Graph parameter in the shard constructor. Null for graph-as-shard. */
+  /** Graph parameter in the shard constructor. Null for graph-as-shard and independent shards. */
   var graphParam: IrValueParameter?,
   /**
    * Graph property field on the shard class for storing the graph reference. Null for
-   * graph-as-shard.
+   * graph-as-shard and for nested shards that don't need the graph after construction.
    */
   var graphProperty: IrProperty?,
   /** True if this shard is the graph class itself (no nested shard class). */

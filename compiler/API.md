@@ -106,8 +106,7 @@ override fun getContributionHints(): List<ContributionHint> {
 }
 ```
 
-This is only called when hint generation runs in FIR (default with Kotlin 2.3.20+). For earlier Kotlin versions where hints are generated in IR, this method is
-not called and not needed for classes generated in FIR.
+This is only called when hint generation runs in FIR (required starting with Kotlin 2.3.20-Beta1, or 2.3.20-dev-6204 for dev builds). For earlier Kotlin versions where hints are generated in IR, this method is not called and not needed for classes generated in FIR.
 
 ### MetroContributionExtension
 
@@ -160,6 +159,7 @@ class MyIrContributionExtension(
   class Factory : MetroIrContributionExtension.Factory {
     override fun create(
       pluginContext: IrPluginContext,
+      compatContext: CompatContext,
       options: MetroOptions,
     ): MetroIrContributionExtension = MyIrContributionExtension(pluginContext)
   }
@@ -207,6 +207,7 @@ class MyExtension(session: FirSession) : MetroFirDeclarationGenerationExtension(
         override fun create(
             session: FirSession,
             options: MetroOptions,
+            compatContext: CompatContext,
         ): MetroFirDeclarationGenerationExtension = MyExtension(session)
     }
 }
@@ -223,7 +224,10 @@ class MyContributionExtension(private val session: FirSession) : MetroContributi
         register(predicate)
     }
 
-    override fun getContributions(scopeClassId: ClassId): List<Contribution> {
+    override fun getContributions(
+        scopeClassId: ClassId,
+        typeResolverFactory: MetroFirTypeResolver.Factory,
+    ): List<Contribution> {
         // Find your generated classes and return their contributions
         return matchingClasses.mapNotNull { parentSymbol ->
             val generatedClassId = parentSymbol.classId.createNestedClassId(GENERATED_NAME)
@@ -248,6 +252,7 @@ class MyContributionExtension(private val session: FirSession) : MetroContributi
         override fun create(
             session: FirSession,
             options: MetroOptions,
+            compatContext: CompatContext,
         ): MetroContributionExtension = MyContributionExtension(session)
     }
 }

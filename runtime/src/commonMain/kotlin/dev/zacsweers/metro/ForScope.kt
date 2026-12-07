@@ -6,7 +6,7 @@ import kotlin.reflect.KClass
 
 /**
  * A common [Qualifier] to indicate a binding is only for a specific [scope]. This is useful for
- * bindings that exist in multiple scoped and you want to disambiguate them from each other.
+ * bindings that exist in multiple scopes and you want to disambiguate them from each other.
  *
  * ```
  * @DependencyGraph(AppScope::class)

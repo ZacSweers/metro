@@ -125,7 +125,7 @@ Suspend traces follow the coroutine across suspension and thread changes. `Trace
 
 ## Limitations and future work
 
-Metro currently initializes constructor and provider arguments sequentially in the caller's coroutine context. Graphs cache scoped values, but they do not own a `CoroutineScope` or `Job` and have no resource-cleanup lifecycle.
+Metro currently initializes constructor and provider arguments sequentially in the caller's coroutine context. Graphs cache scoped values, but they do not own a `CoroutineScope` or `Job`. Graphs can run [lifecycle callbacks](../dependency-graphs.md#graph-lifecycle).
 
 The possible additions below are independent.
 
@@ -147,7 +147,7 @@ Ordinary graph access remains sequential. If Metro adds parallel initialization,
 
 ### Graph lifecycle and resource cleanup
 
-Warm-up does not require a graph-owned scope. A graph lifecycle would be a separate change to the execution model.
+Warm-up does not require a graph-owned scope. `@OnGraphInit` and `@OnGraphClose` callbacks don’t change who owns the work.
 
 Initialization currently runs in the caller. Adding a `Job` field would not make that work a child of the graph job; Metro would have to launch it in a graph-owned scope. A design would need to define caller cancellation, dispatchers, tracing, parent and child graph ownership, and behavior after the graph is closed.
 

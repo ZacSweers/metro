@@ -39,12 +39,12 @@ Use `resolve-ij-kotlin-version.sh` to trace an `-ij`-suffixed Kotlin version bac
 ./resolve-ij-kotlin-version.sh 252.28238.7 2.3.255-dev-255
 ```
 
-This uses git ancestry analysis in `JetBrains/kotlin` to find the exact dev build:
+This uses git ancestry analysis in `JetBrains/kotlin` to find the closest dev build at or before the branch point:
 
 1. Fetches the Kotlin version (e.g., `2.2.20-ij252-24`) from `intellij-community`
 2. Finds the corresponding build tag (e.g., `build-2.2.20-ij252-25`) in `JetBrains/kotlin`
 3. Computes the merge-base between that tag and `master`
-4. Uses binary search to find the dev tag at that merge-base (e.g., `build-2.2.20-dev-5810`)
+4. Uses binary search to find the latest dev tag at or before that merge-base (e.g., `build-2.2.20-dev-5810`)
 
 This is more accurate than timestamp-based correlation because it uses actual git history.
 Requires `gh` (GitHub CLI).
@@ -54,17 +54,17 @@ Requires `gh` (GitHub CLI).
 Use `fetch-all-ide-kotlin-versions.py` to enumerate recent IntelliJ IDEA and Android Studio releases and resolve their bundled Kotlin versions to alias mappings:
 
 ```bash
-# Default: all channels, platform >= 251
+# Default: all channels, minimum Kotlin version from gradle/libs.versions.toml
 ./fetch-all-ide-kotlin-versions.py
 
 # Filter channels
 ./fetch-all-ide-kotlin-versions.py --channels stable,canary
 
-# Include older platforms
-./fetch-all-ide-kotlin-versions.py --min-major 243
+# Include older Kotlin versions
+./fetch-all-ide-kotlin-versions.py --min-kotlin 2.2.20
 ```
 
-This fetches release metadata from the JetBrains API and Google's Android Studio updates feed, then resolves each platform build to its Kotlin version via `intellij-community` tags on GitHub. The output includes a copy-pasteable `mapOf(...)` for `BUILT_IN_COMPILER_VERSION_ALIASES` in `build.gradle.kts`.
+This fetches release metadata from the JetBrains API and Google's Android Studio updates feed, then resolves each platform build to its Kotlin version via `intellij-community` tags on GitHub. The script updates `ide-mappings.txt`, which `build.gradle.kts` reads to generate `BUILT_IN_COMPILER_VERSION_ALIASES`.
 
 Requires `python3` and `gh` (GitHub CLI).
 
@@ -90,8 +90,8 @@ The `CompatContext` interface defines the contract for version-specific operatio
 
 Each supported Kotlin version has its own module with a corresponding implementation:
 
-- `k2220/` - Kotlin 2.2.20 compatibility
-- `k230_dev9673/` - Kotlin 2.3.0-dev-9673 compatibility
+- `k240/` - Kotlin 2.4.0 compatibility
+- `k240_dev_2124/` - Kotlin 2.4.0-dev-2124 compatibility
 - etc etc.
 
 Each module contains:
@@ -107,15 +107,14 @@ The compatibility layer uses Java's `ServiceLoader` mechanism to discover availa
 
 ### Automatic Generation
 
-Use the provided script to generate a skeleton for a new Kotlin version:
+Run the script from the repository root to generate a skeleton for a new Kotlin version:
 
 ```bash
-cd compiler-compat
-./generate-compat-module.sh 2.4.0-Beta1
+./compiler-compat/generate-compat-module.sh 2.4.0-Beta1
 ```
 
 This will create:
-- Module directory structure (`k240_Beta1/`)
+- Module directory structure (`k240_beta1/`)
 - Build configuration files
 - Skeleton implementation with TODOs
 - Service loader configuration
@@ -132,11 +131,12 @@ The script automatically converts Kotlin versions to valid JVM package names:
 
 - Dots are removed: `2.3.0` → `230`
 - Dashes become underscores: `2.3.0-dev-9673` → `230_dev_9673`
+- Letters are lowercased: `240_Beta1` → `240_beta1`
 - Module name gets `k` prefix: `k230_dev_9673`
 
 Examples:
 - `2.3.20` → `k2320`
-- `2.4.0-Beta1` → `k240_Beta1`
+- `2.4.0-Beta1` → `k240_beta1`
 - `2.5.0-dev-1234` → `k250_dev_1234`
 
 ## Runtime Selection

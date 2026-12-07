@@ -22,9 +22,9 @@ import kotlin.jvm.JvmField
 /**
  * An `abstract` [Factory] implementation used to implement [Map] bindings.
  *
- * @param <K> the key type of the map that this provides
- * @param <V> the type that each contributing factory
- * @param <V2> the value type of the map that this provides </V2></V></K>
+ * @param K the key type of the map that this provides
+ * @param V the type that each contributing provider returns
+ * @param V2 the value type of the map that this provides
  */
 public sealed class AbstractMapFactory<K : Any, V, V2>(map: Map<K, Provider<V>>) :
   Factory<Map<K, V2>> {

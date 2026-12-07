@@ -16,7 +16,7 @@ A multiplatform sample that demonstrates using Metro for `ViewModel` injection i
 
 ## [interop](https://github.com/ZacSweers/metro/tree/main/samples/interop)
 
-Various demonstrating interop between Metro and other dependency injection frameworks.
+Various samples demonstrating interop between Metro and other dependency injection frameworks.
 
 ## [weather-app](https://github.com/ZacSweers/metro/tree/main/samples/weather-app)
 

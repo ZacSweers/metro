@@ -38,7 +38,7 @@ package dev.zacsweers.metro
  * class HttpClient(
  *   // A Cache instance will be lazily provided each time the function is invoked
  *   providedCache: () -> Cache,
- *   // A lazily-computed Cache instance will be created whenever Lazy.value is called
+ *   // A lazily-computed Cache instance will be created on the first read of Lazy.value
  *   lazyCache: Lazy<Cache>,
  * )
  * ```
@@ -192,7 +192,8 @@ package dev.zacsweers.metro
  *   // Run compose app with injected settings and theme
  * }
  *
- * suspend fun main() {
+ * @Composable
+ * fun Main() {
  *   val app = createGraph<AppGraph>().app
  *   app() // <-- composable call
  * }
@@ -203,10 +204,10 @@ package dev.zacsweers.metro
  * ### Why opt-in?
  *
  * There are three reasons this is behind an opt-in option at the moment.
- * 1. Generating top-level declarations in Kotlin compiler plugins (in FIR specifically) is not
- *    currently compatible with incremental compilation on the JVM.
- * 2. Generating top-level declarations in Kotlin compiler plugins (in FIR specifically) is not
- *    currently compatible with non-JVM targets.
+ * 1. Generating top-level declarations in FIR can make incremental builds recompile more files.
+ * 2. Before Kotlin 2.3.20-Beta1, this only works on JVM and Android with incremental compilation
+ *    disabled. Kotlin/JS supports incremental compilation starting with 2.3.21-RC and 2.4.0-Beta2.
+ *    See [KT-82395](https://youtrack.jetbrains.com/issue/KT-82395).
  * 3. IDE support is rudimentary at best and currently requires enabling a custom registry flag.
  *
  * Because of this, it's likely better for now to just hand-write the equivalent class that Metro

@@ -23,7 +23,7 @@ public inline fun <reified T : Any> createGraph(): T {
  * }
  *
  * class AppTest {
- *   val testGraph = createGraph<AppGraph>(FakeBindings)
+ *   val testGraph = createDynamicGraph<AppGraph>(FakeBindings)
  *
  *   @Test
  *   fun test() {
@@ -71,13 +71,18 @@ public inline fun <reified T : Any> createGraphFactory(): T {
  * ```kotlin
  * @DependencyGraph
  * interface AppGraph {
+ *   @DependencyGraph.Factory
+ *   fun interface Factory {
+ *     fun create(): AppGraph
+ *   }
+ *
  *   val message: String
  *
  *   @Provides fun provideMessage(): String = "real"
  * }
  *
  * class AppTest {
- *   val testGraph = createGraphFactory<AppGraph>(FakeBindings)
+ *   val testGraph = createDynamicGraphFactory<AppGraph.Factory>(FakeBindings).create()
  *
  *   @Test
  *   fun test() {
@@ -103,8 +108,8 @@ public inline fun <reified T : Any> createGraphFactory(): T {
  * - All containers must be non-local, canonical classes. i.e., they must be something with a name!
  * - This overload may be called in a member function body, top-level function body, or property
  *   initializer.
- * - The target [T] graph _must_ be annotated with [@DependencyGraph][DependencyGraph] and must be a
- *   valid graph on its own.
+ * - The graph created by [T] _must_ be annotated with [@DependencyGraph][DependencyGraph] and must
+ *   be a valid graph on its own.
  */
 public inline fun <reified T : Any> createDynamicGraphFactory(
   @Suppress("unused") vararg containers: Any,

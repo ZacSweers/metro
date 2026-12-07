@@ -9,8 +9,8 @@ import kotlin.reflect.KClass
 /**
  * Contains common multibindings for standard ViewModels and assisted ViewModels.
  *
- * Extend this in a dependency graph that needs to only needs to expose viewmodel provider map
- * multibindings. If you want [MetroViewModelFactory] access, extend [ViewModelGraph] instead.
+ * Extend this in a dependency graph that only needs to expose ViewModel provider map multibindings.
+ * If you want [MetroViewModelFactory] access, extend [ViewModelGraph] instead.
  *
  * ```kotlin
  * @DependencyGraph

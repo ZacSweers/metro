@@ -22,8 +22,8 @@ private const val HEX_BITS = HEX_CHARS * 4
 private const val HEX_MASK = (1 shl HEX_BITS) - 1
 
 /**
- * Computes a unique, deterministic suffix string derived from the object's hash code. This suffix
- * is Java identifier-safe and file name-safe, ensuring compatibility across use cases where such
+ * Computes a deterministic suffix string derived from the object's hash code. This suffix is Java
+ * identifier-safe and file name-safe, ensuring compatibility across use cases where such
  * constraints are necessary.
  *
  * The suffix is a combination of a lowercase alphabetic character followed by a fixed-length hex

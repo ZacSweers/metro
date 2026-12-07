@@ -91,7 +91,7 @@ Choose a migration strategy based on how much existing code you want to change.
 
     ### Precursor steps
 
-    1. Remove the kotlin-inject and kotlin-inject-anvil processors. Keep their runtimes if you choose option 1.
+    1. Remove the kotlin-inject and kotlin-inject-anvil processors where Metro takes over generation (options 2 and 3). Keep the processors and runtimes where you still generate components with kotlin-inject (option 1).
     2. Migrate to `@AssistedFactory` if you haven't already.
 
     ### Option 1: Interop at the component/graph level

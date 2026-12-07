@@ -866,10 +866,10 @@ private class Components(
  *
  * An SCC is a maximal subset of vertices in which every vertex can reach every other vertex **and
  * is reachable from every other vertex** (mutual reachability — one-way reachability is not
- * enough). A cycle is a single SCC containing every vertex on it; vertices that can be reached but
- * cannot reach back form their own size-1 SCCs.
+ * enough). All vertices on a cycle belong to the same SCC. Vertices that can be reached from the
+ * cycle but cannot reach back belong to other SCCs.
  *
- * Example: five vertices forming one cycle plus one terminal vertex ->
+ * Example: four vertices forming one cycle plus one terminal vertex ->
  *
  * ```
  *           ┌────────────────────── back-edge ─────────────┐
@@ -898,8 +898,8 @@ private class Components(
  *
  * Tarjan does a single DFS, marking each vertex with two integers:
  * - `index[v]`: the order in which v was first visited (0, 1, 2, ...).
- * - `lowlink[v]` — the smallest `index` reachable from v's DFS subtree **without leaving the
- *   current DFS path**.
+ * - `lowlink[v]` starts at `index[v]`. We lower it with each child's lowlink and with the index of
+ *   any already visited neighbor still on the SCC stack.
  *
  * `lowlink[v] == index[v]` precisely when v is the root of an SCC: no descendant could reach an
  * ancestor of v, so everything sitting above v on the SCC stack belongs to v's component.

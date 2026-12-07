@@ -210,11 +210,11 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     }
 
     /**
-     * Returns true this binding can be invoked directly without going through the factory. This is
-     * used to optimize instance access by skipping factory creation.
+     * Returns true if this binding can be invoked directly without going through the factory. This
+     * is used to optimize instance access by skipping factory creation.
      *
      * We can't use direct invocation if there are injected members because the factory handles
-     * member injection
+     * member injection. We also can't use it for assisted bindings.
      */
     fun canBypassFactory(): Boolean = !isAssisted && injectedMembers.isEmpty()
 

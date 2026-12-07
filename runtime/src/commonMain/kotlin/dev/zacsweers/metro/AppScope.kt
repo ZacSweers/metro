@@ -24,7 +24,7 @@ package dev.zacsweers.metro
  * ## As an aggregation scope
  *
  * When used with [DependencyGraph.scope] and [GraphExtension.scope], it will indicate that the
- * annotated graph aggregates dependencies from other graphs with the same scope key.
+ * annotated graph aggregates contributions with the same scope key.
  *
  * ```kotlin
  * @DependencyGraph(AppScope::class)

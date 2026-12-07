@@ -6,10 +6,9 @@ import androidx.collection.MutableIntObjectMap
 import androidx.collection.MutableIntSet
 
 /**
- * Divides a dependency graph into balanced groups while keeping strongly connected components
- * together.
+ * Divides a dependency graph into groups while keeping strongly connected components together.
  *
- * Splits large graphs into smaller parts to avoid JVM method size limits, ensuring circular
+ * Splits large graphs into smaller parts to avoid JVM class file size limits, ensuring circular
  * dependencies (SCCs) remain in the same group to prevent runtime issues.
  *
  * @param keysPerGraphShard Maximum keys per shard, though a single cycle may exceed this limit.

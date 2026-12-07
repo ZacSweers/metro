@@ -27,7 +27,7 @@ package dev.zacsweers.metro
  * ## On Injected Parameters
  *
  * If you set the `OptionalBindingBehavior` option to `REQUIRE_OPTIONAL_BINDING`, this annotation is
- * also required on all injected parameters (even if they already declare a default value) for
+ * also required on optional injected parameters (even if they already declare a default value) for
  * `@Provides` declarations or `@Inject` constructors/top-level functions.
  *
  * This can be desirable for consistency with accessors and/or to otherwise make the behavior more

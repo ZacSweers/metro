@@ -6,8 +6,8 @@ package dev.zacsweers.metro.internal
 private const val INT_MAX_POWER_OF_TWO: Int = 1 shl (Int.SIZE_BITS - 2)
 
 /**
- * Returns a new list that is pre-sized to [size], or [emptyList] if empty. The list returned is
- * never intended to grow beyond [size], so adding to a list when the size is 0 is an error.
+ * Returns a new list that is pre-sized to [size]. The list returned is never intended to grow
+ * beyond [size], so adding to a list when the size is 0 is an error.
  */
 internal fun <T : Any> presizedList(size: Int): MutableList<T> =
   if (size == 0) {

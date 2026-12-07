@@ -40,28 +40,29 @@ import org.jetbrains.kotlin.name.Name
  *
  * When a dependency graph has many bindings, the generated class can exceed JVM class size limits.
  * Sharding distributes provider properties across static nested shard classes. Each shard owns a
- * subset of providers, the main graph class keeps field instances of each shard.
+ * subset of providers. The main graph class keeps field instances of each shard.
  *
  * There are two modes of operation:
- * 1. **Single shard (graph-as-shard)**: When the graph is small enough, properties are placed
- *    directly on the graph class. The graph class acts as its own "shard" with no nested classes.
- * 2. **Multiple shards**: When the graph exceeds the shard threshold, properties are distributed
- *    across static nested shard classes. Each shard receives a reference to the main graph for
- *    accessing bound instances and cross-shard dependencies.
+ * 1. **Single shard (graph-as-shard)**: When sharding is disabled or the graph is small enough,
+ *    properties are placed directly on the graph class. The graph class acts as its own "shard"
+ *    with no nested classes.
+ * 2. **Multiple shards**: When the graph exceeds the shard threshold, Metro can distribute
+ *    properties across static nested shard classes. A shard receives a reference to the main graph
+ *    only if it needs to access bound instances or dependencies from other shards.
  *
  * Example generated structure (multiple shards):
  * ```kotlin
- * class AppGraph$Impl : AppGraph {
- *   private val shard1 = Shard1(this)
+ * class Impl : AppGraph {
+ *   private val shard1 = Shard1()
  *   private val shard2 = Shard2(this)
  *
- *   private class Shard1(private val graph: AppGraph$Impl) {
- *     val repoProvider: Provider<Repository> = Repository_Factory.create()
- *     val apiProvider: Provider<ApiService> = ApiService_Factory.create(repoProvider)
+ *   private class Shard1 {
+ *     val repoProvider: Provider<Repository> = Repository.MetroFactory.create()
+ *     val apiProvider: Provider<ApiService> = ApiService.MetroFactory.create(repoProvider)
  *   }
  *
- *   private class Shard2(private val graph: AppGraph$Impl) {
- *     val serviceProvider: Provider<Service> = Service_Factory.create(graph.shard1.repoProvider)
+ *   private class Shard2(graph: Impl) {
+ *     val serviceProvider: Provider<Service> = Service.MetroFactory.create(graph.shard1.repoProvider)
  *   }
  * }
  * ```

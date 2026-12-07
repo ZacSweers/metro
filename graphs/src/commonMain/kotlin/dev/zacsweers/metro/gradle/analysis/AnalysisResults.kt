@@ -117,7 +117,7 @@ public data class GraphAnalysis(
   val bindingExplanations: List<BindingExplanation> = emptyList(),
 )
 
-/** Combined analysis report for all graphs in a project. */
+/** Combined analysis report for all graphs in a compilation. */
 @Serializable
 @ExperimentalMetroGraphApi
 public data class FullAnalysisReport(val projectPath: String, val graphs: List<GraphAnalysis>) {

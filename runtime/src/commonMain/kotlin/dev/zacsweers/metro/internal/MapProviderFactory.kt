@@ -59,7 +59,7 @@ private constructor(contributingMap: Map<K, Provider<V>>) :
       return Builder(size)
     }
 
-    /** Returns an empty map. */
+    /** Returns a provider of an empty map. */
     @JvmStatic
     @JsStatic
     @Suppress("UNCHECKED_CAST")

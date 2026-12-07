@@ -51,7 +51,8 @@ import org.jetbrains.kotlin.name.ClassId
  *   class Factory : MetroFirDeclarationGenerationExtension.Factory {
  *     override fun create(
  *       session: FirSession,
- *       options: MetroOptions
+ *       options: MetroOptions,
+ *       compatContext: CompatContext,
  *     ): MetroFirDeclarationGenerationExtension = MyExtension(session)
  *   }
  * }
@@ -109,6 +110,7 @@ public abstract class MetroFirDeclarationGenerationExtension(session: FirSession
      * @param session The FIR session for this compilation
      * @param options Metro configuration options, provided for extensions that need to read Metro's
      *   configuration
+     * @param compatContext Access to version-specific Kotlin compiler APIs
      * @return A new extension instance, or null if this extension should not participate in this
      *   compilation
      */
