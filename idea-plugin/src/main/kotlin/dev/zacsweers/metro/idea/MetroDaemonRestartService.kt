@@ -3,11 +3,15 @@
 package dev.zacsweers.metro.idea
 
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
+import com.intellij.codeInsight.hints.codeVision.ModificationStampUtil
+import com.intellij.codeInsight.hints.declarative.impl.DeclarativeInlayHintsPassFactory
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
 import com.intellij.openapi.fileEditor.FileEditor
+import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.TextEditor
 import com.intellij.openapi.project.Project
 import java.util.IdentityHashMap
 import java.util.concurrent.atomic.AtomicBoolean
@@ -114,7 +118,27 @@ internal class MetroDaemonRestartService(private val project: Project) : Disposa
   private fun restartIfIdle() {
     if (disposed.get() || project.isDisposed) return
     if (restartState.takePendingRestart()) {
+      resetEditorHintStamps()
       DaemonCodeAnalyzer.getInstance(project).restart("Metro IDE state changed")
+    }
+  }
+
+  /**
+   * Makes the declarative inlay and code vision passes run again in open editors.
+   *
+   * Both passes skip an editor when the PSI modification count matches the one stored after their
+   * last run. Metro publishes new binding data without changing PSI, so a plain daemon restart
+   * would keep showing whatever the last pass found. That's often nothing, because the pass ran
+   * before the data was ready. `scheduleRecompute` also restarts the daemon, which the restart
+   * after this call coalesces with.
+   */
+  private fun resetEditorHintStamps() {
+    val textEditors =
+      FileEditorManager.getInstance(project).allEditors.filterIsInstance<TextEditor>()
+    for (textEditor in textEditors) {
+      val editor = textEditor.editor
+      ModificationStampUtil.clearModificationStamp(editor)
+      DeclarativeInlayHintsPassFactory.scheduleRecompute(editor, project)
     }
   }
 
