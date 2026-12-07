@@ -38,7 +38,7 @@ import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.moduleData
-import org.jetbrains.kotlin.fir.plugin.createMemberFunction as createMemberFunctionNative
+import org.jetbrains.kotlin.fir.plugin.createMemberFunction
 import org.jetbrains.kotlin.fir.references.builder.buildResolvedNamedReference
 import org.jetbrains.kotlin.fir.resolve.defaultType
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
@@ -155,13 +155,7 @@ internal class GenerateProvidesContributionExtension(
     val outerClassType = owner.defaultType()
     val functionName = Name.identifier("provide${owner.classId.shortClassName.identifier}")
 
-    val providesFunction =
-      createMemberFunctionNative(
-        classSymbol,
-        Key,
-        functionName,
-        outerClassType,
-      ) {}
+    val providesFunction = createMemberFunction(classSymbol, Key, functionName, outerClassType)
     // Override modality to OPEN since this @Provides function needs a body (added in IR)
     providesFunction.replaceStatus(
       FirResolvedDeclarationStatusImpl(

@@ -302,7 +302,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
       if (symbol.isAnnotatedWithAny(session, classIds.providesAnnotations)) {
 
         val isAbstractBindingContainer = isBindingContainer && isAbstract
-        val isCompanionBlockMember = with(compatContext) { symbol.isCompanionBlockMember }
+        val isCompanionBlockMember = symbol.isCompanionBlockMember
         if (isAbstractBindingContainer && !isCompanionBlockMember) {
           val type =
             if (declaration.isInterface) {

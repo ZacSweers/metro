@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.compiler.plugin.devkit.matchingCompat
 import org.jetbrains.kotlin.fir.extensions.predicate.DeclarationPredicate
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.annotated
-import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.or
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.parentAnnotated
 
 internal class ExtensionPredicates(private val classIds: ClassIds, compatContext: CompatContext) {
@@ -29,11 +28,8 @@ internal class ExtensionPredicates(private val classIds: ClassIds, compatContext
     val predicate =
       annotated(CircuitCodegenTarget.entries.mapToSet { it.injectAnnotation.asSingleFqName() })
     LookupPredicate.create {
-      predicate.matchingCompat(CLASS)
-    } or
-      LookupPredicate.create {
-        predicate.matchingCompat(TOP_LEVEL_FUNCTION)
-      }
+      predicate.matchingCompat(CLASS) or predicate.matchingCompat(TOP_LEVEL_FUNCTION)
+    }
   }
 
   internal val circuitSerializablePredicate = LookupPredicate.create {

@@ -7,7 +7,6 @@ import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.hasImplicitClassKey
 import dev.zacsweers.metro.compiler.fir.isOrImplements
@@ -48,7 +47,6 @@ import org.jetbrains.kotlin.fir.types.isPrimitive
 import org.jetbrains.kotlin.fir.types.isString
 import org.jetbrains.kotlin.fir.types.isSubtypeOf
 import org.jetbrains.kotlin.fir.types.type
-import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.StandardClassIds
 
@@ -214,13 +212,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
                           MetroDiagnostics.MULTIBINDS_ERROR,
                           "Multibinding map key '${keyClass.classId.diagnosticString}' is not annotated with @MapKey(unwrapValue = false).",
                         )
-                      } else if (
-                        with(session.compatContext) {
-                          withSession(session) {
-                            mapKey.getBooleanArgument(Symbols.Names.unwrapValue)
-                          }
-                        } != false
-                      ) {
+                      } else if (mapKey.getBooleanArgument(Symbols.Names.unwrapValue) != false) {
                         reporter.reportOn(
                           declaration.returnTypeRef.source ?: source,
                           MetroDiagnostics.MULTIBINDS_ERROR,

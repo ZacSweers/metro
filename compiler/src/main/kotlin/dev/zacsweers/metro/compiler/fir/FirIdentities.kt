@@ -14,6 +14,7 @@ import dev.zacsweers.metro.compiler.graph.identity.TypeNode
 import dev.zacsweers.metro.compiler.graph.identity.TypeReader
 import dev.zacsweers.metro.compiler.graph.identity.annotationIdentity
 import dev.zacsweers.metro.compiler.graph.identity.typeIdentity
+import org.jetbrains.kotlin.compiler.plugin.devkit.symbolCompat
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.evaluateAs
@@ -93,7 +94,7 @@ internal object FirTypeReader : TypeReader<ConeKotlinType> {
     type: ConeTypeParameterType,
     nullability: Nullability,
   ): TypeNode<ConeKotlinType> {
-    val symbol = type.typeParameterSymbolCompat()
+    val symbol = type.lookupTag.symbolCompat
     val (ownerId, typeParameters) =
       when (val owner = symbol.containingDeclarationSymbol) {
         is FirClassLikeSymbol<*> -> owner.classId.asString() to owner.typeParameterSymbols

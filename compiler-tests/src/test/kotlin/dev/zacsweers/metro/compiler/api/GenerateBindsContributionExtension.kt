@@ -37,7 +37,7 @@ import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.moduleData
-import org.jetbrains.kotlin.fir.plugin.createMemberFunction as createMemberFunctionNative
+import org.jetbrains.kotlin.fir.plugin.createMemberFunction
 import org.jetbrains.kotlin.fir.references.builder.buildResolvedNamedReference
 import org.jetbrains.kotlin.fir.resolve.defaultType
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
@@ -176,12 +176,7 @@ internal class GenerateBindsContributionExtension(
     val functionName = Name.identifier("bind${owner.classId.shortClassName.identifier}")
 
     val bindsFunction =
-      createMemberFunctionNative(
-        classSymbol,
-        Key,
-        functionName,
-        boundType,
-      ) {
+      createMemberFunction(classSymbol, Key, functionName, boundType) {
         valueParameter(paramName, implType, key = Key)
       }
     bindsFunction.replaceAnnotations(listOf(buildBindsAnnotationCall(bindsFunction.symbol)))

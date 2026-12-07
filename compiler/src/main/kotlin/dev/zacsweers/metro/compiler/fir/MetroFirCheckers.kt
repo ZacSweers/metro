@@ -44,7 +44,7 @@ internal class MetroFirCheckers(
   options: MetroOptions,
   compatContext: CompatContext,
 ) : FirAdditionalCheckersExtension(session) {
-  private val diagnosticLevels = DiagnosticLevels.create(session, options, compatContext)
+  private val diagnosticLevels = DiagnosticLevels.create(session, options)
 
   override val declarationCheckers: DeclarationCheckers =
     object : DeclarationCheckers() {

@@ -1070,14 +1070,8 @@ internal class DependencyGraphTransformer(
     val (withElement, withoutElement) = reports.partition { it.irElement != null }
     for (report in withElement) {
       diagnosticReporter
-        .at(
-          report.irElement!!,
-          graphDeclaration.file,
-        )
-        .report(
-          diagnosticFactory,
-          report.message.padForConsole(),
-        )
+        .at(report.irElement!!, graphDeclaration.file)
+        .report(diagnosticFactory, report.message.padForConsole())
     }
 
     if (withoutElement.isNotEmpty()) {

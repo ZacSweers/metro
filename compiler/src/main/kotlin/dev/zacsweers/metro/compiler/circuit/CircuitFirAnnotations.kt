@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
 import dev.zacsweers.metro.compiler.fir.classArgument
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.symbols.Symbols
@@ -50,16 +49,13 @@ internal fun FirSession.buildCircuitContributesIntoSetAnnotation(
     argumentMapping = buildAnnotationArgumentMapping {
       mapping[CircuitNames.scope] = buildGetClassCall {
         argumentList = buildArgumentList {
-          arguments +=
-            with(this@buildCircuitContributesIntoSetAnnotation.compatContext) {
-              buildResolvedQualifier {
-                packageFqName = scopeClassId.packageFqName
-                relativeClassFqName = scopeClassId.relativeClassName
-                setSymbolAndQualifier(scopeClassId, scopeSymbol)
-                resolvedToCompanionObject = false
-                coneTypeOrNull = scopeType
-              }
-            }
+          arguments += buildResolvedQualifier {
+            packageFqName = scopeClassId.packageFqName
+            relativeClassFqName = scopeClassId.relativeClassName
+            setSymbolAndQualifier(scopeClassId, scopeSymbol)
+            resolvedToCompanionObject = false
+            coneTypeOrNull = scopeType
+          }
         }
         coneTypeOrNull =
           StandardClassIds.KClass.toLookupTag()

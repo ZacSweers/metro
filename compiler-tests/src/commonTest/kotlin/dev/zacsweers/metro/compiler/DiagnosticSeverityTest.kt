@@ -3,7 +3,7 @@
 package dev.zacsweers.metro.compiler
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.getEffectiveSeverityCompat2
+import dev.zacsweers.metro.compiler.compat.getEffectiveSeverityCompat
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -60,6 +60,6 @@ class DiagnosticSeverityTest {
         ApiVersion.LATEST_STABLE,
         analysisFlags = mapOf(AnalysisFlags.warningLevels to warningLevels),
       )
-    return with(CompatContext.create()) { factory.getEffectiveSeverityCompat2(settings) }
+    return with(CompatContext.create()) { factory.getEffectiveSeverityCompat(settings) }
   }
 }

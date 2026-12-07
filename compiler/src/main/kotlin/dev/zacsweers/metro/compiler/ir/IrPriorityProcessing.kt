@@ -152,9 +152,7 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
     if (contributionScope != null && scope != contributionScope) return null
 
     val ignoreQualifier =
-      with(context) {
-        withSession(session) { annotation.getBooleanArgument(Symbols.Names.ignoreQualifier) }
-      } ?: false
+      withSession(session) { annotation.getBooleanArgument(Symbols.Names.ignoreQualifier) } ?: false
     val bindingArgument = annotation.resolvedBindingArgument(session)
     val explicitBindingType =
       bindingArgument?.coneTypeOrNull?.let { boundType ->

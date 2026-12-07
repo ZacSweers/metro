@@ -283,10 +283,7 @@ internal class IrBindingGraph(
       val prepared = DiagnosticBatch.prepare(listOf(diagnostic)).single()
       with(metroContext) {
         diagnosticReporter
-          .at(
-            element,
-            node.metroGraphOrFail.file,
-          )
+          .at(element, node.metroGraphOrFail.file)
           .report(
             diagnostic.id.factory,
             diagnosticRenderer.render(prepared.diagnostic, prepared.renderContext).padForConsole(),

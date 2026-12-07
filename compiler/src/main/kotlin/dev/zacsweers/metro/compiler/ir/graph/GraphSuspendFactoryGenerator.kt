@@ -175,7 +175,7 @@ internal class GraphSuspendFactoryGenerator(
                 name = valueParam.name
                 visibility = DescriptorVisibilities.PRIVATE
               }
-              .apply apply2@{ addBackingField { type = fieldType } }
+              .apply { addBackingField { type = fieldType } }
           val field = property.backingField!!
           paramInits += valueParam to field
           paramFields += FactoryParameterField(param, field, AccessType.of(fieldKey))

@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.MAP_KEY_ERROR
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.MAP_KEY_TYPE_PARAM_ERROR
 import dev.zacsweers.metro.compiler.fir.annotationsIn
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.resolveClassId
@@ -28,7 +27,6 @@ import org.jetbrains.kotlin.fir.types.UnexpandedTypeCheck
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.isArrayType
 import org.jetbrains.kotlin.fir.types.isKClassType
-import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.name.StandardClassIds
 
 internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
@@ -82,10 +80,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
         "Map key annotations must have a primary constructor with at least one parameter.",
       )
     } else {
-      val unwrapValues =
-        with(session.compatContext) {
-          withSession(session) { anno.getBooleanArgument(Symbols.Names.unwrapValue) }
-        } ?: true
+      val unwrapValues = anno.getBooleanArgument(Symbols.Names.unwrapValue) ?: true
       if (unwrapValues) {
         when (ctor.valueParameterSymbols.size) {
           0 -> {
@@ -110,10 +105,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
         }
       }
 
-      val implicitClassKey =
-        with(session.compatContext) {
-          withSession(session) { anno.getBooleanArgument(Symbols.Names.implicitClassKey) }
-        } == true
+      val implicitClassKey = anno.getBooleanArgument(Symbols.Names.implicitClassKey) == true
       if (implicitClassKey) {
         if (ctor.valueParameterSymbols.size != 1) {
           reporter.reportOn(

@@ -9,13 +9,13 @@ import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
-import dev.zacsweers.metro.compiler.ir.finderFor
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.kClassReference
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.compiler.plugin.devkit.finder
 import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -39,6 +39,7 @@ import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.file
+import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
@@ -58,7 +59,7 @@ private constructor(private val compatContext: CompatContext) : IrGenerationExte
   }
 
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltins })
+    val symbols = CircuitSymbols.Ir(pluginContext.finderForBuiltins)
     CircuitSerializableIrDeclarationGenerator(
         pluginContext = pluginContext,
         symbols = symbols,
@@ -93,7 +94,7 @@ public class CircuitSerializableIrExtension(
   }
 
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltins })
+    val symbols = CircuitSymbols.Ir(pluginContext.finderForBuiltins)
     moduleFragment.transformChildrenVoid(
       CircuitSerializableIrTransformer(
         pluginContext = pluginContext,
@@ -246,8 +247,8 @@ private class CircuitSerializableIrTransformer(
         )
 
     val serializedClass =
-      with(compatContext) {
-        pluginContext.finderFor(registrationClass).findClass(origin.serializedType)
+      context(pluginContext) {
+        registrationClass.fileOrNull.finder.findClass(origin.serializedType)
       } ?: error("Could not find @CircuitSerializable type ${origin.serializedType}.")
 
     if (!generateClassesInIr || registrationClass.metroOriginData != null) {
