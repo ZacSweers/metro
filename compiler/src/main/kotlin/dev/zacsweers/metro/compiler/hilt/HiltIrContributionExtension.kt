@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.ir.finderFor
 import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.fir.backend.Fir2IrComponents
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
@@ -38,7 +39,7 @@ public class HiltIrContributionExtension(
   private val bridge: Bridge? by memoize {
     val anyHiltClass =
       with(compatContext) {
-          pluginContext.finderForBuiltinsCompat().findClass(HiltSymbols.InstallIn)
+          pluginContext.finderForBuiltins.findClass(HiltSymbols.InstallIn)
         }
         ?.owner ?: return@memoize null
     val components = anyHiltClass as? Fir2IrComponents ?: return@memoize null

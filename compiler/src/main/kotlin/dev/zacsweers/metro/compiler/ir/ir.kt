@@ -9,6 +9,8 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
+import dev.zacsweers.metro.compiler.compat.supportsExternalRepeatableAnnotations
 import dev.zacsweers.metro.compiler.computeMetroDefault
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -39,6 +41,7 @@ import dev.zacsweers.metro.compiler.toSafeIdentifier
 import java.io.File
 import kotlin.io.path.name
 import org.jetbrains.kotlin.DeprecatedForRemovalCompilerApi
+import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.common.ir.createExtensionReceiver
 import org.jetbrains.kotlin.backend.common.lower.DeclarationIrBuilder
@@ -47,6 +50,8 @@ import org.jetbrains.kotlin.backend.jvm.ir.isWithFlexibleNullability
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageLocationWithRange
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSourceLocation
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForSource
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -67,6 +72,7 @@ import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
 import org.jetbrains.kotlin.ir.builders.declarations.addField
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.declarations.buildFun
+import org.jetbrains.kotlin.ir.builders.irAnnotation
 import org.jetbrains.kotlin.ir.builders.irBlock
 import org.jetbrains.kotlin.ir.builders.irBlockBody
 import org.jetbrains.kotlin.ir.builders.irCall
@@ -333,7 +339,7 @@ internal fun IrAnnotationContainer.annotationsCompat(): List<IrConstructorCall> 
 
 internal fun IrConstructorCall.getAnnotationArgument(name: Name): IrExpression? {
   return with(irAnnotationCompatContext) {
-    this@getAnnotationArgument.getAnnotationArgumentCompat(name)
+    this@getAnnotationArgument.getAnnotationArgument(name)
   }
 }
 
@@ -421,7 +427,7 @@ internal fun <Container, T> Container.repeatableAnnotationsIn(
   irBody: (Sequence<IrConstructorCall>) -> Sequence<T>,
   firBody: (FirSession, Sequence<FirAnnotation>) -> Sequence<T>,
 ): Sequence<T> where Container : IrAnnotationContainer, Container : IrDeclarationParent {
-  val useFir = !context.supportsExternalRepeatableAnnotations && context.platform.isJvm()
+  val useFir = !supportsExternalRepeatableAnnotations && context.platform.isJvm()
   return if (useFir && isExternalParent && this is AbstractFir2IrLazyDeclaration<*>) {
     fir.symbol.annotationsIn(session, names).let { firBody(session, it) }
   } else {
@@ -1998,7 +2004,7 @@ internal fun buildAnnotation(
 ): IrAnnotationKotlin {
   return context.createIrBuilder(symbol).run {
     with(irAnnotationCompatContext) {
-      irAnnotationCompat(callee = callee, typeArguments = emptyList()).also { body(it) }
+      this@run.irAnnotation(callee = callee, typeArguments = emptyList()).also { body(it) }
     }
   }
 }
@@ -2987,14 +2993,14 @@ internal fun <T : Any> IrPluginContext.withIrBuilder(
 }
 
 context(compatContext: CompatContext)
-internal fun IrPluginContext.finderFor(from: IrDeclaration): CompatContext.DeclarationFinderCompat {
+internal fun IrPluginContext.finderFor(from: IrDeclaration): DeclarationFinder {
   return with(compatContext) {
-    from.fileOrNull?.let { finderForSourceCompat(it) } ?: finderForBuiltinsCompat()
+    from.fileOrNull?.let { it.finderForSource } ?: this@finderFor.finderForBuiltins
   }
 }
 
-internal fun IrMetroContext.builtinsFinderCompat(): CompatContext.DeclarationFinderCompat {
-  return finderForBuiltinsCompat()
+internal fun IrMetroContext.builtinsFinderCompat(): DeclarationFinder {
+  return finderForBuiltins
 }
 
 context(context: IrMetroContext)

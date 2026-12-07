@@ -1069,12 +1069,15 @@ internal class DependencyGraphTransformer(
     // Reports without irElement need batching by declaration
     val (withElement, withoutElement) = reports.partition { it.irElement != null }
     for (report in withElement) {
-      diagnosticReporter.reportAt(
-        report.irElement!!,
-        graphDeclaration.file,
-        diagnosticFactory,
-        report.message.padForConsole(),
-      )
+      diagnosticReporter
+        .at(
+          report.irElement!!,
+          graphDeclaration.file,
+        )
+        .report(
+          diagnosticFactory,
+          report.message.padForConsole(),
+        )
     }
 
     if (withoutElement.isNotEmpty()) {

@@ -12,9 +12,11 @@ import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.backend.Fir2IrComponents
 import org.jetbrains.kotlin.fir.backend.toIrType
+import org.jetbrains.kotlin.fir.declarations.getBooleanArgument
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.types.coneTypeOrNull
+import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.util.classId
@@ -151,7 +153,7 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
 
     val ignoreQualifier =
       with(context) {
-        annotation.getBooleanArgumentCompat(Symbols.Names.ignoreQualifier, session)
+        withSession(session) { annotation.getBooleanArgument(Symbols.Names.ignoreQualifier) }
       } ?: false
     val bindingArgument = annotation.resolvedBindingArgument(session)
     val explicitBindingType =

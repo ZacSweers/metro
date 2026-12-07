@@ -29,6 +29,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.constructors
+import org.jetbrains.kotlin.fir.declarations.getStringArgument
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.resolve.firClassLike
@@ -38,6 +39,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeClassLikeType
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.ConeKotlinTypeProjection
+import org.jetbrains.kotlin.fir.withSession
 
 internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
 
@@ -373,7 +375,9 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
             assistedAnnotation
               ?.let {
                 with(session.compatContext) {
-                  it.getStringArgumentCompat(StandardNames.DEFAULT_VALUE_PARAMETER, session)
+                  withSession(session) {
+                    it.getStringArgument(StandardNames.DEFAULT_VALUE_PARAMETER)
+                  }
                 }
               }
               ?.takeUnless { it.isBlank() } ?: paramName

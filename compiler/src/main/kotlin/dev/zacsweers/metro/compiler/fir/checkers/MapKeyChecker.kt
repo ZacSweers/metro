@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.declarations.FirClass
+import org.jetbrains.kotlin.fir.declarations.getBooleanArgument
 import org.jetbrains.kotlin.fir.declarations.primaryConstructorIfAny
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
@@ -27,6 +28,7 @@ import org.jetbrains.kotlin.fir.types.UnexpandedTypeCheck
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.isArrayType
 import org.jetbrains.kotlin.fir.types.isKClassType
+import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.name.StandardClassIds
 
 internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
@@ -82,7 +84,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
     } else {
       val unwrapValues =
         with(session.compatContext) {
-          anno.getBooleanArgumentCompat(Symbols.Names.unwrapValue, session)
+          withSession(session) { anno.getBooleanArgument(Symbols.Names.unwrapValue) }
         } ?: true
       if (unwrapValues) {
         when (ctor.valueParameterSymbols.size) {
@@ -110,7 +112,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
 
       val implicitClassKey =
         with(session.compatContext) {
-          anno.getBooleanArgumentCompat(Symbols.Names.implicitClassKey, session)
+          withSession(session) { anno.getBooleanArgument(Symbols.Names.implicitClassKey) }
         } == true
       if (implicitClassKey) {
         if (ctor.valueParameterSymbols.size != 1) {

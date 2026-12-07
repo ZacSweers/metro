@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.dumpKotlinLike
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
@@ -24,6 +25,6 @@ public fun IrElement.betterDumpKotlinLike(
     ::nestedClassNameRenderer,
 ): String {
   return with(compat) {
-    this@betterDumpKotlinLike.dumpKotlinLikeCompat(options, classNameTransformer)
+    this@betterDumpKotlinLike.dumpKotlinLike(options, classNameTransformer)
   }
 }

@@ -116,8 +116,7 @@ public sealed interface MetroFirTypeResolver {
       return resolversByFile.getOrPut(file) {
         // Kotlin builds importing scopes from lowest to highest priority.
         val scopes = createImportingScopes(file, session, scopeSession).asReversed()
-        val configuration =
-          session.compatContext.createTypeResolutionConfigurationCompat(scopes, useSiteFile = file)
+        val configuration = TypeResolutionConfiguration(scopes, emptyList(), useSiteFile = file)
         LocalMetroFirTypeResolver(session, configuration)
       }
     }
@@ -172,7 +171,7 @@ public sealed interface MetroFirTypeResolver {
     MetroFirTypeResolver {
 
     private val configuration =
-      session.compatContext.createTypeResolutionConfigurationCompat(emptyList(), useSiteFile = null)
+      TypeResolutionConfiguration(emptyList(), emptyList(), useSiteFile = null)
 
     override fun resolveType(typeRef: FirTypeRef): ConeKotlinType {
       check(typeRef is FirUserTypeRef)

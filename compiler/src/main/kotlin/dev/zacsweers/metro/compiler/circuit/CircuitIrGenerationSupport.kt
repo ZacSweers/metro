@@ -4,10 +4,13 @@ package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
+import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
+import dev.zacsweers.metro.compiler.compat.workaroundCompanionBlockBugs
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.kClassReference
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.ir.builders.irString
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
@@ -29,11 +32,17 @@ internal class CircuitIrGenerationSupport(
   private val compatContext: CompatContext,
 ) : CompatContext by compatContext {
   private val builtinsFinder by lazy {
-    with(compatContext) { pluginContext.finderForBuiltinsCompat() }
+    with(compatContext) { pluginContext.finderForBuiltins }
   }
 
   val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat by lazy {
-    compatContext.createIrGeneratedDeclarationsRegistrar(pluginContext)
+    val registrar = pluginContext.metadataDeclarationRegistrar
+    if (
+      companionBlocksFeature?.let { pluginContext.languageVersionSettings.supportsFeature(it) } ==
+        true
+    )
+      registrar.workaroundCompanionBlockBugs()
+    else registrar
   }
 
   val irTypeSystemContext by lazy { IrTypeSystemContextImpl(pluginContext.irBuiltIns) }

@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import org.jetbrains.kotlin.descriptors.DescriptorVisibility
+import org.jetbrains.kotlin.ir.builders.declarations.addBackingField
 import org.jetbrains.kotlin.ir.builders.declarations.addGetter
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.irAttribute
@@ -35,7 +36,7 @@ internal fun IrProperty.ensureInitialized(
     when (propertyKind) {
       FIELD ->
         with(context) {
-          addBackingFieldCompat {
+          addBackingField {
             this.type = type
             // Some backends validate Kotlin backing fields as private, while other generated
             // fields historically matched the property visibility.

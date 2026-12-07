@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.isCompanionBlockMember
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.BINDING_CONTAINER_ERROR
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.DAGGER_MODULE_SUBCOMPONENTS_WARNING
 import dev.zacsweers.metro.compiler.fir.annotationsIn
@@ -301,7 +302,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
       if (symbol.isAnnotatedWithAny(session, classIds.providesAnnotations)) {
 
         val isAbstractBindingContainer = isBindingContainer && isAbstract
-        val isCompanionBlockMember = with(compatContext) { symbol.isCompanionBlockMemberCompat }
+        val isCompanionBlockMember = with(compatContext) { symbol.isCompanionBlockMember }
         if (isAbstractBindingContainer && !isCompanionBlockMember) {
           val type =
             if (declaration.isInterface) {

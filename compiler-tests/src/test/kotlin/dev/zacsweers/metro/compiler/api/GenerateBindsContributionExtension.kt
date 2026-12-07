@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension.Contr
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -30,12 +31,13 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationArgumentMappi
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationCall
 import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildGetClassCall
+import org.jetbrains.kotlin.fir.expressions.builder.buildResolvedQualifier
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.moduleData
-import org.jetbrains.kotlin.fir.plugin.createMemberFunction
+import org.jetbrains.kotlin.fir.plugin.createMemberFunction as createMemberFunctionNative
 import org.jetbrains.kotlin.fir.references.builder.buildResolvedNamedReference
 import org.jetbrains.kotlin.fir.resolve.defaultType
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
@@ -174,7 +176,12 @@ internal class GenerateBindsContributionExtension(
     val functionName = Name.identifier("bind${owner.classId.shortClassName.identifier}")
 
     val bindsFunction =
-      createMemberFunction(classSymbol, Key, functionName, boundType) {
+      createMemberFunctionNative(
+        classSymbol,
+        Key,
+        functionName,
+        boundType,
+      ) {
         valueParameter(paramName, implType, key = Key)
       }
     bindsFunction.replaceAnnotations(listOf(buildBindsAnnotationCall(bindsFunction.symbol)))
@@ -240,7 +247,13 @@ internal class GenerateBindsContributionExtension(
       argumentMapping = buildAnnotationArgumentMapping {
         mapping[Name.identifier("scope")] = buildGetClassCall {
           argumentList = buildArgumentList {
-            arguments += buildResolvedQualifierCompat(scopeClassId, scopeSymbol, scopeType)
+            arguments += buildResolvedQualifier {
+              packageFqName = scopeClassId.packageFqName
+              relativeClassFqName = scopeClassId.relativeClassName
+              setSymbolAndQualifier(scopeClassId, scopeSymbol)
+              resolvedToCompanionObject = false
+              coneTypeOrNull = scopeType
+            }
           }
           coneTypeOrNull =
             StandardClassIds.KClass.toLookupTag()

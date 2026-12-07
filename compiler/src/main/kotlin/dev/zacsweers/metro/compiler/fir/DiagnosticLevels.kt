@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.fir
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.MetroOptions.DiagnosticSeverity
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.withSeverity
 import org.jetbrains.kotlin.compiler.plugin.devkit.delegatingDiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.Severity
@@ -86,7 +87,7 @@ private constructor(
       }
       val severity =
         severities.getValue(diagnostic.factory.name) ?: return@delegatingDiagnosticReporter
-      val adjusted = with(compatContext) { diagnostic.withSeverityCompat(severity) }
+      val adjusted = with(compatContext) { diagnostic.withSeverity(severity) }
       reporter.report(adjusted, context)
     }
   }

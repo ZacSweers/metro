@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.fir.checkers
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.isCompanionBlockMember
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
@@ -56,6 +57,7 @@ import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.constructors
 import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
+import org.jetbrains.kotlin.fir.declarations.getStringArgument
 import org.jetbrains.kotlin.fir.declarations.processAllDeclarations
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
@@ -81,6 +83,7 @@ import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.isNothing
 import org.jetbrains.kotlin.fir.types.isUnit
+import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.JsStandardClassIds
 import org.jetbrains.kotlin.name.JvmStandardClassIds
@@ -776,8 +779,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     val candidates = mutableListOf<FirNamedFunctionSymbol>()
     graph.processAllDeclarations(session) { symbol ->
       if (
-        symbol is FirNamedFunctionSymbol &&
-          with(compatContext) { symbol.isCompanionBlockMemberCompat }
+        symbol is FirNamedFunctionSymbol && with(compatContext) { symbol.isCompanionBlockMember }
       ) {
         candidates += symbol
       }
@@ -807,9 +809,11 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
       val source = function.source ?: continue
       val renamed = nameAnnotation?.let { function.getAnnotationByClassId(it, session) }
       val emittedName =
-        with(compatContext) { renamed?.getStringArgumentCompat("name".asName(), session) }
+        with(compatContext) {
+          renamed?.let { withSession(session) { it.getStringArgument("name".asName()) } }
+        }
       // Kotlin resolves block members by source name. Platforms use the @JvmName or @JsName.
-      val isBlockMember = with(compatContext) { function.isCompanionBlockMemberCompat }
+      val isBlockMember = with(compatContext) { function.isCompanionBlockMember }
       val hasSourceConflict = isBlockMember && function.name == creatorName
       val platformName = emittedName ?: function.name.asString()
       val hasPlatformNameConflict = platformName == creatorName.asString()

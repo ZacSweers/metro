@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.ir.kClassReference
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
@@ -57,7 +58,7 @@ private constructor(private val compatContext: CompatContext) : IrGenerationExte
   }
 
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
+    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltins })
     CircuitSerializableIrDeclarationGenerator(
         pluginContext = pluginContext,
         symbols = symbols,
@@ -92,7 +93,7 @@ public class CircuitSerializableIrExtension(
   }
 
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
+    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltins })
     moduleFragment.transformChildrenVoid(
       CircuitSerializableIrTransformer(
         pluginContext = pluginContext,

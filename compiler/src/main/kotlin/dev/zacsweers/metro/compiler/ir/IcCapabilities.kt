@@ -4,6 +4,9 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
+import dev.zacsweers.metro.compiler.compat.supportsAutomaticDeclarationFinderTracking
+import dev.zacsweers.metro.compiler.compat.supportsIrGeneratedClasses
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.platform.jvm.isJvm
@@ -30,12 +33,11 @@ internal data class IcCapabilities(
               LanguageFeature.AnnotationsInMetadata,
             ))
       val supportsIrGeneratedClasses =
-        platform.isJvm() && options.generateClassesInIr && compatContext.supportsIrGeneratedClasses
+        platform.isJvm() && options.generateClassesInIr && supportsIrGeneratedClasses
 
       return IcCapabilities(
-        automaticDeclarationFinderTracking =
-          compatContext.supportsAutomaticDeclarationFinderTracking,
-        annotationArgumentInvalidation = compatContext.supportsAnnotationArgumentInvalidation,
+        automaticDeclarationFinderTracking = supportsAutomaticDeclarationFinderTracking,
+        annotationArgumentInvalidation = supportsAnnotationArgumentInvalidation,
         readableAnnotationMetadata = readableAnnotationMetadata,
         irGeneratedClasses = supportsIrGeneratedClasses,
       )

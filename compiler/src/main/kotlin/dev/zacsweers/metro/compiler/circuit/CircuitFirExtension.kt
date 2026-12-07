@@ -29,6 +29,7 @@ import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.symbols.Symbols
+import org.jetbrains.kotlin.compiler.plugin.devkit.typeResolverCompat
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
@@ -198,7 +199,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
       annotatedClasses.firstOrNull { it.symbol == owner && it.target.nestedFactoryName == name }
         ?: return null
 
-    val resolver = context.typeResolverCompat()
+    val resolver = context.typeResolverCompat
     val target = getOrComputeClassTarget(annotatedClass, resolver) ?: return null
 
     // A null type means the owner isn't a Presenter or Ui, which CircuitInjectClassChecker reports.

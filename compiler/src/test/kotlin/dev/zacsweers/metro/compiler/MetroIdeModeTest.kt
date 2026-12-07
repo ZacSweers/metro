@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
+import dev.zacsweers.metro.compiler.compat.createCompilerConfiguration
 import org.jetbrains.kotlin.config.AnalysisFlags
 import org.jetbrains.kotlin.config.ApiVersion
 import org.jetbrains.kotlin.config.CompilerConfiguration
@@ -92,7 +93,7 @@ class MetroIdeModeTest {
   }
 
   private fun configuration(ideMode: Boolean? = null): CompilerConfiguration {
-    val configuration = with(compatContext) { createCompilerConfigurationCompat() }
+    val configuration = with(compatContext) { createCompilerConfiguration() }
     if (ideMode != null) {
       configuration.languageVersionSettings =
         LanguageVersionSettingsImpl(
