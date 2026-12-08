@@ -37,6 +37,7 @@ import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.functions
+import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isPropertyField
 import org.jetbrains.kotlin.ir.util.kotlinFqName
@@ -103,7 +104,9 @@ internal fun IrDeclaration.humanReadableDiagnosticMetadata(): DiagnosticMetadata
         // If it's a `@MetroContribution`, get the original contributing class
         val origin = originalContainer.parentAsClass
         metadata +=
-          "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${originalContainer.getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())!!.scopeOrNull()!!.shortClassName}."
+          "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${originalContainer.getAnnotation(
+              Symbols.ClassIds.metroContribution.asSingleFqName(),
+          )!!.scopeOrNull()!!.shortClassName}."
       } else {
         // If it's not a `@MetroContribution`, just mention it's binding code from the original
         // binding container
@@ -113,7 +116,9 @@ internal fun IrDeclaration.humanReadableDiagnosticMetadata(): DiagnosticMetadata
       // If this is just a generic contribution (i.e. `@ContributesTo`)
       val origin = parent
       metadata +=
-        "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${parentClass.getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())!!.scopeOrNull()!!.shortClassName}."
+        "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${parentClass.getAnnotation(
+            Symbols.ClassIds.metroContribution.asSingleFqName(),
+        )!!.scopeOrNull()!!.shortClassName}."
     } else if (parentClass.hasAnnotation(Symbols.ClassIds.CallableMetadata)) {
       // It's a provider factory. ParentClass is a provider mirror
       addCallableMetadata(parentClass, parent)
@@ -181,7 +186,7 @@ internal fun IrDeclarationWithName.toUnknownLocationContext(
 context(builder: StringBuilder)
 internal fun IrClass.renderForDiagnostic(
   short: Boolean,
-  annotations: MetroAnnotations<IrAnnotation>,
+  annotations: MetroAnnotations<MetroIrAnnotation>,
   underlineTypeKey: Boolean,
 ) {
   with(builder) {
@@ -211,7 +216,7 @@ internal fun StringBuilder.renderForDiagnostic(
   declaration: IrDeclarationParent,
   short: Boolean,
   typeKey: IrTypeKey,
-  annotations: MetroAnnotations<IrAnnotation>?,
+  annotations: MetroAnnotations<MetroIrAnnotation>?,
   parameters: Parameters,
   isProperty: Boolean?,
   underlineTypeKey: Boolean,
@@ -233,7 +238,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
   declaration: IrDeclarationParent,
   short: Boolean,
   typeKey: IrTypeKey? = null,
-  annotations: MetroAnnotations<IrAnnotation>? = null,
+  annotations: MetroAnnotations<MetroIrAnnotation>? = null,
   parameters: Parameters = Parameters.empty(),
   isProperty: Boolean? = null,
   underlineTypeKey: Boolean = false,
@@ -395,7 +400,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
 internal fun StringBuilder.renderForDiagnostic(
   declaration: IrOverridableDeclaration<*>,
   short: Boolean = false,
-  annotations: MetroAnnotations<IrAnnotation>? = null,
+  annotations: MetroAnnotations<MetroIrAnnotation>? = null,
 ) {
   val function =
     when (declaration) {
@@ -425,7 +430,7 @@ internal fun StringBuilder.renderForDiagnostic(
  */
 internal fun IrOverridableDeclaration<*>.renderLocationDiagnostic(
   shortLocation: Boolean = MetroOptions.SystemProperties.SHORTEN_LOCATIONS,
-  annotations: MetroAnnotations<IrAnnotation>? = null,
+  annotations: MetroAnnotations<MetroIrAnnotation>? = null,
   short: Boolean = false,
 ): LocationDiagnostic {
   val sourceDeclaration = sourceDeclarationForDiagnostic()
@@ -536,7 +541,7 @@ private fun IrOverridableDeclaration<*>.sourceDeclarationForDiagnostic(): IrDecl
 }
 
 private fun StringBuilder.renderAnnotations(
-  annotations: MetroAnnotations<IrAnnotation>,
+  annotations: MetroAnnotations<MetroIrAnnotation>,
   short: Boolean,
   isClass: Boolean,
 ) {

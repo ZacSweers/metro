@@ -843,7 +843,7 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
                   replaceAnnotationsSafe(annotations + staticAnnotations)
                 }
               }
-              .symbol as FirNamedFunctionSymbol
+              .symbol
           }
         }
     }

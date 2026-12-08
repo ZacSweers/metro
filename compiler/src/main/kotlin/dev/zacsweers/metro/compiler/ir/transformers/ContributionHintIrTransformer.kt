@@ -117,7 +117,7 @@ internal class ContributionHintIrTransformer(
               irString(PackagePartClassUtils.getFilePartShortName(hintFileName))
           }
         }
-      file.addAnnotationCompat(jvmNameAnnotation)
+      file.annotations += jvmNameAnnotation
     } else {
       trackClassLookup(hint, sourceClass)
       linkDeclarationsInCompilation(callingFile = file, sourceClass)

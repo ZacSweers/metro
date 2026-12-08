@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.circuit
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.annotationsCompat
 import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.ir.abstractFunctions
@@ -61,6 +62,7 @@ import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrBody
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
@@ -212,7 +214,7 @@ private class CircuitIrFactoryTargetResolver(
     codegenTarget: CircuitCodegenTarget,
   ): CircuitIrFactoryTarget? {
     val annotation =
-      targetClass.annotationsCompat().firstOrNull { annotation ->
+      targetClass.annotations.firstOrNull { annotation ->
         annotation.codegenTarget() == codegenTarget
       } ?: return null
     val (screenType, scopeType) = annotation.extractCircuitInjectArgs() ?: return null
@@ -259,7 +261,7 @@ private class CircuitIrFactoryTargetResolver(
     codegenTarget: CircuitCodegenTarget,
   ): CircuitIrFactoryTarget? {
     val annotation =
-      function.annotationsCompat().firstOrNull { annotation ->
+      function.annotations.firstOrNull { annotation ->
         annotation.codegenTarget() == codegenTarget
       } ?: return null
     val (screenType, scopeType) = annotation.extractCircuitInjectArgs() ?: return null
@@ -411,7 +413,7 @@ private class CircuitIrFactoryTargetResolver(
     }
   }
 
-  private fun IrAnnotationContainer.qualifierAnnotation(): IrConstructorCall? {
+  private fun IrAnnotationContainer.qualifierAnnotation(): IrAnnotation? {
     return annotationsCompat().firstOrNull { annotation ->
       annotation.symbol.owner.parentAsClass.isAnnotatedWithAny(qualifierAnnotations)
     }
@@ -466,7 +468,7 @@ private class CircuitIrFactoryDeclarationGenerator(
 
   private fun generateTopLevelFunctionFactoryShell(function: IrSimpleFunction) {
     if (!function.isTopLevelDeclaration || function.isExpect) return
-    if (function.annotationsCompat().none(targetResolver::isCircuitInjectAnnotation)) return
+    if (function.annotations.none(targetResolver::isCircuitInjectAnnotation)) return
 
     for (codegenTarget in CircuitCodegenTarget.entries) {
       val target = targetResolver.resolve(function, codegenTarget) ?: continue
@@ -537,7 +539,7 @@ private class CircuitIrFactoryDeclarationGenerator(
       .apply constructor@{
         for (param in target.constructorParams) {
           addValueParameter(param.name, param.type).apply {
-            param.qualifier?.let { addAnnotationCompat(it) }
+            param.qualifier?.let { annotations += it }
           }
         }
         body = context(pluginContext) { this@constructor.generateDefaultConstructorBody() }
@@ -1127,11 +1129,10 @@ private class CircuitIrFactoryTransformer(
     val content = implementation.abstractFunctions().single()
     content.finalizeFakeOverride(implementation.thisReceiver!!)
     if (!content.isAnnotatedWithAny(setOf(Symbols.ClassIds.Composable))) {
-      content.addAnnotationCompat(
+      content.annotations +=
         pluginContext.createIrBuilder(content.symbol).run {
           irAnnotation(composableAnnotationCtor, typeArguments = emptyList())
-        },
-      )
+        }
     }
     content.body =
       buildComposableBody(
@@ -1177,11 +1178,10 @@ private class CircuitIrFactoryTransformer(
           parent = createFunction
 
           // @Composable annotation so Compose compiler transforms this lambda
-          addAnnotationCompat(
+          annotations +=
             pluginContext.createIrBuilder(symbol).run {
               irAnnotation(composableAnnotationCtor, typeArguments = emptyList())
-            },
-          )
+            }
 
           for ((paramName, paramType) in lambdaParamTypes) {
             addValueParameter(paramName.asString(), paramType)
@@ -1272,7 +1272,7 @@ private fun ClassId?.isCircuitProviderParameterType(function0Types: Set<ClassId>
 private data class CircuitIrConstructorParam(
   val name: Name,
   val type: IrType,
-  val qualifier: IrConstructorCall? = null,
+  val qualifier: IrAnnotation? = null,
 )
 
 private data class CircuitIrFactoryTarget(
@@ -1287,5 +1287,5 @@ private data class CircuitIrFactoryTarget(
   val originalFunctionSymbol: IrSimpleFunctionSymbol? = null,
   val originalFunctionFirSymbol: FirFunctionSymbol<*>? = null,
   val constructorParams: List<CircuitIrConstructorParam>,
-  val qualifier: IrConstructorCall?,
+  val qualifier: IrAnnotation?,
 )

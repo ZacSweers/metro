@@ -138,7 +138,7 @@ private class CircuitSerializableIrDeclarationGenerator(
     if (serializedClass.isActualDeclaration) return
 
     val annotation =
-      serializedClass.annotationsCompat().firstOrNull { annotation ->
+      serializedClass.annotations.firstOrNull { annotation ->
         annotation.symbol.owner.parentAsClass.classId == CircuitClassIds.CircuitSerializable
       } ?: return
     val serializedType = serializedClass.classId ?: return

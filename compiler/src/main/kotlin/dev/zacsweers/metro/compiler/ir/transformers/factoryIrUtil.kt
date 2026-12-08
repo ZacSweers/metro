@@ -7,16 +7,15 @@ import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.applyIf
 import dev.zacsweers.metro.compiler.asName
+import dev.zacsweers.metro.compiler.compat.annotationsCompat
 import dev.zacsweers.metro.compiler.compat.registerPropertyAsMetadataVisibleCompat
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.ProviderTypeParameterOrder
-import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.addAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.addHiddenFromObjCAnnotation
 import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
 import dev.zacsweers.metro.compiler.ir.annotationClass
-import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.buildDeepSubstitutionMap
@@ -36,7 +35,6 @@ import dev.zacsweers.metro.compiler.ir.parameters.dedupeParameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.parameters.toFactoryProviderKey
 import dev.zacsweers.metro.compiler.ir.regularParameters
-import dev.zacsweers.metro.compiler.ir.replaceAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.requireStaticIshDeclarationContainer
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.setExtensionReceiver
@@ -67,7 +65,6 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrTypeParameter
 import org.jetbrains.kotlin.ir.declarations.IrTypeParametersContainer
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
-import org.jetbrains.kotlin.ir.expressions.IrAnnotation as IrAnnotationKotlin
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
@@ -233,13 +230,13 @@ private fun transformStaticCreateFunction(
         val sourceParam = parameters.regularParameters[i]
         val qualifier = sourceParam.typeKey.qualifier ?: continue
         val qualifierAlreadyPresent =
-          param.annotationsCompat().any { existing -> IrAnnotation(existing) == qualifier }
+          param.annotationsCompat().any { existing -> MetroIrAnnotation(existing) == qualifier }
         if (qualifierAlreadyPresent) continue
 
         with(context) {
           metadataDeclarationRegistrarCompat.addMetadataVisibleAnnotationsToElement(
             param,
-            listOf(qualifier.ir.deepCopyWithSymbols() as IrAnnotationKotlin),
+            listOf(qualifier.ir.deepCopyWithSymbols()),
           )
         }
       }
@@ -280,7 +277,7 @@ internal fun generateStaticNewInstanceFunction(
   returnTypeProvider: (List<IrTypeParameter>) -> IrType,
   sourceMetroParameters: Parameters,
   sourceParameters: List<IrValueParameter>,
-  signatureAnnotations: MetroAnnotations<IrAnnotation>? = null,
+  signatureAnnotations: MetroAnnotations<MetroIrAnnotation>? = null,
   functionName: String = Symbols.StringNames.NEW_INSTANCE,
   targetFunction: IrFunction? = null,
   isSuspend: Boolean = false,
@@ -372,7 +369,7 @@ internal fun generateMetadataVisibleDeclarationMirror(
   factoryClass: IrClass,
   target: IrFunction?,
   backingField: IrField?,
-  annotations: MetroAnnotations<IrAnnotation>,
+  annotations: MetroAnnotations<MetroIrAnnotation>,
   registerAsMetadataVisible: Boolean = true,
 ): IrSimpleFunction {
   val returnType =
@@ -518,9 +515,8 @@ internal fun generateMetadataVisibleDeclarationMirror(
 
     // On JVM, mark as @ComptimeOnly so R8 can strip the declaration mirror from runtime jars
     if (context.pluginContext.platform.isJvm()) {
-      addAnnotationCompat(
-        buildAnnotation(symbol, context.metroSymbols.comptimeOnlyAnnotationConstructor),
-      )
+      this.annotations +=
+        buildAnnotation(symbol, context.metroSymbols.comptimeOnlyAnnotationConstructor)
     }
   }
   addHiddenFromObjCAnnotation(function)
@@ -634,7 +630,7 @@ context(context: IrMetroContext)
 private fun IrSimpleFunction.copySignatureAnnotations(
   factoryClass: IrClass,
   target: IrFunction?,
-  annotations: MetroAnnotations<IrAnnotation>,
+  annotations: MetroAnnotations<MetroIrAnnotation>,
 ) {
   if (target is IrConstructor) {
     val sourceClass = factoryClass.parentAsClass
@@ -649,15 +645,14 @@ private fun IrSimpleFunction.copySignatureAnnotations(
     return
   }
 
-  replaceAnnotationsCompat(
+  this.annotations =
     annotations
       .mirrorIrConstructorCalls(symbol)
       .filterNot {
         // Exclude @Provides to avoid reentrant factory generation.
         it.annotationClass.classId in context.metroSymbols.classIds.providesAnnotations
       }
-      .map { it.deepCopyWithSymbols() },
-  )
+      .map { it.deepCopyWithSymbols() }
 }
 
 context(context: IrMetroContext)
@@ -737,13 +732,12 @@ internal fun generateCompatibilityBridges(
   for (canonical in canonicalFunctions) {
     // The bridge is the JVM and JS static entry point, so the companion helper can't also be one.
     // IR-generated helpers never get these annotations, but FIR-declared helpers already have them.
-    canonical.replaceAnnotationsCompat(
-      canonical.annotationsCompat().filter {
+    canonical.annotations =
+      canonical.annotations.filter {
         val annotationClassId = it.annotationClass.classId
         annotationClassId != Symbols.ClassIds.JvmStatic &&
           annotationClassId != Symbols.ClassIds.JsStatic
-      },
-    )
+      }
     val bridge = canonical.deepCopyWithSymbols(initialParent = factoryClass)
     bridge.origin = Origins.StaticHelperBridgeFunction
     val defaultReceiver = bridge.dispatchReceiverParameter
@@ -937,15 +931,15 @@ internal fun IrFunction.addParameters(
         param.asValueParameter
           .annotationsIn(context.metroSymbols.classIds.optionalBindingAnnotations)
           .firstOrNull()
-          ?.let { addAnnotationCompat(it.deepCopyWithSymbols()) }
+          ?.let { annotations += it.deepCopyWithSymbols() }
         if (copyAssisted) {
           param.asValueParameter
             .annotationsIn(context.metroSymbols.assistedAnnotations)
             .singleOrNull()
-            ?.let { addAnnotationCompat(it.deepCopyWithSymbols()) }
+            ?.let { annotations += it.deepCopyWithSymbols() }
         }
         if (copyQualifiers) {
-          param.typeKey.qualifier?.let { addAnnotationCompat(it.ir.deepCopyWithSymbols()) }
+          param.typeKey.qualifier?.let { annotations += it.ir.deepCopyWithSymbols() }
         }
       }
       .also { onParam(param, it) }

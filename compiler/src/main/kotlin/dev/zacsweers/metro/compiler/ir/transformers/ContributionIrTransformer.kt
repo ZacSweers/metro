@@ -23,7 +23,6 @@ import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
 import dev.zacsweers.metro.compiler.ir.addDeprecatedHiddenAnnotation
 import dev.zacsweers.metro.compiler.ir.allSupertypesSequence
 import dev.zacsweers.metro.compiler.ir.annotationClass
-import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
@@ -51,7 +50,6 @@ import dev.zacsweers.metro.compiler.ir.populateImplicitClassKey
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
-import dev.zacsweers.metro.compiler.ir.replaceAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.requireNestedClass
 import dev.zacsweers.metro.compiler.ir.requireScope
 import dev.zacsweers.metro.compiler.ir.scopeAnnotations
@@ -86,6 +84,7 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.overrides.isEffectivelyPrivate
@@ -419,33 +418,31 @@ internal class ContributionIrTransformer(
   }
 
   private fun IrClass.addMetroContributionAnnotation(scope: ClassId) {
-    addAnnotationCompat(
+    annotations +=
       buildAnnotation(symbol, metroSymbols.metroContributionConstructor) { annotation ->
         lookupClass(scope)?.let { scopeSymbol ->
           annotation.arguments[0] =
             pluginContext.createIrBuilder(symbol).kClassReference(scopeSymbol)
         }
-      },
-    )
+      }
   }
 
   private fun IrClass.addBindingContainerAnnotation() {
-    addAnnotationCompat(buildAnnotation(symbol, metroSymbols.bindingContainerConstructor))
+    annotations += buildAnnotation(symbol, metroSymbols.bindingContainerConstructor)
   }
 
   private fun IrClass.addContributesToAnnotation(scope: ClassId) {
-    addAnnotationCompat(
+    annotations +=
       buildAnnotation(symbol, metroSymbols.contributesToConstructor) { annotation ->
         lookupClass(scope)?.let { scopeSymbol ->
           annotation.arguments[0] =
             pluginContext.createIrBuilder(symbol).kClassReference(scopeSymbol)
         }
-      },
-    )
+      }
   }
 
   private fun IrClass.addOriginAnnotation(originClass: IrClass) {
-    addAnnotationCompat(
+    annotations +=
       buildAnnotation(symbol, metroSymbols.originConstructor) { annotation ->
         annotation.arguments[0] =
           pluginContext.createIrBuilder(symbol).kClassReference(originClass.symbol)
@@ -453,12 +450,11 @@ internal class ContributionIrTransformer(
           pluginContext
             .createIrBuilder(symbol)
             .irString(Symbols.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT)
-      },
-    )
+      }
   }
 
   private fun IrClass.addComptimeOnlyAnnotation() {
-    addAnnotationCompat(buildAnnotation(symbol, metroSymbols.comptimeOnlyAnnotationConstructor))
+    annotations += buildAnnotation(symbol, metroSymbols.comptimeOnlyAnnotationConstructor)
   }
 
   private fun generateContributionProviderFunctions(
@@ -511,11 +507,11 @@ internal class ContributionIrTransformer(
         }
         .apply {
           addContributionProviderParameters(injectConstructor, isAssistedFactory)
-          addAnnotationCompat(buildProvidesAnnotation())
+          annotations += buildProvidesAnnotation()
           originClass.scopeAnnotations().firstOrNull()?.let {
-            addAnnotationCompat(it.ir.deepCopyWithSymbols())
+            annotations += it.ir.deepCopyWithSymbols()
           }
-          addAnnotationCompat(buildNamedAnnotation(syntheticQualifierName!!))
+          annotations += buildNamedAnnotation(syntheticQualifierName!!)
           copyContributionTypeParameters(originClass)
         }
     }
@@ -577,7 +573,7 @@ internal class ContributionIrTransformer(
         .apply {
           if (useSyntheticScopedProvider) {
             addValueParameter(Symbols.Names.instance, scopedInstanceType).apply {
-              addAnnotationCompat(buildNamedAnnotation(syntheticQualifierName!!))
+              annotations += buildNamedAnnotation(syntheticQualifierName!!)
             }
             body =
               context.createIrBuilder(symbol).run {
@@ -598,28 +594,27 @@ internal class ContributionIrTransformer(
                 }
             }
           }
-          addAnnotationCompat(buildProvidesAnnotation())
+          annotations += buildProvidesAnnotation()
           when (contribution) {
-            is Contribution.ContributesIntoSetBinding ->
-              addAnnotationCompat(buildIntoSetAnnotation())
+            is Contribution.ContributesIntoSetBinding -> annotations += buildIntoSetAnnotation()
             is Contribution.ContributesIntoMapBinding -> {
-              addAnnotationCompat(buildIntoMapAnnotation())
+              annotations += buildIntoMapAnnotation()
               mapKey?.let { mk ->
                 val copied = mk.ir.deepCopyWithSymbols()
                 if (isImplicitClassKeySentinel(copied)) {
                   populateImplicitClassKey(copied, originClass.defaultType)
                 }
-                addAnnotationCompat(copied)
+                annotations += copied
               }
             }
             is Contribution.ContributesBinding -> {}
           }
           if (!useSyntheticScopedProvider) {
             originClass.scopeAnnotations().firstOrNull()?.let {
-              addAnnotationCompat(it.ir.deepCopyWithSymbols())
+              annotations += it.ir.deepCopyWithSymbols()
             }
           }
-          qualifier?.let { addAnnotationCompat(it.ir.deepCopyWithSymbols()) }
+          qualifier?.let { annotations += it.ir.deepCopyWithSymbols() }
           copyContributionTypeParameters(originClass)
         }
     }
@@ -669,7 +664,7 @@ internal class ContributionIrTransformer(
     } else {
       for (parameter in injectConstructor.regularParameters) {
         addValueParameter(parameter.name, parameter.type).apply {
-          replaceAnnotationsCompat(parameter.annotationsCompat())
+          annotations = parameter.annotations
         }
       }
 
@@ -728,7 +723,7 @@ internal class ContributionIrTransformer(
       maxBytes = options.maxGeneratedClassNameLength,
     )
 
-  private fun IrFunction.buildNamedAnnotation(name: String): IrConstructorCall {
+  private fun IrFunction.buildNamedAnnotation(name: String): IrAnnotation {
     val namedClassId = ClassId.topLevel(FqName("${Symbols.FqNames.metroRuntimePackage}.Named"))
     val constructor =
       lookupClass(namedClassId)?.owner?.primaryConstructor?.symbol
@@ -990,7 +985,7 @@ internal class ContributionIrTransformer(
     sealed interface BindingContribution : Contribution {
       val callableName: String
       val annotatedType: IrClass
-      val buildAnnotations: IrFunction.() -> List<IrConstructorCall>
+      val buildAnnotations: IrFunction.() -> List<IrAnnotation>
       override val origin: ClassId
         get() = annotatedType.classIdOrFail
 
@@ -1051,7 +1046,7 @@ internal class ContributionIrTransformer(
             this.modality = Modality.ABSTRACT
           }
             .apply {
-              addAnnotationsCompat(buildAnnotations())
+              annotations += buildAnnotations()
               setDispatchReceiver(parentAsClass.thisReceiver?.copyTo(this))
               addValueParameter(Symbols.Names.instance, annotatedType.defaultType).apply {
                 // TODO any qualifiers? What if we want to qualify the instance type but not the
@@ -1060,7 +1055,7 @@ internal class ContributionIrTransformer(
 
               copyContributionTypeParameters(annotatedType)
 
-              qualifier?.let { addAnnotationCompat(it.ir.deepCopyWithSymbols()) }
+              qualifier?.let { annotations += it.ir.deepCopyWithSymbols() }
               // TODO can we remove this and just rely on the copy in BindsMirrorTransformer?
               if (this@BindingContribution is ContributesIntoMapBinding) {
                 mapKey?.let { mk ->
@@ -1068,7 +1063,7 @@ internal class ContributionIrTransformer(
                   if (isImplicitClassKeySentinel(copied)) {
                     populateImplicitClassKey(copied, annotatedType.defaultType)
                   }
-                  addAnnotationCompat(copied)
+                  annotations += copied
                 }
               }
               metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(this)
@@ -1084,7 +1079,7 @@ internal class ContributionIrTransformer(
     data class ContributesBinding(
       override val annotatedType: IrClass,
       override val annotation: IrConstructorCall,
-      override val buildAnnotations: IrFunction.() -> List<IrConstructorCall>,
+      override val buildAnnotations: IrFunction.() -> List<IrAnnotation>,
     ) : Contribution, BindingContribution {
       override val callableName: String = "binds"
     }
@@ -1092,7 +1087,7 @@ internal class ContributionIrTransformer(
     data class ContributesIntoSetBinding(
       override val annotatedType: IrClass,
       override val annotation: IrConstructorCall,
-      override val buildAnnotations: IrFunction.() -> List<IrConstructorCall>,
+      override val buildAnnotations: IrFunction.() -> List<IrAnnotation>,
     ) : Contribution, BindingContribution {
       override val callableName: String = "bindIntoSet"
     }
@@ -1100,7 +1095,7 @@ internal class ContributionIrTransformer(
     data class ContributesIntoMapBinding(
       override val annotatedType: IrClass,
       override val annotation: IrConstructorCall,
-      override val buildAnnotations: IrFunction.() -> List<IrConstructorCall>,
+      override val buildAnnotations: IrFunction.() -> List<IrAnnotation>,
     ) : Contribution, BindingContribution {
       override val callableName: String = "bindIntoMap"
     }
@@ -1129,7 +1124,7 @@ internal class ContributionIrTransformer(
     val contributesIntoSetAnnotations = metroSymbols.classIds.contributesIntoSetAnnotations
     val contributesIntoMapAnnotations = metroSymbols.classIds.contributesIntoMapAnnotations
     val contributions = mutableSetOf<Contribution>()
-    for (annotation in contributingSymbol.annotationsCompat()) {
+    for (annotation in contributingSymbol.annotations) {
       val annotationClassId = annotation.annotationClass.classId ?: continue
       when (annotationClassId) {
         in contributesToAnnotations -> {
@@ -1181,19 +1176,19 @@ internal class ContributionIrTransformer(
     }
   }
 
-  private fun IrFunction.buildBindsAnnotation(): IrConstructorCall {
+  private fun IrFunction.buildBindsAnnotation(): IrAnnotation {
     return buildAnnotation(symbol, metroSymbols.bindsConstructor)
   }
 
-  private fun IrFunction.buildIntoSetAnnotation(): IrConstructorCall {
+  private fun IrFunction.buildIntoSetAnnotation(): IrAnnotation {
     return buildAnnotation(symbol, metroSymbols.intoSetConstructor)
   }
 
-  private fun IrFunction.buildIntoMapAnnotation(): IrConstructorCall {
+  private fun IrFunction.buildIntoMapAnnotation(): IrAnnotation {
     return buildAnnotation(symbol, metroSymbols.intoMapConstructor)
   }
 
-  private fun IrFunction.buildProvidesAnnotation(): IrConstructorCall {
+  private fun IrFunction.buildProvidesAnnotation(): IrAnnotation {
     return buildAnnotation(symbol, metroSymbols.providesConstructor)
   }
 }

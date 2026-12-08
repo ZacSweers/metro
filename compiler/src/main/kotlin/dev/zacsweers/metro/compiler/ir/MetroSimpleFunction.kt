@@ -15,7 +15,7 @@ import org.jetbrains.kotlin.name.CallableId
 @Poko
 internal class MetroSimpleFunction(
   @Poko.Skip val ir: IrSimpleFunction,
-  val annotations: MetroAnnotations<IrAnnotation>,
+  val annotations: MetroAnnotations<MetroIrAnnotation>,
   val callableId: CallableId = ir.callableId,
 ) : Comparable<MetroSimpleFunction> {
   override fun toString() = callableId.toString()
@@ -36,7 +36,7 @@ internal val MetroSimpleFunction.isAccessorCandidate: Boolean
 context(context: IrMetroContext)
 internal fun metroFunctionOf(
   ir: IrSimpleFunction,
-  annotations: MetroAnnotations<IrAnnotation> = metroAnnotationsOf(ir),
+  annotations: MetroAnnotations<MetroIrAnnotation> = metroAnnotationsOf(ir),
 ): MetroSimpleFunction {
   return MetroSimpleFunction(ir, annotations)
 }

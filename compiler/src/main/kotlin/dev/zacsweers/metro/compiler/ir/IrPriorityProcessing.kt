@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.isKiaIntoMultibinding
@@ -44,7 +45,7 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
     boundTypeKey: IrTypeKey,
     contributionScope: ClassId?,
     kind: PriorityKind,
-    mapKey: IrAnnotation?,
+    mapKey: MetroIrAnnotation?,
   ): Int? {
     val isMapContribution = kind == PriorityKind.MAP
     if (isMapContribution && mapKey == null) return null
@@ -216,18 +217,21 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
   }
 
   context(context: IrMetroContext)
-  private fun effectiveMapKey(mapKey: IrAnnotation?, contributingType: IrClass): IrAnnotation? {
+  private fun effectiveMapKey(
+    mapKey: MetroIrAnnotation?,
+    contributingType: IrClass,
+  ): MetroIrAnnotation? {
     val sourceMapKey = mapKey ?: return null
     if (!isImplicitClassKeySentinel(sourceMapKey.ir)) return sourceMapKey
 
     val populatedMapKey = sourceMapKey.ir.deepCopyWithSymbols()
     populateImplicitClassKey(populatedMapKey, contributingType.defaultType)
-    return IrAnnotation(populatedMapKey)
+    return MetroIrAnnotation(populatedMapKey)
   }
 
   private data class MatchingContribution(
     val boundTypeKey: IrTypeKey?,
-    val mapKey: IrAnnotation?,
+    val mapKey: MetroIrAnnotation?,
     val priority: Int,
   )
 }

@@ -13,14 +13,12 @@ import dev.zacsweers.metro.compiler.ir.BindsMirror
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.ProviderTypeParameterOrder
-import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedClass
 import dev.zacsweers.metro.compiler.ir.isEffectivelyPublic
 import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.metroFunctionOf
 import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
-import dev.zacsweers.metro.compiler.ir.replaceAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.stubExpressionBody
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
@@ -188,7 +186,7 @@ private fun transformBindingDeclarations(
 
   // Annotate the mirror class with @ComptimeOnly
   comptimeOnlyConstructor?.let { ctor ->
-    mirrorClass?.addAnnotationCompat(buildAnnotation(mirrorClass.symbol, ctor))
+    mirrorClass?.annotations += buildAnnotation(mirrorClass.symbol, ctor)
   }
 
   fun processOriginalFunction(declaration: IrSimpleFunction) {
@@ -230,7 +228,7 @@ private fun transformBindingDeclarations(
               origin = Origins.Default
             }
             comptimeOnlyConstructor?.let { ctor ->
-              addAnnotationCompat(buildAnnotation(symbol, ctor))
+              annotations += buildAnnotation(symbol, ctor)
             }
           }
         }
@@ -377,7 +375,7 @@ private fun generateMirrorFunction(
           setDispatchReceiver(mirrorReceiver.copyTo(this, type = mirrorReceiver.type))
         }
         body = stubExpressionBody()
-        replaceAnnotationsCompat(annotations.mirrorIrConstructorCalls(symbol))
+        this.annotations = annotations.mirrorIrConstructorCalls(symbol)
       }
 
   val callableMetadata =
@@ -404,7 +402,7 @@ private fun generateMirrorFunction(
       }
     }
 
-  mirrorFunction.addAnnotationCompat(callableMetadata)
+  mirrorFunction.annotations += callableMetadata
 
   // Register as metadata visible
   context.metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(mirrorFunction)

@@ -10,22 +10,22 @@ import dev.zacsweers.metro.compiler.MemberInjectorNames
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
+import dev.zacsweers.metro.compiler.compat.annotationsCompat
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.escapeIfNull
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedClass
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MemberInjectClass
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.addMetadataVisibleHiddenCompanionObject
 import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
 import dev.zacsweers.metro.compiler.ir.allSupertypesSequence
 import dev.zacsweers.metro.compiler.ir.annotationClass
-import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
 import dev.zacsweers.metro.compiler.ir.createIrAnnotation
@@ -85,7 +85,6 @@ import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
-import org.jetbrains.kotlin.ir.expressions.IrAnnotation as IrAnnotationKotlin
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.defaultType
@@ -378,12 +377,12 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
             val injectedParam = params.regularParameters[i]
             val qualifier = injectedParam.typeKey.qualifier ?: continue
             val qualifierAlreadyPresent =
-              param.annotationsCompat().any { existing -> IrAnnotation(existing) == qualifier }
+              param.annotationsCompat().any { existing -> MetroIrAnnotation(existing) == qualifier }
             if (qualifierAlreadyPresent) continue
 
             metadataDeclarationRegistrarCompat.addMetadataVisibleAnnotationsToElement(
               param,
-              listOf(qualifier.ir.deepCopyWithSymbols() as IrAnnotationKotlin),
+              listOf(qualifier.ir.deepCopyWithSymbols()),
             )
           }
 
@@ -919,7 +918,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     )
   }
 
-  private fun IrValueParameter.generatedMetroQualifierAnnotation(): IrAnnotation? {
+  private fun IrValueParameter.generatedMetroQualifierAnnotation(): MetroIrAnnotation? {
     qualifierAnnotation()?.let {
       return it
     }

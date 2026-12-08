@@ -4,9 +4,9 @@ package dev.zacsweers.metro.compiler.ir.parameters
 
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.compareTo
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.contextParameters
@@ -108,7 +108,7 @@ internal class Parameters(
   }
 
   context(metroContext: IrMetroContext)
-  fun overlayQualifiers(qualifiers: List<IrAnnotation?>): Parameters {
+  fun overlayQualifiers(qualifiers: List<MetroIrAnnotation?>): Parameters {
     return Parameters(
       callableId = callableId,
       dispatchReceiverParameter = dispatchReceiverParameter,

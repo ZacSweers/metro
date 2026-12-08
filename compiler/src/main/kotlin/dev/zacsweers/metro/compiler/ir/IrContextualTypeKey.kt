@@ -423,7 +423,7 @@ internal fun IrType.implementsLazyType(): Boolean {
 
 context(context: IrMetroContext)
 internal fun IrType.asContextualTypeKey(
-  qualifierAnnotation: IrAnnotation?,
+  qualifierAnnotation: MetroIrAnnotation?,
   hasDefault: Boolean,
   patchMutableCollections: Boolean,
   declaration: IrDeclaration?,

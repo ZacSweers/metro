@@ -68,12 +68,8 @@ internal fun IrSimpleFunctionSymbol.jvmStaticOrSelf(): IrSimpleFunctionSymbol {
       setDispatchReceiver(null)
       body = null
       // The stand-in is already static. Keep the JVM backend from treating it as a member again.
-      with(context) {
-        replaceAnnotationsCompat(
-          annotationsCompat().filterNot {
-            it.type.classOrNull?.owner?.classId == Symbols.ClassIds.JvmStatic
-          },
-        )
+      annotations = annotations.filterNot {
+        it.type.classOrNull?.owner?.classId == Symbols.ClassIds.JvmStatic
       }
     }
   function.jvmStaticStub = stub

@@ -142,7 +142,7 @@ internal fun IrClass.getOrCreateGraphImplClassShell(): IrClass {
             creatorFunction?.let {
               for (param in it.regularParameters) {
                 addValueParameter(param.name, param.type).apply {
-                  replaceAnnotationsCompat(param.annotationsCompat())
+                  annotations = param.annotations
                 }
               }
             }

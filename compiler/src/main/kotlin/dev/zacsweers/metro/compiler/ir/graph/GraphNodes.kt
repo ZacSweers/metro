@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.BitFieldBuilder
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.Origins
+import dev.zacsweers.metro.compiler.compat.annotationsCompat
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticHeadlines
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticSection
 import dev.zacsweers.metro.compiler.diagnostics.LocatedItem
@@ -32,7 +33,6 @@ import dev.zacsweers.metro.compiler.graph.withEntry
 import dev.zacsweers.metro.compiler.ir.BindingContainer
 import dev.zacsweers.metro.compiler.ir.BindsCallable
 import dev.zacsweers.metro.compiler.ir.BindsOptionalOfCallable
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrBindingContainerCallable
 import dev.zacsweers.metro.compiler.ir.IrBindingContainerResolver
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -40,6 +40,7 @@ import dev.zacsweers.metro.compiler.ir.IrContributionMerger
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.MultibindsCallable
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
@@ -94,7 +95,7 @@ import dev.zacsweers.metro.compiler.tracing.trace
 import java.util.EnumSet
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.IrElement
-import org.jetbrains.kotlin.ir.builders.irCall
+import org.jetbrains.kotlin.ir.builders.irAnnotation
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
@@ -103,7 +104,6 @@ import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
-import org.jetbrains.kotlin.ir.expressions.IrAnnotation as IrAnnotationKotlin
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.classFqName
@@ -220,7 +220,7 @@ internal class GraphNodes(
     private val bindsCallables = mutableMapOf<IrTypeKey, MutableList<BindsCallable>>()
     private val multibindsCallables = mutableSetOf<MultibindsCallable>()
     private val optionalKeys = mutableMapOf<IrTypeKey, MutableSet<BindsOptionalOfCallable>>()
-    private val scopes = mutableSetOf<IrAnnotation>()
+    private val scopes = mutableSetOf<MetroIrAnnotation>()
     private val providerFactories = mutableMapOf<IrTypeKey, MutableList<ProviderFactory>>()
     private var parentGraph: GraphNode? = null
     private val graphExtensions = mutableMapOf<IrTypeKey, MutableList<GraphExtensionAccessor>>()
@@ -396,7 +396,7 @@ internal class GraphNodes(
       return factory?.function
     }
 
-    private fun computeDeclaredScopes(): Set<IrAnnotation> {
+    private fun computeDeclaredScopes(): Set<MetroIrAnnotation> {
       return buildSet {
         val implicitScope =
           dependencyGraphAnno
@@ -407,12 +407,14 @@ internal class GraphNodes(
               }
               // Create a synthetic SingleIn(scope)
               pluginContext.createIrBuilder(graphDeclaration.symbol).run {
-                irCall(metroSymbols.metroSingleInConstructor).apply { arguments[0] = scopeArg }
+                irAnnotation(metroSymbols.metroSingleInConstructor).apply {
+                  arguments[0] = scopeArg
+                }
               }
             }
 
         if (implicitScope != null) {
-          add(IrAnnotation(implicitScope))
+          add(MetroIrAnnotation(implicitScope))
           val additionalScopeArgs =
             dependencyGraphAnno.classReferenceArrayArgument(
               Symbols.Names.additionalScopes,
@@ -424,11 +426,11 @@ internal class GraphNodes(
             }
             val newAnno =
               pluginContext.createIrBuilder(graphDeclaration.symbol).run {
-                irCall(metroSymbols.metroSingleInConstructor).apply {
+                irAnnotation(metroSymbols.metroSingleInConstructor).apply {
                   arguments[0] = scopeArg
                 }
               }
-            add(IrAnnotation(newAnno))
+            add(MetroIrAnnotation(newAnno))
           }
         }
         addAll(graphDeclaration.scopeAnnotations())
@@ -635,8 +637,8 @@ internal class GraphNodes(
 
     private fun reportQualifierMismatch(
       declaration: IrOverridableDeclaration<*>,
-      expectedQualifier: IrAnnotation?,
-      overriddenQualifier: IrAnnotation?,
+      expectedQualifier: MetroIrAnnotation?,
+      overriddenQualifier: MetroIrAnnotation?,
       overriddenDeclaration: IrOverridableDeclaration<*>,
       isInjector: Boolean,
     ) {
@@ -695,9 +697,9 @@ internal class GraphNodes(
     private fun addQualifierMismatch(
       type: String,
       declarationName: String,
-      actualQualifier: IrAnnotation?,
+      actualQualifier: MetroIrAnnotation?,
       overriddenName: String,
-      expectedQualifier: IrAnnotation?,
+      expectedQualifier: MetroIrAnnotation?,
     ) {
       qualifierMismatches +=
         QualifierMismatchEntry(
@@ -895,7 +897,7 @@ internal class GraphNodes(
                   annoClass.isAnnotatedWithAny(scopeAnnotationClassIds)
                 }
               if (isScopeMarker) {
-                scopes += IrAnnotation(anno)
+                scopes += MetroIrAnnotation(anno)
               }
             }
             if (isExtensionFactory) {
@@ -925,12 +927,12 @@ internal class GraphNodes(
       if (graphDeclaration.origin.isSyntheticGeneratedGraph) {
         // If it's a contributed/dynamic graph, just add it directly as these are not visible to
         // metadata anyway
-        graphDeclaration.addAnnotationsCompat(inheritedScopes)
+        graphDeclaration.annotations += inheritedScopes
       } else {
         @Suppress("UNCHECKED_CAST")
         metadataDeclarationRegistrarCompat.addMetadataVisibleAnnotationsToElement(
           graphDeclaration,
-          inheritedScopes as List<IrAnnotationKotlin>,
+          inheritedScopes,
         )
       }
 
@@ -986,7 +988,8 @@ internal class GraphNodes(
               var isGraphExtension = false
               var isOptionalBinding = annotations.isOptionalBinding
               var hasDefaultImplementation = false
-              var qualifierMismatchData: Triple<IrAnnotation?, IrAnnotation?, IrSimpleFunction>? =
+              var qualifierMismatchData:
+                Triple<MetroIrAnnotation?, MetroIrAnnotation?, IrSimpleFunction>? =
                 null
 
               val isInjectorCandidate =
@@ -1227,7 +1230,9 @@ internal class GraphNodes(
               var isGraphExtension = extensionFactory != null
               var hasDefaultImplementation = false
               var isOptionalBinding = annotations.isOptionalBinding
-              var qualifierMismatchData: Triple<IrAnnotation?, IrAnnotation?, IrProperty>? = null
+              var qualifierMismatchData:
+                Triple<MetroIrAnnotation?, MetroIrAnnotation?, IrProperty>? =
+                null
 
               // Single pass through overridden symbols
               if (extensionFactory == null) {

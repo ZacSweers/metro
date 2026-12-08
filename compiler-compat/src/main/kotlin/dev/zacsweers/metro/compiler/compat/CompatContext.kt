@@ -30,7 +30,6 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
-import org.jetbrains.kotlin.ir.declarations.IrMutableAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.expressions.IrAnnotation
@@ -309,53 +308,12 @@ public interface CompatContext {
   public companion object : CompatContext {
     public fun create(): CompatContext = this
   }
+}
 
-  @CompatApi(
-    since = "2.4.0",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message =
-      "2.4 changed IrAnnotationContainer.annotations from IrConstructorCall to IrAnnotation",
-  )
-  public fun IrAnnotationContainer.addAnnotationCompat(annotation: IrConstructorCall) {
-    this as IrMutableAnnotationContainer
-    annotations += annotation as IrAnnotation
-  }
-
-  @CompatApi(
-    since = "2.4.0",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message =
-      "2.4 changed IrAnnotationContainer.annotations from IrConstructorCall to IrAnnotation",
-  )
-  public fun IrAnnotationContainer.annotationsCompat(): List<IrAnnotation> {
-    val annotations: List<IrConstructorCall> = annotations
-    @Suppress("UNCHECKED_CAST")
-    return annotations as List<IrAnnotation>
-  }
-
-  @CompatApi(
-    since = "2.4.0",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message =
-      "2.4 changed IrAnnotationContainer.annotations from IrConstructorCall to IrAnnotation",
-  )
-  public fun IrAnnotationContainer.addAnnotationsCompat(annotations: List<IrConstructorCall>) {
-    this as IrMutableAnnotationContainer
-    @Suppress("UNCHECKED_CAST")
-    this.annotations += annotations as List<IrAnnotation>
-  }
-
-  @CompatApi(
-    since = "2.4.0",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message =
-      "2.4 changed IrAnnotationContainer.annotations from IrConstructorCall to IrAnnotation",
-  )
-  public fun IrAnnotationContainer.replaceAnnotationsCompat(annotations: List<IrConstructorCall>) {
-    this as IrMutableAnnotationContainer
-    @Suppress("UNCHECKED_CAST")
-    this.annotations = annotations as List<IrAnnotation>
-  }
+public fun IrAnnotationContainer.annotationsCompat(): List<IrAnnotation> {
+  val annotations: List<IrConstructorCall> = annotations
+  @Suppress("UNCHECKED_CAST")
+  return annotations as List<IrAnnotation>
 }
 
 internal annotation class CompatApi(

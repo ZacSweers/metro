@@ -138,7 +138,7 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
         )
         .apply {
           body = stubExpressionBody()
-          qualifier?.let { addAnnotationCompat(it.ir.deepCopyWithSymbols()) }
+          qualifier?.let { annotations += it.ir.deepCopyWithSymbols() }
           // Register as metadata visible
           metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(this)
         }
