@@ -10,7 +10,6 @@ import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
-import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
@@ -264,7 +263,7 @@ internal fun IrValueParameter.toConstructorParameter(
 
   var isProvides = false
   var isIncludes = false
-  for (annotation in annotationsCompat()) {
+  for (annotation in annotations) {
     val classId = annotation.symbol.owner.parentAsClass.classId
     when (classId) {
       in context.metroSymbols.classIds.providesAnnotations -> {

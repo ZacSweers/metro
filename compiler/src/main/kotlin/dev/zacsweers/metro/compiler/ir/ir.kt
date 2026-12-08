@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.annotationsCompat
 import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
 import dev.zacsweers.metro.compiler.compat.supportsExternalRepeatableAnnotations
 import dev.zacsweers.metro.compiler.computeMetroDefault
@@ -101,6 +102,7 @@ import org.jetbrains.kotlin.ir.declarations.IrExternalPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrFunction
+import org.jetbrains.kotlin.ir.declarations.IrMutableAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrProperty
@@ -111,7 +113,7 @@ import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.declarations.moduleDescriptor
-import org.jetbrains.kotlin.ir.expressions.IrAnnotation as IrAnnotationKotlin
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrBody
 import org.jetbrains.kotlin.ir.expressions.IrCall
@@ -183,10 +185,10 @@ import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.functions
+import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.getPackageFragment
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasAnnotation
-import org.jetbrains.kotlin.ir.util.hasEqualFqName
 import org.jetbrains.kotlin.ir.util.hasShape
 import org.jetbrains.kotlin.ir.util.isFromJava
 import org.jetbrains.kotlin.ir.util.isObject
@@ -211,7 +213,6 @@ import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
-import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.platform.TargetPlatform
 import org.jetbrains.kotlin.platform.isJs
@@ -330,18 +331,6 @@ internal fun IrType.rawTypeOrNull(): IrClass? {
   }
 }
 
-private val irAnnotationCompatContext: CompatContext by lazy { CompatContext.create() }
-
-internal fun IrAnnotationContainer.annotationsCompat(): List<IrConstructorCall> {
-  return with(irAnnotationCompatContext) { this@annotationsCompat.annotationsCompat() }
-}
-
-internal fun IrConstructorCall.getAnnotationArgument(name: Name): IrExpression? {
-  return with(irAnnotationCompatContext) {
-    this@getAnnotationArgument.getAnnotationArgument(name)
-  }
-}
-
 internal fun IrConstructorCall.classReferenceArgument(
   name: Name,
   fallbackIndex: Int,
@@ -358,19 +347,6 @@ internal fun IrConstructorCall.classReferenceArrayArgument(
   val vararg = argument as? IrVararg ?: return emptyList()
   return vararg.elements.filterIsInstance<IrClassReference>()
 }
-
-// Compat copies because of IrAnnotation in 2.4.0
-internal fun IrAnnotationContainer.getAnnotation(name: FqName): IrConstructorCall? =
-  annotationsCompat().find {
-    it.isAnnotationWithEqualFqName(name)
-  }
-
-private fun IrConstructorCall.isAnnotationWithEqualFqName(fqName: FqName): Boolean =
-  if (symbol.isBound) {
-    annotationClass.hasEqualFqName(fqName)
-  } else {
-    symbol.hasEqualFqName(fqName.child(SpecialNames.INIT))
-  }
 
 internal fun IrConstructorCall.getAnnotationStringValue() =
   (arguments[0] as? IrConst)?.value as String?
@@ -408,7 +384,7 @@ internal fun IrClass.usesContributionProviderPath(
   return true
 }
 
-internal fun IrAnnotationContainer.annotationsIn(names: Set<ClassId>): Sequence<IrConstructorCall> {
+internal fun IrAnnotationContainer.annotationsIn(names: Set<ClassId>): Sequence<IrAnnotation> {
   return annotationsCompat().asSequence().filter { it.symbol.owner.parentAsClass.classId in names }
 }
 
@@ -435,7 +411,7 @@ internal fun <Container, T> Container.repeatableAnnotationsIn(
 }
 
 internal fun IrAnnotationContainer.findAnnotations(classId: ClassId): Sequence<IrConstructorCall> {
-  return annotationsCompat().asSequence().filter {
+  return annotations.asSequence().filter {
     it.symbol.owner.parentAsClass.classId == classId
   }
 }
@@ -1835,7 +1811,7 @@ internal fun IrSimpleType.patchMutableCollections(): IrSimpleType {
   }
 }
 
-internal val IrProperty.allAnnotations: List<IrConstructorCall>
+internal val IrProperty.allAnnotations: List<IrAnnotation>
   get() {
     return buildList {
       addAll(annotationsCompat())
@@ -2000,27 +1976,14 @@ internal fun buildAnnotation(
   symbol: IrSymbol,
   callee: IrConstructorSymbol,
   body: IrBuilderWithScope.(IrConstructorCall) -> Unit = {},
-): IrAnnotationKotlin {
+): IrAnnotation {
   return context.createIrBuilder(symbol).run {
     irAnnotation(callee = callee, typeArguments = emptyList()).also { body(it) }
   }
 }
 
-context(context: IrMetroContext)
-internal fun IrAnnotationContainer.addAnnotationCompat(annotation: IrConstructorCall) {
-  with(context as CompatContext) { this@addAnnotationCompat.addAnnotationCompat(annotation) }
-}
-
-context(context: IrMetroContext)
-internal fun IrAnnotationContainer.addAnnotationsCompat(annotations: List<IrConstructorCall>) {
-  with(context as CompatContext) { this@addAnnotationsCompat.addAnnotationsCompat(annotations) }
-}
-
-context(context: IrMetroContext)
-internal fun IrAnnotationContainer.replaceAnnotationsCompat(annotations: List<IrConstructorCall>) {
-  with(context as CompatContext) {
-    this@replaceAnnotationsCompat.replaceAnnotationsCompat(annotations)
-  }
+internal fun IrMutableAnnotationContainer.addAnnotationsCompat(annotations: List<IrAnnotation>) {
+  this.annotations += annotations
 }
 
 /**
@@ -2033,12 +1996,12 @@ internal fun IrAnnotationContainer.replaceAnnotationsCompat(annotations: List<Ir
 context(context: IrMetroContext)
 internal fun addHiddenFromObjCAnnotation(function: IrFunction) {
   val ctor = context.metroSymbols.hiddenFromObjCAnnotationConstructor ?: return
-  function.addAnnotationCompat(buildAnnotation(function.symbol, ctor))
+  function.annotations += buildAnnotation(function.symbol, ctor)
 }
 
 context(context: IrMetroContext)
 internal fun IrClass.addDeprecatedHiddenAnnotation() {
-  addAnnotationCompat(
+  annotations +=
     buildAnnotation(symbol, context.metroSymbols.deprecatedAnnotationConstructor) { annotation ->
       annotation.arguments[0] = irString("This synthesized declaration should not be used directly")
       annotation.arguments[2] =
@@ -2048,13 +2011,12 @@ internal fun IrClass.addDeprecatedHiddenAnnotation() {
           context.metroSymbols.deprecationLevel.defaultType,
           context.metroSymbols.hiddenDeprecationLevel,
         )
-    },
-  )
+    }
 }
 
 context(context: IrMetroContext)
 internal fun IrClass.addMetroImplMarkerAnnotation() {
-  addAnnotationCompat(buildAnnotation(symbol, context.metroSymbols.metroImplMarkerConstructor))
+  annotations += buildAnnotation(symbol, context.metroSymbols.metroImplMarkerConstructor)
 }
 
 /**
@@ -2079,10 +2041,10 @@ internal fun addStaticAnnotations(function: IrFunction) {
     return
   }
   context.metroSymbols.jvmStaticAnnotationConstructor?.let { ctor ->
-    function.addAnnotationCompat(buildAnnotation(function.symbol, ctor))
+    function.annotations += buildAnnotation(function.symbol, ctor)
   }
   context.metroSymbols.jsStaticAnnotationConstructor?.let { ctor ->
-    function.addAnnotationCompat(buildAnnotation(function.symbol, ctor))
+    function.annotations += buildAnnotation(function.symbol, ctor)
   }
 }
 
@@ -2385,7 +2347,7 @@ internal fun IrConstructorCall.priority(): Int {
 }
 
 context(context: IrMetroContext)
-internal fun IrProperty?.qualifierAnnotation(): IrAnnotation? {
+internal fun IrProperty?.qualifierAnnotation(): MetroIrAnnotation? {
   if (this == null) {
     return null
   }
@@ -2425,14 +2387,14 @@ internal fun IrAnnotationContainer.mapKeyAnnotation() =
 
 private fun IrAnnotationContainer?.annotationsAnnotatedWith(
   annotationsToLookFor: Collection<ClassId>,
-): Set<IrConstructorCall> {
+): Set<IrAnnotation> {
   if (this == null) return emptySet()
-  return annotations.annotationsAnnotatedWith(annotationsToLookFor)
+  return annotationsCompat().annotationsAnnotatedWith(annotationsToLookFor)
 }
 
-private fun List<IrConstructorCall>?.annotationsAnnotatedWith(
+private fun List<IrAnnotation>?.annotationsAnnotatedWith(
   annotationsToLookFor: Collection<ClassId>,
-): Set<IrConstructorCall> {
+): Set<IrAnnotation> {
   if (this == null) return emptySet()
   return filterToSet {
     it.type.classOrNull?.owner?.isAnnotatedWithAny(annotationsToLookFor) == true
@@ -2448,14 +2410,16 @@ private fun List<IrConstructorCall>?.annotationsAnnotatedWith(
 context(context: IrMetroContext)
 internal fun patchQualifierAnnotation(
   parameter: IrValueParameter,
-  correctQualifier: IrConstructorCall?,
+  correctQualifier: IrAnnotation?,
 ) {
   // Remove any existing qualifier annotations
   val annotationsToRemove =
     parameter.annotationsAnnotatedWith(context.metroSymbols.classIds.qualifierAnnotations).toSet()
-  parameter.replaceAnnotationsCompat(parameter.annotationsCompat() - annotationsToRemove)
+  parameter.annotations -= annotationsToRemove
   // Add the correct qualifier if present
-  correctQualifier?.let { parameter.addAnnotationCompat(it) }
+  correctQualifier?.let {
+    parameter.annotations += it
+  }
 }
 
 /**
@@ -2719,7 +2683,7 @@ private fun primitiveFactoryClassId(type: IrType, arg: IrExpression?): ClassId? 
 }
 
 context(context: IrMetroContext)
-internal fun IrAnnotation.allowEmpty(): Boolean {
+internal fun MetroIrAnnotation.allowEmpty(): Boolean {
   ir.getSingleConstBooleanArgumentOrNull()?.let {
     // Explicit, return it
     return it

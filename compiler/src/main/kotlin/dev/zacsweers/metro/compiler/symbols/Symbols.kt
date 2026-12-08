@@ -10,8 +10,8 @@ import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.createEmptyExternalPackageFragment
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrScope
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -140,7 +140,7 @@ internal class Symbols(
       return MetroHints.hintCallableId(scopeClassId)
     }
 
-    fun scopedInjectClassHint(scopeAnnotation: IrAnnotation): CallableId {
+    fun scopedInjectClassHint(scopeAnnotation: MetroIrAnnotation): CallableId {
       return CallableId(
         FqNames.metroHintsPackage,
         ("scopedInjectClassHintFor" + scopeAnnotation.hashCode()).asName(),

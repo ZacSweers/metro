@@ -23,6 +23,7 @@ import org.jetbrains.kotlin.ir.util.callableId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
+import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.isPropertyAccessor
 import org.jetbrains.kotlin.ir.util.kotlinFqName
@@ -37,7 +38,7 @@ import org.jetbrains.kotlin.name.Name
 internal class IrCallableMetadata(
   val callableId: CallableId,
   val signatureCallableId: CallableId,
-  val annotations: MetroAnnotations<IrAnnotation>,
+  val annotations: MetroAnnotations<MetroIrAnnotation>,
   val isPropertyAccessor: Boolean,
   /** The name for the generated newInstance function. */
   val newInstanceName: Name?,
@@ -64,7 +65,7 @@ internal class IrCallableMetadata(
     fun forInCompilation(
       sourceFunction: IrSimpleFunction,
       signatureFunction: IrSimpleFunction,
-      annotations: MetroAnnotations<IrAnnotation>,
+      annotations: MetroAnnotations<MetroIrAnnotation>,
       isPropertyAccessor: Boolean,
       newInstanceName: Name,
     ): IrCallableMetadata {
@@ -91,7 +92,7 @@ internal class IrCallableMetadata(
 
 context(context: IrMetroContext)
 internal fun IrSimpleFunction.irCallableMetadata(
-  sourceAnnotations: MetroAnnotations<IrAnnotation>?,
+  sourceAnnotations: MetroAnnotations<MetroIrAnnotation>?,
   isInterop: Boolean,
 ): IrCallableMetadata {
   return propertyIfAccessor.irCallableMetadata(this, sourceAnnotations, isInterop)
@@ -100,7 +101,7 @@ internal fun IrSimpleFunction.irCallableMetadata(
 context(context: IrMetroContext)
 internal fun IrAnnotationContainer.irCallableMetadata(
   signatureFunction: IrSimpleFunction,
-  sourceAnnotations: MetroAnnotations<IrAnnotation>?,
+  sourceAnnotations: MetroAnnotations<MetroIrAnnotation>?,
   isInterop: Boolean,
   signatureCarrier: SignatureCarrier = SignatureCarrier.MIRROR_FUNCTION,
 ): IrCallableMetadata {
@@ -134,7 +135,7 @@ internal fun IrAnnotationContainer.irCallableMetadata(
 context(context: IrMetroContext)
 internal fun IrConstructorCall.toIrCallableMetadata(
   signatureFunction: IrSimpleFunction,
-  sourceAnnotations: MetroAnnotations<IrAnnotation>?,
+  sourceAnnotations: MetroAnnotations<MetroIrAnnotation>?,
   signatureCarrier: SignatureCarrier = SignatureCarrier.MIRROR_FUNCTION,
 ): IrCallableMetadata {
   val signatureParent = signatureFunction.parentAsClass

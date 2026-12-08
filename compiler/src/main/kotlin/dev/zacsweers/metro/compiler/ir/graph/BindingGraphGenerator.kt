@@ -9,7 +9,6 @@ import dev.zacsweers.metro.compiler.graph.explanation.BindingReason
 import dev.zacsweers.metro.compiler.ir.BindsCallable
 import dev.zacsweers.metro.compiler.ir.BindsLikeCallable
 import dev.zacsweers.metro.compiler.ir.BindsOptionalOfCallable
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrContributionData
@@ -17,13 +16,13 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrPriorityProcessing
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.MultibindsCallable
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
 import dev.zacsweers.metro.compiler.ir.PriorityKind
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.batchTrackForCallingDeclaration
 import dev.zacsweers.metro.compiler.ir.findAnnotations
-import dev.zacsweers.metro.compiler.ir.getAnnotation
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
 import dev.zacsweers.metro.compiler.ir.graph.reporting.RejectedBindingDecision
 import dev.zacsweers.metro.compiler.ir.isBindingContainer
@@ -53,6 +52,7 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.types.starProjectedType
 import org.jetbrains.kotlin.ir.types.typeWithArguments
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
+import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
@@ -545,7 +545,7 @@ internal class BindingGraphGenerator(
     fun registerMultibindsDeclaration(
       contextualTypeKey: IrContextualTypeKey,
       getter: IrSimpleFunction,
-      multibinds: IrAnnotation,
+      multibinds: MetroIrAnnotation,
       isLocallyDeclared: Boolean,
       sourceDeclaration: IrSimpleFunction =
         getter.originalDeclarationIfOverride() as IrSimpleFunction,
@@ -972,7 +972,7 @@ internal class BindingGraphGenerator(
     transformedTypeKey: IrTypeKey,
     boundTypeKey: IrTypeKey,
     contributionScope: ClassId,
-    mapKey: IrAnnotation?,
+    mapKey: MetroIrAnnotation?,
     isLocallyDeclared: Boolean,
     priorityProcessing: IrPriorityProcessing,
   ): PriorityCandidate? {
@@ -1355,7 +1355,7 @@ private data class PriorityCandidate(
 private data class PriorityConflictKey(
   val owningGraph: IrClass,
   val bindingKey: Any,
-  val mapKey: IrAnnotation?,
+  val mapKey: MetroIrAnnotation?,
 )
 
 /**

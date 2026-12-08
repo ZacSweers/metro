@@ -20,7 +20,6 @@ import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.BindingContainer
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrCallableMetadata
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrInlinedProvider
@@ -28,6 +27,7 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MemberNamer
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
@@ -694,7 +694,7 @@ internal class BindingContainerTransformer(
   private fun getOrPutCallableReference(
     function: IrSimpleFunction,
     parent: IrClass,
-    annotations: MetroAnnotations<IrAnnotation>,
+    annotations: MetroAnnotations<MetroIrAnnotation>,
   ): CallableReference {
     return references.computeIfAbsent(function.callableId) {
       val typeKey =
@@ -727,7 +727,7 @@ internal class BindingContainerTransformer(
 
   private fun getOrPutCallableReference(
     property: IrProperty,
-    annotations: MetroAnnotations<IrAnnotation> = metroAnnotationsOf(property),
+    annotations: MetroAnnotations<MetroIrAnnotation> = metroAnnotationsOf(property),
   ): CallableReference {
     val callableId = property.callableId
     return references.computeIfAbsent(callableId) {
@@ -947,7 +947,7 @@ internal class BindingContainerTransformer(
      * The backing field to read from (for @JvmField properties). Null if [callee] is used instead.
      */
     val backingField: IrField?,
-    val annotations: MetroAnnotations<IrAnnotation>,
+    val annotations: MetroAnnotations<MetroIrAnnotation>,
     /** True if the source provider is a `suspend fun`. Properties are never suspend. */
     val isSuspend: Boolean,
     private val maxGeneratedClassNameLength: Int,
@@ -1471,9 +1471,8 @@ internal class BindingContainerTransformer(
     val factoryClass = providerFactory.factoryClass
     // TODO the if check here is if/when we move factory gen totally to IR
     if (!factoryClass.hasAnnotation(Symbols.ClassIds.ComptimeOnly)) {
-      factoryClass.addAnnotationCompat(
-        buildAnnotation(factoryClass.symbol, metroSymbols.comptimeOnlyAnnotationConstructor),
-      )
+      factoryClass.annotations +=
+        buildAnnotation(factoryClass.symbol, metroSymbols.comptimeOnlyAnnotationConstructor)
     }
   }
 
@@ -1589,7 +1588,7 @@ internal class BindingContainerTransformer(
           }
         }
       }
-    addAnnotationCompat(callableMetadata)
+    annotations += callableMetadata
   }
 
   private fun IrClass.shouldGenerateProviderFactoryInIr(): Boolean {

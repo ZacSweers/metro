@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
+import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.render as renderFirType
 import dev.zacsweers.metro.compiler.fir.resolveClassIdForAnnotationValue
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
-import dev.zacsweers.metro.compiler.ir.getAnnotationArgument
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.render as renderIrType
 import org.jetbrains.kotlin.fir.FirElement
@@ -187,7 +187,7 @@ private fun FirExpression.contributionProviderArgumentIdentity(session: FirSessi
   return generatedNameIdentity("unresolved-argument", render())
 }
 
-internal fun IrAnnotation.contributionProviderAnnotationIdentity(
+internal fun MetroIrAnnotation.contributionProviderAnnotationIdentity(
   implicitClassId: ClassId? = null,
 ): String = ir.contributionProviderAnnotationIdentity(implicitClassId)
 

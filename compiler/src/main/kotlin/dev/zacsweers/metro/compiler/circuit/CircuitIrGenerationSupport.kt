@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.ir.builders.irString
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
 import org.jetbrains.kotlin.ir.expressions.IrAnnotation
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetEnumValueImpl
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.types.IrTypeSystemContextImpl
@@ -77,19 +76,17 @@ internal class CircuitIrGenerationSupport(
     generatedClass: IrClass,
     scopeClass: IrClassSymbol,
     originClass: IrClassSymbol?,
-    qualifier: IrConstructorCall? = null,
+    qualifier: IrAnnotation? = null,
   ) {
-    generatedClass.addAnnotationCompat(
-      context(pluginContext) { buildAnnotation(generatedClass.symbol, injectAnnotationCtor) },
-    )
-    generatedClass.addAnnotationCompat(
+    generatedClass.annotations +=
+      context(pluginContext) { buildAnnotation(generatedClass.symbol, injectAnnotationCtor) }
+    generatedClass.annotations +=
       context(pluginContext) {
         buildAnnotation(generatedClass.symbol, contributesIntoSetAnnotationCtor) { annotation ->
           annotation.arguments[0] = kClassReference(scopeClass)
         }
-      },
-    )
-    qualifier?.let { generatedClass.addAnnotationCompat(it) }
+      }
+    qualifier?.let { generatedClass.annotations += it }
     originClass?.let { addOriginAnnotation(generatedClass, it) }
   }
 
@@ -101,7 +98,7 @@ internal class CircuitIrGenerationSupport(
   }
 
   fun markAsDeprecatedHidden(generatedClass: IrClass) {
-    generatedClass.addAnnotationCompat(
+    generatedClass.annotations +=
       context(pluginContext) {
         buildAnnotation(generatedClass.symbol, deprecatedAnnotationCtor) { annotation ->
           annotation.arguments[0] =
@@ -114,12 +111,11 @@ internal class CircuitIrGenerationSupport(
               hiddenDeprecationLevel,
             )
         }
-      },
-    )
+      }
   }
 
   private fun addOriginAnnotation(generatedClass: IrClass, originClass: IrClassSymbol) {
-    generatedClass.addAnnotationCompat(buildOriginAnnotation(generatedClass, originClass))
+    generatedClass.annotations += buildOriginAnnotation(generatedClass, originClass)
   }
 
   private fun buildOriginAnnotation(

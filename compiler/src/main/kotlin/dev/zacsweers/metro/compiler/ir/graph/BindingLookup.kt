@@ -25,11 +25,11 @@ import dev.zacsweers.metro.compiler.graph.toTraceSection
 import dev.zacsweers.metro.compiler.ir.BindsCallable
 import dev.zacsweers.metro.compiler.ir.BindsOptionalOfCallable
 import dev.zacsweers.metro.compiler.ir.ClassFactory
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MemberInjectClass
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
@@ -126,7 +126,7 @@ internal class BindingLookup(
   /** Reports and diagnostics point to the source of an explicit `@Multibinds` declaration. */
   private data class MultibindsDeclaration(
     val sourceDeclaration: IrSimpleFunction,
-    val annotation: IrAnnotation,
+    val annotation: MetroIrAnnotation,
     val allowEmpty: Boolean,
     /** See [graphDepthOf]. */
     val depth: Int?,
@@ -183,7 +183,7 @@ internal class BindingLookup(
    */
   fun genericBindingCandidatesFor(
     classId: ClassId,
-    qualifier: IrAnnotation?,
+    qualifier: MetroIrAnnotation?,
   ): List<GenericBindingCandidate> {
     return genericBindingIndex[GenericBindingIndexKey(classId, qualifier)].orEmpty()
   }
@@ -249,7 +249,7 @@ internal class BindingLookup(
     }
   }
 
-  private data class GenericBindingIndexKey(val classId: ClassId, val qualifier: IrAnnotation?)
+  private data class GenericBindingIndexKey(val classId: ClassId, val qualifier: MetroIrAnnotation?)
 
   /**
    * Removes generic candidates inherited from parent graphs when this graph declares its own
@@ -455,9 +455,9 @@ internal class BindingLookup(
    */
   context(context: IrMetroContext)
   private fun computeMultibindingTypeKey(
-    annotations: dev.zacsweers.metro.compiler.MetroAnnotations<IrAnnotation>,
+    annotations: dev.zacsweers.metro.compiler.MetroAnnotations<MetroIrAnnotation>,
     valueType: IrType,
-    qualifier: IrAnnotation?,
+    qualifier: MetroIrAnnotation?,
   ): IrTypeKey {
     return when {
       annotations.isIntoSet -> {
@@ -555,7 +555,7 @@ internal class BindingLookup(
   fun registerMultibindsDeclaration(
     typeKey: IrTypeKey,
     sourceDeclaration: IrSimpleFunction,
-    annotation: IrAnnotation,
+    annotation: MetroIrAnnotation,
     depth: Int?,
   ) {
     val existing = multibindsDeclarations[typeKey]
@@ -1260,7 +1260,7 @@ internal class BindingLookup(
    */
   private fun parentGraphDependencyForScope(
     key: IrTypeKey,
-    scope: IrAnnotation,
+    scope: MetroIrAnnotation,
   ): IrBinding.GraphDependency? {
     val parentContext = parentContext ?: return null
 

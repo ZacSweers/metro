@@ -111,7 +111,7 @@ internal class ContributionHintIrTransformer(
               irString(PackagePartClassUtils.getFilePartShortName(hintFileName))
           }
         }
-      file.addAnnotationCompat(jvmNameAnnotation)
+      file.annotations += jvmNameAnnotation
     } else {
       if (platform.isNative()) {
         val hintPath = sourcePath.parent.resolve(hintFileName).absolutePathString()

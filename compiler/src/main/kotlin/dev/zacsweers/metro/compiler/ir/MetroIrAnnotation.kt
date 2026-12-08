@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.graph.identity.AnnotationIdentity
 import dev.zacsweers.metro.compiler.graph.identity.ConstantKind
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.ir.IrElement
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrConstKind
@@ -22,8 +23,8 @@ import org.jetbrains.kotlin.platform.jvm.isJvm
 /**
  * An annotation key with platform-specific class-literal identity and source IR for diagnostics.
  */
-internal class IrAnnotation
-private constructor(val ir: IrConstructorCall, context: IrMetroContext) : Comparable<IrAnnotation> {
+internal class MetroIrAnnotation
+private constructor(val ir: IrAnnotation, context: IrMetroContext) : Comparable<MetroIrAnnotation> {
   val identity: AnnotationIdentity by irLazy { ir.annotationIdentity(context.platform.isJvm()) }
   private val cachedHashKey by irLazy { identity.hashCode() }
   private val cachedToString by irLazy { render(short = true) }
@@ -32,7 +33,7 @@ private constructor(val ir: IrConstructorCall, context: IrMetroContext) : Compar
     if (this === other) {
       return true
     }
-    if (other !is IrAnnotation) {
+    if (other !is MetroIrAnnotation) {
       return false
     }
 
@@ -43,7 +44,7 @@ private constructor(val ir: IrConstructorCall, context: IrMetroContext) : Compar
 
   override fun toString() = cachedToString
 
-  override fun compareTo(other: IrAnnotation): Int {
+  override fun compareTo(other: MetroIrAnnotation): Int {
     if (this == other) return 0
     return identity.encoded.compareTo(other.identity.encoded)
   }
@@ -57,18 +58,18 @@ private constructor(val ir: IrConstructorCall, context: IrMetroContext) : Compar
   companion object {
     /** Array class literals retain component types and dimensions on the JVM. */
     context(context: IrMetroContext)
-    operator fun invoke(ir: IrConstructorCall): IrAnnotation {
-      return IrAnnotation(ir, context)
+    operator fun invoke(ir: IrAnnotation): MetroIrAnnotation {
+      return MetroIrAnnotation(ir, context)
     }
   }
 }
 
 context(context: IrMetroContext)
-internal fun IrConstructorCall.asIrAnnotation() = IrAnnotation(this)
+internal fun IrAnnotation.asIrAnnotation() = MetroIrAnnotation(this)
 
 /** Binds the compiler context for annotation factory references. */
-internal fun IrMetroContext.createIrAnnotation(ir: IrConstructorCall): IrAnnotation =
-  with(this) { IrAnnotation(ir) }
+internal fun IrMetroContext.createIrAnnotation(ir: IrAnnotation): MetroIrAnnotation =
+  with(this) { MetroIrAnnotation(ir) }
 
 /** Renders annotations without constructing their platform-specific identity. */
 internal fun IrConstructorCall.renderAnnotation(
