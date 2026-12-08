@@ -5,6 +5,8 @@ package dev.zacsweers.metro.compiler.circuit
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.annotationsCompat
+import dev.zacsweers.metro.compiler.compat.classIdCompat
+import dev.zacsweers.metro.compiler.compat.classSymbolCompat
 import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.ir.abstractFunctions
@@ -63,7 +65,6 @@ import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrBody
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
@@ -280,7 +281,7 @@ private class CircuitIrFactoryTargetResolver(
     )
   }
 
-  fun isCircuitInjectAnnotation(annotation: IrConstructorCall): Boolean {
+  fun isCircuitInjectAnnotation(annotation: IrAnnotation): Boolean {
     return annotation.codegenTarget() != null
   }
 
@@ -383,8 +384,8 @@ private class CircuitIrFactoryTargetResolver(
     }
   }
 
-  private fun IrConstructorCall.codegenTarget(): CircuitCodegenTarget? =
-    CircuitCodegenTarget.forInjectAnnotation(symbol.owner.parentAsClass.classId)
+  private fun IrAnnotation.codegenTarget(): CircuitCodegenTarget? =
+    CircuitCodegenTarget.forInjectAnnotation(classIdCompat)
 
   private fun injectableParamType(paramType: IrType): IrType {
     val paramClassId = paramType.classOrNull?.owner?.classId
@@ -398,7 +399,7 @@ private class CircuitIrFactoryTargetResolver(
 
   private fun IrAnnotationContainer.qualifierAnnotation(): IrAnnotation? {
     return annotationsCompat().firstOrNull { annotation ->
-      annotation.symbol.owner.parentAsClass.isAnnotatedWithAny(qualifierAnnotations)
+      annotation.classSymbolCompat.owner.isAnnotatedWithAny(qualifierAnnotations)
     }
   }
 }
@@ -450,7 +451,7 @@ private class CircuitIrFactoryDeclarationGenerator(
 
   private fun generateTopLevelFunctionFactoryShell(function: IrSimpleFunction) {
     if (!function.isTopLevelDeclaration || function.isExpect) return
-    if (function.annotations.none(targetResolver::isCircuitInjectAnnotation)) return
+    if (function.annotationsCompat().none(targetResolver::isCircuitInjectAnnotation)) return
 
     for (codegenTarget in CircuitCodegenTarget.entries) {
       val target = targetResolver.resolve(function, codegenTarget) ?: continue

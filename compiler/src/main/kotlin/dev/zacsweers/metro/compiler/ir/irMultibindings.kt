@@ -3,7 +3,9 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.compat.classSymbolCompat
 import dev.zacsweers.metro.compiler.compat.getAnnotation
+import dev.zacsweers.metro.compiler.compat.parameters
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.graph.computeMultibindingId
 import dev.zacsweers.metro.compiler.graph.createMapBindingId
@@ -34,7 +36,6 @@ import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
-import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.name.StandardClassIds
 
 /**
@@ -162,8 +163,8 @@ internal fun shouldUnwrapMapKeyValues(mapKey: MetroIrAnnotation): Boolean {
 }
 
 context(context: IrMetroContext)
-internal fun shouldUnwrapMapKeyValues(mapKey: IrConstructorCall): Boolean {
-  val mapKeyMapKeyAnnotation = mapKey.annotationClass.explicitMapKeyAnnotation()!!.ir
+internal fun shouldUnwrapMapKeyValues(mapKey: IrAnnotation): Boolean {
+  val mapKeyMapKeyAnnotation = mapKey.classSymbolCompat.owner.explicitMapKeyAnnotation()!!.ir
   val unwrapValue = mapKeyMapKeyAnnotation.getSingleConstBooleanArgumentOrNull() != false
   return unwrapValue
 }
@@ -172,8 +173,9 @@ internal fun shouldUnwrapMapKeyValues(mapKey: IrConstructorCall): Boolean {
  * Checks if the given map key annotation's `@MapKey` meta-annotation has `implicitClassKey = true`.
  */
 context(context: IrMetroContext)
-internal fun hasImplicitClassKey(mapKey: IrConstructorCall): Boolean {
-  val mapKeyMapKeyAnnotation = mapKey.annotationClass.explicitMapKeyAnnotation()?.ir ?: return false
+internal fun hasImplicitClassKey(mapKey: IrAnnotation): Boolean {
+  val mapKeyMapKeyAnnotation =
+    mapKey.classSymbolCompat.owner.explicitMapKeyAnnotation()?.ir ?: return false
   return mapKeyMapKeyAnnotation.getConstBooleanArgumentOrNull(Symbols.Names.implicitClassKey) ==
     true
 }
@@ -261,7 +263,7 @@ context(context: IrMetroContext)
 internal fun mapKeyType(mapKey: MetroIrAnnotation): IrType {
   val unwrapValues = shouldUnwrapMapKeyValues(mapKey)
   return if (unwrapValues) {
-      mapKey.ir.annotationClass.primaryConstructor!!.regularParameters[0].type
+      mapKey.ir.parameters[0].type
     } else {
       mapKey.ir.type
     }

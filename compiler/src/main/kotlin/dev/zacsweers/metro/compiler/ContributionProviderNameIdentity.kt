@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
+import dev.zacsweers.metro.compiler.compat.classSymbolCompat
 import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
+import dev.zacsweers.metro.compiler.compat.parameters
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.render as renderFirType
 import dev.zacsweers.metro.compiler.fir.resolveClassIdForAnnotationValue
 import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
-import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.render as renderIrType
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
@@ -53,7 +54,6 @@ import org.jetbrains.kotlin.ir.types.isMarkedNullable
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
-import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.types.Variance
 
@@ -194,8 +194,8 @@ internal fun MetroIrAnnotation.contributionProviderAnnotationIdentity(
 private fun IrAnnotation.contributionProviderAnnotationIdentity(
   implicitClassId: ClassId? = null,
 ): String {
-  val classId = symbol.owner.parentAsClass.classIdOrFail
-  val parameters = symbol.owner.regularParameters
+  val classId = classSymbolCompat.owner.classIdOrFail
+  val parameters = parameters
   val arguments =
     if (implicitClassId != null) {
       listOf(

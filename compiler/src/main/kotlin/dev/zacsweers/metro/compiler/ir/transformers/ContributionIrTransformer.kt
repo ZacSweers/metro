@@ -9,6 +9,8 @@ import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.annotationsCompat
+import dev.zacsweers.metro.compiler.compat.classIdCompat
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.contributionProviderAnnotationIdentity
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
@@ -23,13 +25,11 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
 import dev.zacsweers.metro.compiler.ir.addDeprecatedHiddenAnnotation
 import dev.zacsweers.metro.compiler.ir.allSupertypesSequence
-import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
-import dev.zacsweers.metro.compiler.ir.findAnnotations
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.getOrCreateGraphImplClassShell
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
@@ -167,7 +167,7 @@ internal class ContributionIrTransformer(
         if (declaration.origin == Origins.MetroContributionClassDeclaration) {
           trace("Transform and collect contribution") {
             val metroContributionAnno =
-              declaration.findAnnotations(Symbols.ClassIds.metroContribution).firstOrNull()
+              declaration.getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())
             if (metroContributionAnno != null) {
               val scope = metroContributionAnno.requireScope()
 
@@ -466,7 +466,7 @@ internal class ContributionIrTransformer(
     // generated contribution-provider containers in IR-only mode.
     val useSyntheticScopedProvider = originClass.scopeAnnotations().any() && contributions.size > 1
     val scopeClassId =
-      container.findAnnotations(Symbols.ClassIds.metroContribution).single().requireScope()
+      container.getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())!!.requireScope()
     val scopedFunctionName =
       syntheticScopedFunctionName(originClass, container.classIdOrFail, scopeClassId)
     val syntheticQualifierName =
@@ -957,7 +957,7 @@ internal class ContributionIrTransformer(
       .mapNotNull { it.rawTypeOrNull() }
       .forEach {
         val contributionMarker =
-          it.findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull() ?: return@forEach
+          it.getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName()) ?: return@forEach
         val scope = contributionMarker.requireScope()
         transformContributionClass(it, scope)
       }
@@ -1125,7 +1125,7 @@ internal class ContributionIrTransformer(
     val contributesIntoMapAnnotations = metroSymbols.classIds.contributesIntoMapAnnotations
     val contributions = mutableSetOf<Contribution>()
     for (annotation in contributingSymbol.annotationsCompat()) {
-      val annotationClassId = annotation.annotationClass.classId ?: continue
+      val annotationClassId = annotation.classIdCompat
       when (annotationClassId) {
         in contributesToAnnotations -> {
           contributions += Contribution.ContributesTo(contributingSymbol.classIdOrFail, annotation)

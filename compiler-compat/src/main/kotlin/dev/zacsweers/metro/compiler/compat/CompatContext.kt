@@ -32,11 +32,15 @@ import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrProperty
+import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
+import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.isAnnotationWithEqualFqName
+import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
@@ -220,6 +224,29 @@ public expect fun IrModuleFragment.createEmptyExternalPackageFragment(
   message = "IrAnnotation arguments moved from getValueArgument(Name) to argumentMapping",
 )
 public expect fun IrAnnotation.getAnnotationArgument(name: Name): IrExpression?
+
+@CompatApi(
+  since = "2.4.20-dev-6138",
+  reason = CompatApi.Reason.COMPAT,
+  message = "IrAnnotation.symbol is deprecated in favour of IrAnnotation.classSymbol",
+)
+public expect val IrAnnotation.classSymbolCompat: IrClassSymbol
+
+@CompatApi(
+  since = "2.3.20",
+  reason = COMPAT,
+  message = "IrAnnotation.classId was introduced in 2.3.20, then removed in 2.4.20",
+)
+public val IrAnnotation.classIdCompat: ClassId
+  get() = classSymbolCompat.owner.classIdOrFail
+
+@CompatApi(
+  since = "2.4.20-dev-6138",
+  reason = COMPAT,
+  message = "IrAnnotation.symbol is deprecated in favour of IrAnnotation.classSymbol",
+)
+public val IrAnnotation.parameters: List<IrValueParameter>
+  get() = classSymbolCompat.owner.primaryConstructor?.parameters ?: emptyList()
 
 /** Whether Metro supports companion blocks with this adapter. */
 @CompatApi(

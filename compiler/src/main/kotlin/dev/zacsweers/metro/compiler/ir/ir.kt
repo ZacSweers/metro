@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.annotationsCompat
+import dev.zacsweers.metro.compiler.compat.classIdCompat
 import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
 import dev.zacsweers.metro.compiler.compat.supportsExternalRepeatableAnnotations
@@ -377,7 +378,7 @@ internal fun IrClass.usesContributionProviderPath(
 }
 
 internal fun IrAnnotationContainer.annotationsIn(names: Set<ClassId>): Sequence<IrAnnotation> {
-  return annotationsCompat().asSequence().filter { it.symbol.owner.parentAsClass.classId in names }
+  return annotationsCompat().asSequence().filter { it.classIdCompat in names }
 }
 
 /**
@@ -400,17 +401,6 @@ internal fun <Container, T> Container.repeatableAnnotationsIn(
   } else {
     annotationsIn(names).let(irBody)
   }
-}
-
-internal fun IrAnnotationContainer.findAnnotations(classId: ClassId): Sequence<IrAnnotation> {
-  return annotationsCompat().asSequence().filter {
-    it.symbol.owner.parentAsClass.classId == classId
-  }
-}
-
-internal fun IrConstructorCall.isAnnotatedWithAny(names: Set<ClassId>): Boolean {
-  val annotationClass = this.symbol.owner.parentAsClass
-  return annotationClass.annotationsIn(names).any()
 }
 
 context(context: IrMetroContext)
@@ -2350,7 +2340,7 @@ internal fun IrAnnotationContainer?.qualifierAnnotation() =
     .singleOrNull()
     ?.takeIf {
       // Guice's `@Assisted` annoyingly annotates itself as a qualifier too, so we catch that here
-      it.annotationClass.classId != GuiceSymbols.ClassIds.assisted
+      it.classIdCompat != GuiceSymbols.ClassIds.assisted
     }
     ?.let(context::createIrAnnotation)
 
@@ -2682,7 +2672,7 @@ internal fun MetroIrAnnotation.allowEmpty(): Boolean {
   // Retain Dagger's behavior in interop if using their annotation
   val assumeAllowEmpty =
     context.options.enableDaggerRuntimeInterop &&
-      ir.annotationClass.classId == DaggerSymbols.ClassIds.DAGGER_MULTIBINDS
+      ir.classIdCompat == DaggerSymbols.ClassIds.DAGGER_MULTIBINDS
   return assumeAllowEmpty
 }
 
@@ -3000,9 +2990,6 @@ internal fun IrBuilderWithScope.irGetProperty(
   }
   reportCompilerBug("No backing field or getter for property ${property.dumpKotlinLike()}")
 }
-
-internal val IrConstructorCall.annotationClass: IrClass
-  get() = symbol.owner.parentAsClass
 
 /**
  * Returns the container that can hold static-ish declarations.

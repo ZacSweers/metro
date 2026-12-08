@@ -3,7 +3,7 @@
 package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
-import dev.zacsweers.metro.compiler.compat.annotationsCompat
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
@@ -40,7 +40,6 @@ import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.fileOrNull
-import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.name.ClassId
@@ -125,9 +124,7 @@ private class CircuitSerializableIrDeclarationGenerator(
     if (serializedClass.isActualDeclaration) return
 
     val annotation =
-      serializedClass.annotationsCompat().firstOrNull { annotation ->
-        annotation.symbol.owner.parentAsClass.classId == CircuitClassIds.CircuitSerializable
-      } ?: return
+      serializedClass.getAnnotation(CircuitClassIds.CircuitSerializable.asSingleFqName()) ?: return
     val serializedType = serializedClass.classId ?: return
     val scopeClass = annotation.circuitSerializableScope() ?: return
     val registrationClassId = serializedType.circuitSerializerRegistrationClassId()

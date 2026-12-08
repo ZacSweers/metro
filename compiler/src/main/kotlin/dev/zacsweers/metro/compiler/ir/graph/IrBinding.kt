@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedContent
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedRanges
 import dev.zacsweers.metro.compiler.capitalizeUS
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.Style
 import dev.zacsweers.metro.compiler.diagnostics.buildText
@@ -28,7 +29,6 @@ import dev.zacsweers.metro.compiler.ir.UnknownLocationContext
 import dev.zacsweers.metro.compiler.ir.allowEmpty
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.createMapBindingId
-import dev.zacsweers.metro.compiler.ir.findAnnotations
 import dev.zacsweers.metro.compiler.ir.implements
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.originClassOrNull
@@ -332,9 +332,9 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
 
     /** The `@Origin` annotation on the provider container, if present. */
     private val originAnnotation: IrAnnotation? by irLazy {
-      providerFactory.function.parentClassOrNull
-        ?.findAnnotations(Symbols.ClassIds.metroOrigin)
-        ?.firstOrNull()
+      providerFactory.function.parentClassOrNull?.getAnnotation(
+        Symbols.ClassIds.metroOrigin.asSingleFqName(),
+      )
     }
 
     /**

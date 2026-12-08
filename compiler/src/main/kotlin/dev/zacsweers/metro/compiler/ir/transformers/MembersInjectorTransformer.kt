@@ -11,6 +11,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.annotationsCompat
+import dev.zacsweers.metro.compiler.compat.classIdCompat
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.escapeIfNull
@@ -25,7 +26,6 @@ import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.addMetadataVisibleHiddenCompanionObject
 import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
 import dev.zacsweers.metro.compiler.ir.allSupertypesSequence
-import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
 import dev.zacsweers.metro.compiler.ir.createIrAnnotation
@@ -924,7 +924,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     }
     return annotationsCompat()
       .asSequence()
-      .filterNot { it.annotationClass.classId in metroSymbols.classIds.optionalBindingAnnotations }
+      .filterNot { it.classIdCompat in metroSymbols.classIds.optionalBindingAnnotations }
       .map(this@MembersInjectorTransformer::createIrAnnotation)
       .distinct()
       .singleOrNull()

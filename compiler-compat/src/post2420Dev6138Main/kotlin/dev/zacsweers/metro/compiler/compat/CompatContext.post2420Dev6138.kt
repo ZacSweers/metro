@@ -8,6 +8,8 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrProperty
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
+import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.util.CustomKotlinLikeDumpStrategy
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
@@ -65,3 +67,11 @@ public actual fun IrElement.dumpKotlinLike(
           },
       ),
   )
+
+@CompatApi(
+  since = "2.4.20-dev-6138",
+  reason = COMPAT,
+  message = "IrAnnotation.symbol is deprecated in favour of IrAnnotation.classSymbol",
+)
+public actual val IrAnnotation.classSymbolCompat: IrClassSymbol
+  get() = classSymbol
