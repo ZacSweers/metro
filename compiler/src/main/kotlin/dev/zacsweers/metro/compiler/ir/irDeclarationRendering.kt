@@ -104,9 +104,7 @@ internal fun IrDeclaration.humanReadableDiagnosticMetadata(): DiagnosticMetadata
         // If it's a `@MetroContribution`, get the original contributing class
         val origin = originalContainer.parentAsClass
         metadata +=
-          "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${originalContainer.getAnnotation(
-              Symbols.ClassIds.metroContribution.asSingleFqName(),
-          )!!.scopeOrNull()!!.shortClassName}."
+          "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${originalContainer.getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())!!.scopeOrNull()!!.shortClassName}."
       } else {
         // If it's not a `@MetroContribution`, just mention it's binding code from the original
         // binding container
@@ -116,9 +114,7 @@ internal fun IrDeclaration.humanReadableDiagnosticMetadata(): DiagnosticMetadata
       // If this is just a generic contribution (i.e. `@ContributesTo`)
       val origin = parent
       metadata +=
-        "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${parentClass.getAnnotation(
-            Symbols.ClassIds.metroContribution.asSingleFqName(),
-        )!!.scopeOrNull()!!.shortClassName}."
+        "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${parentClass.getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())!!.scopeOrNull()!!.shortClassName}."
     } else if (parentClass.hasAnnotation(Symbols.ClassIds.CallableMetadata)) {
       // It's a provider factory. ParentClass is a provider mirror
       addCallableMetadata(parentClass, parent)
