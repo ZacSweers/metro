@@ -1528,7 +1528,7 @@ internal class BindingContainerTransformer(
               factoryCls.addChild(this)
               superTypes = listOf(irBuiltIns.anyType)
               createThisReceiverParameter()
-              addDefaultConstructor()
+              val _ = addDefaultConstructor()
             }
         }
       }
