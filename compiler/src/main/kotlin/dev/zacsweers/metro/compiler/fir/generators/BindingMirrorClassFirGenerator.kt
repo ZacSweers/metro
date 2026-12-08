@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -45,11 +44,8 @@ import org.jetbrains.kotlin.platform.konan.isNative
  * Generates mirror class declarations for `@Binds` and `@Multibinds`-annotated members, as well as
  * `@DefaultBinding`-annotated classes.
  */
-internal class BindingMirrorClassFirGenerator(
-  session: FirSession,
-  compatContext: CompatContext,
-  omitRedundantMirrors: Boolean,
-) : FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+internal class BindingMirrorClassFirGenerator(session: FirSession, omitRedundantMirrors: Boolean) :
+  FirDeclarationGenerationExtension(session) {
 
   private val useDirectBindingDeclarations =
     session.shouldUseDirectBindingDeclarations(

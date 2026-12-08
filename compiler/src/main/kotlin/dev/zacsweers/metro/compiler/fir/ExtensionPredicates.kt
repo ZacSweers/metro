@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.asFqNames
 import dev.zacsweers.metro.compiler.circuit.CircuitClassIds
 import dev.zacsweers.metro.compiler.circuit.CircuitCodegenTarget
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.hilt.HiltSymbols
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
@@ -17,9 +16,8 @@ import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.annotated
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.parentAnnotated
 
-internal class ExtensionPredicates(private val classIds: ClassIds, compatContext: CompatContext) {
+internal class ExtensionPredicates(private val classIds: ClassIds) {
 
-  // Hilt and Circuit predicates live here because their declaration filters need a CompatContext.
   internal val installInPredicate = LookupPredicate.create {
     annotated(HiltSymbols.InstallIn.asSingleFqName()).matchingCompat(CLASS)
   }

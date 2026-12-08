@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler
 
 import com.google.common.truth.Truth.assertThat
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
 import dev.zacsweers.metro.compiler.compat.createCompilerConfiguration
 import org.jetbrains.kotlin.config.AnalysisFlags
@@ -16,8 +15,6 @@ import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.junit.Test
 
 class MetroIdeModeTest {
-  private val compatContext by lazy { CompatContext.create() }
-
   @Test
   fun `older compilers use legacy detection even when the analysis flag disagrees`() {
     for (version in listOf("2.3.0", "2.3.20", "2.4.0", "2.4.10")) {

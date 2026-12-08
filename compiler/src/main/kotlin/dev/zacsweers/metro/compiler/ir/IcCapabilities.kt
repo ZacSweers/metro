@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
 import dev.zacsweers.metro.compiler.compat.supportsAutomaticDeclarationFinderTracking
 import dev.zacsweers.metro.compiler.compat.supportsIrGeneratedClasses
@@ -18,11 +17,7 @@ internal data class IcCapabilities(
   val irGeneratedClasses: Boolean,
 ) {
   companion object {
-    fun create(
-      options: MetroOptions,
-      compatContext: CompatContext,
-      pluginContext: IrPluginContext,
-    ): IcCapabilities {
+    fun create(options: MetroOptions, pluginContext: IrPluginContext): IcCapabilities {
       if (!options.omitRedundantMirrors) return None
 
       val platform = pluginContext.platform

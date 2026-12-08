@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.symbols
 
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
@@ -271,7 +270,6 @@ internal class MetroFrameworkSymbols(
 
 internal class JavaxSymbols(
   private val moduleFragment: IrModuleFragment,
-  private val compatContext: CompatContext,
   private val builtinsFinder: DeclarationFinder,
   delegate: FrameworkSymbols,
 ) : FrameworkSymbols by delegate {
@@ -318,7 +316,6 @@ internal class JavaxSymbols(
 
 internal class JakartaSymbols(
   private val moduleFragment: IrModuleFragment,
-  private val compatContext: CompatContext,
   private val builtinsFinder: DeclarationFinder,
   delegate: FrameworkSymbols,
 ) : FrameworkSymbols by delegate {
@@ -365,7 +362,6 @@ internal class JakartaSymbols(
 
 internal class GuiceSymbols(
   private val moduleFragment: IrModuleFragment,
-  private val compatContext: CompatContext,
   private val builtinsFinder: DeclarationFinder,
   metroFrameworkSymbols: MetroFrameworkSymbols,
 ) : FrameworkSymbols by metroFrameworkSymbols {
@@ -458,7 +454,6 @@ internal class GuiceSymbols(
 
 internal class DaggerSymbols(
   private val moduleFragment: IrModuleFragment,
-  private val compatContext: CompatContext,
   private val builtinsFinder: DeclarationFinder,
 ) : BaseFrameworkSymbols() {
   lateinit var jakartaSymbols: JakartaSymbols

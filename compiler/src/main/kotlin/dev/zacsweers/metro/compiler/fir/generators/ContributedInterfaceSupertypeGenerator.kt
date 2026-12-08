@@ -5,7 +5,6 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.calculateInitialCapacity
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import dev.zacsweers.metro.compiler.computeOriginClassIdChain
 import dev.zacsweers.metro.compiler.expectAs
@@ -123,15 +122,14 @@ internal class ContributedInterfaceSupertypeGenerator(session: FirSession) :
  */
 internal class ContributionSupertypes(
   private val session: FirSession,
-  compatContext: CompatContext,
   private val loadExternalContributionExtensions:
-    (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
-) : CompatContext by compatContext {
+    (FirSession, MetroOptions) -> List<MetroContributionExtension>,
+) {
 
   /** External contribution extensions loaded via ServiceLoader. */
   private val externalContributionExtensions: List<MetroContributionExtension> by lazy {
     val options = session.metroFirBuiltIns.options
-    loadExternalContributionExtensions(session, options, this)
+    loadExternalContributionExtensions(session, options)
   }
 
   private val typeResolverFactory by lazy {

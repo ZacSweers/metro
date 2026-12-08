@@ -145,9 +145,7 @@ internal fun FirDeclarationGenerationExtension.copyParameters(
               }
             }
           }
-            .apply {
-              context(session.compatContext) { replaceAnnotationsSafe(original.symbol.annotations) }
-            }
+            .apply { replaceAnnotationsSafe(original.symbol.annotations) }
         }
         else -> {
           buildValueParameterCopy(originalFir as FirValueParameter) {
@@ -169,9 +167,7 @@ internal fun FirDeclarationGenerationExtension.copyParameters(
               // using mismatched offsets, regardless of the kind
               source = null
             }
-            .apply {
-              context(session.compatContext) { replaceAnnotationsSafe(original.symbol.annotations) }
-            }
+            .apply { replaceAnnotationsSafe(original.symbol.annotations) }
         }
       }
     functionBuilder.valueParameters += newParam

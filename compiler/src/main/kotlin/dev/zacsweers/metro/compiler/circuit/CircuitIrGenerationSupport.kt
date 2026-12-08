@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
 import dev.zacsweers.metro.compiler.compat.workaroundCompanionBlockBugs
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
@@ -26,10 +25,7 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 
 /** Shared metadata and annotations for Circuit classes generated in IR. */
-internal class CircuitIrGenerationSupport(
-  private val pluginContext: IrPluginContext,
-  private val compatContext: CompatContext,
-) : CompatContext by compatContext {
+internal class CircuitIrGenerationSupport(private val pluginContext: IrPluginContext) {
   private val builtinsFinder by lazy { pluginContext.finderForBuiltins }
 
   val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrar by lazy {

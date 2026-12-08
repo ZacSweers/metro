@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension.ContributionHint
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import org.jetbrains.kotlin.GeneratedDeclarationKey
@@ -88,13 +87,8 @@ private val CREATE_NAME = Name.identifier("create")
  * }
  * ```
  */
-internal class GenerateGraphExtensionExtension(
-  session: FirSession,
-  compatContext: CompatContext,
-) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+internal class GenerateGraphExtensionExtension(session: FirSession) :
+  MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   companion object {
     val ANNOTATION_FQ_NAME = FqName("test.GenerateGraphExtension")
@@ -273,7 +267,7 @@ internal class GenerateGraphExtensionExtension(
     // Add @Provides annotation to the text parameter
     createFunction.valueParameters[0].replaceAnnotations(listOf(buildProvidesAnnotation()))
 
-    return listOf(createFunction.symbol as FirNamedFunctionSymbol)
+    return listOf(createFunction.symbol)
   }
 
   // -- Annotation builders --
@@ -381,9 +375,7 @@ internal class GenerateGraphExtensionExtension(
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension =
-      GenerateGraphExtensionExtension(session, compatContext)
+    ): MetroFirDeclarationGenerationExtension = GenerateGraphExtensionExtension(session)
   }
 }
 
@@ -432,7 +424,6 @@ internal class GenerateGraphExtensionContributionExtension(private val session: 
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionExtension {
       return GenerateGraphExtensionContributionExtension(session)
     }

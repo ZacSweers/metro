@@ -7,7 +7,6 @@ import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classArgument
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.generators.findSamFunction
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.resolveClassId
@@ -153,11 +152,9 @@ internal object CircuitInjectClassChecker : FirClassChecker(MppCheckerKind.Commo
 
   context(context: CheckerContext, reporter: DiagnosticReporter)
   override fun check(declaration: FirClass) {
-    context(context.session.compatContext) {
-      for (target in CircuitCodegenTarget.entries) {
-        if (declaration.hasAnnotation(target.injectAnnotation, context.session)) {
-          checkImpl(declaration, target)
-        }
+    for (target in CircuitCodegenTarget.entries) {
+      if (declaration.hasAnnotation(target.injectAnnotation, context.session)) {
+        checkImpl(declaration, target)
       }
     }
   }

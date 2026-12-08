@@ -11,7 +11,6 @@ import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.MemberNamingStrategy
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
 import dev.zacsweers.metro.compiler.compat.workaroundCompanionBlockBugs
 import dev.zacsweers.metro.compiler.createCompilerReport
@@ -93,10 +92,7 @@ internal interface IrDependencyGraph {
 
   @Provides
   @SingleIn(IrScope::class)
-  fun provideMetadataRegistrar(
-    pluginContext: IrPluginContext,
-    compatContext: CompatContext,
-  ): IrGeneratedDeclarationsRegistrar {
+  fun provideMetadataRegistrar(pluginContext: IrPluginContext): IrGeneratedDeclarationsRegistrar {
     val registrar = pluginContext.metadataDeclarationRegistrar
     return if (
       companionBlocksFeature?.let(pluginContext.languageVersionSettings::supportsFeature) == true
@@ -107,11 +103,8 @@ internal interface IrDependencyGraph {
 
   @Provides
   @SingleIn(IrScope::class)
-  fun provideIcCapabilities(
-    options: MetroOptions,
-    compatContext: CompatContext,
-    pluginContext: IrPluginContext,
-  ): IcCapabilities = IcCapabilities.create(options, compatContext, pluginContext)
+  fun provideIcCapabilities(options: MetroOptions, pluginContext: IrPluginContext): IcCapabilities =
+    IcCapabilities.create(options, pluginContext)
 
   /**
    * Base [MemberNamer] for generated graph/factory/members-injector members in this compilation,
@@ -174,16 +167,13 @@ internal interface IrDependencyGraph {
 
   @Provides
   @SingleIn(IrScope::class)
-  fun provideBuiltinsFinder(
-    pluginContext: IrPluginContext,
-    compatContext: CompatContext,
-  ): DeclarationFinder = pluginContext.finderForBuiltins
+  fun provideBuiltinsFinder(pluginContext: IrPluginContext): DeclarationFinder =
+    pluginContext.finderForBuiltins
 
   @Provides
   @SingleIn(IrScope::class)
   fun provideIrContributionExtensions(
     pluginContext: IrPluginContext,
-    compatContext: CompatContext,
     options: MetroOptions,
   ): List<MetroIrContributionExtension> {
     return ServiceLoader.load(
@@ -192,7 +182,7 @@ internal interface IrDependencyGraph {
       )
       .mapNotNull { factory ->
         try {
-          factory.create(pluginContext, compatContext, options)
+          factory.create(pluginContext, options)
         } catch (e: Exception) {
           if (options.debug) {
             System.err.println(
@@ -212,7 +202,6 @@ internal interface IrDependencyGraph {
       @Provides options: MetroOptions,
       @Provides lookupTracker: LookupTracker?,
       @Provides expectActualTracker: ExpectActualTracker,
-      @Provides compatContext: CompatContext,
       @Provides moduleFragment: IrModuleFragment,
       @Provides pluginContext: IrPluginContext,
       @Provides traceContext: TraceContext,

@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
@@ -62,8 +61,8 @@ val CONTRIBUTES_BINDING_CLASS_ID =
  * The generated class has `@Inject` annotation, which Metro's `InjectedClassFirGenerator`
  * processes. The contribution to the graph is made via [GenerateImplContributionExtension].
  */
-internal class GenerateImplExtension(session: FirSession, compatContext: CompatContext) :
-  MetroFirDeclarationGenerationExtension(session), CompatContext by compatContext {
+internal class GenerateImplExtension(session: FirSession) :
+  MetroFirDeclarationGenerationExtension(session) {
 
   companion object {
     val GENERATE_IMPL_FQ_NAME = FqName("test.GenerateImpl")
@@ -192,9 +191,8 @@ internal class GenerateImplExtension(session: FirSession, compatContext: CompatC
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroFirDeclarationGenerationExtension {
-      return GenerateImplExtension(session, compatContext)
+      return GenerateImplExtension(session)
     }
   }
 }
@@ -256,7 +254,6 @@ internal class GenerateImplContributionExtension(private val session: FirSession
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionExtension {
       return GenerateImplContributionExtension(session)
     }

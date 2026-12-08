@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.stableDeclarationOrder
 import dev.zacsweers.metro.compiler.compat.stableTypeOrder
 import dev.zacsweers.metro.compiler.ir.metroDumpKotlinLike
@@ -40,8 +39,7 @@ import org.jetbrains.kotlin.test.utils.MultiModuleInfoDumper
 class MetroIrPrettyKotlinDumpHandler(
   testServices: TestServices,
   artifactKind: BackendKind<IrBackendInput>,
-  compatContext: CompatContext,
-) : AbstractIrHandler(testServices, artifactKind), CompatContext by compatContext {
+) : AbstractIrHandler(testServices, artifactKind) {
   companion object {
     const val DUMP_EXTENSION = "kt.txt"
   }

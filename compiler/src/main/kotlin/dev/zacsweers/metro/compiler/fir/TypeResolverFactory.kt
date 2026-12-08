@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFile
@@ -52,7 +51,6 @@ public sealed interface MetroFirTypeResolver {
   public interface Factory {
     public fun create(classSymbol: FirClassLikeSymbol<*>): MetroFirTypeResolver?
 
-    context(compatContext: CompatContext)
     public fun create(functionSymbol: FirFunctionSymbol<*>): MetroFirTypeResolver?
 
     public companion object {
@@ -91,7 +89,6 @@ public sealed interface MetroFirTypeResolver {
       return ContributionTypeResolver(classSymbol.classId, enclosingScopes, fileResolver)
     }
 
-    context(compatContext: CompatContext)
     override fun create(functionSymbol: FirFunctionSymbol<*>): MetroFirTypeResolver? {
       if (functionSymbol.origin !is FirDeclarationOrigin.Source) {
         return externalResolver

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -72,7 +71,6 @@ class OwnerTypeResolverTest {
       return null
     }
 
-    context(compatContext: CompatContext)
     override fun create(functionSymbol: FirFunctionSymbol<*>): MetroFirTypeResolver? = null
   }
 }

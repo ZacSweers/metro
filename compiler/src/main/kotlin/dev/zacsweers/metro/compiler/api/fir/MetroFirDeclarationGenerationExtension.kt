@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.api.fir
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
@@ -52,7 +51,6 @@ import org.jetbrains.kotlin.name.ClassId
  *     override fun create(
  *       session: FirSession,
  *       options: MetroOptions,
- *       compatContext: CompatContext,
  *     ): MetroFirDeclarationGenerationExtension = MyExtension(session)
  *   }
  * }
@@ -110,14 +108,12 @@ public abstract class MetroFirDeclarationGenerationExtension(session: FirSession
      * @param session The FIR session for this compilation
      * @param options Metro configuration options, provided for extensions that need to read Metro's
      *   configuration
-     * @param compatContext Access to version-specific Kotlin compiler APIs
      * @return A new extension instance, or null if this extension should not participate in this
      *   compilation
      */
     public fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroFirDeclarationGenerationExtension?
   }
 }
