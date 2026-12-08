@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.api.fir
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
@@ -115,7 +114,6 @@ public abstract class MetroFirDeclarationGenerationExtension(session: FirSession
     public fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroFirDeclarationGenerationExtension?
   }
 }

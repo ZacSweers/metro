@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.createGraphFactory
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
@@ -24,7 +23,6 @@ public class MetroIrGenerationExtension(
   private val options: MetroOptions,
   private val lookupTracker: LookupTracker?,
   private val expectActualTracker: ExpectActualTracker,
-  private val compatContext: CompatContext,
   private val traceContext: TraceContext,
 ) : IrGenerationExtension {
 
@@ -37,7 +35,6 @@ public class MetroIrGenerationExtension(
           options,
           lookupTracker,
           expectActualTracker,
-          compatContext,
           moduleFragment,
           pluginContext,
           traceContext,

@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.computeMetroDefault
 import dev.zacsweers.metro.compiler.expectAs
@@ -555,7 +554,6 @@ internal data class FirInjectConstructor(
   val ctorCount: Int,
 )
 
-context(compatContext: CompatContext)
 internal fun FirClass.validateInjectedClass(
   context: CheckerContext,
   reporter: DiagnosticReporter,
@@ -616,7 +614,7 @@ internal fun FirCallableSymbol<*>.allAnnotations(): Sequence<FirAnnotation> {
   }
 }
 
-context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+context(context: CheckerContext, reporter: DiagnosticReporter)
 internal inline fun FirClass.validateApiDeclaration(
   type: String,
   checkConstructor: Boolean,
@@ -1698,30 +1696,27 @@ internal inline fun FirSession.isIde(): Boolean {
   return this !is FirCliSession
 }
 
-context(compatContext: CompatContext)
-internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean =
-  with(compatContext) {
-    if (visibility == Visibilities.Private) return false
+internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean {
+  if (visibility == Visibilities.Private) return false
 
-    // If it's in an interface - not private
-    // If it's in an abstract class - open
-    val containingClass = getContainingClassSymbol() ?: return false
-    val containingClassKind = containingClass.classKind ?: return false
-    return when (containingClassKind) {
-      INTERFACE -> true
-      CLASS -> !containingClass.isFinal && (isOpen || isAbstract)
-      ENUM_CLASS,
-      ENUM_ENTRY,
-      ANNOTATION_CLASS,
-      OBJECT -> false
-    }
+  // If it's in an interface - not private
+  // If it's in an abstract class - open
+  val containingClass = getContainingClassSymbol() ?: return false
+  val containingClassKind = containingClass.classKind ?: return false
+  return when (containingClassKind) {
+    INTERFACE -> true
+    CLASS -> !containingClass.isFinal && (isOpen || isAbstract)
+    ENUM_CLASS,
+    ENUM_ENTRY,
+    ANNOTATION_CLASS,
+    OBJECT -> false
   }
+}
 
 /**
  * If this returns null, it's a valid container type. If this returns non-null, the string is the
  * error message.
  */
-context(compatContext: CompatContext)
 internal fun FirClassLikeSymbol<*>.bindingContainerErrorMessage(
   session: FirSession,
   alreadyCheckedAnnotation: Boolean = false,

@@ -9,7 +9,6 @@ import dev.zacsweers.metro.compiler.fir.buildHiddenFromObjCAnnotation
 import dev.zacsweers.metro.compiler.fir.buildSimpleValueParameter
 import dev.zacsweers.metro.compiler.fir.buildStaticAnnotations
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.copyParameters
 import dev.zacsweers.metro.compiler.fir.generateMemberFunction
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
@@ -62,67 +61,66 @@ internal fun FirDeclarationGenerationExtension.buildFactoryConstructor(
   instanceReceiver: ConeClassLikeType?,
   extensionReceiver: ConeClassLikeType?,
   valueParameters: List<MetroFirValueParameter>,
-): FirConstructor =
-  with(session.compatContext) {
-    val owner = context.owner
+): FirConstructor {
+  val owner = context.owner
 
-    // Get the target class to build substitution map
-    val targetClass = owner.getContainingClassSymbol() as? FirClassSymbol<*>
-    val substitutionMap =
-      if (targetClass != null) {
-        val directMappings =
-          targetClass.typeParameterSymbols.zip(owner.typeParameterSymbols).associate {
-            (source, generated) ->
-            source to generated.constructType()
-          }
-        buildFullSubstitutionMap(
-          targetClass,
-          directMappings,
-          session,
+  // Get the target class to build substitution map
+  val targetClass = owner.getContainingClassSymbol() as? FirClassSymbol<*>
+  val substitutionMap =
+    if (targetClass != null) {
+      val directMappings =
+        targetClass.typeParameterSymbols.zip(owner.typeParameterSymbols).associate {
+          (source, generated) ->
+          source to generated.constructType()
+        }
+      buildFullSubstitutionMap(
+        targetClass,
+        directMappings,
+        session,
+      )
+    } else {
+      emptyMap()
+    }
+  val substitutor = substitutorByMap(substitutionMap, session)
+
+  return createConstructor(
+      owner,
+      Keys.Default,
+      isPrimary = true,
+      generateDelegatedNoArgConstructorCall = true,
+    ) {
+      visibility = Visibilities.Private
+      instanceReceiver?.let {
+        valueParameter(Symbols.Names.instance, it, key = Keys.InstanceParameter)
+      }
+      extensionReceiver?.let {
+        valueParameter(
+          Symbols.Names.receiver,
+          it.wrapInProviderIfNecessary(session, Symbols.ClassIds.metroProvider),
+          key = Keys.ReceiverParameter,
         )
-      } else {
-        emptyMap()
       }
-    val substitutor = substitutorByMap(substitutionMap, session)
-
-    return createConstructor(
-        owner,
-        Keys.Default,
-        isPrimary = true,
-        generateDelegatedNoArgConstructorCall = true,
-      ) {
-        visibility = Visibilities.Private
-        instanceReceiver?.let {
-          valueParameter(Symbols.Names.instance, it, key = Keys.InstanceParameter)
+      for (i in valueParameters.indices) {
+        val valueParameter = valueParameters[i]
+        if (
+          valueParameter.symbol.isAnnotatedWithAny(session, session.classIds.assistedAnnotations)
+        ) {
+          continue
         }
-        extensionReceiver?.let {
-          valueParameter(
-            Symbols.Names.receiver,
-            it.wrapInProviderIfNecessary(session, Symbols.ClassIds.metroProvider),
-            key = Keys.ReceiverParameter,
-          )
-        }
-        for (i in valueParameters.indices) {
-          val valueParameter = valueParameters[i]
-          if (
-            valueParameter.symbol.isAnnotatedWithAny(session, session.classIds.assistedAnnotations)
-          ) {
-            continue
-          }
 
-          // Apply substitution to the type
-          val originalType = valueParameter.factoryProviderType(session)
-          val substitutedType = substitutor.substituteOrNull(originalType) ?: originalType
+        // Apply substitution to the type
+        val originalType = valueParameter.factoryProviderType(session)
+        val substitutedType = substitutor.substituteOrNull(originalType) ?: originalType
 
-          valueParameter(
-            valueParameter.name,
-            substitutedType,
-            key = Keys.RegularParameter,
-          )
-        }
+        valueParameter(
+          valueParameter.name,
+          substitutedType,
+          key = Keys.RegularParameter,
+        )
       }
-      .also { it.containingClassForStaticMemberAttr = owner.toLookupTag() }
-  }
+    }
+    .also { it.containingClassForStaticMemberAttr = owner.toLookupTag() }
+}
 
 @OptIn(SymbolInternals::class)
 internal fun FirDeclarationGenerationExtension.buildFactoryCreateFunction(
@@ -132,90 +130,88 @@ internal fun FirDeclarationGenerationExtension.buildFactoryCreateFunction(
   extensionReceiver: ConeClassLikeType?,
   valueParameters: List<MetroFirValueParameter>,
 ): FirNamedFunctionSymbol =
-  with(session.compatContext) {
-    return generateMemberFunction(
-        owner = context.owner,
-        returnTypeProvider = returnTypeProvider,
-        callableId = CallableId(context.owner.classId, Symbols.Names.create),
-        origin = Keys.FactoryCreateFunction.origin,
-      ) {
-        val thisFunctionSymbol = symbol
+  generateMemberFunction(
+      owner = context.owner,
+      returnTypeProvider = returnTypeProvider,
+      callableId = CallableId(context.owner.classId, Symbols.Names.create),
+      origin = Keys.FactoryCreateFunction.origin,
+    ) {
+      val thisFunctionSymbol = symbol
 
-        val containingClassSymbol = context.owner.getContainingClassSymbol()!!
-        val ownerToCopyTypeParametersFrom: FirClassSymbol<*> =
-          if (context.owner.isCompanion) {
-            // companion -> class factory -> original class
-            containingClassSymbol.getContainingClassSymbol()!!
-          } else {
-            // object factory -> original class
-            containingClassSymbol
-          }
-            as FirClassSymbol<*>
-
-        // Copy type parameters from the target class
-        val classTypeArgsToReplace = mutableMapOf<FirTypeParameterSymbol, ConeKotlinType>()
-        for (typeParameter in ownerToCopyTypeParametersFrom.typeParameterSymbols) {
-          typeParameters +=
-            buildTypeParameterCopy(typeParameter.fir) {
-                origin = Keys.Default.origin
-                this.symbol = FirTypeParameterSymbol()
-                containingDeclarationSymbol = thisFunctionSymbol
-              }
-              .also { classTypeArgsToReplace[typeParameter] = it.symbol.constructType() }
+      val containingClassSymbol = context.owner.getContainingClassSymbol()!!
+      val ownerToCopyTypeParametersFrom: FirClassSymbol<*> =
+        if (context.owner.isCompanion) {
+          // companion -> class factory -> original class
+          containingClassSymbol.getContainingClassSymbol()!!
+        } else {
+          // object factory -> original class
+          containingClassSymbol
         }
+          as FirClassSymbol<*>
 
-        // Build substitution map for parameters from ancestor classes
-        val fullSubstitutionMap =
-          buildFullSubstitutionMap(ownerToCopyTypeParametersFrom, classTypeArgsToReplace, session)
-
-        instanceReceiver?.let {
-          this.valueParameters +=
-            buildSimpleValueParameter(
-              name = Symbols.Names.instance,
-              type = it.toFirResolvedTypeRef(),
-              containingFunctionSymbol = thisFunctionSymbol,
-              origin = Keys.InstanceParameter.origin,
-            )
-        }
-        extensionReceiver?.let {
-          this.valueParameters +=
-            buildSimpleValueParameter(
-              name = Symbols.Names.receiver,
-              type =
-                it
-                  .wrapInProviderIfNecessary(session, Symbols.ClassIds.metroProvider)
-                  .toFirResolvedTypeRef(),
-              containingFunctionSymbol = thisFunctionSymbol,
-              origin = Keys.ReceiverParameter.origin,
-            )
-        }
-
-        copyParameters(
-          functionBuilder = this,
-          sourceParameters =
-            valueParameters.filterNot {
-              it.symbol.isAnnotatedWithAny(session, session.classIds.assistedAnnotations)
-            },
-          // Will be copied in IR
-          copyParameterDefaults = false,
-        ) { original ->
-          val type = original.factoryProviderType(session)
-          val substitutor = substitutorByMap(fullSubstitutionMap, session)
-          val copiedType = substitutor.substituteOrNull(type) ?: type
-          this.returnTypeRef = copiedType.toFirResolvedTypeRef()
-        }
+      // Copy type parameters from the target class
+      val classTypeArgsToReplace = mutableMapOf<FirTypeParameterSymbol, ConeKotlinType>()
+      for (typeParameter in ownerToCopyTypeParametersFrom.typeParameterSymbols) {
+        typeParameters +=
+          buildTypeParameterCopy(typeParameter.fir) {
+              origin = Keys.Default.origin
+              this.symbol = FirTypeParameterSymbol()
+              containingDeclarationSymbol = thisFunctionSymbol
+            }
+            .also { classTypeArgsToReplace[typeParameter] = it.symbol.constructType() }
       }
-      .also { func ->
-        val extraAnnotations = buildList {
-          buildHiddenFromObjCAnnotation(session)?.let(::add)
-          addAll(buildStaticAnnotations(session))
-        }
-        if (extraAnnotations.isNotEmpty()) {
-          func.replaceAnnotationsSafe(func.annotations + extraAnnotations)
-        }
+
+      // Build substitution map for parameters from ancestor classes
+      val fullSubstitutionMap =
+        buildFullSubstitutionMap(ownerToCopyTypeParametersFrom, classTypeArgsToReplace, session)
+
+      instanceReceiver?.let {
+        this.valueParameters +=
+          buildSimpleValueParameter(
+            name = Symbols.Names.instance,
+            type = it.toFirResolvedTypeRef(),
+            containingFunctionSymbol = thisFunctionSymbol,
+            origin = Keys.InstanceParameter.origin,
+          )
       }
-      .symbol as FirNamedFunctionSymbol
-  }
+      extensionReceiver?.let {
+        this.valueParameters +=
+          buildSimpleValueParameter(
+            name = Symbols.Names.receiver,
+            type =
+              it
+                .wrapInProviderIfNecessary(session, Symbols.ClassIds.metroProvider)
+                .toFirResolvedTypeRef(),
+            containingFunctionSymbol = thisFunctionSymbol,
+            origin = Keys.ReceiverParameter.origin,
+          )
+      }
+
+      copyParameters(
+        functionBuilder = this,
+        sourceParameters =
+          valueParameters.filterNot {
+            it.symbol.isAnnotatedWithAny(session, session.classIds.assistedAnnotations)
+          },
+        // Will be copied in IR
+        copyParameterDefaults = false,
+      ) { original ->
+        val type = original.factoryProviderType(session)
+        val substitutor = substitutorByMap(fullSubstitutionMap, session)
+        val copiedType = substitutor.substituteOrNull(type) ?: type
+        this.returnTypeRef = copiedType.toFirResolvedTypeRef()
+      }
+    }
+    .also { func ->
+      val extraAnnotations = buildList {
+        buildHiddenFromObjCAnnotation(session)?.let(::add)
+        addAll(buildStaticAnnotations(session))
+      }
+      if (extraAnnotations.isNotEmpty()) {
+        func.replaceAnnotationsSafe(func.annotations + extraAnnotations)
+      }
+    }
+    .symbol as FirNamedFunctionSymbol
 
 internal fun MetroFirValueParameter.factoryProviderType(
   session: FirSession,

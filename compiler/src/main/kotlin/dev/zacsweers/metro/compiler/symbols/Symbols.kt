@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.createEmptyExternalPackageFragment
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
@@ -47,7 +46,6 @@ import org.jetbrains.kotlin.name.StandardClassIds
 internal class Symbols(
   private val moduleFragment: IrModuleFragment,
   val pluginContext: IrPluginContext,
-  private val compatContext: CompatContext,
   private val builtinsFinder: DeclarationFinder,
   val classIds: dev.zacsweers.metro.compiler.ClassIds,
   val options: MetroOptions,
@@ -355,11 +353,9 @@ internal class Symbols(
 
     daggerSymbols =
       if (options.enableDaggerRuntimeInterop) {
-        DaggerSymbols(moduleFragment, compatContext, builtinsFinder).also { daggerSymbols ->
-          val javaxSymbols =
-            JavaxSymbols(moduleFragment, compatContext, builtinsFinder, daggerSymbols)
-          val jakartaSymbols =
-            JakartaSymbols(moduleFragment, compatContext, builtinsFinder, daggerSymbols)
+        DaggerSymbols(moduleFragment, builtinsFinder).also { daggerSymbols ->
+          val javaxSymbols = JavaxSymbols(moduleFragment, builtinsFinder, daggerSymbols)
+          val jakartaSymbols = JakartaSymbols(moduleFragment, builtinsFinder, daggerSymbols)
           val javaxFramework = JavaxProviderFramework(javaxSymbols).also { frameworks += it }
           val jakartaFramework = JakartaProviderFramework(jakartaSymbols).also { frameworks += it }
           frameworks +=
@@ -373,13 +369,11 @@ internal class Symbols(
 
     guiceSymbols =
       if (options.enableGuiceRuntimeInterop) {
-        GuiceSymbols(moduleFragment, compatContext, builtinsFinder, metroFrameworkSymbols).also {
-          guiceSymbols ->
+        GuiceSymbols(moduleFragment, builtinsFinder, metroFrameworkSymbols).also { guiceSymbols ->
           // Guice dropped javax in 7.x, so we only need jakarta
           val jakartaFramework =
             if (!jakartaSymbolsAdded) {
-              val jakartaSymbols =
-                JakartaSymbols(moduleFragment, compatContext, builtinsFinder, guiceSymbols)
+              val jakartaSymbols = JakartaSymbols(moduleFragment, builtinsFinder, guiceSymbols)
               JakartaProviderFramework(jakartaSymbols).also { frameworks += it }
             } else {
               // Reuse the already-added jakarta framework (from Dagger)

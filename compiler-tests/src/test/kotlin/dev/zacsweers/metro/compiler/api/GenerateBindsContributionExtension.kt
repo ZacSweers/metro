@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension.ContributionHint
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import org.jetbrains.kotlin.GeneratedDeclarationKey
@@ -86,13 +85,8 @@ private val BINDS_CLASS_ID = ClassId(FqName("dev.zacsweers.metro"), Name.identif
  *
  * This exercises the scenario where a `@Binds` function exists inside a *generated* interface.
  */
-internal class GenerateBindsContributionExtension(
-  session: FirSession,
-  compatContext: CompatContext,
-) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+internal class GenerateBindsContributionExtension(session: FirSession) :
+  MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   companion object {
     val ANNOTATION_FQ_NAME = FqName("test.GenerateBindsContribution")
@@ -278,9 +272,7 @@ internal class GenerateBindsContributionExtension(
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension =
-      GenerateBindsContributionExtension(session, compatContext)
+    ): MetroFirDeclarationGenerationExtension = GenerateBindsContributionExtension(session)
   }
 }
 
@@ -331,7 +323,6 @@ internal class GenerateBindsContributionMetroExtension(private val session: FirS
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionExtension {
       return GenerateBindsContributionMetroExtension(session)
     }

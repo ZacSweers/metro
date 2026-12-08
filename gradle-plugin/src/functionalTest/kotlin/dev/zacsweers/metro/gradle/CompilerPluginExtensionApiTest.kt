@@ -261,7 +261,6 @@ class CompilerPluginExtensionApiTest {
          */
         class ExternalBindingsContributionExtension(
           private val pluginContext: IrPluginContext,
-          private val compatContext: CompatContext,
         ) : MetroIrContributionExtension {
 
           override fun contributeBindingContainers(
@@ -285,20 +284,16 @@ class CompilerPluginExtensionApiTest {
           }
 
           private fun findClass(classId: ClassId): IrClass? {
-            val symbol =
-              with(compatContext) {
-                pluginContext.finderForBuiltinsCompat().findClass(classId)
-              }
+            val symbol = pluginContext.finderForBuiltins.findClass(classId)
             return symbol?.owner
           }
 
           class Factory : MetroIrContributionExtension.Factory {
             override fun create(
               pluginContext: IrPluginContext,
-              compatContext: CompatContext,
               options: MetroOptions,
-            ): MetroIrContributionExtension? {
-              return ExternalBindingsContributionExtension(pluginContext, compatContext)
+            ): MetroIrContributionExtension {
+              return ExternalBindingsContributionExtension(pluginContext)
             }
           }
 
@@ -315,8 +310,8 @@ class CompilerPluginExtensionApiTest {
           arrayOf(
             "dev.zacsweers.metro.compiler.MetroOptions",
             "dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension",
-            "dev.zacsweers.metro.compiler.compat.CompatContext",
             "org.jetbrains.kotlin.backend.common.extensions.IrPluginContext",
+            "org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins",
             "org.jetbrains.kotlin.ir.declarations.IrClass",
             "org.jetbrains.kotlin.ir.declarations.IrDeclaration",
             "org.jetbrains.kotlin.name.ClassId",

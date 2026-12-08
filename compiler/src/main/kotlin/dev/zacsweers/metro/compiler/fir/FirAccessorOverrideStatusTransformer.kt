@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroAnnotations.Kind
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.isInterface
@@ -38,10 +37,8 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.coneTypeOrNull
 
-internal class FirAccessorOverrideStatusTransformer(
-  session: FirSession,
-  compatContext: CompatContext,
-) : FirStatusTransformerExtension(session), CompatContext by compatContext {
+internal class FirAccessorOverrideStatusTransformer(session: FirSession) :
+  FirStatusTransformerExtension(session) {
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.dependencyGraphPredicate)
   }

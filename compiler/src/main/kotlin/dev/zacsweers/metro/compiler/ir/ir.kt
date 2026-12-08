@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.annotationsCompat
 import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
 import dev.zacsweers.metro.compiler.compat.supportsExternalRepeatableAnnotations
@@ -589,28 +588,25 @@ private fun IrBuilderWithScope.irInvokeResolved(
   return call
 }
 
-context(context: CompatContext)
 internal fun IrStatementsBuilder<*>.createAndAddTemporaryVariable(
   value: IrExpression? = null,
   nameHint: String? = null,
   irType: IrType = value?.type!!, // either value or irType should be supplied at callsite
   isMutable: Boolean = false,
   origin: IrDeclarationOrigin = Origins.FirstParty.IR_TEMPORARY_VARIABLE,
-): IrVariable =
-  with(context) {
-    val temporary =
-      irTemporaryVariable(
-        value = value,
-        nameHint = nameHint,
-        irType = irType,
-        isMutable = isMutable,
-        origin = origin,
-      )
-    +temporary
-    return temporary
-  }
+): IrVariable {
+  val temporary =
+    irTemporaryVariable(
+      value = value,
+      nameHint = nameHint,
+      irType = irType,
+      isMutable = isMutable,
+      origin = origin,
+    )
+  +temporary
+  return temporary
+}
 
-context(context: CompatContext)
 internal fun IrBuilderWithScope.irTemporaryVariable(
   value: IrExpression? = null,
   nameHint: String? = null,

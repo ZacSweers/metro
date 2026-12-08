@@ -303,13 +303,6 @@ private class SystemErrMessageCollector : MessageCollector {
   override fun hasErrors(): Boolean = hasErrors
 }
 
-public interface CompatContext {
-
-  public companion object : CompatContext {
-    public fun create(): CompatContext = this
-  }
-}
-
 public fun IrAnnotationContainer.annotationsCompat(): List<IrAnnotation> {
   val annotations: List<IrConstructorCall> = annotations
   @Suppress("UNCHECKED_CAST")

@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.api.fir
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.name.ClassId
@@ -51,7 +50,6 @@ public interface MetroContributionHintExtension {
     public fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionHintExtension?
   }
 }

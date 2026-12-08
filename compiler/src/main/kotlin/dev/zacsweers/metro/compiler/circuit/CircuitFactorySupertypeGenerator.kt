@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import org.jetbrains.kotlin.fir.FirSession
@@ -35,8 +34,8 @@ import org.jetbrains.kotlin.name.ClassId
  * appear to pass through this API. For nested class factories, the factory type is determined via
  * BFS through the parent class's supertypes.
  */
-internal class CircuitFactorySupertypeGenerator(session: FirSession, compatContext: CompatContext) :
-  FirSupertypeGenerationExtension(session), CompatContext by compatContext {
+internal class CircuitFactorySupertypeGenerator(session: FirSession) :
+  FirSupertypeGenerationExtension(session) {
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(CircuitSymbols.circuitInjectPredicate)

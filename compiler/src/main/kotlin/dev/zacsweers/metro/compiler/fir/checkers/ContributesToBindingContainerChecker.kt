@@ -3,11 +3,9 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.allAnnotations
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.directCallableSymbols
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
@@ -56,12 +54,12 @@ internal object ContributesToBindingContainerChecker : FirClassChecker(MppChecke
     if (declaration.symbol.hasContainerOrGraphRole()) return
 
     session.trace(name = { "ContributesToBindingContainerChecker(${declaration.classId})" }) {
-      context(session.compatContext) { checkCandidate(declaration) }
+      checkCandidate(declaration)
     }
   }
 
   /** Reports once when the interface's bindings can move to a contributed container. */
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkCandidate(declaration: FirClass) {
     val symbol = declaration.symbol
     var hasBinding = false
@@ -88,7 +86,7 @@ internal object ContributesToBindingContainerChecker : FirClassChecker(MppChecke
   /**
    * Ancestor bindings are collected through graph supertypes and would be lost after conversion.
    */
-  context(context: CheckerContext, compatContext: CompatContext)
+  context(context: CheckerContext)
   private fun FirClassSymbol<*>.hasSafeAncestors(): Boolean {
     val session = context.session
     val pending = ArrayDeque<ConeKotlinType>()

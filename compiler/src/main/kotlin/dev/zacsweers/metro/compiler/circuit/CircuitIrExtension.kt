@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.Origins
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.annotationsCompat
 import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -102,19 +101,14 @@ private constructor(
   private val assistedFactoryAnnotations: Set<ClassId>,
   private val injectAnnotations: Set<ClassId>,
   private val qualifierAnnotations: Set<ClassId>,
-  private val compatContext: CompatContext,
 ) : IrGenerationExtension {
   public companion object {
-    public fun create(
-      classIds: ClassIds,
-      compatContext: CompatContext,
-    ): CircuitIrDeclarationGenerationExtension {
+    public fun create(classIds: ClassIds): CircuitIrDeclarationGenerationExtension {
       return CircuitIrDeclarationGenerationExtension(
         function0Types = classIds.function0Types,
         assistedFactoryAnnotations = classIds.assistedFactoryAnnotations,
         injectAnnotations = classIds.allInjectAnnotations,
         qualifierAnnotations = classIds.qualifierAnnotations,
-        compatContext = compatContext,
       )
     }
   }
@@ -127,12 +121,10 @@ private constructor(
         assistedFactoryAnnotations = assistedFactoryAnnotations,
         injectAnnotations = injectAnnotations,
         qualifierAnnotations = qualifierAnnotations,
-        compatContext = compatContext,
       )
     CircuitIrFactoryDeclarationGenerator(
         pluginContext = pluginContext,
         targetResolver = targetResolver,
-        compatContext = compatContext,
       )
       .generateDeclarationShells(moduleFragment)
   }
@@ -153,21 +145,15 @@ public class CircuitIrExtension(
   private val assistedFactoryAnnotations: Set<ClassId>,
   private val injectAnnotations: Set<ClassId>,
   private val qualifierAnnotations: Set<ClassId>,
-  private val compatContext: CompatContext,
 ) : IrGenerationExtension {
   public companion object {
-    public fun create(
-      generateClassesInIr: Boolean,
-      classIds: ClassIds,
-      compatContext: CompatContext,
-    ): CircuitIrExtension {
+    public fun create(generateClassesInIr: Boolean, classIds: ClassIds): CircuitIrExtension {
       return CircuitIrExtension(
         generateClassesInIr = generateClassesInIr,
         function0Types = classIds.function0Types,
         assistedFactoryAnnotations = classIds.assistedFactoryAnnotations,
         injectAnnotations = classIds.allInjectAnnotations,
         qualifierAnnotations = classIds.qualifierAnnotations,
-        compatContext = compatContext,
       )
     }
   }
@@ -184,7 +170,6 @@ public class CircuitIrExtension(
         assistedFactoryAnnotations = assistedFactoryAnnotations,
         injectAnnotations = injectAnnotations,
         qualifierAnnotations = qualifierAnnotations,
-        compatContext = compatContext,
       )
     val transformer =
       CircuitIrFactoryTransformer(
@@ -193,7 +178,6 @@ public class CircuitIrExtension(
         generateClassesInIr = generateClassesInIr,
         function0Types = function0Types,
         targetResolver = targetResolver,
-        compatContext = compatContext,
       )
     moduleFragment.transformChildrenVoid(transformer)
   }
@@ -205,8 +189,7 @@ private class CircuitIrFactoryTargetResolver(
   private val assistedFactoryAnnotations: Set<ClassId>,
   private val injectAnnotations: Set<ClassId>,
   private val qualifierAnnotations: Set<ClassId>,
-  private val compatContext: CompatContext,
-) : CompatContext by compatContext {
+) {
   private val builtinsFinder by lazy { pluginContext.finderForBuiltins }
 
   fun resolve(
@@ -423,9 +406,8 @@ private class CircuitIrFactoryTargetResolver(
 private class CircuitIrFactoryDeclarationGenerator(
   private val pluginContext: IrPluginContext,
   private val targetResolver: CircuitIrFactoryTargetResolver,
-  private val compatContext: CompatContext,
-) : CompatContext by compatContext {
-  private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
+) {
+  private val generationSupport = CircuitIrGenerationSupport(pluginContext)
 
   fun generateDeclarationShells(moduleFragment: IrModuleFragment) {
     for (file in moduleFragment.files) {
@@ -575,10 +557,9 @@ private class CircuitIrFactoryTransformer(
   private val generateClassesInIr: Boolean,
   private val function0Types: Set<ClassId>,
   private val targetResolver: CircuitIrFactoryTargetResolver,
-  private val compatContext: CompatContext,
-) : IrElementTransformerVoid(), CompatContext by compatContext {
+) : IrElementTransformerVoid() {
   private val builtinsFinder by lazy { pluginContext.finderForBuiltins }
-  private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
+  private val generationSupport = CircuitIrGenerationSupport(pluginContext)
 
   private val composableAnnotationCtor by lazy {
     builtinsFinder.findClass(Symbols.ClassIds.Composable)!!.constructors.first()

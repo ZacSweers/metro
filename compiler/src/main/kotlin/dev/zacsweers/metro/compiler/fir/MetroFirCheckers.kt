@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.checkers.AggregationChecker
 import dev.zacsweers.metro.compiler.fir.checkers.ArrayClassKeyChecker
 import dev.zacsweers.metro.compiler.fir.checkers.AsContributionChecker
@@ -37,17 +36,22 @@ import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirFunctionCallChec
 import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirQualifiedAccessExpressionChecker
 import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
+import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import org.jetbrains.kotlin.fir.expressions.FirStatement
+
+interface DeclarationCheckersCompat {
+  val namedFunctionCheckers: Set<FirDeclarationChecker<FirNamedFunction>>
+  val simpleFunctionCheckers: Set<FirDeclarationChecker<FirNamedFunction>>
+}
 
 internal class MetroFirCheckers(
   session: FirSession,
   options: MetroOptions,
-  compatContext: CompatContext,
 ) : FirAdditionalCheckersExtension(session) {
   private val diagnosticLevels = DiagnosticLevels.create(session, options)
 
   override val declarationCheckers: DeclarationCheckers =
-    object : DeclarationCheckers() {
+    object : DeclarationCheckers(), DeclarationCheckersCompat {
       override val classCheckers: Set<FirClassChecker>
         get() =
           setOf(
@@ -71,10 +75,15 @@ internal class MetroFirCheckers(
           setOf(
               BindingContainerCallableChecker,
               MultibindsChecker,
-              FunctionInjectionChecker,
               GraphLifecycleChecker,
             )
             .withDiagnosticLevels()
+
+      override val namedFunctionCheckers
+        get() = setOf(FunctionInjectionChecker).withDiagnosticLevels()
+
+      override val simpleFunctionCheckers
+        get() = namedFunctionCheckers
     }
 
   override val expressionCheckers: ExpressionCheckers =

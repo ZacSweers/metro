@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.hilt
 
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.fir.FirSession
@@ -20,10 +19,8 @@ import org.jetbrains.kotlin.name.FqName
  * Hilt `@AggregatedDeps` metadata. Cross-module Metro-hinted entry points are handled by the
  * regular contribution hint lookup.
  */
-public class HiltContributionExtension(
-  private val session: FirSession,
-  compatContext: CompatContext,
-) : MetroContributionExtension, CompatContext by compatContext {
+public class HiltContributionExtension(private val session: FirSession) :
+  MetroContributionExtension {
 
   private val scanner by memoize { HiltAggregatedDepsScanner(session) }
 
@@ -73,12 +70,11 @@ public class HiltContributionExtension(
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionExtension? {
       if (!options.enableHiltInterop) {
         return null
       }
-      return HiltContributionExtension(session, compatContext)
+      return HiltContributionExtension(session)
     }
   }
 }

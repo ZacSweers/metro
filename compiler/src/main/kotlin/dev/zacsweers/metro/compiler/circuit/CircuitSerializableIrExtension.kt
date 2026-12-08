@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
@@ -48,13 +47,11 @@ import org.jetbrains.kotlin.name.ClassId
 /**
  * Generates Circuit serializer registration declarations before Metro's IR pipeline consumes them.
  */
-public class CircuitSerializableIrDeclarationGenerationExtension
-private constructor(private val compatContext: CompatContext) : IrGenerationExtension {
+public class CircuitSerializableIrDeclarationGenerationExtension private constructor() :
+  IrGenerationExtension {
   public companion object {
-    public fun create(
-      compatContext: CompatContext,
-    ): CircuitSerializableIrDeclarationGenerationExtension {
-      return CircuitSerializableIrDeclarationGenerationExtension(compatContext)
+    public fun create(): CircuitSerializableIrDeclarationGenerationExtension {
+      return CircuitSerializableIrDeclarationGenerationExtension()
     }
   }
 
@@ -63,7 +60,6 @@ private constructor(private val compatContext: CompatContext) : IrGenerationExte
     CircuitSerializableIrDeclarationGenerator(
         pluginContext = pluginContext,
         symbols = symbols,
-        compatContext = compatContext,
       )
       .generateDeclarationShells(moduleFragment)
   }
@@ -77,19 +73,11 @@ private constructor(private val compatContext: CompatContext) : IrGenerationExte
  * to the graph. It must also run before kotlinx-serialization so its IR extension can lower the
  * generated `Type.serializer()` call.
  */
-public class CircuitSerializableIrExtension(
-  private val generateClassesInIr: Boolean,
-  private val compatContext: CompatContext,
-) : IrGenerationExtension {
+public class CircuitSerializableIrExtension(private val generateClassesInIr: Boolean) :
+  IrGenerationExtension {
   public companion object {
-    public fun create(
-      generateClassesInIr: Boolean,
-      compatContext: CompatContext,
-    ): CircuitSerializableIrExtension {
-      return CircuitSerializableIrExtension(
-        generateClassesInIr = generateClassesInIr,
-        compatContext = compatContext,
-      )
+    public fun create(generateClassesInIr: Boolean): CircuitSerializableIrExtension {
+      return CircuitSerializableIrExtension(generateClassesInIr = generateClassesInIr)
     }
   }
 
@@ -100,7 +88,6 @@ public class CircuitSerializableIrExtension(
         pluginContext = pluginContext,
         symbols = symbols,
         generateClassesInIr = generateClassesInIr,
-        compatContext = compatContext,
       ),
     )
   }
@@ -109,9 +96,8 @@ public class CircuitSerializableIrExtension(
 private class CircuitSerializableIrDeclarationGenerator(
   private val pluginContext: IrPluginContext,
   private val symbols: CircuitSymbols.Ir,
-  private val compatContext: CompatContext,
-) : CompatContext by compatContext {
-  private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
+) {
+  private val generationSupport = CircuitIrGenerationSupport(pluginContext)
 
   fun generateDeclarationShells(moduleFragment: IrModuleFragment) {
     for (file in moduleFragment.files) {
@@ -222,9 +208,8 @@ private class CircuitSerializableIrTransformer(
   private val pluginContext: IrPluginContext,
   private val symbols: CircuitSymbols.Ir,
   private val generateClassesInIr: Boolean,
-  private val compatContext: CompatContext,
-) : IrElementTransformerVoid(), CompatContext by compatContext {
-  private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
+) : IrElementTransformerVoid() {
+  private val generationSupport = CircuitIrGenerationSupport(pluginContext)
 
   override fun visitClass(declaration: IrClass): IrStatement {
     val generatedOrigin =

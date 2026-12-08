@@ -5,7 +5,6 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.markAsCompanionBlockMember
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
@@ -216,8 +215,8 @@ import org.jetbrains.kotlin.name.StandardClassIds
  * `AppGraph.factory()`. `compatibility` mode generates both. Its receiverless creators delegate to
  * a matching companion creator. `none` mode omits creators.
  */
-internal class DependencyGraphFirGenerator(session: FirSession, compatContext: CompatContext) :
-  FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+internal class DependencyGraphFirGenerator(session: FirSession) :
+  FirDeclarationGenerationExtension(session) {
 
   companion object {
     private val PLACEHOLDER_SAM_FUNCTION = $$$"$$PLACEHOLDER_FOR_SAM".asName()

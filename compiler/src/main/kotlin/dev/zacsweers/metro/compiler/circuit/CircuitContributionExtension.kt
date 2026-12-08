@@ -5,7 +5,6 @@ package dev.zacsweers.metro.compiler.circuit
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.allSessions
 import dev.zacsweers.metro.compiler.fir.annotationsIn
@@ -21,10 +20,8 @@ import org.jetbrains.kotlin.name.ClassId
  * Contribution extension that provides metadata for Circuit-generated factories to Metro's
  * dependency graph merging.
  */
-public class CircuitContributionExtension(
-  private val session: FirSession,
-  compatContext: CompatContext,
-) : MetroContributionExtension, CompatContext by compatContext {
+public class CircuitContributionExtension(private val session: FirSession) :
+  MetroContributionExtension {
 
   private val circuitInjectAnnotatedSymbols by lazy {
     session.allSessions.flatMap {
@@ -148,10 +145,9 @@ public class CircuitContributionExtension(
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionExtension? {
       if (!options.enableCircuitCodegen || options.generateClassesInIr) return null
-      return CircuitContributionExtension(session, compatContext)
+      return CircuitContributionExtension(session)
     }
   }
 }

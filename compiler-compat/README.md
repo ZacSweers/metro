@@ -10,7 +10,7 @@ implementation("dev.zacsweers.metro:compiler-compat:<metro-version>")
 
 ## Overview
 
-The Kotlin compiler plugin APIs are not stable and can change between versions. Some APIs get deprecated, renamed, or removed entirely. This compatibility layer provides a uniform interface (`CompatContext`) that Metro's compiler can use regardless of the underlying Kotlin version.
+The Kotlin compiler plugin APIs are not stable and can change between versions. Some APIs get deprecated, renamed, or removed entirely. This compatibility layer provides uniform methods that Metro's compiler can use regardless of the underlying Kotlin version.
 
 The module builds with the [Kotlin Compiler Plugin DevKit](https://github.com/Kotlin/compiler-plugin-dev-kit). The DevKit compiles the same sources against every supported Kotlin version and packs the per-version classes into a single jar.
 ## IDE Plugin

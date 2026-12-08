@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension.ContributionHint
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.generators.ContributionsFirGenerator
@@ -35,11 +34,7 @@ import org.jetbrains.kotlin.name.ClassId
 public class HiltFirDeclarationExtension(
   session: FirSession,
   private val options: MetroOptions,
-  compatContext: CompatContext,
-) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+) : MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   /** Owns this extension's single-pass in-round `@InstallIn` scan. */
   private val componentScopes by memoize { HiltComponentScopeMapping(session) }
@@ -81,10 +76,9 @@ public class HiltFirDeclarationExtension(
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroFirDeclarationGenerationExtension? {
       if (!options.enableHiltInterop || options.generateClassesInIr) return null
-      return HiltFirDeclarationExtension(session, options, compatContext)
+      return HiltFirDeclarationExtension(session, options)
     }
   }
 
@@ -92,10 +86,9 @@ public class HiltFirDeclarationExtension(
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionHintExtension? {
       if (!options.enableHiltInterop) return null
-      return HiltFirDeclarationExtension(session, options, compatContext)
+      return HiltFirDeclarationExtension(session, options)
     }
   }
 }

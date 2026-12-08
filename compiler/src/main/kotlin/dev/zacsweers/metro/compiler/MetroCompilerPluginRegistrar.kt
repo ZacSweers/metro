@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrDeclarationGene
 import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrExtension
 import dev.zacsweers.metro.compiler.circuit.generateCircuitFactoriesInFir
 import dev.zacsweers.metro.compiler.circuit.generateCircuitSerializerRegistrationsInFir
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
 import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
 import dev.zacsweers.metro.compiler.compat.messageCollectorCompat
@@ -62,20 +61,9 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
       return
     }
 
-    val compatContext =
-      try {
-        CompatContext.create()
-      } catch (t: Throwable) {
-        System.err.println(
-          "[METRO] Skipping enabling Metro extensions, unable to create CompatContext for version $version",
-        )
-        t.printStackTrace()
-        return
-      }
-
     val classIds = ClassIds.fromOptions(options)
 
-    val realMessageCollector = with(compatContext) { configuration.messageCollectorCompat() }
+    val realMessageCollector = configuration.messageCollectorCompat()
     val messageCollector =
       if (options.debug) {
         DebugMessageCollector(realMessageCollector)
@@ -170,7 +158,7 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
     val traceContext = TraceContext(options)
 
     FirExtensionRegistrarAdapter.registerExtension(
-      MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext),
+      MetroFirExtensionRegistrar(classIds, options, isIde, traceContext),
     )
 
     if (!isIde) {
@@ -181,17 +169,12 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
         if (options.generateClassesInIr) {
           if (!options.generateCircuitSerializerRegistrationsInFir) {
             IrGenerationExtension.registerExtension(
-              CircuitSerializableIrDeclarationGenerationExtension.create(
-                compatContext = compatContext,
-              ),
+              CircuitSerializableIrDeclarationGenerationExtension.create(),
             )
           }
           if (!options.generateCircuitFactoriesInFir) {
             IrGenerationExtension.registerExtension(
-              CircuitIrDeclarationGenerationExtension.create(
-                classIds = classIds,
-                compatContext = compatContext,
-              ),
+              CircuitIrDeclarationGenerationExtension.create(classIds = classIds),
             )
           }
         }
@@ -203,13 +186,11 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
             assistedFactoryAnnotations = classIds.assistedFactoryAnnotations,
             injectAnnotations = classIds.allInjectAnnotations,
             qualifierAnnotations = classIds.qualifierAnnotations,
-            compatContext = compatContext,
           ),
         )
         IrGenerationExtension.registerExtension(
           CircuitSerializableIrExtension.create(
             generateClassesInIr = options.generateClassesInIr,
-            compatContext = compatContext,
           ),
         )
       }
@@ -220,7 +201,6 @@ public class MetroCompilerPluginRegistrar : DevKitComponentRegistrar {
           options = options,
           lookupTracker = lookupTracker,
           expectActualTracker = expectActualTracker,
-          compatContext = compatContext,
           traceContext = traceContext,
         ),
       )

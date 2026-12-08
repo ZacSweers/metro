@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.FUNCTION_INJECT_ERROR
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.FUNCTION_INJECT_TYPE_PARAMETERS_ERROR
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -15,24 +14,16 @@ import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
-import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirCallableDeclarationChecker
-import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
+import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirDeclarationChecker
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import org.jetbrains.kotlin.name.SpecialNames
 
-/**
- * Checker for injected functions.
- *
- * Note: We use [FirCallableDeclarationChecker] instead of `FirSimpleFunctionChecker` because
- * `FirSimpleFunction` was renamed to `FirNamedFunction` in Kotlin 2.3.20, causing linkage failures.
- * We filter for named functions using [CompatContext.isNamedFunction] from the compat layer.
- */
-internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppCheckerKind.Common) {
+/** Checker for injected functions. */
+internal object FunctionInjectionChecker :
+  FirDeclarationChecker<FirNamedFunction>(MppCheckerKind.Common) {
   context(context: CheckerContext, reporter: DiagnosticReporter)
-  override fun check(declaration: FirCallableDeclaration) {
-    // Only check named functions
-    if (declaration !is FirNamedFunction) return
+  override fun check(declaration: FirNamedFunction) {
     val session = context.session
     val source = declaration.source ?: return
     session.trace(name = { "FunctionInjectionChecker(${declaration.symbol.callableId})" }) {

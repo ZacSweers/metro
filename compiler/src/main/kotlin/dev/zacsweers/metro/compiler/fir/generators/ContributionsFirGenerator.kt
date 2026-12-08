@@ -5,7 +5,6 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
 import dev.zacsweers.metro.compiler.contributionProviderAnnotationIdentity
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
@@ -122,10 +121,9 @@ import org.jetbrains.kotlin.types.Variance
  */
 internal class ContributionsFirGenerator(
   session: FirSession,
-  compatContext: CompatContext,
   omitRedundantMirrors: Boolean,
   private val externalExtensions: List<MetroFirDeclarationGenerationExtension>,
-) : FirDeclarationGenerationExtension(session), CompatContext by compatContext, SessionHolder {
+) : FirDeclarationGenerationExtension(session), SessionHolder {
 
   companion object {
     /** Suffix appended to the contributing class name for the holder class. */

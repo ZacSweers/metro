@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.compiler.plugin.devkit.runners.DevKitTest
 import org.jetbrains.kotlin.config.JvmTarget
 import org.jetbrains.kotlin.test.FirParser
@@ -43,14 +42,11 @@ open class AbstractIrDumpTest :
       additionalK2ConfigurationForIrTextTest(FirParser.LightTree)
 
       // Register IR handlers with our custom handler instead of IrPrettyKotlinDumpHandler
-      val compatContext = CompatContext.create()
       configureIrHandlersStep {
         useHandlers(
           ::IrTextDumpHandler,
           ::IrTreeVerifierHandler,
-          { testServices, artifactKind ->
-            MetroIrPrettyKotlinDumpHandler(testServices, artifactKind, compatContext)
-          },
+          ::MetroIrPrettyKotlinDumpHandler,
           ::IrSourceRangesDumpHandler,
         )
       }
@@ -58,7 +54,7 @@ open class AbstractIrDumpTest :
       useIrDumpFailureSuppressorsCompat()
       enableMetaInfoHandler()
 
-      configurePlugin(compatContext)
+      configurePlugin()
 
       defaultDirectives {
         JVM_TARGET.with(JvmTarget.JVM_11)

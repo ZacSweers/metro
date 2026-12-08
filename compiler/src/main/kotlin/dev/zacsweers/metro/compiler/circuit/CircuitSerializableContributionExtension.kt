@@ -5,7 +5,6 @@ package dev.zacsweers.metro.compiler.circuit
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.allSessions
 import dev.zacsweers.metro.compiler.fir.annotationsIn
@@ -64,7 +63,6 @@ public class CircuitSerializableContributionExtension(private val session: FirSe
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionExtension? {
       if (!options.enableCircuitCodegen || options.generateClassesInIr) return null
       return CircuitSerializableContributionExtension(session)

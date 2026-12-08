@@ -26,7 +26,6 @@ import dev.zacsweers.metro.compiler.circuit.CircuitSerializableFirExtension
 import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrExtension
 import dev.zacsweers.metro.compiler.circuit.configureCircuit
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.messageCollectorCompat
 import dev.zacsweers.metro.compiler.compat.supportsCompanionBlocks
 import dev.zacsweers.metro.compiler.fir.MetroFirExtensionRegistrar
@@ -42,7 +41,6 @@ import dev.zacsweers.metro.compiler.tracing.TraceContext
 import kotlin.io.path.Path
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
-import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
@@ -60,12 +58,10 @@ import org.jetbrains.kotlin.test.services.temporaryDirectoryManager
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.junit.jupiter.api.Assumptions.assumeTrue
 
-fun TestConfigurationBuilder.configurePlugin(
-  compatContext: CompatContext = CompatContext.create(),
-) {
+fun TestConfigurationBuilder.configurePlugin() {
   useConfigurators(
     ::SerializationFirExtensionRegistrarConfigurator,
-    { MetroExtensionRegistrarConfigurator(it, compatContext) },
+    { MetroExtensionRegistrarConfigurator(it) },
     ::SerializationIrExtensionRegistrarConfigurator,
   )
   configureMetroLibraries()
@@ -99,11 +95,8 @@ fun TestConfigurationBuilder.configurePlugin(
   useAfterAnalysisCheckers(::MetroReportsChecker, ::MetroMessageCollectorChecker)
 }
 
-class MetroExtensionRegistrarConfigurator(
-  testServices: TestServices,
-  private val compatContext: CompatContext,
-) : EnvironmentConfigurator(testServices) {
-  @OptIn(ExperimentalCompilerApi::class)
+class MetroExtensionRegistrarConfigurator(testServices: TestServices) :
+  EnvironmentConfigurator(testServices) {
   override fun CompilerPluginRegistrar.ExtensionStorage.registerCompilerExtensions(
     module: TestModule,
     configuration: CompilerConfiguration,
@@ -293,83 +286,68 @@ class MetroExtensionRegistrarConfigurator(
         classIds = classIds,
         options = options,
         isIde = false,
-        compatContext = compatContext,
         traceContext = traceContext,
-        loadExternalDeclarationExtensions = { session, options, compatContext ->
+        loadExternalDeclarationExtensions = { session, options ->
           buildList {
             if (withSampleExtensions) {
-              add(GenerateImplExtension.Factory().create(session, options, compatContext))
+              add(GenerateImplExtension.Factory().create(session, options))
               add(
-                GenerateProvidesContributionExtension.Factory()
-                  .create(session, options, compatContext),
+                GenerateProvidesContributionExtension.Factory().create(session, options),
               )
               add(
-                GenerateBindsContributionExtension.Factory()
-                  .create(session, options, compatContext),
+                GenerateBindsContributionExtension.Factory().create(session, options),
               )
               add(
-                GenerateDependencyGraphExtension.Factory().create(session, options, compatContext),
+                GenerateDependencyGraphExtension.Factory().create(session, options),
               )
-              add(GenerateGraphExtensionExtension.Factory().create(session, options, compatContext))
+              add(GenerateGraphExtensionExtension.Factory().create(session, options))
               add(
-                GenerateProvidesInGraphExtension.Factory().create(session, options, compatContext),
+                GenerateProvidesInGraphExtension.Factory().create(session, options),
               )
             }
 
             if (options.enableCircuitCodegen) {
-              CircuitFirExtension.Factory().create(session, options, compatContext)?.let(::add)
-              CircuitSerializableFirExtension.Factory()
-                .create(session, options, compatContext)
-                ?.let(::add)
+              CircuitFirExtension.Factory().create(session, options)?.let(::add)
+              CircuitSerializableFirExtension.Factory().create(session, options)?.let(::add)
             }
             if (options.enableHiltInterop) {
-              HiltFirDeclarationExtension.Factory()
-                .create(session, options, compatContext)
-                ?.let(::add)
+              HiltFirDeclarationExtension.Factory().create(session, options)?.let(::add)
             }
           }
         },
-        loadExternalContributionHintExtensions = { session, options, compatContext ->
+        loadExternalContributionHintExtensions = { session, options ->
           buildList {
             // Metro collects sample hints from the registered declaration extensions.
             if (options.enableHiltInterop) {
-              HiltFirDeclarationExtension.HintFactory()
-                .create(session, options, compatContext)
-                ?.let(::add)
+              HiltFirDeclarationExtension.HintFactory().create(session, options)?.let(::add)
             }
           }
         },
-        loadExternalContributionExtensions = { session, options, compatContext ->
+        loadExternalContributionExtensions = { session, options ->
           buildList {
             if (withSampleExtensions) {
               add(
-                GenerateImplContributionExtension.Factory().create(session, options, compatContext),
+                GenerateImplContributionExtension.Factory().create(session, options),
               )
               add(
-                GenerateProvidesContributionMetroExtension.Factory()
-                  .create(session, options, compatContext),
+                GenerateProvidesContributionMetroExtension.Factory().create(session, options),
               )
               add(
-                GenerateBindsContributionMetroExtension.Factory()
-                  .create(session, options, compatContext),
+                GenerateBindsContributionMetroExtension.Factory().create(session, options),
               )
               add(
-                GenerateGraphExtensionContributionExtension.Factory()
-                  .create(session, options, compatContext),
+                GenerateGraphExtensionContributionExtension.Factory().create(session, options),
               )
             }
 
             if (options.enableCircuitCodegen && !options.generateClassesInIr) {
-              add(CircuitContributionExtension.Factory().create(session, options, compatContext)!!)
+              add(CircuitContributionExtension.Factory().create(session, options)!!)
               add(
-                CircuitSerializableContributionExtension.Factory()
-                  .create(session, options, compatContext)!!,
+                CircuitSerializableContributionExtension.Factory().create(session, options)!!,
               )
             }
             if (options.enableHiltInterop) {
-              HiltContributionExtension.Factory()
-                .create(session, options, compatContext)
-                ?.let(::add)
+              HiltContributionExtension.Factory().create(session, options)?.let(::add)
             }
           }
         },
@@ -386,16 +364,13 @@ class MetroExtensionRegistrarConfigurator(
       if (options.generateClassesInIr) {
         if (!circuitSerializerRegistrationsGeneratedInFir) {
           IrGenerationExtension.registerExtension(
-            CircuitSerializableIrDeclarationGenerationExtension.create(
-              compatContext = compatContext,
-            ),
+            CircuitSerializableIrDeclarationGenerationExtension.create(),
           )
         }
         if (!circuitFactoriesGeneratedInFir) {
           IrGenerationExtension.registerExtension(
             CircuitIrDeclarationGenerationExtension.create(
               classIds = classIds,
-              compatContext = compatContext,
             ),
           )
         }
@@ -404,13 +379,11 @@ class MetroExtensionRegistrarConfigurator(
         CircuitIrExtension.create(
           generateClassesInIr = options.generateClassesInIr,
           classIds = classIds,
-          compatContext = compatContext,
         ),
       )
       IrGenerationExtension.registerExtension(
         CircuitSerializableIrExtension.create(
           generateClassesInIr = options.generateClassesInIr,
-          compatContext = compatContext,
         ),
       )
     }
@@ -423,16 +396,12 @@ class MetroExtensionRegistrarConfigurator(
     IrGenerationExtension.registerExtension(
       MetroIrGenerationExtension(
         messageCollector =
-          testServices.metroMessageCollector.wrap(
-            module,
-            with(compatContext) { configuration.messageCollectorCompat() },
-          ),
+          testServices.metroMessageCollector.wrap(module, configuration.messageCollectorCompat()),
         classIds = classIds,
         options = options,
         // TODO ever support this in tests?
         lookupTracker = null,
         expectActualTracker = ExpectActualTracker.DoNothing,
-        compatContext = compatContext,
         traceContext = traceContext,
       ),
     )
