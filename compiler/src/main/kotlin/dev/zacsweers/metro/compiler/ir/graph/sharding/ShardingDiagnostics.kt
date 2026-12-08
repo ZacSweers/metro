@@ -13,21 +13,22 @@ import org.jetbrains.kotlin.ir.util.kotlinFqName
 /**
  * Generates diagnostic reports about graph sharding decisions.
  *
- * When a dependency graph has too many bindings to fit in a single class (exceeding the JVM method
- * size limit), Metro partitions bindings across multiple "shard" classes. This utility generates
- * reports showing how bindings are distributed, shard initialization order, and cross-shard
- * dependencies.
+ * When a dependency graph has too many bindings to fit in a single class (exceeding the JVM class
+ * file size limit), Metro partitions bindings across multiple "shard" classes. This utility
+ * generates reports showing how bindings are distributed, shard initialization order, and
+ * cross-shard dependencies.
  *
  * The report includes:
  * - Graph name and configuration (total bindings, keys per shard, shard count)
  * - Shard initialization order
  * - Per-shard details (class name, binding count, cross-shard edges, binding keys)
- * - Cross-shard dependency list and total count
+ * - First 100 cross-shard dependencies and total count
  *
  * Cross-shard edges represent dependencies from bindings in one shard to bindings in another. High
  * edge counts may indicate heavy coupling between shards.
  *
- * Reports are written to `sharding-plan-{GraphName}.txt` in [MetroOptions.reportsDir].
+ * Reports are written under `sharding-plan/` in [MetroOptions.reportsDir] for graphs with multiple
+ * shards.
  */
 internal object ShardingDiagnostics {
   private const val MAX_CROSS_SHARD_DEPS = 100

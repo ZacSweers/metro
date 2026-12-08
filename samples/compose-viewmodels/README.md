@@ -10,7 +10,7 @@ compose-viewmodels/
 ├── androidApp/      # Android application shell
 ├── desktopApp/      # JVM/desktop application shell
 ├── screen-home/     # Home screen with standard ViewModel injection
-└── screen-details/  # Details screen with manual assisted ViewModel injection
+├── screen-details/  # Details screen with manual assisted ViewModel injection
 └── screen-settings/ # Settings screen with assisted ViewModel injection
 ```
 
@@ -28,7 +28,7 @@ ViewModels are contributed to a multibinding map using `@ContributesIntoMap` and
 ```kotlin
 @Inject
 @ViewModelKey
-@ContributesIntoMap(ViewModelScope::class)
+@ContributesIntoMap(AppScope::class)
 class HomeViewModel : ViewModel() {
   // ...
 }
@@ -53,9 +53,9 @@ class DetailsViewModel(@Assisted val data: String) : ViewModel() {
   // ...
 
   @AssistedFactory
-  @AssistedFactoryKey(Factory::class)
-  @ContributesIntoMap(ViewModelScope::class)
-  fun interface Factory : ViewModelAssistedFactory {
+  @ManualViewModelAssistedFactoryKey
+  @ContributesIntoMap(AppScope::class)
+  fun interface Factory : ManualViewModelAssistedFactory {
     fun create(@Assisted data: String): DetailsViewModel
   }
 }
@@ -76,6 +76,6 @@ fun DetailsScreen(
 
 ### Graph Structure
 
-- `AppGraph` - App-scoped graph that provides the `ViewModelGraphProvider`
-- `ViewModelGraph` - ViewModel-scoped graph that contains the multibindings for ViewModels
-- `ViewModelGraphProvider` - Factory for creating `ViewModelGraph` instances, exposed via `LocalViewModelGraphProvider` CompositionLocal
+- `AppGraph` - App-scoped graph that extends `ViewModelGraph`
+- `ViewModelGraph` - Exposes the ViewModel multibindings and `MetroViewModelFactory`
+- `LocalMetroViewModelFactory` - CompositionLocal that provides the graph’s `MetroViewModelFactory` to the screens

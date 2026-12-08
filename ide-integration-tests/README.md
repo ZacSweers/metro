@@ -139,11 +139,11 @@ Declares an expected diagnostic (error or warning) from Metro. Place the comment
 // METRO_DIAGNOSTIC: DIAGNOSTIC_ID,SEVERITY,description
 ```
 
-- **DIAGNOSTIC_ID**: The Metro diagnostic ID (e.g., `ASSISTED_INJECTION_ERROR`). Matched against `[ID]` in the highlight description.
+- **DIAGNOSTIC_ID**: The Metro diagnostic ID (e.g., `ASSISTED_INJECTION_ERROR`). Matched against the highlight description. If the ID is missing, the expected message must contain the highlighted text.
 - **SEVERITY**: Must match exactly (e.g., `ERROR`, `WARNING`).
-- **description**: Human-readable note for test readability. Included in failure messages.
+- **description**: A snippet of the expected diagnostic message. The test normalizes whitespace before matching it and includes it in failure messages.
 
-The test verifies the highlighted source text appears within a few lines after the comment.
+If the test can locate the highlighted text in the source, it must appear within the nine lines after the comment.
 
 ### `METRO_INLAY`
 
@@ -153,7 +153,7 @@ Declares an expected inlay hint. Place the comment above the code that receives 
 // METRO_INLAY: substring
 ```
 
-The test checks that an inlay whose text contains `substring` appears within ~10 lines after the comment. Both inline inlays (e.g., `: ...MetroContributionToAppScope`) and block inlays (e.g., generated `@AssistedFactory` interfaces) are collected.
+The test checks that an inlay whose text contains `substring` appears anywhere in the file. Both inline inlays (e.g., `: ...MetroContributionToAppScope`) and block inlays (e.g., generated `@AssistedFactory` interfaces) are collected.
 
 ### Unexpected errors
 

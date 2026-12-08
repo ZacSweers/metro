@@ -47,9 +47,7 @@ class MainActivity(private val metroVmf: MetroViewModelFactory) : ComponentActiv
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     setContent {
-      CompositionLocalProvider(LocalMetroViewModelFactory provides metroVmf) {
-        App()
-      }
+      App(metroVmf)
     }
   }
 }
@@ -75,8 +73,8 @@ For ViewModels with `ViewModelAssistedFactory`:
 ```kotlin
 @Composable
 fun DetailsScreen(
-  data: String,
-  viewModel: DetailsViewModel = assistedMetroViewModel()
+  extras: CreationExtras,
+  viewModel: DetailsViewModel = assistedMetroViewModel(extras = extras)
 ) {
   // ...
 }

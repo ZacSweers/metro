@@ -32,7 +32,7 @@ interface AppGraph {
 
 ### 2. Inject your classes
 
-Use `@Inject` on classes to make them available for injection:
+Use `@Inject` on classes to make them available for injection. In this example, you’ll also need to [provide](#providing-third-party-classes) a binding for `HttpClient`.
 
 ```kotlin
 @Inject
@@ -126,7 +126,7 @@ object NetworkBindings {
 }
 ```
 
-A contributed `@BindingContainer` is the lightest way to add providers without exposing them as graph accessors. See [Binding Containers](dependency-graphs.md#binding-containers) for details, including replacing or excluding containers in tests.
+A contributed `@BindingContainer` is the lightest way to add providers without exposing them as graph accessors. Here, the graph must also supply the `Application` that `provideCache` requests. See [Binding Containers](dependency-graphs.md#binding-containers) for details, including replacing or excluding containers in tests.
 
 !!! tip
     A contributed `interface` with `@Provides` works too, and is useful when you want subtypes to override non-provider members of the interface. `@Provides` declarations themselves cannot be overridden — see [Provides](provides.md).

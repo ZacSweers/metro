@@ -74,7 +74,7 @@ class HomeViewModel : ViewModel() {
 
 ### Assisted ViewModel Creation
 
-For ViewModels requiring runtime parameters and only using `CreationParams` can use `ViewModelAssistedFactory`:
+For ViewModels that get all their runtime parameters from `CreationExtras`, use `ViewModelAssistedFactory`:
 
 ```kotlin
 @AssistedInject
@@ -86,7 +86,7 @@ class DetailsViewModel(@Assisted val id: String) : ViewModel() {
   @ContributesIntoMap(AppScope::class)
   fun interface Factory : ViewModelAssistedFactory {
     override fun create(extras: CreationExtras): DetailsViewModel {
-      return create(extras.get<String>(KEY_ID))
+      return create(requireNotNull(extras.get<String>(KEY_ID)))
     }
 
     fun create(@Assisted id: String): DetailsViewModel

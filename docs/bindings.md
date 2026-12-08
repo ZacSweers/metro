@@ -205,7 +205,7 @@ This example returns `Count: -1` when the graph has no `Int` binding:
 interface AppGraph {
   val message: String
 
-  @Provides fun provideMessage(count: Int = -1) = "Count: $count"
+  @Provides fun provideMessage(count: Int = -1): String = "Count: $count"
 }
 ```
 
@@ -233,9 +233,9 @@ KI supports the same feature.
 
 Metro treats nullable and non-nullable bindings as distinct keys.
 
-For example, `String` and `String?` are separate binding keys.
+For example, `Int` and `Int?` are separate binding keys.
 
-A `String` binding does not automatically satisfy `String?`. Use `@Binds` to declare the conversion:
+An `Int` binding does not automatically satisfy `Int?`. Use `@Binds` to declare the conversion:
 
 ```kotlin
 @DependencyGraph(Unit::class)

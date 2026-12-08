@@ -82,7 +82,7 @@ public annotation class ManualViewModelAssistedFactoryKey(
  *   @ContributesIntoMap(AppScope::class)
  *   fun interface Factory : ViewModelAssistedFactory {
  *     override fun create(extras: CreationExtras): DetailsViewModel {
- *       return create(extras.get<String>(KEY_ID))
+ *       return create(checkNotNull(extras.get<String>(KEY_ID)))
  *     }
  *
  *     fun create(@Assisted id: String): DetailsViewModel
@@ -111,7 +111,7 @@ public interface ViewModelAssistedFactory {
  * Or in Compose with the `assistedMetroViewModel` overload that accepts a reified
  * [ManualViewModelAssistedFactory] type:
  * ```kotlin
- * val viewModel = assistedMetroViewModel<MyViewModel> {
+ * val viewModel = assistedMetroViewModel<MyViewModel, MyFactory> {
  *   create("param1", 42)
  * }
  * ```

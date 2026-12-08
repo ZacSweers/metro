@@ -14,7 +14,7 @@ interface AppGraph : NetworkProviders
 
 Provider functions can be `private`. Before Metro `0.10.0`, the compiler made them private automatically. That transformation was removed because it produced less efficient code. See the changelog.
 
-Provider properties cannot be private because of [KT-76257](https://youtrack.jetbrains.com/issue/KT-76257/).
+The Gradle plugin enables private provider properties by default on Kotlin `2.4.20-Beta1` and newer. Earlier versions don’t support them because of [KT-76257](https://youtrack.jetbrains.com/issue/KT-76257/).
 
 Providers can also be declared in [binding containers](dependency-graphs.md#binding-containers).
 

@@ -331,7 +331,7 @@ Default is `25`.
 
 ### Shortening generated member names
 
-For very large graphs, the descriptive declaration names Metro generates on can contribute a measurable amount of bytecode/string-table size. The `member-naming-strategy` compiler option swaps them for a smaller vocabulary.
+For very large graphs, the descriptive declaration names Metro generates can contribute a measurable amount of bytecode/string-table size. The `member-naming-strategy` compiler option swaps them for a smaller vocabulary.
 
 ```kotlin
 metro {

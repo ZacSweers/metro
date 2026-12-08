@@ -29,7 +29,7 @@ Each Kotlin compilation owns a separate metadata, analysis, and HTML task chain.
 
 The metadata task consumes the artifact-copy task for its compilation. Analysis consumes that metadata output. HTML consumes both outputs from the same chain. Reports are written under `build/reports/metro/{target}/{compilation}/` as `graphMetadata.json`, `analysis.json`, and `html/`. The target directory is omitted when its name is blank.
 
-The former unqualified report tasks have been removed. Callers must select a compilation and read its output directory. Browser imports should use metadata and analysis from the same compilation.
+`generateMetroGraphMetadata`, `analyzeMetroGraph`, and `generateMetroGraphHtml` depend on the corresponding tasks for every Kotlin compilation. Each compilation still writes to its own directory. Browser imports should use metadata and analysis from the same compilation.
 
 ## Key Files
 
@@ -181,7 +181,7 @@ Rendered keys can be complex strings with annotations, generics, or wrapper type
 Extracts a human-readable short name:
 - `kotlin.collections.Set<com.example.Plugin>` → `Set<Plugin>`
 - `@annotation.Foo(...) com.example.Bar` → `Bar`
-- `com.example.Companion` → `EnclosingClass.Companion`
+- `com.example.EnclosingClass.Companion` → `EnclosingClass.Companion`
 
 ### `extractPackage(key: String): String`
 Extracts the package for filtering:
@@ -344,7 +344,7 @@ HTML buttons, search results, and inspector links provide keyboard navigation al
 
 ### Add a Relationship
 
-1. Add the relationship in `GraphHtmlRenderer.buildGraphData()` and preserve its complete source and target keys.
+1. Add the relationship in `GraphReportRenderer.buildGraphData()` and preserve its complete source and target keys.
 2. Decide whether it represents a traversable dependency or a presentation-only relationship.
 3. Include wrapper and default-value metadata when applicable.
 4. Update the connection label, filter options, or line styling if the relationship needs distinct treatment.

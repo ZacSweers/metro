@@ -51,7 +51,7 @@ Snapshots of the development version are available in [Sonatype's `snapshots` re
 
 ## Supported platforms
 
-The compiler plugin supports Kotlin Multiplatform projects. The runtime annotations support common JVM, JS, and Native targets.
+The compiler plugin supports Kotlin Multiplatform projects. The runtime annotations support common code and JVM, Android, JS, Wasm, and Native targets.
 
 On Native and Wasm, contribution hints across compilations require Kotlin `2.3.20-Beta1` or later. Contributions within the same compilation also work on earlier versions.
 

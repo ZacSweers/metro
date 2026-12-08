@@ -8,15 +8,15 @@ When a dependency graph has many bindings, the generated `Impl` graph implementa
 
 ## Solution Overview
 
-Sharding distributes initialization logic across multiple inner classes ("shards") while keeping provider fields on the main graph class. Each shard is responsible for initializing a subset of provider fields.
+Sharding distributes provider fields and their initialization logic across multiple nested classes ("shards"). Each shard is responsible for initializing a subset of provider fields.
 
 ### Key Design Decisions
 
-1. **Provider fields stay on the main class** — Bindings are accessed via fields on the graph class itself, ensuring consistent access patterns regardless of sharding.
+1. **Provider fields live on the shards** — This keeps the main graph class small even when there are thousands of providers. If all the bindings fit in a single shard or sharding is disabled, the graph itself acts as that shard.
 
-2. **Shards are inner classes** — As inner classes, shards have implicit access to the outer graph's `this` receiver, allowing direct field assignment without explicit parameters.
+2. **Shards are private nested classes** — A shard can access its own providers directly. Only shards that need bound instances or providers from other shards take a reference to the graph.
 
-3. **Shards are instantiated inline** — Shard instances are created and used immediately (`Shard1().initialize()`), not stored in fields. This reduces the main class size further.
+3. **The graph keeps an instance of each shard** — The graph creates the shards in dependency order. This lets a later shard access providers on earlier shards through the graph.
 
 4. **SCC-aware partitioning** — Bindings that form dependency cycles (broken by `Provider`/`Lazy`) are kept together in the same shard to maintain correct initialization order.
 
@@ -25,24 +25,27 @@ Sharding distributes initialization logic across multiple inner classes ("shards
 ### Files
 
 ```
-compiler/src/main/kotlin/dev/zacsweers/metro/compiler/
-├── graph/
-│   ├── GraphPartitioner.kt      # SCC-aware partitioning algorithm
-│   └── sharding/
-│       ├── IrGraphShardGenerator.kt  # IR code generation for shards
-│       └── ShardingDiagnostics.kt    # Diagnostic report generation
+metro-common/src/main/kotlin/dev/zacsweers/metro/compiler/graph/
+└── GraphPartitioner.kt              # SCC-aware partitioning algorithm
+
+compiler/src/main/kotlin/dev/zacsweers/metro/compiler/ir/graph/
+├── IrBindingGraph.kt                # Plans shard groups
+├── IrGraphGenerator.kt              # Initializes shards and their properties
+└── sharding/
+    ├── IrGraphShardGenerator.kt     # IR code generation for shards
+    └── ShardingDiagnostics.kt       # Diagnostic report generation
 ```
 
 ### Data Flow
 
 ```
-IrBindingGraph.seal()
-    │
-    ▼
 GraphTopology (from topological sort)
     │
     ▼
-GraphPartitioner.partitionBySCCs()
+IrBindingGraph.finishSeal()
+    │
+    ▼
+GraphTopology.partitionBySCCs()
     │
     ▼
 List<List<IrTypeKey>>  (planned shard groups)
@@ -51,7 +54,10 @@ List<List<IrTypeKey>>  (planned shard groups)
 IrGraphShardGenerator.generateShards()
     │
     ▼
-List<InitStatement>  (constructor initialization statements)
+ShardResult  (shards, binding lookup, and whether the graph is its own shard)
+    │
+    ▼
+IrGraphGenerator  (initializes the providers and constructs the shards)
 ```
 
 ## Partitioning Algorithm
@@ -63,19 +69,36 @@ List<InitStatement>  (constructor initialization statements)
    - Iterate through sorted keys in order
    - Group consecutive keys into partitions up to `keysPerGraphShard` limit
    - Never split an SCC across partitions (cycles must stay together)
-3. **Output**: `List<List<T>>` where each inner list is a shard's bindings
+3. **Output**: `List<List<T>>` where each inner list contains the keys for a planned shard
 
 ```kotlin
 // Pseudocode
 fun partitionBySCCs(keysPerGraphShard: Int): List<List<T>> {
     val partitions = mutableListOf<List<T>>()
     var currentBatch = mutableListOf<T>()
+    val processedComponents = mutableSetOf<Int>()
 
-    for (key in sortedKeys) {
-        val sccSize = components[componentOf[key]].size
+    fun flushBatch() {
+        if (currentBatch.isNotEmpty()) {
+            partitions.add(currentBatch)
+            currentBatch = mutableListOf()
+        }
+    }
+
+    // Keep the keys in initialization order within each cycle.
+    val validKeys = sortedKeys.filter { it in adjacency.forward }
+    val groups = validKeys.groupBy { componentOf[it] }
+
+    for (key in validKeys) {
+        val componentId = componentOf[key]
+        val sccVertices = groups.getValue(componentId)
+        val sccSize = sccVertices.size
 
         if (sccSize > 1) {
             // Multi-node SCC - add entire cycle as a group
+            if (!processedComponents.add(componentId)) {
+                continue
+            }
             if (currentBatch.size + sccSize > keysPerGraphShard) {
                 flushBatch()
             }
@@ -88,6 +111,7 @@ fun partitionBySCCs(keysPerGraphShard: Int): List<List<T>> {
             currentBatch.add(key)
         }
     }
+    flushBatch()
     return partitions
 }
 ```
@@ -97,7 +121,7 @@ fun partitionBySCCs(keysPerGraphShard: Int): List<List<T>> {
 If a single SCC exceeds `keysPerGraphShard`, it's kept together anyway. This is correct because:
 - Breaking the cycle would cause incorrect initialization order
 - Large SCCs are rare in practice
-- A warning is emitted in diagnostics
+- The sharding plan flags shards that exceed the limit
 
 ## IR Code Generation
 
@@ -106,62 +130,55 @@ If a single SCC exceeds `keysPerGraphShard`, it's kept together anyway. This is 
 ### Generated Structure
 
 ```kotlin
-class AppGraph$Impl : AppGraph {
-    // Provider fields (visibility relaxed to protected on JVM)
-    protected val service1Provider: Provider<Service1>
-    protected val service2Provider: Provider<Service2>
-    // ...
+class Impl : AppGraph {
+    private val shard1 = Shard1()
+    private val shard2 = Shard2(this)
 
-    private inner class Shard1 {
-        fun initialize() {
-            service1Provider = provider { Service1.MetroFactory.create() }
-            service2Provider = provider { Service2.MetroFactory.create(service1Provider) }
-        }
+    private class Shard1 {
+        internal val service1Provider = DoubleCheck.provider(Service1.MetroFactory.create())
+        internal val service2Provider = DoubleCheck.provider(Service2.MetroFactory.create())
     }
 
-    private inner class Shard2 {
-        fun initialize() {
-            // ... more initializations
-        }
-    }
-
-    init {
-        Shard1().initialize()
-        Shard2().initialize()
+    private class Shard2(graph: Impl) {
+        internal val service3Provider = DoubleCheck.provider(
+            Service3.MetroFactory.create(graph.shard1.service1Provider, graph.shard1.service2Provider)
+        )
     }
 }
 ```
 
 ### JVM Visibility Considerations
 
-On JVM, inner classes are compiled as separate class files. Even though shards use the outer class's `this` receiver (via inner class implicit access), `irSetField()` generates direct field access bytecode. The Kotlin compiler only generates synthetic accessors for **source code** that the frontend analyzes — our IR is generated after that phase, so no accessors are created.
+On JVM, nested classes are compiled as separate class files. In the example above, `Shard2` needs access to the providers on `Shard1`. A private property on `Shard1` wouldn't be visible to `Shard2`.
 
-We must relax backing field visibility from private to protected:
+Metro makes the provider properties `internal` so generated code can access them across shards. The backing fields stay private for JS and KLIB validation.
 
 ```kotlin
-// In IrGraphShardGenerator.generateShards()
-if (pluginContext.platform.isJvm()) {
-    for (binding in propertyBindings) {
-        binding.property.backingField?.visibility = DescriptorVisibilities.PROTECTED
-    }
+// In IrGraphShardGenerator.generateNestedShardClasses()
+shardClass.addProperty {
+    // ...
+    visibility = DescriptorVisibilities.INTERNAL
+}.apply {
+    // ...
+    ensureInitialized(
+        shardBinding.propertyKind,
+        shardBinding.irType,
+        backingFieldVisibility = DescriptorVisibilities.PRIVATE,
+    )
 }
 ```
 
-`protected` maps to package-private + subclass access in JVM bytecode, which is more restrictive than `internal` (which becomes public). This is the minimum visibility that allows inner class access while avoiding full exposure.
-
-Non-JVM platforms (Native, JS, Wasm) don't have this restriction since they handle inner class access differently.
-
 ### Chunking Within Shards
 
-If a shard has many statements, they're further chunked into private `init1()`, `init2()`, etc. functions to avoid method size limits:
+If a shard has many statements, they're further chunked into private `init()`, `init2()`, etc. functions to avoid method size limits:
 
 ```kotlin
-private inner class Shard1 {
-    private fun init1() { /* first batch */ }
+private class Shard1 {
+    private fun init() { /* first batch */ }
     private fun init2() { /* second batch */ }
 
-    fun initialize() {
-        init1()
+    init {
+        init()
         init2()
     }
 }
@@ -173,14 +190,13 @@ This is controlled by `statementsPerInitFun` (default: 25).
 
 | Option                 | Default | Description                             |
 |------------------------|---------|-----------------------------------------|
-| `enableGraphSharding`  | `false` | Enable/disable sharding                 |
-| `keysPerGraphShard`    | `2000`  | Max bindings per shard                  |
-| `chunkFieldInits`      | `true`  | Enable statement chunking within shards |
+| `enableGraphSharding`  | `true`  | Enable/disable sharding                 |
+| `keysPerGraphShard`    | `2000`  | Target number of binding keys per shard |
 | `statementsPerInitFun` | `25`    | Max statements per init function        |
 
 ## Diagnostics
 
-When `reportsDestination` is set, `ShardingDiagnostics.kt` generates reports:
+When `reportsDestination` is set, `ShardingDiagnostics.kt` generates a report under `sharding-plan/` for each graph with multiple shards. If sharding is enabled and you change `keysPerGraphShard`, Metro warns you when the graph still fits in one shard.
 
 ```
 === Metro Graph Sharding Plan ===
@@ -189,13 +205,14 @@ Graph: com.example.AppGraph
 Total bindings: 5000
 Keys per shard limit: 2000
 Shard count: 3
+Sharding enabled: true
 
 Initialization order: Shard1 → Shard2 → Shard3
 
 Shard 1:
   Class: Shard1
   Bindings: 2000
-  Outgoing cross-shard edges: 45
+  Outgoing cross-shard edges: 0
   Binding keys (first 5):
     - Service1
     - Service2
@@ -206,7 +223,7 @@ Shard 1:
 
 - **Box tests**: `compiler-tests/src/test/data/box/dependencygraph/sharding/` - Runtime verification
 - **IR dump tests**: `compiler-tests/src/test/data/dump/ir/dependencygraph/sharding/` - Generated IR verification
-- **Unit tests**: `compiler/src/test/kotlin/.../GraphPartitionerTest.kt` - Partitioning algorithm
+- **Unit tests**: `metro-common/src/test/kotlin/dev/zacsweers/metro/compiler/graph/GraphPartitionerTest.kt` - Partitioning algorithm
 
 Test directives:
 ```kotlin

@@ -32,7 +32,7 @@ import kotlin.reflect.KClass
  *
  * // Compose installation
  * @Composable
- * class AppEntry(metroVmf: MetroViewModelFactory) {
+ * fun AppEntry(metroVmf: MetroViewModelFactory) {
  *   CompositionLocalProvider(LocalMetroViewModelFactory provides metroVmf) {
  *     App(...)
  *   }
@@ -53,7 +53,7 @@ import kotlin.reflect.KClass
  * }
  * ```
  *
- * The class manages two maps:
+ * [create] uses two maps:
  * - [viewModelProviders]: A map of [KClass] to a provider function of ViewModels, used to
  *   instantiate standard constructor-injected ViewModels.
  * - [assistedFactoryProviders]: A map of KClass to a provider function of
@@ -63,6 +63,8 @@ import kotlin.reflect.KClass
  * The keys for both maps are the target ViewModel class.
  *
  * If neither map contains the requested ViewModel class, an `IllegalArgumentException` is thrown.
+ *
+ * [createManuallyAssistedFactory] uses [manualAssistedFactoryProviders] keyed by factory class.
  */
 public abstract class MetroViewModelFactory : ViewModelProvider.Factory {
   protected open val viewModelProviders: Map<KClass<out ViewModel>, () -> ViewModel> = emptyMap()

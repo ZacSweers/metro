@@ -219,7 +219,7 @@ Leaf projects set the compiler log severity to `info` so expected no-entry-point
 
 #### Why per-module `@Module` classes instead of a single root `@ComponentScan`
 
-A single root `@ComponentScan` generates one registration lambda for every annotated class in the transitive classpath. At roughly 100 modules, that lambda exceeds the JVM's 64 KB method limit and compilation fails with `Method too large`, and Koin's compiler does not do any sort of sharding to avoid this case. The generator avoids this limit by giving each Gradle module a narrow scan and listing those modules on the root application.
+A single root `@ComponentScan` generates one lambda that registers every annotated class on the transitive classpath. At roughly 100 modules, that lambda exceeds the JVM's 64 KB method limit and compilation fails with `Method too large`, and Koin's compiler does not do any sort of sharding to avoid this case. The generator avoids this limit by giving each Gradle module a narrow scan and listing those modules on the root application.
 
 #### Multiplatform
 
@@ -476,9 +476,9 @@ Automated benchmark regression testing runs via GitHub Actions to catch performa
 ### How It Works
 
 The `benchmark-regression.yml` workflow uses a **paired comparison** approach:
-- On every push to `main`, it benchmarks both `HEAD~1` (baseline) and `HEAD` (current)
+- On pushes to `main` that touch `compiler/`, `runtime/`, or `benchmark/`, it benchmarks both `HEAD~1` (baseline) and `HEAD` (current)
 - Both benchmarks run on the **same machine** in the same job
-- This eliminates hardware variance - only the delta between runs matters
+- This reduces the effect of hardware differences between runs
 
 ```
 ─── baseline (main~1)    ─── current (main)
@@ -492,8 +492,8 @@ The `benchmark-regression.yml` workflow uses a **paired comparison** approach:
      └─────────────────────
        run1  run2  run3  run4
 
-The gap between lines = real performance change
-Both lines moving together = hardware variance (ignore)
+The gap between lines = estimated performance change
+Both lines moving together = possible hardware variance
 ```
 
 ### What Gets Benchmarked
@@ -502,7 +502,7 @@ Two benchmarks run in parallel:
 
 | Benchmark | What it measures | Tool |
 |-----------|------------------|------|
-| **Startup** | Time to create and initialize Metro graph | kotlinx-benchmark |
+| **Startup** | Time to create and initialize Metro graph | JMH |
 | **Build** | Time to compile the benchmark project | Gradle Profiler |
 
 ### Triggering Benchmarks
@@ -512,7 +512,7 @@ Two benchmarks run in parallel:
 - Results are stored for historical tracking
 
 **Manual (on PRs):**
-1. Add the `benchmark` label to your PR
+1. Add the `run-benchmarks` label to your PR
 2. Workflow compares your PR against `main`
 3. Comments on the PR if >5% regression detected
 
@@ -528,7 +528,7 @@ Two benchmarks run in parallel:
 
 ### Regression Threshold
 
-A **5% slowdown** triggers a regression warning. This threshold balances:
+A slowdown of **more than 5%** triggers a regression warning. This threshold balances:
 - Catching meaningful regressions
 - Avoiding false positives from measurement noise
 

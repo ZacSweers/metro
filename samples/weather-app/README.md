@@ -9,5 +9,5 @@ To run the JVM CLI, run
 $ ./gradlew -p samples :weather-app:jvmRun -DmainClass=dev.zacsweers.metro.sample.weather.MainKt --quiet
 ```
 
-To change the supplied location, add `--args="--location New York"` to the end, replacing "New York" with your own
+To change the supplied location, add `--args="--location 'New York'"` to the end, replacing "New York" with your own
 query.

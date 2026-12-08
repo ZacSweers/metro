@@ -22,7 +22,7 @@ internal val UNINITIALIZED = Any()
 
 /**
  * A [Lazy] and [Provider] implementation that memoizes the value returned from a delegate
- * [Provider]. The provider instance is released after it's called.
+ * [Provider]. The provider instance is released after it returns successfully.
  *
  * Platform-specific synchronization is provided by the [DoubleCheckInitGuard] superclass (the
  * instance's own monitor on JVM, a parking init guard on native, no-op on JS/Wasm).

@@ -66,19 +66,19 @@ package dev.zacsweers.metro
  * interface SomeGraph {
  *   @Provides
  *   @IntoMap
- *   @MyMapKey(someString = "foo", someEnum = BAR)
- *   fun provideFooBarValue() = 2
+ *   @MyMapKey(someString = "foo", someEnum = MyEnum.BAR)
+ *   fun provideFooBarValue(): Int = 2
  * }
  *
  * @Inject
  * class SomeInjectedType(map: Map<MyMapKey, Int>) {
  *   init {
- *     check(map[MyMapKeyImpl("foo", MyEnum.BAR)] == 2)
+ *     check(map[MyMapKey("foo", MyEnum.BAR)] == 2)
  *   }
  * }
  * ```
  *
- * (Note that there must be a class `MyMapKeyImpl` that implements `MyMapKey` in order to call
+ * (Note that you can use an instance of `MyMapKey` with matching member values to call
  * [Map.get] on the provided map.)
  *
  * @see <a href="https://dagger.dev/multibindings.map-multibindings">Map multibinding</a>

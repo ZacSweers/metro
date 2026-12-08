@@ -44,7 +44,10 @@ import org.jetbrains.kotlin.name.FqName
  *     register(myCustomPredicate)
  *   }
  *
- *   override fun getContributions(scopeClassId: ClassId): List<MetroContributionExtension.Contribution> {
+ *   override fun getContributions(
+ *     scopeClassId: ClassId,
+ *     typeResolverFactory: MetroFirTypeResolver.Factory,
+ *   ): List<MetroContributionExtension.Contribution> {
  *     // Return contributions for the given scope
  *     return listOf(
  *       Contribution(
@@ -58,7 +61,8 @@ import org.jetbrains.kotlin.name.FqName
  *   class Factory : MetroContributionExtension.Factory {
  *     override fun create(
  *       session: FirSession,
- *       options: MetroOptions
+ *       options: MetroOptions,
+ *       compatContext: CompatContext,
  *     ): MetroContributionExtension = MyContributionExtension(session)
  *   }
  * }
@@ -128,6 +132,7 @@ public interface MetroContributionExtension {
      *
      * @param session The FIR session for this compilation
      * @param options Metro configuration options
+     * @param compatContext Access to version-specific Kotlin compiler APIs
      * @return A new extension instance, or null if this extension should not participate in this
      *   compilation
      */

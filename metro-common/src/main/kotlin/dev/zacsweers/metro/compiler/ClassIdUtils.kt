@@ -35,10 +35,10 @@ private fun String.takeUtf8Prefix(maxBytes: Int): String {
  * Joins the simple names of a class with the given [separator] and [suffix].
  *
  * ```
- * val normalName = ClassName("com.example", "Outer", "Middle", "Inner")
+ * val normalName = ClassId(FqName("com.example"), FqName("Outer.Middle.Inner"), false)
  * val joinedName = normalName.joinSimpleNames(separator = "_", suffix = "Factory")
  *
- * println(joinedName) // com.example.Outer_Middle_InnerFactory
+ * println(joinedName.asSingleFqName()) // com.example.Outer_Middle_InnerFactory
  * ```
  *
  * @throws IllegalArgumentException if the resulting class name is too long to be a valid file name.
@@ -79,21 +79,17 @@ private fun ClassId.checkFileLength(): ClassId = apply {
 /**
  * Joins the simple names of a class with the given [separator] and [suffix].
  *
- * The end of the name will be the separator followed by a hash of the [hashParams], so that
- * generated class names are unique. If the resulting class name is too long to be a valid file
- * name, it will be truncated by removing the last characters *before* the hash, but the hash be
- * unchanged.
+ * The end of the name will be the separator followed by a hash of the joined class ID. If the
+ * resulting class name is too long to be a valid file name, it will be truncated by removing the
+ * last characters *before* the hash, but the hash will be unchanged.
  *
  * ```
- * val someScope = ClassName("com.example", "SomeScope")
- * val boundType = ClassName("com.example", "BoundType")
- * val normalName = ClassName("com.example", "Outer", "Middle", "Inner")
+ * val normalName = ClassId(FqName("com.example"), FqName("Outer.Middle.Inner"), false)
  * val joinedName = normalName.joinSimpleNamesAndTruncate(
- *   hashParams = listOf(someScope, boundType),
  *   separator = "_",
  *   suffix = "Factory"
  * )
- * println(joinedName) // com.example.Outer_Middle_InnerFactory_0a1b2c3d
+ * println(joinedName.asSingleFqName()) // com.example.Outer_Middle_InnerFactory_<hash>
  * ```
  *
  * @throws IllegalArgumentException if the resulting class name is too long to be a valid file name
@@ -116,15 +112,12 @@ public fun ClassId.joinSimpleNamesAndTruncate(
  * *before* the hash, but the hash will be unchanged.
  *
  * ```
- * val someScope = ClassName("com.example", "SomeScope")
- * val boundType = ClassName("com.example", "BoundType")
- * val normalName = ClassName("com.example", "Outer", "Middle", "Inner")
+ * val normalName = ClassId.topLevel(FqName("com.example.Outer_Middle_Inner"))
  * val truncatedName = normalName.truncate(
- *   hashParams = listOf(someScope, boundType),
  *   separator = "_",
  *   innerClassLength = 0
  * )
- * println(truncatedName) // com.example.Outer_Middle_Inner_0a1b2c3d
+ * println(truncatedName.asSingleFqName()) // com.example.Outer_Middle_Inner_<hash>
  * ```
  *
  * @throws IllegalArgumentException if the resulting class name is too long to be a valid file name

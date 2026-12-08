@@ -12,7 +12,7 @@ abstract class AppGraph {
 
   abstract val count: Int
 
-  @SingleIn(AppScope::class) @Provides fun provideCount() = counter++
+  @SingleIn(AppScope::class) @Provides fun provideCount(): Int = counter++
 }
 ```
 

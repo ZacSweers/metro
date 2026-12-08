@@ -21,7 +21,7 @@ import kotlin.jvm.JvmStatic
 
 /**
  * A [Factory] implementation used to implement [Map] bindings. This factory returns a `Map<K,
- * Provider<Lazy<V>>>` when calling [.get] (as specified by [Factory]).
+ * Provider<Lazy<V>>>` when calling [invoke] (as specified by [Factory]).
  */
 public class MapProviderLazyFactory<K : Any, V>
 private constructor(map: Map<K, Provider<V>>) : AbstractMapFactory<K, V, Provider<Lazy<V>>>(map) {
@@ -29,9 +29,9 @@ private constructor(map: Map<K, Provider<V>>) : AbstractMapFactory<K, V, Provide
   private val providersOfLazy: Map<K, Provider<Lazy<V>>> = providersOfLazy(map)
 
   /**
-   * Returns a `Map<K, Provider<Lazy<V>>>` whose iteration order is that of the elements given by
-   * each of the providers, which are invoked in the order given at creation. Every call returns the
-   * same map. Each entry still creates a new [Lazy] when it's invoked.
+   * Returns a `Map<K, Provider<Lazy<V>>>` whose iteration order matches the order in which the
+   * providers were added. Every call returns the same map. Each entry creates a new [Lazy] when
+   * invoked unless the underlying provider already implements [Lazy], in which case it is reused.
    */
   override fun invoke(): Map<K, Provider<Lazy<V>>> = providersOfLazy
 

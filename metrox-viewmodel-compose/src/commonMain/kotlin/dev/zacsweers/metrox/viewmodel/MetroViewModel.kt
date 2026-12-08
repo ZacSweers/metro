@@ -56,8 +56,7 @@ public inline fun <reified VM : ViewModel> assistedMetroViewModel(
   )
 
 /**
- * Retrieves a Metro-injected [ManualViewModelAssistedFactory] using the
- * [LocalMetroViewModelFactory].
+ * Retrieves a ViewModel using a [ManualViewModelAssistedFactory] from [LocalMetroViewModelFactory].
  */
 @Composable
 public inline fun <

@@ -2,7 +2,7 @@ Releasing
 =========
 
 1. Update the `CHANGELOG.md` for the impending release.
-    - If the Kotlin version changed, update `compatibility.md` docs too.
+    - If the Kotlin version changed, update `docs/compatibility.md` too.
 2. Run `./release.sh <version|--patch|--minor|--major>`.
 
 The release script promotes the changelog, publishes artifacts, prepares the next snapshot,

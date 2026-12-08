@@ -82,7 +82,7 @@ constructor(
    *   jvm/android targets.
    * - Prior to Kotlin 2.3.20-Beta1, top-level function injection is not yet compatible with
    *   incremental compilation on any platform
-   * - Kotlin/JS supports this with incremental compilation enabled starting in Kotlin 2.3.21 and
+   * - Kotlin/JS supports this with incremental compilation enabled starting in Kotlin 2.3.21-RC and
    *   Kotlin 2.4.0-Beta2. See https://youtrack.jetbrains.com/issue/KT-82395
    */
   @RequiresIdeSupport
@@ -118,7 +118,7 @@ constructor(
    *   jvm/android targets.
    * - Prior to Kotlin 2.3.20-Beta1, FIR contribution hint generation is not yet compatible with
    *   incremental compilation on any platform
-   * - Kotlin/JS supports this with incremental compilation enabled starting in Kotlin 2.3.21 and
+   * - Kotlin/JS supports this with incremental compilation enabled starting in Kotlin 2.3.21-RC and
    *   Kotlin 2.4.0-Beta2. See https://youtrack.jetbrains.com/issue/KT-82395
    */
   @ExperimentalMetroGradleApi // Will eventually be the default and removed
@@ -155,12 +155,12 @@ constructor(
    * Sets the platforms for which contribution hints will be generated. If not set, defaults are
    * computed per-platform and per Kotlin version based on known compatible combinations.
    *
-   * **Warnings** Prior to Kotlin 2.3.20, contribution hint generation is
+   * **Warnings** Prior to Kotlin 2.3.20-Beta1, contribution hint generation is
    * - ...only compatible with jvm/android targets.
    * - ...does not support incremental compilation on any targets.
    *
-   * Kotlin/JS does not support this with incremental compilation enabled. See
-   * https://youtrack.jetbrains.com/issue/KT-82395
+   * Kotlin/JS supports this with incremental compilation enabled starting in Kotlin 2.3.21-RC and
+   * Kotlin 2.4.0-Beta2. See https://youtrack.jetbrains.com/issue/KT-82395
    */
   @ExperimentalMetroGradleApi // This may eventually be removed
   @DelicateMetroGradleApi(
@@ -195,7 +195,8 @@ constructor(
     objects.booleanProperty("metro.enableGraphSharding", true)
 
   /**
-   * Maximum binding keys per graph shard when sharding is enabled. Default is 2000. Must be > 0.
+   * Target number of binding keys per graph shard when sharding is enabled. Default is 2000. Must
+   * be > 0. A cycle can exceed the target because Metro keeps it in one shard.
    */
   public val keysPerGraphShard: Property<Int> = objects.intProperty("metro.keysPerGraphShard", 2000)
 
@@ -522,7 +523,7 @@ constructor(
       rawOptions.put(key, "true")
     }
 
-    /** Enables a given [key] as a boolean flag in [rawOptions] */
+    /** Disables a given [key] as a boolean flag in [rawOptions] */
     public fun disable(key: String) {
       rawOptions.put(key, "false")
     }
@@ -625,7 +626,7 @@ constructor(
    * `Provider`).
    *
    * Note that the format of the class IDs should be in the Kotlin compiler `ClassId` format, e.g.
-   * `kotlin/Map.Entry`.
+   * `kotlin/collections/Map.Entry`.
    */
   public fun interop(action: Action<InteropHandler>) {
     action.execute(interop)

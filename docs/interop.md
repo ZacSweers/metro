@@ -133,7 +133,7 @@ abstract class KotlinInjectComponent(
 
 ### Dagger
 
-Enabling dagger interop also enables more advanced _runtime_ interop with Dagger/Javax/Jakarta's `Provider`/`Lazy` types.
+Enabling Dagger interop also enables more advanced _runtime_ interop with Dagger/Javax/Jakarta's `Provider` types and Dagger's `Lazy`.
 
 ```kotlin
 metro {
@@ -145,7 +145,7 @@ metro {
 
 Dagger interop enables:
 
-1. Interop with Dagger/Javax/Jakarta's `Provider` and `Lazy` runtime intrinsics.
+1. Interop with Dagger/Javax/Jakarta's `Provider` and Dagger's `Lazy` runtime intrinsics.
 2. Reuse of Dagger-generated factories and injectors for constructor injection, assisted injection, member injection, and modules. Metro can consume an upstream class or module processed by the Dagger compiler, or by Anvil with factory generation enabled, using its generated factory or injector.
 3. Interop with Dagger's `@BindsOptionalOf` annotation.
 

@@ -11,7 +11,7 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
  * Tracks binding-to-shard assignments and cross-shard dependencies.
  *
  * Used during sharding to determine which bindings belong to which shard and what dependencies
- * exist between shards (for constructor parameter ordering).
+ * exist between shards. A shard that depends on another shard needs a graph constructor parameter.
  */
 internal class ShardLookup {
   /** Maps each typeKey to the shard index that owns it. */

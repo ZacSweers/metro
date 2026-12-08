@@ -41,7 +41,7 @@ import kotlin.reflect.KClass
  * For creators (more below), you can create a factory with [createGraphFactory].
  *
  * ```
- * val graph = createGraphFactory<AppGraph.Factory().create("hello!")
+ * val graph = createGraphFactory<AppGraph.Factory>().create("hello!", networkGraph)
  * ```
  *
  * ## Providers
@@ -56,7 +56,7 @@ import kotlin.reflect.KClass
  * interface AppGraph {
  *   val httpClient: HttpClient
  *
- *   @Provides fun provideHttpClient: HttpClient = HttpClient()
+ *   @Provides fun provideHttpClient(): HttpClient = HttpClient()
  * }
  * ```
  *
@@ -116,7 +116,7 @@ public annotation class DependencyGraph(
    * interface AppGraph {
    *   @DependencyGraph.Factory
    *   fun interface Factory {
-   *     fun create(@Provides text: String, networkGraph: NetworkGraph)
+   *     fun create(@Provides text: String, @Includes networkGraph: NetworkGraph): AppGraph
    *   }
    * }
    * ```
@@ -138,7 +138,8 @@ public annotation class DependencyGraph(
    *
    * ## Graph factory generation
    *
-   * Metro will automatically generate one of the following scenarios for graph factories:
+   * In the default companion object mode, Metro will automatically generate one of the following
+   * scenarios for graph factories:
    * ```
    *                      ┌────────────────────┐
    *                ┌─────┤Has a graph factory?├──┐

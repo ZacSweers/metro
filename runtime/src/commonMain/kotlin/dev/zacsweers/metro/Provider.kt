@@ -6,13 +6,13 @@ import dev.zacsweers.metro.internal.DoubleCheck
 import dev.zacsweers.metro.internal.InstanceFactory
 import kotlin.jvm.JvmInline
 
-/** A simple class that produces instances of [T]. */
+/** A simple functional interface that produces instances of [T]. */
 public expect fun interface Provider<T> {
   /** Returns an instance of [T]. */
   public operator fun invoke(): T
 }
 
-/** A helper function to create a new [Provider] wrapper around a given [provider] lambda. */
+/** A helper function to create a [Provider] wrapper around a given [provider] lambda. */
 @Suppress("NOTHING_TO_INLINE")
 public inline fun <T> provider(noinline provider: () -> T): Provider<T> {
   return when (provider) {
@@ -39,7 +39,7 @@ public inline fun <T, R> Provider<T>.map(crossinline transform: (T) -> R): Provi
   transform(invoke())
 }
 
-/** Lazily maps [this] Provider's value to another [Provider] of type [R]. */
+/** Lazily maps [this] Provider's value to another [Provider] of type [R] and invokes it. */
 public inline fun <T, R> Provider<T>.flatMap(
   crossinline transform: (T) -> Provider<R>,
 ): Provider<R> = Provider { transform(invoke())() }
