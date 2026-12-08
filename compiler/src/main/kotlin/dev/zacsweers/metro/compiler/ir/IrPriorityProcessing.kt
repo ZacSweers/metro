@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.compiler.compat.classIdCompat
 import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
@@ -21,7 +22,6 @@ import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
-import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.name.ClassId
@@ -106,7 +106,7 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
     contributionScope: ClassId?,
     kind: PriorityKind,
   ): MatchingContribution? {
-    val annotationClassId = annotation.annotationClass.classId ?: return null
+    val annotationClassId = annotation.classIdCompat
     if (!matchesContributionKind(annotationClassId, kind, annotation.isKiaIntoMultibinding())) {
       return null
     }

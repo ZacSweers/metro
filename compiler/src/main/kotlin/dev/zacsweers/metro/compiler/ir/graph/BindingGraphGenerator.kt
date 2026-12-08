@@ -23,7 +23,6 @@ import dev.zacsweers.metro.compiler.ir.ParentContextReader
 import dev.zacsweers.metro.compiler.ir.PriorityKind
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.batchTrackForCallingDeclaration
-import dev.zacsweers.metro.compiler.ir.findAnnotations
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
 import dev.zacsweers.metro.compiler.ir.graph.reporting.RejectedBindingDecision
 import dev.zacsweers.metro.compiler.ir.isBindingContainer
@@ -1016,7 +1015,7 @@ internal class BindingGraphGenerator(
   }
 
   private fun IrClass.contributionScope(): ClassId? {
-    val contributionAnnotation = findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull()
+    val contributionAnnotation = getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())
     return contributionAnnotation?.scopeOrNull()
   }
 

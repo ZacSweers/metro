@@ -12,6 +12,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metro.compiler.PLUGIN_ID
 import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
@@ -38,6 +39,7 @@ import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
+import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
@@ -168,8 +170,7 @@ internal class IrContributionData(
       return false
     }
     // The contribution hint already associates this entry point with the requested scope.
-    return findAnnotations(HiltSymbols.EntryPoint).any() &&
-      findAnnotations(HiltSymbols.InstallIn).any()
+    return hasAnnotation(HiltSymbols.EntryPoint) && hasAnnotation(HiltSymbols.InstallIn)
   }
 
   private fun IrClass.isDirectContributionTo(scope: Scope): Boolean {
@@ -407,7 +408,7 @@ internal class IrContributionData(
     if (!visibility.isPublicAPI) return false
     if (!isDirectContributionTo(scope)) return false
     val originAnnotation =
-      findAnnotations(Symbols.ClassIds.metroOrigin).singleOrNull() ?: return false
+      getAnnotation(Symbols.ClassIds.metroOrigin.asSingleFqName()) ?: return false
     return originAnnotation.originOrNull() == contributingClassId &&
       originAnnotation.originContextOrNull() ==
         Symbols.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
@@ -438,7 +439,7 @@ internal class IrContributionData(
             // instead of being merged in as graph supertypes.
             irClass.nestedClasses.mapNotNullToSet { nestedClass ->
               val metroContribution =
-                nestedClass.findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull()
+                nestedClass.getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())
                   ?: return@mapNotNullToSet null
               val contributionScope =
                 metroContribution.scopeOrNull()

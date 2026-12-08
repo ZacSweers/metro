@@ -5,6 +5,8 @@ package dev.zacsweers.metro.compiler.ir.parameters
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
+import dev.zacsweers.metro.compiler.compat.annotationsCompat
+import dev.zacsweers.metro.compiler.compat.classIdCompat
 import dev.zacsweers.metro.compiler.generatedContextParameterName
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -36,10 +38,8 @@ import org.jetbrains.kotlin.ir.declarations.isPropertyAccessor
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.callableId
-import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
-import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.ir.util.remapTypeParameters
@@ -149,8 +149,7 @@ private constructor(
         // For Metro's native @Assisted or no annotation (factory method params), the flag controls
         // whether param names are used as identifiers.
         val isNativeMetroAssisted =
-          assistedAnnotation != null &&
-            assistedAnnotation.symbol.owner.parentAsClass.classId == symbols.classIds.metroAssisted
+          assistedAnnotation?.classIdCompat == symbols.classIds.metroAssisted
         val paramName = name.asString()
         val identifier =
           if (isNativeMetroAssisted) {
@@ -263,8 +262,8 @@ internal fun IrValueParameter.toConstructorParameter(
 
   var isProvides = false
   var isIncludes = false
-  for (annotation in annotations) {
-    val classId = annotation.symbol.owner.parentAsClass.classId
+  for (annotation in annotationsCompat()) {
+    val classId = annotation.classIdCompat
     when (classId) {
       in context.metroSymbols.classIds.providesAnnotations -> {
         isProvides = true
@@ -278,9 +277,7 @@ internal fun IrValueParameter.toConstructorParameter(
   }
 
   val isNativeMetroAssisted =
-    assistedAnnotation != null &&
-      assistedAnnotation.symbol.owner.parentAsClass.classId ==
-        context.metroSymbols.classIds.metroAssisted
+    assistedAnnotation?.classIdCompat == context.metroSymbols.classIds.metroAssisted
 
   val paramName = name.asString()
   val assistedIdentifier =

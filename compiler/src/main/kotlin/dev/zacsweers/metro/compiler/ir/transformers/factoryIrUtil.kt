@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.applyIf
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.annotationsCompat
+import dev.zacsweers.metro.compiler.compat.classIdCompat
 import dev.zacsweers.metro.compiler.compat.registerPropertyAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
@@ -15,7 +16,6 @@ import dev.zacsweers.metro.compiler.ir.ProviderTypeParameterOrder
 import dev.zacsweers.metro.compiler.ir.addAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.addHiddenFromObjCAnnotation
 import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
-import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.buildDeepSubstitutionMap
@@ -73,7 +73,6 @@ import org.jetbrains.kotlin.ir.types.IrTypeSubstitutor
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.TypeRemapper
-import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.copyParametersFrom
 import org.jetbrains.kotlin.ir.util.copyTo
@@ -650,7 +649,7 @@ private fun IrSimpleFunction.copySignatureAnnotations(
       .mirrorIrConstructorCalls(symbol)
       .filterNot {
         // Exclude @Provides to avoid reentrant factory generation.
-        it.annotationClass.classId in context.metroSymbols.classIds.providesAnnotations
+        it.classIdCompat in context.metroSymbols.classIds.providesAnnotations
       }
       .map { it.deepCopyWithSymbols() }
 }
@@ -733,8 +732,8 @@ internal fun generateCompatibilityBridges(
     // The bridge is the JVM and JS static entry point, so the companion helper can't also be one.
     // IR-generated helpers never get these annotations, but FIR-declared helpers already have them.
     canonical.annotations =
-      canonical.annotations.filter {
-        val annotationClassId = it.annotationClass.classId
+      canonical.annotationsCompat().filter {
+        val annotationClassId = it.classIdCompat
         annotationClassId != Symbols.ClassIds.JvmStatic &&
           annotationClassId != Symbols.ClassIds.JsStatic
       }

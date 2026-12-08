@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.compiler.compat.classIdCompat
+import dev.zacsweers.metro.compiler.compat.classSymbolCompat
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.graph.BaseTypeKey
 import dev.zacsweers.metro.compiler.graph.compareTypeKeys
@@ -46,7 +48,7 @@ private constructor(
    */
   val multibindingBindingId: String? by irLazy {
     val qualifierIr = qualifier?.ir ?: return@irLazy null
-    if (qualifierIr.annotationClass.classId != Symbols.ClassIds.MultibindingElement) {
+    if (qualifierIr.classIdCompat != Symbols.ClassIds.MultibindingElement) {
       return@irLazy null
     }
     @Suppress("UNCHECKED_CAST") (qualifierIr.arguments[0] as? IrConst)?.value?.expectAs<String>()
@@ -58,7 +60,7 @@ private constructor(
    */
   val multibindingBindingElementId: String? by irLazy {
     val qualifierIr = qualifier?.ir ?: return@irLazy null
-    if (qualifierIr.annotationClass.classId != Symbols.ClassIds.MultibindingElement) {
+    if (qualifierIr.classSymbolCompat.owner.classId != Symbols.ClassIds.MultibindingElement) {
       return@irLazy null
     }
     @Suppress("UNCHECKED_CAST") (qualifierIr.arguments[1] as? IrConst)?.value?.expectAs<String>()

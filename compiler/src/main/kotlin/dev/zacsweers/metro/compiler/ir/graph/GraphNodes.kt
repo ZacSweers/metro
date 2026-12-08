@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.annotationsCompat
+import dev.zacsweers.metro.compiler.compat.classIdCompat
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticHeadlines
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticSection
 import dev.zacsweers.metro.compiler.diagnostics.LocatedItem
@@ -45,7 +46,6 @@ import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.MultibindsCallable
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.allCallableMembers
-import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.bindingContainerClasses
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
@@ -193,7 +193,7 @@ internal class GraphNodes(
     // processed inline with their parents and don't need later lookups.
     val isRegularDependencyGraph =
       !graphDeclaration.origin.isSyntheticGeneratedGraph &&
-        (dependencyGraphAnno?.annotationClass?.classId in
+        (dependencyGraphAnno?.classIdCompat in
           metroContext.metroSymbols.classIds.dependencyGraphAnnotations)
     if (isRegularDependencyGraph) {
       graphNodesByClass[graphClassId] = node
