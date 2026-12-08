@@ -108,12 +108,16 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
 
   /** Initial-load assertions require a project without retained indexes from earlier tests. */
   override fun getProjectDescriptor(): LightProjectDescriptor? {
-    if (name == "testToolWindowWaitsForInitialGraphLoad") return InitialGraphLoadProject
-    return super.getProjectDescriptor()
+    return when (name) {
+      "testToolWindowWaitsForInitialGraphLoad" -> InitialGraphLoadProject
+      "testManualIdleToolWindowDoesNotShowMetroIndexingInDumbMode" -> ManualIdleProject
+      else -> super.getProjectDescriptor()
+    }
   }
 
-  /** A distinct descriptor gives the initial-load test its own light project. */
   private object InitialGraphLoadProject : LightProjectDescriptor()
+
+  private object ManualIdleProject : LightProjectDescriptor()
 
   override fun setUp() {
     super.setUp()
@@ -1421,10 +1425,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
   }
 
   fun testManualIdleToolWindowDoesNotShowMetroIndexingInDumbMode() {
-    configure()
-    val settings = MetroSettings.getInstance(project).state
-    settings.automaticallyRefreshGraphData = false
-    project.service<MetroResolutionService>().settingsChanged()
+    configureUnloadedManualGraphBrowser()
     val panel = MetroToolWindowPanel(project)
     try {
       DumbModeTestUtils.runInDumbModeSynchronously(project) {
@@ -1504,10 +1505,11 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     }
   }
 
-  fun testToolWindowWaitsForInitialGraphLoad() {
+  private fun configureUnloadedManualGraphBrowser(): MetroResolutionService {
     val service = project.service<MetroResolutionService>()
     MetroSettings.getInstance(project).state.automaticallyRefreshGraphData = false
     service.settingsChanged()
+
     val file = configure()
     val settled = CompletableFuture.runAsync { runBlocking { service.awaitCoordinatorBarrier() } }
     PlatformTestUtil.waitForFuture(settled, 30_000)
@@ -1516,6 +1518,12 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
       BindingIndex.EMPTY,
       service.presentationIndex(file),
     )
+
+    return service
+  }
+
+  fun testToolWindowWaitsForInitialGraphLoad() {
+    val service = configureUnloadedManualGraphBrowser()
     val panel = MetroToolWindowPanel(project)
     try {
       val status = toolWindowStatus(panel)
