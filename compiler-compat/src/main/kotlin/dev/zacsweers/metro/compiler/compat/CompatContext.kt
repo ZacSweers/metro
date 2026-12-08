@@ -34,7 +34,6 @@ import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrAnnotation
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
@@ -331,11 +330,12 @@ private class SystemErrMessageCollector : MessageCollector {
   override fun hasErrors(): Boolean = hasErrors
 }
 
-public fun IrAnnotationContainer.annotationsCompat(): List<IrAnnotation> {
-  val annotations: List<IrConstructorCall> = annotations
-  @Suppress("UNCHECKED_CAST")
-  return annotations as List<IrAnnotation>
-}
+@CompatApi(
+  since = "2.4.0",
+  reason = CompatApi.Reason.ABI_CHANGE,
+  message = "2.4 changed IrAnnotationContainer.annotations from IrConstructorCall to IrAnnotation",
+)
+public expect fun IrAnnotationContainer.annotationsCompat(): List<IrAnnotation>
 
 public fun IrAnnotationContainer.getAnnotation(name: FqName): IrAnnotation? =
   annotationsCompat().find { it.isAnnotationWithEqualFqName(name) }

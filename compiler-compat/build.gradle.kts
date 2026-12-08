@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
+
 // Copyright (C) 2025 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
 plugins {
@@ -13,6 +15,9 @@ pluginDevKit {
     split("2.4.20-dev-6138")
     split("2.4.0")
     split("2.4.0-dev-2124")
+    groupVersions("irAnnoContainerWithIrConstructorCall") {
+      it in KotlinToolingVersion("2.3.20")..<KotlinToolingVersion("2.4.0-dev-2124")
+    }
     split("2.3.20")
   }
 }
