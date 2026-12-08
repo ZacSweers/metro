@@ -3,13 +3,11 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.ClassIds
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.FirTypeKey
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.ASSISTED_INJECTION_ERROR
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.checkers.AssistedInjectChecker.FirAssistedParameterKey.Companion.toAssistedParameterKey
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.findAssistedInjectConstructors
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
@@ -24,11 +22,13 @@ import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.SessionHolder
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.constructors
+import org.jetbrains.kotlin.fir.declarations.getStringArgument
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.resolve.firClassLike
@@ -58,11 +58,11 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
       return
     }
     session.trace(name = { "AssistedInjectChecker(${declaration.classId})" }) {
-      context(session.compatContext) { checkImpl(declaration, source) }
+      checkImpl(declaration, source)
     }
   }
 
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkImpl(declaration: FirClass, source: KtSourceElement) {
     val session = context.session
     val classIds = session.classIds
@@ -89,7 +89,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
     }
   }
 
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkAssistedFactory(
     declaration: FirClass,
     source: KtSourceElement,
@@ -347,6 +347,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
     override fun toString() = cachedToString
 
     companion object {
+      context(_: SessionHolder)
       fun FirValueParameterSymbol.toAssistedParameterKey(
         session: FirSession,
         typeKey: FirTypeKey,
@@ -371,11 +372,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
             paramName
           } else {
             assistedAnnotation
-              ?.let {
-                with(session.compatContext) {
-                  it.getStringArgumentCompat(StandardNames.DEFAULT_VALUE_PARAMETER, session)
-                }
-              }
+              ?.getStringArgument(StandardNames.DEFAULT_VALUE_PARAMETER)
               ?.takeUnless { it.isBlank() } ?: paramName
           }
 

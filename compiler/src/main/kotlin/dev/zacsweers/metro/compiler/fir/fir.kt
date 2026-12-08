@@ -3,7 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.computeMetroDefault
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -28,6 +28,7 @@ import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirAnnotationContainer
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.SessionHolder
 import org.jetbrains.kotlin.fir.analysis.checkers.classKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaredMemberScope
@@ -41,8 +42,11 @@ import org.jetbrains.kotlin.fir.declarations.FirMemberDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.declaredFunctions
+import org.jetbrains.kotlin.fir.declarations.evaluateAs
 import org.jetbrains.kotlin.fir.declarations.findArgumentByName
 import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
+import org.jetbrains.kotlin.fir.declarations.getBooleanArgument
+import org.jetbrains.kotlin.fir.declarations.getDeprecationsProvider
 import org.jetbrains.kotlin.fir.declarations.getTargetType
 import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.declarations.primaryConstructorIfAny
@@ -78,6 +82,7 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildEnumEntryDeserializedAccessExpression
 import org.jetbrains.kotlin.fir.expressions.builder.buildGetClassCall
 import org.jetbrains.kotlin.fir.expressions.builder.buildLiteralExpression
+import org.jetbrains.kotlin.fir.expressions.builder.buildResolvedQualifier
 import org.jetbrains.kotlin.fir.expressions.unexpandedClassId
 import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension.TypeResolveService
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
@@ -549,7 +554,6 @@ internal data class FirInjectConstructor(
   val ctorCount: Int,
 )
 
-context(compatContext: CompatContext)
 internal fun FirClass.validateInjectedClass(
   context: CheckerContext,
   reporter: DiagnosticReporter,
@@ -610,7 +614,7 @@ internal fun FirCallableSymbol<*>.allAnnotations(): Sequence<FirAnnotation> {
   }
 }
 
-context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+context(context: CheckerContext, reporter: DiagnosticReporter)
 internal inline fun FirClass.validateApiDeclaration(
   type: String,
   checkConstructor: Boolean,
@@ -735,6 +739,7 @@ internal fun List<FirAnnotation>.mapKeyAnnotation(session: FirSession): MetroFir
 /**
  * Checks if the given [mapKeyAnnotation]'s `@MapKey` meta-annotation has `implicitClassKey = true`.
  */
+context(@Suppress("UNUSED_PARAMETER") _: SessionHolder)
 internal fun MetroFirAnnotation.hasImplicitClassKey(session: FirSession): Boolean {
   val annotationClassId = fir.toAnnotationClassIdSafe(session) ?: return false
   val annotationClassSymbol =
@@ -743,9 +748,7 @@ internal fun MetroFirAnnotation.hasImplicitClassKey(session: FirSession): Boolea
     annotationClassSymbol.resolvedCompilerAnnotationsWithClassIds
       .annotationsIn(session, session.classIds.mapKeyAnnotations)
       .firstOrNull() ?: return false
-  return with(session.compatContext) {
-    mapKeyAnno.getBooleanArgumentCompat(Symbols.Names.implicitClassKey, session)
-  } == true
+  return mapKeyAnno.getBooleanArgument(Symbols.Names.implicitClassKey) == true
 }
 
 /**
@@ -830,20 +833,14 @@ internal fun FirClassLikeDeclaration.markImpl(session: FirSession) {
   )
 }
 
-context(compatContext: CompatContext)
 internal fun FirClassLikeDeclaration.markAsDeprecatedHidden(session: FirSession) {
-  with(compatContext) {
-    replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
-    getDeprecationsProviderCompat(session)?.let(::replaceDeprecationsProvider)
-  }
+  replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
+  getDeprecationsProvider(session).let(::replaceDeprecationsProvider)
 }
 
-context(compatContext: CompatContext)
 internal fun FirCallableDeclaration.markAsDeprecatedHidden(session: FirSession) {
-  with(compatContext) {
-    replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
-    getDeprecationsProviderCompat(session)?.let(::replaceDeprecationsProvider)
-  }
+  replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
+  getDeprecationsProvider(session).let(::replaceDeprecationsProvider)
 }
 
 internal fun ConeTypeProjection.wrapInProviderIfNecessary(
@@ -1070,10 +1067,8 @@ internal fun FirAnnotation.getAnnotationKClassArgument(
   typeResolver: TypeResolveService? = null,
 ): ConeKotlinType? {
   val argument = findArgumentByNameSafe(name) ?: return null
-  return with(session.compatContext) {
-    argument.evaluateAsCompat(session, FirGetClassCall::class)?.getTargetType()
-      ?: typeResolver?.let { (argument as FirGetClassCall).resolvedArgumentConeKotlinType(it) }
-  }
+  return argument.evaluateAs<FirGetClassCall>(session)?.getTargetType()
+    ?: typeResolver?.let { (argument as FirGetClassCall).resolvedArgumentConeKotlinType(it) }
 }
 
 @OptIn(SymbolInternals::class)
@@ -1085,7 +1080,7 @@ private fun FirTypeAliasSymbol.expandedClassId(session: FirSession): ClassId? {
 
   val typeResolver = session.metroFirBuiltIns.typeAliasResolverFactory.create(this) ?: return null
   val userTypeRef = expandedTypeRef as? FirUserTypeRef ?: return null
-  val source = userTypeRef.source ?: return null
+  val source = userTypeRef.source
   // Contribution discovery runs before generic arguments have resolved. Class identity only needs
   // the qualifier names, and kotlinc supports resolving bare types at this phase. Use a fresh ref
   // so normal type resolution still validates the original arguments later.
@@ -1701,30 +1696,27 @@ internal inline fun FirSession.isIde(): Boolean {
   return this !is FirCliSession
 }
 
-context(compatContext: CompatContext)
-internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean =
-  with(compatContext) {
-    if (visibility == Visibilities.Private) return false
+internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean {
+  if (visibility == Visibilities.Private) return false
 
-    // If it's in an interface - not private
-    // If it's in an abstract class - open
-    val containingClass = getContainingClassSymbol() ?: return false
-    val containingClassKind = containingClass.classKind ?: return false
-    return when (containingClassKind) {
-      INTERFACE -> true
-      CLASS -> !containingClass.isFinal && (isOpen || isAbstract)
-      ENUM_CLASS,
-      ENUM_ENTRY,
-      ANNOTATION_CLASS,
-      OBJECT -> false
-    }
+  // If it's in an interface - not private
+  // If it's in an abstract class - open
+  val containingClass = getContainingClassSymbol() ?: return false
+  val containingClassKind = containingClass.classKind ?: return false
+  return when (containingClassKind) {
+    INTERFACE -> true
+    CLASS -> !containingClass.isFinal && (isOpen || isAbstract)
+    ENUM_CLASS,
+    ENUM_ENTRY,
+    ANNOTATION_CLASS,
+    OBJECT -> false
   }
+}
 
 /**
  * If this returns null, it's a valid container type. If this returns non-null, the string is the
  * error message.
  */
-context(compatContext: CompatContext)
 internal fun FirClassLikeSymbol<*>.bindingContainerErrorMessage(
   session: FirSession,
   alreadyCheckedAnnotation: Boolean = false,
@@ -1892,10 +1884,13 @@ internal fun buildClassReference(session: FirSession, classId: ClassId): FirGetC
     classSymbol.constructType(Array(classSymbol.typeParameterSymbols.size) { ConeStarProjection })
   return buildGetClassCall {
     argumentList = buildArgumentList {
-      arguments +=
-        with(session.compatContext) {
-          buildResolvedQualifierCompat(classId, classSymbol, classType)
-        }
+      arguments += buildResolvedQualifier {
+        packageFqName = classId.packageFqName
+        relativeClassFqName = classId.relativeClassName
+        setSymbolAndQualifier(classId, classSymbol)
+        resolvedToCompanionObject = false
+        coneTypeOrNull = classType
+      }
     }
     coneTypeOrNull =
       StandardClassIds.KClass.toLookupTag()

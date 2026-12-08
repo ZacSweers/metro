@@ -47,10 +47,10 @@ internal interface ParentContextReader {
   operator fun contains(key: IrTypeKey): Boolean
 
   /** Checks if a scope matches any level in the parent context. */
-  fun containsScope(scope: IrAnnotation): Boolean
+  fun containsScope(scope: MetroIrAnnotation): Boolean
 
   /** Returns all scopes across all levels in the parent context. */
-  fun scopes(): Set<IrAnnotation>
+  fun scopes(): Set<MetroIrAnnotation>
 
   /** Returns all available keys in the parent context. */
   fun availableKeys(): Set<IrTypeKey>
@@ -73,7 +73,7 @@ internal interface ParentContextReader {
    */
   fun mark(
     key: IrTypeKey,
-    scope: IrAnnotation? = null,
+    scope: MetroIrAnnotation? = null,
     requiresProviderProperty: Boolean = scope != null,
   ): ParentContext.Token?
 
@@ -136,9 +136,9 @@ internal class ParentContext(
   )
 
   /** Information about a level for scope matching. */
-  data class LevelInfo(val scopes: Set<IrAnnotation>, val ownership: KeyOwnership)
+  data class LevelInfo(val scopes: Set<MetroIrAnnotation>, val ownership: KeyOwnership)
 
-  private val allScopes: Set<IrAnnotation> = buildSet {
+  private val allScopes: Set<MetroIrAnnotation> = buildSet {
     for ((scopes) in levelScopes) {
       addAll(scopes)
     }
@@ -148,9 +148,9 @@ internal class ParentContext(
   operator fun contains(key: IrTypeKey): Boolean =
     key in keyOwnership || ancestorReader?.let { key in it } == true
 
-  fun containsScope(scope: IrAnnotation): Boolean = scope in allScopes
+  fun containsScope(scope: MetroIrAnnotation): Boolean = scope in allScopes
 
-  fun scopes(): Set<IrAnnotation> = allScopes
+  fun scopes(): Set<MetroIrAnnotation> = allScopes
 
   fun availableKeys(): Set<IrTypeKey> {
     val ancestorKeys = ancestorReader?.availableKeys()
@@ -174,7 +174,7 @@ internal class ParentContext(
   /** Records a key in the child's [collector] and returns a token for later property resolution. */
   fun mark(
     key: IrTypeKey,
-    scope: IrAnnotation? = null,
+    scope: MetroIrAnnotation? = null,
     requiresProviderProperty: Boolean = scope != null,
     collector: UsedKeyCollector,
   ): ParentContext.Token? =
@@ -188,7 +188,7 @@ internal class ParentContext(
 
   private fun resolve(
     key: IrTypeKey,
-    scope: IrAnnotation?,
+    scope: MetroIrAnnotation?,
     requiresProviderProperty: Boolean,
     collector: UsedKeyCollector?,
     mode: ParentContextLookupMode,
@@ -254,7 +254,7 @@ internal class ParentContext(
     object : ParentContextReader {
       override fun contains(key: IrTypeKey) = key in this@ParentContext
 
-      override fun containsScope(scope: IrAnnotation) = this@ParentContext.containsScope(scope)
+      override fun containsScope(scope: MetroIrAnnotation) = this@ParentContext.containsScope(scope)
 
       override fun scopes() = this@ParentContext.scopes()
 
@@ -305,7 +305,7 @@ internal class ParentContext(
 
       override fun mark(
         key: IrTypeKey,
-        scope: IrAnnotation?,
+        scope: MetroIrAnnotation?,
         requiresProviderProperty: Boolean,
       ) =
         this@ParentContext.mark(

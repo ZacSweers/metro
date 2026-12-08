@@ -11,8 +11,8 @@ import org.jetbrains.kotlin.psi.KtFile
 
 /**
  * Compares live Analysis API graph validation with checked-in compiler graph reports. Regenerate
- * the reports with `./gradlew :compiler-tests:test -PupdateTestData=true` when a compiler behavior
- * intentionally changes.
+ * the reports with `./gradlew :compiler-tests:defaultTest -PupdateTestData=true` when a compiler
+ * behavior intentionally changes.
  */
 class MetroGraphValidationParityTest : BasePlatformTestCase() {
   private val compilerContracts = CompilerContractReader()

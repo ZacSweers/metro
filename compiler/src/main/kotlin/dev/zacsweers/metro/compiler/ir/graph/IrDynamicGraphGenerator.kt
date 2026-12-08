@@ -27,8 +27,8 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationContainer
 import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrCall
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.classIdOrFail
@@ -46,7 +46,7 @@ internal class IrDynamicGraphGenerator(
   @SyntheticGraphs syntheticGraphs: MutableList<GraphToProcess>,
 ) : IrMetroContext by metroContext {
 
-  private val onGraphGenerated: (graphImpl: IrClass, graphAnno: IrConstructorCall) -> Unit =
+  private val onGraphGenerated: (graphImpl: IrClass, graphAnno: IrAnnotation) -> Unit =
     { impl, anno ->
       syntheticGraphs += GraphToProcess(impl, anno, impl, anno.allScopes())
     }

@@ -2,16 +2,18 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
+import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
+import dev.zacsweers.metro.compiler.compat.workaroundCompanionBlockBugs
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.kClassReference
 import dev.zacsweers.metro.compiler.symbols.Symbols
+import org.jetbrains.kotlin.backend.common.extensions.IrGeneratedDeclarationsRegistrar
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.ir.builders.irString
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetEnumValueImpl
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.types.IrTypeSystemContextImpl
@@ -23,16 +25,14 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 
 /** Shared metadata and annotations for Circuit classes generated in IR. */
-internal class CircuitIrGenerationSupport(
-  private val pluginContext: IrPluginContext,
-  private val compatContext: CompatContext,
-) : CompatContext by compatContext {
-  private val builtinsFinder by lazy {
-    with(compatContext) { pluginContext.finderForBuiltinsCompat() }
-  }
+internal class CircuitIrGenerationSupport(private val pluginContext: IrPluginContext) {
+  private val builtinsFinder by lazy { pluginContext.finderForBuiltins }
 
-  val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat by lazy {
-    compatContext.createIrGeneratedDeclarationsRegistrar(pluginContext)
+  val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrar by lazy {
+    val registrar = pluginContext.metadataDeclarationRegistrar
+    if (companionBlocksFeature?.let(pluginContext.languageVersionSettings::supportsFeature) == true)
+      registrar.workaroundCompanionBlockBugs()
+    else registrar
   }
 
   val irTypeSystemContext by lazy { IrTypeSystemContextImpl(pluginContext.irBuiltIns) }
@@ -72,19 +72,17 @@ internal class CircuitIrGenerationSupport(
     generatedClass: IrClass,
     scopeClass: IrClassSymbol,
     originClass: IrClassSymbol?,
-    qualifier: IrConstructorCall? = null,
+    qualifier: IrAnnotation? = null,
   ) {
-    generatedClass.addAnnotationCompat(
-      context(pluginContext) { buildAnnotation(generatedClass.symbol, injectAnnotationCtor) },
-    )
-    generatedClass.addAnnotationCompat(
+    generatedClass.annotations +=
+      context(pluginContext) { buildAnnotation(generatedClass.symbol, injectAnnotationCtor) }
+    generatedClass.annotations +=
       context(pluginContext) {
         buildAnnotation(generatedClass.symbol, contributesIntoSetAnnotationCtor) { annotation ->
           annotation.arguments[0] = kClassReference(scopeClass)
         }
-      },
-    )
-    qualifier?.let { generatedClass.addAnnotationCompat(it) }
+      }
+    qualifier?.let { generatedClass.annotations += it }
     originClass?.let { addOriginAnnotation(generatedClass, it) }
   }
 
@@ -96,7 +94,7 @@ internal class CircuitIrGenerationSupport(
   }
 
   fun markAsDeprecatedHidden(generatedClass: IrClass) {
-    generatedClass.addAnnotationCompat(
+    generatedClass.annotations +=
       context(pluginContext) {
         buildAnnotation(generatedClass.symbol, deprecatedAnnotationCtor) { annotation ->
           annotation.arguments[0] =
@@ -109,18 +107,17 @@ internal class CircuitIrGenerationSupport(
               hiddenDeprecationLevel,
             )
         }
-      },
-    )
+      }
   }
 
   private fun addOriginAnnotation(generatedClass: IrClass, originClass: IrClassSymbol) {
-    generatedClass.addAnnotationCompat(buildOriginAnnotation(generatedClass, originClass))
+    generatedClass.annotations += buildOriginAnnotation(generatedClass, originClass)
   }
 
   private fun buildOriginAnnotation(
     generatedClass: IrClass,
     originClass: IrClassSymbol,
-  ): IrConstructorCall {
+  ): IrAnnotation {
     return context(pluginContext) {
       buildAnnotation(generatedClass.symbol, originAnnotationCtor) { annotation ->
         annotation.arguments[0] = kClassReference(originClass)

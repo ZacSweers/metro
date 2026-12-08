@@ -3,19 +3,20 @@
 package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.getAnnotation
+import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.expectAsOrNull
-import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
-import dev.zacsweers.metro.compiler.ir.finderFor
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.kClassReference
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.compiler.plugin.devkit.finder
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
@@ -29,7 +30,7 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.util.addChild
@@ -38,7 +39,7 @@ import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.file
-import org.jetbrains.kotlin.ir.util.parentAsClass
+import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.name.ClassId
@@ -46,22 +47,19 @@ import org.jetbrains.kotlin.name.ClassId
 /**
  * Generates Circuit serializer registration declarations before Metro's IR pipeline consumes them.
  */
-public class CircuitSerializableIrDeclarationGenerationExtension
-private constructor(private val compatContext: CompatContext) : IrGenerationExtension {
+public class CircuitSerializableIrDeclarationGenerationExtension private constructor() :
+  IrGenerationExtension {
   public companion object {
-    public fun create(
-      compatContext: CompatContext,
-    ): CircuitSerializableIrDeclarationGenerationExtension {
-      return CircuitSerializableIrDeclarationGenerationExtension(compatContext)
+    public fun create(): CircuitSerializableIrDeclarationGenerationExtension {
+      return CircuitSerializableIrDeclarationGenerationExtension()
     }
   }
 
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
+    val symbols = CircuitSymbols.Ir(pluginContext.finderForBuiltins)
     CircuitSerializableIrDeclarationGenerator(
         pluginContext = pluginContext,
         symbols = symbols,
-        compatContext = compatContext,
       )
       .generateDeclarationShells(moduleFragment)
   }
@@ -75,30 +73,21 @@ private constructor(private val compatContext: CompatContext) : IrGenerationExte
  * to the graph. It must also run before kotlinx-serialization so its IR extension can lower the
  * generated `Type.serializer()` call.
  */
-public class CircuitSerializableIrExtension(
-  private val generateClassesInIr: Boolean,
-  private val compatContext: CompatContext,
-) : IrGenerationExtension {
+public class CircuitSerializableIrExtension(private val generateClassesInIr: Boolean) :
+  IrGenerationExtension {
   public companion object {
-    public fun create(
-      generateClassesInIr: Boolean,
-      compatContext: CompatContext,
-    ): CircuitSerializableIrExtension {
-      return CircuitSerializableIrExtension(
-        generateClassesInIr = generateClassesInIr,
-        compatContext = compatContext,
-      )
+    public fun create(generateClassesInIr: Boolean): CircuitSerializableIrExtension {
+      return CircuitSerializableIrExtension(generateClassesInIr = generateClassesInIr)
     }
   }
 
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
+    val symbols = CircuitSymbols.Ir(pluginContext.finderForBuiltins)
     moduleFragment.transformChildrenVoid(
       CircuitSerializableIrTransformer(
         pluginContext = pluginContext,
         symbols = symbols,
         generateClassesInIr = generateClassesInIr,
-        compatContext = compatContext,
       ),
     )
   }
@@ -107,9 +96,8 @@ public class CircuitSerializableIrExtension(
 private class CircuitSerializableIrDeclarationGenerator(
   private val pluginContext: IrPluginContext,
   private val symbols: CircuitSymbols.Ir,
-  private val compatContext: CompatContext,
-) : CompatContext by compatContext {
-  private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
+) {
+  private val generationSupport = CircuitIrGenerationSupport(pluginContext)
 
   fun generateDeclarationShells(moduleFragment: IrModuleFragment) {
     for (file in moduleFragment.files) {
@@ -136,9 +124,7 @@ private class CircuitSerializableIrDeclarationGenerator(
     if (serializedClass.isActualDeclaration) return
 
     val annotation =
-      serializedClass.annotationsCompat().firstOrNull { annotation ->
-        annotation.symbol.owner.parentAsClass.classId == CircuitClassIds.CircuitSerializable
-      } ?: return
+      serializedClass.getAnnotation(CircuitClassIds.CircuitSerializable.asSingleFqName()) ?: return
     val serializedType = serializedClass.classId ?: return
     val scopeClass = annotation.circuitSerializableScope() ?: return
     val registrationClassId = serializedType.circuitSerializerRegistrationClassId()
@@ -153,7 +139,7 @@ private class CircuitSerializableIrDeclarationGenerator(
     )
   }
 
-  private fun IrConstructorCall.circuitSerializableScope(): IrClassSymbol? {
+  private fun IrAnnotation.circuitSerializableScope(): IrClassSymbol? {
     return classReferenceArgument(CircuitNames.scope, fallbackIndex = 0)?.symbol as? IrClassSymbol
   }
 
@@ -198,7 +184,7 @@ private class CircuitSerializableIrDeclarationGenerator(
 
     // Kotlin 2.4 requires the class shell to be registered without a constructor. Register the
     // constructor separately so both declarations receive valid FIR metadata.
-    generationSupport.metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(
+    generationSupport.metadataDeclarationRegistrarCompat.registerClassAsMetadataVisibleCompat(
       registrationClass,
     )
     registrationClass
@@ -220,9 +206,8 @@ private class CircuitSerializableIrTransformer(
   private val pluginContext: IrPluginContext,
   private val symbols: CircuitSymbols.Ir,
   private val generateClassesInIr: Boolean,
-  private val compatContext: CompatContext,
-) : IrElementTransformerVoid(), CompatContext by compatContext {
-  private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
+) : IrElementTransformerVoid() {
+  private val generationSupport = CircuitIrGenerationSupport(pluginContext)
 
   override fun visitClass(declaration: IrClass): IrStatement {
     val generatedOrigin =
@@ -245,8 +230,8 @@ private class CircuitSerializableIrTransformer(
         )
 
     val serializedClass =
-      with(compatContext) {
-        pluginContext.finderFor(registrationClass).findClass(origin.serializedType)
+      context(pluginContext) {
+        registrationClass.fileOrNull.finder.findClass(origin.serializedType)
       } ?: error("Could not find @CircuitSerializable type ${origin.serializedType}.")
 
     if (!generateClassesInIr || registrationClass.metroOriginData != null) {

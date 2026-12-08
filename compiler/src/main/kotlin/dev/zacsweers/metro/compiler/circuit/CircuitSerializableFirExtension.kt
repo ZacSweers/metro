@@ -10,11 +10,9 @@ import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtensi
 import dev.zacsweers.metro.compiler.api.fir.MetroOriginData
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.caching
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -42,12 +40,8 @@ internal val MetroOptions.generateCircuitSerializerRegistrationsInFir: Boolean
 @OptIn(ExperimentalTopLevelDeclarationsGenerationApi::class)
 public class CircuitSerializableFirExtension(
   session: FirSession,
-  compatContext: CompatContext,
   private val expectDeclarationsOnly: Boolean = false,
-) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+) : MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   private val annotatedSerializableClasses: List<FirRegularClassSymbol> by lazy {
     session.findCircuitSerializableClasses().filter {
@@ -125,14 +119,12 @@ public class CircuitSerializableFirExtension(
       GeneratedInjectClassData(hasConstructorParams = false)
     registrationClass.metroOriginData = MetroOriginData(target.serializedType.classId)
 
-    context(session.compatContext) {
-      registrationClass.replaceAnnotationsSafe(
-        listOf(
-          session.buildCircuitInjectAnnotation(),
-          session.buildCircuitContributesIntoSetAnnotation(target.scopeClassId),
-        ),
-      )
-    }
+    registrationClass.replaceAnnotationsSafe(
+      listOf(
+        session.buildCircuitInjectAnnotation(),
+        session.buildCircuitContributesIntoSetAnnotation(target.scopeClassId),
+      ),
+    )
     registrationClass.markAsDeprecatedHidden(session)
     generatedClassIds.add(registrationClass.symbol.classId)
 
@@ -175,11 +167,10 @@ public class CircuitSerializableFirExtension(
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroFirDeclarationGenerationExtension? {
       if (!options.enableCircuitCodegen) return null
       if (!options.generateCircuitSerializerRegistrationsInFir) return null
-      return CircuitSerializableFirExtension(session, compatContext)
+      return CircuitSerializableFirExtension(session)
     }
   }
 }

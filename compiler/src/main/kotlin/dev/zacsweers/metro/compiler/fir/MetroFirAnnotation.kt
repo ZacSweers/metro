@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.graph.identity.AnnotationIdentity
 import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.declarations.evaluateAs
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationCall
@@ -120,10 +121,7 @@ private fun StringBuilder.renderAsAnnotationArgument(
       append("::class")
     }
     is FirFunctionCall -> {
-      val evaluated =
-        with(session.compatContext) {
-          argument.evaluateAsCompat(session, FirElement::class)
-        }
+      val evaluated = argument.evaluateAs<FirElement>(session)
       val evaluatedExpression = evaluated as? FirExpression
       if (evaluatedExpression == null || evaluatedExpression === argument) {
         append("...")

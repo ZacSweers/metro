@@ -4,10 +4,9 @@ package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.MetroOptions.DiagnosticSeverity
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import org.jetbrains.kotlin.diagnostics.DiagnosticContext
+import dev.zacsweers.metro.compiler.compat.withSeverity
+import org.jetbrains.kotlin.compiler.plugin.devkit.delegatingDiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.KtDiagnostic
 import org.jetbrains.kotlin.diagnostics.Severity
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
@@ -75,12 +74,17 @@ internal val irReportedDiagnosticNames: Set<String> by lazy {
  * severity means the diagnostic is dropped.
  */
 internal class DiagnosticLevels
-private constructor(
-  private val severities: Map<String, Severity?>,
-  private val compatContext: CompatContext,
-) {
+private constructor(private val severities: Map<String, Severity?>) {
   fun wrap(reporter: DiagnosticReporter): DiagnosticReporter {
-    return LevelOverridingReporter(reporter)
+    return delegatingDiagnosticReporter(reporter) { diagnostic, context ->
+      if (diagnostic == null || diagnostic.factory.name !in severities) {
+        reporter.report(diagnostic, context)
+        return@delegatingDiagnosticReporter
+      }
+      val severity =
+        severities.getValue(diagnostic.factory.name) ?: return@delegatingDiagnosticReporter
+      reporter.report(diagnostic.withSeverity(severity), context)
+    }
   }
 
   fun <D : FirDeclaration> wrapDeclarationCheckers(
@@ -95,39 +99,16 @@ private constructor(
     return checkers.mapTo(LinkedHashSet()) { ExpressionCheckerWithLevels(it, this) }
   }
 
-  private inner class LevelOverridingReporter(private val delegate: DiagnosticReporter) :
-    DiagnosticReporter() {
-    override fun report(diagnostic: KtDiagnostic?, context: DiagnosticContext) {
-      if (diagnostic == null || diagnostic.factory.name !in severities) {
-        delegate.report(diagnostic, context)
-        return
-      }
-      val severity = severities.getValue(diagnostic.factory.name) ?: return
-      val adjusted = with(compatContext) { diagnostic.withSeverityCompat(severity) }
-      delegate.report(adjusted, context)
-    }
-
-    override val hasErrors: Boolean
-      get() = delegate.hasErrors
-
-    override val hasWarningsForWError: Boolean
-      get() = delegate.hasWarningsForWError
-  }
-
   companion object {
     /** Returns null when no diagnostic levels are configured. */
-    fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): DiagnosticLevels? {
+    fun create(session: FirSession, options: MetroOptions): DiagnosticLevels? {
       val configured = options.diagnosticLevels
       if (configured.isEmpty()) {
         return null
       }
       val isIde = session.isIde()
       val severities = configured.mapValues { (_, level) -> level.resolve(isIde).toKtSeverity() }
-      return DiagnosticLevels(severities, compatContext)
+      return DiagnosticLevels(severities)
     }
 
     private fun DiagnosticSeverity.toKtSeverity(): Severity? {

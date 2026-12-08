@@ -5,7 +5,6 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.calculateInitialCapacity
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.computeOriginClassIdChain
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -67,7 +66,6 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.classId
-import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.StandardClassIds
@@ -76,15 +74,14 @@ import org.jetbrains.kotlin.platform.isWasm
 
 internal class ContributedInterfaceSupertypeGenerator(
   session: FirSession,
-  compatContext: CompatContext,
   private val loadExternalContributionExtensions:
-    (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
-) : FirSupertypeGenerationExtension(session), CompatContext by compatContext {
+    (FirSession, MetroOptions) -> List<MetroContributionExtension>,
+) : FirSupertypeGenerationExtension(session) {
 
   /** External contribution extensions loaded via ServiceLoader. */
   private val externalContributionExtensions: List<MetroContributionExtension> by lazy {
     val options = session.metroFirBuiltIns.options
-    loadExternalContributionExtensions(session, options, this)
+    loadExternalContributionExtensions(session, options)
   }
 
   private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session).caching() }

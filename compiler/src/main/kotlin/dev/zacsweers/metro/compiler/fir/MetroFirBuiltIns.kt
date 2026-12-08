@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.createDiagnosticReportPath
 import dev.zacsweers.metro.compiler.memoize
@@ -25,7 +24,6 @@ internal class MetroFirBuiltIns(
   val classIds: ClassIds,
   val predicates: ExtensionPredicates,
   val options: MetroOptions,
-  val compatContext: CompatContext,
   private val traceContext: TraceContext,
 ) : FirExtensionSessionComponent(session) {
 
@@ -229,7 +227,6 @@ internal class MetroFirBuiltIns(
     fun getFactory(
       classIds: ClassIds,
       options: MetroOptions,
-      compatContext: CompatContext,
       traceContext: TraceContext,
     ) = Factory { session ->
       MetroFirBuiltIns(
@@ -237,7 +234,6 @@ internal class MetroFirBuiltIns(
         classIds,
         ExtensionPredicates(classIds),
         options,
-        compatContext,
         traceContext,
       )
     }
@@ -251,6 +247,3 @@ internal val FirSession.classIds: ClassIds
 
 internal val FirSession.predicates: ExtensionPredicates
   get() = metroFirBuiltIns.predicates
-
-internal inline val FirSession.compatContext: CompatContext
-  get() = metroFirBuiltIns.compatContext

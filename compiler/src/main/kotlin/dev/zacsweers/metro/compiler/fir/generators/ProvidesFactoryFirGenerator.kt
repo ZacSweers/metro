@@ -4,7 +4,7 @@ package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.capitalizeUS
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.isCompanionBlockMember
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -19,6 +19,7 @@ import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.providerFactoryClassId
 import dev.zacsweers.metro.compiler.reportCompilerBug
+import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.isObject
 import org.jetbrains.kotlin.fir.FirSession
@@ -56,8 +57,8 @@ import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.types.ConstantValueKind
 
 /** Generates factory declarations for `@Provides`-annotated members. */
-internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: CompatContext) :
-  FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+internal class ProvidesFactoryFirGenerator(session: FirSession) :
+  FirDeclarationGenerationExtension(session) {
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.providesAnnotationPredicate)
@@ -224,7 +225,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
   }
 
   private fun FirCallableSymbol<*>.asProviderCallable(owner: FirClassSymbol<*>): ProviderCallable? {
-    val isCompanionBlockMember = isCompanionBlockMemberCompat
+    val isCompanionBlockMember = isCompanionBlockMember
     val instanceReceiver =
       if (owner.classKind.isObject || isCompanionBlockMember) {
         null
@@ -251,7 +252,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
       annotationTypeRef = anno.defaultType().toFirResolvedTypeRef()
 
       argumentMapping = buildAnnotationArgumentMapping {
-        mapping[Name.identifier("callableName")] =
+        mapping[Symbols.Names.callableName] =
           buildLiteralExpression(
             source = null,
             kind = ConstantValueKind.String,
@@ -278,7 +279,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
           } else {
             ""
           }
-        mapping[Name.identifier("propertyName")] =
+        mapping[Symbols.Names.propertyName] =
           buildLiteralExpression(
             source = null,
             kind = ConstantValueKind.String,

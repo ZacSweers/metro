@@ -6,7 +6,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.isAttachedExtensionMember
@@ -14,14 +13,12 @@ import dev.zacsweers.metro.compiler.ir.BindsMirror
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.ProviderTypeParameterOrder
-import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedClass
 import dev.zacsweers.metro.compiler.ir.isEffectivelyPublic
 import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.metroFunctionOf
 import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
-import dev.zacsweers.metro.compiler.ir.replaceAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.stubExpressionBody
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
@@ -47,10 +44,10 @@ import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.copyParametersFrom
 import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
-import org.jetbrains.kotlin.ir.util.isFakeOverride
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.patchDeclarationParents
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.platform.jvm.isJvm
@@ -189,7 +186,7 @@ private fun transformBindingDeclarations(
 
   // Annotate the mirror class with @ComptimeOnly
   comptimeOnlyConstructor?.let { ctor ->
-    mirrorClass?.addAnnotationCompat(buildAnnotation(mirrorClass.symbol, ctor))
+    mirrorClass?.annotations += buildAnnotation(mirrorClass.symbol, ctor)
   }
 
   fun processOriginalFunction(declaration: IrSimpleFunction) {
@@ -231,7 +228,7 @@ private fun transformBindingDeclarations(
               origin = Origins.Default
             }
             comptimeOnlyConstructor?.let { ctor ->
-              addAnnotationCompat(buildAnnotation(symbol, ctor))
+              annotations += buildAnnotation(symbol, ctor)
             }
           }
         }
@@ -298,7 +295,7 @@ private fun generateMirrorFunction(
       context.icCapabilities.readableAnnotationMetadata
   val includeAnnotationHashes = !canReadChangedAnnotations
   val mirrorFunctionName = buildString {
-    val sourceDeclaration = targetFunction.ir.propertyIfAccessorCompat
+    val sourceDeclaration = targetFunction.ir.propertyIfAccessor
     append(sourceDeclaration.expectAs<IrDeclarationWithName>().name)
     if (sourceDeclaration is IrProperty) {
       append("_property")
@@ -378,7 +375,7 @@ private fun generateMirrorFunction(
           setDispatchReceiver(mirrorReceiver.copyTo(this, type = mirrorReceiver.type))
         }
         body = stubExpressionBody()
-        replaceAnnotationsCompat(annotations.mirrorIrConstructorCalls(symbol))
+        this.annotations = annotations.mirrorIrConstructorCalls(symbol)
       }
 
   val callableMetadata =
@@ -392,22 +389,20 @@ private fun generateMirrorFunction(
         // propertyName
         arguments[1] =
           irString(
-            targetFunction.ir.propertyIfAccessorCompat
-              .expectAsOrNull<IrProperty>()
-              ?.name
-              ?.asString() ?: "",
+            targetFunction.ir.propertyIfAccessor.expectAsOrNull<IrProperty>()?.name?.asString()
+              ?: "",
           )
 
         // TODO these locations are bogus in generated binding functions. Report origin class
         //  instead somewhere?
         // startOffset
-        arguments[2] = irInt(targetFunction.ir.propertyIfAccessorCompat.startOffset)
+        arguments[2] = irInt(targetFunction.ir.propertyIfAccessor.startOffset)
         // endOffset
-        arguments[3] = irInt(targetFunction.ir.propertyIfAccessorCompat.endOffset)
+        arguments[3] = irInt(targetFunction.ir.propertyIfAccessor.endOffset)
       }
     }
 
-  mirrorFunction.addAnnotationCompat(callableMetadata)
+  mirrorFunction.annotations += callableMetadata
 
   // Register as metadata visible
   context.metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(mirrorFunction)

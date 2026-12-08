@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
@@ -31,6 +30,7 @@ import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
+import org.jetbrains.kotlin.fir.plugin.createTopLevelFunction
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.scopes.getSingleClassifier
 import org.jetbrains.kotlin.fir.scopes.impl.declaredMemberScope
@@ -49,9 +49,8 @@ import org.jetbrains.kotlin.name.FqName
  */
 internal class ContributionHintFirGenerator(
   session: FirSession,
-  compatContext: CompatContext,
   private val externalHintExtensions: List<MetroContributionHintExtension>,
-) : FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+) : FirDeclarationGenerationExtension(session) {
 
   private fun contributedClassSymbols(): List<FirClassSymbol<*>> {
     val contributedClasses =
@@ -198,7 +197,7 @@ internal class ContributionHintFirGenerator(
             valueParameter(Symbols.Names.contributed, { contributingClass.constructType(it) })
           }
           .apply { markAsDeprecatedHidden(session) }
-          .symbol as FirNamedFunctionSymbol
+          .symbol
       }
   }
 

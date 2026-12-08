@@ -10,14 +10,12 @@ import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtensi
 import dev.zacsweers.metro.compiler.api.fir.MetroOriginData
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.FirContextualTypeKey
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.caching
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.findInjectLikeConstructors
 import dev.zacsweers.metro.compiler.fir.implements
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
@@ -84,10 +82,8 @@ internal val MetroOptions.generateCircuitFactoriesInFir: Boolean
  * - `@Origin(originClass)` (for Metro to track the origin)
  */
 @OptIn(ExperimentalTopLevelDeclarationsGenerationApi::class)
-public class CircuitFirExtension(session: FirSession, compatContext: CompatContext) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+public class CircuitFirExtension(session: FirSession) :
+  MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   private val symbols by lazy { session.circuitFirSymbols }
 
@@ -280,9 +276,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
         val originalParam = originalParamsByName[constructorParam.name] ?: continue
         val qualifier = originalParam.qualifierAnnotation(session)
         if (qualifier != null) {
-          context(session.compatContext) {
-            constructorParam.replaceAnnotationsSafe(constructorParam.annotations + qualifier.fir)
-          }
+          constructorParam.replaceAnnotationsSafe(constructorParam.annotations + qualifier.fir)
         }
       }
     }
@@ -378,7 +372,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
       qualifierSource?.qualifierAnnotation(session)?.fir?.let(::add)
     }
 
-    context(session.compatContext) { factoryClass.replaceAnnotationsSafe(annotations) }
+    factoryClass.replaceAnnotationsSafe(annotations)
 
     factoryClass.markAsDeprecatedHidden(session)
 
@@ -596,11 +590,10 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroFirDeclarationGenerationExtension? {
       if (!options.enableCircuitCodegen) return null
       if (!options.generateCircuitFactoriesInFir) return null
-      return CircuitFirExtension(session, compatContext)
+      return CircuitFirExtension(session)
     }
   }
 }

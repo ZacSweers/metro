@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.ExitProcessingException
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.Origins
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticSection
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
@@ -112,7 +111,7 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.overrides.FakeOverrideBuilderStrategy
 import org.jetbrains.kotlin.ir.overrides.IrFakeOverrideBuilder
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
@@ -133,6 +132,7 @@ import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.properties
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.name.ClassId
 
@@ -220,7 +220,7 @@ internal class DependencyGraphTransformer(
 
   internal fun processGraph(
     dependencyGraphDeclaration: IrClass,
-    dependencyGraphAnno: IrConstructorCall,
+    dependencyGraphAnno: IrAnnotation,
     graphImpl: IrClass,
   ) {
     try {
@@ -246,7 +246,7 @@ internal class DependencyGraphTransformer(
    */
   internal fun applyIrContributionMergeIfNeeded(
     graphDeclaration: IrClass,
-    graphAnnotation: IrConstructorCall,
+    graphAnnotation: IrAnnotation,
     metroGraph: IrClass,
   ) {
     if (
@@ -348,7 +348,7 @@ internal class DependencyGraphTransformer(
    */
   private fun processGraphInner(
     dependencyGraphDeclaration: IrClass,
-    dependencyGraphAnno: IrConstructorCall,
+    dependencyGraphAnno: IrAnnotation,
     metroGraph: IrClass,
   ): IrBindingGraph.BindingGraphResult? {
     val graphClassId = dependencyGraphDeclaration.classIdOrFail
@@ -406,7 +406,7 @@ internal class DependencyGraphTransformer(
     val accessors = parent.graphExtensions.getValue(extension.contributedGraphKey)
     val directAccessor = accessors.firstOrNull { it.isSimpleAccessor } ?: return true
     val declaration =
-      directAccessor.accessor.ir.propertyIfAccessorCompat
+      directAccessor.accessor.ir.propertyIfAccessor
         .originalDeclarationIfOverride()
         .expectAs<IrDeclarationWithName>()
     val parentGraph = parent.sourceGraph.sourceGraphIfMetroGraph
@@ -512,7 +512,7 @@ internal class DependencyGraphTransformer(
   private fun prepareDependencyGraph(
     graphClassId: ClassId,
     dependencyGraphDeclaration: IrClass,
-    dependencyGraphAnno: IrConstructorCall,
+    dependencyGraphAnno: IrAnnotation,
     metroGraph: IrClass,
     parentContextReader: ParentContextReader?,
     diagnosticTag: String,
@@ -1069,12 +1069,9 @@ internal class DependencyGraphTransformer(
     // Reports without irElement need batching by declaration
     val (withElement, withoutElement) = reports.partition { it.irElement != null }
     for (report in withElement) {
-      diagnosticReporter.reportAt(
-        report.irElement!!,
-        graphDeclaration.file,
-        diagnosticFactory,
-        report.message.padForConsole(),
-      )
+      diagnosticReporter
+        .at(report.irElement!!, graphDeclaration.file)
+        .report(diagnosticFactory, report.message.padForConsole())
     }
 
     if (withoutElement.isNotEmpty()) {
@@ -1170,7 +1167,7 @@ internal class DependencyGraphTransformer(
             .forEach { function ->
               with(function) {
                 val declarationToFinalize =
-                  propertyIfAccessorCompat.expectAs<IrOverridableDeclaration<*>>()
+                  propertyIfAccessor.expectAs<IrOverridableDeclaration<*>>()
                 if (declarationToFinalize.isFakeOverride) {
                   declarationToFinalize.finalizeFakeOverride(
                     metroGraph.thisReceiverOrFail.copyTo(this),
@@ -1469,8 +1466,13 @@ internal class DependencyGraphTransformer(
   }
 }
 
+private interface FakeOverrideBuilderStrategyCompat {
+  fun shouldSeeInternals(thisModule: ModuleDescriptor, memberModule: ModuleDescriptor): Boolean =
+    thisModule.shouldSeeInternalsOf(memberModule)
+}
+
 private object MetroFakeOverrideBuilderStrategy :
-  FakeOverrideBuilderStrategy.BindToPrivateSymbols() {
+  FakeOverrideBuilderStrategy.BindToPrivateSymbols(), FakeOverrideBuilderStrategyCompat {
   override fun postProcessGeneratedFakeOverride(
     fakeOverride: IrOverridableDeclaration<*>,
     clazz: IrClass,

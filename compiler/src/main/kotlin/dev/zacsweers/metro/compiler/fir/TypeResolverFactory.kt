@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFile
@@ -40,7 +39,6 @@ public sealed interface MetroFirTypeResolver {
   public interface Factory {
     public fun create(classSymbol: FirClassLikeSymbol<*>): MetroFirTypeResolver?
 
-    context(compatContext: CompatContext)
     public fun create(functionSymbol: FirFunctionSymbol<*>): MetroFirTypeResolver?
 
     public companion object {
@@ -67,7 +65,6 @@ public sealed interface MetroFirTypeResolver {
       return create(file)
     }
 
-    context(compatContext: CompatContext)
     override fun create(functionSymbol: FirFunctionSymbol<*>): MetroFirTypeResolver? {
       if (functionSymbol.origin !is FirDeclarationOrigin.Source) {
         return ExternalMetroFirTypeResolver(session)
@@ -88,8 +85,7 @@ public sealed interface MetroFirTypeResolver {
     private fun create(file: FirFile): MetroFirTypeResolver? {
       return resolversByFile.getOrPut(file) {
         val scopes = createImportingScopes(file, session, scopeSession)
-        val configuration =
-          session.compatContext.createTypeResolutionConfigurationCompat(scopes, useSiteFile = file)
+        val configuration = TypeResolutionConfiguration(scopes, emptyList(), useSiteFile = file)
         LocalMetroFirTypeResolver(session, configuration)
       }
     }
@@ -99,7 +95,7 @@ public sealed interface MetroFirTypeResolver {
     MetroFirTypeResolver {
 
     private val configuration =
-      session.compatContext.createTypeResolutionConfigurationCompat(emptyList(), useSiteFile = null)
+      TypeResolutionConfiguration(emptyList(), emptyList(), useSiteFile = null)
 
     override fun resolveType(typeRef: FirTypeRef): ConeKotlinType {
       check(typeRef is FirUserTypeRef)

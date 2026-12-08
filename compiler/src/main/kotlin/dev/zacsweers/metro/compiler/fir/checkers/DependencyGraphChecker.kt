@@ -4,7 +4,7 @@ package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.isCompanionBlockMember
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
@@ -14,7 +14,6 @@ import dev.zacsweers.metro.compiler.fir.allScopeClassIds
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.callableSymbols
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.findInjectLikeConstructors
 import dev.zacsweers.metro.compiler.fir.generators.findSamFunction
 import dev.zacsweers.metro.compiler.fir.generators.graphCreatorName
@@ -56,6 +55,7 @@ import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.constructors
 import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
+import org.jetbrains.kotlin.fir.declarations.getStringArgument
 import org.jetbrains.kotlin.fir.declarations.processAllDeclarations
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
@@ -98,11 +98,11 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     val session = context.session
     if (!declaration.isAnnotatedWithAny(session, session.classIds.graphLikeAnnotations)) return
     session.trace(name = { "DependencyGraphChecker(${declaration.classId})" }) {
-      context(session.compatContext) { checkImpl(declaration) }
+      checkImpl(declaration)
     }
   }
 
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkImpl(declaration: FirClass) {
     declaration.source ?: return
     val session = context.session
@@ -307,7 +307,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         }
         val annotations = callable.metroAnnotations()
 
-        val isEffectivelyOpen = with(session.compatContext) { callable.isEffectivelyOpen() }
+        val isEffectivelyOpen = callable.isEffectivelyOpen()
 
         if (!isEffectivelyOpen && !annotations.isOptionalBinding) continue
 
@@ -388,8 +388,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         if (isInherited) continue
 
         if (isGraphExtensionCreator) {
-          val graphExtensionClass =
-            with(session.compatContext) { returnTypeClassSymbol.requireContainingClassSymbol() }
+          val graphExtensionClass = returnTypeClassSymbol.requireContainingClassSymbol()
           validateGraphExtension(
             session = session,
             classIds = classIds,
@@ -735,7 +734,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
   }
 
   /** Reports static functions that share a generated graph creator's platform signature. */
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkStaticCreatorCollisions(graph: FirClass) {
     val session = context.session
     val companionMode = session.metroFirBuiltIns.options.companionMode
@@ -775,10 +774,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     // The instance member scope excludes source declarations in companion blocks.
     val candidates = mutableListOf<FirNamedFunctionSymbol>()
     graph.processAllDeclarations(session) { symbol ->
-      if (
-        symbol is FirNamedFunctionSymbol &&
-          with(compatContext) { symbol.isCompanionBlockMemberCompat }
-      ) {
+      if (symbol is FirNamedFunctionSymbol && symbol.isCompanionBlockMember) {
         candidates += symbol
       }
     }
@@ -806,10 +802,9 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
 
       val source = function.source ?: continue
       val renamed = nameAnnotation?.let { function.getAnnotationByClassId(it, session) }
-      val emittedName =
-        with(compatContext) { renamed?.getStringArgumentCompat("name".asName(), session) }
+      val emittedName = renamed?.getStringArgument("name".asName())
       // Kotlin resolves block members by source name. Platforms use the @JvmName or @JsName.
-      val isBlockMember = with(compatContext) { function.isCompanionBlockMemberCompat }
+      val isBlockMember = function.isCompanionBlockMember
       val hasSourceConflict = isBlockMember && function.name == creatorName
       val platformName = emittedName ?: function.name.asString()
       val hasPlatformNameConflict = platformName == creatorName.asString()

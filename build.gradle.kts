@@ -55,12 +55,6 @@ apiValidation {
     add("graph-viewer")
     add("compiler-tests")
     add("compiler-compat")
-    add("latest")
-    layout.projectDirectory.dir("compiler-compat").asFile.listFiles()!!.forEach {
-      if (it.isDirectory && it.name.startsWith("k") && File(it, "version.txt").exists()) {
-        add(it.name)
-      }
-    }
   }
   ignoredPackages += metroApiIgnoredPackages
   nonPublicMarkers += metroApiNonPublicMarkers

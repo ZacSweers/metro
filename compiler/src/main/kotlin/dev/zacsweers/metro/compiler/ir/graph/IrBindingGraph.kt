@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.ir.graph
 import androidx.collection.ScatterMap
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.Origins
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticBatch
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticSection
 import dev.zacsweers.metro.compiler.diagnostics.LocatedItem
@@ -52,16 +53,15 @@ import dev.zacsweers.metro.compiler.graph.toTraceSection
 import dev.zacsweers.metro.compiler.graph.unwrappedMapKeysNote
 import dev.zacsweers.metro.compiler.graph.withEntry
 import dev.zacsweers.metro.compiler.ir.DiagnosticBatcher
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrContributionData
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
 import dev.zacsweers.metro.compiler.ir.annotationsIn
-import dev.zacsweers.metro.compiler.ir.getAnnotation
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
 import dev.zacsweers.metro.compiler.ir.hasErrorTypes
 import dev.zacsweers.metro.compiler.ir.implements
@@ -96,9 +96,9 @@ import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.expressions.IrConst
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
@@ -282,12 +282,12 @@ internal class IrBindingGraph(
       // Rare non-declaration anchor — report immediately (no batch passes to share with).
       val prepared = DiagnosticBatch.prepare(listOf(diagnostic)).single()
       with(metroContext) {
-        diagnosticReporter.reportAt(
-          element,
-          node.metroGraphOrFail.file,
-          diagnostic.id.factory,
-          diagnosticRenderer.render(prepared.diagnostic, prepared.renderContext).padForConsole(),
-        )
+        diagnosticReporter
+          .at(element, node.metroGraphOrFail.file)
+          .report(
+            diagnostic.id.factory,
+            diagnosticRenderer.render(prepared.diagnostic, prepared.renderContext).padForConsole(),
+          )
       }
     }
   }
@@ -1570,7 +1570,7 @@ internal class IrBindingGraph(
           is IrClassReference -> mapClassKey(value.classType)
           is IrGetEnumValue ->
             value.symbol.owner.parentAsClass.classIdOrFail to value.symbol.owner.name
-          is IrConstructorCall -> IrAnnotation(value)
+          is IrAnnotation -> MetroIrAnnotation(value)
           else -> reportCompilerBug("Unsupported map key value: $value in $annotation")
         }
       }
@@ -1672,7 +1672,7 @@ internal class IrBindingGraph(
         rootKeys = rootsByTypeKey.keys,
         reverseAdjacency = adjacency.reverse,
       )
-    val reportIssue: (GraphValidationIssue<IrBinding, IrAnnotation, EffectiveMapKey>) -> Unit =
+    val reportIssue: (GraphValidationIssue<IrBinding, MetroIrAnnotation, EffectiveMapKey>) -> Unit =
       { issue ->
         reportStructuralIssue(issue, stack, diagnosticRoutes, rootsByTypeKey)
       }
@@ -1759,7 +1759,7 @@ internal class IrBindingGraph(
   }
 
   private fun reportStructuralIssue(
-    issue: GraphValidationIssue<IrBinding, IrAnnotation, EffectiveMapKey>,
+    issue: GraphValidationIssue<IrBinding, MetroIrAnnotation, EffectiveMapKey>,
     stack: IrBindingStack,
     diagnosticRoutes: IrDiagnosticRoutes,
     roots: Map<IrTypeKey, IrBindingStack.Entry>,
@@ -2028,7 +2028,7 @@ internal class IrBindingGraph(
   // Check scoping compatibility.
   private fun reportIncompatibleScope(
     binding: IrBinding,
-    bindingScope: IrAnnotation,
+    bindingScope: MetroIrAnnotation,
     stack: IrBindingStack,
     diagnosticRoutes: IrDiagnosticRoutes,
   ) {

@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
+import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
 import dev.zacsweers.metro.compiler.fir.classArgument
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.symbols.Symbols
@@ -15,6 +15,7 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationArgumentMapping
 import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildGetClassCall
+import org.jetbrains.kotlin.fir.expressions.builder.buildResolvedQualifier
 import org.jetbrains.kotlin.fir.resolve.defaultType
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
@@ -48,10 +49,13 @@ internal fun FirSession.buildCircuitContributesIntoSetAnnotation(
     argumentMapping = buildAnnotationArgumentMapping {
       mapping[CircuitNames.scope] = buildGetClassCall {
         argumentList = buildArgumentList {
-          arguments +=
-            with(this@buildCircuitContributesIntoSetAnnotation.compatContext) {
-              buildResolvedQualifierCompat(scopeClassId, scopeSymbol, scopeType)
-            }
+          arguments += buildResolvedQualifier {
+            packageFqName = scopeClassId.packageFqName
+            relativeClassFqName = scopeClassId.relativeClassName
+            setSymbolAndQualifier(scopeClassId, scopeSymbol)
+            resolvedToCompanionObject = false
+            coneTypeOrNull = scopeType
+          }
         }
         coneTypeOrNull =
           StandardClassIds.KClass.toLookupTag()

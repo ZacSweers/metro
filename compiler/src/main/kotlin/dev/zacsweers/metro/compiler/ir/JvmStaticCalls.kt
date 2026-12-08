@@ -3,13 +3,14 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.Origins
+import dev.zacsweers.metro.compiler.compat.annotationsCompat
+import dev.zacsweers.metro.compiler.compat.classIdCompat
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
-import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
@@ -68,13 +69,7 @@ internal fun IrSimpleFunctionSymbol.jvmStaticOrSelf(): IrSimpleFunctionSymbol {
       setDispatchReceiver(null)
       body = null
       // The stand-in is already static. Keep the JVM backend from treating it as a member again.
-      with(context) {
-        replaceAnnotationsCompat(
-          annotationsCompat().filterNot {
-            it.type.classOrNull?.owner?.classId == Symbols.ClassIds.JvmStatic
-          },
-        )
-      }
+      annotations = annotationsCompat().filterNot { it.classIdCompat == Symbols.ClassIds.JvmStatic }
     }
   function.jvmStaticStub = stub
   return stub.symbol

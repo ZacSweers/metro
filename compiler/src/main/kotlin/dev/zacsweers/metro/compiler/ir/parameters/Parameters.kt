@@ -4,10 +4,9 @@ package dev.zacsweers.metro.compiler.ir.parameters
 
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.compareTo
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.contextParameters
@@ -26,6 +25,7 @@ import org.jetbrains.kotlin.ir.types.isUnit
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.callableId
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.CallableId.Companion.PACKAGE_FQ_NAME_FOR_LOCAL
 import org.jetbrains.kotlin.name.Name
@@ -47,7 +47,7 @@ internal class Parameters(
   val irProperty: IrProperty?
     get() {
       return if (isProperty) {
-        (ir as IrSimpleFunction).propertyIfAccessorCompat as? IrProperty
+        (ir as IrSimpleFunction).propertyIfAccessor as? IrProperty
       } else {
         null
       }
@@ -108,7 +108,7 @@ internal class Parameters(
   }
 
   context(metroContext: IrMetroContext)
-  fun overlayQualifiers(qualifiers: List<IrAnnotation?>): Parameters {
+  fun overlayQualifiers(qualifiers: List<MetroIrAnnotation?>): Parameters {
     return Parameters(
       callableId = callableId,
       dispatchReceiverParameter = dispatchReceiverParameter,

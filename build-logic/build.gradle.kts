@@ -21,4 +21,12 @@ dependencies {
   // Force the latest R8 to match what we use the minified JMH tests
   implementation(libs.r8)
   implementation(libs.foundry.betterProps)
+  implementation(
+    libs.plugins.devkit.compiler.plugin.get().run { "$pluginId:$pluginId.gradle.plugin:$version" },
+  )
+  implementation(
+    libs.plugins.devkit.functional.test.publishing.get().run {
+      "$pluginId:$pluginId.gradle.plugin:$version"
+    },
+  )
 }

@@ -44,7 +44,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
   abstract val rawTypeKey: IrTypeKey
 
   abstract val callableId: CallableId
-  abstract val annotations: MetroAnnotations<IrAnnotation>
+  abstract val annotations: MetroAnnotations<MetroIrAnnotation>
   abstract val parameters: Parameters
   abstract val isPropertyAccessor: Boolean
   /** The name for the generated newInstance function. */
@@ -154,7 +154,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
     override val function: IrSimpleFunction
       get() = callableMetadata.function
 
-    override val annotations: MetroAnnotations<IrAnnotation>
+    override val annotations: MetroAnnotations<MetroIrAnnotation>
       get() = callableMetadata.annotations
 
     override val isPropertyAccessor: Boolean
@@ -346,7 +346,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
     override val contextualTypeKey: IrContextualTypeKey,
     override val rawTypeKey: IrTypeKey,
     override val callableId: CallableId,
-    override val annotations: MetroAnnotations<IrAnnotation>,
+    override val annotations: MetroAnnotations<MetroIrAnnotation>,
     override val parameters: Parameters,
     override val function: IrSimpleFunction,
     override val isPropertyAccessor: Boolean,
@@ -386,7 +386,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
       signatureCarrier: SignatureCarrier,
       /** The producer's mode, read from Metro metadata for external factories. */
       companionMode: CompanionMode,
-      sourceAnnotations: MetroAnnotations<IrAnnotation>?,
+      sourceAnnotations: MetroAnnotations<MetroIrAnnotation>?,
       callableMetadata: IrCallableMetadata,
       /** Pre-computed real declaration for in-compilation case. If null, will be looked up. */
       realDeclaration: IrDeclaration? = null,

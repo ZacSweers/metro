@@ -3,6 +3,9 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.compat.classSymbolCompat
+import dev.zacsweers.metro.compiler.compat.getAnnotation
+import dev.zacsweers.metro.compiler.compat.parameters
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.graph.computeMultibindingId
 import dev.zacsweers.metro.compiler.graph.createMapBindingId
@@ -19,6 +22,7 @@ import org.jetbrains.kotlin.ir.builders.irString
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.impl.IrClassReferenceImpl
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
@@ -32,7 +36,6 @@ import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
-import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.name.StandardClassIds
 
 /**
@@ -40,7 +43,7 @@ import org.jetbrains.kotlin.name.StandardClassIds
  */
 context(context: IrMetroContext)
 internal fun IrTypeKey.transformIfIntoMultibinding(
-  annotations: MetroAnnotations<IrAnnotation>,
+  annotations: MetroAnnotations<MetroIrAnnotation>,
   sourceFunction: IrSimpleFunction? = null,
 ): IrTypeKey {
   if (!annotations.isIntoMultibinding) {
@@ -89,7 +92,7 @@ internal fun IrTypeKey.transformIfIntoMultibinding(
       it.arguments[0] = irString(bindingId)
       it.arguments[1] = irString(elementId)
     }
-  val qualifier = IrAnnotation(annotation)
+  val qualifier = MetroIrAnnotation(annotation)
 
   // Keep the old qualifier for ordering only when the source ID changed.
   val orderQualifier =
@@ -115,7 +118,7 @@ internal fun IrTypeKey.transformIfIntoMultibinding(
 
 /** Generated aliases and providers carry their origin and scope on the enclosing container. */
 context(context: IrMetroContext)
-private fun IrOverridableDeclaration<*>.generatedElementId(mapKey: IrAnnotation?): String? {
+private fun IrOverridableDeclaration<*>.generatedElementId(mapKey: MetroIrAnnotation?): String? {
   val holder = parentClassOrNull ?: return null
   val marker = holder.getAnnotation(Symbols.FqNames.MetroContribution) ?: return null
   val scope = marker.scopeOrNull() ?: return null
@@ -155,13 +158,13 @@ internal fun createMapBindingId(mapKey: IrType, elementTypeKey: IrTypeKey): Stri
 }
 
 context(context: IrMetroContext)
-internal fun shouldUnwrapMapKeyValues(mapKey: IrAnnotation): Boolean {
+internal fun shouldUnwrapMapKeyValues(mapKey: MetroIrAnnotation): Boolean {
   return shouldUnwrapMapKeyValues(mapKey.ir)
 }
 
 context(context: IrMetroContext)
-internal fun shouldUnwrapMapKeyValues(mapKey: IrConstructorCall): Boolean {
-  val mapKeyMapKeyAnnotation = mapKey.annotationClass.explicitMapKeyAnnotation()!!.ir
+internal fun shouldUnwrapMapKeyValues(mapKey: IrAnnotation): Boolean {
+  val mapKeyMapKeyAnnotation = mapKey.classSymbolCompat.owner.explicitMapKeyAnnotation()!!.ir
   val unwrapValue = mapKeyMapKeyAnnotation.getSingleConstBooleanArgumentOrNull() != false
   return unwrapValue
 }
@@ -170,8 +173,9 @@ internal fun shouldUnwrapMapKeyValues(mapKey: IrConstructorCall): Boolean {
  * Checks if the given map key annotation's `@MapKey` meta-annotation has `implicitClassKey = true`.
  */
 context(context: IrMetroContext)
-internal fun hasImplicitClassKey(mapKey: IrConstructorCall): Boolean {
-  val mapKeyMapKeyAnnotation = mapKey.annotationClass.explicitMapKeyAnnotation()?.ir ?: return false
+internal fun hasImplicitClassKey(mapKey: IrAnnotation): Boolean {
+  val mapKeyMapKeyAnnotation =
+    mapKey.classSymbolCompat.owner.explicitMapKeyAnnotation()?.ir ?: return false
   return mapKeyMapKeyAnnotation.getConstBooleanArgumentOrNull(Symbols.Names.implicitClassKey) ==
     true
 }
@@ -181,7 +185,7 @@ internal fun hasImplicitClassKey(mapKey: IrConstructorCall): Boolean {
  * should use the implicit class key.
  */
 context(context: IrMetroContext)
-internal fun isImplicitClassKeySentinel(mapKey: IrConstructorCall): Boolean {
+internal fun isImplicitClassKeySentinel(mapKey: IrAnnotation): Boolean {
   if (!hasImplicitClassKey(mapKey)) return false
   val classRef =
     mapKey.classReferenceArgument(StandardNames.DEFAULT_VALUE_PARAMETER, fallbackIndex = 0)
@@ -212,14 +216,14 @@ internal fun populateImplicitClassKey(mapKey: IrConstructorCall, implicitType: I
  * key is not using the implicit class key sentinel.
  */
 context(context: IrMetroContext)
-internal fun MetroAnnotations<IrAnnotation>.withPopulatedImplicitClassKey(
+internal fun MetroAnnotations<MetroIrAnnotation>.withPopulatedImplicitClassKey(
   implicitType: IrType,
-): MetroAnnotations<IrAnnotation> {
+): MetroAnnotations<MetroIrAnnotation> {
   val mapKey = this.mapKey ?: return this
   if (!isImplicitClassKeySentinel(mapKey.ir)) return this
   val copied = mapKey.ir.deepCopyWithSymbols()
   populateImplicitClassKey(copied, implicitType)
-  return copy(mapKey = IrAnnotation(copied))
+  return copy(mapKey = MetroIrAnnotation(copied))
 }
 
 /**
@@ -256,10 +260,10 @@ internal fun resolveImplicitClassKeyType(binding: IrBinding): IrType {
 }
 
 context(context: IrMetroContext)
-internal fun mapKeyType(mapKey: IrAnnotation): IrType {
+internal fun mapKeyType(mapKey: MetroIrAnnotation): IrType {
   val unwrapValues = shouldUnwrapMapKeyValues(mapKey)
   return if (unwrapValues) {
-      mapKey.ir.annotationClass.primaryConstructor!!.regularParameters[0].type
+      mapKey.ir.parameters[0].type
     } else {
       mapKey.ir.type
     }

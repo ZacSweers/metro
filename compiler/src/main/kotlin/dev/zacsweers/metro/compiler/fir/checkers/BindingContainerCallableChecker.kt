@@ -11,7 +11,6 @@ import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.collectTypeParameterSymbols
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.findInjectConstructors
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
@@ -55,6 +54,7 @@ import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirConstructor
 import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import org.jetbrains.kotlin.fir.declarations.FirProperty
 import org.jetbrains.kotlin.fir.declarations.FirPropertyAccessor
 import org.jetbrains.kotlin.fir.declarations.FirReceiverParameter
@@ -295,7 +295,7 @@ internal object BindingContainerCallableChecker :
       val derivedBindingsEnabled = session.metroFirBuiltIns.options.enableDerivedBindings
       val typeParameters = declaration.symbol.typeParameterSymbols
       val isGenericBindingFunction =
-        typeParameters.isNotEmpty() && declaration.supportsDerivedBinding(session, annotations)
+        typeParameters.isNotEmpty() && declaration.supportsDerivedBinding(annotations)
 
       if (isGenericBindingFunction) {
         if (derivedBindingsEnabled) {
@@ -488,8 +488,7 @@ internal object BindingContainerCallableChecker :
 
       val bodyExpression =
         when (declaration) {
-          is FirFunction if (with(session.compatContext) { declaration.isNamedFunction() }) ->
-            declaration.body
+          is FirNamedFunction -> declaration.body
           is FirProperty -> {
             declaration.getter?.body ?: declaration.initializer
           }
@@ -618,11 +617,8 @@ internal object BindingContainerCallableChecker :
               // Compare type keys. Different qualifiers are ok
               val returnTypeKey =
                 when (declaration) {
-                  is FirFunction if
-                    (with(session.compatContext) { declaration.isNamedFunction() })
-                   -> FirTypeKey.from(session, declaration)
+                  is FirNamedFunction -> FirTypeKey.from(session, declaration)
                   is FirProperty -> FirTypeKey.from(session, declaration)
-                  else -> return
                 }
               val receiverTypeKey =
                 FirTypeKey.from(session, declaration.receiverParameter!!, declaration)
@@ -647,10 +643,7 @@ internal object BindingContainerCallableChecker :
           }
         } else {
           val name =
-            if (
-              declaration is FirFunction &&
-                with(session.compatContext) { declaration.isNamedFunction() }
-            ) {
+            if (declaration is FirNamedFunction) {
               "functions"
             } else {
               "properties"
@@ -743,9 +736,7 @@ internal object BindingContainerCallableChecker :
           }
         }
 
-        val isNamedFunction =
-          declaration is FirFunction &&
-            with(session.compatContext) { declaration.isNamedFunction() }
+        val isNamedFunction = declaration is FirNamedFunction
         // Context parameters and value parameters are both dependencies.
         val dependencyParameters = buildList {
           addAll(declaration.contextParameters)
@@ -837,20 +828,13 @@ internal object BindingContainerCallableChecker :
    * `@Provides` and `@Binds` functions qualify. `@Multibinds` declarations and properties don't.
    */
   private fun FirCallableDeclaration.supportsDerivedBinding(
-    session: FirSession,
     annotations: MetroAnnotations<MetroFirAnnotation>,
   ): Boolean {
     if (annotations.isMultibinds) {
       return false
     }
 
-    if (this !is FirFunction) {
-      return false
-    }
-
-    val function = this
-    val isNamedFunction = with(session.compatContext) { function.isNamedFunction() }
-    if (!isNamedFunction) {
+    if (this !is FirNamedFunction) {
       return false
     }
 

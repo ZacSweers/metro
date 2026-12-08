@@ -8,12 +8,13 @@ import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
+import dev.zacsweers.metro.compiler.compat.createEmptyExternalPackageFragment
 import dev.zacsweers.metro.compiler.ir.IrScope
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.symbols.Symbols.FqNames.kotlinCollectionsPackageFqn
+import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
@@ -45,8 +46,7 @@ import org.jetbrains.kotlin.name.StandardClassIds
 internal class Symbols(
   private val moduleFragment: IrModuleFragment,
   val pluginContext: IrPluginContext,
-  private val compatContext: CompatContext,
-  private val builtinsFinder: CompatContext.DeclarationFinderCompat,
+  private val builtinsFinder: DeclarationFinder,
   val classIds: dev.zacsweers.metro.compiler.ClassIds,
   val options: MetroOptions,
 ) {
@@ -104,6 +104,8 @@ internal class Symbols(
     const val PROVIDER = "provider"
     const val PROVIDES = "Provides"
     const val CALLABLE_METADATA = "CallableMetadata"
+    const val CALLABLE_NAME = "callableName"
+    const val PROPERTY_NAME = "propertyName"
     const val RANK = "rank"
     const val REPLACES = "replaces"
     const val SCOPE = "scope"
@@ -137,7 +139,7 @@ internal class Symbols(
       return MetroHints.hintCallableId(scopeClassId)
     }
 
-    fun scopedInjectClassHint(scopeAnnotation: IrAnnotation): CallableId {
+    fun scopedInjectClassHint(scopeAnnotation: MetroIrAnnotation): CallableId {
       return CallableId(
         FqNames.metroHintsPackage,
         ("scopedInjectClassHintFor" + scopeAnnotation.hashCode()).asName(),
@@ -273,6 +275,8 @@ internal class Symbols(
     val newInstance = StringNames.NEW_INSTANCE.asName()
     val priority = StringNames.PRIORITY.asName()
     val provider = StringNames.PROVIDER.asName()
+    val propertyName = StringNames.PROPERTY_NAME.asName()
+    val callableName = StringNames.CALLABLE_NAME.asName()
     val rank = StringNames.RANK.asName()
     val receiver = "receiver".asName()
     val replaces = StringNames.REPLACES.asName()
@@ -283,16 +287,16 @@ internal class Symbols(
   }
 
   private val metroRuntime: IrPackageFragment by lazy {
-    moduleFragment.createPackage(StringNames.METRO_RUNTIME_PACKAGE, compatContext)
+    moduleFragment.createPackage(StringNames.METRO_RUNTIME_PACKAGE)
   }
   private val metroRuntimeInternal: IrPackageFragment by lazy {
-    moduleFragment.createPackage(StringNames.METRO_RUNTIME_INTERNAL_PACKAGE, compatContext)
+    moduleFragment.createPackage(StringNames.METRO_RUNTIME_INTERNAL_PACKAGE)
   }
   private val stdlib: IrPackageFragment by lazy {
-    moduleFragment.createPackage(kotlinPackageFqn.asString(), compatContext)
+    moduleFragment.createPackage(kotlinPackageFqn.asString())
   }
   private val stdlibCollections: IrPackageFragment by lazy {
-    moduleFragment.createPackage(kotlinCollectionsPackageFqn.asString(), compatContext)
+    moduleFragment.createPackage(kotlinCollectionsPackageFqn.asString())
   }
 
   /** Getter for the `kotlin.jvm.java` extension property on `KClass<T>` -> `Class<T>`. */
@@ -353,11 +357,9 @@ internal class Symbols(
 
     daggerSymbols =
       if (options.enableDaggerRuntimeInterop) {
-        DaggerSymbols(moduleFragment, compatContext, builtinsFinder).also { daggerSymbols ->
-          val javaxSymbols =
-            JavaxSymbols(moduleFragment, compatContext, builtinsFinder, daggerSymbols)
-          val jakartaSymbols =
-            JakartaSymbols(moduleFragment, compatContext, builtinsFinder, daggerSymbols)
+        DaggerSymbols(moduleFragment, builtinsFinder).also { daggerSymbols ->
+          val javaxSymbols = JavaxSymbols(moduleFragment, builtinsFinder, daggerSymbols)
+          val jakartaSymbols = JakartaSymbols(moduleFragment, builtinsFinder, daggerSymbols)
           val javaxFramework = JavaxProviderFramework(javaxSymbols).also { frameworks += it }
           val jakartaFramework = JakartaProviderFramework(jakartaSymbols).also { frameworks += it }
           frameworks +=
@@ -371,13 +373,11 @@ internal class Symbols(
 
     guiceSymbols =
       if (options.enableGuiceRuntimeInterop) {
-        GuiceSymbols(moduleFragment, compatContext, builtinsFinder, metroFrameworkSymbols).also {
-          guiceSymbols ->
+        GuiceSymbols(moduleFragment, builtinsFinder, metroFrameworkSymbols).also { guiceSymbols ->
           // Guice dropped javax in 7.x, so we only need jakarta
           val jakartaFramework =
             if (!jakartaSymbolsAdded) {
-              val jakartaSymbols =
-                JakartaSymbols(moduleFragment, compatContext, builtinsFinder, guiceSymbols)
+              val jakartaSymbols = JakartaSymbols(moduleFragment, builtinsFinder, guiceSymbols)
               JakartaProviderFramework(jakartaSymbols).also { frameworks += it }
             } else {
               // Reuse the already-added jakarta framework (from Dagger)
@@ -1034,10 +1034,8 @@ internal class Symbols(
     get() = classIds.lazyTypes
 }
 
-internal fun IrModuleFragment.createPackage(
-  packageName: String,
-  compatContext: CompatContext,
-): IrPackageFragment = with(compatContext) { createEmptyExternalPackageFragmentCompat(packageName) }
+internal fun IrModuleFragment.createPackage(packageName: String): IrPackageFragment =
+  createEmptyExternalPackageFragment(FqName(packageName))
 
 internal val FqName.classId
   get() = ClassId.topLevel(this)

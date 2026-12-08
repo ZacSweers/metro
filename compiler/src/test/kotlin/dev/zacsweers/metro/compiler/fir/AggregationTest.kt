@@ -10,7 +10,7 @@ import dev.zacsweers.metro.compiler.MetroCompilerTest
 import dev.zacsweers.metro.compiler.allSupertypes
 import dev.zacsweers.metro.compiler.assertDiagnostics
 import dev.zacsweers.metro.compiler.callProperty
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
 import dev.zacsweers.metro.compiler.createGraphWithNoArgs
 import dev.zacsweers.metro.compiler.generatedImpl
 import kotlin.test.Test
@@ -21,10 +21,7 @@ class AggregationTest : MetroCompilerTest() {
   override val extraImports: List<String> = listOf("kotlin.reflect.*")
 
   private val usesDirectBindingDeclarations: Boolean
-    get() =
-      metroOptions.omitRedundantMirrors &&
-        CompatContext.create(CompatContext.Factory.loadCompilerVersion())
-          .supportsAnnotationArgumentInvalidation
+    get() = metroOptions.omitRedundantMirrors && supportsAnnotationArgumentInvalidation
 
   @Test
   fun `ContributesTo can be repeated to contribute to multiple scopes in a downstream module`() {

@@ -2,17 +2,18 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
+import dev.zacsweers.metro.compiler.compat.classSymbolCompat
+import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
+import dev.zacsweers.metro.compiler.compat.parameters
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.render as renderFirType
 import dev.zacsweers.metro.compiler.fir.resolveClassIdForAnnotationValue
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
-import dev.zacsweers.metro.compiler.ir.getAnnotationArgument
-import dev.zacsweers.metro.compiler.ir.regularParameters
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.render as renderIrType
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.declarations.evaluateAs
 import org.jetbrains.kotlin.fir.declarations.primaryConstructorIfAny
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassLikeSymbol
@@ -37,9 +38,9 @@ import org.jetbrains.kotlin.fir.types.ConeStarProjection
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.isMarkedNullable
 import org.jetbrains.kotlin.fir.types.type
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.expressions.IrConst
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.expressions.IrSpreadElement
@@ -53,7 +54,6 @@ import org.jetbrains.kotlin.ir.types.isMarkedNullable
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
-import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.types.Variance
 
@@ -148,14 +148,14 @@ private fun FirExpression.contributionProviderArgumentIdentity(session: FirSessi
   }
 
   // Resolve const references and constant expressions before falling back to their declarations.
-  val evaluated = with(session.compatContext) { evaluateAsCompat(session, FirElement::class) }
+  val evaluated = evaluateAs<FirElement>(session)
   if (evaluated !== this) {
     when (evaluated) {
       is FirLiteralExpression,
       is FirGetClassCall,
       is FirAnnotationCall,
       is FirVarargArgumentsExpression ->
-        return (evaluated as FirExpression).contributionProviderArgumentIdentity(session)
+        return evaluated.contributionProviderArgumentIdentity(session)
     }
   }
   if (this is FirPropertyAccessExpression) {
@@ -187,15 +187,15 @@ private fun FirExpression.contributionProviderArgumentIdentity(session: FirSessi
   return generatedNameIdentity("unresolved-argument", render())
 }
 
-internal fun IrAnnotation.contributionProviderAnnotationIdentity(
+internal fun MetroIrAnnotation.contributionProviderAnnotationIdentity(
   implicitClassId: ClassId? = null,
 ): String = ir.contributionProviderAnnotationIdentity(implicitClassId)
 
-private fun IrConstructorCall.contributionProviderAnnotationIdentity(
+private fun IrAnnotation.contributionProviderAnnotationIdentity(
   implicitClassId: ClassId? = null,
 ): String {
-  val classId = symbol.owner.parentAsClass.classIdOrFail
-  val parameters = symbol.owner.regularParameters
+  val classId = classSymbolCompat.owner.classIdOrFail
+  val parameters = parameters
   val arguments =
     if (implicitClassId != null) {
       listOf(
@@ -217,7 +217,7 @@ private fun IrExpression.contributionProviderArgumentIdentity(): String =
     is IrClassReference ->
       generatedNameIdentity("class", classType.classOrNull?.owner?.classId?.asString())
     is IrGetEnumValue -> generatedNameIdentity("enum", symbol.owner.fqNameWhenAvailable?.asString())
-    is IrConstructorCall -> contributionProviderAnnotationIdentity()
+    is IrAnnotation -> contributionProviderAnnotationIdentity()
     is IrVararg ->
       generatedNameIdentity(
         "array",

@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.graph.WrappedType.Canonical
 import dev.zacsweers.metro.compiler.graph.WrappedType.Provider
 import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider
 import dev.zacsweers.metro.compiler.symbols.Symbols
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -78,22 +79,22 @@ internal class IrContextualTypeKey(
       is Canonical -> wt.type
       is Provider -> {
         val innerType = IrContextualTypeKey(typeKey, wt.innerType, hasDefault).toIrType()
-        innerType.wrapInProvider(context.builtinsFinderCompat().findClass(wt.providerType)!!)
+        innerType.wrapInProvider(context.finderForBuiltins.findClass(wt.providerType)!!)
       }
 
       is WrappedType.SuspendProvider -> {
         val innerType = IrContextualTypeKey(typeKey, wt.innerType, hasDefault).toIrType()
-        innerType.wrapInProvider(context.referenceClass(wt.providerType)!!)
+        innerType.wrapInProvider(context.finderForBuiltins.findClass(wt.providerType)!!)
       }
 
       is WrappedType.SuspendLazy -> {
         val innerType = IrContextualTypeKey(typeKey, wt.innerType, hasDefault).toIrType()
-        innerType.wrapInProvider(context.referenceClass(wt.lazyType)!!)
+        innerType.wrapInProvider(context.finderForBuiltins.findClass(wt.lazyType)!!)
       }
 
       is WrappedType.Lazy -> {
         val innerType = IrContextualTypeKey(typeKey, wt.innerType, hasDefault).toIrType()
-        innerType.wrapInProvider(context.builtinsFinderCompat().findClass(wt.lazyType)!!)
+        innerType.wrapInProvider(context.finderForBuiltins.findClass(wt.lazyType)!!)
       }
 
       is WrappedType.Map -> wt.toIrType()
@@ -422,7 +423,7 @@ internal fun IrType.implementsLazyType(): Boolean {
 
 context(context: IrMetroContext)
 internal fun IrType.asContextualTypeKey(
-  qualifierAnnotation: IrAnnotation?,
+  qualifierAnnotation: MetroIrAnnotation?,
   hasDefault: Boolean,
   patchMutableCollections: Boolean,
   declaration: IrDeclaration?,
@@ -534,25 +535,25 @@ internal fun WrappedType<IrType>.toIrType(): IrType {
     is Canonical -> type
     is Provider -> {
       val innerIrType = innerType.toIrType()
-      val providerType = context.builtinsFinderCompat().findClass(providerType)!!
+      val providerType = context.finderForBuiltins.findClass(providerType)!!
       providerType.typeWith(innerIrType)
     }
 
     is WrappedType.SuspendProvider -> {
       val innerIrType = innerType.toIrType()
-      val providerType = context.builtinsFinderCompat().findClass(providerType)!!
+      val providerType = context.finderForBuiltins.findClass(providerType)!!
       providerType.typeWith(innerIrType)
     }
 
     is WrappedType.SuspendLazy -> {
       val innerIrType = innerType.toIrType()
-      val lazyType = context.builtinsFinderCompat().findClass(lazyType)!!
+      val lazyType = context.finderForBuiltins.findClass(lazyType)!!
       lazyType.typeWith(innerIrType)
     }
 
     is WrappedType.Lazy -> {
       val innerIrType = innerType.toIrType()
-      val lazyType = context.builtinsFinderCompat().findClass(lazyType)!!
+      val lazyType = context.finderForBuiltins.findClass(lazyType)!!
       lazyType.typeWith(innerIrType)
     }
 

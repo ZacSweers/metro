@@ -663,7 +663,7 @@ Graph metadata reports expose binding counts, provider properties, shard counts,
 Use ordinary box tests for small generated shapes and IR dump tests when generated structure matters. Large generated graphs belong in tests named `StressTest` and run with the existing `metro.enableLargeTests` property.
 
 ```bash
-./gradlew :compiler-tests:test -Pmetro.enableLargeTests
+./gradlew :compiler-tests:defaultTest -Pmetro.enableLargeTests
 ```
 
 ## Defaults that affect performance

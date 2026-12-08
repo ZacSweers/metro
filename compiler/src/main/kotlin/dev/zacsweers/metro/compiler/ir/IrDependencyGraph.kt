@@ -11,8 +11,8 @@ import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.MemberNamingStrategy
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
+import dev.zacsweers.metro.compiler.compat.companionBlocksFeature
+import dev.zacsweers.metro.compiler.compat.workaroundCompanionBlockBugs
 import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.diagnostics.render.DiagnosticRenderer
 import dev.zacsweers.metro.compiler.diagnostics.render.SourceFileCache
@@ -26,8 +26,11 @@ import java.nio.file.Path
 import java.util.ServiceLoader
 import java.util.concurrent.ForkJoinPool
 import kotlin.io.path.appendText
+import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
+import org.jetbrains.kotlin.backend.common.extensions.IrGeneratedDeclarationsRegistrar
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
+import org.jetbrains.kotlin.compiler.plugin.devkit.finderForBuiltins
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 import org.jetbrains.kotlin.incremental.components.LookupTracker
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
@@ -89,19 +92,19 @@ internal interface IrDependencyGraph {
 
   @Provides
   @SingleIn(IrScope::class)
-  fun provideMetadataRegistrar(
-    pluginContext: IrPluginContext,
-    compatContext: CompatContext,
-  ): IrGeneratedDeclarationsRegistrarCompat =
-    compatContext.createIrGeneratedDeclarationsRegistrar(pluginContext)
+  fun provideMetadataRegistrar(pluginContext: IrPluginContext): IrGeneratedDeclarationsRegistrar {
+    val registrar = pluginContext.metadataDeclarationRegistrar
+    return if (
+      companionBlocksFeature?.let(pluginContext.languageVersionSettings::supportsFeature) == true
+    )
+      registrar.workaroundCompanionBlockBugs()
+    else registrar
+  }
 
   @Provides
   @SingleIn(IrScope::class)
-  fun provideIcCapabilities(
-    options: MetroOptions,
-    compatContext: CompatContext,
-    pluginContext: IrPluginContext,
-  ): IcCapabilities = IcCapabilities.create(options, compatContext, pluginContext)
+  fun provideIcCapabilities(options: MetroOptions, pluginContext: IrPluginContext): IcCapabilities =
+    IcCapabilities.create(options, pluginContext)
 
   /**
    * Base [MemberNamer] for generated graph/factory/members-injector members in this compilation,
@@ -164,17 +167,13 @@ internal interface IrDependencyGraph {
 
   @Provides
   @SingleIn(IrScope::class)
-  fun provideBuiltinsFinder(
-    pluginContext: IrPluginContext,
-    compatContext: CompatContext,
-  ): CompatContext.DeclarationFinderCompat =
-    with(compatContext) { pluginContext.finderForBuiltinsCompat() }
+  fun provideBuiltinsFinder(pluginContext: IrPluginContext): DeclarationFinder =
+    pluginContext.finderForBuiltins
 
   @Provides
   @SingleIn(IrScope::class)
   fun provideIrContributionExtensions(
     pluginContext: IrPluginContext,
-    compatContext: CompatContext,
     options: MetroOptions,
   ): List<MetroIrContributionExtension> {
     return ServiceLoader.load(
@@ -183,7 +182,7 @@ internal interface IrDependencyGraph {
       )
       .mapNotNull { factory ->
         try {
-          factory.create(pluginContext, compatContext, options)
+          factory.create(pluginContext, options)
         } catch (e: Exception) {
           if (options.debug) {
             System.err.println(
@@ -203,7 +202,6 @@ internal interface IrDependencyGraph {
       @Provides options: MetroOptions,
       @Provides lookupTracker: LookupTracker?,
       @Provides expectActualTracker: ExpectActualTracker,
-      @Provides compatContext: CompatContext,
       @Provides moduleFragment: IrModuleFragment,
       @Provides pluginContext: IrPluginContext,
       @Provides traceContext: TraceContext,

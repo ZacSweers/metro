@@ -4,13 +4,12 @@ package dev.zacsweers.metro.compiler.ir.graph
 
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.Origins
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.graph.computeLowerPriorityContributions
 import dev.zacsweers.metro.compiler.graph.explanation.BindingReason
 import dev.zacsweers.metro.compiler.ir.BindsCallable
 import dev.zacsweers.metro.compiler.ir.BindsLikeCallable
 import dev.zacsweers.metro.compiler.ir.BindsOptionalOfCallable
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrContributionData
@@ -18,13 +17,12 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrPriorityProcessing
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.MultibindsCallable
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
 import dev.zacsweers.metro.compiler.ir.PriorityKind
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.batchTrackForCallingDeclaration
-import dev.zacsweers.metro.compiler.ir.findAnnotations
-import dev.zacsweers.metro.compiler.ir.getAnnotation
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
 import dev.zacsweers.metro.compiler.ir.graph.reporting.RejectedBindingDecision
 import dev.zacsweers.metro.compiler.ir.isBindingContainer
@@ -57,6 +55,7 @@ import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.name.ClassId
 
 /**
@@ -545,7 +544,7 @@ internal class BindingGraphGenerator(
     fun registerMultibindsDeclaration(
       contextualTypeKey: IrContextualTypeKey,
       getter: IrSimpleFunction,
-      multibinds: IrAnnotation,
+      multibinds: MetroIrAnnotation,
       isLocallyDeclared: Boolean,
       sourceDeclaration: IrSimpleFunction =
         getter.originalDeclarationIfOverride() as IrSimpleFunction,
@@ -568,7 +567,7 @@ internal class BindingGraphGenerator(
       )
 
       // Record an IC lookup
-      trackClassLookup(node.sourceGraph, getter.propertyIfAccessorCompat.parentAsClass)
+      trackClassLookup(node.sourceGraph, getter.propertyIfAccessor.parentAsClass)
       trackFunctionCall(node.sourceGraph, getter)
     }
 
@@ -583,7 +582,7 @@ internal class BindingGraphGenerator(
         trackFunctionCall(node.sourceGraph, multibindsCallable.function)
         trackClassLookup(
           node.sourceGraph,
-          multibindsCallable.function.propertyIfAccessorCompat.parentAsClass,
+          multibindsCallable.function.propertyIfAccessor.parentAsClass,
         )
 
         val contextKey = IrContextualTypeKey(multibindsCallable.typeKey)
@@ -972,7 +971,7 @@ internal class BindingGraphGenerator(
     transformedTypeKey: IrTypeKey,
     boundTypeKey: IrTypeKey,
     contributionScope: ClassId,
-    mapKey: IrAnnotation?,
+    mapKey: MetroIrAnnotation?,
     isLocallyDeclared: Boolean,
     priorityProcessing: IrPriorityProcessing,
   ): PriorityCandidate? {
@@ -1016,7 +1015,7 @@ internal class BindingGraphGenerator(
   }
 
   private fun IrClass.contributionScope(): ClassId? {
-    val contributionAnnotation = findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull()
+    val contributionAnnotation = getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())
     return contributionAnnotation?.scopeOrNull()
   }
 
@@ -1355,7 +1354,7 @@ private data class PriorityCandidate(
 private data class PriorityConflictKey(
   val owningGraph: IrClass,
   val bindingKey: Any,
-  val mapKey: IrAnnotation?,
+  val mapKey: MetroIrAnnotation?,
 )
 
 /**

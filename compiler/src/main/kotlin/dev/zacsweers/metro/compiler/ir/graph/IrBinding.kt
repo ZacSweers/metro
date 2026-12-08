@@ -7,7 +7,7 @@ import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedContent
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedRanges
 import dev.zacsweers.metro.compiler.capitalizeUS
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.Style
 import dev.zacsweers.metro.compiler.diagnostics.buildText
@@ -19,17 +19,16 @@ import dev.zacsweers.metro.compiler.graph.toText
 import dev.zacsweers.metro.compiler.ir.BindsCallable
 import dev.zacsweers.metro.compiler.ir.ClassFactory
 import dev.zacsweers.metro.compiler.ir.Format
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.UnknownLocationContext
 import dev.zacsweers.metro.compiler.ir.allowEmpty
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.createMapBindingId
-import dev.zacsweers.metro.compiler.ir.findAnnotations
 import dev.zacsweers.metro.compiler.ir.implements
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.originClassOrNull
@@ -55,16 +54,16 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.types.IrErrorType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.util.callableId
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.isPropertyAccessor
-import org.jetbrains.kotlin.ir.util.isSuspend
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.StandardClassIds
@@ -95,7 +94,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
   override val typeKey: IrTypeKey
     get() = contextualTypeKey.typeKey
 
-  val scope: IrAnnotation?
+  val scope: MetroIrAnnotation?
   // Track the list of parameters, which may not have unique type keys
   val parameters: Parameters
   val nameHint: String
@@ -155,21 +154,21 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
   }
 
   sealed interface BindingWithAnnotations : IrBinding {
-    val annotations: MetroAnnotations<IrAnnotation>
+    val annotations: MetroAnnotations<MetroIrAnnotation>
   }
 
   sealed interface InjectedClassBinding<T : InjectedClassBinding<T>> :
     BindingWithAnnotations, IrBinding {
     val type: IrClass
 
-    fun withMapKey(mapKey: IrAnnotation?): T
+    fun withMapKey(mapKey: MetroIrAnnotation?): T
   }
 
   @Poko
   class ConstructorInjected(
     @Poko.Skip override val type: IrClass,
     @Poko.Skip val classFactory: ClassFactory,
-    override val annotations: MetroAnnotations<IrAnnotation>,
+    override val annotations: MetroAnnotations<MetroIrAnnotation>,
     override val typeKey: IrTypeKey,
     val injectedMembers: Set<IrContextualTypeKey>,
     val explicitBinding: BindsCallable? = null,
@@ -185,7 +184,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
         injectedMembers
     }
 
-    override val scope: IrAnnotation?
+    override val scope: MetroIrAnnotation?
       get() = annotations.scope
 
     override val nameHint: String
@@ -241,7 +240,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
 
     override fun toString() = renderDescriptionDiagnostic(short = true, underlineTypeKey = false)
 
-    override fun withMapKey(mapKey: IrAnnotation?): ConstructorInjected {
+    override fun withMapKey(mapKey: MetroIrAnnotation?): ConstructorInjected {
       if (mapKey == null) return this
       return ConstructorInjected(
         type = type,
@@ -256,11 +255,11 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
 
   class ObjectClass(
     @Poko.Skip override val type: IrClass,
-    override val annotations: MetroAnnotations<IrAnnotation>,
+    override val annotations: MetroAnnotations<MetroIrAnnotation>,
     override val typeKey: IrTypeKey,
   ) : IrBinding, BindingWithAnnotations, InjectedClassBinding<ObjectClass> {
     override val dependencies: List<IrContextualTypeKey> = emptyList()
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
     override val parameters: Parameters = Parameters.empty()
     override val isImplicitlyDeferrable: Boolean = true
 
@@ -283,7 +282,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
 
     override fun toString() = renderDescriptionDiagnostic(short = true, underlineTypeKey = false)
 
-    override fun withMapKey(mapKey: IrAnnotation?): ObjectClass {
+    override fun withMapKey(mapKey: MetroIrAnnotation?): ObjectClass {
       if (mapKey == null) return this
       return ObjectClass(type, annotations.copy(mapKey = mapKey), typeKey)
     }
@@ -295,7 +294,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
   @Poko
   class Provided(
     @Poko.Skip val providerFactory: ProviderFactory,
-    override val annotations: MetroAnnotations<IrAnnotation>,
+    override val annotations: MetroAnnotations<MetroIrAnnotation>,
     override val contextualTypeKey: IrContextualTypeKey,
     override val parameters: Parameters,
   ) : StaticBinding {
@@ -313,7 +312,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     override val isSuspend: Boolean
       get() = providerFactory.function.isSuspend
 
-    override val scope: IrAnnotation?
+    override val scope: MetroIrAnnotation?
       get() = annotations.scope
 
     val intoSet: Boolean
@@ -322,7 +321,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     val elementsIntoSet: Boolean
       get() = annotations.isElementsIntoSet
 
-    val mapKey: IrAnnotation? = annotations.mapKey
+    val mapKey: MetroIrAnnotation? = annotations.mapKey
     override val typeKey: IrTypeKey = contextualTypeKey.typeKey
 
     val isIntoMultibinding
@@ -332,10 +331,10 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       get() = providerFactory.callableId.callableName.asString()
 
     /** The `@Origin` annotation on the provider container, if present. */
-    private val originAnnotation: IrConstructorCall? by irLazy {
-      providerFactory.function.parentClassOrNull
-        ?.findAnnotations(Symbols.ClassIds.metroOrigin)
-        ?.firstOrNull()
+    private val originAnnotation: IrAnnotation? by irLazy {
+      providerFactory.function.parentClassOrNull?.getAnnotation(
+        Symbols.ClassIds.metroOrigin.asSingleFqName(),
+      )
     }
 
     /**
@@ -480,7 +479,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     val kotlinClassMap: IrContextualTypeKey? = null,
   ) : StaticBinding {
     val ir = bindsCallable?.function
-    override val annotations: MetroAnnotations<IrAnnotation> =
+    override val annotations: MetroAnnotations<MetroIrAnnotation> =
       bindsCallable?.callableMetadata?.annotations ?: MetroAnnotations.none()
     override val isAlias: Boolean = true
 
@@ -495,7 +494,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       return graph.requireBinding(aliasedType)
     }
 
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
     override val dependencies: List<IrContextualTypeKey> by irLazy {
       listOf(kotlinClassMap ?: IrContextualTypeKey.create(aliasedType))
     }
@@ -559,7 +558,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     @Poko.Skip override val type: IrClass,
     @Poko.Skip val targetBinding: ConstructorInjected,
     @Poko.Skip val function: IrSimpleFunction,
-    override val annotations: MetroAnnotations<IrAnnotation>,
+    override val annotations: MetroAnnotations<MetroIrAnnotation>,
     override val parameters: Parameters,
     override val typeKey: IrTypeKey,
     /**
@@ -572,14 +571,14 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     override val nameHint: String
       get() = type.name.asString()
 
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
     override val contextualTypeKey: IrContextualTypeKey = IrContextualTypeKey(typeKey)
     override val reportableDeclaration: IrDeclarationWithName
       get() = type
 
     override val isImplicitlyDeferrable: Boolean = true
 
-    override fun withMapKey(mapKey: IrAnnotation?): AssistedFactory {
+    override fun withMapKey(mapKey: MetroIrAnnotation?): AssistedFactory {
       if (mapKey == null) return this
       return AssistedFactory(
         type,
@@ -652,7 +651,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     )
 
     override val dependencies: List<IrContextualTypeKey> = emptyList()
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
     override val parameters: Parameters = Parameters.empty()
     override val isImplicitlyDeferrable: Boolean = true
 
@@ -716,7 +715,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
 
   data class Absent(override val typeKey: IrTypeKey) : IrBinding {
     override val dependencies: List<IrContextualTypeKey> = emptyList()
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
     override val nameHint: String
       get() = reportCompilerBug("Should never be called")
 
@@ -767,7 +766,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     override val dependencies: List<IrContextualTypeKey> by irLazy {
       listOf(IrContextualTypeKey(ownerKey))
     }
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
     override val nameHint: String by irLazy {
       buildString {
         append(graph.name)
@@ -788,7 +787,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     override val parameters: Parameters = Parameters.empty()
 
     override val reportableDeclaration: IrDeclarationWithName? by irLazy {
-      getter?.propertyIfAccessorCompat?.expectAs<IrDeclarationWithName>()
+      getter?.propertyIfAccessor?.expectAs<IrDeclarationWithName>()
     }
 
     override fun renderDescriptionDiagnostic(short: Boolean, underlineTypeKey: Boolean): String {
@@ -824,7 +823,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     override val contextualTypeKey: IrContextualTypeKey,
     /** The original `@Multibinds` declaration, if any. Note this may point at a fake override. */
     @Poko.Skip var declaration: IrSimpleFunction?,
-    val multibindsAnnotation: IrAnnotation?,
+    val multibindsAnnotation: MetroIrAnnotation?,
     val isSet: Boolean,
     val isMap: Boolean,
     /** Corresponds to @MultibindsElement.bindingId */
@@ -835,7 +834,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     val sourceBindings: MutableSet<IrTypeKey> = TreeSet(),
   ) : IrBinding {
     override val typeKey: IrTypeKey = contextualTypeKey.typeKey
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
     private var dependenciesFinalized = false
 
     /** Dependencies are in the order the generated collection visits its contributors. */
@@ -937,7 +936,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       context(context: IrMetroContext)
       fun fromMultibindsDeclaration(
         getter: IrSimpleFunction,
-        multibinds: IrAnnotation,
+        multibinds: MetroIrAnnotation,
         contextualTypeKey: IrContextualTypeKey,
       ): Multibinding {
         return create(
@@ -962,7 +961,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       private fun create(
         typeKey: IrTypeKey,
         declaration: IrSimpleFunction?,
-        multibinds: IrAnnotation?,
+        multibinds: MetroIrAnnotation?,
         allowEmpty: Boolean = false,
       ): Multibinding {
         val rawType = typeKey.type.rawType()
@@ -1036,7 +1035,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
         .plus(supertypeMembersInjectorKeys)
     }
 
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
 
     override val nameHint: String by irLazy { "${targetClassId.shortClassName}MembersInjector" }
 
@@ -1099,7 +1098,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
 
     // The scope field always returns null for GraphExtension
     // Use shouldBeScoped to check if this binding needs to be scoped
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
 
     override val nameHint: String by irLazy { typeKey.type.rawType().name.asString() }
 
@@ -1135,7 +1134,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     override val reportableDeclaration: IrDeclarationWithName = accessor
     override val contextualTypeKey: IrContextualTypeKey = IrContextualTypeKey(typeKey)
     override val parameters: Parameters = Parameters.empty()
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
     override val nameHint: String by irLazy { "${typeKey.type.rawType().name.asString()}Factory" }
 
     override fun renderDescriptionDiagnostic(short: Boolean, underlineTypeKey: Boolean) =
@@ -1178,7 +1177,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
     override val reportableDeclaration: IrDeclarationWithName = declaration
     override val contextualTypeKey: IrContextualTypeKey = IrContextualTypeKey(typeKey)
     override val parameters: Parameters = Parameters.empty()
-    override val scope: IrAnnotation? = null
+    override val scope: MetroIrAnnotation? = null
     override val nameHint: String by irLazy {
       "$wrapperKey${wrappedType.rawType().name.asString()}"
     }

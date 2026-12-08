@@ -75,11 +75,20 @@ jobs:
     runs-on: ubuntu-slim
     outputs:
       matrix: ${{ steps.generate.outputs.matrix }}
+      functional-matrix: ${{ steps.generate.outputs.functional-matrix }}
       default_kotlin_version: ${{ steps.generate.outputs.default_kotlin_version }}
       latest_kotlin_version: ${{ steps.generate.outputs.latest_kotlin_version }}
+      classified_dump_versions: ${{ steps.generate.outputs.classified_dump_versions }}
+      bootstrap_kotlin_version: ${{ steps.generate.outputs.bootstrap_kotlin_version }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Gradle
+        uses: ./.github/actions/setup-gradle
+        with:
+          encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          cache-read-only: true
 
       - name: Generate matrix
         id: generate
@@ -91,6 +100,9 @@ jobs:
     if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # Register one Kotlin version only (see configure() in build-logic/src/main/kotlin/DevKit.kt)
+      METRO_TEST_SINGLE_VERSION: true
     permissions:
       contents: read
 
@@ -109,9 +121,10 @@ jobs:
 
       - name: Check root project
         run: |
-          ./scripts/run-ci-gradle.sh check --continue --quiet \
-            -x :compiler:test \
-            -x :compiler-tests:test \
+          ./scripts/run-ci-gradle.sh check :compiler:checkDiagnosticsDocs --continue --quiet \
+            -x :compiler:check \
+            -x :compiler-tests:check \
+            -x :gradle-plugin:allVersionedFunctionalTests \
             -x :gradle-plugin:functionalTest \
             ${{ github.ref != 'refs/heads/main' && '-Dorg.gradle.configuration-cache.read-only=true' || '' }}
 
@@ -143,6 +156,9 @@ jobs:
       fail-fast: false
     env:
       METRO_TEST_OMIT_REDUNDANT_MIRRORS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.default_kotlin_version || matrix.kotlin-compiler == needs.generate-matrix.outputs.latest_kotlin_version }}
+      # Register one Kotlin version only (see configure() in build-logic/src/main/kotlin/DevKit.kt)
+      METRO_TEST_SINGLE_VERSION: true
+      METRO_TEST_VERSION_ARGS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.bootstrap_kotlin_version && '-Pkotlin.compiler.plugin.devkit.useLatestBootstrap=true' || format('-Pkotlin.compiler.plugin.devkit.defaultTestVersion={0}', matrix.kotlin-compiler) }}
     permissions:
       contents: read
 
@@ -159,8 +175,9 @@ jobs:
 
       - name: Test compiler
         run: |
-          ./scripts/run-ci-gradle.sh :compiler:test :compiler-tests:test --continue --quiet \
-            '-Pmetro.testCompilerVersion=${{ matrix.kotlin-compiler }}' \
+          ./scripts/run-ci-gradle.sh :compiler:defaultTest :compiler-tests:defaultTest --continue --quiet \
+            "$METRO_TEST_VERSION_ARGS" \
+            '-Pkotlin.compiler.plugin.devkit.classifiedDumpVersions=${{ needs.generate-matrix.outputs.classified_dump_versions }}' \
             "-Pmetro.testOmitRedundantMirrors=$METRO_TEST_OMIT_REDUNDANT_MIRRORS" \
             -Pmetro.excludeJsBoxTests \
             -Pmetro.compilerTestParallelism=4 \
@@ -192,10 +209,13 @@ jobs:
     if: needs.changes.outputs.full == 'true'
     timeout-minutes: 40
     strategy:
-      matrix: ${{ fromJson(needs.generate-matrix.outputs.matrix) }}
+      matrix: ${{ fromJson(needs.generate-matrix.outputs.functional-matrix) }}
       fail-fast: false
     env:
       METRO_TEST_OMIT_REDUNDANT_MIRRORS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.default_kotlin_version || matrix.kotlin-compiler == needs.generate-matrix.outputs.latest_kotlin_version }}
+      # Register one Kotlin version only (see configure() in build-logic/src/main/kotlin/DevKit.kt)
+      METRO_TEST_SINGLE_VERSION: true
+      METRO_TEST_VERSION_ARGS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.bootstrap_kotlin_version && '-Pkotlin.compiler.plugin.devkit.useLatestBootstrap=true' || format('-Pkotlin.compiler.plugin.devkit.defaultTestVersion={0}', matrix.kotlin-compiler) }}
       METRO_TESTKIT_CONFIGURATION_CACHE: ${{ matrix.kotlin-compiler != needs.generate-matrix.outputs.default_kotlin_version }}
       # A fixed version gives local publications stable filenames and wins over transitive Metro releases.
       METRO_TESTKIT_VERSION: 9999.0.0-testkit
@@ -223,8 +243,8 @@ jobs:
           if [[ "$METRO_TESTKIT_CONFIGURATION_CACHE" == 'true' ]]; then
             fixture_cache_args+=(-Pmetro.testkitConfigurationCache=true -Pmetro.testkitConfigurationCacheReadOnly=false)
           fi
-          ./scripts/run-ci-gradle.sh :gradle-plugin:functionalTest --continue --quiet \
-            '-Pmetro.testCompilerVersion=${{ matrix.kotlin-compiler }}' \
+          ./scripts/run-ci-gradle.sh :gradle-plugin:defaultFunctionalTest --continue --quiet \
+            "$METRO_TEST_VERSION_ARGS" \
             "-Pmetro.testOmitRedundantMirrors=$METRO_TEST_OMIT_REDUNDANT_MIRRORS" \
             -Pmetro.functionalTestKmpTarget=jvm \
             -Pmetro.functionalTestMaxParallelForks=2 \
@@ -237,8 +257,8 @@ jobs:
       - name: Test companion blocks on every KMP target
         if: github.ref == 'refs/heads/main' && matrix.kotlin-compiler == needs.generate-matrix.outputs.latest_kotlin_version
         run: |
-          ./scripts/run-ci-gradle.sh :gradle-plugin:functionalTest --continue --quiet \
-            '-Pmetro.testCompilerVersion=${{ matrix.kotlin-compiler }}' \
+          ./scripts/run-ci-gradle.sh :gradle-plugin:defaultFunctionalTest --continue --quiet \
+            "$METRO_TEST_VERSION_ARGS" \
             "-Pmetro.testOmitRedundantMirrors=$METRO_TEST_OMIT_REDUNDANT_MIRRORS" \
             -Pmetro.functionalTestKmpTarget=all \
             "-PVERSION_NAME=$METRO_TESTKIT_VERSION" -PRELEASE_SIGNING_ENABLED=false \
@@ -257,15 +277,18 @@ jobs:
         if: failure()
         with:
           annotate_only: true
-          report_paths: 'gradle-plugin/build/test-results/functionalTest/*.xml'
+          report_paths: 'gradle-plugin/build/test-results/**/*.xml'
           check_name: 'Test Report - Gradle compatibility / ${{ matrix.kotlin-compiler }}'
 
   shaded-compiler-smoke:
     name: shaded compiler / JDK 21
-    needs: changes
+    needs: [changes, generate-matrix]
     if: needs.changes.outputs.full == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      # Register one Kotlin version only (see configure() in build-logic/src/main/kotlin/DevKit.kt)
+      METRO_TEST_SINGLE_VERSION: true
     permissions:
       contents: read
 
@@ -292,16 +315,17 @@ jobs:
 
       - name: Test shaded compiler
         run: |
-          ./scripts/run-ci-gradle.sh :compiler-tests:test --quiet \
+          ./scripts/run-ci-gradle.sh :compiler-tests:defaultTest --quiet \
+            '-Pkotlin.compiler.plugin.devkit.classifiedDumpVersions=${{ needs.generate-matrix.outputs.classified_dump_versions }}' \
             -Pmetro.testJavaVersion=21 \
             "-Dorg.gradle.java.installations.paths=$METRO_TEST_JAVA_HOME" \
             --tests 'dev.zacsweers.metro.compiler.ShadedCompilerTest.optional terminal providers initialize from the shaded compiler jar' \
-            --tests 'dev.zacsweers.metro.compiler.DiagnosticTestGenerated$Rich.testMissingBindingRich' \
+            --tests 'dev.zacsweers.metro.compiler.*.DiagnosticTestGenerated$Rich.testMissingBindingRich' \
             ${{ github.ref != 'refs/heads/main' && '-Dorg.gradle.configuration-cache.read-only=true' || '' }}
 
       - name: Test shaded compiler through Gradle
         run: |
-          ./scripts/run-ci-gradle.sh :gradle-plugin:functionalTest --quiet \
+          ./scripts/run-ci-gradle.sh :gradle-plugin:defaultFunctionalTest --quiet \
             -Pmetro.testJavaVersion=21 \
             "-Dorg.gradle.java.installations.paths=$METRO_TEST_JAVA_HOME" \
             --tests 'dev.zacsweers.metro.gradle.MetroArtifactsTest.shaded compiler renders rich diagnostics' \
@@ -336,7 +360,9 @@ jobs:
         suite: ${{ fromJSON(github.ref != 'refs/heads/main' && '["smoke"]' || '["standard", "fast-init", "contribution-providers"]') }}
     env:
       # PR smoke tests use the default compiler. Main runs the full JS suites with the latest compiler.
-      METRO_TEST_COMPILER_VERSION: ${{ matrix.suite == 'smoke' && needs.generate-matrix.outputs.default_kotlin_version || needs.generate-matrix.outputs.latest_kotlin_version }}
+      METRO_LATEST_VERSION_ARGS: ${{ needs.generate-matrix.outputs.latest_kotlin_version == needs.generate-matrix.outputs.bootstrap_kotlin_version && '-Pkotlin.compiler.plugin.devkit.useLatestBootstrap=true' || format('-Pkotlin.compiler.plugin.devkit.defaultTestVersion={0}', needs.generate-matrix.outputs.latest_kotlin_version) }}
+      # Register one Kotlin version only (see configure() in build-logic/src/main/kotlin/DevKit.kt)
+      METRO_TEST_SINGLE_VERSION: true
     permissions:
       contents: read
 
@@ -353,29 +379,29 @@ jobs:
       - name: Run JS box smoke tests
         if: matrix.suite == 'smoke'
         run: |
-          ./scripts/run-ci-gradle.sh :compiler-tests:test --quiet \
-            "-Pmetro.testCompilerVersion=$METRO_TEST_COMPILER_VERSION" \
-            --tests 'dev.zacsweers.metro.compiler.JsBoxTestGenerated$Api.testBindsInGeneratedContributesTo_SeparateCompilation' \
-            --tests 'dev.zacsweers.metro.compiler.JsBoxTestGenerated$Inject$Assisted.testBasicAssistedInject' \
-            --tests 'dev.zacsweers.metro.compiler.JsBoxTestGenerated$Multibindings.testMapProviderLazyValues' \
-            --tests 'dev.zacsweers.metro.compiler.JsBoxTestGenerated$Suspend.testMixedSuspendChain' \
-            --tests 'dev.zacsweers.metro.compiler.JsFastInitBoxTestGenerated$Dependencygraph$Sharding.testSwitchingSuspendProvidersWithShards' \
+          ./scripts/run-ci-gradle.sh :compiler-tests:defaultTest --quiet \
+            '-Pkotlin.compiler.plugin.devkit.classifiedDumpVersions=${{ needs.generate-matrix.outputs.classified_dump_versions }}' \
+            --tests 'dev.zacsweers.metro.compiler.*.JsBoxTestGenerated$Api.testBindsInGeneratedContributesTo_SeparateCompilation' \
+            --tests 'dev.zacsweers.metro.compiler.*.JsBoxTestGenerated$Inject$Assisted.testBasicAssistedInject' \
+            --tests 'dev.zacsweers.metro.compiler.*.JsBoxTestGenerated$Multibindings.testMapProviderLazyValues' \
+            --tests 'dev.zacsweers.metro.compiler.*.JsBoxTestGenerated$Suspend.testMixedSuspendChain' \
+            --tests 'dev.zacsweers.metro.compiler.*.JsFastInitBoxTestGenerated$Dependencygraph$Sharding.testSwitchingSuspendProvidersWithShards' \
             ${{ github.ref != 'refs/heads/main' && '-Dorg.gradle.configuration-cache.read-only=true' || '' }}
 
       # Companion blocks need the latest compiler.
       - name: Run companion-block JS box smoke test
         if: matrix.suite == 'smoke'
         run: |
-          ./scripts/run-ci-gradle.sh :compiler-tests:test --quiet \
-            '-Pmetro.testCompilerVersion=${{ needs.generate-matrix.outputs.latest_kotlin_version }}' \
-            --tests 'dev.zacsweers.metro.compiler.JsBoxTestGenerated$Companionblocks.testGraphBlockInheritedFactory' \
+          ./scripts/run-ci-gradle.sh :compiler-tests:defaultTest --quiet \
+            "$METRO_LATEST_VERSION_ARGS" \
+            --tests 'dev.zacsweers.metro.compiler.*.JsBoxTestGenerated$Companionblocks.testGraphBlockInheritedFactory' \
             -Dorg.gradle.configuration-cache.read-only=true
 
       - name: Run Wasm contribution hint smoke tests
         if: matrix.suite == 'smoke'
         run: |
-          ./gradlew :gradle-plugin:functionalTest --quiet \
-            '-Pmetro.testCompilerVersion=${{ needs.generate-matrix.outputs.latest_kotlin_version }}' \
+          ./gradlew :gradle-plugin:defaultFunctionalTest --quiet \
+            "$METRO_LATEST_VERSION_ARGS" \
             -Pmetro.functionalTestKmpTarget=wasmJs \
             --tests 'dev.zacsweers.metro.gradle.incremental.BindingContainerMultibindingICTests.contributionScopeChangeInMultiModuleProject*' \
             --tests 'dev.zacsweers.metro.gradle.incremental.GenerateContributionProvidersICTests.scopeChangeInContributionProviderTriggersDownstreamRecompilation*' \
@@ -384,23 +410,23 @@ jobs:
       - name: Run standard JS box tests
         if: matrix.suite == 'standard'
         run: |
-          ./scripts/run-ci-gradle.sh :compiler-tests:test --quiet \
-            "-Pmetro.testCompilerVersion=$METRO_TEST_COMPILER_VERSION" \
-            --tests 'dev.zacsweers.metro.compiler.JsBoxTestGenerated*'
+          ./scripts/run-ci-gradle.sh :compiler-tests:defaultTest --quiet \
+            "$METRO_LATEST_VERSION_ARGS" \
+            --tests 'dev.zacsweers.metro.compiler.*.JsBoxTestGenerated*'
 
       - name: Run FastInit JS box tests
         if: matrix.suite == 'fast-init'
         run: |
-          ./scripts/run-ci-gradle.sh :compiler-tests:test --quiet \
-            "-Pmetro.testCompilerVersion=$METRO_TEST_COMPILER_VERSION" \
-            --tests 'dev.zacsweers.metro.compiler.JsFastInitBoxTestGenerated*'
+          ./scripts/run-ci-gradle.sh :compiler-tests:defaultTest --quiet \
+            "$METRO_LATEST_VERSION_ARGS" \
+            --tests 'dev.zacsweers.metro.compiler.*.JsFastInitBoxTestGenerated*'
 
       - name: Run contribution provider JS box tests
         if: matrix.suite == 'contribution-providers'
         run: |
-          ./scripts/run-ci-gradle.sh :compiler-tests:test --quiet \
-            "-Pmetro.testCompilerVersion=$METRO_TEST_COMPILER_VERSION" \
-            --tests 'dev.zacsweers.metro.compiler.JsContributionProvidersBoxTestGenerated*'
+          ./scripts/run-ci-gradle.sh :compiler-tests:defaultTest --quiet \
+            "$METRO_LATEST_VERSION_ARGS" \
+            --tests 'dev.zacsweers.metro.compiler.*.JsContributionProvidersBoxTestGenerated*'
 
       - name: (Fail-only) Upload reports
         if: failure()
@@ -550,6 +576,9 @@ jobs:
     if: github.ref == 'refs/heads/main'
     name: multiplatform / ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    env:
+      # Register one Kotlin version only (see configure() in build-logic/src/main/kotlin/DevKit.kt)
+      METRO_TEST_SINGLE_VERSION: true
     permissions:
       contents: read
     # Windows runners default to PowerShell, which mis-parses gradle `-Pkey.with.dots=value` args
@@ -597,7 +626,7 @@ jobs:
       - name: Check IC tests (Linux)
         if: runner.os == 'Linux'
         run: |
-          ./scripts/run-ci-gradle.sh :gradle-plugin:functionalTest --continue --quiet \
+          ./scripts/run-ci-gradle.sh :gradle-plugin:defaultFunctionalTest --continue --quiet \
             -Pmetro.functionalTestKmpTarget=all \
             -Pmetro.functionalTestMaxParallelForks=2 \
             -Pmetro.testkitConfigurationCache=true \
@@ -610,7 +639,7 @@ jobs:
       - name: Check IC tests (macOS)
         if: ${{ !cancelled() && contains(fromJSON('["native", "portable"]'), matrix.partition) }}
         run: |
-          ./scripts/run-ci-gradle.sh :gradle-plugin:functionalTest --continue --quiet \
+          ./scripts/run-ci-gradle.sh :gradle-plugin:defaultFunctionalTest --continue --quiet \
             -Pmetro.functionalTestKmpTarget=all \
             -Pmetro.functionalTestMaxParallelForks=${{ matrix.forks }} \
             -Pmetro.functionalTestMacosPartition=${{ matrix.partition }} \
@@ -622,7 +651,7 @@ jobs:
         if: runner.os == 'Windows'
         # `all` exercises every KmpTarget entry on this OS — host native is OS-specific (macosArm64,
         # mingwX64, etc.), so each runner covers a different native target naturally.
-        run: ./gradlew :runtime:allTests :runtime-coroutines:allTests :gradle-plugin:functionalTest --continue --quiet -Pmetro.functionalTestKmpTarget=all
+        run: ./gradlew :runtime:allTests :runtime-coroutines:allTests :gradle-plugin:defaultFunctionalTest --continue --quiet -Pmetro.functionalTestKmpTarget=all
 
       # This run covers the committed npm locks on every host.
       # The separate samples job regenerates its locks first.

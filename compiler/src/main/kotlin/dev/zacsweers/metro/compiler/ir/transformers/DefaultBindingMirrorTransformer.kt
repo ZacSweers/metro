@@ -8,12 +8,12 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metro.compiler.Origins
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.ir.DefaultBindingLookup
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
-import dev.zacsweers.metro.compiler.ir.findAnnotations
 import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedClass
 import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
 import dev.zacsweers.metro.compiler.ir.qualifierAnnotation
@@ -70,7 +70,7 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
     return cache
       .getOrPut(declaration.classIdOrFail) {
         val defaultBindingAnnotation =
-          declaration.findAnnotations(metroSymbols.classIds.defaultBindingAnnotation).singleOrNull()
+          declaration.getAnnotation(metroSymbols.classIds.defaultBindingAnnotation.asSingleFqName())
             ?: return@getOrPut Optional.empty()
 
         val mirrorClass =
@@ -124,9 +124,7 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
         bindingType.qualifierAnnotation() ?: mirrorClass.parentAsClass.qualifierAnnotation()
       }
     // Remove the qualifier if present here
-    val finalType = bindingType.removeAnnotations { anno: IrConstructorCall ->
-      anno == qualifier?.ir
-    }
+    val finalType = bindingType.removeAnnotations { anno -> anno == qualifier?.ir }
 
     // Generate the defaultBinding() function in the mirror class
     val function =
@@ -138,7 +136,7 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
         )
         .apply {
           body = stubExpressionBody()
-          qualifier?.let { addAnnotationCompat(it.ir.deepCopyWithSymbols()) }
+          qualifier?.let { annotations += it.ir.deepCopyWithSymbols() }
           // Register as metadata visible
           metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(this)
         }

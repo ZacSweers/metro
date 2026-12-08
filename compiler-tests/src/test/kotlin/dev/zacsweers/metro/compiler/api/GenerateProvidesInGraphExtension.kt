@@ -4,7 +4,7 @@ package dev.zacsweers.metro.compiler.api
 
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
@@ -22,6 +22,7 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationArgumentMapping
 import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildGetClassCall
+import org.jetbrains.kotlin.fir.expressions.builder.buildResolvedQualifier
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
@@ -90,10 +91,8 @@ private val PROVIDER_NAME = Name.identifier("provideString")
  * }
  * ```
  */
-internal class GenerateProvidesInGraphExtension(
-  session: FirSession,
-  compatContext: CompatContext,
-) : MetroFirDeclarationGenerationExtension(session), CompatContext by compatContext {
+internal class GenerateProvidesInGraphExtension(session: FirSession) :
+  MetroFirDeclarationGenerationExtension(session) {
 
   companion object {
     val ANNOTATION_FQ_NAME = FqName("test.GenerateProvidesInGraph")
@@ -197,7 +196,7 @@ internal class GenerateProvidesInGraphExtension(
     val provideStringFunction = createMemberFunction(owner, Key, PROVIDER_NAME, stringType)
     provideStringFunction.replaceAnnotations(listOf(buildProvidesAnnotation()))
 
-    return listOf(provideStringFunction.symbol as FirNamedFunctionSymbol)
+    return listOf(provideStringFunction.symbol)
   }
 
   // -- Annotation builders --
@@ -225,7 +224,13 @@ internal class GenerateProvidesInGraphExtension(
       argumentMapping = buildAnnotationArgumentMapping {
         mapping[Name.identifier("scope")] = buildGetClassCall {
           argumentList = buildArgumentList {
-            arguments += buildResolvedQualifierCompat(scopeClassId, scopeSymbol, scopeType)
+            arguments += buildResolvedQualifier {
+              packageFqName = scopeClassId.packageFqName
+              relativeClassFqName = scopeClassId.relativeClassName
+              setSymbolAndQualifier(scopeClassId, scopeSymbol)
+              resolvedToCompanionObject = false
+              coneTypeOrNull = scopeType
+            }
           }
           coneTypeOrNull =
             StandardClassIds.KClass.toLookupTag()
@@ -255,9 +260,7 @@ internal class GenerateProvidesInGraphExtension(
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension =
-      GenerateProvidesInGraphExtension(session, compatContext)
+    ): MetroFirDeclarationGenerationExtension = GenerateProvidesInGraphExtension(session)
   }
 }
 

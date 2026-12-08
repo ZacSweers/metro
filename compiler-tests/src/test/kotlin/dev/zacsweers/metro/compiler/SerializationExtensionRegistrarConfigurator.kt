@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler
 
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
-import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
 import org.jetbrains.kotlin.test.model.TestModule
@@ -15,7 +14,6 @@ import org.jetbrains.kotlinx.serialization.compiler.fir.FirSerializationExtensio
 
 class SerializationFirExtensionRegistrarConfigurator(testServices: TestServices) :
   EnvironmentConfigurator(testServices) {
-  @OptIn(ExperimentalCompilerApi::class)
   override fun CompilerPluginRegistrar.ExtensionStorage.registerCompilerExtensions(
     module: TestModule,
     configuration: CompilerConfiguration,
@@ -28,7 +26,6 @@ class SerializationFirExtensionRegistrarConfigurator(testServices: TestServices)
 
 class SerializationIrExtensionRegistrarConfigurator(testServices: TestServices) :
   EnvironmentConfigurator(testServices) {
-  @OptIn(ExperimentalCompilerApi::class)
   override fun CompilerPluginRegistrar.ExtensionStorage.registerCompilerExtensions(
     module: TestModule,
     configuration: CompilerConfiguration,

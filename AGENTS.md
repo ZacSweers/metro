@@ -8,11 +8,12 @@ See @README.md, @docs, and @.github/CONTRIBUTING.md for project overview.
 
 When running tests, run focused/neighborhood tests primarily while iterating. The test suite is large and expensive to run now.
 
-- `./gradlew :compiler:test` - Run legacy compiler tests
-- `./gradlew :compiler-tests:test` - Run new compiler tests
-- `./gradlew :compiler-tests:test --tests '*MyTest*'` - Run a focused compiler test
-- `./gradlew :compiler-tests:test -Pmetro.compilerTestHeapSize=5g --tests '*JsBoxTestGenerated*MyTest*'` - Run a focused JS box test with more heap, without selecting stress tests
-- `./gradlew :gradle-plugin:functionalTest` - Run Gradle integration tests
+- `./gradlew :compiler:defaultTest` - Run legacy compiler tests
+- `./gradlew :compiler-tests:defaultTest` - Run new compiler tests
+- `./gradlew :compiler-tests:defaultTest --tests '*MyTest*'` - Run a focused compiler test
+- `./gradlew :compiler-tests:k230Test` - Run compiler tests against a single Kotlin version
+- `./gradlew :compiler-tests:defaultTest -Pmetro.compilerTestHeapSize=5g --tests '*JsBoxTestGenerated*MyTest*'` - Run a focused JS box test with more heap, without selecting stress tests
+- `./gradlew :gradle-plugin:defaultFunctionalTest` - Run Gradle integration tests
 - `./gradlew -p samples check` - Run sample project tests
 - `./metrow check` - Runs _all_ validation and tests in the project (tests, linting, API validation). This is expensive.
 
@@ -78,7 +79,7 @@ Metro is a compile-time dependency injection framework implemented as a Kotlin c
 - Diagnostic tests (`data/diagnostic/`) - Error reporting and validation
 - Dump tests (`data/dump/`) - FIR/IR tree inspection and verification
 
-To create a new test, add a source file under the appropriate directory. The JUnit suites are generated into `compiler-tests/build/generated/compilerTests/` on every test run and aren't checked in. `./gradlew :compiler-tests:generateTests` generates them on its own.
+To create a new test, add a source file under the appropriate directory. The JUnit suites are generated into `compiler-tests/build/test-gen/` on every test run and aren't checked in. `./gradlew :compiler-tests:generateTests` generates them on its own.
 
 For Compose-heavy JS tests that exhaust the default 2g heap, use `-Pmetro.compilerTestHeapSize=5g` with a focused `--tests` filter. Do not use `-Pmetro.enableLargeTests` for this: that property selects only `*StressTest*` tests. See `compiler-tests/README.md` for both workflows.
 
@@ -117,7 +118,7 @@ For Compose-heavy JS tests that exhaust the default 2g heap, use `-Pmetro.compil
 ## Testing New Features
 
 1. Add compiler tests in `compiler-tests/src/test/data/` using the appropriate test type
-2. Run a focused selection with `./gradlew :compiler-tests:test --tests '*MyTest*'`.
+2. Run a focused selection with `./gradlew :compiler-tests:defaultTest --tests '*MyTest*'`.
 3. Test integration with samples in `samples/` directory
 
 ## Important Notes
