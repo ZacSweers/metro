@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.asName
+import dev.zacsweers.metro.compiler.compat.annotationsCompat
 import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.contributionProviderAnnotationIdentity
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
@@ -83,7 +84,6 @@ import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrAnnotation
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.overrides.isEffectivelyPrivate
 import org.jetbrains.kotlin.ir.types.IrType
@@ -964,7 +964,7 @@ internal class ContributionIrTransformer(
 
   sealed interface Contribution {
     val origin: ClassId
-    val annotation: IrConstructorCall
+    val annotation: IrAnnotation
 
     sealed interface BindingContribution : Contribution {
       val callableName: String
@@ -1057,12 +1057,12 @@ internal class ContributionIrTransformer(
 
     data class ContributesTo(
       override val origin: ClassId,
-      override val annotation: IrConstructorCall,
+      override val annotation: IrAnnotation,
     ) : Contribution
 
     data class ContributesBinding(
       override val annotatedType: IrClass,
-      override val annotation: IrConstructorCall,
+      override val annotation: IrAnnotation,
       override val buildAnnotations: IrFunction.() -> List<IrAnnotation>,
     ) : Contribution, BindingContribution {
       override val callableName: String = "binds"
@@ -1070,7 +1070,7 @@ internal class ContributionIrTransformer(
 
     data class ContributesIntoSetBinding(
       override val annotatedType: IrClass,
-      override val annotation: IrConstructorCall,
+      override val annotation: IrAnnotation,
       override val buildAnnotations: IrFunction.() -> List<IrAnnotation>,
     ) : Contribution, BindingContribution {
       override val callableName: String = "bindIntoSet"
@@ -1078,7 +1078,7 @@ internal class ContributionIrTransformer(
 
     data class ContributesIntoMapBinding(
       override val annotatedType: IrClass,
-      override val annotation: IrConstructorCall,
+      override val annotation: IrAnnotation,
       override val buildAnnotations: IrFunction.() -> List<IrAnnotation>,
     ) : Contribution, BindingContribution {
       override val callableName: String = "bindIntoMap"
@@ -1108,7 +1108,7 @@ internal class ContributionIrTransformer(
     val contributesIntoSetAnnotations = metroSymbols.classIds.contributesIntoSetAnnotations
     val contributesIntoMapAnnotations = metroSymbols.classIds.contributesIntoMapAnnotations
     val contributions = mutableSetOf<Contribution>()
-    for (annotation in contributingSymbol.annotations) {
+    for (annotation in contributingSymbol.annotationsCompat()) {
       val annotationClassId = annotation.annotationClass.classId ?: continue
       when (annotationClassId) {
         in contributesToAnnotations -> {

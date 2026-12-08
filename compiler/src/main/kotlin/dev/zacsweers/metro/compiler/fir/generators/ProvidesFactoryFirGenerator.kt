@@ -19,6 +19,7 @@ import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.providerFactoryClassId
 import dev.zacsweers.metro.compiler.reportCompilerBug
+import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.isObject
 import org.jetbrains.kotlin.fir.FirSession
@@ -251,7 +252,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession) :
       annotationTypeRef = anno.defaultType().toFirResolvedTypeRef()
 
       argumentMapping = buildAnnotationArgumentMapping {
-        mapping[Name.identifier("callableName")] =
+        mapping[Symbols.Names.callableName] =
           buildLiteralExpression(
             source = null,
             kind = ConstantValueKind.String,
@@ -278,7 +279,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession) :
           } else {
             ""
           }
-        mapping[Name.identifier("propertyName")] =
+        mapping[Symbols.Names.propertyName] =
           buildLiteralExpression(
             source = null,
             kind = ConstantValueKind.String,

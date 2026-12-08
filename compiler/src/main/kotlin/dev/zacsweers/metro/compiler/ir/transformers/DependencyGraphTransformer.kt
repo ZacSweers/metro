@@ -111,7 +111,7 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.overrides.FakeOverrideBuilderStrategy
 import org.jetbrains.kotlin.ir.overrides.IrFakeOverrideBuilder
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
@@ -220,7 +220,7 @@ internal class DependencyGraphTransformer(
 
   internal fun processGraph(
     dependencyGraphDeclaration: IrClass,
-    dependencyGraphAnno: IrConstructorCall,
+    dependencyGraphAnno: IrAnnotation,
     graphImpl: IrClass,
   ) {
     try {
@@ -246,7 +246,7 @@ internal class DependencyGraphTransformer(
    */
   internal fun applyIrContributionMergeIfNeeded(
     graphDeclaration: IrClass,
-    graphAnnotation: IrConstructorCall,
+    graphAnnotation: IrAnnotation,
     metroGraph: IrClass,
   ) {
     if (
@@ -348,7 +348,7 @@ internal class DependencyGraphTransformer(
    */
   private fun processGraphInner(
     dependencyGraphDeclaration: IrClass,
-    dependencyGraphAnno: IrConstructorCall,
+    dependencyGraphAnno: IrAnnotation,
     metroGraph: IrClass,
   ): IrBindingGraph.BindingGraphResult? {
     val graphClassId = dependencyGraphDeclaration.classIdOrFail
@@ -512,7 +512,7 @@ internal class DependencyGraphTransformer(
   private fun prepareDependencyGraph(
     graphClassId: ClassId,
     dependencyGraphDeclaration: IrClass,
-    dependencyGraphAnno: IrConstructorCall,
+    dependencyGraphAnno: IrAnnotation,
     metroGraph: IrClass,
     parentContextReader: ParentContextReader?,
     diagnosticTag: String,

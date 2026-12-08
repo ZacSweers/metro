@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.ir
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.asName
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.metroAnnotations
@@ -17,13 +18,12 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrTypeParameter
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.util.callableId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
-import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.isPropertyAccessor
 import org.jetbrains.kotlin.ir.util.kotlinFqName
@@ -133,7 +133,7 @@ internal fun IrAnnotationContainer.irCallableMetadata(
 }
 
 context(context: IrMetroContext)
-internal fun IrConstructorCall.toIrCallableMetadata(
+internal fun IrAnnotation.toIrCallableMetadata(
   signatureFunction: IrSimpleFunction,
   sourceAnnotations: MetroAnnotations<MetroIrAnnotation>?,
   signatureCarrier: SignatureCarrier = SignatureCarrier.MIRROR_FUNCTION,
@@ -146,8 +146,8 @@ internal fun IrConstructorCall.toIrCallableMetadata(
       signatureParent
     }
   val parentClass = clazz.parentAsClass
-  val callableName = getAnnotationStringValue("callableName")
-  val propertyName = getAnnotationStringValue("propertyName")
+  val callableName = getAnnotationStringValue(Symbols.Names.callableName)
+  val propertyName = getAnnotationStringValue(Symbols.Names.propertyName)
   // Read back the original offsets in the original source
   val annoStartOffset = constArgumentOfTypeAt<Int>(2)!!
   val annoEndOffset = constArgumentOfTypeAt<Int>(3)!!

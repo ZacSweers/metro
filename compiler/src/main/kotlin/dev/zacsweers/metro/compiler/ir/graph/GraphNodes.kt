@@ -104,7 +104,7 @@ import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.classFqName
 import org.jetbrains.kotlin.ir.types.classOrFail
@@ -148,7 +148,7 @@ internal class GraphNodes(
     bindingStack: IrBindingStack,
     diagnosticTag: String,
     metroGraph: IrClass? = null,
-    dependencyGraphAnno: IrConstructorCall? = null,
+    dependencyGraphAnno: IrAnnotation? = null,
   ): GraphNode {
     if (!graphDeclaration.origin.isSyntheticGeneratedGraph) {
       val sourceGraph = graphDeclaration.sourceGraphIfMetroGraph
@@ -209,7 +209,7 @@ internal class GraphNodes(
     private val graphDeclaration: IrClass,
     private val bindingStack: IrBindingStack,
     metroGraph: IrClass? = null,
-    cachedDependencyGraphAnno: IrConstructorCall? = null,
+    cachedDependencyGraphAnno: IrAnnotation? = null,
   ) : IrMetroContext by nodeCache, TraceScope by traceScope {
     private val metroGraph = metroGraph ?: graphDeclaration.metroGraphOrNull
     private val metroDeclarations: MetroDeclarations = nodeCache.metroDeclarations

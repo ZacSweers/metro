@@ -198,7 +198,7 @@ private class CircuitIrFactoryTargetResolver(
     codegenTarget: CircuitCodegenTarget,
   ): CircuitIrFactoryTarget? {
     val annotation =
-      targetClass.annotations.firstOrNull { annotation ->
+      targetClass.annotationsCompat().firstOrNull { annotation ->
         annotation.codegenTarget() == codegenTarget
       } ?: return null
     val (screenType, scopeType) = annotation.extractCircuitInjectArgs() ?: return null
@@ -241,7 +241,7 @@ private class CircuitIrFactoryTargetResolver(
     codegenTarget: CircuitCodegenTarget,
   ): CircuitIrFactoryTarget? {
     val annotation =
-      function.annotations.firstOrNull { annotation ->
+      function.annotationsCompat().firstOrNull { annotation ->
         annotation.codegenTarget() == codegenTarget
       } ?: return null
     val (screenType, scopeType) = annotation.extractCircuitInjectArgs() ?: return null
@@ -336,7 +336,7 @@ private class CircuitIrFactoryTargetResolver(
     return null
   }
 
-  private fun IrConstructorCall.extractCircuitInjectArgs(): Pair<IrClassSymbol, IrClassSymbol>? {
+  private fun IrAnnotation.extractCircuitInjectArgs(): Pair<IrClassSymbol, IrClassSymbol>? {
     val screenSymbol =
       classReferenceArgument(CircuitNames.screen, fallbackIndex = 0)?.symbol as? IrClassSymbol
         ?: return null

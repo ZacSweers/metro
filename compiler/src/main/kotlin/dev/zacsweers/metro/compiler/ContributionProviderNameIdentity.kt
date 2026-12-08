@@ -37,9 +37,9 @@ import org.jetbrains.kotlin.fir.types.ConeStarProjection
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.isMarkedNullable
 import org.jetbrains.kotlin.fir.types.type
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.expressions.IrConst
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.expressions.IrSpreadElement
@@ -191,7 +191,7 @@ internal fun MetroIrAnnotation.contributionProviderAnnotationIdentity(
   implicitClassId: ClassId? = null,
 ): String = ir.contributionProviderAnnotationIdentity(implicitClassId)
 
-private fun IrConstructorCall.contributionProviderAnnotationIdentity(
+private fun IrAnnotation.contributionProviderAnnotationIdentity(
   implicitClassId: ClassId? = null,
 ): String {
   val classId = symbol.owner.parentAsClass.classIdOrFail
@@ -217,7 +217,7 @@ private fun IrExpression.contributionProviderArgumentIdentity(): String =
     is IrClassReference ->
       generatedNameIdentity("class", classType.classOrNull?.owner?.classId?.asString())
     is IrGetEnumValue -> generatedNameIdentity("enum", symbol.owner.fqNameWhenAvailable?.asString())
-    is IrConstructorCall -> contributionProviderAnnotationIdentity()
+    is IrAnnotation -> contributionProviderAnnotationIdentity()
     is IrVararg ->
       generatedNameIdentity(
         "array",

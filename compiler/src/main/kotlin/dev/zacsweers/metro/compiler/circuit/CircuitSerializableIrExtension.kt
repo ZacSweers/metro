@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
+import dev.zacsweers.metro.compiler.compat.annotationsCompat
 import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
@@ -29,7 +30,7 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.util.addChild
@@ -124,7 +125,7 @@ private class CircuitSerializableIrDeclarationGenerator(
     if (serializedClass.isActualDeclaration) return
 
     val annotation =
-      serializedClass.annotations.firstOrNull { annotation ->
+      serializedClass.annotationsCompat().firstOrNull { annotation ->
         annotation.symbol.owner.parentAsClass.classId == CircuitClassIds.CircuitSerializable
       } ?: return
     val serializedType = serializedClass.classId ?: return
@@ -141,7 +142,7 @@ private class CircuitSerializableIrDeclarationGenerator(
     )
   }
 
-  private fun IrConstructorCall.circuitSerializableScope(): IrClassSymbol? {
+  private fun IrAnnotation.circuitSerializableScope(): IrClassSymbol? {
     return classReferenceArgument(CircuitNames.scope, fallbackIndex = 0)?.symbol as? IrClassSymbol
   }
 
