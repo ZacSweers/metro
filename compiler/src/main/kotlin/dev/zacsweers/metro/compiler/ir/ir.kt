@@ -2398,9 +2398,7 @@ internal fun patchQualifierAnnotation(
     parameter.annotationsAnnotatedWith(context.metroSymbols.classIds.qualifierAnnotations).toSet()
   parameter.annotations -= annotationsToRemove
   // Add the correct qualifier if present
-  correctQualifier?.let {
-    parameter.annotations += it
-  }
+  correctQualifier?.let { parameter.annotations += it }
 }
 
 /**
