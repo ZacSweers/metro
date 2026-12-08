@@ -155,7 +155,7 @@ private fun FirExpression.contributionProviderArgumentIdentity(session: FirSessi
       is FirGetClassCall,
       is FirAnnotationCall,
       is FirVarargArgumentsExpression ->
-        return (evaluated as FirExpression).contributionProviderArgumentIdentity(session)
+        return evaluated.contributionProviderArgumentIdentity(session)
     }
   }
   if (this is FirPropertyAccessExpression) {

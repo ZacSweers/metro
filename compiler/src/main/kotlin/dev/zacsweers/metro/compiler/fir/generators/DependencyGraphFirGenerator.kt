@@ -413,7 +413,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
       return it
     }
     val userType = typeRef as? FirUserTypeRef ?: return null
-    val typeSource = userType.source ?: return null
+    val typeSource = userType.source
     val parts =
       userType.qualifier.map { part ->
         val arguments = FirTypeArgumentListImpl(part.typeArgumentList.source)
@@ -630,7 +630,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
       outerClassId = outerClassId.outerClassId
     }
 
-    val source = userTypeRef.source ?: return null
+    val source = userTypeRef.source
     // Finding the class only needs its qualified name, so type arguments can stay unresolved.
     val classifierTypeRef =
       typeRefFromQualifierParts(userTypeRef.isMarkedNullable, source) {

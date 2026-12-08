@@ -1080,7 +1080,7 @@ private fun FirTypeAliasSymbol.expandedClassId(session: FirSession): ClassId? {
 
   val typeResolver = session.metroFirBuiltIns.typeAliasResolverFactory.create(this) ?: return null
   val userTypeRef = expandedTypeRef as? FirUserTypeRef ?: return null
-  val source = userTypeRef.source ?: return null
+  val source = userTypeRef.source
   // Contribution discovery runs before generic arguments have resolved. Class identity only needs
   // the qualifier names, and kotlinc supports resolving bare types at this phase. Use a fresh ref
   // so normal type resolution still validates the original arguments later.
