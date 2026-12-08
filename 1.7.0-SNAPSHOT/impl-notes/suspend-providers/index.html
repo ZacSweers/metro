@@ -2195,7 +2195,7 @@
 <h2 id="tracing">Tracing<a class="headerlink" href="#tracing" title="Permanent link">&para;</a></h2>
 <p>Suspend traces follow the coroutine across suspension and thread changes. <code>TracedSuspendProvider</code> wraps provider values, while direct suspend expressions use <code>MetroTraceContext.traceSuspend</code>. Both paths delegate to <code>Tracer.traceCoroutine</code>.</p>
 <h2 id="limitations-and-future-work">Limitations and future work<a class="headerlink" href="#limitations-and-future-work" title="Permanent link">&para;</a></h2>
-<p>Metro currently initializes constructor and provider arguments sequentially in the caller&rsquo;s coroutine context. Graphs cache scoped values, but they do not own a <code>CoroutineScope</code> or <code>Job</code> and have no resource-cleanup lifecycle.</p>
+<p>Metro currently initializes constructor and provider arguments sequentially in the caller&rsquo;s coroutine context. Graphs cache scoped values, but they do not own a <code>CoroutineScope</code> or <code>Job</code>. Graphs can run <a href="../../dependency-graphs/#graph-lifecycle">lifecycle callbacks</a>.</p>
 <p>The possible additions below are independent.</p>
 <h3 id="member-injection">Member injection<a class="headerlink" href="#member-injection" title="Permanent link">&para;</a></h3>
 <p>Ordinary constructor-injected classes cannot combine suspend construction with member injection. Supporting this would require their graph-local suspend factory to construct the instance and then run the existing synchronous member injectors.</p>
@@ -2206,7 +2206,7 @@
 <p>If Metro adds a warm-up API, roots should be selected explicitly. Warming every scoped binding could run unused side effects and retain values the application never requests. Calling selected roots concurrently already lets <code>SuspendDoubleCheck</code> initialize shared dependencies once.</p>
 <p>Ordinary graph access remains sequential. If Metro adds parallel initialization, it should happen at an explicit warm-up boundary rather than at every construction site.</p>
 <h3 id="graph-lifecycle-and-resource-cleanup">Graph lifecycle and resource cleanup<a class="headerlink" href="#graph-lifecycle-and-resource-cleanup" title="Permanent link">&para;</a></h3>
-<p>Warm-up does not require a graph-owned scope. A graph lifecycle would be a separate change to the execution model.</p>
+<p>Warm-up does not require a graph-owned scope. <code>@OnGraphInit</code> and <code>@OnGraphClose</code> callbacks don’t change who owns the work.</p>
 <p>Initialization currently runs in the caller. Adding a <code>Job</code> field would not make that work a child of the graph job; Metro would have to launch it in a graph-owned scope. A design would need to define caller cancellation, dispatchers, tracing, parent and child graph ownership, and behavior after the graph is closed.</p>
 <p>Cancelling in-flight work is not resource cleanup. Closing an initialized database or other cached value needs a separate ownership and disposal contract.</p>
 <h3 id="unsupported-apis-and-shapes">Unsupported APIs and shapes<a class="headerlink" href="#unsupported-apis-and-shapes" title="Permanent link">&para;</a></h3>
@@ -2236,7 +2236,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 24, 2026 06:32:14 UTC">November 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 8, 2026 20:17:37 UTC">December 8, 2026</span>
   </span>
 
     

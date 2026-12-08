@@ -3035,13 +3035,13 @@
 <p>A dependency graph is Metro’s entry point to an object graph. Declare an interface or abstract class with <code>@DependencyGraph</code>. Its accessor properties and functions expose bindings. Use a <code>@DependencyGraph.Factory</code> when the graph needs runtime inputs.</p>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
-<p>These are synonymous with <em>components</em> and <code>@Component</code>/<code>@Component.Factory</code> in Dagger and kotlin-inject.</p>
+<p>Dagger and kotlin-inject call graphs <em>components</em>. In Dagger, <code>@Component</code> and <code>@Component.Factory</code> correspond to <code>@DependencyGraph</code> and <code>@DependencyGraph.Factory</code>.</p>
 </div>
 <div class="admonition tip">
 <p class="admonition-title">Tip</p>
 <p>“Accessors” in Metro are synonymous with Dagger’s <a href="https://dagger.dev/api/latest/dagger/Component.html#provision-methods">provision methods</a>.</p>
 </div>
-<p>Metro resolves dependencies from accessor and member injection roots. Bindings come from <code>@Provides</code> declarations in the graph or its supertypes, injected constructors, and included graph dependencies.</p>
+<p>Metro resolves dependencies from accessor and member injection roots. Lifecycle callback parameters are also roots. Bindings come from <code>@Provides</code> declarations in the graph or its supertypes, injected constructors, and included graph dependencies.</p>
 <div class="highlight"><pre><span></span><code><span class="nd">@DependencyGraph</span>
 <span class="kd">interface</span><span class="w"> </span><span class="nc">AppGraph</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="kd">val</span><span class="w"> </span><span class="nv">message</span><span class="p">:</span><span class="w"> </span><span class="kt">String</span>
@@ -3736,14 +3736,14 @@
 <li>A binding that depends on a later binding in the order needs a <code>DelegateFactory</code>.</li>
 </ul>
 </li>
-<li>Dependencies are traversed from public accessors and <code>inject()</code> functions.</li>
+<li>Dependencies are traversed from public accessors, <code>inject()</code> functions, and lifecycle callback parameters.</li>
 <li>Metro generates a factory when it compiles each provider:<ul>
 <li>Factories can be reused to avoid duplicate code.</li>
 <li>Factories copy default expressions to support optional dependencies. They are nested in the source class so those expressions can reference private members.</li>
 </ul>
 </li>
 <li>A generated graph implementation holds aggregated bindings and manages scoping.</li>
-<li>Scoped bindings are stored in provider fields backed by <code>DoubleCheck</code>.</li>
+<li>Scoped bindings are stored in provider fields backed by <code>DoubleCheck</code>. Suspending bindings use <code>SuspendDoubleCheck</code> instead.</li>
 <li>Reused unscoped providers are stored in fields.</li>
 <li><code>@Provides</code> factory parameters are stored in a field backed by <code>InstanceFactory</code>.</li>
 <li>Multibindings create new collection instances every time.</li>
@@ -3759,7 +3759,7 @@
 <h3 id="optimizations">Optimizations<a class="headerlink" href="#optimizations" title="Permanent link">&para;</a></h3>
 <p>Metro applies several optimizations to generated graph code to reduce class size and improve runtime performance.</p>
 <h4 id="unused-binding-elimination">Unused binding elimination<a class="headerlink" href="#unused-binding-elimination" title="Permanent link">&para;</a></h4>
-<p>By default, Metro removes bindings that are not reachable from any accessor or member injector function. This reduces the size of generated code and avoids unnecessary initialization work.</p>
+<p>By default, Metro removes bindings that are not reachable from any accessor, member injector function, or lifecycle callback. This reduces the size of generated code and avoids unnecessary initialization work.</p>
 <div class="highlight"><pre><span></span><code><span class="nd">@DependencyGraph</span>
 <span class="kd">interface</span><span class="w"> </span><span class="nc">AppGraph</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="kd">val</span><span class="w"> </span><span class="nv">httpClient</span><span class="p">:</span><span class="w"> </span><span class="n">HttpClient</span><span class="w">  </span><span class="c1">// This is a root - it's reachable</span>
@@ -3772,10 +3772,10 @@
 <span class="w">  </span><span class="nd">@Provides</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">provideUnusedService</span><span class="p">():</span><span class="w"> </span><span class="n">UnusedService</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">UnusedService</span><span class="p">()</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>This can be disabled via <code>metro.shrinkUnusedBindings=false</code> if you need all declared bindings to be generated (e.g., for debugging).</p>
+<p>This can be disabled via the <code>shrink-unused-bindings=false</code> compiler option if you need all declared bindings to be generated (e.g., for debugging).</p>
 <h4 id="property-collection">Property collection<a class="headerlink" href="#property-collection" title="Permanent link">&para;</a></h4>
 <p>Not all bindings need dedicated provider fields. Metro analyzes the binding graph to determine which bindings require properties and what kind:</p>
-<p><strong>Scoping</strong>: Scoped bindings (e.g. <code>@SingleIn</code>) always get a field backed by <code>DoubleCheck</code> to ensure lazy, thread-safe instantiation that is a singleton within the enclosing graph.</p>
+<p><strong>Scoping</strong>: Synchronous scoped bindings (e.g. <code>@SingleIn</code>) get a field backed by <code>DoubleCheck</code> to ensure lazy, thread-safe instantiation that is a singleton within the enclosing graph. <a href="../coroutines/">Scoped suspend bindings</a> use <code>SuspendDoubleCheck</code> and a coroutine mutex.</p>
 <p><strong>Reference counting</strong>: Unscoped bindings used only once are inlined at their call site. Bindings used two or more times get a reusable provider field to avoid duplicate instantiation logic.</p>
 <p><strong>Alias resolution</strong>: When counting references, Metro follows <code>@Binds</code> alias chains to the final implementation. If <code>Api</code> binds to <code>ApiImpl</code>, references to <code>Api</code> count toward <code>ApiImpl</code>&rsquo;s ref count.</p>
 <p><strong>Multibinding source accessors</strong>: Bindings contributed to multibindings (<code>@IntoSet</code>, <code>@IntoMap</code>) that have dependencies are extracted into <em>getter</em> properties. This avoids duplicating dependency resolution code at each multibinding collection site and avoids risking <code>MethodTooLargeException</code> issues at compile-time.</p>
@@ -3826,35 +3826,22 @@
 </table>
 </div>
 <h4 id="sharding">Sharding<a class="headerlink" href="#sharding" title="Permanent link">&para;</a></h4>
-<p>For very large graphs, even chunking may not be enough — the class itself can exceed JVM&rsquo;s class file size limits. Sharding moves initialization logic into inner shard classes, distributing the code across multiple class files while keeping provider fields on the main graph class.</p>
+<p>For very large graphs, even chunking may not be enough — the class itself can exceed JVM&rsquo;s class file size limits. Sharding distributes provider fields and their initialization logic across private nested classes called shards. The graph keeps an instance of each shard.</p>
 <div class="highlight"><pre><span></span><code><span class="c1">// Generated structure with sharding:</span>
-<span class="kd">class</span><span class="w"> </span><span class="nc">AppGraph</span><span class="err">$</span><span class="n">Impl</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">AppGraph</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="c1">// Provider fields stay on the main class</span>
-<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">repoProvider</span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="n">Repository</span><span class="o">&gt;</span>
-<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">apiProvider</span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="n">ApiService</span><span class="o">&gt;</span>
-<span class="w">  </span><span class="c1">// ... many more ...</span>
+<span class="kd">class</span><span class="w"> </span><span class="nc">Impl</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">AppGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">shard1</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Shard1</span><span class="p">()</span>
+<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">shard2</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Shard2</span><span class="p">(</span><span class="k">this</span><span class="p">)</span>
 
-<span class="w">  </span><span class="c1">// Shards hold initialization logic</span>
-<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">inner</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="nc">Shard1</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kd">fun</span><span class="w"> </span><span class="nf">initialize</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="n">repoProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">provider</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">Repository</span><span class="p">.</span><span class="na">MetroFactory</span><span class="p">.</span><span class="na">create</span><span class="p">()</span><span class="w"> </span><span class="p">}</span>
-<span class="w">      </span><span class="n">apiProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">provider</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">ApiService</span><span class="p">.</span><span class="na">MetroFactory</span><span class="p">.</span><span class="na">create</span><span class="p">(</span><span class="n">graph</span><span class="p">.</span><span class="na">repoProvider</span><span class="p">)</span><span class="w"> </span><span class="p">}</span>
-<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="nc">Shard1</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">internal</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">repoProvider</span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="n">Repository</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">Repository</span><span class="p">.</span><span class="na">MetroFactory</span><span class="p">.</span><span class="na">create</span><span class="p">()</span>
 <span class="w">  </span><span class="p">}</span>
 
-<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">inner</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="nc">Shard2</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kd">fun</span><span class="w"> </span><span class="nf">initialize</span><span class="p">()</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="c1">// ... next batch of initializations ...</span>
-<span class="w">    </span><span class="p">}</span>
-<span class="w">  </span><span class="p">}</span>
-
-<span class="w">  </span><span class="k">init</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="n">Shard1</span><span class="p">().</span><span class="na">initialize</span><span class="p">()</span>
-<span class="w">    </span><span class="n">Shard2</span><span class="p">().</span><span class="na">initialize</span><span class="p">()</span>
+<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="nc">Shard2</span><span class="p">(</span><span class="n">graph</span><span class="p">:</span><span class="w"> </span><span class="n">Impl</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="kd">internal</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">apiProvider</span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="n">ApiService</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">ApiService</span><span class="p">.</span><span class="na">MetroFactory</span><span class="p">.</span><span class="na">create</span><span class="p">(</span><span class="n">graph</span><span class="p">.</span><span class="na">shard1</span><span class="p">.</span><span class="na">repoProvider</span><span class="p">)</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Sharding respects required binding initialization order and keeps strongly connected components (valid cycles broken by <code>Provider</code>/<code>Lazy</code>) together in the same shard.</p>
+<p>Sharding respects required binding initialization order and keeps strongly connected components (valid cycles broken by <code>Provider</code>/<code>Lazy</code>) together in the same shard. A component larger than <code>keysPerGraphShard</code> gets its own shard.</p>
 <div class="admonition configuration">
 <p class="admonition-title">Configuration</p>
 <table>
@@ -3877,7 +3864,7 @@
 <td>keysPerGraphShard</td>
 <td><code>metro.keysPerGraphShard</code></td>
 <td><code>keys-per-graph-shard</code></td>
-<td>Max bindings per shard (default: <code>2000</code>)</td>
+<td>Target number of binding keys per shard (default: <code>2000</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -3896,18 +3883,19 @@
 <span class="w">  </span><span class="kd">val</span><span class="w"> </span><span class="nv">stringLength</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span>
 <span class="p">}</span>
 
-<span class="c1">// Generated structure for a graph with switching providers</span>
-<span class="kd">class</span><span class="w"> </span><span class="nc">AppGraph</span><span class="err">$</span><span class="n">Impl</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">AppGraph</span><span class="w"> </span><span class="p">{</span>
-<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">provider1</span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="kt">String</span><span class="o">&gt;</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">provider</span><span class="p">(</span><span class="n">SwitchingProvider</span><span class="o">&lt;</span><span class="kt">String</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">,</span><span class="w"> </span><span class="m">0</span><span class="p">))</span>
-<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">provider2</span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="kt">Int</span><span class="o">&gt;</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">provider</span><span class="p">(</span><span class="n">SwitchingProvider</span><span class="o">&lt;</span><span class="kt">Int</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">,</span><span class="w"> </span><span class="m">1</span><span class="p">))</span>
+<span class="c1">// Generated structure for a graph with switching providers (factory calls expanded)</span>
+<span class="kd">class</span><span class="w"> </span><span class="nc">Impl</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">AppGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">provider1</span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="kt">String</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">provider</span><span class="p">(</span><span class="n">SwitchingProvider</span><span class="o">&lt;</span><span class="kt">String</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">,</span><span class="w"> </span><span class="m">0</span><span class="p">))</span>
+<span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">provider2</span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="kt">Int</span><span class="o">&gt;</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">provider</span><span class="p">(</span><span class="n">SwitchingProvider</span><span class="o">&lt;</span><span class="kt">Int</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">,</span><span class="w"> </span><span class="m">1</span><span class="p">))</span>
 
-<span class="w">  </span><span class="nd">@Provides</span>
+<span class="w">  </span><span class="kd">override</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">stringLength</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">provider2</span><span class="p">()</span>
 
 <span class="w">  </span><span class="kd">private</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="nc">SwitchingProvider</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">(</span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">graph</span><span class="p">:</span><span class="w"> </span><span class="n">Impl</span><span class="p">,</span><span class="w"> </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">id</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">)</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="kd">override</span><span class="w"> </span><span class="kd">operator</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">invoke</span><span class="p">():</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="p">{</span>
-<span class="w">      </span><span class="k">when</span><span class="w"> </span><span class="p">(</span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="m">0</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">StringFactory</span><span class="p">.</span><span class="na">newInstance</span><span class="p">(...)</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">T</span>
-<span class="w">        </span><span class="m">1</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">IntFactory</span><span class="p">.</span><span class="na">newInstance</span><span class="p">(</span><span class="n">graph</span><span class="p">.</span><span class="na">provider1</span><span class="p">())</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">T</span>
+<span class="w">      </span><span class="k">return</span><span class="w"> </span><span class="k">when</span><span class="w"> </span><span class="p">(</span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="m">0</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">graph</span><span class="p">.</span><span class="na">provideString</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">T</span>
+<span class="w">        </span><span class="m">1</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">graph</span><span class="p">.</span><span class="na">provideInt</span><span class="p">(</span><span class="n">graph</span><span class="p">.</span><span class="na">provider1</span><span class="p">())</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">T</span>
+<span class="w">        </span><span class="k">else</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">error</span><span class="p">(</span><span class="s">"Unknown provider ID: </span><span class="si">$</span><span class="n">id</span><span class="s">"</span><span class="p">)</span>
 <span class="w">      </span><span class="p">}</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">}</span>
@@ -3956,7 +3944,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 24, 2026 06:32:14 UTC">November 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 8, 2026 20:17:37 UTC">December 8, 2026</span>
   </span>
 
     
