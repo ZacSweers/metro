@@ -904,7 +904,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
       annotationTypeRef = anno.defaultType().toFirResolvedTypeRef()
 
       argumentMapping = buildAnnotationArgumentMapping {
-        mapping[Name.identifier("callableName")] =
+        mapping[Symbols.Names.callableName] =
           buildLiteralExpression(
             source = null,
             kind = ConstantValueKind.String,

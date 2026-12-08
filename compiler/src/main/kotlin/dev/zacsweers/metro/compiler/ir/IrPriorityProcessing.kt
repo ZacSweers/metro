@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.types.coneTypeOrNull
 import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
@@ -100,7 +101,7 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
 
   context(context: IrMetroContext)
   private fun processIrAnnotation(
-    annotation: IrConstructorCall,
+    annotation: IrAnnotation,
     contributingType: IrClass,
     contributionScope: ClassId?,
     kind: PriorityKind,

@@ -72,7 +72,6 @@ import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrAnnotation
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
@@ -111,7 +110,7 @@ internal class SyntheticGraphGenerator(
   metroContext: IrMetroContext,
   private val contributionMerger: IrContributionMerger,
   private val bindingContainerResolver: IrBindingContainerResolver,
-  private val sourceAnnotation: IrConstructorCall?,
+  private val sourceAnnotation: IrAnnotation?,
   private val parentGraph: IrClass?,
   private val originDeclaration: IrDeclaration,
   private val parentExclusionDeclaration: IrDeclaration = originDeclaration,
@@ -361,7 +360,7 @@ internal class SyntheticGraphGenerator(
   }
 
   data class CreatedGraphImpl(
-    val graphAnno: IrConstructorCall,
+    val graphAnno: IrAnnotation,
     val graphImpl: IrClass,
     val factoryImpl: IrClass?,
   )

@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.annotationsCompat
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
 import dev.zacsweers.metro.compiler.compat.supportsExternalRepeatableAnnotations
 import dev.zacsweers.metro.compiler.computeMetroDefault
@@ -182,7 +183,6 @@ import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.functions
-import org.jetbrains.kotlin.ir.util.getAnnotation
 import org.jetbrains.kotlin.ir.util.getPackageFragment
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasAnnotation
@@ -328,7 +328,7 @@ internal fun IrType.rawTypeOrNull(): IrClass? {
   }
 }
 
-internal fun IrConstructorCall.classReferenceArgument(
+internal fun IrAnnotation.classReferenceArgument(
   name: Name,
   fallbackIndex: Int,
 ): IrClassReference? {
@@ -336,7 +336,7 @@ internal fun IrConstructorCall.classReferenceArgument(
   return argument as? IrClassReference
 }
 
-internal fun IrConstructorCall.classReferenceArrayArgument(
+internal fun IrAnnotation.classReferenceArrayArgument(
   name: Name,
   fallbackIndex: Int,
 ): List<IrClassReference> {
@@ -345,13 +345,8 @@ internal fun IrConstructorCall.classReferenceArrayArgument(
   return vararg.elements.filterIsInstance<IrClassReference>()
 }
 
-internal fun IrConstructorCall.getAnnotationStringValue() =
-  (arguments[0] as? IrConst)?.value as String?
-
-internal fun IrConstructorCall.getAnnotationStringValue(name: String): String {
-  val parameter = symbol.owner.parameters.single { it.name.asString() == name }
-  return (arguments[parameter.indexInParameters] as IrConst).value as String
-}
+internal fun IrAnnotation.getAnnotationStringValue(name: Name): String =
+  (getAnnotationArgument(name) as IrConst).value as String
 
 internal fun IrAnnotationContainer.isAnnotatedWithAny(names: Collection<ClassId>): Boolean {
   return annotationsIn(names.toSet()).any()
@@ -396,7 +391,7 @@ internal fun IrAnnotationContainer.annotationsIn(names: Set<ClassId>): Sequence<
 context(context: IrMetroContext)
 internal fun <Container, T> Container.repeatableAnnotationsIn(
   names: Set<ClassId>,
-  irBody: (Sequence<IrConstructorCall>) -> Sequence<T>,
+  irBody: (Sequence<IrAnnotation>) -> Sequence<T>,
   firBody: (FirSession, Sequence<FirAnnotation>) -> Sequence<T>,
 ): Sequence<T> where Container : IrAnnotationContainer, Container : IrDeclarationParent {
   val useFir = !supportsExternalRepeatableAnnotations && context.platform.isJvm()
@@ -407,8 +402,8 @@ internal fun <Container, T> Container.repeatableAnnotationsIn(
   }
 }
 
-internal fun IrAnnotationContainer.findAnnotations(classId: ClassId): Sequence<IrConstructorCall> {
-  return annotations.asSequence().filter {
+internal fun IrAnnotationContainer.findAnnotations(classId: ClassId): Sequence<IrAnnotation> {
+  return annotationsCompat().asSequence().filter {
     it.symbol.owner.parentAsClass.classId == classId
   }
 }
@@ -1483,10 +1478,10 @@ internal fun IrConstructorCall.getSingleConstBooleanArgumentOrNull(): Boolean? {
   return constArgumentOfTypeAt<Boolean>(0)
 }
 
-internal fun IrConstructorCall.getConstBooleanArgumentOrNull(name: Name): Boolean? =
+internal fun IrAnnotation.getConstBooleanArgumentOrNull(name: Name): Boolean? =
   (getAnnotationArgument(name) as IrConst?)?.value as Boolean?
 
-internal fun IrConstructorCall.replacesArgument() =
+internal fun IrAnnotation.replacesArgument() =
   (getAnnotationArgument(Symbols.Names.replaces) ?: arguments.getOrNull(replacesArgumentIndex()))
     ?.expectAsOrNull<IrVararg>()
 
@@ -1497,21 +1492,21 @@ private fun IrConstructorCall.replacesArgumentIndex(): Int {
   return if (arguments.size > 2) 2 else 1
 }
 
-internal fun IrConstructorCall.replacedClasses(): Set<IrClassReference> {
+internal fun IrAnnotation.replacedClasses(): Set<IrClassReference> {
   return replacesArgument().toClassReferences()
 }
 
-internal fun IrConstructorCall.subcomponentsArgument() =
+internal fun IrAnnotation.subcomponentsArgument() =
   getAnnotationArgument(Symbols.Names.subcomponents)?.expectAsOrNull<IrVararg>()
 
-internal fun IrConstructorCall.excludesArgument() =
+internal fun IrAnnotation.excludesArgument() =
   (getAnnotationArgument(Symbols.Names.excludes) ?: getAnnotationArgument(Symbols.Names.exclude))
     ?.expectAsOrNull<IrVararg>()
 
-internal fun IrConstructorCall.additionalScopesArgument() =
+internal fun IrAnnotation.additionalScopesArgument() =
   getAnnotationArgument(Symbols.Names.additionalScopes)?.expectAsOrNull<IrVararg>()
 
-internal fun IrConstructorCall.excludedClasses(): Set<IrClassReference> {
+internal fun IrAnnotation.excludedClasses(): Set<IrClassReference> {
   return excludesArgument().toClassReferences()
 }
 
@@ -1519,24 +1514,24 @@ internal fun Set<IrClassReference>.mapToClassIds(): Set<ClassId> {
   return mapToSet { it.classType.rawType().classIdOrFail }
 }
 
-internal fun IrConstructorCall.additionalScopes(): Set<IrClassReference> {
+internal fun IrAnnotation.additionalScopes(): Set<IrClassReference> {
   return classReferenceArrayArgument(Symbols.Names.additionalScopes, fallbackIndex = 1).toSet()
 }
 
-internal fun IrConstructorCall.includesArgument() =
+internal fun IrAnnotation.includesArgument() =
   getAnnotationArgument(Symbols.Names.includes)?.expectAsOrNull<IrVararg>()
 
-internal fun IrConstructorCall.includedClasses(): Set<IrClassReference> {
+internal fun IrAnnotation.includedClasses(): Set<IrClassReference> {
   return includesArgument().toClassReferences()
 }
 
-internal fun IrConstructorCall.bindingContainersArgument() =
+internal fun IrAnnotation.bindingContainersArgument() =
   getAnnotationArgument(Symbols.Names.bindingContainers)?.expectAsOrNull<IrVararg>()
 
-internal fun IrConstructorCall.modulesArgument() =
+internal fun IrAnnotation.modulesArgument() =
   getAnnotationArgument(Symbols.Names.modules)?.expectAsOrNull<IrVararg>()
 
-internal fun IrConstructorCall.bindingContainerClasses(
+internal fun IrAnnotation.bindingContainerClasses(
   includeModulesArg: Boolean,
 ): Set<IrClassReference> {
   // Check both
@@ -1549,19 +1544,19 @@ internal fun IrVararg?.toClassReferences(): Set<IrClassReference> {
   return this?.elements?.filterIsInstance<IrClassReference>()?.toSet().orEmpty()
 }
 
-internal fun IrConstructorCall.requireScope(): ClassId {
+internal fun IrAnnotation.requireScope(): ClassId {
   return scopeOrNull() ?: reportCompilerBug("No scope found for ${dumpKotlinLike()}")
 }
 
-internal fun IrConstructorCall.scopeOrNull(): ClassId? {
+internal fun IrAnnotation.scopeOrNull(): ClassId? {
   return scopeClassOrNull()?.classIdOrFail
 }
 
-internal fun IrConstructorCall.scopeClassOrNull(): IrClass? {
+internal fun IrAnnotation.scopeClassOrNull(): IrClass? {
   return classReferenceArgument(Symbols.Names.scope, fallbackIndex = 0)?.classType?.rawTypeOrNull()
 }
 
-internal fun IrConstructorCall.allScopes(): Set<ClassId> = buildSet {
+internal fun IrAnnotation.allScopes(): Set<ClassId> = buildSet {
   scopeOrNull()?.let { add(it) }
   addAll(additionalScopes().mapToClassIds())
 }
@@ -1573,18 +1568,18 @@ internal fun IrClass.originClassId(): ClassId? {
     ?.originOrNull()
 }
 
-internal fun IrConstructorCall.originOrNull(): ClassId? {
+internal fun IrAnnotation.originOrNull(): ClassId? {
   return originClassOrNull()?.classIdOrFail
 }
 
-internal fun IrConstructorCall.originClassOrNull(): IrClass? {
+internal fun IrAnnotation.originClassOrNull(): IrClass? {
   return classReferenceArgument(StandardNames.DEFAULT_VALUE_PARAMETER, fallbackIndex = 0)
     ?.classType
     ?.rawTypeOrNull()
 }
 
 /** Reads the `context` argument of an `@Origin` annotation, or `null` if unset. */
-internal fun IrConstructorCall.originContextOrNull(): String? {
+internal fun IrAnnotation.originContextOrNull(): String? {
   return (getAnnotationArgument(Symbols.Names.context) as? IrConst)?.value as? String
 }
 
@@ -2329,7 +2324,7 @@ internal fun IrSimpleFunction.asMemberOf(subtype: IrType): IrSimpleFunction {
 
 /** Reads first-party contribution priority, or Anvil's numeric rank when interoperability is on. */
 context(context: IrMetroContext)
-internal fun IrConstructorCall.priority(): Int {
+internal fun IrAnnotation.priority(): Int {
   val priority = (getAnnotationArgument(Symbols.Names.priority) as? IrConst)?.value as? Int
   if (priority != null) return priority
 
@@ -2704,7 +2699,7 @@ internal fun Collection<IrClass>.toIrVararg() = ifNotEmpty {
 // Also check ignoreQualifier for interop after entering interop block to prevent unnecessary
 // checks for non-interop
 context(context: IrMetroContext)
-internal fun IrConstructorCall.bindingTypeOrNull(
+internal fun IrAnnotation.bindingTypeOrNull(
   contributingClass: IrClass,
   ignoreQualifier: Boolean,
 ): IrTypeKey? {
@@ -2724,7 +2719,7 @@ internal fun IrConstructorCall.bindingTypeOrNull(
 }
 
 context(context: IrMetroContext)
-internal fun IrConstructorCall.bindingTypeArgument(): IrTypeKey? {
+internal fun IrAnnotation.bindingTypeArgument(): IrTypeKey? {
   return getAnnotationArgument(Symbols.Names.binding)?.expectAsOrNull<IrConstructorCall>()?.let {
     bindingType ->
     val type =
@@ -2733,15 +2728,15 @@ internal fun IrConstructorCall.bindingTypeArgument(): IrTypeKey? {
   }
 }
 
-internal fun IrConstructorCall.anvilKClassBoundTypeArgument(): IrType? {
+internal fun IrAnnotation.anvilKClassBoundTypeArgument(): IrType? {
   return classReferenceArgument(Symbols.Names.boundType, fallbackIndex = 1)?.classType
 }
 
-internal fun IrConstructorCall.anvilIgnoreQualifier(): Boolean {
+internal fun IrAnnotation.anvilIgnoreQualifier(): Boolean {
   return getConstBooleanArgumentOrNull(Symbols.Names.ignoreQualifier) ?: false
 }
 
-internal fun IrConstructorCall.isKiaIntoMultibinding(): Boolean =
+internal fun IrAnnotation.isKiaIntoMultibinding(): Boolean =
   getConstBooleanArgumentOrNull(Symbols.Names.multibinding) ?: false
 
 context(context: IrPluginContext)
@@ -2975,9 +2970,7 @@ context(context: IrMetroContext)
 internal fun IrClass.injectedFunctionOrNull(): IrSimpleFunctionSymbol? {
   val annotation =
     getAnnotation(Symbols.ClassIds.metroInjectedFunctionClass.asSingleFqName()) ?: return null
-  val callableName =
-    annotation.getAnnotationStringValue()?.asName()
-      ?: reportCompilerBug("Injected function class annotation is missing its callable name")
+  val callableName = annotation.getAnnotationStringValue(Symbols.Names.callableName).asName()
   val callableId = CallableId(packageFqName!!, callableName)
   return lookupFunctions(callableId).single {
     it.owner.isAnnotatedWithAny(context.metroSymbols.classIds.topLevelFunctionInjectAnnotations)

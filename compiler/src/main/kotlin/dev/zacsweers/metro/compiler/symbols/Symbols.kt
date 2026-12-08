@@ -104,6 +104,8 @@ internal class Symbols(
     const val PROVIDER = "provider"
     const val PROVIDES = "Provides"
     const val CALLABLE_METADATA = "CallableMetadata"
+    const val CALLABLE_NAME = "callableName"
+    const val PROPERTY_NAME = "propertyName"
     const val RANK = "rank"
     const val REPLACES = "replaces"
     const val SCOPE = "scope"
@@ -273,6 +275,8 @@ internal class Symbols(
     val newInstance = StringNames.NEW_INSTANCE.asName()
     val priority = StringNames.PRIORITY.asName()
     val provider = StringNames.PROVIDER.asName()
+    val propertyName = StringNames.PROPERTY_NAME.asName()
+    val callableName = StringNames.CALLABLE_NAME.asName()
     val rank = StringNames.RANK.asName()
     val receiver = "receiver".asName()
     val replaces = StringNames.REPLACES.asName()

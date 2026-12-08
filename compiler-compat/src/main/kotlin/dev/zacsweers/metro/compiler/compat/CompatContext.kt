@@ -36,6 +36,7 @@ import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
+import org.jetbrains.kotlin.ir.util.isAnnotationWithEqualFqName
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
@@ -218,7 +219,7 @@ public expect fun IrModuleFragment.createEmptyExternalPackageFragment(
   reason = CompatApi.Reason.ABI_CHANGE,
   message = "IrAnnotation arguments moved from getValueArgument(Name) to argumentMapping",
 )
-public expect fun IrConstructorCall.getAnnotationArgument(name: Name): IrExpression?
+public expect fun IrAnnotation.getAnnotationArgument(name: Name): IrExpression?
 
 /** Whether Metro supports companion blocks with this adapter. */
 @CompatApi(
@@ -308,6 +309,9 @@ public fun IrAnnotationContainer.annotationsCompat(): List<IrAnnotation> {
   @Suppress("UNCHECKED_CAST")
   return annotations as List<IrAnnotation>
 }
+
+public fun IrAnnotationContainer.getAnnotation(name: FqName): IrAnnotation? =
+  annotationsCompat().find { it.isAnnotationWithEqualFqName(name) }
 
 internal annotation class CompatApi(
   val since: String,

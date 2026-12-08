@@ -54,7 +54,7 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.types.IrErrorType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.typeOrFail
@@ -331,7 +331,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       get() = providerFactory.callableId.callableName.asString()
 
     /** The `@Origin` annotation on the provider container, if present. */
-    private val originAnnotation: IrConstructorCall? by irLazy {
+    private val originAnnotation: IrAnnotation? by irLazy {
       providerFactory.function.parentClassOrNull
         ?.findAnnotations(Symbols.ClassIds.metroOrigin)
         ?.firstOrNull()
