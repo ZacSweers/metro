@@ -8,14 +8,15 @@ import org.gradle.language.base.plugins.LifecycleBasePlugin.BUILD_GROUP
 plugins { alias(libs.plugins.kotlin.jvm) }
 
 // R8 minification infrastructure
-val r8Configuration: Configuration by configurations.creating
-val componentRuntimeClasspathConfiguration: Configuration by configurations.creating {
-  isCanBeConsumed = false
-  isCanBeResolved = true
-  attributes {
-    attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+val r8Configuration = configurations.create("r8Configuration")
+val componentRuntimeClasspathConfiguration =
+  configurations.create("componentRuntimeClasspathConfiguration") {
+    isCanBeConsumed = false
+    isCanBeResolved = true
+    attributes {
+      attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+    }
   }
-}
 
 dependencies {
   // Only used for R8 processing, not exposed transitively

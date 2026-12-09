@@ -3,7 +3,7 @@
 set -euo pipefail
 
 # Subprojects that can be targeted with -p flag
-ALL_SUBPROJECTS=("samples" "benchmark" "ide-integration-tests" "idea-plugin")
+ALL_SUBPROJECTS=("runtime" "samples" "benchmark" "ide-integration-tests" "idea-plugin")
 
 # Run a gradle command across root and specified subprojects
 # Usage: run_gradle_all "command args" [subprojects...]
@@ -55,7 +55,7 @@ run_tests() {
         echo "Running tests..."
     fi
 
-    ./gradlew :compiler:test :compiler-tests:test :gradle-plugin:functionalTest :graph-viewer:jvmTest :graph-viewer:jsNodeTest :runtime:allTests :runtime-coroutines:allTests $version_flag --quiet -x logLinkDokkaGeneratePublicationHtml -x dokkaGeneratePublicationHtml
+    ./gradlew :compiler:test :compiler-tests:test :gradle-plugin:functionalTest :graph-viewer:jvmTest :graph-viewer:jsNodeTest :runtime:runtime:allTests :runtime:runtime-coroutines:allTests $version_flag --quiet -x logLinkDokkaGeneratePublicationHtml -x dokkaGeneratePublicationHtml
     # We have to regen package locks because the kotlin yarn/node/etc build tooling is brittle
     ./gradlew -p samples kotlinWasmUpgradePackageLock kotlinUpgradePackageLock --rerun-tasks --no-build-cache --no-configuration-cache --quiet
     ./gradlew -p samples :integration-tests:allTests --quiet
@@ -106,10 +106,10 @@ case "$1" in
            fi
 
            echo "Publishing version $version locally..."
-           ./gradlew publishToMavenLocal -x dokkaGeneratePublicationHtml -PVERSION_NAME="${version}" -PRELEASE_SIGNING_ENABLED=false --rerun-tasks
+           ./gradlew publishToMavenLocal :runtime:publishToMavenLocalLibraries -x dokkaGeneratePublicationHtml -PVERSION_NAME="${version}" -PRELEASE_SIGNING_ENABLED=false --rerun-tasks
        else
            echo "Publishing version $version..."
-           ./gradlew publish -x dokkaGeneratePublicationHtml
+           ./gradlew publish :runtime:publishLibraries -x dokkaGeneratePublicationHtml
        fi
        ;;
 
@@ -306,24 +306,27 @@ case "$1" in
            regen_step "Cleaning all builds" run_gradle_all "clean --quiet --console=plain"
            regen_step "Formatting sources" kempt format --all
 
-           # apiDump only exists in root project
+           regen_step "Generating runtime API signatures" ./gradlew -p runtime apiDump --rerun-tasks --no-build-cache --no-configuration-cache --quiet --console=plain
            # apiDump has caching issues: https://youtrack.jetbrains.com/issue/KT-69684
            # shellcheck disable=SC2086  # Word splitting is intentional so empty version_flag drops out
            regen_step "Generating API signatures" ./gradlew apiDump --rerun-tasks --no-build-cache --no-configuration-cache --quiet --console=plain $version_flag
+
+           regen_step "Generating runtime dependency baselines" ./gradlew -p runtime dependencyGuardBaseline --quiet --console=plain
 
            regen_step "Generating diagnostics documentation and dependency baselines" \
                ./gradlew :compiler:generateDiagnosticsDocs dependencyGuardBaseline --quiet --console=plain
 
            if [[ "$release_baselines" = true ]]; then
-               regen_step "Promoting Metalava release baselines" ./gradlew metalavaGenerateSignature metalavaGenerateSignatureRelease --quiet --console=plain
+               regen_step "Promoting runtime Metalava release baselines" ./gradlew -p runtime metalavaGenerateSignature metalavaGenerateSignatureRelease --quiet --console=plain
+               regen_step "Promoting Metalava release baselines" ./gradlew metalavaGenerateSignature --quiet --console=plain
            fi
        else
            echo "Regenerating package locks only..."
        fi
 
-       roots=("build/js" "build/wasm" "samples/build/js" "samples/build/wasm")
-       stores=("kotlin-js-store" "kotlin-js-store/wasm" "samples/kotlin-js-store" "samples/kotlin-js-store/wasm")
-       labels=("Root JS" "Root Wasm" "Samples JS" "Samples Wasm")
+       roots=("build/js" "runtime/build/js" "runtime/build/wasm" "samples/build/js" "samples/build/wasm")
+       stores=("kotlin-js-store" "runtime/kotlin-js-store" "runtime/kotlin-js-store/wasm" "samples/kotlin-js-store" "samples/kotlin-js-store/wasm")
+       labels=("Root JS" "Runtime JS" "Runtime Wasm" "Samples JS" "Samples Wasm")
        version_file="build/metrow-package-lock-version"
        if [[ "$version" != "$(cat "$version_file" 2>/dev/null || true)" ]]; then
            refresh_manifests=true
@@ -352,7 +355,9 @@ case "$1" in
 
        if [[ "$refresh_manifests" = true || "$manifests_current" = false ]]; then
            # shellcheck disable=SC2086  # An empty version_flag contributes no argument.
-           regen_step "Refreshing root JS/Wasm npm manifests" ./gradlew rootPackageJson wasmRootPackageJson --rerun-tasks --no-build-cache --no-configuration-cache --quiet --console=plain $version_flag
+           regen_step "Refreshing root JS npm manifests" ./gradlew rootPackageJson --rerun-tasks --no-build-cache --no-configuration-cache --quiet --console=plain $version_flag
+           # shellcheck disable=SC2086
+           regen_step "Refreshing runtime JS/Wasm npm manifests" ./gradlew -p runtime rootPackageJson wasmRootPackageJson --rerun-tasks --no-build-cache --no-configuration-cache --quiet --console=plain $version_flag
            # shellcheck disable=SC2086
            regen_step "Refreshing samples JS/Wasm npm manifests" ./gradlew -p samples rootPackageJson wasmRootPackageJson --rerun-tasks --no-build-cache --no-configuration-cache --quiet --console=plain $version_flag
            # Record the refresh even when Gradle preserves identical manifest contents.
@@ -370,7 +375,7 @@ case "$1" in
        trap 'rm -rf "$lock_dir"' EXIT
        lock_start=$SECONDS
        pids=()
-       echo "Resolving four package locks in parallel..."
+       echo "Resolving ${#roots[@]} package locks in parallel..."
        for i in "${!roots[@]}"; do
            root="${roots[$i]}"
            while IFS= read -r manifest; do
@@ -410,7 +415,7 @@ case "$1" in
            mkdir -p "${stores[$i]}"
            cp "$lock_dir/${roots[$i]}/package-lock.json" "${stores[$i]}/package-lock.json"
        done
-       echo "Regenerated all four package locks in $((SECONDS - lock_start))s."
+       echo "Regenerated all ${#roots[@]} package locks in $((SECONDS - lock_start))s."
        echo "Regeneration complete ($((SECONDS - regen_start))s)."
        ;;
 

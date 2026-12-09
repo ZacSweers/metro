@@ -5,6 +5,7 @@ package dev.zacsweers.metro.sample.graphanalysis
 import dev.zacsweers.metro.Assisted
 import dev.zacsweers.metro.AssistedFactory
 import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.Binds
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.DependencyGraph
@@ -73,6 +74,7 @@ interface UserRepository
 
 // --- Contributions from a module with Companion ---
 
+@BindingContainer
 @ContributesTo(VisualizationScope::class)
 interface VisualizationModule {
   @Binds fun bindServiceA(impl: ServiceAImpl): ServiceA
@@ -111,6 +113,7 @@ class PluginC(val repo: UserRepository) : Plugin {
   override val name = "PluginC"
 }
 
+@BindingContainer
 @ContributesTo(VisualizationScope::class)
 interface PluginModule {
   @Binds @IntoSet fun bindPluginA(impl: PluginA): Plugin

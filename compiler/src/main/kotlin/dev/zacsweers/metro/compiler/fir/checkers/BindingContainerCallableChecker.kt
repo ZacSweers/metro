@@ -750,7 +750,7 @@ internal object BindingContainerCallableChecker :
         val dependencyParameters = buildList {
           addAll(declaration.contextParameters)
           if (isNamedFunction) {
-            addAll((declaration as FirFunction).valueParameters)
+            addAll(declaration.valueParameters)
           }
         }
         for (parameter in dependencyParameters) {
@@ -882,7 +882,7 @@ internal object BindingContainerCallableChecker :
 
     if (returnType != null) {
       val returnTypeParameters = mutableSetOf<FirTypeParameterSymbol>()
-      returnType.collectTypeParameterSymbols(session, returnTypeParameters)
+      returnType.collectTypeParameterSymbols(returnTypeParameters)
 
       for (typeParameter in declaration.symbol.typeParameterSymbols) {
         if (typeParameter in returnTypeParameters) {

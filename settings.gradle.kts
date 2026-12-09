@@ -16,6 +16,14 @@ plugins { id("com.gradle.develocity") }
 
 rootProject.name = "metro"
 
+dependencyResolutionManagement.versionCatalogs {
+  maybeCreate("libs").apply {
+    version("metroArtifacts", providers.gradleProperty("VERSION_NAME").get())
+  }
+}
+
+includeBuild("runtime")
+
 include(
   ":compiler",
   ":compiler-compat",
@@ -24,17 +32,7 @@ include(
   ":gradle-plugin",
   ":graphs",
   ":graph-viewer",
-  ":interop-dagger",
-  ":interop-javax",
-  ":interop-jakarta",
-  ":interop-guice",
-  ":metro-trace",
   ":metro-common",
-  ":metrox-android",
-  ":metrox-viewmodel",
-  ":metrox-viewmodel-compose",
-  ":runtime",
-  ":runtime-coroutines",
 )
 
 // Include compiler-compat versions

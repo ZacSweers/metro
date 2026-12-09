@@ -12,7 +12,8 @@ kotlin {
 
   sourceSets {
     commonMain.dependencies {
-      api("dev.zacsweers.metro:metrox-viewmodel-compose")
+      api(libs.metro.viewmodelCompose)
+      implementation(libs.compose.foundation)
       implementation(libs.compose.material3)
       implementation(libs.compose.runtime)
     }

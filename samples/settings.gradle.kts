@@ -63,6 +63,9 @@ include(
   ":weather-app",
 )
 
+// Kotlin/JS resolves npm projects through direct Gradle build participants.
+includeBuild("../runtime")
+
 includeBuild("..")
 
 develocity {

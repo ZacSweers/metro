@@ -13,6 +13,7 @@ import org.jetbrains.dokka.gradle.DokkaExtension
 import org.jetbrains.dokka.gradle.engine.parameters.VisibilityModifier
 import org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinBaseExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmCompilerOptions
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.plugin.KotlinBasePlugin
@@ -185,8 +186,12 @@ pluginManager.withPlugin("metro.publish") {
   val isNotCompiler = project.path != ":compiler" && !project.path.startsWith(":compiler-compat")
 
   if (isNotCompiler) {
-    val metroRuntimeLanguageVersion =
-      catalog.findVersion("kotlinPublished").get().requiredVersion.take(3) // Take 2.2 out of 2.2.20
+    val publishedKotlin = catalog.findVersion("kotlinPublished").get().requiredVersion
+    plugins.withType<KotlinBasePlugin> {
+      extensions.configure<KotlinBaseExtension> { coreLibrariesVersion = publishedKotlin }
+    }
+
+    val metroRuntimeLanguageVersion = publishedKotlin.take(3)
     val runtimeKotlinVersion = KotlinVersion.fromVersion(metroRuntimeLanguageVersion)
     metroExtension.languageVersion.convention(runtimeKotlinVersion)
     metroExtension.apiVersion.convention(runtimeKotlinVersion)
@@ -230,7 +235,13 @@ pluginManager.withPlugin("org.jetbrains.dokka") {
       }
       sourceLink {
         localDirectory.convention(layout.projectDirectory.dir("src"))
-        val relPath = rootProject.projectDir.toPath().relativize(projectDir.toPath())
+        val repositoryDir =
+          if (rootProject.name == "runtime") {
+            rootProject.projectDir.parentFile
+          } else {
+            rootProject.projectDir
+          }
+        val relPath = repositoryDir.toPath().relativize(projectDir.toPath())
         remoteUrl(
           providers.gradleProperty("POM_SCM_URL").map { scmUrl -> "$scmUrl/tree/main/$relPath" },
         )

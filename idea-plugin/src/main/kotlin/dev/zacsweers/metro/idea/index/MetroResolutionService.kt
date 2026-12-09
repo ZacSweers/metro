@@ -1086,9 +1086,7 @@ private constructor(
         if (!isPresentationIndexPublished(completed.index)) continue
         filePresentationBundles[completed.key] = completed.bundle
         while (filePresentationBundles.size > MAX_FILE_PRESENTATION_BUNDLES) {
-          val eldest = filePresentationBundles.entries.iterator()
-          eldest.next()
-          eldest.remove()
+          filePresentationBundles.pollFirstEntry()
         }
         val published = updatePublishedResolution { publication ->
           publication.copy(filePresentationBundles = filePresentationBundles.toMap())

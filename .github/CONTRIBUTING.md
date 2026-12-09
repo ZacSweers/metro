@@ -22,8 +22,8 @@ There are a few primary subprojects to consider.
 2. `:compiler-tests` — Compiler tests using JetBrains' official compiler testing infrastructure.
 3. `:gradle-plugin` — Metro's companion Gradle plugin implementation. Mostly just an extension API and compiler plugin wiring with KGP.
     - This is also where incremental compilation integration tests live!
-4. `:runtime` — Metro's core multiplatform runtime API. This is mostly annotations plus some small runtime APIs.
-5. `:interop-dagger` — An ancillary set of JVM-only Dagger-specific runtime APIs for interop with Dagger.
+4. `:runtime:runtime` — Metro's core multiplatform runtime API. This is mostly annotations plus some small runtime APIs.
+5. `:runtime:interop-dagger` — An ancillary set of JVM-only Dagger-specific runtime APIs for interop with Dagger.
 6. `samples/` — A separate Gradle project that contains several sample projects. This _includes_ the core artifacts as an included build. You can add this project in IntelliJ as another Gradle project to support developing both. There are also some integration tests in here.
   - `:integration-tests` — self-explanatory.
   - `:compose-viewmodels` — A multi-module integration test.
@@ -92,14 +92,11 @@ val metroLocalClone: String? = providers.gradleProperty("metro.localClone").orNu
   ?: System.getProperty("metro.localClone")
 
 if (metroLocalClone != null) {
+  includeBuild(file(metroLocalClone).resolve("runtime"))
   includeBuild(metroLocalClone) {
     dependencySubstitution {
       substitute(module("dev.zacsweers.metro:compiler")).using(project(":compiler"))
-      substitute(module("dev.zacsweers.metro:runtime")).using(project(":runtime"))
-      substitute(module("dev.zacsweers.metro:runtime-coroutines")).using(project(":runtime-coroutines"))
       substitute(module("dev.zacsweers.metro:gradle-plugin")).using(project(":gradle-plugin"))
-      substitute(module("dev.zacsweers.metro:interop-dagger")).using(project(":interop-dagger"))
-      // Add any other substitutions you need (interop-guice, metrox-*, etc)
     }
   }
 }

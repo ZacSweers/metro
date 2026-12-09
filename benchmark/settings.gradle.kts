@@ -31,6 +31,7 @@ rootProject.name = "metro-benchmark"
 val metroVersion = System.getenv("METRO_VERSION")
 
 if (metroVersion.isNullOrEmpty()) {
+  includeBuild("../runtime")
   includeBuild("..")
 }
 

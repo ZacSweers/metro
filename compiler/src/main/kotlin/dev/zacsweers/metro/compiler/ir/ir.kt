@@ -2782,6 +2782,7 @@ internal fun IrConstructorCall.isKiaIntoMultibinding(): Boolean =
   getConstBooleanArgumentOrNull(Symbols.Names.multibinding) ?: false
 
 context(context: IrPluginContext)
+@IgnorableReturnValue
 internal fun IrClass.addDefaultConstructor(): IrConstructor {
   val owner = this
   return addConstructor {

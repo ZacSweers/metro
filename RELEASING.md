@@ -8,6 +8,8 @@ Releasing
 The release script promotes the changelog, publishes artifacts, prepares the next snapshot,
 pushes the release commits and tag, and creates the GitHub release.
 
+`./metrow publish` publishes the runtime libraries from the runtime build and the tooling from the root build. The release script sets the same `VERSION_NAME` in both builds.
+
 ## IDEA plugin
 
 Pass `--publish-idea-plugin` to `release.sh` to publish the plugin with a stable release. JetBrains Marketplace and the IDE use that version's section of `CHANGELOG.md`. EAP snapshots use **Unreleased**.

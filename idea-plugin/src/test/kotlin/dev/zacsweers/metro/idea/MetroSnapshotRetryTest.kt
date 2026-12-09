@@ -830,7 +830,7 @@ class MetroSnapshotRetryTest : BasePlatformTestCase() {
     PsiDocumentManager.getInstance(project).commitAllDocuments()
     val second = prepare(builder, file)
     assertNotSame(first.source!!.librarySummary, second.source!!.librarySummary)
-    assertTrue(second.source!!.librarySummary!!.sourceClasses.addedBindings.isEmpty())
+    assertTrue(second.source.librarySummary!!.sourceClasses.addedBindings.isEmpty())
   }
 
   fun testClassDependencyEditInvalidatesCompletedClassResolution() {
@@ -847,7 +847,7 @@ class MetroSnapshotRetryTest : BasePlatformTestCase() {
     PsiDocumentManager.getInstance(project).commitAllDocuments()
     val second = prepare(builder, graph)
     assertNotSame(first.source!!.librarySummary, second.source!!.librarySummary)
-    assertTrue(second.source!!.librarySummary!!.sourceClasses.addedBindings.isEmpty())
+    assertTrue(second.source.librarySummary!!.sourceClasses.addedBindings.isEmpty())
   }
 
   /**

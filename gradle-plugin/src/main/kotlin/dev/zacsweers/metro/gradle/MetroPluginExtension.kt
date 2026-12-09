@@ -175,7 +175,8 @@ constructor(
             // Kotlin 2.3.20, all platforms are supported. JS is further gated on
             // incremental compilation being disabled in MetroGradleSubplugin.
             // https://youtrack.jetbrains.com/issue/KT-82395
-            KotlinPlatformType.entries.toSet()
+            // Older Kotlin Gradle plugins expose values() without an entries getter.
+            enumValues<KotlinPlatformType>().toSet()
           } else {
             // Only jvm/android work prior to Kotlin 2.3.20
             setOf(KotlinPlatformType.common, KotlinPlatformType.jvm, KotlinPlatformType.androidJvm)

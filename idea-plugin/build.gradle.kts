@@ -8,6 +8,7 @@ import org.commonmark.renderer.html.HtmlRenderer
 import org.jetbrains.intellij.platform.gradle.IntelliJPlatformType
 import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
 buildscript {
@@ -193,11 +194,15 @@ val publishingChannels =
     }
     .orElse(defaultPublishingChannels)
 
-metroProject { jvmTarget.set(libs.versions.ideaJvmTarget) }
+metroProject {
+  jvmTarget.set(libs.versions.ideaJvmTarget)
+  // The IDE provides the Kotlin standard library at runtime.
+  apiVersion.set(KotlinVersion.KOTLIN_2_3)
+}
 
-kotlin {
-  compilerOptions {
-    optIn.addAll(
+listOf("compileKotlin", "compileTestKotlin").forEach { taskName ->
+  tasks.named<KotlinJvmCompile>(taskName) {
+    compilerOptions.optIn.addAll(
       "dev.zacsweers.metro.graph.ExperimentalMetroGraphApi",
       // Analysis API type rendering used by MetroResolutionService
       "org.jetbrains.kotlin.analysis.api.KaExperimentalApi",
@@ -267,10 +272,7 @@ val libFixture =
   }
 
 tasks.named<KotlinJvmCompile>("compileLibFixtureKotlin") {
-  compilerOptions.freeCompilerArgs.addAll(
-    "-Xcompanion-blocks-and-extensions",
-    "-Xcontext-parameters",
-  )
+  compilerOptions.freeCompilerArgs.add("-Xcompanion-blocks-and-extensions")
 }
 
 val libFixtureJar =

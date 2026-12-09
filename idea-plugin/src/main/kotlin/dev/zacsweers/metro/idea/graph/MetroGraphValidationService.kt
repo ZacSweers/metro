@@ -88,10 +88,8 @@ internal class MetroGraphValidationService(
         changed = true
       }
       if (!changed) return this
-      val iterator = updated.entries.iterator()
-      while (updated.size > MAX_CACHED_RESULTS && iterator.hasNext()) {
-        iterator.next()
-        iterator.remove()
+      while (updated.size > MAX_CACHED_RESULTS) {
+        updated.pollFirstEntry()
       }
       return PublishedResults(clearVersion, updated.toMap())
     }
@@ -155,9 +153,7 @@ internal class MetroGraphValidationService(
       publishableResults.remove(path)
       publishableResults[path] = entry
       if (publishableResults.size > MAX_CACHED_RESULTS) {
-        val oldest = publishableResults.entries.iterator()
-        oldest.next()
-        oldest.remove()
+        publishableResults.pollFirstEntry()
       }
     }
 

@@ -19,7 +19,7 @@ kotlin {
         implementation(project(":compose-viewmodels:screen-home"))
         implementation(project(":compose-viewmodels:screen-details"))
         implementation(project(":compose-viewmodels:screen-settings"))
-        implementation("dev.zacsweers.metro:metrox-viewmodel-compose")
+        implementation(libs.metro.viewmodelCompose)
 
         implementation(libs.jetbrains.navigation3.ui)
         implementation(libs.jetbrains.lifecycle.viewmodel.navigation3)
@@ -31,7 +31,7 @@ kotlin {
     commonTest { dependencies { implementation(libs.kotlin.test) } }
     androidMain {
       dependencies {
-        implementation("dev.zacsweers.metro:metrox-android")
+        implementation(libs.metro.android)
         implementation(libs.androidx.activity)
         implementation(libs.androidx.appcompat)
         implementation(libs.androidx.core)

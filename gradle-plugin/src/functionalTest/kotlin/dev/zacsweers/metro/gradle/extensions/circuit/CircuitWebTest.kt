@@ -37,7 +37,7 @@ class CircuitWebTest(target: KmpTarget, private val generateClassesInIr: Boolean
   @Test
   fun subUiFunctionFactoriesCompileAfterAnEdit() {
     assumeTrue(
-      "Circuit and Metro runtime web KLIBs require Kotlin 2.4.0+",
+      "The Circuit web KLIBs used by this fixture require Kotlin 2.4.0+",
       getTestCompilerToolingVersion() >= KotlinToolingVersion("2.4.0"),
     )
     if (generateClassesInIr) {

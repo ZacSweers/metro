@@ -42,9 +42,9 @@ echo "Copying documentation files to mkdocs site..."
 cp .github/CONTRIBUTING.md docs/contributing.md
 cp samples/README.md docs/samples.md
 cp .github/CODE_OF_CONDUCT.md docs/code-of-conduct.md
-cp metrox-android/README.md docs/metrox-android.md
-cp metrox-viewmodel/README.md docs/metrox-viewmodel.md
-cp metrox-viewmodel-compose/README.md docs/metrox-viewmodel-compose.md
+cp runtime/metrox-android/README.md docs/metrox-android.md
+cp runtime/metrox-viewmodel/README.md docs/metrox-viewmodel.md
+cp runtime/metrox-viewmodel-compose/README.md docs/metrox-viewmodel-compose.md
 
 # Convert GitHub admonitions to MkDocs syntax in copied files
 convert_github_admonitions docs/contributing.md

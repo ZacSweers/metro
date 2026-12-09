@@ -411,8 +411,8 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     typeRef.coneTypeOrNull?.let {
       return it
     }
+    val typeSource = typeRef.source ?: return null
     val userType = typeRef as? FirUserTypeRef ?: return null
-    val typeSource = userType.source ?: return null
     val parts =
       userType.qualifier.map { part ->
         val arguments = FirTypeArgumentListImpl(part.typeArgumentList.source)
@@ -600,6 +600,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     typeResolver: MetroFirTypeResolver?,
     visited: MutableSet<Pair<ClassId, List<Name>>>,
   ): FirRegularClassSymbol? {
+    val source = superTypeRef.source
     val userTypeRef = superTypeRef as? FirUserTypeRef ?: return null
     val qualifiers = userTypeRef.qualifier.map { it.name }
 
@@ -629,7 +630,10 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
       outerClassId = outerClassId.outerClassId
     }
 
-    val source = userTypeRef.source ?: return null
+    if (source == null) {
+      return null
+    }
+
     // Finding the class only needs its qualified name, so type arguments can stay unresolved.
     val classifierTypeRef =
       typeRefFromQualifierParts(userTypeRef.isMarkedNullable, source) {

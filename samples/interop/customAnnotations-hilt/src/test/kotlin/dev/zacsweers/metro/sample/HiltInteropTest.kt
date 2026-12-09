@@ -12,7 +12,7 @@ import dev.zacsweers.metro.createGraph
 import javax.inject.Singleton
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.assertIs
 
 /** Verifies in-round `@InstallIn @Module` / `@InstallIn @EntryPoint` flow into a sibling graph. */
 class HiltInteropTest {
@@ -21,8 +21,7 @@ class HiltInteropTest {
   @Test
   fun pullsInHiltModuleAndEntryPoint() {
     val graph = createGraph<AppGraph>()
-    assertTrue(graph is GreetingEntryPoint)
-    val entryPoint = graph as GreetingEntryPoint
+    val entryPoint = assertIs<GreetingEntryPoint>(graph)
     assertEquals("Hello, Hilt!", entryPoint.greeting)
   }
 }

@@ -121,7 +121,7 @@ internal class IndexBuildProgressReporter(
     }
     val now = nanoTime()
     val phaseChanged = phase != previous?.phase
-    val countChanged = completed != previous?.completed || total != previous?.total
+    val countChanged = completed != previous?.completed || total != previous.total
     // Discovery totals grow after each batch. Only fixed totals mark the end of a phase;
     // publishing every discovery batch's empty slots would hide the next batch's activity.
     val fixedTotalComplete = !phase.discoversMoreWork && completed >= total

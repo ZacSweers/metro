@@ -18,6 +18,12 @@ val excludeIntellijPlatform =
     excludeGroup("localIde")
     excludeGroup("com.jetbrains.plugins")
     excludeGroupAndSubgroups("com.jetbrains.intellij")
+    // The IntelliJ Platform Gradle plugin publishes both modules to the Plugin Portal.
+    excludeModule(
+      "org.jetbrains.intellij.platform",
+      "org.jetbrains.intellij.platform.gradle.plugin",
+    )
+    excludeModule("org.jetbrains.intellij.platform", "intellij-platform-gradle-plugin")
   }
 
 val metroMavenCentralMirror =
@@ -132,7 +138,13 @@ extra["metroSettingsRepositories"] =
       }
 
       if (!forPlugins || includePluginMavenCentral) {
-        mavenCentral().content(excludeIntellijPlatform)
+        mavenCentral {
+          content(excludeIntellijPlatform)
+          if (buildLogic) {
+            // The Central mirror serves the Kotlin Gradle plugin's dependencies.
+            content { excludeGroup("org.jetbrains.kotlin") }
+          }
+        }
       }
       if (usePluginPortal) {
         gradlePluginPortal().content(pluginPortalContent)

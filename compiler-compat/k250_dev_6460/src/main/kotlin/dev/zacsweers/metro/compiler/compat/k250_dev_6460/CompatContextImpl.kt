@@ -23,9 +23,12 @@ import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import org.jetbrains.kotlin.fir.declarations.builder.buildNamedFunctionCopy
 import org.jetbrains.kotlin.fir.declarations.impl.FirDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.declarations.utils.isCompanionBlockMember
+import org.jetbrains.kotlin.fir.symbols.ConeTypeParameterLookupTagImpl
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
+import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.declarations.createEmptyExternalPackageFragment as createEmptyExternalPackageFragmentNative
@@ -36,6 +39,9 @@ import org.jetbrains.kotlin.name.FqName
  * 2.5.0-dev-6460.
  */
 public class CompatContextImpl : CompatContext by DelegateType() {
+  override fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol =
+    (type.lookupTag as ConeTypeParameterLookupTagImpl).typeParameterSymbol
+
   override fun KtDiagnostic.withSeverityCompat(severity: Severity): KtDiagnostic {
     return when (this) {
       is KtSimpleDiagnostic -> copy(severity = severity)
@@ -59,7 +65,7 @@ public class CompatContextImpl : CompatContext by DelegateType() {
     return createEmptyExternalPackageFragmentNative(this, FqName(packageName))
   }
 
-  override fun KtSourceElement.fakeElement(
+  override fun KtSourceElement.fakeElementCompat(
     newKind: KtFakeSourceElementKind,
     startOffset: Int,
     endOffset: Int,

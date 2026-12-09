@@ -94,10 +94,12 @@ import org.jetbrains.kotlin.fir.scopes.FirScope
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.toEffectiveVisibility
 import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
+import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import org.jetbrains.kotlin.fir.types.constructType
 import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.IrElement
@@ -132,6 +134,9 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.util.PrivateForInline
 
 public class CompatContextImpl : CompatContext {
+  override fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol =
+    type.lookupTag.typeParameterSymbol
+
   override fun KtDiagnosticsContainer.diagnosticFactory0Compat(
     severity: Severity,
     positioningStrategy: AbstractSourceElementPositioningStrategy,
@@ -177,7 +182,6 @@ public class CompatContextImpl : CompatContext {
       is KtOffsetsOnlyDiagnosticWithParameters3<*, *, *> -> copy(severity = severity)
       is KtOffsetsOnlyDiagnosticWithParameters4<*, *, *, *> -> copy(severity = severity)
       is KtDiagnosticWithoutSource -> KtDiagnosticWithoutSource(message, severity, factory)
-      else -> this
     }
   }
 
@@ -296,7 +300,7 @@ public class CompatContextImpl : CompatContext {
     return defaultValueSource
   }
 
-  override fun KtSourceElement.fakeElement(
+  override fun KtSourceElement.fakeElementCompat(
     newKind: KtFakeSourceElementKind,
     startOffset: Int,
     endOffset: Int,
@@ -325,7 +329,7 @@ public class CompatContextImpl : CompatContext {
       moduleData = session.moduleData
       this.origin = origin
 
-      source = owner.source?.fakeElement(KtFakeSourceElementKind.PluginGenerated)
+      source = owner.source?.fakeElementCompat(KtFakeSourceElementKind.PluginGenerated)
 
       val functionSymbol = FirNamedFunctionSymbol(callableId)
       symbol = functionSymbol

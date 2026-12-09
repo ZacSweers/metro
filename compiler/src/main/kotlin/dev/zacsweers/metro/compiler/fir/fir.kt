@@ -1084,8 +1084,8 @@ private fun FirTypeAliasSymbol.expandedClassId(session: FirSession): ClassId? {
   }
 
   val typeResolver = session.metroFirBuiltIns.typeAliasResolverFactory.create(this) ?: return null
+  val source = expandedTypeRef.source ?: return null
   val userTypeRef = expandedTypeRef as? FirUserTypeRef ?: return null
-  val source = userTypeRef.source ?: return null
   // Contribution discovery runs before generic arguments have resolved. Class identity only needs
   // the qualifier names, and kotlinc supports resolving bare types at this phase. Use a fresh ref
   // so normal type resolution still validates the original arguments later.
@@ -1763,43 +1763,34 @@ internal fun ConeClassLikeLookupTag.toSymbolCompat(s: FirSession): FirClassLikeS
   return toSymbol(s)
 }
 
-/**
- * Returns the symbol of this type parameter type.
- *
- * Kotlin 2.5 changed the return type of [ConeTypeParameterType.lookupTag]. Code compiled against an
- * older Kotlin version can't call it on 2.5. This goes through `ConeKotlinType.toSymbol` instead.
- * Its JVM signature is the same in every supported Kotlin version.
- */
-internal fun ConeTypeParameterType.typeParameterSymbolCompat(
-  s: FirSession,
-): FirTypeParameterSymbol {
-  return toSymbol(s) as FirTypeParameterSymbol
-}
+private val typeParameterCompatContext by lazy { CompatContext.create() }
+
+internal fun ConeTypeParameterType.typeParameterSymbolCompat(): FirTypeParameterSymbol =
+  typeParameterCompatContext.typeParameterSymbol(this)
 
 /** Adds every type parameter that appears anywhere in this type to [into]. */
 internal fun ConeKotlinType.collectTypeParameterSymbols(
-  session: FirSession,
   into: MutableSet<FirTypeParameterSymbol>,
 ) {
   when (this) {
-    is ConeTypeParameterType -> into += typeParameterSymbolCompat(session)
+    is ConeTypeParameterType -> into += typeParameterSymbolCompat()
 
-    is ConeDefinitelyNotNullType -> original.collectTypeParameterSymbols(session, into)
+    is ConeDefinitelyNotNullType -> original.collectTypeParameterSymbols(into)
 
     is ConeFlexibleType -> {
-      lowerBound.collectTypeParameterSymbols(session, into)
-      upperBound.collectTypeParameterSymbols(session, into)
+      lowerBound.collectTypeParameterSymbols(into)
+      upperBound.collectTypeParameterSymbols(into)
     }
 
     is ConeIntersectionType -> {
       for (type in intersectedTypes) {
-        type.collectTypeParameterSymbols(session, into)
+        type.collectTypeParameterSymbols(into)
       }
     }
 
     is ConeClassLikeType -> {
       for (argument in typeArguments) {
-        argument.type?.collectTypeParameterSymbols(session, into)
+        argument.type?.collectTypeParameterSymbols(into)
       }
     }
 

@@ -28,8 +28,8 @@ metro {
 }
 
 dependencies {
-  implementation("dev.zacsweers.metro:metrox-android")
-  implementation("dev.zacsweers.metro:metrox-viewmodel")
+  implementation(libs.metro.android)
+  implementation(libs.metro.viewmodel)
   implementation(libs.androidx.appcompat)
   implementation(libs.androidx.core)
   implementation(libs.androidx.fragment)

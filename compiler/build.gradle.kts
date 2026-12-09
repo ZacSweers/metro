@@ -91,7 +91,40 @@ buildConfig {
   }
 }
 
+val requestedTestCompilerVersion =
+  providers
+    .gradleProperty("metro.testCompilerVersion")
+    .orElse(providers.gradleProperty("kotlin_version"))
+    .orElse(libs.versions.kotlin)
+    .get()
+// kotlin-compile-testing 0.14.0 still calls CommonToolArguments.getErrors().
+// The compiler-tests module exercises the requested compiler directly.
+val testCompilerVersion =
+  if (
+    KotlinToolingVersion(requestedTestCompilerVersion) >= KotlinToolingVersion("2.5.20-dev-6103")
+  ) {
+    libs.versions.kotlin.get()
+  } else {
+    requestedTestCompilerVersion
+  }
+
+val compilerFixtureClasspath =
+  configurations.create("compilerFixtureClasspath") {
+    attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME)) }
+    resolutionStrategy.force("org.jetbrains.kotlin:kotlin-stdlib:$testCompilerVersion")
+  }
+
 tasks.test {
+  val fixtureFiles = compilerFixtureClasspath.incoming.files
+  inputs
+    .files(fixtureFiles)
+    .withPropertyName("compilerFixtureClasspath")
+    .withNormalizer(ClasspathNormalizer::class)
+  jvmArgumentProviders.add(
+    CommandLineArgumentProvider {
+      listOf("-Dmetro.compilerFixtureClasspath=" + fixtureFiles.asPath)
+    },
+  )
   maxParallelForks =
     providers
       .gradleProperty("metro.legacyCompilerTestMaxParallelForks")
@@ -293,7 +326,7 @@ dependencies {
   compileOnly(libs.androidx.collection)
 
   add(embedded.name, project(":metro-common"))
-  add(embedded.name, project(":runtime"))
+  add(embedded.name, libs.metro.runtime)
   add(embedded.name, libs.androidx.collection)
   add(embedded.name, libs.androidx.tracing.wire)
   add(embedded.name, libs.picnic)
@@ -309,35 +342,16 @@ dependencies {
 
   testCompileOnly(libs.poko.annotations)
 
-  testImplementation(project(":interop-dagger"))
+  compilerFixtureClasspath(libs.metro.interop.dagger)
+  compilerFixtureClasspath(libs.anvil.annotations)
+
   testImplementation(libs.kotlin.reflect)
   testImplementation(libs.kotlin.stdlib)
-  val requestedTestCompilerVersion =
-    providers
-      .gradleProperty("metro.testCompilerVersion")
-      .orElse(providers.gradleProperty("kotlin_version"))
-      .orElse(libs.versions.kotlin)
-      .get()
-  // kotlin-compile-testing 0.14.0 still calls CommonToolArguments.getErrors().
-  // The compiler-tests module exercises the requested compiler directly.
-  val testCompilerVersion =
-    if (
-      KotlinToolingVersion(requestedTestCompilerVersion) >= KotlinToolingVersion("2.5.20-dev-6103")
-    ) {
-      libs.versions.kotlin.get()
-    } else {
-      requestedTestCompilerVersion
-    }
   testRuntimeOnly("org.jetbrains.kotlin:kotlin-compiler:$testCompilerVersion")
   // Cover for https://github.com/tschuchortdev/kotlin-compile-testing/issues/274
   testImplementation(libs.kotlin.aptEmbeddable)
-  if (testCompilerVersion.startsWith("2.4")) {
-    testImplementation("dev.zacsweers.kctfork:core:0.15.0")
-    testImplementation("dev.zacsweers.kctfork:ksp:0.15.0")
-  } else {
-    testImplementation(libs.kct)
-    testImplementation(libs.kct.ksp)
-  }
+  testImplementation(libs.kct)
+  testImplementation(libs.kct.ksp)
   testImplementation(libs.okio)
   testImplementation(libs.junit)
   testImplementation(libs.kotlin.test)
@@ -346,6 +360,5 @@ dependencies {
   testImplementation(libs.coroutines.test)
   testImplementation(libs.dagger.compiler)
   testImplementation(libs.dagger.runtime)
-  testImplementation(libs.anvil.annotations)
   testImplementation(libs.androidx.collection)
 }

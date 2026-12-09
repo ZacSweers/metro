@@ -38,7 +38,11 @@ import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
  * test frameworks do not provide its JVM-specific replacement or opt-in annotation.
  */
 @Suppress("OPT_IN_USAGE_ERROR")
-open class AbstractIrDumpTest : AbstractKotlinCompilerWithTargetBackendTest(TargetBackend.JVM_IR) {
+open class AbstractIrDumpTest :
+  AbstractKotlinCompilerWithTargetBackendTest(
+    // Older test frameworks require JVM_IR. Newer versions keep it as an alias for JVM.
+    @Suppress("DEPRECATION") TargetBackend.JVM_IR,
+  ) {
   override fun createKotlinStandardLibrariesPathProvider(): KotlinStandardLibrariesPathProvider {
     return EnvironmentBasedStandardLibrariesPathProvider
   }

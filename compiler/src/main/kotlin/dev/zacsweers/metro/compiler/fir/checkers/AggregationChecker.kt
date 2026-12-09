@@ -459,7 +459,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
     // Metro infers the class's type arguments from the requested bound type.
     if (typeParameters.isNotEmpty()) {
       val boundTypeParameters = mutableSetOf<FirTypeParameterSymbol>()
-      typeKey.type.collectTypeParameterSymbols(session, boundTypeParameters)
+      typeKey.type.collectTypeParameterSymbols(boundTypeParameters)
 
       val missingTypeParameters = typeParameters.filterNot { it in boundTypeParameters }
       for (typeParameter in missingTypeParameters) {

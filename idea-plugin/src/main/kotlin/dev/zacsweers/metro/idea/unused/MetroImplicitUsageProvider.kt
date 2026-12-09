@@ -180,9 +180,7 @@ internal class MetroImplicitUsageCache(
             queuedFiles[virtualFile] =
               if (queued?.inputs == inputs) queued else ImplicitUsageRequest(virtualFile, inputs)
             if (queuedFiles.size > MAX_QUEUED_IMPLICIT_USAGE_FILES) {
-              val oldest = queuedFiles.entries.iterator()
-              oldest.next()
-              oldest.remove()
+              queuedFiles.pollFirstEntry()
               restartAfterBatch = true
             }
           }
