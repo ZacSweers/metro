@@ -134,7 +134,7 @@ public interface CompatContext {
   ): IrElement
 
   /**
-   * Limits [predicate] to classes. Kotlin versions before 2.5.20-dev-6103 can't filter lookups by
+   * Limits [predicate] to classes. Adapters before Kotlin 2.5.20-dev-8102 don't filter lookups by
    * declaration kind, so they return [predicate] unchanged.
    */
   public fun matchingClasses(predicate: LookupPredicate): LookupPredicate = predicate
