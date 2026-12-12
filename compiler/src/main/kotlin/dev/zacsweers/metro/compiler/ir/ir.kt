@@ -322,6 +322,10 @@ internal fun IrType.rawTypeOrNull(): IrClass? {
 
 private val irCompatContext: CompatContext by lazy { CompatContext.create() }
 
+/**
+ * Replaces Kotlin's inline `deepCopyWithSymbols`. Kotlin's version inlines a call to the
+ * `DeepCopySymbolRemapper` constructor, and that constructor's signature differs across compilers.
+ */
 internal inline fun <reified T : IrElement> T.deepCopyWithSymbols(
   initialParent: IrDeclarationParent? = null,
   remapper: TypeRemapper? = null,

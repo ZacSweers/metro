@@ -129,7 +129,11 @@ internal class GenerateBindsContributionExtension(
       }
     if (owner !in annotatedClasses && !matchesByAnnotation) return null
 
+    // Extract the bound type from the class's supertypes.
     val boundType = extractBoundType(owner) ?: return null
+
+    // Build the class first so klass.symbol.fir is initialized (createMemberFunction
+    // accesses owner.fir for defaultType/resolvedStatus/classKind).
     val klass =
       createNestedInterface(owner, name, Key, buildContributesToAnnotation(APP_SCOPE_CLASS_ID))
 

@@ -880,7 +880,7 @@ class BindingContainerICTests(target: KmpTarget) : BaseIncrementalCompilationTes
     val report = reportsDir.listFiles().orEmpty().single { it !in previousReports }
     val compiled = compiledSourceNames(report, compileTaskFor())
 
-    // Kotlin used to rebuild all common sources for KT-62686.
+    // Older Kotlin versions rebuild all common sources because of KT-62686.
     val compiledContainers =
       "BindingContainerA.kt" in compiled || "BindingContainerB.kt" in compiled
     val reusedContainers = "AppTest.kt" in compiled && !compiledContainers
