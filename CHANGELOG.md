@@ -6,8 +6,13 @@ Changelog
 
 - Metro now builds with Kotlin 2.5.0.
 
+### Enhancements
+
+- **[IR]** Add an experimental `parentBindingOverrideSeverity` option that reports a graph extension binding when it overrides a binding from an ancestor graph. Set it to `WARN` or `ERROR`. The default is `NONE`, so existing builds do not change. See the [overriding inherited bindings docs](docs/dependency-graphs.md#overriding-inherited-bindings) and [MEEP-2341](https://github.com/ZacSweers/metro/discussions/2341).
+
 ### Fixes
 
+- **[IR]** Report duplicate map keys when a graph extension's `@IntoMap` entry uses the same key as a scoped entry from a parent graph, or as a parent `@Binds` entry with a `@GraphPrivate` source. Previously a conflict with a scoped parent entry compiled, and the child's map silently kept the parent's value.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
 
 1.6.1
