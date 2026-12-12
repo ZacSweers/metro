@@ -13,6 +13,7 @@ import dev.zacsweers.metro.compiler.compat.k250.CompatContextImpl as DelegateTyp
 import dev.zacsweers.metro.compiler.compat.k250_dev_7307.CompatContextImpl as CompanionBlockCompat
 import kotlin.reflect.KClass
 import org.jetbrains.kotlin.AbstractKtSourceElement
+import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.descriptors.EffectiveVisibility
 import org.jetbrains.kotlin.descriptors.Modality
@@ -52,6 +53,7 @@ import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.builder.buildNamedFunctionCopy
 import org.jetbrains.kotlin.fir.declarations.impl.FirCallableDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedCallableDeclarationStatusImpl
+import org.jetbrains.kotlin.fir.extensions.CompanionObjectGenerationContext
 import org.jetbrains.kotlin.fir.extensions.DeclarationGenerationContext
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
@@ -69,6 +71,7 @@ import org.jetbrains.kotlin.fir.scopes.FirScope
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.toEffectiveVisibility
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
@@ -105,6 +108,31 @@ public class CompatContextImpl : CompatContext by DelegateType() {
 
   override fun matchingClassesOrTopLevelFunctions(predicate: LookupPredicate): LookupPredicate =
     matchingClasses(predicate) or matchingTopLevelFunctions(predicate)
+
+  override val supportsSharedCompanions: Boolean = true
+
+  override fun sharedCompanionGenerator(
+    key: GeneratedDeclarationKey,
+    needsCompanion: (FirSession, FirRegularClassSymbol) -> Boolean,
+  ): FirDeclarationGenerationExtension.Factory {
+    return FirDeclarationGenerationExtension.Factory { session ->
+      object : FirDeclarationGenerationExtension(session) {
+        override fun needsCompanionObject(
+          classSymbol: FirRegularClassSymbol,
+          context: CompanionObjectGenerationContext,
+        ): GeneratedDeclarationKey? {
+          return if (needsCompanion(session, classSymbol)) {
+            key
+          } else {
+            null
+          }
+        }
+      }
+    }
+  }
+
+  override val FirDeclarationOrigin.sharedCompanionKeys: Set<GeneratedDeclarationKey>
+    get() = (this as? FirDeclarationOrigin.Plugin.SharedCompanion)?.keys.orEmpty()
 
   override val FirClassLikeSymbol<*>.isInnerCompat: Boolean
     get() = rawStatus.isInner
