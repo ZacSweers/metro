@@ -246,6 +246,11 @@ private class ReferenceApiDeclarationFinderCompat(private val delegate: Declarat
   }
 }
 
+/**
+ * Builds a member function for [CompatContext.buildMemberFunction]. [setStatus] sets the builder's
+ * status. Kotlin 2.5.20 gave callables their own status classes, so its adapter passes a different
+ * status.
+ */
 public fun FirDeclarationGenerationExtension.buildMemberFunctionWithStatus(
   owner: FirClassLikeSymbol<*>,
   returnTypeProvider: (List<FirTypeParameterRef>) -> ConeKotlinType,

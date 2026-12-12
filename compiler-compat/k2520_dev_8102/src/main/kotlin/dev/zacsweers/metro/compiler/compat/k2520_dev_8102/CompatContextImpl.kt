@@ -87,6 +87,13 @@ import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.FqName
 
+/**
+ * Adapts FIR predicates and declaration statuses, diagnostics, type resolution, and IR file and
+ * module APIs to Kotlin 2.5.20-dev-8102.
+ *
+ * Some overrides repeat an older adapter's source. Each adapter is compiled against its own Kotlin
+ * version, so the same source links to that version's signatures.
+ */
 public class CompatContextImpl : CompatContext by DelegateType() {
   override fun matchingClasses(predicate: LookupPredicate): LookupPredicate =
     predicate.matching(DeclarationType.CLASS)
@@ -155,7 +162,7 @@ public class CompatContextImpl : CompatContext by DelegateType() {
     status { isFun = true }
   }
 
-  // The new positioning strategy type also changes the signatures of diagnostic copy methods.
+  // Kotlin 2.5.20's positioning kinds change the signatures of the diagnostic copy methods.
   override fun KtDiagnostic.withSeverityCompat(severity: Severity): KtDiagnostic {
     return when (this) {
       is KtSimpleDiagnostic -> copy(severity = severity)
@@ -217,10 +224,13 @@ public class CompatContextImpl : CompatContext by DelegateType() {
   }
 
   override fun FirFunction.markAsCompanionBlockMemberCompat(owner: FirClassSymbol<*>): FirFunction {
+    // FIR sets the dispatch receiver type when it builds a declaration, so build a receiverless
+    // copy.
     val function = this as FirNamedFunction
     return buildNamedFunctionCopy(function) {
         symbol = function.symbol
         dispatchReceiverType = null
+        // The copy shares the original's status object. The original is discarded after this.
         (status as FirCallableDeclarationStatusImpl).isStatic = true
       }
       .also { it.containingClassForStaticMemberAttr = owner.toLookupTag() }
@@ -232,6 +242,7 @@ public class CompatContextImpl : CompatContext by DelegateType() {
     return CompanionBlockCompat().createRegistrar(pluginContext) { function, isOperator ->
       val status = function.status as FirCallableDeclarationStatusImpl
       status.isStatic = true
+      // Keep `operator` so a receiverless `invoke()` creator still supports `AppGraph()` calls.
       status.isOperator = isOperator
     }
   }

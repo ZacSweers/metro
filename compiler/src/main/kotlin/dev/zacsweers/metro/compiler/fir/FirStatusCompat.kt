@@ -10,7 +10,13 @@ import org.jetbrains.kotlin.fir.declarations.utils.effectiveVisibility as native
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 
-// Some Kotlin status utilities inline the version-specific rawStatus getter into their callers.
+// Metro's versions of Kotlin's status helpers from `org.jetbrains.kotlin.fir.declarations.utils`.
+// Kotlin's helpers are inline and call the symbol status getters. Kotlin 2.5.20 changed those
+// getters' return types, so an inlined call only links on one side of that change. These read
+// statuses through the compat context.
+//
+// Use these for symbols and declarations. Don't import Kotlin's helpers with the same names.
+
 internal val FirClassLikeSymbol<*>.isCompanion: Boolean
   get() = with(firCompatContext) { isCompanionCompat }
 
@@ -20,6 +26,7 @@ internal val FirClassLikeSymbol<*>.rawStatusCompat
 internal val FirCallableSymbol<*>.rawStatusCompat
   get() = with(firCompatContext) { rawCallableStatusCompat }
 
+/** Reads `isOverride` from the raw status, which is available before status resolution. */
 internal val FirCallableSymbol<*>.rawOverride
   get() = with(firCompatContext) { isRawOverrideCompat }
 

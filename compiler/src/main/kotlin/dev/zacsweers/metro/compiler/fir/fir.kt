@@ -883,6 +883,7 @@ internal fun FirClassSymbol<*>.constructType(
   return constructType(typeParameterRefs.mapToArray { it.symbol.toConeType() })
 }
 
+/** Compat context for top-level FIR helpers that have no session to read one from. */
 internal val firCompatContext by lazy { CompatContext.create() }
 
 // Annoyingly, FirDeclarationOrigin.Plugin does not implement equals()
