@@ -17,6 +17,7 @@ import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderCont
 
 internal class ExtensionPredicates(private val classIds: ClassIds, compatContext: CompatContext) {
 
+  // Hilt and Circuit predicates live here because their declaration filters need a CompatContext.
   internal val installInPredicate =
     compatContext.matchingClasses(annotated(HiltSymbols.InstallIn.asSingleFqName()))
 

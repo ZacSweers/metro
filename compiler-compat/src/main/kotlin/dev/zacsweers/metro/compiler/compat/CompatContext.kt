@@ -85,11 +85,19 @@ import org.jetbrains.kotlin.name.Name
 
 public interface CompatContext {
 
-  // Kotlin versions before 2.5.20-dev-6103 only support annotation-based lookups.
+  /**
+   * Limits [predicate] to classes. Kotlin versions before 2.5.20-dev-6103 can't filter lookups by
+   * declaration kind, so they return [predicate] unchanged.
+   */
   public fun matchingClasses(predicate: LookupPredicate): LookupPredicate = predicate
 
+  /** Limits [predicate] to top-level functions. Older Kotlin versions return it unchanged. */
   public fun matchingTopLevelFunctions(predicate: LookupPredicate): LookupPredicate = predicate
 
+  /**
+   * Limits [predicate] to classes and top-level functions. Older Kotlin versions return it
+   * unchanged.
+   */
   public fun matchingClassesOrTopLevelFunctions(predicate: LookupPredicate): LookupPredicate =
     predicate
 
