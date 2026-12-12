@@ -43,7 +43,6 @@ import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
-import org.jetbrains.kotlin.fir.declarations.builder.FirRegularClassBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.FirValueParameterBuilder
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirExpression
@@ -135,18 +134,6 @@ public interface CompatContext {
   )
 
   public fun ClassBuildingContext.markFunInterfaceCompat()
-
-  public fun FirRegularClassBuilder.setResolvedStatusCompat(
-    visibility: Visibility,
-    modality: Modality,
-    effectiveVisibility: EffectiveVisibility,
-  )
-
-  public fun FirFunction.replaceResolvedStatusCompat(
-    visibility: Visibility,
-    modality: Modality,
-    effectiveVisibility: EffectiveVisibility,
-  )
 
   context(_: DiagnosticContext)
   public fun DiagnosticReporter.reportOnCompat(

@@ -74,7 +74,6 @@ import org.jetbrains.kotlin.fir.declarations.FirSimpleFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
-import org.jetbrains.kotlin.fir.declarations.builder.FirRegularClassBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.FirSimpleFunctionBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.FirValueParameterBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.buildSimpleFunction
@@ -216,22 +215,6 @@ public class CompatContextImpl : CompatContext {
 
   override fun ClassBuildingContext.markFunInterfaceCompat() {
     status { isFun = true }
-  }
-
-  override fun FirRegularClassBuilder.setResolvedStatusCompat(
-    visibility: Visibility,
-    modality: Modality,
-    effectiveVisibility: EffectiveVisibility,
-  ) {
-    status = FirResolvedDeclarationStatusImpl(visibility, modality, effectiveVisibility)
-  }
-
-  override fun FirFunction.replaceResolvedStatusCompat(
-    visibility: Visibility,
-    modality: Modality,
-    effectiveVisibility: EffectiveVisibility,
-  ) {
-    replaceStatus(FirResolvedDeclarationStatusImpl(visibility, modality, effectiveVisibility))
   }
 
   override fun KtDiagnosticsContainer.diagnosticFactory0Compat(

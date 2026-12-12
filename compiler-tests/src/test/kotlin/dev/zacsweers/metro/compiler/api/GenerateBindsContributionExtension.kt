@@ -11,15 +11,9 @@ import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtensi
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import org.jetbrains.kotlin.GeneratedDeclarationKey
-import org.jetbrains.kotlin.descriptors.ClassKind
-import org.jetbrains.kotlin.descriptors.Modality
-import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
-import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
-import org.jetbrains.kotlin.fir.declarations.builder.buildRegularClass
-import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationCall
@@ -33,19 +27,16 @@ import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
-import org.jetbrains.kotlin.fir.moduleData
 import org.jetbrains.kotlin.fir.plugin.createMemberFunction
 import org.jetbrains.kotlin.fir.references.builder.buildResolvedNamedReference
 import org.jetbrains.kotlin.fir.resolve.defaultType
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
-import org.jetbrains.kotlin.fir.scopes.kotlinScopeProvider
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
-import org.jetbrains.kotlin.fir.toEffectiveVisibility
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.FirUserTypeRef
@@ -138,31 +129,9 @@ internal class GenerateBindsContributionExtension(
       }
     if (owner !in annotatedClasses && !matchesByAnnotation) return null
 
-    val nestedClassId = owner.classId.createNestedClassId(name)
-    val classSymbol = FirRegularClassSymbol(nestedClassId)
-
-    // Extract the bound type from the class's supertypes.
     val boundType = extractBoundType(owner) ?: return null
-
-    // Build the class first so classSymbol.fir is initialized (createMemberFunction
-    // accesses owner.fir for defaultType/resolvedStatus/classKind).
-    val klass = buildRegularClass {
-      resolvePhase = FirResolvePhase.BODY_RESOLVE
-      moduleData = session.moduleData
-      origin = Key.origin
-      source = owner.source
-      classKind = ClassKind.INTERFACE
-      scopeProvider = session.kotlinScopeProvider
-      this.name = nestedClassId.shortClassName
-      symbol = classSymbol
-      setResolvedStatusCompat(
-        Visibilities.Public,
-        Modality.ABSTRACT,
-        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-      )
-      superTypeRefs += session.builtinTypes.anyType
-      annotations += buildContributesToAnnotation(APP_SCOPE_CLASS_ID)
-    }
+    val klass =
+      createNestedInterface(owner, name, Key, buildContributesToAnnotation(APP_SCOPE_CLASS_ID))
 
     // Now build the @Binds function using the higher-level plugin API (avoids version-specific
     // FirSimpleFunction/FirNamedFunction types that changed in Kotlin 2.3.20).
@@ -172,7 +141,7 @@ internal class GenerateBindsContributionExtension(
     val functionName = Name.identifier("bind${owner.classId.shortClassName.identifier}")
 
     val bindsFunction =
-      createMemberFunction(classSymbol, Key, functionName, boundType) {
+      createMemberFunction(klass.symbol, Key, functionName, boundType) {
         valueParameter(paramName, implType, key = Key)
       }
     bindsFunction.replaceAnnotations(listOf(buildBindsAnnotationCall(bindsFunction.symbol)))

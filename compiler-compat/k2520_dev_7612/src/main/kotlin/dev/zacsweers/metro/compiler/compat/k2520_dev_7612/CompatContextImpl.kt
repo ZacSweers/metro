@@ -44,11 +44,9 @@ import org.jetbrains.kotlin.fir.declarations.FirDeclarationStatus
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
-import org.jetbrains.kotlin.fir.declarations.builder.FirRegularClassBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.buildNamedFunctionCopy
 import org.jetbrains.kotlin.fir.declarations.impl.FirCallableDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedCallableDeclarationStatusImpl
-import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedClassLikeDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.plugin.ClassBuildingContext
 import org.jetbrains.kotlin.fir.plugin.SimpleFunctionBuildingContext
@@ -132,24 +130,6 @@ public class CompatContextImpl : CompatContext by DelegateType() {
 
   override fun ClassBuildingContext.markFunInterfaceCompat() {
     status { isFun = true }
-  }
-
-  override fun FirRegularClassBuilder.setResolvedStatusCompat(
-    visibility: Visibility,
-    modality: Modality,
-    effectiveVisibility: EffectiveVisibility,
-  ) {
-    status = FirResolvedClassLikeDeclarationStatusImpl(visibility, modality, effectiveVisibility)
-  }
-
-  override fun FirFunction.replaceResolvedStatusCompat(
-    visibility: Visibility,
-    modality: Modality,
-    effectiveVisibility: EffectiveVisibility,
-  ) {
-    replaceStatus(
-      FirResolvedCallableDeclarationStatusImpl(visibility, modality, effectiveVisibility),
-    )
   }
 
   // The new positioning strategy type also changes the signatures of diagnostic copy methods.
