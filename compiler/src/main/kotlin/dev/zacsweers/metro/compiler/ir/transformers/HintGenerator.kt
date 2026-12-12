@@ -20,7 +20,6 @@ import dev.zacsweers.metro.compiler.symbols.Symbols
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
 import org.jetbrains.kotlin.backend.common.extensions.IrGeneratedDeclarationsRegistrar
-import org.jetbrains.kotlin.descriptors.impl.EmptyPackageFragmentDescriptor
 import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.builder.buildPackageDirective
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
@@ -125,14 +124,10 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
     */
     val fakeNewPath = Path(metadataSourceClass.fileEntry.name).parent.resolve(fileName)
     val hintFile =
-      IrFileImpl(
+      moduleFragment
+        .createFileCompat(
           fileEntry = NaiveSourceBasedFileEntryImpl(fakeNewPath.absolutePathString()),
-          packageFragmentDescriptor =
-            EmptyPackageFragmentDescriptor(
-              moduleFragment.descriptor,
-              Symbols.FqNames.metroHintsPackage,
-            ),
-          module = moduleFragment,
+          packageName = Symbols.FqNames.metroHintsPackage,
         )
         .also {
           it.metadata = FirMetadataSource.File(firFile)

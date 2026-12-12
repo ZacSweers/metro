@@ -67,6 +67,7 @@ import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.IrElement
+import org.jetbrains.kotlin.ir.IrFileEntry
 import org.jetbrains.kotlin.ir.builders.IrBuilder
 import org.jetbrains.kotlin.ir.builders.declarations.IrFieldBuilder
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
@@ -90,9 +91,15 @@ import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 public interface CompatContext {
+  public fun IrModuleFragment.createFileCompat(
+    fileEntry: IrFileEntry,
+    packageName: FqName,
+  ): IrFile
+
   // deepCopyWithSymbols inlines a version-specific DeepCopySymbolRemapper constructor.
   public fun IrElement.deepCopyWithSymbolsCompat(
     initialParent: IrDeclarationParent?,
