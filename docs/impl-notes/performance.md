@@ -483,6 +483,14 @@ The short example represents the real 25-initializer limit. Other constructor se
 
 `statements-per-init-fun` controls this limit. The same limit also bounds switching-provider dispatch helpers.
 
+### Multibinding builders
+
+A single map or set can exceed the JVM method size limit even when it has its own getter. Metro first decides where to build the multibinding using the usual sharing rules and `multibinding-getter-threshold`. If the contribution count exceeds `multibinding-chunk-size` (default `64`), Metro splits the builder operations into private methods on the class that builds the multibinding. This works independently of `statements-per-init-fun` on all targets. Set `multibinding-chunk-size` to `0` to disable it. Values below `2` have the same effect.
+
+The caller allocates one builder, passes it to each helper in order and finishes it once. Direct requests use the mutable receiver of `buildMap` or `buildSet`. Provider requests and runtime tracing use the corresponding factory builder. A shard constructor or switching provider can hold its graph reference in a local variable. In that case the caller passes the graph to each helper too.
+
+Direct sets evaluate each `@ElementsIntoSet` collection once before computing capacity. Metro keeps these collections in local variables when they fit in a single chunk. For larger groups the helpers populate a list of collection references. The caller sums their sizes in a loop and includes the individual contribution count in the capacity. It adds individual elements first and then appends each collection in order.
+
 ### Graph sharding
 
 Graph sharding is enabled by default. The default target is 2,000 binding keys per shard.
@@ -677,6 +685,7 @@ Use ordinary box tests for small generated shapes and IR dump tests when generat
 | `keys-per-graph-shard`            | `2000`        | Sets the target number of bindings per shard        |
 | `enable-switching-providers`      | `false`       | Keeps ordinary binding-specific provider generation |
 | `merged-supertype-chunk-size`     | `0`           | Leaves contribution supertypes unchunked            |
+| `multibinding-chunk-size`         | `64`          | Limits contributions per multibinding helper        |
 | `multibinding-getter-threshold`   | `25`          | Gives larger single-reader multibindings a getter   |
 | `generate-static-annotations`     | `true`        | Adds platform static factory entry points           |
 | `enable-provider-inlining`        | `true`        | Inlines eligible constant providers                 |
