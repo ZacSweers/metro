@@ -77,9 +77,7 @@ class MetroIrPrettyKotlinDumpHandler(
     val printFileName = filteredIrFiles.size > 1 || allModules.size > 1
     val modifiedOptions = options.copy(printFileName = printFileName)
     for (irFile in filteredIrFiles) {
-      val dump = irFile.copyWithStableDumpOrder().metroDumpKotlinLike(modifiedOptions)
-      // Kotlin 2.5 spells static member functions as companion functions in IR dumps.
-      builder.append(dump.replace("/* static */ fun ", "companion fun "))
+      builder.append(irFile.copyWithStableDumpOrder().metroDumpKotlinLike(modifiedOptions))
       if (MetroDirectives.METRO_DUMP_FUNCTION_EXPRESSION_TYPES in module.directives) {
         val expressionTypes = mutableListOf<String>()
         builder.appendLine("// Function expression types:")
