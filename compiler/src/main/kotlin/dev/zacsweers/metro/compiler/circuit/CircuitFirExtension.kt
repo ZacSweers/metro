@@ -199,7 +199,10 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
 
     val resolver = context.typeResolverCompat()
     val target = getOrComputeClassTarget(annotatedClass, resolver) ?: return null
-    val factoryType = factoryType(owner, target.codegenTarget, resolver) ?: return null
+
+    // A null type means the owner isn't a Presenter or Ui, which CircuitInjectClassChecker reports.
+    // Still generate the factory, because contributions and nested class names refer to it.
+    val factoryType = factoryType(owner, target.codegenTarget, resolver)
 
     // Class-based factories always have constructor params (provider or assisted factory)
     return generateFactoryClass(target, owner, factoryType, hasConstructorParams = true)
@@ -207,7 +210,8 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
 
   /**
    * Determines whether [owner]'s nested factory is a `Presenter.Factory` or a `Ui.Factory`. This
-   * does a BFS through [owner]'s supertypes for the [target]'s Presenter or Ui class.
+   * does a BFS through [owner]'s supertypes for the [target]'s Presenter or Ui class. It returns
+   * null if it finds neither.
    *
    * Nested classes can be requested before Kotlin resolves [owner]'s supertypes, so this reads them
    * through `FirSupertypeLookup`. Top-level function factories skip this search. Their factory type
@@ -375,7 +379,8 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
   private fun generateFactoryClass(
     target: CircuitFactoryTarget,
     owner: FirClassSymbol<*>?,
-    factoryType: FactoryType,
+    // Null for a class target that's neither a Presenter nor a Ui. Its factory gets no supertype.
+    factoryType: FactoryType?,
     // TODO not currently able to fully implement this
     hasConstructorParams: Boolean,
   ): FirClassLikeSymbol<*> {
@@ -383,7 +388,9 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
 
     target.factoryType = factoryType
     val key = CircuitOrigins.FactoryClass(target.codegenTarget, factoryType)
-    val supertype = target.codegenTarget.factoryClassId(factoryType).constructClassLikeType()
+    val supertype = factoryType?.let {
+      target.codegenTarget.factoryClassId(it).constructClassLikeType()
+    }
     val factoryClass =
       if (owner != null) {
         createNestedClass(
@@ -392,11 +399,15 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
           key,
           classKind = classKind,
         ) {
-          superType(supertype)
+          if (supertype != null) {
+            superType(supertype)
+          }
         }
       } else {
         createTopLevelClass(target.factoryClassId, key, classKind = classKind) {
-          superType(supertype)
+          if (supertype != null) {
+            superType(supertype)
+          }
         }
       }
 
@@ -720,7 +731,8 @@ internal class CircuitFactoryTarget(
 
   /**
    * Whether this is a Presenter or Ui factory. Function targets set this in [populateForFunction].
-   * `CircuitFirExtension` sets it for class targets when it generates the factory class.
+   * `CircuitFirExtension` sets it for class targets when it generates the factory class. It stays
+   * null for a class target that's neither.
    */
   var factoryType: FactoryType? = null
 
