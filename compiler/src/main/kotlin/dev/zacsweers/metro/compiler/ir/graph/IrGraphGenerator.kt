@@ -198,6 +198,7 @@ internal class IrGraphGenerator(
   private fun functionNamesFor(owner: IrClass): NameAllocator =
     functionNameAllocators.getOrPut(owner) {
       NameAllocator(mode = NameAllocator.Mode.COUNT).apply {
+        // Reserve existing function names before adding init and multibinding helpers.
         for (function in owner.functions) {
           reserveName(function.name.asString())
         }
@@ -1789,6 +1790,7 @@ internal class IrGraphGenerator(
 
     if (mustChunkInits) {
       trace("Generate chunked inits") {
+        // Init functions share the shard's name allocator with multibinding helpers.
         generateChunkedInits(
           shard = shard,
           shardFunctionNameAllocator = functionNamesFor(shard.shardClass),

@@ -99,13 +99,16 @@ internal class MultibindingExpressionGenerator(
         .toTargetType(actual = AccessType.PROVIDER, contextualTypeKey = contextualTypeKey)
     }
 
+    // Generate the collection with a Metro provider before adapting it to the requested wrapper.
     val transformedContextKey =
       contextualTypeKey.letIf(contextualTypeKey.requiresProviderInstance) {
         contextualTypeKey.stripIfLazy().wrapInProvider()
       }
 
     if (accessType == AccessType.INSTANCE && expressionDecorator.decoratesExpressions) {
-      // Traced providers record spans for the collection and each contribution.
+      // Runtime tracing decorates provider expressions with TracedProvider. Use that route for
+      // direct multibinding access too, so aggregate and element spans are traced by providers
+      // instead of nesting trace lambdas around generated buildSet/buildMap lambdas.
       val providerContextKey = transformedContextKey.wrapInProvider()
       val providerExpression =
         generateBindingCode(
@@ -120,6 +123,7 @@ internal class MultibindingExpressionGenerator(
     return if (binding.isSet) {
       generateSetMultibindingExpression(binding, accessType, transformedContextKey, fieldInitKey)
     } else {
+      // The map's value wrapper determines how we generate each entry.
       generateMapMultibindingExpression(binding, transformedContextKey, accessType, fieldInitKey)
     }
   }
@@ -188,6 +192,7 @@ internal class MultibindingExpressionGenerator(
     fieldInitKey: IrTypeKey?,
   ): IrExpression {
     val elementType = (binding.typeKey.type as IrSimpleType).arguments.single().typeOrFail
+    // Both buildSet and SetFactory add individual elements before @ElementsIntoSet collections.
     val (collectionProviders, individualProviders) =
       binding.dependencies
         .map { bindingGraph.requireBinding(it.typeKey) }
@@ -213,6 +218,8 @@ internal class MultibindingExpressionGenerator(
             individualProviders,
             fieldInitKey,
           )
+        // Direct multibinding getters bypass GraphExpressionGenerator's construction hooks.
+        // Trace the aggregate Set getter here.
         maybeTraceDirectExpression(set, contextualTypeKey, binding.diagnosticTypeName)
       }
 
@@ -239,6 +246,7 @@ internal class MultibindingExpressionGenerator(
         valueParameters = emptyList(),
         returnType = irBuiltIns.unitType,
       ) { function ->
+        // The lambda's extension receiver is the mutable collection shared by every chunk.
         populate(function.extensionReceiverParameterCompat!!)
       }
 
@@ -263,6 +271,7 @@ internal class MultibindingExpressionGenerator(
     val individualCount = individualProviders.size
     if (collectionProviders.isEmpty()) {
       if (individualCount == 0) {
+        // emptySet()
         return scope.irInvoke(
           callee = metroSymbols.emptySet,
           typeHint = setType,
@@ -282,6 +291,7 @@ internal class MultibindingExpressionGenerator(
       }
     }
 
+    // buildSet(capacity) { ... }
     fun IrBuilderWithScope.buildSet(
       capacity: IrExpression,
       addCollections: IrStatementsBuilder<*>.(IrValueParameter) -> Unit,
@@ -308,7 +318,8 @@ internal class MultibindingExpressionGenerator(
         addCollections(set)
       }
 
-    // Evaluate each collection once before reading its size or adding individual elements.
+    // Save each @ElementsIntoSet result before evaluating individual elements. We need its size
+    // for the initial capacity and the same collection again for addAll.
     return scope.irBlock {
       if (shouldChunk(collectionProviders.size)) {
         // Loop over the saved collections to keep both sizing and insertion bounded.
@@ -353,6 +364,9 @@ internal class MultibindingExpressionGenerator(
   ): IrExpression =
     generateBindingCode(binding, binding.contextualTypeKey, AccessType.INSTANCE, fieldInitKey)
 
+  /**
+   * Keeps the capacity calculation and addAll loop bounded for large groups of @ElementsIntoSet.
+   */
   private fun IrBuilderWithScope.buildCollectionList(
     providers: List<IrBinding>,
     collectionType: IrType,
@@ -502,6 +516,14 @@ internal class MultibindingExpressionGenerator(
     fieldInitKey: IrTypeKey?,
   ): IrExpression =
     with(scope) {
+      /*
+        val builder = SetFactory.builder<String>(1, 1)
+        builder.addProvider(FileSystemModule_Companion_ProvideString1Factory.create())
+        builder.addCollectionProvider(provideString2Provider)
+        return builder.build()
+      */
+
+      // Match the provider class that this framework's SetFactory.Builder accepts.
       val valueProviderSymbols = metroSymbols.providerSymbolsFor(elementType)
       val providerClass =
         valueProviderSymbols.setFactoryBuilderAddProviderFunction.owner.regularParameters[0]
@@ -513,8 +535,8 @@ internal class MultibindingExpressionGenerator(
       val resultType = setType.wrapInProvider(metroSymbols.metroProvider)
       val resultKey = IrContextualTypeKey(IrTypeKey(setType)).wrapInProvider()
 
-      // Some runtimes only expose the builder.
       if (collectionProviders.isEmpty()) {
+        // SetFactory.empty() avoids allocating a builder and an empty result set.
         if (individualProviders.isEmpty()) {
           valueProviderSymbols.setFactoryEmptyFunction?.let { empty ->
             return@with irInvoke(
@@ -525,6 +547,8 @@ internal class MultibindingExpressionGenerator(
           }
         }
 
+        // SetFactory.singleton(p) skips the builder for one individual element. Runtimes
+        // without a singleton helper, such as Dagger, fall through to the builder.
         val provider = individualProviders.singleOrNull()
         if (provider != null) {
           valueProviderSymbols.setFactorySingletonFunction?.let { singleton ->
@@ -543,6 +567,7 @@ internal class MultibindingExpressionGenerator(
       }
 
       return irBlock(resultType = resultType) {
+        // SetFactory.builder<T>(individualCount, collectionCount)
         val builder =
           createAndAddTemporaryVariable(
             irInvoke(
@@ -554,6 +579,7 @@ internal class MultibindingExpressionGenerator(
             nameHint = "builder",
           )
 
+        // Keep addProvider and addCollectionProvider calls in order across chunk boundaries.
         val providers = individualProviders + collectionProviders
         emitContributions(builder, providers) { generator, target, provider ->
           val add =
@@ -571,6 +597,7 @@ internal class MultibindingExpressionGenerator(
           )
         }
 
+        // Only the caller finishes the shared builder with builder.build().
         val instance =
           irInvoke(
             dispatchReceiver = irGet(builder),
@@ -589,6 +616,18 @@ internal class MultibindingExpressionGenerator(
     fieldInitKey: IrTypeKey?,
   ): IrExpression =
     with(scope) {
+      /*
+        val builder = MapFactory.builder<Int, Int>(2)
+        builder.put(1, FileSystemModule_Companion_ProvideMapInt1Factory.create())
+        builder.put(2, provideMapInt2Provider)
+        builder.build()
+
+        val providerBuilder = MapProviderFactory.builder<Int, Int>(2)
+        providerBuilder.put(1, FileSystemModule_Companion_ProvideMapInt1Factory.create())
+        providerBuilder.put(2, provideMapInt2Provider)
+        providerBuilder.build()
+      */
+
       val valueWrappedType = contextualTypeKey.wrappedType.findMapValueType()!!
 
       val mapTypeArgs = (contextualTypeKey.typeKey.type as IrSimpleType).arguments
@@ -642,6 +681,8 @@ internal class MultibindingExpressionGenerator(
         )
       val valueProviderSymbols = metroSymbols.providerSymbolsFor(originalValueType)
 
+      // MapLazyFactory and MapProviderLazyFactory accept Provider<V> for the canonical V.
+      // They wrap it in Lazy<V> or Provider<Lazy<V>> when building the requested map.
       val canonicalValueType = valueWrappedType.canonicalType()
       val canonicalValueContextKey =
         canonicalValueType.asContextualTypeKey(
@@ -676,6 +717,29 @@ internal class MultibindingExpressionGenerator(
             it.wrapInProvider(providerType)
           }
 
+      /*
+       The entry count, access type and value wrapper determine which code we generate.
+
+                                  ┌───────────────┐
+                                  │ Empty map?    │
+                                  └───────┬───────┘
+                      Yes ┌───────────────┴──────────────┐ No
+                          ▼                              ▼
+                   ┌─────────────┐               ┌─────────────┐
+                   │ Access type │               │ Access type │
+                   └──────┬──────┘               └──────┬──────┘
+                 INSTANCE │ PROVIDER           INSTANCE │ PROVIDER
+                   ┌──────┴──────┐               ┌──────┴────────┐
+                   ▼             ▼               ▼               ▼
+              emptyMap()   Map*Factory       buildMap()     Map*Factory
+                             .empty()            │          .singleton()
+                            or builder(0)        │          or builder(n)
+                                                 │               │
+                                                 └───────┬───────┘
+                                                         ▼
+                                              Inline or chunked puts
+                                              for the builder paths
+      */
       if (size == 0) {
         val emptyMap =
           generateEmptyMapExpression(
@@ -718,10 +782,15 @@ internal class MultibindingExpressionGenerator(
       }
 
       if (accessType == AccessType.INSTANCE) {
-        // Direct builders adapt Provider<V> to Lazy<V> or Provider<Lazy<V>> at each entry.
+        // A direct buildMap needs the requested value type at each put.
+        // - Lazy<V> uses DoubleCheck.lazy(provider).
+        // - Provider<Lazy<V>> uses Provider { lazy(provider) }.
+        // - SuspendProvider<V> requests the suspend provider directly.
+        // - V and Provider<V> retain the original value key and access type.
         val needsLazyWrap = valueIsWrappedInLazy || valueIsProviderLazy
         val entryKey =
           if (needsLazyWrap) {
+            // Both lazy forms start from the framework's provider of the canonical value.
             canonicalValueContextKey.wrapInProvider(
               valueProviderSymbols.canonicalProviderType.owner,
             )
@@ -735,6 +804,7 @@ internal class MultibindingExpressionGenerator(
             else -> AccessType.INSTANCE
           }
         val lazyTarget = originalValueContextKey.takeIf { needsLazyWrap }
+        // buildMap(size) { put(key, value) ... }
         val map =
           buildCollection(
             callee = metroSymbols.buildMapWithCapacity,
@@ -753,9 +823,18 @@ internal class MultibindingExpressionGenerator(
             }
           }
 
+        // Direct multibinding getters bypass GraphExpressionGenerator's construction hooks.
+        // Trace the aggregate Map getter here.
         return maybeTraceDirectExpression(map, contextualTypeKey, binding.diagnosticTypeName)
       }
 
+      // Select the factory by the requested value wrapper.
+      // - Map<K, V> -> MapFactory
+      // - Map<K, Provider<V>> -> MapProviderFactory
+      // - Map<K, Lazy<V>> -> MapLazyFactory
+      // - Map<K, Provider<Lazy<V>>> -> MapProviderLazyFactory
+      // - Map<K, SuspendProvider<V>> -> MapSuspendProviderFactory
+      // JS function-valued maps use the same factories and then toFunctionMapIfNeeded().
       val factory =
         when {
           valueIsProviderLazy -> valueProviderSymbols.mapProviderLazyFactory
@@ -764,6 +843,8 @@ internal class MultibindingExpressionGenerator(
           valueIsWrappedInSuspendProvider -> valueProviderSymbols.mapSuspendProviderFactory
           else -> valueProviderSymbols.mapFactory
         }
+      // XxxFactory.singleton(key, provider) skips the builder for a single entry. Runtimes
+      // without a singleton helper, such as Dagger, fall through to the builder.
       val singleton =
         if (sourceBindings.size == 1) {
           factory.singletonFunction
@@ -775,8 +856,10 @@ internal class MultibindingExpressionGenerator(
       val entryFunction = singleton ?: factory.builderPutFunction
       val entryKey =
         if (valueIsWrappedInSuspendProvider) {
+          // MapSuspendProviderFactory.singleton and Builder.put take SuspendProvider<V> directly.
           canonicalValueContextKey.wrapInSuspendProvider()
         } else {
+          // Other factories take a provider of the canonical V in their framework's provider type.
           val providerType = entryFunction.owner.nonDispatchParameters[1].type.rawType()
           canonicalValueContextKey.wrapInProvider(providerType)
         }
@@ -808,6 +891,7 @@ internal class MultibindingExpressionGenerator(
             )
 
           irBlock(resultType = resultType) {
+            // MapFactory.builder<K, V>(size) or the corresponding wrapped-value factory.
             val builder =
               createAndAddTemporaryVariable(
                 irInvoke(
@@ -819,6 +903,7 @@ internal class MultibindingExpressionGenerator(
                 nameHint = "builder",
               )
 
+            // Each source is one @IntoMap entry, even when its value type is itself a Map.
             emitContributions(builder, sourceBindings) { generator, target, source ->
               +irInvoke(
                 dispatchReceiver = irGet(target),
@@ -828,6 +913,7 @@ internal class MultibindingExpressionGenerator(
               )
             }
 
+            // Finish the shared builder once after all the put calls.
             +irInvoke(
               dispatchReceiver = irGet(builder),
               callee = factory.builderBuildFunction,
@@ -836,6 +922,7 @@ internal class MultibindingExpressionGenerator(
           }
         }
 
+      // Both singleton and build return a provider. Adapt its map values and provider framework.
       val providerInstance =
         with(metroSymbols.providerTypeConverter) {
           instance.toFunctionMapIfNeeded().convertTo(contextualTypeKey)
@@ -955,13 +1042,15 @@ internal class MultibindingExpressionGenerator(
     lazyTarget: IrContextualTypeKey? = null,
   ): List<IrExpression> {
     val key = generateMapKeyLiteral(source)
+    // Keep the requested value wrappers and resolve this contribution by its own key.
     val contextKey = entryKey.withIrTypeKey(source.typeKey)
     val argument = generateBindingCode(source, contextKey, accessType, fieldInitKey)
     if (accessType == AccessType.INSTANCE) {
       return listOf(key, argument)
     }
 
-    // JS suspend function values need an adapter to make the provider callable.
+    // Rebuild the requested provider spelling at the map value boundary. This is required
+    // for suspend function values on JS, where SuspendProvider is not itself callable.
     val provider =
       scope.typeAsProviderArgument(
         contextKey = contextKey,
@@ -974,10 +1063,12 @@ internal class MultibindingExpressionGenerator(
       when {
         lazyTarget == null -> provider
         lazyTarget.wrappedType is WrappedType.Lazy -> {
+          // Convert Provider<V> to the requested Lazy<V>, such as Kotlin Lazy or dagger.Lazy.
           with(metroSymbols.providerTypeConverter) { provider.convertTo(lazyTarget) }
         }
 
         else -> {
+          // Provider<Lazy<V>> creates a fresh lazy on each provider call.
           scope.typeAsProviderArgument(
             contextKey = lazyTarget,
             bindingCode = provider,
