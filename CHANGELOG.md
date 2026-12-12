@@ -6,6 +6,10 @@ Changelog
 
 - Metro now builds with Kotlin 2.5.0.
 
+### Enhancements
+
+- **[FIR]** Starting with Kotlin `2.5.20-dev-6103`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
+
 ### Fixes
 
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.

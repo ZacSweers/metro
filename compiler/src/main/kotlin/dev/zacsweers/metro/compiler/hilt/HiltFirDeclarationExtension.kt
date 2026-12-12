@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.generators.ContributionsFirGenerator
+import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.builtins.StandardNames
@@ -45,7 +46,7 @@ public class HiltFirDeclarationExtension(
   private val componentScopes by memoize { HiltComponentScopeMapping(session) }
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    register(HiltSymbols.installInPredicate)
+    register(session.predicates.installInPredicate)
     register(HiltSymbols.modulePredicate)
     register(HiltSymbols.entryPointPredicate)
   }

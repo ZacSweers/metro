@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.hilt
 
 import dev.zacsweers.metro.compiler.HiltBuiltInComponents
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
+import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.fir.FirSession
@@ -73,7 +74,7 @@ internal class HiltComponentScopeMapping(private val session: FirSession) {
     typeResolverFactory: MetroFirTypeResolver.Factory,
   ): List<InRoundInstallIn> {
     val symbols =
-      session.predicateBasedProvider.getSymbolsByPredicate(HiltSymbols.installInPredicate)
+      session.predicateBasedProvider.getSymbolsByPredicate(session.predicates.installInPredicate)
     if (symbols.isEmpty()) return emptyList()
 
     val result = mutableListOf<InRoundInstallIn>()

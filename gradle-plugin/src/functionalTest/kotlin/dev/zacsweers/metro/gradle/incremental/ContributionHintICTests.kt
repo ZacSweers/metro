@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.gradle.incremental
 
+import com.autonomousapps.kit.GradleProject
 import com.autonomousapps.kit.gradle.Dependency
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.gradle.KmpTarget
+import dev.zacsweers.metro.gradle.KotlinToolingVersion
 import dev.zacsweers.metro.gradle.MetroProject
 import dev.zacsweers.metro.gradle.classLoader
 import dev.zacsweers.metro.gradle.getTestCompilerToolingVersion
 import dev.zacsweers.metro.gradle.invokeMain
+import dev.zacsweers.metro.gradle.source
 import dev.zacsweers.metro.gradle.supportsTopLevelFirGen
 import java.io.File
 import java.net.URLClassLoader
@@ -182,30 +185,6 @@ class ContributionHintICTests :
         ) {
         override fun sources() =
           listOf(
-            source("@Inject class ClassInjected", "ClassInjected"),
-            source("class ConstructorInjected @Inject constructor()", "ConstructorInjected"),
-            source(
-              """
-              class MemberInjected {
-                @Inject lateinit var value: String
-              }
-              """,
-              "MemberInjected",
-            ),
-            source(
-              """
-              interface Value {
-                fun value(): String
-              }
-
-              @Inject
-              @ContributesBinding(AppScope::class)
-              class ContributedValue : Value {
-                override fun value(): String = "contributed"
-              }
-              """,
-              "ContributedValue",
-            ),
             source(
               """
               @DependencyGraph(AppScope::class)
@@ -217,14 +196,46 @@ class ContributionHintICTests :
               """,
               "Main",
             ),
-            source("private fun unrelated(): String = \"before\"", "Unrelated"),
-          )
+          ) + injectionAndContributionSources()
       }
 
-    val project = fixture.gradleProject
+    val compiledSources = compileAfterUnrelatedEdit(fixture.gradleProject, "contributed")
+    assertInjectionOnlyFilesSkipped(compiledSources)
+  }
+
+  private fun injectionAndContributionSources() =
+    listOf(
+      source("@Inject class ClassInjected", "ClassInjected"),
+      source("class ConstructorInjected @Inject constructor()", "ConstructorInjected"),
+      source(
+        """
+        class MemberInjected {
+          @Inject lateinit var value: String
+        }
+        """,
+        "MemberInjected",
+      ),
+      source(
+        """
+        interface Value {
+          fun value(): String
+        }
+
+        @Inject
+        @ContributesBinding(AppScope::class)
+        class ContributedValue : Value {
+          override fun value(): String = "contributed"
+        }
+        """,
+        "ContributedValue",
+      ),
+      source("private fun unrelated(): String = \"before\"", "Unrelated"),
+    )
+
+  private fun compileAfterUnrelatedEdit(project: GradleProject, expected: String): Set<String> {
     val firstBuild = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
     assertThat(firstBuild.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
-    assertThat(project.invokeMain<String>(target = null)).isEqualTo("contributed")
+    assertThat(project.invokeMain<String>(target = null)).isEqualTo(expected)
     val reportsDir = project.rootDir.resolve("build/reports/kotlin-build")
     val initialReports = reportsDir.listFiles().orEmpty().toSet()
     assertThat(initialReports).isNotEmpty()
@@ -238,9 +249,14 @@ class ContributionHintICTests :
     val report = reportsDir.listFiles().orEmpty().single { it !in initialReports }
     val compiledSources = compiledMainSources(report)
     assertThat(compiledSources).contains("Unrelated.kt")
+    assertThat(project.invokeMain<String>(target = null)).isEqualTo(expected)
+
+    return compiledSources
+  }
+
+  private fun assertInjectionOnlyFilesSkipped(compiledSources: Set<String>) {
     assertThat(compiledSources)
       .containsNoneOf("ClassInjected.kt", "ConstructorInjected.kt", "MemberInjected.kt")
-    assertThat(project.invokeMain<String>(target = null)).isEqualTo("contributed")
   }
 
   // https://github.com/ZacSweers/metro/issues/2890
@@ -327,7 +343,11 @@ class ContributionHintICTests :
   fun explicitlyEnabledTopLevelInjectionSurvivesIncrementalEdits() {
     assumeFirHintsSupported()
     val fixture =
-      object : MetroProject(multiplatform = false) {
+      object :
+        MetroProject(
+          multiplatform = false,
+          additionalGradleProperties = listOf("kotlin.build.report.output=file"),
+        ) {
         override fun StringBuilder.onBuildScript() {
           appendLine(
             """
@@ -345,32 +365,42 @@ class ContributionHintICTests :
             source("@Inject fun message(): String = \"before\"", "Message"),
             source(
               """
-              @DependencyGraph
+              @DependencyGraph(AppScope::class)
               interface AppGraph {
                 val message: Message
+                val value: Value
               }
 
-              fun main(): String = createGraph<AppGraph>().message()
+              fun main(): String {
+                val graph = createGraph<AppGraph>()
+                return graph.message() + ":" + graph.value.value()
+              }
               """,
               "Main",
             ),
-          )
+          ) + injectionAndContributionSources()
       }
 
     val project = fixture.gradleProject
-    val firstBuild = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
-    assertThat(firstBuild.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
-    assertThat(project.invokeMain<String>(target = null)).isEqualTo("before")
+    val compiledSources = compileAfterUnrelatedEdit(project, "before:contributed")
+    if (getTestCompilerToolingVersion() >= KotlinToolingVersion("2.5.20-dev-6103")) {
+      assertInjectionOnlyFilesSkipped(compiledSources)
+    }
 
-    project.rootDir
-      .resolve("src/main/kotlin/test/Message.kt")
-      .writeText(
-        "package test\nimport dev.zacsweers.metro.Inject\n@Inject fun message(): String = \"after\"\n",
-      )
+    // Adding a dependency forces Metro to update the generated wrapper's constructor.
+    val messageFile = project.rootDir.resolve("src/main/kotlin/test/Message.kt")
+    messageFile.writeText(
+      messageFile
+        .readText()
+        .replace(
+          "message(): String = \"before\"",
+          "message(value: Value): String = value.value()",
+        ),
+    )
 
-    val secondBuild = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
-    assertThat(secondBuild.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
-    assertThat(project.invokeMain<String>(target = null)).isEqualTo("after")
+    val thirdBuild = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
+    assertThat(thirdBuild.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(project.invokeMain<String>(target = null)).isEqualTo("contributed:contributed")
   }
 
   // https://github.com/ZacSweers/metro/issues/3098
