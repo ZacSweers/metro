@@ -66,7 +66,6 @@ internal class FirSupertypeLookup(private val session: FirSession) {
    * [visited] holds each class and written name already searched, which stops cycles in invalid
    * code.
    */
-  @OptIn(DirectDeclarationsAccess::class)
   private fun unresolvedSuperClassOrNull(
     superTypeRef: FirTypeRef,
     owner: FirClassSymbol<*>,
@@ -76,30 +75,9 @@ internal class FirSupertypeLookup(private val session: FirSession) {
     val userTypeRef = superTypeRef as? FirUserTypeRef ?: return null
     val qualifiers = userTypeRef.qualifier.map { it.name }
 
-    var outerClassId = owner.classId.outerClassId
-    while (outerClassId != null) {
-      val nestedClassifierId = nestedClassifierOrNull(outerClassId, qualifiers)
-      if (nestedClassifierId != null) {
-        return expandedRegularClassOrNull(nestedClassifierId)
-      }
-      val outerClass = session.symbolProvider.getClassLikeSymbolByClassId(outerClassId)
-      if (outerClass is FirClassSymbol<*>) {
-        val companion =
-          outerClass.declarationSymbols.filterIsInstance<FirRegularClassSymbol>().firstOrNull {
-            it.isCompanion
-          }
-        if (companion != null) {
-          val companionClassifierId = nestedClassifierOrNull(companion.classId, qualifiers)
-          if (companionClassifierId != null) {
-            return expandedRegularClassOrNull(companionClassifierId)
-          }
-        }
-        val inheritedClassifierId = inheritedClassifierOrNull(outerClass, qualifiers, visited)
-        if (inheritedClassifierId != null) {
-          return expandedRegularClassOrNull(inheritedClassifierId)
-        }
-      }
-      outerClassId = outerClassId.outerClassId
+    val nested = enclosingClassifierOrNull(owner.classId, qualifiers, visited)
+    if (nested != null) {
+      return expandedRegularClassOrNull(nested)
     }
 
     if (source == null) {
@@ -117,6 +95,42 @@ internal class FirSupertypeLookup(private val session: FirSession) {
       session.metroFirBuiltIns.typeAliasResolverFactory.create(owner) ?: return null
     val classifierId = typeResolver.resolveType(classifierTypeRef).classId ?: return null
     return expandedRegularClassOrNull(classifierId)
+  }
+
+  /** Nested declarations, companion members and inherited classifiers precede file imports. */
+  @OptIn(DirectDeclarationsAccess::class)
+  fun enclosingClassifierOrNull(
+    owner: ClassId,
+    qualifiers: List<Name>,
+    visited: MutableSet<Pair<ClassId, List<Name>>> = mutableSetOf(),
+  ): ClassId? {
+    var outerClassId = owner.outerClassId
+    while (outerClassId != null) {
+      val nestedClassifierId = nestedClassifierOrNull(outerClassId, qualifiers)
+      if (nestedClassifierId != null) {
+        return nestedClassifierId
+      }
+      val outerClass = session.symbolProvider.getClassLikeSymbolByClassId(outerClassId)
+      if (outerClass is FirClassSymbol<*>) {
+        val companion =
+          outerClass.declarationSymbols.filterIsInstance<FirRegularClassSymbol>().firstOrNull {
+            it.isCompanion
+          }
+        if (companion != null) {
+          val companionClassifierId = nestedClassifierOrNull(companion.classId, qualifiers)
+          if (companionClassifierId != null) {
+            return companionClassifierId
+          }
+        }
+        val inheritedClassifierId = inheritedClassifierOrNull(outerClass, qualifiers, visited)
+        if (inheritedClassifierId != null) {
+          return inheritedClassifierId
+        }
+      }
+      outerClassId = outerClassId.outerClassId
+    }
+
+    return null
   }
 
   /** Returns the ID of the classifier at [qualifiers] inside [classId], or null if none exists. */

@@ -122,7 +122,9 @@ internal class ContributionSupertypes(
     loadExternalContributionExtensions(session, options, this)
   }
 
-  private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session).caching() }
+  private val typeResolverFactory by lazy {
+    MetroFirTypeResolver.forContributions(session).caching()
+  }
 
   /**
    * Lazy component-to-scope mapping for Hilt interop. Null when interop is disabled so we skip the
