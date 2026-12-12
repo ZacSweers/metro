@@ -8,9 +8,12 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.canonicalize
+import dev.zacsweers.metro.compiler.ir.irLazy
 import java.util.Objects
 import kotlin.reflect.KClass
 import org.jetbrains.kotlin.ir.declarations.IrProperty
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.types.IrType
 
 /**
  * Represents a binding property along with the contextual type key it was stored under. This allows
@@ -60,6 +63,70 @@ internal class BindingPropertyContext(
   private val properties = mutableMapOf<IrContextualTypeKey, IrProperty>()
   private val shardProperties = mutableMapOf<IrContextualTypeKey, IrProperty>()
   private val shardIndices = MutableObjectIntMap<IrContextualTypeKey>()
+
+  /** A builder helper and the graph or shard instance it reads its entries from. */
+  class MultibindingChunk(
+    val function: IrSimpleFunction,
+    val keys: List<IrTypeKey>,
+    val ownerGraphKey: IrTypeKey,
+    val shardProperty: IrProperty?,
+    val needsGraphParameter: Boolean,
+  )
+
+  // The builder type distinguishes direct collections from each of the factory variants.
+  private val chunks by irLazy { mutableMapOf<IrType, MutableMap<IrTypeKey, MultibindingChunk>>() }
+
+  /** Records a helper so extension graphs can find it with [reusableChunk]. */
+  fun registerChunk(builderType: IrType, chunk: MultibindingChunk) {
+    val byFirstKey = chunks.getOrPut(builderType) { mutableMapOf() }
+    byFirstKey[chunk.keys.first()] = chunk
+  }
+
+  /**
+   * Returns an ancestor's helper that adds the same run of [entries] starting at [start], if any.
+   *
+   * A child's entry can land anywhere in the sorted entries. Match the entire run starting at
+   * [start] so an insertion only invalidates the helper it splits. A child can also replace a
+   * dependency of an inherited entry without changing the entry's key.
+   */
+  fun reusableChunk(builderType: IrType, entries: List<IrBinding>, start: Int): MultibindingChunk? {
+    val first = entries[start].typeKey
+    var ancestor = parent
+    while (ancestor != null) {
+      val chunk = ancestor.chunks[builderType]?.get(first)
+      if (chunk != null && matchesChunk(ancestor, chunk, entries, start)) {
+        return chunk
+      }
+
+      ancestor = ancestor.parent
+    }
+
+    return null
+  }
+
+  private fun matchesChunk(
+    ancestor: BindingPropertyContext,
+    chunk: MultibindingChunk,
+    entries: List<IrBinding>,
+    start: Int,
+  ): Boolean {
+    if (start + chunk.keys.size > entries.size) {
+      return false
+    }
+
+    for ((offset, key) in chunk.keys.withIndex()) {
+      if (entries[start + offset].typeKey != key) {
+        return false
+      }
+
+      val fingerprint = fingerprints[key] ?: return false
+      if (fingerprint != ancestor.fingerprints[key]) {
+        return false
+      }
+    }
+
+    return true
+  }
 
   /**
    * Fingerprints of this graph's bindings, keyed by type key. Bindings that can't be compared with
