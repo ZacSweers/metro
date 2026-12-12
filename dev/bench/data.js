@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797041294799,
+  "lastUpdate": 1797044873815,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -30128,6 +30128,62 @@ window.BENCHMARK_DATA = {
             "value": 0.14621639732557426,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: -2.23%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "22e57b7a~1",
+          "message": "[before] Fix dagger.Lazy usage in circuit injections (#3268",
+          "timestamp": "2026-12-12T02:06:40Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/22e57b7ae4c8be7ac25581fbcc3719b2df4e561f"
+        },
+        "date": 1797044873815,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.17610962002603597,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "22e57b7ae4c8be7ac25581fbcc3719b2df4e561f",
+          "message": "[after] Fix dagger.Lazy usage in circuit injections (#3268",
+          "timestamp": "2026-12-12T02:06:40Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/22e57b7ae4c8be7ac25581fbcc3719b2df4e561f"
+        },
+        "date": 1797044873816,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.1761824990217007,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +0.04%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }

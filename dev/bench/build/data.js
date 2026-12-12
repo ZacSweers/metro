@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797041295077,
+  "lastUpdate": 1797044874032,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30128,6 +30128,62 @@ window.BENCHMARK_DATA = {
             "value": 13031.489,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +0.47%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "22e57b7a~1",
+          "message": "[before] Fix dagger.Lazy usage in circuit injections (#3268",
+          "timestamp": "2026-12-12T02:06:40Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/22e57b7ae4c8be7ac25581fbcc3719b2df4e561f"
+        },
+        "date": 1797044874032,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14883.225,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "22e57b7ae4c8be7ac25581fbcc3719b2df4e561f",
+          "message": "[after] Fix dagger.Lazy usage in circuit injections (#3268",
+          "timestamp": "2026-12-12T02:06:40Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/22e57b7ae4c8be7ac25581fbcc3719b2df4e561f"
+        },
+        "date": 1797044874033,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15158.835000000001,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +1.85%"
           }
         ]
       }
