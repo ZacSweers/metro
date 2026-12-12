@@ -183,24 +183,38 @@ internal fun MetroFirTypeResolver.Factory.forOwner(
   owner: FirClassLikeSymbol<*>,
   resolver: CompatTypeResolver?,
 ): MetroFirTypeResolver? {
-  val fileResolver = create(owner) ?: return null
   if (resolver == null) {
-    return fileResolver
+    return create(owner)
   }
 
-  return OwnerTypeResolver(resolver, fileResolver)
+  return OwnerTypeResolver(owner, resolver, this)
 }
 
 private class OwnerTypeResolver(
+  private val owner: FirClassLikeSymbol<*>,
   private val resolver: CompatTypeResolver,
-  private val fileResolver: MetroFirTypeResolver,
+  private val factory: MetroFirTypeResolver.Factory,
 ) : MetroFirTypeResolver {
   override fun resolveType(typeRef: FirTypeRef): ConeKotlinType {
-    return typeRef.resolveInOwner(resolver)?.coneType ?: fileResolver.resolveType(typeRef)
+    val type = typeRef.resolveInOwnerOrError(resolver)?.coneType
+    if (type != null && type !is ConeErrorType) {
+      return type
+    }
+
+    val fileResolver = factory.create(owner)
+    if (fileResolver != null) {
+      return fileResolver.resolveType(typeRef)
+    }
+
+    // An owner without a source file can still supply Kotlin's original error type.
+    return checkNotNull(type) { "No resolver for $typeRef in ${owner.classId}" }
   }
 }
 
-internal fun FirTypeRef.resolveInOwner(resolver: CompatTypeResolver?): FirResolvedTypeRef? {
+internal fun FirTypeRef.resolveInOwner(resolver: CompatTypeResolver?): FirResolvedTypeRef? =
+  resolveInOwnerOrError(resolver)?.takeUnless { it.coneType is ConeErrorType }
+
+private fun FirTypeRef.resolveInOwnerOrError(resolver: CompatTypeResolver?): FirResolvedTypeRef? {
   if (this is FirResolvedTypeRef) {
     return this
   }
@@ -209,5 +223,5 @@ internal fun FirTypeRef.resolveInOwner(resolver: CompatTypeResolver?): FirResolv
     return null
   }
 
-  return resolver.resolveUserType(this).takeUnless { it.coneType is ConeErrorType }
+  return resolver.resolveUserType(this)
 }

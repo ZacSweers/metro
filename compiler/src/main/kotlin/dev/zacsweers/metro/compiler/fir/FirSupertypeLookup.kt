@@ -31,7 +31,6 @@ internal class FirSupertypeLookup(private val session: FirSession) {
     visited: MutableSet<Pair<ClassId, List<Name>>> = mutableSetOf(),
     ownerResolver: CompatTypeResolver? = null,
   ): List<FirRegularClassSymbol> {
-    val typeResolver = session.metroFirBuiltIns.typeAliasResolverFactory.create(classSymbol)
     val sourceClass =
       if (classSymbol.origin is FirDeclarationOrigin.Source) {
         classSymbol.moduleData.session.firProvider.getFirClassifierByFqName(classSymbol.classId)
@@ -52,7 +51,7 @@ internal class FirSupertypeLookup(private val session: FirSession) {
       if (resolvedSuperType != null) {
         resolvedSuperType.coneType.toRegularClassSymbol(session)
       } else {
-        unresolvedSuperClassOrNull(superTypeRef, classSymbol.classId, typeResolver, visited)
+        unresolvedSuperClassOrNull(superTypeRef, classSymbol, visited)
       }
     }
   }
@@ -70,15 +69,14 @@ internal class FirSupertypeLookup(private val session: FirSession) {
   @OptIn(DirectDeclarationsAccess::class)
   private fun unresolvedSuperClassOrNull(
     superTypeRef: FirTypeRef,
-    owner: ClassId,
-    typeResolver: MetroFirTypeResolver?,
+    owner: FirClassSymbol<*>,
     visited: MutableSet<Pair<ClassId, List<Name>>>,
   ): FirRegularClassSymbol? {
     val source = superTypeRef.source
     val userTypeRef = superTypeRef as? FirUserTypeRef ?: return null
     val qualifiers = userTypeRef.qualifier.map { it.name }
 
-    var outerClassId = owner.outerClassId
+    var outerClassId = owner.classId.outerClassId
     while (outerClassId != null) {
       val nestedClassifierId = nestedClassifierOrNull(outerClassId, qualifiers)
       if (nestedClassifierId != null) {
@@ -115,7 +113,9 @@ internal class FirSupertypeLookup(private val session: FirSession) {
           part(name)
         }
       }
-    val classifierId = typeResolver?.resolveType(classifierTypeRef)?.classId ?: return null
+    val typeResolver =
+      session.metroFirBuiltIns.typeAliasResolverFactory.create(owner) ?: return null
+    val classifierId = typeResolver.resolveType(classifierTypeRef).classId ?: return null
     return expandedRegularClassOrNull(classifierId)
   }
 
