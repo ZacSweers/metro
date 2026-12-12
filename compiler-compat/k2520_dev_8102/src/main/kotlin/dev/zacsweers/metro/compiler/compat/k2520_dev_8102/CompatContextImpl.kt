@@ -76,6 +76,7 @@ import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.IrFileEntry
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
+import org.jetbrains.kotlin.ir.declarations.IrExternalPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
@@ -84,6 +85,7 @@ import org.jetbrains.kotlin.ir.symbols.impl.IrFileSymbolImpl
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.canSeeInternalsOf
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
+import org.jetbrains.kotlin.library.KOTLIN_JS_STDLIB_NAME
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.FqName
 
@@ -331,7 +333,17 @@ public class CompatContextImpl : CompatContext by DelegateType() {
     reportOn(element, factory, a, b)
   }
 
+  // Copied from CheckerUtils.kt
   override fun IrPackageFragment.canSeeInternalsOfCompat(other: IrPackageFragment): Boolean {
+    val isJsStdlib = module.name.asString() == "<$KOTLIN_JS_STDLIB_NAME>"
+    if (other is IrExternalPackageFragment && isJsStdlib) {
+      // When compiling JS stdlib, intrinsic declarations are moved to a special module.
+      // This happens after deserialization but before executing any lowerings, including IR
+      // validating lowering.
+      // See MoveBodilessDeclarationsToSeparatePlaceLowering.
+      return true
+    }
+
     return module.canSeeInternalsOf(other.module)
   }
 
