@@ -13,7 +13,7 @@ val reads = mutableListOf<Int>()
 
 @DependencyGraph(AppScope::class)
 interface AppGraph {
-  val consumer: Provider<Consumer>
+  val consumer: () -> Consumer
   val first: First
   val second: Second
   val third: Third
