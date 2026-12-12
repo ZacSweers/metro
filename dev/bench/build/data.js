@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797107757225,
+  "lastUpdate": 1797115745866,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30296,6 +30296,62 @@ window.BENCHMARK_DATA = {
             "value": 19530.689000000002,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +2.06%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "a010cc14~1",
+          "message": "[before] Resolve dependencies from Maven Central last (#327",
+          "timestamp": "2026-12-12T17:03:33-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/a010cc14114033f431761ea0f3bab8c58393423d"
+        },
+        "date": 1797115745866,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13650.195000000002,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "a010cc14114033f431761ea0f3bab8c58393423d",
+          "message": "[after] Resolve dependencies from Maven Central last (#327",
+          "timestamp": "2026-12-12T17:03:33-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/a010cc14114033f431761ea0f3bab8c58393423d"
+        },
+        "date": 1797115745867,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13307.756,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -2.51%"
           }
         ]
       }
