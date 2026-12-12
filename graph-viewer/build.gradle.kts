@@ -1,6 +1,8 @@
 // Copyright (C) 2026 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.targets.js.nodejs.NodeJsSetupTask
+import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 
 plugins {
   alias(libs.plugins.kotlin.multiplatform)
@@ -39,3 +41,6 @@ kotlin {
     commonTest.dependencies { implementation(libs.kotlin.test) }
   }
 }
+
+// Kotlin 2.5.0 dropped the browser test's dependency on this project's Node install.
+tasks.withType<KotlinJsTest>().configureEach { dependsOn(tasks.withType<NodeJsSetupTask>()) }
