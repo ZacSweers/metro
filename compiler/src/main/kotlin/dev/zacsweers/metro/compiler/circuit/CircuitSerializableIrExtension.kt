@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.circuit
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.expectAsOrNull
+import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
@@ -295,4 +296,4 @@ private class CircuitSerializableIrTransformer(
 }
 
 private val IrClass.isActualDeclaration: Boolean
-  get() = (metadata as? FirMetadataSource.Class)?.fir?.symbol?.rawStatus?.isActual == true
+  get() = (metadata as? FirMetadataSource.Class)?.fir?.symbol?.rawStatusCompat?.isActual == true

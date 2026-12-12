@@ -6,14 +6,8 @@ import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.GeneratedDeclarationKey
-import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
-import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
-import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
-import org.jetbrains.kotlin.fir.declarations.builder.buildRegularClass
-import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusImpl
-import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationArgumentMapping
@@ -24,16 +18,13 @@ import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
-import org.jetbrains.kotlin.fir.moduleData
 import org.jetbrains.kotlin.fir.plugin.createMemberFunction
 import org.jetbrains.kotlin.fir.resolve.defaultType
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
-import org.jetbrains.kotlin.fir.scopes.kotlinScopeProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
-import org.jetbrains.kotlin.fir.toEffectiveVisibility
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.builder.buildResolvedTypeRef
@@ -144,57 +135,19 @@ internal class GenerateDependencyGraphExtension(
   private fun generateAppGraph(owner: FirClassSymbol<*>, name: Name): FirClassLikeSymbol<*>? {
     if (owner !in annotatedClasses) return null
 
-    val nestedClassId = owner.classId.createNestedClassId(name)
-    val classSymbol = FirRegularClassSymbol(nestedClassId)
-
-    buildRegularClass {
-      resolvePhase = FirResolvePhase.BODY_RESOLVE
-      moduleData = session.moduleData
-      origin = Key.origin
-      source = owner.source
-      classKind = ClassKind.INTERFACE
-      scopeProvider = session.kotlinScopeProvider
-      this.name = nestedClassId.shortClassName
-      symbol = classSymbol
-      status =
-        FirResolvedDeclarationStatusImpl(
-          Visibilities.Public,
-          Modality.ABSTRACT,
-          Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-        )
-      superTypeRefs += session.builtinTypes.anyType
-      annotations += buildDependencyGraphAnnotation(APP_SCOPE_CLASS_ID)
-    }
-
-    return classSymbol
+    return createNestedInterface(
+        owner,
+        name,
+        Key,
+        buildDependencyGraphAnnotation(APP_SCOPE_CLASS_ID),
+      )
+      .symbol
   }
 
   private fun generateFactory(owner: FirClassSymbol<*>, name: Name): FirClassLikeSymbol<*>? {
     if (owner.classId !in generatedGraphClassIds) return null
 
-    val nestedClassId = owner.classId.createNestedClassId(name)
-    val classSymbol = FirRegularClassSymbol(nestedClassId)
-
-    buildRegularClass {
-      resolvePhase = FirResolvePhase.BODY_RESOLVE
-      moduleData = session.moduleData
-      origin = Key.origin
-      source = owner.source
-      classKind = ClassKind.INTERFACE
-      scopeProvider = session.kotlinScopeProvider
-      this.name = nestedClassId.shortClassName
-      symbol = classSymbol
-      status =
-        FirResolvedDeclarationStatusImpl(
-          Visibilities.Public,
-          Modality.ABSTRACT,
-          Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-        )
-      superTypeRefs += session.builtinTypes.anyType
-      annotations += buildDependencyGraphFactoryAnnotation()
-    }
-
-    return classSymbol
+    return createNestedInterface(owner, name, Key, buildDependencyGraphFactoryAnnotation()).symbol
   }
 
   // -- Factory SAM function generation --
@@ -232,17 +185,9 @@ internal class GenerateDependencyGraphExtension(
     // Create: fun create(@Provides text: String): GraphType
     val createFunction =
       createMemberFunction(owner, Key, CREATE_NAME, graphType) {
+        modality = Modality.ABSTRACT
         valueParameter(Name.identifier("text"), stringType, key = Key)
       }
-
-    // Set ABSTRACT modality (createMemberFunction may default to a different modality)
-    createFunction.replaceStatus(
-      FirResolvedDeclarationStatusImpl(
-        Visibilities.Public,
-        Modality.ABSTRACT,
-        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-      ),
-    )
 
     // Add @Provides annotation to the text parameter
     createFunction.valueParameters[0].replaceAnnotations(listOf(buildProvidesAnnotation()))

@@ -17,6 +17,7 @@ import dev.zacsweers.metro.compiler.fir.caching
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.predicates
+import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
@@ -52,7 +53,7 @@ public class CircuitSerializableFirExtension(
 
   private val annotatedSerializableClasses: List<FirRegularClassSymbol> by lazy {
     session.findCircuitSerializableClasses().filter {
-      !expectDeclarationsOnly || it.rawStatus.isExpect
+      !expectDeclarationsOnly || it.rawStatusCompat.isExpect
     }
   }
 

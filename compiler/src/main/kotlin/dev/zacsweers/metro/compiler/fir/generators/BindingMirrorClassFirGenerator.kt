@@ -10,6 +10,8 @@ import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isAttachedExtensionMember
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.predicates
+import dev.zacsweers.metro.compiler.fir.rawOverride
+import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.util.EnumSet
@@ -160,8 +162,8 @@ private fun FirCallableSymbol<*>.canBeReadDirectly(): Boolean {
     return false
   }
 
-  val callableVisibility = fir.status.visibility
-  if (callableVisibility == Visibilities.Unknown && rawStatus.isOverride) return false
+  val callableVisibility = rawStatusCompat.visibility
+  if (callableVisibility == Visibilities.Unknown && rawOverride) return false
   if (callableVisibility != Visibilities.Public && callableVisibility != Visibilities.Unknown) {
     return false
   }
@@ -173,7 +175,7 @@ private fun FirCallableSymbol<*>.canBeReadDirectly(): Boolean {
 internal fun FirClassLikeSymbol<*>.isEffectivelyPublicInRawFir(): Boolean {
   var current: FirClassLikeSymbol<*>? = this
   while (current != null) {
-    val classVisibility = current.fir.status.visibility
+    val classVisibility = current.rawStatusCompat.visibility
     if (classVisibility != Visibilities.Public && classVisibility != Visibilities.Unknown) {
       return false
     }

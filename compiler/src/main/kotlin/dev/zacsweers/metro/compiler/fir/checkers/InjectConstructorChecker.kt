@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.findInjectConstructor
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.reportOn
 import dev.zacsweers.metro.compiler.fir.validateBindingSource
 import dev.zacsweers.metro.compiler.fir.validateInjectedClass
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
@@ -18,7 +19,6 @@ import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
@@ -122,7 +122,7 @@ internal object InjectConstructorChecker : FirClassChecker(MppCheckerKind.Common
     val isAssistedFactory =
       declaration.isAnnotatedWithAny(session, classIds.assistedFactoryAnnotations)
     if (!isAssistedFactory) {
-      declaration.validateInjectedClass(context, reporter, classInjectAnnotations)
+      declaration.validateInjectedClass(classInjectAnnotations)
     }
 
     val constructorToValidate =
