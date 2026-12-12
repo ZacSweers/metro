@@ -13,7 +13,6 @@ import dev.zacsweers.metro.compiler.api.fir.metroOriginData
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.fir.FirContextualTypeKey
-import dev.zacsweers.metro.compiler.fir.FirSupertypeLookup
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
@@ -24,6 +23,7 @@ import dev.zacsweers.metro.compiler.fir.findInjectLikeConstructors
 import dev.zacsweers.metro.compiler.fir.forOwner
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
+import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
@@ -202,13 +202,12 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     return generateFactoryClass(target, owner, factoryType, hasConstructorParams = true)
   }
 
-  private val supertypeLookup = FirSupertypeLookup(session)
-
   private fun factoryType(
     owner: FirClassSymbol<*>,
     target: CircuitCodegenTarget,
     resolver: CompatTypeResolver?,
   ): FactoryType? {
+    val supertypeLookup = session.metroFirBuiltIns.supertypeLookup
     val queue = ArrayDeque<FirClassSymbol<*>>()
     val seen = mutableSetOf<ClassId>()
     queue.add(owner)

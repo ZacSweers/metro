@@ -27,16 +27,9 @@ import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.name.ClassId
 
 /**
- * A custom type resolver focused on resolving [FirTypeRef] instances potentially from other files
- * in the same compilation. To do this, we manually create custom
- * [MetroFirTypeResolver.LocalMetroFirTypeResolver] instances that encapsulate a cached
- * [TypeResolutionConfiguration] that can resolve types in that file. This is particularly important
- * for `@Contributes*.replaces` resolution in contribution merging, as these class references may
- * otherwise not be resolvable otherwise if they are in the same compilation but a different file
- * from the graph.
- *
- * For external origins, this just looks up the type ref [ConeKotlinType] directly since it is
- * already resolved.
+ * Resolves types in the declaring file's import scope. A contribution can refer to a replacement
+ * from another file with different imports. During generation Kotlin can also supply a resolver for
+ * the current owner via [forOwner].
  */
 public sealed interface MetroFirTypeResolver {
   public fun resolveType(typeRef: FirTypeRef): ConeKotlinType
@@ -58,20 +51,22 @@ public sealed interface MetroFirTypeResolver {
     private val enclosingScopes: FirSupertypeLookup? = null,
   ) : Factory {
     private val scopeSession = ScopeSession()
-    private val resolversByFile = mutableMapOf<FirFile, LocalMetroFirTypeResolver?>()
+    private val resolversByFile = mutableMapOf<FirFile, LocalMetroFirTypeResolver>()
     private val externalResolver by lazy { ExternalMetroFirTypeResolver(session) }
     private val allSessions: List<FirSession> by lazy { session.allSessions }
 
     override fun create(classSymbol: FirClassLikeSymbol<*>): MetroFirTypeResolver? {
-      if (classSymbol.origin !is FirDeclarationOrigin.Source) return externalResolver
-      // Look up through all firProviders as we may be a KMP compilation
-      // The implementation of getFirClassifierContainerFileIfAny is an O(1) lookup in its impl in
-      // FirProviderImpl
+      if (classSymbol.origin !is FirDeclarationOrigin.Source) {
+        return externalResolver
+      }
+
+      // A common source file can belong to another session.
       val file: FirFile =
         allSessions.firstNotNullOfOrNull {
           it.firProvider.getFirClassifierContainerFileIfAny(classSymbol)
         } ?: return null
-      val fileResolver = create(file) ?: return null
+
+      val fileResolver = create(file)
       if (enclosingScopes == null || !classSymbol.classId.isNestedClass) {
         return fileResolver
       }
@@ -82,22 +77,23 @@ public sealed interface MetroFirTypeResolver {
     context(compatContext: CompatContext)
     override fun create(functionSymbol: FirFunctionSymbol<*>): MetroFirTypeResolver? {
       if (functionSymbol.origin !is FirDeclarationOrigin.Source) {
-        return ExternalMetroFirTypeResolver(session)
+        return externalResolver
       }
 
-      // if it's not top-level, create in the class instead
       val enclosingClass = functionSymbol.getContainingClassSymbol()
-      if (enclosingClass != null) return create(enclosingClass)
+      if (enclosingClass != null) {
+        return create(enclosingClass)
+      }
 
-      // Look up through all firProviders as we may be a KMP compilation
       val file: FirFile =
         allSessions.firstNotNullOfOrNull {
           it.firProvider.getFirCallableContainerFile(functionSymbol)
         } ?: return null
+
       return create(file)
     }
 
-    private fun create(file: FirFile): MetroFirTypeResolver? {
+    private fun create(file: FirFile): MetroFirTypeResolver {
       return resolversByFile.getOrPut(file) {
         // Kotlin builds importing scopes from lowest to highest priority.
         val scopes = createImportingScopes(file, session, scopeSession).asReversed()
@@ -176,7 +172,7 @@ public sealed interface MetroFirTypeResolver {
 
   public companion object {
     internal fun forContributions(session: FirSession): Factory =
-      FactoryImpl(session, FirSupertypeLookup(session))
+      FactoryImpl(session, session.metroFirBuiltIns.supertypeLookup)
 
     // For cases where we use this in IR, types are already resolved so just read coneType
     internal fun forIrUse(): MetroFirTypeResolver = IrMetroFirTypeResolver

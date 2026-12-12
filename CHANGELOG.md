@@ -8,7 +8,8 @@ Changelog
 
 ### Enhancements
 
-- **[FIR]** Resolve types in the declaration's scope on Kotlin 2.5.20-dev-6103 and newer. Metro now adds supertypes when it generates graph companions, Circuit factories and graphs supplied by Metro extensions.
+- **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
+- **[compat]** Use Kotlin's `PluginTypeResolver` to resolve types in the declaring class's scope starting with Kotlin `2.5.20-dev-6103`.
 
 ### Fixes
 
