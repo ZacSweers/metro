@@ -9,11 +9,13 @@ Changelog
 ### Enhancements
 
 - **[IR]** Add an experimental `parentBindingOverrideSeverity` option that reports a graph extension binding when it overrides a binding from an ancestor graph. Set it to `WARN` or `ERROR`. The default is `NONE`, so existing builds do not change. See the [overriding inherited bindings docs](docs/dependency-graphs.md#overriding-inherited-bindings) and [MEEP-2341](https://github.com/ZacSweers/metro/discussions/2341).
+- **[IDEA]** Graph validation now reports `Metro/ParentBindingOverride` when `parentBindingOverrideSeverity` is `WARN` or `ERROR`.
 
 ### Fixes
 
 - **[IR]** Report duplicate map keys when a graph extension's `@IntoMap` entry uses the same key as a scoped entry from a parent graph, or as a parent `@Binds` entry with a `@GraphPrivate` source. Previously a conflict with a scoped parent entry compiled, and the child's map silently kept the parent's value.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
+- **[IDEA]** Graph validation no longer reports a duplicate binding when a graph extension declares a binding that its parent gets from an `@Includes` graph. The extension's binding wins, like in the compiler.
 
 1.6.1
 -----

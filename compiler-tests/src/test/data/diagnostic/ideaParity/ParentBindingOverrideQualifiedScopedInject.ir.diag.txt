@@ -1,0 +1,28 @@
+/ParentBindingOverrideQualifiedScopedInject.kt:40:10: error: [Metro/ParentBindingOverride] ChildGraph overrides Foo inherited from AppGraph
+
+  Declared in ChildGraph
+      ParentBindingOverrideQualifiedScopedInject.kt:40:10
+        @Binds val parity.failures.parentoverridequalifiedscopedinject.ChildFoo.bindFoo: parity.failures.parentoverridequalifiedscopedinject.Foo
+                                                                                         ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  Inherited from AppGraph
+      ParentBindingOverrideQualifiedScopedInject.kt:23:1
+        @parity.failures.parentoverridequalifiedscopedinject.Chosen @dev.zacsweers.metro.SingleIn(dev.zacsweers.metro.AppScope::class) class Foo
+
+  help: give one of the bindings a qualifier
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#parentbindingoverride
+
+
+/ParentBindingOverrideQualifiedScopedInject.kt:42:18: error: [Metro/ParentBindingOverride] ChildGraph overrides @Chosen Bar inherited from AppGraph
+
+  Declared in ChildGraph
+      ParentBindingOverrideQualifiedScopedInject.kt:42:18
+        @parity.failures.parentoverridequalifiedscopedinject.Chosen @Binds val parity.failures.parentoverridequalifiedscopedinject.ChildBar.bindBar: parity.failures.parentoverridequalifiedscopedinject.Bar
+                                                                                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  Inherited from AppGraph
+      ParentBindingOverrideQualifiedScopedInject.kt:27:1
+        @parity.failures.parentoverridequalifiedscopedinject.Chosen @dev.zacsweers.metro.SingleIn(dev.zacsweers.metro.AppScope::class) class Bar
+
+  help: give one of the bindings a qualifier
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#parentbindingoverride
