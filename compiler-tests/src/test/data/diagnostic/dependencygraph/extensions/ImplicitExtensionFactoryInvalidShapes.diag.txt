@@ -1,0 +1,33 @@
+/ImplicitExtensionFactoryInvalidShapes.kt:34:7: error: Graph extension factory functions may not have extension receivers.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:36:11: error: Graph extension factory functions may not have context parameters.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:39:11: error: Graph extension factory functions may not have type parameters.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:41:7: error: Graph extension 'ScopedChildGraph' has overlapping aggregation scopes with parent graph 'AppGraph':
+- AppScope2
+
+
+/ImplicitExtensionFactoryInvalidShapes.kt:43:67: error: Graph extension factory functions cannot have their target graph type as parameters.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:54:7: error: 'DuplicateFunctionsGraph' declares multiple members that create graph extension 'DuplicateChildGraph': 'createChild', 'createOtherChild'. A graph extension without a @GraphExtension.Factory can only have one creation member in a parent graph when that member has parameters. Remove all but one of them.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:56:7: error: 'DuplicateFunctionsGraph' declares multiple members that create graph extension 'DuplicateChildGraph': 'createChild', 'createOtherChild'. A graph extension without a @GraphExtension.Factory can only have one creation member in a parent graph when that member has parameters. Remove all but one of them.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:67:54: error: Graph extension factory function parameters must be unique.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:80:39: error: Graph extension factory function parameters must be annotated with exactly one @Includes or @Provides.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:91:19: error: Graph extension factory function parameters must be annotated with exactly one @Includes or @Provides.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:99:11: error: Inherited graph extension factory function 'createChild' parameters must be annotated with exactly one @Includes or @Provides.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:109:29: error: Graph extension factory function parameters may not be vararg.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:122:7: error: 'AccessorGraph' declares multiple members that create graph extension 'AccessorChildGraph': 'child', 'createChild'. A graph extension without a @GraphExtension.Factory can only have one creation member in a parent graph when that member has parameters. Remove all but one of them.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:124:7: error: 'AccessorGraph' declares multiple members that create graph extension 'AccessorChildGraph': 'child', 'createChild'. A graph extension without a @GraphExtension.Factory can only have one creation member in a parent graph when that member has parameters. Remove all but one of them.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:133:11: error: 'AccessorInheritedGraph' declares multiple members that create graph extension 'AccessorChildGraph': 'child', 'createChild'. A graph extension without a @GraphExtension.Factory can only have one creation member in a parent graph when that member has parameters. Remove all but one of them.
+
+/ImplicitExtensionFactoryInvalidShapes.kt:136:7: error: 'AccessorInheritedGraph' declares multiple members that create graph extension 'AccessorChildGraph': 'child', 'createChild'. A graph extension without a @GraphExtension.Factory can only have one creation member in a parent graph when that member has parameters. Remove all but one of them.

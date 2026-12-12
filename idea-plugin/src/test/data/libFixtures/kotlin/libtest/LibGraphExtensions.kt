@@ -126,3 +126,23 @@ interface LibHiddenChildGraph {
     fun create(): LibHiddenChildGraph
   }
 }
+
+abstract class LibImplicitCreatorScope
+
+/** This child has no factory. A contributed parent function creates it. */
+@GraphExtension
+interface LibImplicitChildGraph {
+  val value: String
+  val number: Int
+  val longValue: Long
+}
+
+/** Its parameters become the child's inputs, like a factory's parameters. */
+@ContributesTo(LibImplicitCreatorScope::class)
+interface LibImplicitChildCreator {
+  fun createChild(
+    @Provides value: String,
+    @Includes extras: LibFactoryExtras,
+    @Includes dependency: LibFactoryDependency,
+  ): LibImplicitChildGraph
+}

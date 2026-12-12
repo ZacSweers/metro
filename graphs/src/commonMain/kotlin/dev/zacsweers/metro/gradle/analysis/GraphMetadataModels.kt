@@ -114,6 +114,19 @@ public data class RootsMetadata(
   val injectors: List<InjectorMetadata> = emptyList(),
   /** `@OnGraphInit` and `@OnGraphClose` callbacks and the bindings their parameters request. */
   val lifecycleCallbacks: List<LifecycleCallbackMetadata> = emptyList(),
+  /** Assisted factory members and the bindings their targets request. */
+  val implicitAssistedFactories: List<ImplicitAssistedFactoryMetadata> = emptyList(),
+)
+
+/** A graph member that creates an assisted class with dependencies from the graph. */
+@Serializable
+@ExperimentalMetroGraphApi
+public data class ImplicitAssistedFactoryMetadata(
+  val name: String,
+  val target: String,
+  val renderedTarget: String = target,
+  val isProperty: Boolean = false,
+  val dependencies: List<DependencyMetadata> = emptyList(),
 )
 
 /** A lifecycle entry point and its requests in declaration order. */

@@ -4394,6 +4394,38 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
   }
 
+  fun testBinaryContributedImplicitExtensionCreatorBindsItsInputs() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.LibImplicitCreatorScope
+
+          @DependencyGraph(LibImplicitCreatorScope::class)
+          interface AppGraph
+          """,
+          fileName = "BinaryImplicitCreator.kt",
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val child = index.graphs.single { it.name == "LibImplicitChildGraph" }
+      val childContext = index.contextsFor(child).single()
+      assertEquals(listOf("LibImplicitChildGraph", "AppGraph"), childContext.chain.map { it.name })
+      val childQuery = checkNotNull(index.queryContext(childContext))
+      val accessors = index.graphComposition(childQuery).accessors
+      val value = accessors.single { (it.pointer.element as? KtNamedDeclaration)?.name == "value" }
+      val input = index.bindingsFor(value, childQuery).single() as KaBinding.BoundInstance
+      assertTrue(input.isImplicitExtensionInput)
+      assertEquals(child.declarationId, input.ownerGraphId)
+
+      for (graph in index.graphs) {
+        val context = index.contextsFor(graph).single()
+        val result =
+          project.service<MetroGraphValidationService>().validate(file, context).requireCompleted()
+        assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+      }
+    }
+  }
+
   fun testSourceContributedFactoryFindsItsBinaryChild() {
     module.withMetroLibFixtureLibrary {
       val file =
@@ -7001,15 +7033,18 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
         """
         @AssistedInject class Widget(@Assisted val name: String)
 
+        @Inject class Screen(val widget: Widget)
+
         @DependencyGraph
         interface AppGraph {
-          val widget: Widget
+          // A graph member returning Widget would create it, so request it through a class.
+          val screen: Screen
           @Provides fun provideWidget(): Widget = Widget("manual")
         }
         """,
       )
     val index = project.service<MetroResolutionService>().awaitIndex(file)
-    val consumer = index.consumerEntryAt(file.declarationsIncludingNested().property("widget"))!!
+    val consumer = index.consumerEntryAt(file.declarationsIncludingNested().parameter("widget"))!!
 
     assertTrue(index.resolveConsumer(consumer).uniformBindings.orEmpty().isEmpty())
     val result =

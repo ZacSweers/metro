@@ -1711,6 +1711,47 @@ internal class BindingLookup(
     return bindings + binding
   }
 
+  /**
+   * Builds the binding for the assisted-inject class [targetType]. Returns null if the class has no
+   * generated factory.
+   *
+   * `@AssistedFactory` bindings and implicit assisted factory graph members use this. The binding
+   * isn't added to the graph, so injection sites still can't request the target directly. Its
+   * `@Inject` members are tracked so the creator depends on them. The generated factory injects
+   * them after construction, and graph validation can reject suspend member deps (which can't be
+   * awaited during member injection).
+   */
+  context(context: IrMetroContext)
+  fun createAssistedTargetBinding(targetType: IrType): IrBinding.ConstructorInjected? {
+    val targetClass = targetType.rawType()
+    val targetClassFactory = findClassFactory(targetClass) ?: return null
+
+    // Record lookups of the target's generated factory class and function in case its
+    // constructor params change.
+    trackClassLookup(sourceGraph, targetClassFactory.factoryClass)
+    trackFunctionCall(sourceGraph, targetClassFactory.function)
+
+    val targetKey = IrTypeKey(targetType)
+    val targetAnnotations = targetClass.metroAnnotations(context.metroSymbols.classIds)
+    val targetRemapper = targetClass.cachedDeepRemapperFor(targetType)
+
+    // The cache only holds bindings with no type substitution.
+    return bindingLookupCache.getOrPutConstructorInjected(
+      targetKey.takeIf { targetRemapper == NOOP_TYPE_REMAPPER },
+    ) {
+      IrBinding.ConstructorInjected(
+        type = targetClass,
+        classFactory = targetClassFactory.remapTypes(targetRemapper),
+        annotations = targetAnnotations,
+        typeKey = targetKey,
+        injectedMembers =
+          targetClass.computeMembersInjectorBindings(targetRemapper).mapToSet {
+            it.contextualTypeKey
+          },
+      )
+    }
+  }
+
   context(context: IrMetroContext)
   private fun lookupClassBinding(
     contextKey: IrContextualTypeKey,
@@ -1839,44 +1880,14 @@ internal class BindingLookup(
         // Get the target assisted-inject class from the function's return type
         val targetType = function.returnType
         val targetClass = targetType.rawType()
-        val targetClassFactory =
-          findClassFactory(targetClass)
-            ?: run {
-              val message =
-                "AssistedFactory ${irClass.classId} targets ${targetClass.classId} but no " +
-                  "@AssistedInject constructor was found"
-              context.reportCompat(irClass, MetroDiagnostics.METRO_ERROR, message)
-              return@getOrPut emptySet()
-            }
-
-        // Record lookups of the target's generated factory class and function in case its
-        // constructor params change.
-        trackClassLookup(sourceGraph, targetClassFactory.factoryClass)
-        trackFunctionCall(sourceGraph, targetClassFactory.function)
-
-        val targetKey = IrTypeKey(targetType)
-        val targetAnnotations = targetClass.metroAnnotations(context.metroSymbols.classIds)
-        val targetRemapper = targetClass.cachedDeepRemapperFor(targetType)
-
-        // Create the target's ConstructorInjected binding (NOT added to graph). Its @Inject members
-        // are tracked so the assisted factory depends on them: the generated factory injects them
-        // after construction, and graph validation can reject suspend member deps (which cannot be
-        // awaited during member injection).
-        val targetBinding =
-          bindingLookupCache.getOrPutConstructorInjected(
-            targetKey.takeIf { targetRemapper == NOOP_TYPE_REMAPPER },
-          ) {
-            IrBinding.ConstructorInjected(
-              type = targetClass,
-              classFactory = targetClassFactory.remapTypes(targetRemapper),
-              annotations = targetAnnotations,
-              typeKey = targetKey,
-              injectedMembers =
-                targetClass.computeMembersInjectorBindings(targetRemapper).mapToSet {
-                  it.contextualTypeKey
-                },
-            )
-          }
+        val targetBinding = createAssistedTargetBinding(targetType)
+        if (targetBinding == null) {
+          val message =
+            "AssistedFactory ${irClass.classId} targets ${targetClass.classId} but no " +
+              "@AssistedInject constructor was found"
+          context.reportCompat(irClass, MetroDiagnostics.METRO_ERROR, message)
+          return@getOrPut emptySet()
+        }
 
         // Wrap target's dependencies in Provider for proper cycle detection
         val wrappedDependencies = targetBinding.dependencies.map { dep -> dep.wrapInProvider() }

@@ -1,0 +1,5 @@
+/ImplicitExtensionFactoryExtensionHasFactory.kt:22:7: error: Graph extension 'LoggedInGraph' has a creator type 'LoggedInGraph.Factory' that must be used to create its instances. Make 'AppGraph' implement 'LoggedInGraph.Factory' or expose an accessor for 'LoggedInGraph.Factory' instead of declaring 'createLoggedIn' with parameters.
+
+/ImplicitExtensionFactoryExtensionHasFactory.kt:28:16: error: Graph extension 'LoggedInGraph' has a creator type 'LoggedInGraph.Factory' that must be used to create its instances. Make 'AppGraph2' implement 'LoggedInGraph.Factory' or expose an accessor for 'LoggedInGraph.Factory' instead of declaring 'create' with parameters.
+
+/ImplicitExtensionFactoryExtensionHasFactory.kt:32:11: error: Graph extension 'LoggedInGraph' has a creator type 'LoggedInGraph.Factory' that must be used to create its instances. Make 'AppGraph3' implement 'LoggedInGraph.Factory' or expose an accessor for 'LoggedInGraph.Factory' instead of declaring 'create' with parameters.

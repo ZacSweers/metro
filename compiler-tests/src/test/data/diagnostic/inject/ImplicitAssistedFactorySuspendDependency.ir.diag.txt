@@ -1,0 +1,15 @@
+/ImplicitAssistedFactorySuspendDependency.kt:16:15: error: [Metro/MemberInjectionOverSuspendBinding] 'MemberInjectedAccountCreator' member injection depends on suspend binding 'Int', but member injection cannot combine with suspend bindings. Defer the dependency as `suspend () -> Int` (or `SuspendLazy<Int>`) instead.
+
+Trace:
+    Int is injected at
+        [ExampleGraph] MemberInjectedAccountCreator.database // ❌ needs suspend support
+    Int is provided at
+        [ExampleGraph] suspend ExampleGraph.provideDatabase(…)
+
+/ImplicitAssistedFactorySuspendDependency.kt:25:7: error: [Metro/AssistedFactorySuspendRequired] 'createAccountCreator' creates 'AccountCreator', which depends on suspend binding 'Int'. Graph members can't await suspend dependencies. Use a suspend function on an @AssistedFactory instead.
+
+/ImplicitAssistedFactorySuspendDependency.kt:27:7: error: [Metro/AssistedFactorySuspendRequired] 'createLazyAccountCreator' creates 'LazyAccountCreator', which depends on suspend binding 'Int'. Graph members can't await suspend dependencies. Use a suspend function on an @AssistedFactory instead.
+
+/ImplicitAssistedFactorySuspendDependency.kt:29:7: error: [Metro/AssistedFactorySuspendRequired] 'createMemberInjectedAccountCreator' creates 'MemberInjectedAccountCreator', which depends on suspend binding 'MembersInjector<MemberInjectedAccountCreator>'. Graph members can't await suspend dependencies. Use a suspend function on an @AssistedFactory instead.
+
+/ImplicitAssistedFactorySuspendDependency.kt:39:7: error: [Metro/AssistedFactorySuspendRequired] 'createAccountCreator' creates 'AccountCreator', which depends on suspend binding 'Int'. Graph members can't await suspend dependencies. Use a suspend function on an @AssistedFactory instead.

@@ -12,14 +12,20 @@ import dev.zacsweers.metro.compiler.graph.GraphLifecyclePhase
 import dev.zacsweers.metro.idea.checkCanceledEvery
 import dev.zacsweers.metro.idea.hasAnyAnnotation
 import dev.zacsweers.metro.idea.index.CallableBindingView
+import dev.zacsweers.metro.idea.index.FactoryInputEntry
 import dev.zacsweers.metro.idea.index.GraphInterfaceBinding
 import dev.zacsweers.metro.idea.index.GraphInterfaceSurface
+import dev.zacsweers.metro.idea.index.assistedInjectClassType
 import dev.zacsweers.metro.idea.index.bindingData
 import dev.zacsweers.metro.idea.index.bindsOptionalOfAnnotations
 import dev.zacsweers.metro.idea.index.callableBindingView
+import dev.zacsweers.metro.idea.index.callableFactoryInputs
 import dev.zacsweers.metro.idea.index.consumedSite
 import dev.zacsweers.metro.idea.index.dependencyConsumer
+import dev.zacsweers.metro.idea.index.hasAssistedConstructorParameters
+import dev.zacsweers.metro.idea.index.injectConstructorDependencyKeys
 import dev.zacsweers.metro.idea.index.isOptionalConsumer
+import dev.zacsweers.metro.idea.index.memberInjectDependencyKeys
 import dev.zacsweers.metro.idea.index.memberInjectOwners
 import dev.zacsweers.metro.idea.index.memberInjectSites
 import dev.zacsweers.metro.idea.index.nonAccessorCallableAnnotations
@@ -34,12 +40,17 @@ import dev.zacsweers.metro.idea.model.GraphDeclarationId
 import dev.zacsweers.metro.idea.model.GraphExtensionFactoryAccessor
 import dev.zacsweers.metro.idea.model.GraphMemberOverride
 import dev.zacsweers.metro.idea.model.GraphReference
+import dev.zacsweers.metro.idea.model.ImplicitAssistedFactoryRequest
+import dev.zacsweers.metro.idea.model.ImplicitCreatorInput
+import dev.zacsweers.metro.idea.model.ImplicitGraphExtensionCreator
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaContextualTypeKey
 import dev.zacsweers.metro.idea.model.KaTypeKey
 import dev.zacsweers.metro.idea.model.LifecycleRequest
 import dev.zacsweers.metro.idea.model.canonicalContextKey
 import dev.zacsweers.metro.idea.model.multibindingId
+import dev.zacsweers.metro.idea.model.sourcePointerIdentity
+import dev.zacsweers.metro.idea.model.wrapInProvider
 import dev.zacsweers.metro.idea.qualifierAnnotation
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotated
@@ -72,6 +83,8 @@ internal class GraphMemberExtractor(
   private val onDeclarationFile: (PsiFile) -> Unit,
   private val recordAnnotations: KaSession.(KaAnnotated, PsiElement?) -> Unit,
   private val recordRequestedType: KaSession.(KaType) -> Unit,
+  /** Receives the `@Includes` inputs of implicit extension creators. */
+  private val onFactoryInput: ((FactoryInputEntry) -> Unit)? = null,
 ) {
   private val processedInheritedBindingCallables = HashSet<InheritedBindingIdentity>()
   private var cancellationWorkIndex = 0
@@ -220,6 +233,7 @@ internal class GraphMemberExtractor(
         extensionFactories,
         injectedMemberOwnerIds,
         memberOverrides = target.memberOverrides,
+        implicitExtensionCreators = target.implicitExtensionCreators,
       )
     }
 
@@ -391,6 +405,11 @@ internal class GraphMemberExtractor(
         val factoryOwner =
           graphExtensionFactoryOwner(view, target.factoryContext, options, onDeclarationFile)
         target.extensionCreations += factoryOwner ?: returnType.graphReference()
+        val hasParameters = view.valueParameters.isNotEmpty()
+        val isImplicitCreator = factoryOwner == null && hasParameters
+        if (isImplicitCreator) {
+          processImplicitExtensionCreator(view, psi, returnType, target)
+        }
         return
       }
       if (returnClass.hasAnyAnnotation(options.graphExtensionFactoryAnnotations)) {
@@ -408,6 +427,27 @@ internal class GraphMemberExtractor(
         return
       }
     }
+
+    // Abstract members that return an @AssistedInject class create it directly.
+    val isAbstract = callable.modality == KaSymbolModality.ABSTRACT
+    if (isAbstract && !isMultibindingAccessor) {
+      val assistedTarget = implicitAssistedFactoryTarget(view)
+      if (assistedTarget != null) {
+        // A no-arg member can use an instance supplied by a particular parent or creator.
+        // Record both kinds of requests. Graph resolution selects one for each context.
+        val accessorKey =
+          if (view.valueParameters.isEmpty()) {
+            val key = typeKey(assistedTarget, null)
+            addGraphAccessor(view, psi, target, isOptionalAccessor, key)
+            key
+          } else {
+            null
+          }
+        processImplicitAssistedFactory(view, psi, assistedTarget, target, accessorKey)
+        return
+      }
+    }
+
     if (callable is KaNamedFunctionSymbol && view.valueParameters.isNotEmpty()) {
       (psi as? KtNamedFunction)?.let {
         processGraphInjector(
@@ -429,6 +469,7 @@ internal class GraphMemberExtractor(
     psi: KtElement,
     target: GraphMemberTarget,
     isOptional: Boolean,
+    assistedAccessorKey: KaTypeKey? = null,
   ) {
     val site = consumedSite(view.returnType, view.symbol, options)
     recordRequestedType(this, view.returnType)
@@ -443,7 +484,155 @@ internal class GraphMemberExtractor(
         graphRequestKind = ConsumerEntry.GraphRequestKind.ACCESSOR,
         isSuspend = (view.symbol as? KaNamedFunctionSymbol)?.isSuspend == true,
         isOptional = isOptional,
+        assistedAccessorKey = assistedAccessorKey,
       )
+  }
+
+  /**
+   * Indexes a parent graph function such as `fun createChild(@Provides input: String): ChildGraph`
+   * whose extension has no `@GraphExtension.Factory`. Its parameters become the child's inputs the
+   * way factory parameters do. The inputs stay with this parent, because another parent can create
+   * the same child with different inputs.
+   */
+  private fun KaSession.processImplicitExtensionCreator(
+    view: CallableBindingView,
+    psi: KtElement,
+    extensionType: KaClassType,
+    target: GraphMemberTarget,
+  ) {
+    val extensionId =
+      GraphDeclarationId(
+        extensionType.classId,
+        extensionType.symbol.psi?.containingFile?.virtualFile,
+      )
+    val inputs =
+      callableFactoryInputs(
+        view,
+        options,
+        pointerManager,
+        extensionId,
+        includeInstanceBindings = true,
+        isImplicitExtensionInput = true,
+      )
+    inputs.cacheDependencies.forEach(onDeclarationFile)
+    bindings += inputs.instanceBindings
+    for (input in inputs.inputs) {
+      checkCanceled()
+      onFactoryInput?.invoke(input)
+    }
+
+    val inputSources = mutableSetOf<ImplicitCreatorInput>()
+    fun recordInput(binding: KaBinding.BoundInstance) {
+      val source = sourcePointerIdentity(binding.pointer) ?: return
+      inputSources += ImplicitCreatorInput(source, binding.typeKey)
+    }
+    inputs.instanceBindings.forEach(::recordInput)
+    for (input in inputs.inputs) {
+      // Each included surface starts with its input instance, when present.
+      (input.bindings.firstOrNull() as? KaBinding.BoundInstance)?.let(::recordInput)
+    }
+    target.implicitExtensionCreators +=
+      ImplicitGraphExtensionCreator(
+        ptr(psi),
+        extensionType.graphReference(),
+        includedBindingContainers = inputs.bindingContainers,
+        includedDependencies = inputs.graphDependencies,
+        inputSources = inputSources,
+      )
+  }
+
+  /**
+   * Returns the class an implicit assisted factory member creates, or null if [view] has another
+   * shape. The return type must be exactly a non-null class with an `@AssistedInject` constructor.
+   * A qualified member without parameters stays an ordinary accessor, because users can provide an
+   * assisted class under a qualifier. A member without parameters also stays an accessor when the
+   * target has `@Assisted` parameters, so graph validation reports it as an invalid assisted
+   * request. FIR reports functions whose parameters don't match the target's `@Assisted`
+   * parameters.
+   */
+  private fun KaSession.implicitAssistedFactoryTarget(view: CallableBindingView): KaClassType? {
+    val classType = assistedInjectClassType(view.returnType, options) ?: return null
+    val hasParameters = view.valueParameters.isNotEmpty()
+    if (hasParameters) {
+      return classType
+    }
+
+    val isQualified = qualifierAnnotation(view.symbol, options) != null
+    if (isQualified) {
+      return null
+    }
+
+    // Without parameters, the member can't supply any @Assisted values.
+    if (hasAssistedConstructorParameters(classType, options)) {
+      return null
+    }
+
+    return classType
+  }
+
+  /**
+   * Indexes an implicit assisted factory member such as `fun create(token: Token): LoginScreen`.
+   * The member isn't a request for the target. Each of the target's non-assisted constructor and
+   * member-injection dependencies becomes a Provider-wrapped consumer anchored at the member, which
+   * matches what the target's factory takes.
+   */
+  private fun KaSession.processImplicitAssistedFactory(
+    view: CallableBindingView,
+    psi: KtElement,
+    targetType: KaClassType,
+    target: GraphMemberTarget,
+    assistedAccessorKey: KaTypeKey?,
+  ) {
+    val targetSymbol = targetType.symbol as? KaNamedClassSymbol ?: return
+    val targetClassId = targetSymbol.classId ?: return
+    // Edits to the target change this member's dependencies.
+    targetSymbol.psi?.containingFile?.let(onDeclarationFile)
+    for (owner in memberInjectOwners(targetSymbol, onDeclarationFile)) {
+      checkCanceled()
+      owner.classId?.let(target.injectedMemberOwnerIds::add)
+    }
+
+    val recordDependencyType: (KaType) -> Unit = { dependencyType ->
+      checkCanceled()
+      recordRequestedType(this, dependencyType)
+    }
+    val constructorDependencies =
+      injectConstructorDependencyKeys(targetType, options, recordDependencyType)
+    val memberDependencies =
+      memberInjectDependencyKeys(targetType, options, onDeclarationFile, recordDependencyType)
+    val memberName = view.symbol.callableId?.callableName?.asString() ?: return
+    val isSuspend = (view.symbol as? KaNamedFunctionSymbol)?.isSuspend == true
+
+    fun addDependency(dependency: KaContextualTypeKey, isMemberInjection: Boolean) {
+      checkCanceled()
+      val contextKey = dependency.wrapInProvider()
+      target.consumers +=
+        ConsumerEntry(
+          ptr(psi),
+          contextKey,
+          multibindingId = contextKey.multibindingId(),
+          typeClassId = contextKey.typeKey.type.classId,
+          graphId = target.graphId,
+          graphRequestKind = ConsumerEntry.GraphRequestKind.IMPLICIT_ASSISTED_FACTORY,
+          isSuspend = isSuspend,
+          isOptional = contextKey.hasDefault,
+          assistedAccessorKey = assistedAccessorKey,
+          implicitAssistedFactoryRequest =
+            ImplicitAssistedFactoryRequest(
+              memberName = memberName,
+              targetClassId = targetClassId,
+              dependency = dependency,
+              isMemberInjection = isMemberInjection,
+            ),
+        )
+    }
+
+    for (dependency in constructorDependencies) {
+      addDependency(dependency, isMemberInjection = false)
+    }
+    for (dependency in memberDependencies) {
+      addDependency(dependency, isMemberInjection = true)
+    }
   }
 
   /** Generic inherited providers use their concrete graph type arguments. */

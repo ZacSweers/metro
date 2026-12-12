@@ -28,6 +28,7 @@ import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.isPlatformType
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
+import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
@@ -45,6 +46,7 @@ import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.name.ClassId
 
@@ -222,140 +224,214 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       }
     }
 
+    val annotationName = annotationClassId.relativeClassName.asString()
+    checkCreatorParameters(
+      parameters = createFunction.valueParameterSymbols,
+      targetGraphClassId = targetGraph?.classId,
+      wording =
+        CreatorParameterWording(
+          function = "$annotationName abstract function",
+          declarations = "$annotationName declarations",
+        ),
+      containerSource = declaration.source,
+      isDeclaredInContainer = true,
+    )
+  }
+
+  /**
+   * Names the creator in [checkCreatorParameters] messages.
+   *
+   * [function] starts messages about one parameter, like "GraphExtension.Factory abstract
+   * function". [declarations] starts messages about the creator as a whole.
+   */
+  internal class CreatorParameterWording(val function: String, val declarations: String)
+
+  /**
+   * Checks the value parameters of a function that creates a graph.
+   *
+   * Graph factory SAM functions and implicit graph extension factory functions share these rules.
+   * Each parameter needs exactly one `@Provides` or `@Includes`. Types must be unique, and the
+   * target graph can't be an input. When [isDeclaredInContainer] is false, the function is
+   * inherited and its parameters may live in another file. Errors then go on [containerSource].
+   */
+  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  internal fun checkCreatorParameters(
+    parameters: List<FirValueParameterSymbol>,
+    targetGraphClassId: ClassId?,
+    wording: CreatorParameterWording,
+    containerSource: KtSourceElement?,
+    isDeclaredInContainer: Boolean,
+  ) {
     val paramTypes = mutableSetOf<FirTypeKey>()
+    for (param in parameters) {
+      checkCreatorParameter(
+        param = param,
+        paramTypes = paramTypes,
+        targetGraphClassId = targetGraphClassId,
+        wording = wording,
+        containerSource = containerSource,
+        isDeclaredInContainer = isDeclaredInContainer,
+      )
+    }
+  }
 
-    for (param in createFunction.valueParameterSymbols) {
-      val typeKey = FirTypeKey.from(session, param)
-      if (!paramTypes.add(typeKey)) {
-        reporter.reportOn(
-          param.source,
-          MetroDiagnostics.GRAPH_CREATORS_ERROR,
-          "${annotationClassId.relativeClassName.asString()} abstract function parameters must be unique.",
-        )
+  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  private fun checkCreatorParameter(
+    param: FirValueParameterSymbol,
+    paramTypes: MutableSet<FirTypeKey>,
+    targetGraphClassId: ClassId?,
+    wording: CreatorParameterWording,
+    containerSource: KtSourceElement?,
+    isDeclaredInContainer: Boolean,
+  ) {
+    val session = context.session
+    val classIds = session.classIds
+
+    // Inherited parameters may be in another file, so their errors go on the container.
+    fun sourceOf(element: KtSourceElement?): KtSourceElement? {
+      if (isDeclaredInContainer) {
+        return element ?: containerSource
       }
+      return containerSource
+    }
 
-      if (param.isVararg) {
-        reporter.reportOn(
-          param.source,
-          MetroDiagnostics.GRAPH_CREATORS_VARARG_ERROR,
-          "${annotationClassId.relativeClassName.asString()} abstract function parameters may not be vararg.",
-        )
-      }
+    val typeKey = FirTypeKey.from(session, param)
+    if (!paramTypes.add(typeKey)) {
+      reporter.reportOn(
+        sourceOf(param.source),
+        MetroDiagnostics.GRAPH_CREATORS_ERROR,
+        "${wording.function} parameters must be unique.",
+      )
+    }
 
-      var isIncludes = false
-      var providesAnnotationClassId: ClassId? = null
-      var isProvides = false
-      var isGraphPrivate = false
-
-      for (annotation in param.resolvedCompilerAnnotationsWithClassIds) {
-        if (!annotation.isResolved) continue
-        val annotationClassId = annotation.toAnnotationClassIdSafe(session) ?: continue
-        when (annotationClassId) {
-          in classIds.includes -> {
-            isIncludes = true
-          }
-
-          in classIds.providesAnnotations -> {
-            providesAnnotationClassId = annotationClassId
-            isProvides = true
-          }
-
-          classIds.graphPrivateAnnotation -> {
-            isGraphPrivate = true
-          }
+    if (param.isVararg) {
+      // The vararg positioning needs the parameter itself.
+      val varargFactory =
+        if (isDeclaredInContainer) {
+          MetroDiagnostics.GRAPH_CREATORS_VARARG_ERROR
+        } else {
+          MetroDiagnostics.GRAPH_CREATORS_ERROR
         }
-      }
+      reporter.reportOn(
+        sourceOf(param.source),
+        varargFactory,
+        "${wording.function} parameters may not be vararg.",
+      )
+    }
 
-      for (scopeAnnotation in
-        param.resolvedCompilerAnnotationsWithClassIds.scopeAnnotations(session)) {
-        reporter.reportOn(
-          scopeAnnotation.fir.source,
-          MetroDiagnostics.SCOPED_GRAPH_FACTORY_PARAMETER,
-        )
-      }
+    var isIncludes = false
+    var providesAnnotationClassId: ClassId? = null
+    var isProvides = false
+    var isGraphPrivate = false
 
-      // @GraphPrivate on a factory parameter requires @Provides
-      if (isGraphPrivate) {
-        reportInvalidGraphPrivate(param.source, hasValidBindingAnnotation = isProvides)
-      }
-
-      val reportAnnotationCountError = {
-        reporter.reportOn(
-          param.source,
-          MetroDiagnostics.GRAPH_CREATORS_ERROR,
-          "${annotationClassId.relativeClassName.asString()} abstract function parameters must be annotated with exactly one @Includes or @Provides.",
-        )
-      }
-      if (isIncludes && isProvides) {
-        reportAnnotationCountError()
-        continue
-      }
-
-      val type = param.resolvedReturnTypeRef.toClassLikeSymbol(session) ?: continue
-
-      // Don't allow the target graph as a param
-      if (type.classId == targetGraph?.classId) {
-        reporter.reportOn(
-          param.resolvedReturnTypeRef.source ?: param.source ?: declaration.source,
-          MetroDiagnostics.GRAPH_CREATORS_ERROR,
-          "${annotationClassId.relativeClassName.asString()} declarations cannot have their target graph type as parameters.",
-        )
-      }
-
-      when {
-        isIncludes -> {
-          val isBindingContainer = type.isBindingContainer(session)
-          if (isBindingContainer) {
-            type.bindingContainerErrorMessage(session, alreadyCheckedAnnotation = true)?.let {
-              bindingContainerErrorMessage ->
-              reporter.reportOn(
-                param.source,
-                MetroDiagnostics.GRAPH_CREATORS_ERROR,
-                "Invalid binding container argument: $bindingContainerErrorMessage",
-              )
-            }
-          } else {
-            if (type.classKind in NON_INCLUDES_KINDS || type.classId.isPlatformType()) {
-              reporter.reportOn(
-                param.source,
-                MetroDiagnostics.GRAPH_CREATORS_ERROR,
-                "@Includes cannot be applied to enums, annotations, or platform types.",
-              )
-            }
-          }
+    for (annotation in param.resolvedCompilerAnnotationsWithClassIds) {
+      if (!annotation.isResolved) continue
+      val annotationClassId = annotation.toAnnotationClassIdSafe(session) ?: continue
+      when (annotationClassId) {
+        in classIds.includes -> {
+          isIncludes = true
         }
 
-        isProvides -> {
-          // Reject intrinsic parameter types (Provider, Lazy, MembersInjector, and Function0
-          // when `enableFunctionProviders` is on). Metro generates the provider wrapper for the
-          // bound instance itself, so a pre-wrapped parameter would silently double-wrap.
-          // Mirrors Dagger's BindingElementValidator.checkFrameworkType for @BindsInstance params.
-          val paramType = param.resolvedReturnTypeRef.coneType
-          val paramClassId = paramType.fullyExpandedClassId(session)
-          if (paramClassId.isIntrinsicType(session)) {
-            val rendered = paramType.render(short = true)
-            val base =
-              "`@${providesAnnotationClassId?.shortClassName}` graph factory parameters may not be intrinsic types, but " +
-                "`${param.name.asString()}` is `$rendered`. " +
-                "Remove the wrapper and let Metro handle the underlying type directly."
-            val message =
-              if (with(session.classIds) { paramClassId.isFunction0Like }) {
-                base +
-                  " Note: `enableFunctionProviders` is enabled, so parameter-less Kotlin function literal types are treated as provider types by Metro and cannot be unique bindings on the graph."
-              } else {
-                base
-              }
+        in classIds.providesAnnotations -> {
+          providesAnnotationClassId = annotationClassId
+          isProvides = true
+        }
+
+        classIds.graphPrivateAnnotation -> {
+          isGraphPrivate = true
+        }
+      }
+    }
+
+    for (scopeAnnotation in
+      param.resolvedCompilerAnnotationsWithClassIds.scopeAnnotations(session)) {
+      reporter.reportOn(
+        sourceOf(scopeAnnotation.fir.source),
+        MetroDiagnostics.SCOPED_GRAPH_FACTORY_PARAMETER,
+      )
+    }
+
+    // @GraphPrivate on a factory parameter requires @Provides
+    if (isGraphPrivate) {
+      reportInvalidGraphPrivate(sourceOf(param.source), hasValidBindingAnnotation = isProvides)
+    }
+
+    val reportAnnotationCountError = {
+      reporter.reportOn(
+        sourceOf(param.source),
+        MetroDiagnostics.GRAPH_CREATORS_ERROR,
+        "${wording.function} parameters must be annotated with exactly one @Includes or @Provides.",
+      )
+    }
+    if (isIncludes && isProvides) {
+      reportAnnotationCountError()
+      return
+    }
+
+    val type = param.resolvedReturnTypeRef.toClassLikeSymbol(session) ?: return
+
+    // Don't allow the target graph as a param
+    if (type.classId == targetGraphClassId) {
+      reporter.reportOn(
+        sourceOf(param.resolvedReturnTypeRef.source ?: param.source),
+        MetroDiagnostics.GRAPH_CREATORS_ERROR,
+        "${wording.declarations} cannot have their target graph type as parameters.",
+      )
+    }
+
+    when {
+      isIncludes -> {
+        val isBindingContainer = type.isBindingContainer(session)
+        if (isBindingContainer) {
+          type.bindingContainerErrorMessage(session, alreadyCheckedAnnotation = true)?.let {
+            bindingContainerErrorMessage ->
             reporter.reportOn(
-              param.resolvedReturnTypeRef.source ?: param.source,
-              MetroDiagnostics.INTRINSIC_BINDING_ERROR,
-              message,
+              sourceOf(param.source),
+              MetroDiagnostics.GRAPH_CREATORS_ERROR,
+              "Invalid binding container argument: $bindingContainerErrorMessage",
+            )
+          }
+        } else {
+          if (type.classKind in NON_INCLUDES_KINDS || type.classId.isPlatformType()) {
+            reporter.reportOn(
+              sourceOf(param.source),
+              MetroDiagnostics.GRAPH_CREATORS_ERROR,
+              "@Includes cannot be applied to enums, annotations, or platform types.",
             )
           }
         }
+      }
 
-        else -> {
-          reportAnnotationCountError()
+      isProvides -> {
+        // Reject intrinsic parameter types (Provider, Lazy, MembersInjector, and Function0
+        // when `enableFunctionProviders` is on). Metro generates the provider wrapper for the
+        // bound instance itself, so a pre-wrapped parameter would silently double-wrap.
+        // Mirrors Dagger's BindingElementValidator.checkFrameworkType for @BindsInstance params.
+        val paramType = param.resolvedReturnTypeRef.coneType
+        val paramClassId = paramType.fullyExpandedClassId(session)
+        if (paramClassId.isIntrinsicType(session)) {
+          val rendered = paramType.render(short = true)
+          val base =
+            "`@${providesAnnotationClassId?.shortClassName}` graph factory parameters may not be intrinsic types, but " +
+              "`${param.name.asString()}` is `$rendered`. " +
+              "Remove the wrapper and let Metro handle the underlying type directly."
+          val message =
+            if (with(session.classIds) { paramClassId.isFunction0Like }) {
+              base +
+                " Note: `enableFunctionProviders` is enabled, so parameter-less Kotlin function literal types are treated as provider types by Metro and cannot be unique bindings on the graph."
+            } else {
+              base
+            }
+          reporter.reportOn(
+            sourceOf(param.resolvedReturnTypeRef.source ?: param.source),
+            MetroDiagnostics.INTRINSIC_BINDING_ERROR,
+            message,
+          )
         }
+      }
+
+      else -> {
+        reportAnnotationCountError()
       }
     }
   }

@@ -306,6 +306,12 @@ internal sealed interface KaBinding :
     override val ownerGraphId: GraphDeclarationId? = null,
     /** Other graphs inheriting this exact factory parameter declaration. */
     val additionalOwnerGraphIds: Set<GraphDeclarationId> = emptySet(),
+    /**
+     * True for a parameter of an implicit extension creator on a parent graph. These belong only to
+     * contexts whose chain contains that parent and the extension it creates. See
+     * [GraphContext.implicitExtensionInputs].
+     */
+    val isImplicitExtensionInput: Boolean = false,
   ) : KaBinding {
     override val contextualTypeKey = typeKey.canonicalContextKey()
 
@@ -352,6 +358,10 @@ internal sealed interface KaBinding :
     val ownerKey: KaTypeKey,
     /** Whether the included graph accessor itself is suspend. */
     val accessorIsSuspend: Boolean,
+    /**
+     * The included graph must supply this key explicitly for its assisted accessor to expose it.
+     */
+    val assistedAccessorOwner: GraphDeclarationId? = null,
     /** Whether this node stands in for a binding scoped to an ancestor graph. */
     val isParentScoped: Boolean = false,
     /** Collection information survives parent delegation for duplicate map-key checks. */
@@ -430,7 +440,7 @@ internal fun KaTypeKey.canonicalContextKey(): KaContextualTypeKey {
   return KaContextualTypeKey(this, WrappedType.Canonical(type))
 }
 
-private fun KaContextualTypeKey.wrapInProvider(): KaContextualTypeKey {
+internal fun KaContextualTypeKey.wrapInProvider(): KaContextualTypeKey {
   return KaContextualTypeKey(
     typeKey = typeKey,
     wrappedType = WrappedType.Provider(wrappedType, MetroClassIds.provider),

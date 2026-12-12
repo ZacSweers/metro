@@ -1,0 +1,11 @@
+/ImplicitAssistedFactoryInheritedMembers.kt:17:11: error: Graph function 'MismatchLoginScreenProvider.createLoginScreen' must have parameters that match the @Assisted constructor parameters of 'LoginScreen' (name and type).
+  Missing from function:
+    - token: String
+  Missing from constructor:
+    - token: Lazy<String>
+
+/ImplicitAssistedFactoryInheritedMembers.kt:28:11: error: Graph property 'PropertyLoginScreenProvider.loginScreen' can't supply the @Assisted constructor parameters of 'LoginScreen'. Declare a function with matching parameters instead.
+  Missing from property:
+    - token: String
+
+/ImplicitAssistedFactoryInheritedMembers.kt:38:11: error: Graph member 'SuspendLoginScreenProvider.createLoginScreen' returns @AssistedInject class 'LoginScreen' and cannot be suspend. Use a suspend function on an @AssistedFactory instead.

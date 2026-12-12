@@ -36,6 +36,7 @@ import dev.zacsweers.metro.idea.model.GraphDeclarationId
 import dev.zacsweers.metro.idea.model.GraphExtensionFactoryAccessor
 import dev.zacsweers.metro.idea.model.GraphQueryContext
 import dev.zacsweers.metro.idea.model.GraphReference
+import dev.zacsweers.metro.idea.model.ImplicitGraphExtensionCreator
 import dev.zacsweers.metro.idea.model.KaAnnotationSnapshot
 import dev.zacsweers.metro.idea.model.KaAnnotationValueSnapshot
 import dev.zacsweers.metro.idea.model.KaBinding
@@ -387,6 +388,14 @@ private class GraphDebugReport(
     field("  selectedExtensionCreations", graphReferences(composition.extensionCreations))
     field("  writtenExtensionFactories", extensionFactories(graph.extensionFactories))
     field("  selectedExtensionFactories", extensionFactories(composition.extensionFactories))
+    field(
+      "  writtenImplicitExtensionCreators",
+      implicitExtensionCreators(graph.implicitExtensionCreators),
+    )
+    field(
+      "  selectedImplicitExtensionCreators",
+      implicitExtensionCreators(composition.implicitExtensionCreators),
+    )
     field("  runtimeCoroutinesAvailable", graph.runtimeCoroutinesAvailable)
     field("  daggerAnvilInteropEnabled", graph.daggerAnvilInteropEnabled)
   }
@@ -442,6 +451,7 @@ private class GraphDebugReport(
       is KaBinding.BoundInstance -> {
         field("  isGraphInput", binding.isGraphInput)
         field("  isBindingContainerInput", binding.isBindingContainerInput)
+        field("  isImplicitExtensionInput", binding.isImplicitExtensionInput)
         val ownerGraphs =
           binding.additionalOwnerGraphIds.sortedWith(
             compareBy({ it.classId?.asFqNameString().orEmpty() }, { it.file?.path.orEmpty() }),
@@ -627,6 +637,18 @@ private class GraphDebugReport(
       )
     return sorted.joinToString(prefix = "[", postfix = "]") {
       "${key(it.factoryKey)} -> ${key(it.extensionKey)} (${graphReference(it.extension)}) at ${location(it.pointer)}"
+    }
+  }
+
+  private fun implicitExtensionCreators(
+    creators: Collection<ImplicitGraphExtensionCreator>,
+  ): String {
+    val sorted =
+      creators.sortedWith(
+        compareBy({ it.extension.classId.asFqNameString() }, { pointerSortKey(it.pointer) }),
+      )
+    return sorted.joinToString(prefix = "[", postfix = "]") {
+      "${graphReference(it.extension)} at ${location(it.pointer)}"
     }
   }
 
