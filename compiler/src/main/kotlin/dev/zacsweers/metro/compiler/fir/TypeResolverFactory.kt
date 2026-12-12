@@ -18,12 +18,16 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.types.ConeErrorType
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
+import org.jetbrains.kotlin.fir.types.ConeStarProjection
+import org.jetbrains.kotlin.fir.types.ConeTypeProjection
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
+import org.jetbrains.kotlin.fir.types.FirTypeProjectionWithVariance
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.FirUserTypeRef
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.coneTypeOrNull
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
+import org.jetbrains.kotlin.fir.types.toTypeProjection
 import org.jetbrains.kotlin.name.ClassId
 
 /**
@@ -120,6 +124,9 @@ public sealed interface MetroFirTypeResolver {
   /**
    * Looks for a written name in [owner]'s enclosing classes before the file's imports. Contribution
    * class literals can refer to a sibling of any enclosing class.
+   *
+   * A type found in an enclosing class keeps its written type arguments and nullability. It doesn't
+   * get the implicit arguments of an inner class's outer class.
    */
   private class ContributionTypeResolver(
     private val owner: ClassId,
@@ -130,11 +137,32 @@ public sealed interface MetroFirTypeResolver {
       if (typeRef is FirUserTypeRef && typeRef.qualifier.isNotEmpty()) {
         val nested = lookup.enclosingClassifierOrNull(owner, typeRef.qualifier.map { it.name })
         if (nested != null) {
-          return nested.constructClassLikeType()
+          return nested.constructClassLikeType(writtenArguments(typeRef), typeRef.isMarkedNullable)
         }
       }
 
       return fileResolver.resolveType(typeRef)
+    }
+
+    /**
+     * Resolves [typeRef]'s written type arguments with this resolver, so they can name siblings of
+     * enclosing classes too. Like Kotlin, the innermost qualifier part's arguments come first.
+     */
+    private fun writtenArguments(typeRef: FirUserTypeRef): Array<ConeTypeProjection> {
+      val arguments = mutableListOf<ConeTypeProjection>()
+
+      for (part in typeRef.qualifier.asReversed()) {
+        for (argument in part.typeArgumentList.typeArguments) {
+          arguments +=
+            if (argument is FirTypeProjectionWithVariance) {
+              resolveType(argument.typeRef).toTypeProjection(argument.variance)
+            } else {
+              ConeStarProjection
+            }
+        }
+      }
+
+      return arguments.toTypedArray()
     }
   }
 
