@@ -293,7 +293,7 @@ kotlin.internal.jvm.enableKmpClasspathMetadataForIncrementalCompilation=true
 
 ## Scaling to Very Large Graphs
 
-Metro splits large multibinding builders by default to keep generated methods small. Graphs with thousands of contributed supertypes can also hit JVM class signature or Kotlin metadata limits. For those graphs, you can move contribution merging to IR and group supertypes into intermediate interfaces.
+Large graphs can hit JVM limits on method size or class signatures. Metro splits large multibinding builders automatically. For graphs with thousands of contributed supertypes, you can also move merging to IR and group supertypes into intermediate interfaces.
 
 ### `@MergeContributionsInIr`
 
@@ -319,11 +319,11 @@ Default `0` disables chunking. Each chunk holds up to N contributions plus their
 
 ### `multibinding-chunk-size`
 
-By default, Metro splits map and set builders with more than `64` contributions into private helper methods on all targets. This reduces the risk of hitting the JVM method size limit. Each `@ElementsIntoSet` collection counts as one contribution regardless of how many elements it contains.
+On all targets, Metro splits map and set builders into private methods when the number of contributions exceeds `multibinding-chunk-size`. The default is `64`. For a map with 65 entries, one method adds the first 64 entries and a second adds the last entry to the same builder. Each `@ElementsIntoSet` collection counts as one contribution.
 
-The chunk size limits how many contributions a helper handles. For example, a graph accessor that returns a map with 65 entries calls two helpers by default. The first adds 64 entries and the second adds the last entry to the same builder. The separate [`multibinding-getter-threshold`](#multibinding-getter-threshold) option determines when a multibinding gets its own getter.
+Chunking keeps generated methods small even when [`multibinding-getter-threshold`](#multibinding-getter-threshold) gives the multibinding its own getter.
 
-Values below `2` disable chunking. To restore the previous behavior in Gradle, set the raw compiler option to `0`.
+Values below `2` disable chunking. In Gradle, use the raw compiler option.
 
 ```kotlin
 metro {

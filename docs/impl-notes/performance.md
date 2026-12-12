@@ -485,11 +485,11 @@ The short example represents the real 25-initializer limit. Other constructor se
 
 ### Multibinding builders
 
-A single map or set can exceed the JVM method size limit even when it has its own getter. Metro first decides where to build the multibinding using the usual sharing rules and `multibinding-getter-threshold`. If the contribution count exceeds `multibinding-chunk-size` (default `64`), Metro splits the builder operations into private methods on the class that builds the multibinding. This works independently of `statements-per-init-fun` on all targets. Set `multibinding-chunk-size` to `0` to disable it. Values below `2` have the same effect.
+Metro applies [`multibinding-chunk-size`](../performance.md#multibinding-chunk-size) after choosing where to build a map or set. It generates private helpers on the class that owns the builder, so shared getters and provider reuse stay unchanged. The limit is independent of `statements-per-init-fun`.
 
-The caller allocates one builder, passes it to each helper in order and finishes it once. Direct requests use the mutable receiver of `buildMap` or `buildSet`. Provider requests and runtime tracing use the corresponding factory builder. A shard constructor or switching provider can hold its graph reference in a local variable. In that case the caller passes the graph to each helper too.
+The caller invokes the helpers in contribution order and passes the same builder to each. Direct requests pass the mutable receiver of `buildMap` or `buildSet`. Provider requests and runtime tracing pass the factory builder. If a shard constructor or switching provider holds the graph in a local variable, it also passes that reference to each helper.
 
-Direct sets evaluate each `@ElementsIntoSet` collection once before computing capacity. Metro keeps these collections in local variables when they fit in a single chunk. For larger groups the helpers populate a list of collection references. The caller sums their sizes in a loop and includes the individual contribution count in the capacity. It adds individual elements first and then appends each collection in order.
+Direct sets evaluate each `@ElementsIntoSet` collection once. Metro uses local variables for collections that fit in one chunk. When the collections alone exceed the limit, helpers store them in a list so the caller can loop over them twice. The first loop adds their sizes to the individual contribution count to compute capacity. The second appends the collections after all the individual elements.
 
 ### Graph sharding
 

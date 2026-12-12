@@ -49,15 +49,18 @@ class MultibindingChunkSizeTest : DynamicJvmBoxTest() {
       }
 
       appendLine("}")
-      appendLine("fun box(): String {")
-      appendLine("  val graph = createGraph<TestGraph>()")
-      appendLine("  check(graph.values == (0 until $contributions).toSet())")
-      appendLine("  val methods = graph.javaClass.declaredMethods")
       appendLine(
-        "  check(methods.count { it.name.startsWith(\"addMultibindingChunk\") } == $expectedHelpers)",
+        """
+        fun box(): String {
+          val graph = createGraph<TestGraph>()
+          assertEquals((0 until $contributions).toSet(), graph.values)
+          val helperCount = graph.javaClass.declaredMethods.count { it.name.startsWith("addMultibindingChunk") }
+          assertEquals($expectedHelpers, helperCount)
+          return "OK"
+        }
+        """
+          .trimIndent(),
       )
-      appendLine("  return \"OK\"")
-      appendLine("}")
     }
   }
 }
