@@ -11,9 +11,15 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 
 // Metro's versions of Kotlin's status helpers from `org.jetbrains.kotlin.fir.declarations.utils`.
-// Kotlin's helpers are inline and call the symbol status getters. Kotlin 2.5.20 changed those
-// getters' return types, so an inlined call only links on one side of that change. These read
-// statuses through the compat context.
+// Kotlin's helpers are inline, so their status calls are compiled into Metro. Kotlin 2.5.20
+// changed the return types of the symbol status getters. It also moved the class-only and
+// callable-only flags off `FirDeclarationStatus`. Helpers that need those getters or flags read
+// them through the compat context. The other helpers read a declaration's `status` directly. They
+// use only members that exist on every supported compiler.
+//
+// `rawStatusCompat` and `resolvedCallableStatus` return a plain `FirDeclarationStatus`. Read only
+// members that it has in Kotlin 2.5.20 from them, like `visibility`, `modality`, `isExpect`, and
+// `isActual`.
 //
 // Use these for symbols and declarations. Don't import Kotlin's helpers with the same names.
 
