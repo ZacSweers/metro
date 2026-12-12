@@ -40,13 +40,20 @@ val metroMavenCentralRepositories =
 
 val metroGoogleRepository =
   Action<RepositoryHandler> {
-    google {
+    val googleRepository = google {
       content {
         includeGroupAndSubgroups("androidx")
         includeGroupAndSubgroups("com.android")
         includeGroupAndSubgroups("com.google.android")
         includeGroup("com.google.devtools.ksp")
         includeGroup("com.google.testing.platform")
+      }
+    }
+
+    // Only Google Maven serves R8. A rate limit from another repository can block resolution.
+    configureEach {
+      if (this != googleRepository) {
+        content { excludeModule("com.android.tools", "r8") }
       }
     }
   }
