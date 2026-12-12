@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph.expressions
 
+import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -51,6 +52,7 @@ import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
 import org.jetbrains.kotlin.ir.builders.parent
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -74,6 +76,7 @@ import org.jetbrains.kotlin.name.Name
 
 internal class GraphExpressionGenerator
 private constructor(
+  factory: Factory,
   context: IrMetroContext,
   traceScope: TraceScope,
   private val node: GraphNode.Local,
@@ -110,6 +113,7 @@ private constructor(
   ) {
 
   class Factory(
+    val functionNamesFor: (IrClass) -> NameAllocator,
     private val context: IrMetroContext,
     private val traceScope: TraceScope,
     private val node: GraphNode.Local,
@@ -132,6 +136,7 @@ private constructor(
       shardContext: ShardExpressionContext? = null,
     ): GraphExpressionGenerator {
       return GraphExpressionGenerator(
+        factory = this,
         context = context,
         node = node,
         thisReceiver = thisReceiver,
@@ -151,7 +156,9 @@ private constructor(
   }
 
   private val wrappedTypeGenerators = listOf(IrOptionalExpressionGenerator).associateBy { it.key }
-  private val multibindingExpressionGenerator by irLazy { MultibindingExpressionGenerator(this) }
+  private val multibindingExpressionGenerator by irLazy {
+    MultibindingExpressionGenerator(this, factory, shardContext)
+  }
 
   /** Resolves the existing graph binding for AndroidX's tracer input. */
   context(scope: IrBuilderWithScope)

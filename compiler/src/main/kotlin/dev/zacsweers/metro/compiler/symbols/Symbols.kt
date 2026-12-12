@@ -11,6 +11,7 @@ import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrScope
+import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.symbols.Symbols.FqNames.kotlinCollectionsPackageFqn
@@ -843,6 +844,31 @@ internal class Symbols(
         it.owner.hasShape(regularParameters = 1) && it.owner.parameters[0].varargElementType == null
       }
   }
+
+  val buildListWithCapacity by lazy {
+    builtinsFinder
+      .findFunctions(CallableId(stdlibCollections.packageFqName, "buildList".asName()))
+      .first { it.owner.hasShape(regularParameters = 2) }
+  }
+
+  val mutableListAdd by lazy {
+    pluginContext.irBuiltIns.mutableListClass.owner.functions
+      .single {
+        it.name.asString() == "add" && it.hasShape(dispatchReceiver = true, regularParameters = 1)
+      }
+      .symbol
+  }
+
+  val iterableFold by lazy { iterableFunction("fold") }
+  val iterableForEach by lazy { iterableFunction("forEach") }
+
+  private fun iterableFunction(name: String): IrSimpleFunctionSymbol =
+    builtinsFinder
+      .findFunctions(CallableId(stdlibCollections.packageFqName, name.asName()))
+      .single {
+        it.owner.extensionReceiverParameterCompat?.type?.classOrNull ==
+          pluginContext.irBuiltIns.iterableClass
+      }
 
   val buildSetWithCapacity by lazy {
     builtinsFinder
