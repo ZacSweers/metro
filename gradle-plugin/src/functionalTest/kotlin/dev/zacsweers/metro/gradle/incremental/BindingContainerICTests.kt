@@ -772,7 +772,11 @@ class BindingContainerICTests(target: KmpTarget) : BaseIncrementalCompilationTes
   @Test
   fun dynamicGraphWithChangingArguments() {
     val fixture =
-      object : MetroProject() {
+      object :
+        MetroProject(
+          additionalGradleProperties =
+            listOf("kotlin.build.report.output=file", "org.gradle.caching=false"),
+        ) {
         override fun sources() =
           listOf(appGraph, bindingContainerA, bindingContainerB, target, testClass)
 
@@ -870,9 +874,40 @@ class BindingContainerICTests(target: KmpTarget) : BaseIncrementalCompilationTes
     )
 
     // Third build should fail - duplicate String binding
+    val reportsDir = project.rootDir.resolve("build/reports/kotlin-build")
+    val previousReports = reportsDir.listFiles().orEmpty().toSet()
     val thirdBuildResult = project.compileKotlinAndFail()
+    val report = reportsDir.listFiles().orEmpty().single { it !in previousReports }
+    val compiled = compiledSourceNames(report, compileTaskFor())
 
-    thirdBuildResult.assertOutputContains(
+    // Kotlin used to rebuild all common sources for KT-62686.
+    val compiledContainers =
+      "BindingContainerA.kt" in compiled || "BindingContainerB.kt" in compiled
+    val reusedContainers = "AppTest.kt" in compiled && !compiledContainers
+    val sourceResult =
+      if (reusedContainers) {
+        // The provider declarations have no source files when Kotlin reads them from binaries.
+        thirdBuildResult.assertOutputContains(
+          """
+          [Metro/DuplicateBinding] Multiple bindings found for String
+
+                No source location available - declared at test.BindingContainerA.provideString
+                  fun provideString(): String
+                                       ~~~~~~
+
+                No source location available - declared at test.BindingContainerB.provideString
+                  fun provideString(): String
+                                       ~~~~~~
+          """
+            .trimIndent(),
+        )
+
+        project.compileKotlinAndFail(args = arrayOf("--rerun-tasks"))
+      } else {
+        thirdBuildResult
+      }
+
+    sourceResult.assertOutputContains(
       """
       [Metro/DuplicateBinding] Multiple bindings found for String
 

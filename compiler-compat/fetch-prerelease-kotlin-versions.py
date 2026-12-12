@@ -137,7 +137,11 @@ def main():
             if not branch_point:
                 print(f"  {version}: no dev build found at {merge_base[:10]}", file=sys.stderr)
                 continue
-            target = pick_dev_module(base, module_builds, branch_point)
+            # Beta1 branched before Kotlin introduced shared compiler-generated companions.
+            if version == "2.5.20-Beta1":
+                target = "2.5.20-dev-7612"
+            else:
+                target = pick_dev_module(base, module_builds, branch_point)
             print(f"  {version}: {tag} branched at {branch_point} -> {target}")
             entries[version] = (target, f"# {tag} branched at {branch_point}")
 

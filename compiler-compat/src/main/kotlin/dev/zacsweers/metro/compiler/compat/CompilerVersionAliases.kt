@@ -27,13 +27,27 @@ public object CompilerVersionAliases {
     userAliases: Map<String, String> = emptyMap(),
   ): KotlinToolingVersion? {
     val versionString = version.toString()
-    // User aliases take priority
-    // Then check built-in aliases
-    val alias = userAliases[versionString] ?: BUILT_IN_COMPILER_VERSION_ALIASES[versionString]
+    val exact = userAliases[versionString] ?: BUILT_IN_COMPILER_VERSION_ALIASES[versionString]
+    val alias = exact ?: prereleaseAlias(version)
+
     return when (alias) {
       null -> version // No alias found, return original
       CLI_ONLY -> null // Explicitly marked as CLI-only
       else -> KotlinToolingVersion(alias)
+    }
+  }
+
+  // JetBrains publishes numbered previews such as 2.5.20-Beta1-42 on the same release branch.
+  private fun prereleaseAlias(version: KotlinToolingVersion): String? {
+    when (version.maturity) {
+      KotlinToolingVersion.Maturity.BETA,
+      KotlinToolingVersion.Maturity.RC -> {
+        val name = version.classifier?.substringBefore('-') ?: return null
+        return BUILT_IN_COMPILER_VERSION_ALIASES[
+          "${version.major}.${version.minor}.${version.patch}-$name"]
+      }
+
+      else -> return null
     }
   }
 }

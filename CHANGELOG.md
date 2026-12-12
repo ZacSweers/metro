@@ -6,6 +6,10 @@ Changelog
 
 - Metro now builds with Kotlin 2.5.0.
 
+### Enhancements
+
+- **[compat]** Support Kotlin `2.5.20-dev-7612` and `2.5.20-dev-7971`. Kotlin `2.5.20-Beta1` and its numbered previews use the `2.5.20-dev-7612` adapter.
+
 ### Fixes
 
 - **[IR]** Fix a `ClassCastException` when a generated factory uses a default value for a `Provider<T>` or `Lazy<T>` constructor parameter.

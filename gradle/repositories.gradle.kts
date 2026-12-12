@@ -106,9 +106,10 @@ extra["metroSettingsRepositories"] =
           maven("$kotlinRepositoryBase/bootstrap") {
             content { includeGroupAndSubgroups("org.jetbrains.kotlin") }
           }
-        maven("$kotlinRepositoryBase/dev/") {
-          content { includeGroupAndSubgroups("org.jetbrains.kotlin") }
-        }
+        val kotlinDev =
+          maven("$kotlinRepositoryBase/dev/") {
+            content { includeGroupAndSubgroups("org.jetbrains.kotlin") }
+          }
 
         if (includeKotlinIntellijDependencies) {
           // Publications used by IJ
@@ -119,7 +120,7 @@ extra["metroSettingsRepositories"] =
         if (!forPlugins) {
           // Central rate limits too often. Only these repositories serve Kotlin dev versions.
           val devRepositories: Set<ArtifactRepository> =
-            setOfNotNull(overrideRepository, localRepository, kotlinBootstrap)
+            setOfNotNull(overrideRepository, localRepository, kotlinBootstrap, kotlinDev)
 
           // A repository named in exclusiveContent only serves content that matches the filter.
           // The override and local repositories also hold other artifacts, such as Metro's own.

@@ -3,9 +3,10 @@
 package dev.zacsweers.metro.compiler.compat.k2520_dev_6103
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition
 import dev.zacsweers.metro.compiler.compat.k250.CompatContextImpl as DelegateType
+import dev.zacsweers.metro.compiler.compat.toPositioningStrategy
 import kotlin.reflect.KClass
-import org.jetbrains.kotlin.diagnostics.AbstractSourceElementPositioningStrategy
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory0DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory1DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory2DelegateProvider
@@ -19,24 +20,24 @@ import org.jetbrains.kotlin.fir.scopes.FirScope
 public class CompatContextImpl : CompatContext by DelegateType() {
   override fun KtDiagnosticsContainer.diagnosticFactory0Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory0DelegateProvider =
-    DiagnosticFactory0DelegateProvider(severity, positioningStrategy, this)
+    DiagnosticFactory0DelegateProvider(severity, positioningStrategy.toPositioningStrategy(), this)
 
   override fun <A> KtDiagnosticsContainer.diagnosticFactory1Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory1DelegateProvider<A> =
-    DiagnosticFactory1DelegateProvider(severity, positioningStrategy, this)
+    DiagnosticFactory1DelegateProvider(severity, positioningStrategy.toPositioningStrategy(), this)
 
   override fun <A, B> KtDiagnosticsContainer.diagnosticFactory2Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory2DelegateProvider<A, B> =
-    DiagnosticFactory2DelegateProvider(severity, positioningStrategy, this)
+    DiagnosticFactory2DelegateProvider(severity, positioningStrategy.toPositioningStrategy(), this)
 
   override fun createTypeResolutionConfigurationCompat(
     scopes: Iterable<FirScope>,

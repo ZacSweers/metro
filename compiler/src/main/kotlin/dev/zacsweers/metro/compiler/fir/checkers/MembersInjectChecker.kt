@@ -8,9 +8,14 @@ import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.directCallableSymbols
 import dev.zacsweers.metro.compiler.fir.findInjectLikeConstructors
 import dev.zacsweers.metro.compiler.fir.hasMetroDefault
+import dev.zacsweers.metro.compiler.fir.isAbstract
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isDependencyGraph
+import dev.zacsweers.metro.compiler.fir.isFinal
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
+import dev.zacsweers.metro.compiler.fir.isSuspend
+import dev.zacsweers.metro.compiler.fir.reportOn
+import dev.zacsweers.metro.compiler.fir.resolvedCallableStatus
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
 import dev.zacsweers.metro.compiler.memoize
@@ -20,7 +25,6 @@ import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.isClass
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
@@ -29,9 +33,6 @@ import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
 import org.jetbrains.kotlin.fir.declarations.hasAnnotation
 import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.declarations.utils.fromPrimaryConstructor
-import org.jetbrains.kotlin.fir.declarations.utils.isAbstract
-import org.jetbrains.kotlin.fir.declarations.utils.isFinal
-import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirEnumEntrySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
@@ -82,7 +83,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
         continue
       } else if (callable.isAbstract) {
         reporter.reportOn(
-          callable.resolvedStatus.source ?: callable.source,
+          callable.resolvedCallableStatus.source ?: callable.source,
           MetroDiagnostics.MEMBERS_INJECT_STATUS_ERROR,
           "Injected members cannot be abstract.",
         )

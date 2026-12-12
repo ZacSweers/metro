@@ -5,7 +5,7 @@ package dev.zacsweers.metro.compiler.compat.k250_dev_7307
 import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
 import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.containingClassForStaticMemberAttr
-import org.jetbrains.kotlin.fir.declarations.impl.FirDeclarationStatusImpl
+import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.util.isObject
@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.ir.util.isObject
  */
 internal class CompanionBlockMetadataRegistrar(
   private val delegate: IrGeneratedDeclarationsRegistrarCompat,
+  private val setStatic: (FirFunction, Boolean) -> Unit,
 ) : IrGeneratedDeclarationsRegistrarCompat by delegate {
   override fun registerFunctionAsMetadataVisible(irFunction: IrSimpleFunction) {
     delegate.registerFunctionAsMetadataVisible(irFunction)
@@ -49,10 +50,7 @@ internal class CompanionBlockMetadataRegistrar(
     val function = (metadata as? FirMetadataSource.Function)?.fir ?: return
     val ownerClass = (owner.metadata as? FirMetadataSource.Class)?.fir ?: return
     // This declaration must be updated in place because the metadata service retains it.
-    val status = function.status as FirDeclarationStatusImpl
-    status.isStatic = true
-    // Keep `operator` so a receiverless `invoke()` creator still supports `AppGraph()` calls.
-    status.isOperator = isOperator
+    setStatic(function, isOperator)
     function.containingClassForStaticMemberAttr = ownerClass.symbol.toLookupTag()
   }
 }

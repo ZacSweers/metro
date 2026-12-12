@@ -3,8 +3,11 @@
 package dev.zacsweers.metro.compiler.compat.k230
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition
 import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
+import dev.zacsweers.metro.compiler.compat.toPositioningStrategy
 import kotlin.reflect.KClass
+import org.jetbrains.kotlin.AbstractKtSourceElement
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.KtFakeSourceElementKind
 import org.jetbrains.kotlin.KtSourceElement
@@ -21,16 +24,21 @@ import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.LanguageVersionSettings
 import org.jetbrains.kotlin.config.WarningLevel
+import org.jetbrains.kotlin.descriptors.EffectiveVisibility
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.descriptors.Visibility
+import org.jetbrains.kotlin.descriptors.impl.EmptyPackageFragmentDescriptor
 import org.jetbrains.kotlin.diagnostics.AbstractKtDiagnosticFactory
-import org.jetbrains.kotlin.diagnostics.AbstractSourceElementPositioningStrategy
+import org.jetbrains.kotlin.diagnostics.DiagnosticContext
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory0DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory1DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory2DelegateProvider
+import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.KtDiagnostic
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory0
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory2
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticWithoutSource
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
 import org.jetbrains.kotlin.diagnostics.KtLightDiagnosticWithParameters1
@@ -50,6 +58,7 @@ import org.jetbrains.kotlin.diagnostics.KtPsiDiagnosticWithParameters4
 import org.jetbrains.kotlin.diagnostics.KtPsiSimpleDiagnostic
 import org.jetbrains.kotlin.diagnostics.KtSourcelessDiagnosticFactory
 import org.jetbrains.kotlin.diagnostics.Severity
+import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fakeElement as fakeElementNative
 import org.jetbrains.kotlin.fir.FirAnnotationContainer
 import org.jetbrains.kotlin.fir.FirElement
@@ -86,11 +95,15 @@ import org.jetbrains.kotlin.fir.extensions.FirExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
 import org.jetbrains.kotlin.fir.moduleData
+import org.jetbrains.kotlin.fir.plugin.ClassBuildingContext
 import org.jetbrains.kotlin.fir.plugin.SimpleFunctionBuildingContext
 import org.jetbrains.kotlin.fir.plugin.createMemberFunction as createMemberFunctionNative
 import org.jetbrains.kotlin.fir.plugin.createTopLevelFunction as createTopLevelFunctionNative
+import org.jetbrains.kotlin.fir.resolve.SupertypeSupplier
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
+import org.jetbrains.kotlin.fir.resolve.typeResolver
 import org.jetbrains.kotlin.fir.scopes.FirScope
+import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
@@ -100,15 +113,18 @@ import org.jetbrains.kotlin.fir.toEffectiveVisibility
 import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
+import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.constructType
 import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.IrElement
+import org.jetbrains.kotlin.ir.IrFileEntry
 import org.jetbrains.kotlin.ir.builders.IrBuilder
 import org.jetbrains.kotlin.ir.builders.declarations.IrFieldBuilder
 import org.jetbrains.kotlin.ir.builders.declarations.addBackingField
 import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFile
@@ -117,6 +133,8 @@ import org.jetbrains.kotlin.ir.declarations.IrMutableAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.createEmptyExternalPackageFragment as createEmptyExternalPackageFragmentNative
+import org.jetbrains.kotlin.ir.declarations.impl.IrFileImpl
+import org.jetbrains.kotlin.ir.declarations.moduleDescriptor
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
@@ -124,9 +142,13 @@ import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
+import org.jetbrains.kotlin.ir.symbols.impl.DescriptorlessExternalPackageFragmentSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
+import org.jetbrains.kotlin.ir.util.TypeRemapper
+import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.getValueArgument as getValueArgumentNative
+import org.jetbrains.kotlin.library.KOTLIN_JS_STDLIB_NAME
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -137,26 +159,99 @@ public class CompatContextImpl : CompatContext {
   override fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol =
     type.lookupTag.typeParameterSymbol
 
+  override val FirClassLikeSymbol<*>.isInnerCompat: Boolean
+    get() = rawStatus.isInner
+
+  override val FirClassLikeSymbol<*>.modalityCompat: Modality
+    get() = resolvedStatus.modality
+
+  override val FirClassLikeSymbol<*>.effectiveVisibilityCompat: EffectiveVisibility
+    get() = resolvedStatus.effectiveVisibility
+
+  override val FirCallableSymbol<*>.isLateInitCompat: Boolean
+    get() = rawStatus.isLateInit
+
+  override val FirCallableSymbol<*>.isConstCompat: Boolean
+    get() = rawStatus.isConst
+
+  override val FirCallableSymbol<*>.isInlineCompat: Boolean
+    get() = rawStatus.isInline
+
+  override val FirCallableSymbol<*>.isOverrideCompat: Boolean
+    get() = resolvedStatus.isOverride
+
+  override val FirClassLikeSymbol<*>.rawClassStatusCompat: FirDeclarationStatus
+    get() = rawStatus
+
+  override val FirCallableSymbol<*>.rawCallableStatusCompat: FirDeclarationStatus
+    get() = rawStatus
+
+  override val FirClassLikeSymbol<*>.isCompanionCompat: Boolean
+    get() = rawStatus.isCompanion
+
+  override val FirCallableSymbol<*>.isRawOverrideCompat: Boolean
+    get() = rawStatus.isOverride
+
+  override val FirCallableSymbol<*>.isRawOperatorCompat: Boolean
+    get() = rawStatus.isOperator
+
+  override val FirCallableSymbol<*>.isRawSuspendCompat: Boolean
+    get() = rawStatus.isSuspend
+
+  override val FirCallableSymbol<*>.resolvedStatusCompat: FirDeclarationStatus
+    get() = resolvedStatus
+
+  override fun SimpleFunctionBuildingContext.setFunctionFlagsCompat(
+    override: Boolean,
+    operator: Boolean,
+    suspend: Boolean,
+  ) {
+    status {
+      isOverride = override
+      isOperator = operator
+      isSuspend = suspend
+    }
+  }
+
+  override fun ClassBuildingContext.markFunInterfaceCompat() {
+    status { isFun = true }
+  }
+
   override fun KtDiagnosticsContainer.diagnosticFactory0Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory0DelegateProvider =
-    DiagnosticFactory0DelegateProvider(severity, positioningStrategy, psiType, this)
+    DiagnosticFactory0DelegateProvider(
+      severity,
+      positioningStrategy.toPositioningStrategy(),
+      psiType,
+      this,
+    )
 
   override fun <A> KtDiagnosticsContainer.diagnosticFactory1Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory1DelegateProvider<A> =
-    DiagnosticFactory1DelegateProvider(severity, positioningStrategy, psiType, this)
+    DiagnosticFactory1DelegateProvider(
+      severity,
+      positioningStrategy.toPositioningStrategy(),
+      psiType,
+      this,
+    )
 
   override fun <A, B> KtDiagnosticsContainer.diagnosticFactory2Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory2DelegateProvider<A, B> =
-    DiagnosticFactory2DelegateProvider(severity, positioningStrategy, psiType, this)
+    DiagnosticFactory2DelegateProvider(
+      severity,
+      positioningStrategy.toPositioningStrategy(),
+      psiType,
+      this,
+    )
 
   override fun createTypeResolutionConfigurationCompat(
     scopes: Iterable<FirScope>,
@@ -509,6 +604,78 @@ public class CompatContextImpl : CompatContext {
     }
 
     override fun hasErrors(): Boolean = hasErrors
+  }
+
+  override fun IrElement.deepCopyWithSymbolsCompat(
+    initialParent: IrDeclarationParent?,
+    remapper: TypeRemapper?,
+  ): IrElement {
+    if (remapper == null) {
+      return deepCopyWithSymbols(initialParent)
+    }
+
+    return deepCopyWithSymbols(initialParent) { remapper }
+  }
+
+  override fun resolveTypeCompat(
+    session: FirSession,
+    typeRef: FirTypeRef,
+    configuration: TypeResolutionConfiguration,
+  ): ConeKotlinType {
+    return session.typeResolver
+      .resolveType(
+        typeRef = typeRef,
+        configuration = configuration,
+        areBareTypesAllowed = true,
+        isOperandOfIsOperator = false,
+        resolveDeprecations = false,
+        supertypeSupplier = SupertypeSupplier.Default,
+        expandTypeAliases = false,
+      )
+      .type
+  }
+
+  context(_: DiagnosticContext)
+  override fun DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory0,
+  ) {
+    reportOn(element, factory)
+  }
+
+  context(_: DiagnosticContext)
+  override fun <A : Any> DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory1<A>,
+    a: A,
+  ) {
+    reportOn(element, factory, a)
+  }
+
+  context(_: DiagnosticContext)
+  override fun <A : Any, B : Any> DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory2<A, B>,
+    a: A,
+    b: B,
+  ) {
+    reportOn(element, factory, a, b)
+  }
+
+  override fun IrPackageFragment.canSeeInternalsOfCompat(other: IrPackageFragment): Boolean {
+    if (other.symbol is DescriptorlessExternalPackageFragmentSymbol) {
+      // Kotlin moves JS stdlib intrinsics to a separate module without a descriptor.
+      return this is IrFile && module.name.asString() == "<$KOTLIN_JS_STDLIB_NAME>"
+    }
+
+    return moduleDescriptor.shouldSeeInternalsOf(other.moduleDescriptor)
+  }
+
+  override fun IrModuleFragment.createFileCompat(
+    fileEntry: IrFileEntry,
+    packageName: FqName,
+  ): IrFile {
+    return IrFileImpl(fileEntry, EmptyPackageFragmentDescriptor(descriptor, packageName), this)
   }
 
   public class Factory : CompatContext.Factory {
