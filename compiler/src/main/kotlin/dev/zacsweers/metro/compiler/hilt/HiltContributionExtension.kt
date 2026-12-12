@@ -6,6 +6,7 @@ import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
+import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
@@ -31,7 +32,7 @@ public class HiltContributionExtension(
   private val componentScopes by memoize { HiltComponentScopeMapping(session) }
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    register(HiltSymbols.installInPredicate)
+    register(session.predicates.installInPredicate)
   }
 
   override fun getContributions(

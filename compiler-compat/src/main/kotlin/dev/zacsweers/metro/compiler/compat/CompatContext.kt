@@ -46,6 +46,7 @@ import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGener
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
+import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.plugin.SimpleFunctionBuildingContext
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
 import org.jetbrains.kotlin.fir.scopes.FirScope
@@ -83,6 +84,23 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
 public interface CompatContext {
+
+  /**
+   * Limits [predicate] to classes. Kotlin versions before 2.5.20-dev-6103 can't filter lookups by
+   * declaration kind, so they return [predicate] unchanged.
+   */
+  public fun matchingClasses(predicate: LookupPredicate): LookupPredicate = predicate
+
+  /** Limits [predicate] to top-level functions. Older Kotlin versions return it unchanged. */
+  public fun matchingTopLevelFunctions(predicate: LookupPredicate): LookupPredicate = predicate
+
+  /**
+   * Limits [predicate] to classes and top-level functions. Older Kotlin versions return it
+   * unchanged.
+   */
+  public fun matchingClassesOrTopLevelFunctions(predicate: LookupPredicate): LookupPredicate =
+    predicate
+
   /** Reads the FIR type parameter across lookup tag ABI changes. */
   public fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol
 
