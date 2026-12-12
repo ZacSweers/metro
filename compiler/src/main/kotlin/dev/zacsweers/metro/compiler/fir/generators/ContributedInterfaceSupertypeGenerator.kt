@@ -6,6 +6,8 @@ import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.calculateInitialCapacity
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
+import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import dev.zacsweers.metro.compiler.computeOriginClassIdChain
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -13,9 +15,11 @@ import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.caching
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.forOwner
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
 import dev.zacsweers.metro.compiler.fir.isCli
+import dev.zacsweers.metro.compiler.fir.isExtensionGenerated
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.originClassId
 import dev.zacsweers.metro.compiler.fir.predicates
@@ -46,9 +50,7 @@ import org.jetbrains.kotlin.fir.declarations.FirRegularClass
 import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.declarations.utils.visibility
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
-import org.jetbrains.kotlin.fir.extensions.ExperimentalSupertypesGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
-import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.moduleData
 import org.jetbrains.kotlin.fir.moduleVisibilityChecker
@@ -64,10 +66,12 @@ import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
+import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.coneType
+import org.jetbrains.kotlin.fir.types.coneTypeOrNull
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.StandardClassIds
@@ -75,11 +79,42 @@ import org.jetbrains.kotlin.platform.isJs
 import org.jetbrains.kotlin.platform.isWasm
 
 internal class ContributedInterfaceSupertypeGenerator(
-  session: FirSession,
+  private val session: FirSession,
+) : FirSupertypeGenerator {
+  // Session components become available after Kotlin has created the extensions.
+  private val contributions
+    get() = session.metroFirBuiltIns.contributionSupertypes
+
+  override fun FirDeclarationPredicateRegistrar.registerPredicates() {
+    with(contributions) { registerPredicates() }
+  }
+
+  override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean =
+    contributions.needTransformSupertypes(declaration)
+
+  override fun needsGeneratedClassBridge(klass: FirRegularClass): Boolean {
+    return klass.isExtensionGenerated != true && needTransformSupertypes(klass)
+  }
+
+  override fun computeAdditionalSupertypes(
+    classLikeDeclaration: FirClassLikeDeclaration,
+    resolvedSupertypes: List<FirResolvedTypeRef>,
+    typeResolver: CompatTypeResolver?,
+  ): List<ConeKotlinType> {
+    return contributions.computeContributionSupertypes(
+      classLikeDeclaration,
+      typeResolver,
+      resolvedSupertypes.mapNotNullToSet { it.coneType.classId },
+    )
+  }
+}
+
+internal class ContributionSupertypes(
+  private val session: FirSession,
   compatContext: CompatContext,
   private val loadExternalContributionExtensions:
     (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
-) : FirSupertypeGenerationExtension(session), CompatContext by compatContext {
+) : CompatContext by compatContext {
 
   /** External contribution extensions loaded via ServiceLoader. */
   private val externalContributionExtensions: List<MetroContributionExtension> by lazy {
@@ -119,8 +154,8 @@ internal class ContributedInterfaceSupertypeGenerator(
   }
 
   private val inCompilationScopesToContributions:
-    FirCache<ClassId, Map<ClassId, Boolean>, TypeResolveService> =
-    session.firCachesFactory.createCache { scopeClassId, typeResolver ->
+    FirCache<ClassId, Map<ClassId, Boolean>, Nothing?> =
+    session.firCachesFactory.createCache { scopeClassId, _ ->
       session.trace(
         name = { "In-compilation contributions for $scopeClassId" },
         category = TraceCategories.FIR_SUPERTYPE,
@@ -138,13 +173,12 @@ internal class ContributedInterfaceSupertypeGenerator(
         val visibleContributingClasses = contributingClasses.filterNot {
           it.visibility == Visibilities.Private
         }
-        getScopedContributions(visibleContributingClasses, scopeClassId, typeResolver)
+        getScopedContributions(visibleContributingClasses, scopeClassId)
       }
     }
 
-  private val generatedScopesToContributions:
-    FirCache<ClassId, Map<ClassId, Boolean>, TypeResolveService> =
-    session.firCachesFactory.createCache { scopeClassId, typeResolver ->
+  private val generatedScopesToContributions: FirCache<ClassId, Map<ClassId, Boolean>, Nothing?> =
+    session.firCachesFactory.createCache { scopeClassId, _ ->
       session.trace(
         name = { "Classpath contributions for $scopeClassId" },
         category = TraceCategories.FIR_SUPERTYPE,
@@ -206,7 +240,7 @@ internal class ContributedInterfaceSupertypeGenerator(
           }
         }
 
-        getScopedContributions(contributingClasses, scopeClassId, typeResolver)
+        getScopedContributions(contributingClasses, scopeClassId)
       }
     }
 
@@ -218,13 +252,12 @@ internal class ContributedInterfaceSupertypeGenerator(
   private fun getScopedContributions(
     contributingClasses: List<FirRegularClassSymbol>,
     scopeClassId: ClassId,
-    typeResolver: TypeResolveService,
   ): Map<ClassId, Boolean> {
     return buildMap {
       for (originClass in contributingClasses) {
         if (originClass.isBindingContainer(session)) {
           // Another graph scope mustn't change a matching container's classification.
-          if (containerMatchesScope(originClass, scopeClassId, typeResolver)) {
+          if (containerMatchesScope(originClass, scopeClassId)) {
             put(originClass.classId, true)
           }
           continue
@@ -236,10 +269,10 @@ internal class ContributedInterfaceSupertypeGenerator(
           // source interfaces that directly contribute a user-visible supertype. Binding-like
           // contributions are still tracked for replacement logic, but filtered out when
           // building supertypes.
-          val contributesDirectly = originClass.directlyContributesTo(scopeClassId, typeResolver)
+          val contributesDirectly = originClass.directlyContributesTo(scopeClassId)
           if (contributesDirectly) {
             put(originClass.classId, false)
-          } else if (originClass.bindingLikeContributionMatchesScope(scopeClassId, typeResolver)) {
+          } else if (originClass.bindingLikeContributionMatchesScope(scopeClassId)) {
             put(originClass.classId, true)
           }
           continue
@@ -260,7 +293,7 @@ internal class ContributedInterfaceSupertypeGenerator(
             nestedClass
               ?.annotationsIn(session, setOf(Symbols.ClassIds.metroContribution))
               ?.single()
-              ?.resolvedScopeClassId(session, typeResolver)
+              ?.resolvedScopeClassId(session, typeResolverFactory.create(originClass))
 
           if (scopeId == scopeClassId) {
             val nestedClassSymbol = nestedClass.expectAsOrNull<FirClassLikeSymbol<*>>()
@@ -274,7 +307,6 @@ internal class ContributedInterfaceSupertypeGenerator(
 
   private fun FirRegularClassSymbol.directlyContributesTo(
     scopeClassId: ClassId,
-    typeResolver: TypeResolveService,
   ): Boolean {
     if (!classKind.isInterface) {
       return false
@@ -282,19 +314,18 @@ internal class ContributedInterfaceSupertypeGenerator(
     val isHiltEntryPoint =
       hiltComponentScopes != null && annotationsIn(session, setOf(HiltSymbols.EntryPoint)).any()
     if (isHiltEntryPoint) {
-      return containerMatchesScope(this, scopeClassId, typeResolver)
+      return containerMatchesScope(this, scopeClassId)
     }
     return annotationsIn(session, session.classIds.contributesToAnnotations).any {
-      it.resolvedScopeClassId(session, typeResolver) == scopeClassId
+      it.resolvedScopeClassId(session, typeResolverFactory.create(this)) == scopeClassId
     }
   }
 
   private fun FirRegularClassSymbol.bindingLikeContributionMatchesScope(
     scopeClassId: ClassId,
-    typeResolver: TypeResolveService,
   ): Boolean {
     return annotationsIn(session, session.classIds.contributesBindingLikeAnnotationsWithContainers)
-      .any { it.resolvedScopeClassId(session, typeResolver) == scopeClassId }
+      .any { it.resolvedScopeClassId(session, typeResolverFactory.create(this)) == scopeClassId }
   }
 
   /**
@@ -305,15 +336,14 @@ internal class ContributedInterfaceSupertypeGenerator(
   private fun containerMatchesScope(
     container: FirRegularClassSymbol,
     scopeClassId: ClassId,
-    typeResolver: TypeResolveService,
   ): Boolean {
     val matchesContributesTo =
       container.annotationsIn(session, session.classIds.contributesToAnnotations).any {
-        it.resolvedScopeClassId(session, typeResolver) == scopeClassId
+        it.resolvedScopeClassId(session, typeResolverFactory.create(container)) == scopeClassId
       }
     if (matchesContributesTo) return true
     val hiltScopes = hiltComponentScopes ?: return false
-    return hiltScopes.installInComponents(container, typeResolver).any {
+    return hiltScopes.installInComponents(container, typeResolverFactory.create(container)).any {
       hiltScopes.resolveScope(it) == scopeClassId
     }
   }
@@ -324,7 +354,7 @@ internal class ContributedInterfaceSupertypeGenerator(
       .firstOrNull()
   }
 
-  override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean {
+  fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean {
     // Note: we check the annotation directly rather than using the predicate-based provider
     // because generated @DependencyGraph classes (from external FIR extensions) are not
     // visible to the predicate-based provider.
@@ -339,7 +369,7 @@ internal class ContributedInterfaceSupertypeGenerator(
     return graphAnnotation.scopeArgument(session) != null
   }
 
-  override fun FirDeclarationPredicateRegistrar.registerPredicates() {
+  fun FirDeclarationPredicateRegistrar.registerPredicates() {
     with(session.predicates) {
       register(
         dependencyGraphPredicate,
@@ -357,33 +387,24 @@ internal class ContributedInterfaceSupertypeGenerator(
     }
   }
 
-  @ExperimentalSupertypesGenerationApi
-  override fun computeAdditionalSupertypesForGeneratedNestedClass(
-    klass: FirRegularClass,
-    typeResolver: TypeResolveService,
-  ): List<ConeKotlinType> {
-    // For generated @DependencyGraph classes (from external FIR extensions), FIR calls this
-    // method instead of computeAdditionalSupertypes. Delegate to the shared implementation.
-    if (klass.isAnnotatedWithAny(session, setOf(Symbols.ClassIds.mergeContributionsInIr))) {
-      return emptyList()
+  fun mergeIntoGeneratedGraph(klass: FirClass) {
+    if (!needTransformSupertypes(klass)) {
+      return
     }
-    return computeContributionSupertypes(
-      classLikeDeclaration = klass,
-      typeResolver = typeResolver,
-      existingSupertypeClassIds = emptySet(),
-    )
-  }
 
-  override fun computeAdditionalSupertypes(
-    classLikeDeclaration: FirClassLikeDeclaration,
-    resolvedSupertypes: List<FirResolvedTypeRef>,
-    typeResolver: TypeResolveService,
-  ): List<ConeKotlinType> {
-    return computeContributionSupertypes(
-      classLikeDeclaration = classLikeDeclaration,
-      typeResolver = typeResolver,
-      existingSupertypeClassIds = resolvedSupertypes.mapNotNullToSet { it.coneType.classId },
-    )
+    val existing = klass.superTypeRefs
+    val additions =
+      computeContributionSupertypes(
+        klass,
+        null,
+        existing.mapNotNullToSet { it.coneTypeOrNull?.classId },
+      )
+    if (additions.isEmpty()) {
+      return
+    }
+
+    val explicit = existing.filterNot { it.coneTypeOrNull?.classId == StandardClassIds.Any }
+    klass.replaceSuperTypeRefs(explicit + additions.map { it.toFirResolvedTypeRef() })
   }
 
   private fun FirClassSymbol<*>.originClassIdChain(): List<ClassId> {
@@ -400,13 +421,14 @@ internal class ContributedInterfaceSupertypeGenerator(
     )
   }
 
-  private fun computeContributionSupertypes(
+  fun computeContributionSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
-    typeResolver: TypeResolveService,
+    ownerResolver: CompatTypeResolver?,
     existingSupertypeClassIds: Set<ClassId>,
   ): List<ConeKotlinType> {
     val graphAnnotation = classLikeDeclaration.graphAnnotation() ?: return emptyList()
 
+    val typeResolver = typeResolverFactory.forOwner(classLikeDeclaration.symbol, ownerResolver)
     val scopes = buildSet {
       graphAnnotation.resolvedScopeClassId(session, typeResolver)?.let(::add)
       graphAnnotation.resolvedAdditionalScopesClassIds(session, typeResolver).let(::addAll)
@@ -426,10 +448,9 @@ internal class ContributedInterfaceSupertypeGenerator(
     val contributionMappingsByClassId =
       mutableMapOf<ClassId, Boolean>().apply {
         for (scopeClassId in scopes) {
-          val classPathContributions =
-            generatedScopesToContributions.getValue(scopeClassId, typeResolver)
+          val classPathContributions = generatedScopesToContributions.getValue(scopeClassId, null)
           val inCompilationContributions =
-            inCompilationScopesToContributions.getValue(scopeClassId, typeResolver)
+            inCompilationScopesToContributions.getValue(scopeClassId, null)
           for ((classId, isBindingContainer) in
             (inCompilationContributions + classPathContributions)) {
             put(classId, isBindingContainer)
@@ -761,7 +782,7 @@ internal class ContributedInterfaceSupertypeGenerator(
 
           val contributesToThisScope =
             parentSymbol.annotationsIn(session, session.classIds.contributesToAnnotations).any {
-              it.resolvedScopeClassId(session, typeResolver) in scopes
+              it.resolvedScopeClassId(session, typeResolverFactory.create(parentSymbol)) in scopes
             }
 
           if (!contributesToThisScope) return@flatMap listOf(metroContribution)
@@ -791,6 +812,7 @@ internal class ContributedInterfaceSupertypeGenerator(
         }
         // Deduplicate by classId. The same contribution type can appear under different keys
         // when discovered via both hint-based and external extension paths.
+        .filterNot { it.classId in existingSupertypeClassIds }
         .distinctBy { it.classId }
         .sortedBy { it.classId?.asString() }
     }

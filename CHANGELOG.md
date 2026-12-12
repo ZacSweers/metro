@@ -9,6 +9,7 @@ Changelog
 ### Enhancements
 
 - **[FIR]** Starting with Kotlin `2.5.20-dev-6103`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
+- **[FIR]** Resolve types in the declaration's scope on Kotlin 2.5.20-dev-6103 and newer. Metro now adds supertypes when it generates graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-6103`.
 
 ### Fixes
