@@ -9,7 +9,7 @@ interface AppGraph {
     fun create(@Provides value: String): AppGraph
   }
 
-  companion object {
+  companion object Creator {
     fun factory(name: String): String = "user-$name"
   }
 }
@@ -42,6 +42,7 @@ interface NoFactoryGraph {
 fun box(): String {
   assertEquals("graph", createGraphFactory<AppGraph.Factory>().create("graph").value)
   assertEquals("graph", AppGraph.create("graph").value)
+  assertEquals("named", AppGraph.Creator.create("named").value)
   assertEquals("user-x", AppGraph.factory("x"))
 
   assertEquals(2, createGraphFactory<AbstractFactoryGraph.Factory>().create(2).value)

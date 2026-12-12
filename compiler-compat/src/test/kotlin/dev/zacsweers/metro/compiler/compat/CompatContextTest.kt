@@ -437,6 +437,7 @@ class CompatContextTest {
         "2.5.0-dev-7307",
         "2.5.0",
         "2.5.20-dev-7612",
+        "2.5.20-dev-8102",
       )
 
     // Current compiler version -> expected factory minVersion.
@@ -468,6 +469,9 @@ class CompatContextTest {
         "2.5.20-dev-7611" to "2.5.0",
         "2.5.20-dev-7612" to "2.5.20-dev-7612",
         "2.5.20-dev-7613" to "2.5.20-dev-7612",
+        "2.5.20-dev-8101" to "2.5.20-dev-7612",
+        "2.5.20-dev-8102" to "2.5.20-dev-8102",
+        "2.5.20-dev-8103" to "2.5.20-dev-8102",
       )
 
     for ((currentVersion, expectedMinVersion) in expectations) {

@@ -897,11 +897,19 @@ internal fun FirBasedSymbol<*>.hasOrigin(vararg keys: GeneratedDeclarationKey): 
 internal fun FirBasedSymbol<*>.hasOrigin(o: FirDeclarationOrigin): Boolean {
   val thisOrigin = origin
 
-  if (thisOrigin == o) return true
-  if (thisOrigin is FirDeclarationOrigin.Plugin && o is FirDeclarationOrigin.Plugin) {
+  if (thisOrigin == o) {
+    return true
+  }
+
+  if (o !is FirDeclarationOrigin.Plugin) {
+    return false
+  }
+
+  if (thisOrigin is FirDeclarationOrigin.Plugin) {
     return thisOrigin.key == o.key
   }
-  return false
+
+  return with(firCompatContext) { o.key in thisOrigin.sharedCompanionKeys }
 }
 
 /** Properties can store annotations in SO many places */
