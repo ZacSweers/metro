@@ -4,13 +4,29 @@ package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.asFqNames
+import dev.zacsweers.metro.compiler.circuit.CircuitClassIds
+import dev.zacsweers.metro.compiler.circuit.CircuitCodegenTarget
+import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.hilt.HiltSymbols
+import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.fir.extensions.predicate.DeclarationPredicate
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.annotated
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.parentAnnotated
 
-internal class ExtensionPredicates(private val classIds: ClassIds) {
+internal class ExtensionPredicates(private val classIds: ClassIds, compatContext: CompatContext) {
+
+  internal val installInPredicate =
+    compatContext.matchingClasses(annotated(HiltSymbols.InstallIn.asSingleFqName()))
+
+  internal val circuitInjectPredicate =
+    compatContext.matchingClassesOrTopLevelFunctions(
+      annotated(CircuitCodegenTarget.entries.mapToSet { it.injectAnnotation.asSingleFqName() }),
+    )
+
+  internal val circuitSerializablePredicate =
+    compatContext.matchingClasses(annotated(CircuitClassIds.CircuitSerializable.asSingleFqName()))
 
   // Lets us register and resolve any annotations that are qualifiers
   internal val qualifiersPredicate = DeclarationPredicate.create {
@@ -24,7 +40,8 @@ internal class ExtensionPredicates(private val classIds: ClassIds) {
     annotated(classIds.bindingContainerAnnotations.asFqNames())
   internal val originPredicate = annotated(classIds.originAnnotations.asFqNames())
   internal val dependencyGraphPredicate = annotated(classIds.dependencyGraphAnnotations.asFqNames())
-  internal val graphExtensionPredicate = annotated(classIds.graphExtensionAnnotations.asFqNames())
+  internal val graphExtensionPredicate =
+    compatContext.matchingClasses(annotated(classIds.graphExtensionAnnotations.asFqNames()))
   internal val graphExtensionFactoryPredicate =
     annotated(classIds.graphExtensionFactoryAnnotations.asFqNames())
 
@@ -38,10 +55,12 @@ internal class ExtensionPredicates(private val classIds: ClassIds) {
     parentAnnotated(classIds.dependencyGraphAnnotations.asFqNames())
 
   internal val contributesAnnotationPredicate =
-    annotated(classIds.allContributesAnnotations.asFqNames())
+    compatContext.matchingClasses(annotated(classIds.allContributesAnnotations.asFqNames()))
 
   internal val contributesBindingLikeAnnotationsPredicate =
-    annotated(classIds.contributesBindingLikeAnnotationsWithContainers.asFqNames())
+    compatContext.matchingClasses(
+      annotated(classIds.contributesBindingLikeAnnotationsWithContainers.asFqNames()),
+    )
 
   internal val providesAnnotationPredicate = annotated(classIds.providesAnnotations.asFqNames())
 
@@ -49,7 +68,9 @@ internal class ExtensionPredicates(private val classIds: ClassIds) {
     if (classIds.topLevelFunctionInjectAnnotations.isEmpty()) {
       null
     } else {
-      annotated(classIds.topLevelFunctionInjectAnnotations.asFqNames())
+      compatContext.matchingTopLevelFunctions(
+        annotated(classIds.topLevelFunctionInjectAnnotations.asFqNames()),
+      )
     }
 
   internal val injectLikeAnnotationsPredicate =

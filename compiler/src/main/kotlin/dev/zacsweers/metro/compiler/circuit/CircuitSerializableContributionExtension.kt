@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.allSessions
 import dev.zacsweers.metro.compiler.fir.annotationsIn
+import dev.zacsweers.metro.compiler.fir.predicates
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
@@ -24,7 +25,7 @@ public class CircuitSerializableContributionExtension(private val session: FirSe
   }
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    register(CircuitSymbols.circuitSerializablePredicate)
+    register(session.predicates.circuitSerializablePredicate)
   }
 
   override fun getContributions(
