@@ -169,7 +169,6 @@ import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.copyTo
-import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.file
@@ -322,14 +321,23 @@ internal fun IrType.rawTypeOrNull(): IrClass? {
   }
 }
 
-private val irAnnotationCompatContext: CompatContext by lazy { CompatContext.create() }
+private val irCompatContext: CompatContext by lazy { CompatContext.create() }
+
+internal inline fun <reified T : IrElement> T.deepCopyWithSymbols(
+  initialParent: IrDeclarationParent? = null,
+  remapper: TypeRemapper? = null,
+): T {
+  return with(irCompatContext) {
+    this@deepCopyWithSymbols.deepCopyWithSymbolsCompat(initialParent, remapper) as T
+  }
+}
 
 internal fun IrAnnotationContainer.annotationsCompat(): List<IrConstructorCall> {
-  return with(irAnnotationCompatContext) { this@annotationsCompat.annotationsCompat() }
+  return with(irCompatContext) { this@annotationsCompat.annotationsCompat() }
 }
 
 internal fun IrConstructorCall.getAnnotationArgument(name: Name): IrExpression? {
-  return with(irAnnotationCompatContext) {
+  return with(irCompatContext) {
     this@getAnnotationArgument.getAnnotationArgumentCompat(name)
   }
 }
@@ -1992,7 +2000,7 @@ internal fun buildAnnotation(
   body: IrBuilderWithScope.(IrConstructorCall) -> Unit = {},
 ): IrConstructorCall {
   return context.createIrBuilder(symbol).run {
-    with(irAnnotationCompatContext) {
+    with(irCompatContext) {
       irAnnotationCompat(callee = callee, typeArguments = emptyList()).also { body(it) }
     }
   }

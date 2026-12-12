@@ -65,6 +65,7 @@ import org.jetbrains.kotlin.ir.builders.IrBuilder
 import org.jetbrains.kotlin.ir.builders.declarations.IrFieldBuilder
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFile
@@ -80,11 +81,18 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
+import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
 public interface CompatContext {
+  // deepCopyWithSymbols inlines a version-specific DeepCopySymbolRemapper constructor.
+  public fun IrElement.deepCopyWithSymbolsCompat(
+    initialParent: IrDeclarationParent?,
+    remapper: TypeRemapper?,
+  ): IrElement
+
   /** Reads the FIR type parameter across lookup tag ABI changes. */
   public fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol
 

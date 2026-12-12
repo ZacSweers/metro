@@ -114,6 +114,7 @@ import org.jetbrains.kotlin.ir.builders.declarations.addBackingField
 import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFile
@@ -131,6 +132,8 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
+import org.jetbrains.kotlin.ir.util.TypeRemapper
+import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.getValueArgument as getValueArgumentNative
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
@@ -603,6 +606,17 @@ public class CompatContextImpl : CompatContext {
     }
 
     override fun hasErrors(): Boolean = hasErrors
+  }
+
+  override fun IrElement.deepCopyWithSymbolsCompat(
+    initialParent: IrDeclarationParent?,
+    remapper: TypeRemapper?,
+  ): IrElement {
+    if (remapper == null) {
+      return deepCopyWithSymbols(initialParent)
+    }
+
+    return deepCopyWithSymbols(initialParent) { remapper }
   }
 
   public class Factory : CompatContext.Factory {

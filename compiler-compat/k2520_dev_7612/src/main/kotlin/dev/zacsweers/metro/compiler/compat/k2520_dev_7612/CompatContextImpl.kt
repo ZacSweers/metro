@@ -41,6 +41,10 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.toEffectiveVisibility
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
+import org.jetbrains.kotlin.ir.IrElement
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
+import org.jetbrains.kotlin.ir.util.TypeRemapper
+import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.name.CallableId
 
 public class CompatContextImpl : CompatContext by DelegateType() {
@@ -185,6 +189,17 @@ public class CompatContextImpl : CompatContext by DelegateType() {
       status.isStatic = true
       status.isOperator = isOperator
     }
+  }
+
+  override fun IrElement.deepCopyWithSymbolsCompat(
+    initialParent: IrDeclarationParent?,
+    remapper: TypeRemapper?,
+  ): IrElement {
+    if (remapper == null) {
+      return deepCopyWithSymbols(initialParent)
+    }
+
+    return deepCopyWithSymbols(initialParent) { remapper }
   }
 
   public class Factory : CompatContext.Factory {
