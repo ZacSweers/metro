@@ -88,6 +88,10 @@ internal class GraphFactoryFirSupertypeGenerator(
     val graphCreator =
       computeCompanionSupertype(classLikeDeclaration, typeResolver) ?: return emptyList()
 
+    if (resolvedSupertypes.any { it.coneType.classId == graphCreator.lookupTag.classId }) {
+      return emptyList()
+    }
+
     // TODO Preserve type arguments when building the graph companion's supertype.
     return listOf(graphCreator)
   }
@@ -98,6 +102,11 @@ internal class GraphFactoryFirSupertypeGenerator(
     klass: FirRegularClass,
     typeResolver: TypeResolveService,
   ): List<ConeKotlinType> {
+    // Kotlin already processes shared companions through computeAdditionalSupertypes.
+    if (klass.origin.sharedCompanionKeys.isNotEmpty()) {
+      return emptyList()
+    }
+
     val graphCreator = computeCompanionSupertype(klass, typeResolver) ?: return emptyList()
 
     return listOf(graphCreator.toFirResolvedTypeRef().coneType)

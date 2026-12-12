@@ -96,6 +96,15 @@ public class MetroFirExtensionRegistrar(
     // Register the composite declaration generator that includes external extensions
     +compositeDeclarationGenerator()
 
+    val companionGenerator =
+      compatContext.sharedCompanionGenerator(
+        Keys.MetroGraphCreatorsObjectDeclaration,
+        DependencyGraphFirGenerator::needsGraphCompanion,
+      )
+    if (companionGenerator != null) {
+      +companionGenerator
+    }
+
     registerDiagnosticContainers(MetroDiagnostics)
   }
 

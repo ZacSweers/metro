@@ -17,6 +17,7 @@ import dev.zacsweers.metro.compiler.api.GenerateProvidesContributionExtension
 import dev.zacsweers.metro.compiler.api.GenerateProvidesContributionIrExtension
 import dev.zacsweers.metro.compiler.api.GenerateProvidesContributionMetroExtension
 import dev.zacsweers.metro.compiler.api.GenerateProvidesInGraphExtension
+import dev.zacsweers.metro.compiler.api.SharedCompanionTestRegistrar
 import dev.zacsweers.metro.compiler.circuit.CircuitContributionExtension
 import dev.zacsweers.metro.compiler.circuit.CircuitFirExtension
 import dev.zacsweers.metro.compiler.circuit.CircuitIrDeclarationGenerationExtension
@@ -286,6 +287,10 @@ class MetroExtensionRegistrarConfigurator(
     if (!options.enabled) return
 
     val withSampleExtensions = MetroDirectives.WITH_SAMPLE_EXTENSIONS in module.directives
+    if (withSampleExtensions && compatContext.supportsSharedCompanions) {
+      FirExtensionRegistrarAdapter.registerExtension(SharedCompanionTestRegistrar(compatContext))
+    }
+
     val classIds = ClassIds.fromOptions(options)
     val traceContext = TraceContext(options)
     FirExtensionRegistrarAdapter.registerExtension(

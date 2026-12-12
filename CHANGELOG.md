@@ -8,6 +8,7 @@ Changelog
 
 ### Enhancements
 
+- **[FIR]** Starting with Kotlin `2.5.20-dev-7971`, Metro lets Kotlin generate graph companions so other compiler plugins can contribute members to the same companion.
 - **[compat]** Support Kotlin `2.5.20-dev-7612` and `2.5.20-dev-7971`. Kotlin `2.5.20-Beta1` and its numbered previews use the `2.5.20-dev-7612` adapter.
 
 ### Fixes
