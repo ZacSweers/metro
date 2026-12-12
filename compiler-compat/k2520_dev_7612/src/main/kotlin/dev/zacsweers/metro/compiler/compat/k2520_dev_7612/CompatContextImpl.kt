@@ -9,17 +9,24 @@ import dev.zacsweers.metro.compiler.compat.k2320.buildMemberFunctionWithStatus
 import dev.zacsweers.metro.compiler.compat.k250_dev_7307.CompatContextImpl as CompanionBlockCompat
 import dev.zacsweers.metro.compiler.compat.k2520_dev_6103.CompatContextImpl as DelegateType
 import kotlin.reflect.KClass
+import org.jetbrains.kotlin.AbstractKtSourceElement
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.descriptors.EffectiveVisibility
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.descriptors.Visibility
+import org.jetbrains.kotlin.diagnostics.DiagnosticContext
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory0DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory1DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory2DelegateProvider
+import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory0
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory2
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
 import org.jetbrains.kotlin.diagnostics.PositioningStrategyKinds
 import org.jetbrains.kotlin.diagnostics.Severity
+import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.containingClassForStaticMemberAttr
 import org.jetbrains.kotlin.fir.copy
@@ -223,6 +230,33 @@ public class CompatContextImpl : CompatContext by DelegateType() {
         expandTypeAliases = false,
       )
       .type
+  }
+
+  context(_: DiagnosticContext)
+  override fun DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory0,
+  ) {
+    reportOn(element, factory)
+  }
+
+  context(_: DiagnosticContext)
+  override fun <A : Any> DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory1<A>,
+    a: A,
+  ) {
+    reportOn(element, factory, a)
+  }
+
+  context(_: DiagnosticContext)
+  override fun <A : Any, B : Any> DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory2<A, B>,
+    a: A,
+    b: B,
+  ) {
+    reportOn(element, factory, a, b)
   }
 
   public class Factory : CompatContext.Factory {

@@ -24,7 +24,6 @@ import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.descriptors.Visibility
 import org.jetbrains.kotlin.descriptors.annotations.KotlinTarget
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirAnnotationContainer
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
@@ -544,14 +543,12 @@ internal data class FirInjectConstructor(
   val ctorCount: Int,
 )
 
-context(compatContext: CompatContext)
+context(_: CheckerContext, reporter: DiagnosticReporter)
 internal fun FirClass.validateInjectedClass(
-  context: CheckerContext,
-  reporter: DiagnosticReporter,
   classInjectAnnotations: List<FirAnnotation>,
 ) {
   if (isLocal) {
-    reporter.reportOn(source, MetroDiagnostics.LOCAL_CLASSES_CANNOT_BE_INJECTED, context)
+    reporter.reportOn(source, MetroDiagnostics.LOCAL_CLASSES_CANNOT_BE_INJECTED)
     return
   }
 
@@ -568,7 +565,6 @@ internal fun FirClass.validateInjectedClass(
           reporter.reportOn(
             source,
             MetroDiagnostics.ONLY_FINAL_AND_OPEN_CLASSES_CAN_BE_INJECTED,
-            context,
           )
         }
       }
@@ -580,7 +576,7 @@ internal fun FirClass.validateInjectedClass(
     }
 
     else -> {
-      reporter.reportOn(source, MetroDiagnostics.ONLY_CLASSES_CAN_BE_INJECTED, context)
+      reporter.reportOn(source, MetroDiagnostics.ONLY_CLASSES_CAN_BE_INJECTED)
     }
   }
 
@@ -589,7 +585,6 @@ internal fun FirClass.validateInjectedClass(
       source,
       MetroDiagnostics.INJECTED_CLASSES_MUST_BE_VISIBLE,
       allowedVisibilities,
-      context,
     )
   }
 }
@@ -888,6 +883,8 @@ internal fun FirClassSymbol<*>.constructType(
 ): ConeClassLikeType {
   return constructType(typeParameterRefs.mapToArray { it.symbol.toConeType() })
 }
+
+internal val firCompatContext by lazy { CompatContext.create() }
 
 // Annoyingly, FirDeclarationOrigin.Plugin does not implement equals()
 internal fun FirBasedSymbol<*>.hasOrigin(vararg keys: GeneratedDeclarationKey): Boolean {
@@ -1758,10 +1755,8 @@ internal fun ConeClassLikeLookupTag.toSymbolCompat(s: FirSession): FirClassLikeS
   return toSymbol(s)
 }
 
-private val typeParameterCompatContext by lazy { CompatContext.create() }
-
 internal fun ConeTypeParameterType.typeParameterSymbolCompat(): FirTypeParameterSymbol =
-  typeParameterCompatContext.typeParameterSymbol(this)
+  firCompatContext.typeParameterSymbol(this)
 
 /** Adds every type parameter that appears anywhere in this type to [into]. */
 internal fun ConeKotlinType.collectTypeParameterSymbols(

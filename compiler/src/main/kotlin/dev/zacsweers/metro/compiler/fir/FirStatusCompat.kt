@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
@@ -12,22 +11,20 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 
 // Some Kotlin status utilities inline the version-specific rawStatus getter into their callers.
-private val statusCompat by lazy { CompatContext.create() }
-
 internal val FirClassLikeSymbol<*>.isCompanion: Boolean
-  get() = with(statusCompat) { isCompanionCompat }
+  get() = with(firCompatContext) { isCompanionCompat }
 
 internal val FirClassLikeSymbol<*>.rawStatusCompat
-  get() = with(statusCompat) { rawClassStatusCompat }
+  get() = with(firCompatContext) { rawClassStatusCompat }
 
 internal val FirCallableSymbol<*>.rawStatusCompat
-  get() = with(statusCompat) { rawCallableStatusCompat }
+  get() = with(firCompatContext) { rawCallableStatusCompat }
 
 internal val FirCallableSymbol<*>.rawOverride
-  get() = with(statusCompat) { isRawOverrideCompat }
+  get() = with(firCompatContext) { isRawOverrideCompat }
 
 internal val FirCallableSymbol<*>.resolvedCallableStatus
-  get() = with(statusCompat) { resolvedStatusCompat }
+  get() = with(firCompatContext) { resolvedStatusCompat }
 
 internal val FirClassLikeSymbol<*>.visibility
   get() = rawStatusCompat.visibility
@@ -39,43 +36,43 @@ internal val FirMemberDeclaration.visibility
   get() = status.visibility
 
 internal val FirClassLikeSymbol<*>.modality
-  get() = with(statusCompat) { modalityCompat }
+  get() = with(firCompatContext) { modalityCompat }
 
 internal val FirMemberDeclaration.modality
   get() = status.modality
 
 internal val FirClassLikeSymbol<*>.effectiveVisibility
-  get() = with(statusCompat) { effectiveVisibilityCompat }
+  get() = with(firCompatContext) { effectiveVisibilityCompat }
 
 internal val FirMemberDeclaration.effectiveVisibility
   get() = nativeEffectiveVisibility
 
 internal val FirClassLikeSymbol<*>.isInner
-  get() = with(statusCompat) { isInnerCompat }
+  get() = with(firCompatContext) { isInnerCompat }
 
 internal val FirClassLikeDeclaration.isInner
   get() = symbol.isInner
 
 internal val FirCallableSymbol<*>.isOverride
-  get() = with(statusCompat) { isOverrideCompat }
+  get() = with(firCompatContext) { isOverrideCompat }
 
 internal val FirCallableDeclaration.isOverride
   get() = symbol.rawOverride
 
 internal val FirCallableSymbol<*>.isSuspend
-  get() = with(statusCompat) { isRawSuspendCompat }
+  get() = with(firCompatContext) { isRawSuspendCompat }
 
 internal val FirCallableDeclaration.isSuspend
   get() = symbol.isSuspend
 
 internal val FirCallableSymbol<*>.isLateInit
-  get() = with(statusCompat) { isLateInitCompat }
+  get() = with(firCompatContext) { isLateInitCompat }
 
 internal val FirCallableDeclaration.isInline
-  get() = with(statusCompat) { symbol.isInlineCompat }
+  get() = with(firCompatContext) { symbol.isInlineCompat }
 
 internal val FirCallableDeclaration.isConst
-  get() = with(statusCompat) { symbol.isConstCompat }
+  get() = with(firCompatContext) { symbol.isConstCompat }
 
 internal val FirCallableSymbol<*>.isAbstract
   get() = resolvedCallableStatus.modality == Modality.ABSTRACT
