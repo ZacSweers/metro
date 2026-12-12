@@ -1,4 +1,3 @@
-// MULTIBINDING_CHUNK_SIZE: 2
 // Test for Map<K, () -> Lazy<V>> multibindings
 @DependencyGraph
 interface ExampleGraph {

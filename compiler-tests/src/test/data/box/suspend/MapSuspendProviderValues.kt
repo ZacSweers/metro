@@ -1,4 +1,3 @@
-// MULTIBINDING_CHUNK_SIZE: 2
 // ENABLE_SUSPEND_PROVIDERS
 // Test for Map<K, suspend () -> V> multibindings
 @DependencyGraph
