@@ -302,6 +302,7 @@ internal class ContributionsFirGenerator(
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.contributesAnnotationPredicate)
+    register(session.predicates.contributesBindingLikeAnnotationsPredicate)
     register(session.predicates.bindingContainerPredicate)
     register(session.predicates.mapKeysPredicate)
     register(session.predicates.qualifiersPredicate)

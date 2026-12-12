@@ -111,7 +111,7 @@ internal class ContributedInterfaceSupertypeGenerator(
     return allSessions
       .flatMap {
         it.predicateBasedProvider.getSymbolsByPredicate(
-          session.predicates.contributesAnnotationPredicate,
+          it.predicates.contributesAnnotationPredicate,
         )
       }
       .filterIsInstance<FirRegularClassSymbol>()

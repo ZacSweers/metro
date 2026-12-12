@@ -7,18 +7,17 @@ import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.callableSymbols
 import dev.zacsweers.metro.compiler.fir.implements
 import dev.zacsweers.metro.compiler.fir.nestedClasses
+import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.ir.abstractFunctions
 import dev.zacsweers.metro.compiler.ir.contextParameters
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.regularParameters
-import dev.zacsweers.metro.compiler.mapToSet
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
-import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.annotated
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
@@ -41,18 +40,6 @@ import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.name.ClassId
 
 internal sealed interface CircuitSymbols {
-
-  companion object {
-    val circuitInjectPredicate =
-      annotated(
-        CircuitCodegenTarget.entries.mapToSet {
-          it.injectAnnotation.asSingleFqName()
-        },
-      )
-
-    val circuitSerializablePredicate =
-      annotated(setOf(CircuitClassIds.CircuitSerializable.asSingleFqName()))
-  }
 
   class Fir(session: FirSession) : FirExtensionSessionComponent(session) {
 
@@ -224,7 +211,7 @@ internal val FirSession.circuitFirSymbols: CircuitSymbols.Fir? by
 
 internal fun FirSession.findCircuitSerializableClasses(): List<FirRegularClassSymbol> {
   return predicateBasedProvider
-    .getSymbolsByPredicate(CircuitSymbols.circuitSerializablePredicate)
+    .getSymbolsByPredicate(predicates.circuitSerializablePredicate)
     .filterIsInstance<FirRegularClassSymbol>()
     // Platform FIR sessions contain both declarations. The expect owns code generation.
     .filterNot { it.rawStatus.isActual }

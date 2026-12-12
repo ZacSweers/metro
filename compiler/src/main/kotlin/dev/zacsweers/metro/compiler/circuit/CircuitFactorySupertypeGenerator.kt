@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.circuit
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
+import dev.zacsweers.metro.compiler.fir.predicates
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
@@ -39,7 +40,7 @@ internal class CircuitFactorySupertypeGenerator(session: FirSession, compatConte
   FirSupertypeGenerationExtension(session), CompatContext by compatContext {
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    register(CircuitSymbols.circuitInjectPredicate)
+    register(session.predicates.circuitInjectPredicate)
   }
 
   override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean {
