@@ -6,6 +6,11 @@ Changelog
 
 - Metro now builds with Kotlin 2.5.0.
 
+### Enhancements
+
+- **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
+- **[compat]** Use Kotlin's `PluginTypeResolver` to resolve types in the declaring class's scope starting with Kotlin `2.5.20-dev-6103`.
+
 ### Fixes
 
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.

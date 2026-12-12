@@ -43,6 +43,8 @@ import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
 import org.jetbrains.kotlin.compiler.plugin.ExperimentalCompilerApi
 import org.jetbrains.kotlin.config.CompilerConfiguration
+import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 import org.jetbrains.kotlin.test.TargetBackend
@@ -284,6 +286,16 @@ class MetroExtensionRegistrarConfigurator(
     }
 
     if (!options.enabled) return
+
+    if (MetroDirectives.WITH_INDEPENDENT_GRAPH_PLUGIN in module.directives) {
+      FirExtensionRegistrarAdapter.registerExtension(
+        object : FirExtensionRegistrar() {
+          override fun ExtensionRegistrarContext.configurePlugin() {
+            +{ session: FirSession -> GenerateDependencyGraphExtension(session, compatContext) }
+          }
+        },
+      )
+    }
 
     val withSampleExtensions = MetroDirectives.WITH_SAMPLE_EXTENSIONS in module.directives
     val classIds = ClassIds.fromOptions(options)

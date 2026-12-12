@@ -13,7 +13,6 @@ import dev.zacsweers.metro.compiler.fir.buildStaticAnnotations
 import dev.zacsweers.metro.compiler.fir.caching
 import dev.zacsweers.metro.compiler.fir.constructType
 import dev.zacsweers.metro.compiler.fir.copyTypeParametersFrom
-import dev.zacsweers.metro.compiler.fir.expandedClassId
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.implements
 import dev.zacsweers.metro.compiler.fir.isDependencyGraph
@@ -26,7 +25,7 @@ import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import dev.zacsweers.metro.compiler.fir.requireContainingClassSymbol
-import dev.zacsweers.metro.compiler.fir.typeRefFromQualifierParts
+import dev.zacsweers.metro.compiler.fir.resolveInOwner
 import dev.zacsweers.metro.compiler.mapToArray
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -38,7 +37,6 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.caches.FirCache
 import org.jetbrains.kotlin.fir.caches.firCachesFactory
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
-import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
@@ -55,9 +53,6 @@ import org.jetbrains.kotlin.fir.plugin.createDefaultPrivateConstructor
 import org.jetbrains.kotlin.fir.plugin.createNestedClass
 import org.jetbrains.kotlin.fir.resolve.fullyExpandedType
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
-import org.jetbrains.kotlin.fir.resolve.providers.firProvider
-import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
-import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
 import org.jetbrains.kotlin.fir.scopes.impl.toConeType
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
@@ -65,7 +60,6 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeErrorType
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
@@ -223,6 +217,8 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
 
   private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session).caching() }
 
+  // The graph's Impl may need a signature that only resolves in the factory's own scope.
+  private val factoryReturnTypes = mutableMapOf<FirFunctionSymbol<*>, ConeKotlinType>()
   private val graphImpls = mutableSetOf<ClassId>()
   private val factoryImpls = mutableSetOf<ClassId>()
   // Block creators reserve these names for every name lookup, so walk each factory's hierarchy
@@ -284,6 +280,11 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     ) {
       log("Found graph factory ${classSymbol.classId}")
       if (!session.metroFirBuiltIns.options.generateClassesInIr) {
+        val graph = classSymbol.getContainingClassSymbol()
+        if (graph != null && graph.typeParameterSymbols.isNotEmpty()) {
+          resolveFactoryReturnType(classSymbol, context)
+        }
+
         val classId = classSymbol.classId.createNestedClassId(Symbols.Names.Impl)
         factoryImpls += classId
         // Always generate this impl though we may not use it. It's just easier to do it this way in
@@ -325,7 +326,12 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
           }
 
         log("Generating companion object for ${owner.classId}")
-        createCompanionObject(owner, key).symbol
+        createCompanionObject(owner, key) {
+            if (isGraph && generatesCompanionCreators) {
+              owner.creatorInterfaceType(session)?.let { superType(it) }
+            }
+          }
+          .symbol
       }
 
       else -> {
@@ -375,6 +381,19 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     }
   }
 
+  @OptIn(DirectDeclarationsAccess::class, SymbolInternals::class)
+  private fun resolveFactoryReturnType(
+    factory: FirClassSymbol<*>,
+    context: NestedClassGenerationContext,
+  ) {
+    val resolver = context.typeResolverCompat() ?: return
+    val function: FirFunctionSymbol<*> =
+      factory.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>().singleOrNull() ?: return
+
+    val resolved = function.fir.returnTypeRef.resolveInOwner(resolver) ?: return
+    factoryReturnTypes[function] = resolved.coneType
+  }
+
   /** A concrete factory fixes the graph's type arguments before its accessors are generated. */
   private fun graphFactorySupertype(owner: FirClassSymbol<*>): ConeKotlinType? {
     if (owner.typeParameterSymbols.isEmpty()) {
@@ -389,12 +408,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     if (sam.typeParameterSymbols.isNotEmpty()) {
       return null
     }
-    // Nested headers can be requested before Kotlin has resolved the factory signature.
-    @OptIn(SymbolInternals::class) val returnTypeRef = sam.fir.returnTypeRef
-    val type =
-      returnTypeRef.coneTypeOrNull
-        ?: typeResolverFactory.create(factory)?.resolveFactoryType(returnTypeRef)
-        ?: return null
+    val type = factoryReturnType(sam, factory) ?: return null
     val returnType = type.fullyExpandedType(session)
     val arguments = returnType.typeArguments
     if (returnType.classId != owner.classId || arguments.size != owner.typeParameterSymbols.size) {
@@ -404,6 +418,22 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
       return null
     }
     return owner.constructType(arguments.mapToArray { it })
+  }
+
+  @OptIn(SymbolInternals::class)
+  private fun factoryReturnType(
+    sam: FirFunctionSymbol<*>,
+    factory: FirClassSymbol<*>,
+  ): ConeKotlinType? {
+    val ref = sam.fir.returnTypeRef
+    val knownType = ref.coneTypeOrNull ?: factoryReturnTypes[sam]
+    if (knownType != null) {
+      return knownType
+    }
+
+    // An inherited SAM can use different imports from both the graph and the factory.
+    val declarationOwner = sam.getContainingClassSymbol() ?: factory
+    return typeResolverFactory.create(declarationOwner)?.resolveFactoryType(ref)
   }
 
   /** Resolves arguments before the enclosing type without changing the factory's FIR. */
@@ -539,154 +569,13 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
         names += it.name
       }
 
-      for (superClass in directSuperClasses(classSymbol, mutableSetOf())) {
+      for (superClass in session.metroFirBuiltIns.supertypeLookup.directSuperClasses(classSymbol)) {
         collect(superClass)
       }
     }
 
     collect(creator)
     return names
-  }
-
-  /**
-   * Returns the classes that [classSymbol] directly extends or implements. Unresolved source
-   * supertypes are looked up by their written names. [visited] is passed to
-   * [unresolvedSuperClassOrNull].
-   */
-  private fun directSuperClasses(
-    classSymbol: FirClassSymbol<*>,
-    visited: MutableSet<Pair<ClassId, List<Name>>>,
-  ): List<FirRegularClassSymbol> {
-    val typeResolver = session.metroFirBuiltIns.typeAliasResolverFactory.create(classSymbol)
-    val sourceClass =
-      if (classSymbol.origin is FirDeclarationOrigin.Source) {
-        classSymbol.moduleData.session.firProvider.getFirClassifierByFqName(classSymbol.classId)
-          as? FirClass
-      } else {
-        null
-      }
-
-    val superTypeRefs =
-      if (sourceClass != null) {
-        sourceClass.superTypeRefs
-      } else {
-        classSymbol.resolvedSuperTypeRefs
-      }
-
-    return superTypeRefs.mapNotNull { superTypeRef ->
-      val resolvedSuperType = superTypeRef.coneTypeOrNull
-      if (resolvedSuperType != null) {
-        resolvedSuperType.toRegularClassSymbol(session)
-      } else {
-        unresolvedSuperClassOrNull(superTypeRef, classSymbol.classId, typeResolver, visited)
-      }
-    }
-  }
-
-  /**
-   * Finds an unresolved supertype from its written name. Like Kotlin, this checks each enclosing
-   * class before the file's imports. At each enclosing class, it checks the class's nested
-   * classifiers, then its companion's, then those inherited from its superclasses. Typealiases are
-   * expanded.
-   *
-   * Enclosing classes' supertypes can be unresolved too, so this looks them up recursively.
-   * [visited] holds each class and written name already searched, which stops cycles in invalid
-   * code.
-   */
-  @OptIn(DirectDeclarationsAccess::class)
-  private fun unresolvedSuperClassOrNull(
-    superTypeRef: FirTypeRef,
-    owner: ClassId,
-    typeResolver: MetroFirTypeResolver?,
-    visited: MutableSet<Pair<ClassId, List<Name>>>,
-  ): FirRegularClassSymbol? {
-    val source = superTypeRef.source
-    val userTypeRef = superTypeRef as? FirUserTypeRef ?: return null
-    val qualifiers = userTypeRef.qualifier.map { it.name }
-
-    var outerClassId = owner.outerClassId
-    while (outerClassId != null) {
-      val nestedClassifierId = nestedClassifierOrNull(outerClassId, qualifiers)
-      if (nestedClassifierId != null) {
-        return expandedRegularClassOrNull(nestedClassifierId)
-      }
-      val outerClass = session.symbolProvider.getClassLikeSymbolByClassId(outerClassId)
-      if (outerClass is FirClassSymbol<*>) {
-        val companion =
-          outerClass.declarationSymbols.filterIsInstance<FirRegularClassSymbol>().firstOrNull {
-            it.isCompanion
-          }
-        if (companion != null) {
-          val companionClassifierId = nestedClassifierOrNull(companion.classId, qualifiers)
-          if (companionClassifierId != null) {
-            return expandedRegularClassOrNull(companionClassifierId)
-          }
-        }
-        val inheritedClassifierId = inheritedClassifierOrNull(outerClass, qualifiers, visited)
-        if (inheritedClassifierId != null) {
-          return expandedRegularClassOrNull(inheritedClassifierId)
-        }
-      }
-      outerClassId = outerClassId.outerClassId
-    }
-
-    if (source == null) {
-      return null
-    }
-
-    // Finding the class only needs its qualified name, so type arguments can stay unresolved.
-    val classifierTypeRef =
-      typeRefFromQualifierParts(userTypeRef.isMarkedNullable, source) {
-        for (name in qualifiers) {
-          part(name)
-        }
-      }
-    val classifierId = typeResolver?.resolveType(classifierTypeRef)?.classId ?: return null
-    return expandedRegularClassOrNull(classifierId)
-  }
-
-  /** Returns the ID of the classifier at [qualifiers] inside [classId], or null if none exists. */
-  private fun nestedClassifierOrNull(classId: ClassId, qualifiers: List<Name>): ClassId? {
-    val nestedClassId = qualifiers.fold(classId) { id, name -> id.createNestedClassId(name) }
-    val nestedClassifier = session.symbolProvider.getClassLikeSymbolByClassId(nestedClassId)
-    return nestedClassifier?.classId
-  }
-
-  /**
-   * Finds a classifier nested in one of [classSymbol]'s superclasses. Kotlin puts these in scope
-   * for classes nested in [classSymbol]. It skips superinterfaces, so this does too.
-   */
-  private fun inheritedClassifierOrNull(
-    classSymbol: FirClassSymbol<*>,
-    qualifiers: List<Name>,
-    visited: MutableSet<Pair<ClassId, List<Name>>>,
-  ): ClassId? {
-    if (!visited.add(classSymbol.classId to qualifiers)) {
-      return null
-    }
-    for (superClass in directSuperClasses(classSymbol, visited)) {
-      if (superClass.classKind != ClassKind.CLASS) {
-        continue
-      }
-      val nestedClassifierId = nestedClassifierOrNull(superClass.classId, qualifiers)
-      if (nestedClassifierId != null) {
-        return nestedClassifierId
-      }
-      val inheritedClassifierId = inheritedClassifierOrNull(superClass, qualifiers, visited)
-      if (inheritedClassifierId != null) {
-        return inheritedClassifierId
-      }
-    }
-    return null
-  }
-
-  /**
-   * Expands [classifierId] if it's a typealias. The alias's expansion can still be unresolved, so
-   * this reads its written name.
-   */
-  private fun expandedRegularClassOrNull(classifierId: ClassId): FirRegularClassSymbol? {
-    val classId = classifierId.expandedClassId(session) ?: return null
-    return session.symbolProvider.getClassLikeSymbolByClassId(classId) as? FirRegularClassSymbol
   }
 
   override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
@@ -921,7 +810,18 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
               graphClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
             },
           ) {
-            copyTypeParametersFrom(graphClass, session, includeBounds = true)
+            val resolver =
+              if (owner == graphClass) {
+                context.typeResolverCompat()
+              } else {
+                null
+              }
+            copyTypeParametersFrom(
+              graphClass,
+              session,
+              includeBounds = true,
+              ownerResolver = resolver,
+            )
             status { isOperator = true }
           }
         finishCreator(generatedFunction, marksGraphCreator = true)
@@ -981,11 +881,11 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
   value class GraphObject(val classSymbol: FirClassSymbol<*>) {
     /** Looks up a factory without causing FIR to generate more nested classes. */
     @OptIn(DirectDeclarationsAccess::class)
-    fun findDeclaredCreator(session: FirSession, log: (String) -> Unit): Creator? {
+    fun findDeclaredCreator(session: FirSession, log: ((String) -> Unit)? = null): Creator? {
       return classSymbol.declarationSymbols
         .filterIsInstance<FirClassSymbol<*>>()
         .onEach {
-          log(
+          log?.invoke(
             "Declaration factory candidate ${it.name}. Annotations are ${it.resolvedCompilerAnnotationsWithClassIds.joinToRender()}",
           )
         }

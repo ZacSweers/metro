@@ -42,10 +42,12 @@ import org.jetbrains.kotlin.fir.declarations.builder.FirValueParameterBuilder
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirResolvedQualifier
+import org.jetbrains.kotlin.fir.extensions.DeclarationGenerationContext
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
+import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
 import org.jetbrains.kotlin.fir.plugin.SimpleFunctionBuildingContext
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
 import org.jetbrains.kotlin.fir.scopes.FirScope
@@ -103,6 +105,13 @@ public interface CompatContext {
     positioningStrategy: AbstractSourceElementPositioningStrategy,
     psiType: KClass<*>,
   ): DiagnosticFactory2DelegateProvider<A, B>
+
+  public fun DeclarationGenerationContext<*>.typeResolverCompat(): CompatTypeResolver?
+
+  public fun createSupertypeGenerationExtension(
+    session: FirSession,
+    generator: FirSupertypeGenerator,
+  ): FirSupertypeGenerationExtension
 
   /** Creates a file type-resolution configuration across Kotlin constructor signature changes. */
   public fun createTypeResolutionConfigurationCompat(

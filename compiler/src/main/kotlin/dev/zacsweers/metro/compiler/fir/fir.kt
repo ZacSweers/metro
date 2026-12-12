@@ -79,7 +79,6 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildEnumEntryDeserializedAc
 import org.jetbrains.kotlin.fir.expressions.builder.buildGetClassCall
 import org.jetbrains.kotlin.fir.expressions.builder.buildLiteralExpression
 import org.jetbrains.kotlin.fir.expressions.unexpandedClassId
-import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension.TypeResolveService
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.extensions.QualifierPartBuilder
 import org.jetbrains.kotlin.fir.java.FirCliSession
@@ -703,18 +702,18 @@ internal inline fun FirConstructorSymbol.validateVisibility(type: String, onErro
 
 internal fun FirBasedSymbol<*>.qualifierAnnotation(
   session: FirSession,
-  typeResolver: TypeResolveService? = null,
+  typeResolver: MetroFirTypeResolver? = null,
 ): MetroFirAnnotation? =
   resolvedCompilerAnnotationsWithClassIds.qualifierAnnotation(session, typeResolver)
 
 internal fun FirAnnotationContainer.qualifierAnnotation(
   session: FirSession,
-  typeResolver: TypeResolveService? = null,
+  typeResolver: MetroFirTypeResolver? = null,
 ): MetroFirAnnotation? = annotations.qualifierAnnotation(session, typeResolver)
 
 internal fun List<FirAnnotation>.qualifierAnnotation(
   session: FirSession,
-  typeResolver: TypeResolveService? = null,
+  typeResolver: MetroFirTypeResolver? = null,
 ): MetroFirAnnotation? =
   asSequence()
     .annotationAnnotatedWithAny(session, session.classIds.qualifierAnnotations, typeResolver)
@@ -774,7 +773,7 @@ internal fun Sequence<FirAnnotation>.scopeAnnotations(
 internal fun Sequence<FirAnnotation>.annotationAnnotatedWithAny(
   session: FirSession,
   names: Set<ClassId>,
-  typeResolver: TypeResolveService? = null,
+  typeResolver: MetroFirTypeResolver? = null,
 ): MetroFirAnnotation? {
   return annotationsAnnotatedWithAny(session, names, typeResolver).firstOrNull()
 }
@@ -782,7 +781,7 @@ internal fun Sequence<FirAnnotation>.annotationAnnotatedWithAny(
 internal fun Sequence<FirAnnotation>.annotationsAnnotatedWithAny(
   session: FirSession,
   names: Set<ClassId>,
-  typeResolver: TypeResolveService? = null,
+  typeResolver: MetroFirTypeResolver? = null,
 ): Sequence<MetroFirAnnotation> {
   return filter { it.isResolved }
     .filter { annotation -> annotation.isAnnotatedWithAny(session, names) }
@@ -1046,7 +1045,7 @@ internal fun FirAnnotation.bindingArgument(session: FirSession) =
 
 internal fun FirAnnotation.resolvedBindingArgument(
   session: FirSession,
-  typeResolver: TypeResolveService? = null,
+  typeResolver: MetroFirTypeResolver? = null,
 ): FirTypeRef? {
   // Return a binding defined using Metro's API
   bindingArgument(session)?.let { binding ->
@@ -1058,7 +1057,7 @@ internal fun FirAnnotation.resolvedBindingArgument(
 
 internal fun FirAnnotation.anvilKClassBoundTypeArgument(
   session: FirSession,
-  typeResolver: TypeResolveService? = null,
+  typeResolver: MetroFirTypeResolver? = null,
 ): FirTypeRef? {
   return getAnnotationKClassArgument(Symbols.Names.boundType, session, typeResolver)
     ?.toFirResolvedTypeRef()
@@ -1067,12 +1066,12 @@ internal fun FirAnnotation.anvilKClassBoundTypeArgument(
 internal fun FirAnnotation.getAnnotationKClassArgument(
   name: Name,
   session: FirSession,
-  typeResolver: TypeResolveService? = null,
+  typeResolver: MetroFirTypeResolver? = null,
 ): ConeKotlinType? {
   val argument = findArgumentByNameSafe(name) ?: return null
   return with(session.compatContext) {
     argument.evaluateAsCompat(session, FirGetClassCall::class)?.getTargetType()
-      ?: typeResolver?.let { (argument as FirGetClassCall).resolvedArgumentConeKotlinType(it) }
+      ?: (argument as? FirGetClassCall)?.resolvedArgumentConeKotlinType(typeResolver)
   }
 }
 
@@ -1118,26 +1117,9 @@ internal fun ClassId.expandedClassId(session: FirSession): ClassId? {
   }
 }
 
-private fun FirTypeRef.resolveConeType(typeResolver: MetroFirTypeResolver): ConeKotlinType {
-  return coneTypeOrNull ?: typeResolver.resolveType(this)
-}
-
-internal fun FirAnnotation.resolvedScopeClassId(session: FirSession): ClassId? {
-  val scopeArgument = scopeArgument(session) ?: return null
-  return scopeArgument.resolveClassId(session)
-}
-
 internal fun FirAnnotation.resolvedScopeClassId(
   session: FirSession,
-  typeResolver: MetroFirTypeResolver,
-): ClassId? {
-  val scopeArgument = scopeArgument(session) ?: return null
-  return scopeArgument.resolveClassId(session, typeResolver)
-}
-
-internal fun FirAnnotation.resolvedScopeClassId(
-  session: FirSession,
-  typeResolver: TypeResolveService,
+  typeResolver: MetroFirTypeResolver? = null,
 ): ClassId? {
   val scopeArgument = scopeArgument(session) ?: return null
   return scopeArgument.resolveClassId(session, typeResolver)
@@ -1164,7 +1146,7 @@ internal fun FirAnnotation.resolvedIncludesClassIds(session: FirSession) =
 
 internal fun FirAnnotation.resolvedAdditionalScopesClassIds(
   session: FirSession,
-  typeResolver: TypeResolveService,
+  typeResolver: MetroFirTypeResolver?,
 ): List<ClassId> {
   val additionalScopes =
     additionalScopesArgument(session)?.argumentList?.arguments?.mapNotNull {
@@ -1177,7 +1159,7 @@ internal fun FirAnnotation.resolvedAdditionalScopesClassIds(
 
 internal fun FirAnnotation.resolvedExcludedClassIds(
   session: FirSession,
-  typeResolver: TypeResolveService,
+  typeResolver: MetroFirTypeResolver?,
 ): Set<ClassId> {
   val excludesArgument =
     excludesArgument(session)?.argumentList?.arguments?.mapNotNull {
@@ -1201,45 +1183,19 @@ internal fun FirAnnotation.resolvedReplacedClassIds(
   }
 }
 
-internal fun FirGetClassCall.resolveClassId(session: FirSession): ClassId? {
-  val resolvedClassId = coneTypeIfResolved()?.classId.usableClassIdOrNull()
-  return resolvedClassId?.expandedClassId(session) ?: referencedClassId()?.expandedClassId(session)
-}
-
 internal fun FirGetClassCall.resolveClassId(
   session: FirSession,
-  typeResolver: MetroFirTypeResolver,
+  typeResolver: MetroFirTypeResolver? = null,
 ): ClassId? {
-  // If it's available and resolved, just use it directly!
-  val resolvedType =
-    coneTypeIfResolved()
-      // Otherwise fall back to trying to parse from the reference
-      ?: resolvedArgumentTypeRef()?.resolveConeType(typeResolver)
-  val resolvedClassId = resolvedType?.classId.usableClassIdOrNull()
-  return resolvedClassId?.expandedClassId(session) ?: referencedClassId()?.expandedClassId(session)
-}
-
-internal fun FirGetClassCall.resolveClassId(
-  session: FirSession,
-  typeResolver: TypeResolveService,
-): ClassId? {
-  // Try to resolve it normally first. If this fails, try to resolve within the enclosing scope
-  val resolvedClassId = resolvedArgumentConeKotlinType(typeResolver)?.classId.usableClassIdOrNull()
+  val type = resolvedArgumentConeKotlinType(typeResolver)
+  val resolvedClassId = type?.classId.usableClassIdOrNull()
   return resolvedClassId?.expandedClassId(session) ?: referencedClassId()?.expandedClassId(session)
 }
 
 internal fun FirGetClassCall.resolveClassIdForAnnotationValue(
   session: FirSession,
-  typeResolver: TypeResolveService?,
-): ClassId? {
-  val resolvedClassId =
-    if (typeResolver == null) {
-      resolveClassId(session)
-    } else {
-      resolveClassId(session, typeResolver)
-    }
-  return resolvedClassId ?: referencedClassId()
-}
+  typeResolver: MetroFirTypeResolver?,
+): ClassId? = resolveClassId(session, typeResolver) ?: referencedClassId()
 
 internal val FirResolvedQualifier.classIdCompat: ClassId?
   get() = relativeClassFqName?.let { ClassId(packageFqName, it, isLocal = false) }
@@ -1248,13 +1204,17 @@ internal fun FirGetClassCall.referencedClassId() =
   (argument as? FirResolvedQualifier)?.classIdCompat.usableClassIdOrNull()
 
 internal fun FirGetClassCall.resolvedArgumentConeKotlinType(
-  typeResolver: TypeResolveService,
+  typeResolver: MetroFirTypeResolver?,
 ): ConeKotlinType? {
   coneTypeIfResolved()?.let {
     return it
   }
+  if (typeResolver == null) {
+    return null
+  }
+
   val ref = resolvedArgumentTypeRef() ?: return null
-  return typeResolver.resolveUserType(ref).coneType
+  return typeResolver.resolveType(ref)
 }
 
 internal fun FirGetClassCall.coneTypeIfResolved(): ConeKotlinType? {

@@ -2,17 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.generators
 
+import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
+import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import dev.zacsweers.metro.compiler.tracing.TraceCategories
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
-import org.jetbrains.kotlin.fir.declarations.FirRegularClass
 import org.jetbrains.kotlin.fir.declarations.utils.classId
-import org.jetbrains.kotlin.fir.extensions.ExperimentalSupertypesGenerationApi
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
-import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
@@ -119,23 +118,20 @@ internal class TracingFirDeclarationGenerationExtension(
 }
 
 /**
- * Supertype-generator equivalent of [TracingFirDeclarationGenerationExtension]. Traces the two
- * `compute*` methods under [TraceCategories.FIR_SUPERTYPE]; `needTransformSupertypes` is left
- * untraced because it is a cheap predicate that fires on many declarations.
+ * Supertype-generator equivalent of [TracingFirDeclarationGenerationExtension]. Traces
+ * `computeAdditionalSupertypes` under [TraceCategories.FIR_SUPERTYPE]; `needTransformSupertypes` is
+ * left untraced because it is a cheap predicate that fires on many declarations.
  */
 internal class TracingFirSupertypeGenerationExtension(
-  session: FirSession,
+  private val session: FirSession,
   private val tag: String,
-  private val delegate: FirSupertypeGenerationExtension,
-) : FirSupertypeGenerationExtension(session) {
-
-  override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean =
-    delegate.needTransformSupertypes(declaration)
+  private val delegate: FirSupertypeGenerator,
+) : FirSupertypeGenerator by delegate {
 
   override fun computeAdditionalSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
     resolvedSupertypes: List<FirResolvedTypeRef>,
-    typeResolver: TypeResolveService,
+    typeResolver: CompatTypeResolver?,
   ): List<ConeKotlinType> =
     session.trace(
       name = { "$tag.computeAdditionalSupertypes(${classLikeDeclaration.classId})" },
@@ -143,21 +139,4 @@ internal class TracingFirSupertypeGenerationExtension(
     ) {
       delegate.computeAdditionalSupertypes(classLikeDeclaration, resolvedSupertypes, typeResolver)
     }
-
-  @ExperimentalSupertypesGenerationApi
-  override fun computeAdditionalSupertypesForGeneratedNestedClass(
-    klass: FirRegularClass,
-    typeResolver: TypeResolveService,
-  ): List<ConeKotlinType> =
-    session.trace(
-      name = { "$tag.computeAdditionalSupertypesForGeneratedNestedClass(${klass.classId})" },
-      category = TraceCategories.FIR_SUPERTYPE,
-    ) {
-      delegate.computeAdditionalSupertypesForGeneratedNestedClass(klass, typeResolver)
-    }
-
-  override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    val registrar = this
-    with(delegate) { registrar.registerPredicates() }
-  }
 }

@@ -1,0 +1,179 @@
+// Copyright (C) 2025 Zac Sweers
+// SPDX-License-Identifier: Apache-2.0
+package dev.zacsweers.metro.compiler.fir
+
+import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
+import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
+import org.jetbrains.kotlin.fir.declarations.FirClass
+import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
+import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
+import org.jetbrains.kotlin.fir.resolve.providers.firProvider
+import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
+import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
+import org.jetbrains.kotlin.fir.types.FirTypeRef
+import org.jetbrains.kotlin.fir.types.FirUserTypeRef
+import org.jetbrains.kotlin.fir.types.classId
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.Name
+
+internal class FirSupertypeLookup(private val session: FirSession) {
+  /**
+   * Returns the classes that [classSymbol] directly extends or implements. Unresolved source
+   * supertypes are looked up by their written names. [visited] is passed to
+   * [unresolvedSuperClassOrNull].
+   */
+  fun directSuperClasses(
+    classSymbol: FirClassSymbol<*>,
+    visited: MutableSet<Pair<ClassId, List<Name>>> = mutableSetOf(),
+    ownerResolver: CompatTypeResolver? = null,
+  ): List<FirRegularClassSymbol> {
+    val sourceClass =
+      if (classSymbol.origin is FirDeclarationOrigin.Source) {
+        classSymbol.moduleData.session.firProvider.getFirClassifierByFqName(classSymbol.classId)
+          as? FirClass
+      } else {
+        null
+      }
+
+    val superTypeRefs =
+      if (sourceClass != null) {
+        sourceClass.superTypeRefs
+      } else {
+        classSymbol.resolvedSuperTypeRefs
+      }
+
+    return superTypeRefs.mapNotNull { superTypeRef ->
+      val resolvedSuperType = superTypeRef.resolveInOwner(ownerResolver)
+      if (resolvedSuperType != null) {
+        resolvedSuperType.coneType.toRegularClassSymbol(session)
+      } else {
+        unresolvedSuperClassOrNull(superTypeRef, classSymbol, visited)
+      }
+    }
+  }
+
+  /**
+   * Finds an unresolved supertype from its written name. Like Kotlin, this checks each enclosing
+   * class before the file's imports. At each enclosing class, it checks the class's nested
+   * classifiers, then its companion's, then those inherited from its superclasses. Typealiases are
+   * expanded.
+   *
+   * Enclosing classes' supertypes can be unresolved too, so this looks them up recursively.
+   * [visited] holds each class and written name already searched, which stops cycles in invalid
+   * code.
+   */
+  private fun unresolvedSuperClassOrNull(
+    superTypeRef: FirTypeRef,
+    owner: FirClassSymbol<*>,
+    visited: MutableSet<Pair<ClassId, List<Name>>>,
+  ): FirRegularClassSymbol? {
+    val source = superTypeRef.source
+    val userTypeRef = superTypeRef as? FirUserTypeRef ?: return null
+    val qualifiers = userTypeRef.qualifier.map { it.name }
+
+    val nested = enclosingClassifierOrNull(owner.classId, qualifiers, visited)
+    if (nested != null) {
+      return expandedRegularClassOrNull(nested)
+    }
+
+    if (source == null) {
+      return null
+    }
+
+    // Finding the class only needs its qualified name, so type arguments can stay unresolved.
+    val classifierTypeRef =
+      typeRefFromQualifierParts(userTypeRef.isMarkedNullable, source) {
+        for (name in qualifiers) {
+          part(name)
+        }
+      }
+    val typeResolver =
+      session.metroFirBuiltIns.typeAliasResolverFactory.create(owner) ?: return null
+    val classifierId = typeResolver.resolveType(classifierTypeRef).classId ?: return null
+    return expandedRegularClassOrNull(classifierId)
+  }
+
+  /** Nested declarations, companion members and inherited classifiers precede file imports. */
+  @OptIn(DirectDeclarationsAccess::class)
+  fun enclosingClassifierOrNull(
+    owner: ClassId,
+    qualifiers: List<Name>,
+    visited: MutableSet<Pair<ClassId, List<Name>>> = mutableSetOf(),
+  ): ClassId? {
+    var outerClassId = owner.outerClassId
+    while (outerClassId != null) {
+      val nestedClassifierId = nestedClassifierOrNull(outerClassId, qualifiers)
+      if (nestedClassifierId != null) {
+        return nestedClassifierId
+      }
+      val outerClass = session.symbolProvider.getClassLikeSymbolByClassId(outerClassId)
+      if (outerClass is FirClassSymbol<*>) {
+        val companion =
+          outerClass.declarationSymbols.filterIsInstance<FirRegularClassSymbol>().firstOrNull {
+            it.isCompanion
+          }
+        if (companion != null) {
+          val companionClassifierId = nestedClassifierOrNull(companion.classId, qualifiers)
+          if (companionClassifierId != null) {
+            return companionClassifierId
+          }
+        }
+        val inheritedClassifierId = inheritedClassifierOrNull(outerClass, qualifiers, visited)
+        if (inheritedClassifierId != null) {
+          return inheritedClassifierId
+        }
+      }
+      outerClassId = outerClassId.outerClassId
+    }
+
+    return null
+  }
+
+  /** Returns the ID of the classifier at [qualifiers] inside [classId], or null if none exists. */
+  private fun nestedClassifierOrNull(classId: ClassId, qualifiers: List<Name>): ClassId? {
+    val nestedClassId = qualifiers.fold(classId) { id, name -> id.createNestedClassId(name) }
+    val nestedClassifier = session.symbolProvider.getClassLikeSymbolByClassId(nestedClassId)
+    return nestedClassifier?.classId
+  }
+
+  /**
+   * Finds a classifier nested in one of [classSymbol]'s superclasses. Kotlin puts these in scope
+   * for classes nested in [classSymbol]. It skips superinterfaces, so this does too.
+   */
+  private fun inheritedClassifierOrNull(
+    classSymbol: FirClassSymbol<*>,
+    qualifiers: List<Name>,
+    visited: MutableSet<Pair<ClassId, List<Name>>>,
+  ): ClassId? {
+    if (!visited.add(classSymbol.classId to qualifiers)) {
+      return null
+    }
+    for (superClass in directSuperClasses(classSymbol, visited)) {
+      if (superClass.classKind != ClassKind.CLASS) {
+        continue
+      }
+      val nestedClassifierId = nestedClassifierOrNull(superClass.classId, qualifiers)
+      if (nestedClassifierId != null) {
+        return nestedClassifierId
+      }
+      val inheritedClassifierId = inheritedClassifierOrNull(superClass, qualifiers, visited)
+      if (inheritedClassifierId != null) {
+        return inheritedClassifierId
+      }
+    }
+    return null
+  }
+
+  /**
+   * Expands [classifierId] if it's a typealias. The alias's expansion can still be unresolved, so
+   * this reads its written name.
+   */
+  private fun expandedRegularClassOrNull(classifierId: ClassId): FirRegularClassSymbol? {
+    val classId = classifierId.expandedClassId(session) ?: return null
+    return session.symbolProvider.getClassLikeSymbolByClassId(classId) as? FirRegularClassSymbol
+  }
+}

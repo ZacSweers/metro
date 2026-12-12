@@ -3,6 +3,9 @@
 package dev.zacsweers.metro.compiler.compat.k2520_dev_6103
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
+import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
+import dev.zacsweers.metro.compiler.compat.k230.LegacySupertypeGenerationExtension
 import dev.zacsweers.metro.compiler.compat.k250.CompatContextImpl as DelegateType
 import kotlin.reflect.KClass
 import org.jetbrains.kotlin.diagnostics.AbstractSourceElementPositioningStrategy
@@ -11,9 +14,16 @@ import org.jetbrains.kotlin.diagnostics.DiagnosticFactory1DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory2DelegateProvider
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
 import org.jetbrains.kotlin.diagnostics.Severity
+import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirFile
+import org.jetbrains.kotlin.fir.extensions.DeclarationGenerationContext
+import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
 import org.jetbrains.kotlin.fir.scopes.FirScope
+import org.jetbrains.kotlin.fir.types.ConeKotlinType
+import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 
 /** Adapts diagnostics and type-resolution configuration to Kotlin 2.5.20-dev-6103. */
 public class CompatContextImpl : CompatContext by DelegateType() {
@@ -37,6 +47,28 @@ public class CompatContextImpl : CompatContext by DelegateType() {
     psiType: KClass<*>,
   ): DiagnosticFactory2DelegateProvider<A, B> =
     DiagnosticFactory2DelegateProvider(severity, positioningStrategy, this)
+
+  override fun DeclarationGenerationContext<*>.typeResolverCompat(): CompatTypeResolver? =
+    typeResolver?.let {
+      CompatTypeResolver(it::resolveUserType)
+    }
+
+  override fun createSupertypeGenerationExtension(
+    session: FirSession,
+    generator: FirSupertypeGenerator,
+  ): FirSupertypeGenerationExtension =
+    object : LegacySupertypeGenerationExtension(session, generator) {
+      override fun computeAdditionalSupertypes(
+        classLikeDeclaration: FirClassLikeDeclaration,
+        resolvedSupertypes: List<FirResolvedTypeRef>,
+        typeResolver: PluginTypeResolver,
+      ): List<ConeKotlinType> =
+        generator.computeAdditionalSupertypes(
+          classLikeDeclaration,
+          resolvedSupertypes,
+          CompatTypeResolver(typeResolver::resolveUserType),
+        )
+    }
 
   override fun createTypeResolutionConfigurationCompat(
     scopes: Iterable<FirScope>,

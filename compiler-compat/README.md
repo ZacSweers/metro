@@ -12,6 +12,10 @@ implementation("dev.zacsweers.metro:compiler-compat-latest:<metro-version>")
 
 The Kotlin compiler plugin APIs are not stable and can change between versions. Some APIs get deprecated, renamed, or removed entirely. This compatibility layer provides a uniform interface (`CompatContext`) that Metro's compiler can use regardless of the underlying Kotlin version.
 
+## Supertypes of generated graphs
+
+Metro adds supertypes while creating its own nested declarations and graphs supplied through `MetroFirDeclarationGenerationExtension`. An independently registered FIR plugin can also generate a nested `@DependencyGraph`. Metro never receives that plugin's declaration generation context. The compatibility adapter keeps Kotlin's deprecated `computeAdditionalSupertypesForGeneratedNestedClass` callback for these graphs so their contributed interfaces remain visible to Kotlin callers. [KT-68133](https://youtrack.jetbrains.com/issue/KT-68133) doesn't provide a replacement for adding supertypes to another plugin's declarations.
+
 ## IDE Plugin
 
 The Kotlin IDE plugin bundles its own compiler copy and can be checked at `lib/kotlinc.kotlin-compiler-common.jar/META-INF/compiler.version`.
