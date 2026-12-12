@@ -99,5 +99,9 @@ internal val FirClassLikeSymbol<*>.isFinal
 internal val FirMemberDeclaration.isAbstract
   get() = modality == Modality.ABSTRACT
 
-internal val FirMemberDeclaration.isFinal
-  get() = modality == Modality.FINAL
+internal val FirMemberDeclaration.isFinal: Boolean
+  get() {
+    // Like Kotlin's helper, a member with unspecified modality is final.
+    val modality = status.modality ?: return true
+    return modality == Modality.FINAL
+  }
