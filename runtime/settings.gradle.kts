@@ -8,6 +8,8 @@ pluginManagement {
   metroSettingsRepositories.execute(settings)
 }
 
+plugins { id("com.fueledbycaffeine.google-maven-exclusive") }
+
 dependencyResolutionManagement {
   versionCatalogs {
     create("libs") {

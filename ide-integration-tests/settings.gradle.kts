@@ -13,7 +13,10 @@ dependencyResolutionManagement {
   versionCatalogs { maybeCreate("libs").apply { from(files("../gradle/libs.versions.toml")) } }
 }
 
-plugins { id("com.gradle.develocity") version "4.6.1" }
+plugins {
+  id("com.gradle.develocity") version "4.6.1"
+  id("com.fueledbycaffeine.google-maven-exclusive")
+}
 
 rootProject.name = "metro-ide-integration-tests"
 

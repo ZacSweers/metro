@@ -8,6 +8,8 @@ pluginManagement {
   metroSettingsRepositories.execute(settings)
 }
 
+plugins { id("com.fueledbycaffeine.google-maven-exclusive") }
+
 dependencyResolutionManagement {
   versionCatalogs { maybeCreate("libs").apply { from(files("../gradle/libs.versions.toml")) } }
 }

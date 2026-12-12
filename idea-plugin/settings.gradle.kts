@@ -13,7 +13,10 @@ dependencyResolutionManagement {
   versionCatalogs { maybeCreate("libs").apply { from(files("../gradle/libs.versions.toml")) } }
 }
 
-plugins { id("com.gradle.develocity") }
+plugins {
+  id("com.gradle.develocity")
+  id("com.fueledbycaffeine.google-maven-exclusive")
+}
 
 rootProject.name = "metro-idea-plugin"
 

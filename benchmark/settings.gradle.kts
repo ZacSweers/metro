@@ -22,7 +22,10 @@ dependencyResolutionManagement {
   }
 }
 
-plugins { id("com.gradle.develocity") }
+plugins {
+  id("com.gradle.develocity")
+  id("com.fueledbycaffeine.google-maven-exclusive")
+}
 
 rootProject.name = "metro-benchmark"
 

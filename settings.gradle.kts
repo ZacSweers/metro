@@ -12,7 +12,10 @@ pluginManagement {
   plugins { id("com.gradle.develocity") version "4.6.1" }
 }
 
-plugins { id("com.gradle.develocity") }
+plugins {
+  id("com.gradle.develocity")
+  id("com.fueledbycaffeine.google-maven-exclusive")
+}
 
 rootProject.name = "metro"
 

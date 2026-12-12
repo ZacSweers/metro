@@ -38,33 +38,11 @@ val metroMavenCentralRepositories =
     mavenCentral().content(excludeIntellijPlatform)
   }
 
-val metroGoogleRepository =
-  Action<RepositoryHandler> {
-    val googleRepository = google {
-      content {
-        includeGroupAndSubgroups("androidx")
-        includeGroupAndSubgroups("com.android")
-        includeGroupAndSubgroups("com.google.android")
-        includeGroup("com.google.devtools.ksp")
-        includeGroup("com.google.testing.platform")
-      }
-    }
-
-    // Only Google Maven serves R8. A rate limit from another repository can block resolution.
-    configureEach {
-      if (this != googleRepository) {
-        content { excludeModule("com.android.tools", "r8") }
-      }
-    }
-  }
-
 extra["metroMavenCentralMirrorUrl"] = metroMavenCentralMirrorUrl
 
 extra["metroGradlePluginPortalMirrorUrl"] = metroGradlePluginPortalMirrorUrl
 
 extra["metroMavenCentralRepositories"] = metroMavenCentralRepositories
-
-extra["metroGoogleRepository"] = metroGoogleRepository
 
 extra["metroSettingsRepositories"] =
   Action<Settings> {
@@ -99,7 +77,7 @@ extra["metroSettingsRepositories"] =
       metroMavenCentralMirror.execute(this)
 
       if (!forPlugins || !buildLogic) {
-        metroGoogleRepository.execute(this)
+        google()
       }
 
       val usePluginPortal = forPlugins || buildLogic
@@ -165,6 +143,8 @@ extra["metroSettingsRepositories"] =
         }
       }
     }
+
+    pluginManagement.plugins { id("com.fueledbycaffeine.google-maven-exclusive") version "0.1.0" }
 
     pluginManagement.repositories { addMetroRepositories(forPlugins = true) }
     dependencyResolutionManagement.repositories { addMetroRepositories(forPlugins = false) }

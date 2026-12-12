@@ -30,6 +30,7 @@ dependencyResolutionManagement {
 }
 
 plugins {
+  id("com.fueledbycaffeine.google-maven-exclusive")
   id("com.gradle.develocity")
   id("com.android.settings")
 }

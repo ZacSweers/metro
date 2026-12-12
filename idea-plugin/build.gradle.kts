@@ -211,13 +211,11 @@ apply(from = "../gradle/repositories.gradle.kts")
 @Suppress("UNCHECKED_CAST")
 val metroMavenCentralRepositories =
   extra["metroMavenCentralRepositories"] as Action<RepositoryHandler>
-@Suppress("UNCHECKED_CAST")
-val metroGoogleRepository = extra["metroGoogleRepository"] as Action<RepositoryHandler>
 
 repositories {
   // IntelliJ Platform artifacts resolve without asking Maven Central first.
   intellijPlatform { defaultRepositories() }
-  metroGoogleRepository.execute(this)
+  google()
   metroMavenCentralRepositories.execute(this)
 }
 

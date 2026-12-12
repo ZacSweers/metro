@@ -15,6 +15,8 @@ pluginManagement {
   plugins { id("dev.zacsweers.metro") version metroVersion }
 }
 
+plugins { id("com.fueledbycaffeine.google-maven-exclusive") }
+
 dependencyResolutionManagement {
   versionCatalogs { maybeCreate("libs").apply { from(files("../../gradle/libs.versions.toml")) } }
 }
