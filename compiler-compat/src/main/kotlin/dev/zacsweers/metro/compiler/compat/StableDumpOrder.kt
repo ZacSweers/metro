@@ -11,6 +11,7 @@
 package dev.zacsweers.metro.compiler.compat
 
 import org.jetbrains.kotlin.ir.declarations.IrAnonymousInitializer
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
 import org.jetbrains.kotlin.ir.declarations.IrField
@@ -45,11 +46,21 @@ public fun List<IrDeclaration>.stableDeclarationOrder(): List<IrDeclaration> {
     val strictA = strictOrder[a] ?: Int.MAX_VALUE
     val strictB = strictOrder[b] ?: Int.MAX_VALUE
     if (strictA == strictB) {
-      a.render().compareTo(b.render())
+      a.dumpOrderKey().compareTo(b.dumpOrderKey())
     } else {
       strictA - strictB
     }
   }
+}
+
+private fun IrDeclaration.dumpOrderKey(): String {
+  val key = render()
+  if (this is IrClass && isCompanion) {
+    // Keep Kotlin's shared companions at the same position as plugin-generated companions.
+    return key.replaceFirst("CLASS SHARED[", "CLASS GENERATED[")
+  }
+
+  return key
 }
 
 /** Matches Kotlin's stable dump ordering for supertypes and type-parameter bounds. */
