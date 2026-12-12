@@ -1,8 +1,6 @@
 // MULTIBINDING_CHUNK_SIZE: 2
 // ENABLE_GRAPH_SHARDING: true
 // KEYS_PER_GRAPH_SHARD: 2
-// CHECK_BYTECODE_TEXT
-// FILE: Graph.kt
 
 @DependencyGraph
 interface AppGraph {
@@ -30,12 +28,14 @@ interface ChildGraph {
 
 @GraphExtension
 interface GrandchildGraph {
+  val numbers: Set<Int>
   val labels: Map<Int, String>
+  val providers: Map<Int, Provider<String>>
 
+  @Provides @IntoSet fun four(): Int = 4
   @Provides @IntoMap @IntKey(4) fun fourth(): String = "four"
 }
 
-// FILE: Test.kt
 fun box(): String {
   val graph = createGraph<AppGraph>()
   val child = graph.child
@@ -43,14 +43,11 @@ fun box(): String {
   assertEquals(expected.keys, child.numbers)
   assertEquals(expected, child.labels)
   assertSame(graph.providers, child.providers)
-  assertEquals(expected + (4 to "four"), child.grandchild.labels)
+  val grandchild = child.grandchild
+  val extended = expected + (4 to "four")
+  assertEquals(extended.keys, grandchild.numbers)
+  assertEquals(extended, grandchild.labels)
+  assertEquals(extended, grandchild.providers.mapValues { it.value() })
+  assertEquals(expected, graph.labels)
   return "OK"
 }
-
-// @AppGraph$Impl$ChildGraphImpl.class:
-// 1 AppGraph\$Impl\$Shard.*getSetOfInt
-// 1 AppGraph\$Impl\$Shard.*getMapOfIntToString
-// 1 AppGraph\$Impl\$Shard.*mapOfIntToStringProvider
-// 0 addMultibindingChunk
-// @AppGraph$Impl$ChildGraphImpl$GrandchildGraphImpl.class:
-// 2 private final addMultibindingChunk

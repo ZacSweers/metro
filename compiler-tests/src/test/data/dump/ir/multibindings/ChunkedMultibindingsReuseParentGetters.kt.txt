@@ -1,0 +1,733 @@
+@DependencyGraph
+interface AppGraph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : AppGraph {
+    private class Shard1 {
+      constructor(graph: Impl) /* primary */ {
+        super/*Any*/()
+        <this>.#firstProvider = create(instance = graph)
+        <this>.#secondProvider = create(instance = graph)
+      }
+
+      @MultibindingElement(bindingId = "kotlin/Int|kotlin/String", elementId = "-1117360741#AppGraph.first(AppGraph): kotlin/String")
+      internal val firstProvider: Provider<String>
+
+      @MultibindingElement(bindingId = "kotlin/Int|kotlin/String", elementId = "-1385073321#AppGraph.second(AppGraph): kotlin/String")
+      internal val secondProvider: Provider<String>
+
+    }
+
+    private class Shard2 {
+      constructor(graph: Impl) /* primary */ {
+        super/*Any*/()
+        <this>.#graph = graph
+        <this>.#thirdProvider = create(instance = graph)
+        <this>.#mapOfIntToStringProvider = { // BLOCK
+          val tmp0_builder: MapProviderFactory.Builder<Int, String> = builder<Int, String>(size = 3)
+          <this>.addMultibindingChunk3(builder = tmp0_builder, graph = graph)
+          <this>.addMultibindingChunk4(builder = tmp0_builder, graph = graph)
+          tmp0_builder.build()
+        }
+      }
+
+      internal fun addMultibindingChunk(builder: MutableMap<Int, String>) {
+        builder.put(key = 1, value = <this>.#graph.#shard1.#firstProvider.invoke())
+        builder.put(key = 2, value = <this>.#graph.#shard1.#secondProvider.invoke())
+      }
+
+      internal fun addMultibindingChunk2(builder: MutableMap<Int, String>) {
+        builder.put(key = 3, value = <this>.#thirdProvider.invoke())
+      }
+
+      internal fun addMultibindingChunk3(builder: MapProviderFactory.Builder<Int, String>, graph: Impl) {
+        builder.put(key = 1, providerOfValue = graph.#shard1.#firstProvider)
+        builder.put(key = 2, providerOfValue = graph.#shard1.#secondProvider)
+      }
+
+      internal fun addMultibindingChunk4(builder: MapProviderFactory.Builder<Int, String>, graph: Impl) {
+        builder.put(key = 3, providerOfValue = <this>.#thirdProvider)
+      }
+
+      internal val graph: Impl
+
+      internal val mapOfIntToString: Map<Int, String>
+        internal get(): Map<Int, String> {
+          return buildMap<Int, String>(capacity = 3, builderAction = local fun MutableMap<Int, String>.<anonymous>() {
+            <this>.addMultibindingChunk(builder = $receiver)
+            <this>.addMultibindingChunk2(builder = $receiver)
+          }
+)
+        }
+
+      internal val mapOfIntToStringProvider: Provider<Map<Int, Provider<String>>>
+
+      @MultibindingElement(bindingId = "kotlin/Int|kotlin/String", elementId = "660581252#AppGraph.third(AppGraph): kotlin/String")
+      internal val thirdProvider: Provider<String>
+
+    }
+
+    private class Shard3 {
+      constructor(graph: Impl) /* primary */ {
+        super/*Any*/()
+        <this>.#graph = graph
+      }
+
+      internal fun addMultibindingChunk(builder: MutableSet<Int>) {
+        builder.add(element = <this>.#graph.two())
+        builder.add(element = <this>.#graph.one())
+      }
+
+      internal fun addMultibindingChunk2(builder: MutableSet<Int>) {
+        builder.add(element = <this>.#graph.three())
+      }
+
+      internal val graph: Impl
+
+      internal val setOfInt: Set<Int>
+        internal get(): Set<Int> {
+          return { // BLOCK
+            buildSet<Int>(capacity = 3, builderAction = local fun MutableSet<Int>.<anonymous>() {
+              <this>.addMultibindingChunk(builder = $receiver)
+              <this>.addMultibindingChunk2(builder = $receiver)
+            }
+)
+          }
+        }
+
+    }
+
+    @DependencyGraph
+    private class ChildGraphImpl : ChildGraph {
+      private val appGraphImpl: Impl
+        field = appGraphImpl
+
+      @DependencyGraph
+      private class GrandchildGraphImpl : GrandchildGraph {
+        private val childGraphImpl: ChildGraphImpl
+          field = childGraphImpl
+
+        @MultibindingElement(bindingId = "kotlin/Int|kotlin/String", elementId = "-316097455#GrandchildGraph.fourth(GrandchildGraph): kotlin/String")
+        private val fourthProvider: Provider<String>
+          field = create(instance = <this>)
+
+        private val mapOfIntToStringProvider: Provider<Map<Int, Provider<String>>>
+          field = { // BLOCK
+            val tmp0_builder: MapProviderFactory.Builder<Int, String> = builder<Int, String>(size = 4)
+            <this>.#childGraphImpl.#appGraphImpl.#shard2.addMultibindingChunk3(builder = tmp0_builder, graph = <this>.#childGraphImpl.#appGraphImpl)
+            <this>.addMultibindingChunk(builder = tmp0_builder)
+            <this>.#childGraphImpl.#appGraphImpl.#shard2.addMultibindingChunk4(builder = tmp0_builder, graph = <this>.#childGraphImpl.#appGraphImpl)
+            tmp0_builder.build()
+          }
+
+        constructor(childGraphImpl: ChildGraphImpl) /* primary */ {
+          super/*Any*/()
+          /* <init>() */
+
+        }
+
+        private fun addMultibindingChunk(builder: MapProviderFactory.Builder<Int, String>) {
+          builder.put(key = 4, providerOfValue = <this>.#fourthProvider)
+        }
+
+        private fun addMultibindingChunk2(builder: MutableSet<Int>) {
+          builder.add(element = <this>.four())
+        }
+
+        private fun addMultibindingChunk3(builder: MutableMap<Int, String>) {
+          builder.put(key = 4, value = <this>.#fourthProvider.invoke())
+        }
+
+        override val labels: Map<Int, String>
+          override get(): Map<Int, String> {
+            return buildMap<Int, String>(capacity = 4, builderAction = local fun MutableMap<Int, String>.<anonymous>() {
+              <this>.#childGraphImpl.#appGraphImpl.#shard2.addMultibindingChunk(builder = $receiver)
+              <this>.addMultibindingChunk3(builder = $receiver)
+              <this>.#childGraphImpl.#appGraphImpl.#shard2.addMultibindingChunk2(builder = $receiver)
+            }
+)
+          }
+
+        override val numbers: Set<Int>
+          override get(): Set<Int> {
+            return { // BLOCK
+              buildSet<Int>(capacity = 4, builderAction = local fun MutableSet<Int>.<anonymous>() {
+                <this>.addMultibindingChunk2(builder = $receiver)
+                <this>.#childGraphImpl.#appGraphImpl.#shard3.addMultibindingChunk(builder = $receiver)
+                <this>.#childGraphImpl.#appGraphImpl.#shard3.addMultibindingChunk2(builder = $receiver)
+              }
+)
+            }
+          }
+
+        override val providers: Map<Int, Provider<String>>
+          override get(): Map<Int, Provider<String>> {
+            return <this>.#mapOfIntToStringProvider.invoke()
+          }
+
+      }
+
+      constructor(appGraphImpl: Impl) /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      override val grandchild: GrandchildGraph
+        override get(): GrandchildGraph {
+          return GrandchildGraphImpl(childGraphImpl = <this>)
+        }
+
+      override val labels: Map<Int, String>
+        override get(): Map<Int, String> {
+          return <this>.#appGraphImpl.#shard2.<get-mapOfIntToString>()
+        }
+
+      override val numbers: Set<Int>
+        override get(): Set<Int> {
+          return <this>.#appGraphImpl.#shard3.<get-setOfInt>()
+        }
+
+      override val providers: Map<Int, Provider<String>>
+        override get(): Map<Int, Provider<String>> {
+          return <this>.#appGraphImpl.#shard2.#mapOfIntToStringProvider.invoke()
+        }
+
+    }
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+      <this>.#shard1 = Shard1(graph = <this>)
+      <this>.#shard2 = Shard2(graph = <this>)
+      <this>.#shard3 = Shard3(graph = <this>)
+    }
+
+    override val child: ChildGraph
+      override get(): ChildGraph {
+        return ChildGraphImpl(appGraphImpl = <this>)
+      }
+
+    override val labels: Map<Int, String>
+      override get(): Map<Int, String> {
+        return <this>.#shard2.<get-mapOfIntToString>()
+      }
+
+    override val numbers: Set<Int>
+      override get(): Set<Int> {
+        return <this>.#shard3.<get-setOfInt>()
+      }
+
+    override val providers: Map<Int, Provider<String>>
+      override get(): Map<Int, Provider<String>> {
+        return <this>.#shard2.#mapOfIntToStringProvider.invoke()
+      }
+
+    internal val shard1: Shard1
+
+    internal val shard2: Shard2
+
+    internal val shard3: Shard3
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): AppGraph {
+      return Impl()
+    }
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @CallableMetadata(callableName = "first", propertyName = "", startOffset = 405, endOffset = 462, newInstanceName = "first")
+  class FirstMetroFactory : Factory<String> {
+    private /* final field */ val instance: AppGraph = instance
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(instance: AppGraph): FirstMetroFactory {
+        return FirstMetroFactory(instance = instance)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun first(instance: AppGraph): String {
+        return instance.first()
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(instance: AppGraph) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @IntoMap
+    @IntKey(value = 1)
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(): String {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): String {
+      return FirstMetroFactory/* companion */.first(instance = <this>.#instance)
+    }
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @CallableMetadata(callableName = "one", propertyName = "", startOffset = 282, endOffset = 319, newInstanceName = "one")
+  class OneMetroFactory : Factory<Int> {
+    private /* final field */ val instance: AppGraph = instance
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(instance: AppGraph): OneMetroFactory {
+        return OneMetroFactory(instance = instance)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun one(instance: AppGraph): Int {
+        return instance.one()
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(instance: AppGraph) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @IntoSet
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(): Int {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): Int {
+      return OneMetroFactory/* companion */.one(instance = <this>.#instance)
+    }
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @CallableMetadata(callableName = "second", propertyName = "", startOffset = 465, endOffset = 523, newInstanceName = "second")
+  class SecondMetroFactory : Factory<String> {
+    private /* final field */ val instance: AppGraph = instance
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(instance: AppGraph): SecondMetroFactory {
+        return SecondMetroFactory(instance = instance)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun second(instance: AppGraph): String {
+        return instance.second()
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(instance: AppGraph) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @IntoMap
+    @IntKey(value = 2)
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(): String {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): String {
+      return SecondMetroFactory/* companion */.second(instance = <this>.#instance)
+    }
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @CallableMetadata(callableName = "third", propertyName = "", startOffset = 526, endOffset = 585, newInstanceName = "third")
+  class ThirdMetroFactory : Factory<String> {
+    private /* final field */ val instance: AppGraph = instance
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(instance: AppGraph): ThirdMetroFactory {
+        return ThirdMetroFactory(instance = instance)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun third(instance: AppGraph): String {
+        return instance.third()
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(instance: AppGraph) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @IntoMap
+    @IntKey(value = 3)
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(): String {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): String {
+      return ThirdMetroFactory/* companion */.third(instance = <this>.#instance)
+    }
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @CallableMetadata(callableName = "three", propertyName = "", startOffset = 362, endOffset = 401, newInstanceName = "three")
+  class ThreeMetroFactory : Factory<Int> {
+    private /* final field */ val instance: AppGraph = instance
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(instance: AppGraph): ThreeMetroFactory {
+        return ThreeMetroFactory(instance = instance)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun three(instance: AppGraph): Int {
+        return instance.three()
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(instance: AppGraph) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @IntoSet
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(): Int {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): Int {
+      return ThreeMetroFactory/* companion */.three(instance = <this>.#instance)
+    }
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @CallableMetadata(callableName = "two", propertyName = "", startOffset = 322, endOffset = 359, newInstanceName = "two")
+  class TwoMetroFactory : Factory<Int> {
+    private /* final field */ val instance: AppGraph = instance
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(instance: AppGraph): TwoMetroFactory {
+        return TwoMetroFactory(instance = instance)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun two(instance: AppGraph): Int {
+        return instance.two()
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(instance: AppGraph) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @IntoSet
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(): Int {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): Int {
+      return TwoMetroFactory/* companion */.two(instance = <this>.#instance)
+    }
+
+  }
+
+  @Provides
+  @IntoMap
+  @IntKey(value = 1)
+  fun first(): String {
+    return "one"
+  }
+
+  @Provides
+  @IntoSet
+  fun one(): Int {
+    return 1
+  }
+
+  @Provides
+  @IntoMap
+  @IntKey(value = 2)
+  fun second(): String {
+    return "two"
+  }
+
+  @Provides
+  @IntoMap
+  @IntKey(value = 3)
+  fun third(): String {
+    return "three"
+  }
+
+  @Provides
+  @IntoSet
+  fun three(): Int {
+    return 3
+  }
+
+  @Provides
+  @IntoSet
+  fun two(): Int {
+    return 2
+  }
+
+  abstract val child: ChildGraph
+    abstract get
+
+  abstract val labels: Map<Int, String>
+    abstract get
+
+  abstract val numbers: Set<Int>
+    abstract get
+
+  abstract val providers: Map<Int, Provider<String>>
+    abstract get
+
+}
+
+@GraphExtension
+interface ChildGraph {
+  abstract val grandchild: GrandchildGraph
+    abstract get
+
+  abstract val labels: Map<Int, String>
+    abstract get
+
+  abstract val numbers: Set<Int>
+    abstract get
+
+  abstract val providers: Map<Int, Provider<String>>
+    abstract get
+
+}
+
+@GraphExtension
+interface GrandchildGraph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @CallableMetadata(callableName = "four", propertyName = "", startOffset = 910, endOffset = 948, newInstanceName = "four")
+  class FourMetroFactory : Factory<Int> {
+    private /* final field */ val instance: GrandchildGraph = instance
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(instance: GrandchildGraph): FourMetroFactory {
+        return FourMetroFactory(instance = instance)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun four(instance: GrandchildGraph): Int {
+        return instance.four()
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(instance: GrandchildGraph) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @IntoSet
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(): Int {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): Int {
+      return FourMetroFactory/* companion */.four(instance = <this>.#instance)
+    }
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @CallableMetadata(callableName = "fourth", propertyName = "", startOffset = 952, endOffset = 1011, newInstanceName = "fourth")
+  class FourthMetroFactory : Factory<String> {
+    private /* final field */ val instance: GrandchildGraph = instance
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(instance: GrandchildGraph): FourthMetroFactory {
+        return FourthMetroFactory(instance = instance)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun fourth(instance: GrandchildGraph): String {
+        return instance.fourth()
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(instance: GrandchildGraph) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @IntoMap
+    @IntKey(value = 4)
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(): String {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): String {
+      return FourthMetroFactory/* companion */.fourth(instance = <this>.#instance)
+    }
+
+  }
+
+  @Provides
+  @IntoSet
+  fun four(): Int {
+    return 4
+  }
+
+  @Provides
+  @IntoMap
+  @IntKey(value = 4)
+  fun fourth(): String {
+    return "four"
+  }
+
+  abstract val labels: Map<Int, String>
+    abstract get
+
+  abstract val numbers: Set<Int>
+    abstract get
+
+  abstract val providers: Map<Int, Provider<String>>
+    abstract get
+
+}
+

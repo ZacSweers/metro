@@ -9,9 +9,11 @@ import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.buildBlockBody
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
+import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext.MultibindingChunk
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
 import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardExpressionContext
+import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLambda
 import dev.zacsweers.metro.compiler.ir.isImplicitClassKeySentinel
@@ -133,7 +135,7 @@ internal class MultibindingExpressionGenerator(
     return size >= 2 && count > size
   }
 
-  /** Each helper needs its own receiver and any graph reference held in a caller local. */
+  /** Fill one builder in contribution order, including any matching runs from ancestor graphs. */
   private fun IrStatementsBuilder<*>.emitContributions(
     builder: IrValueDeclaration,
     contributions: List<IrBinding>,
@@ -148,40 +150,123 @@ internal class MultibindingExpressionGenerator(
       return
     }
 
+    var localStart = 0
+    fun emitLocal(until: Int) {
+      while (localStart < until) {
+        val end = minOf(until, localStart + options.multibindingChunkSize)
+        emitChunk(builder, contributions.subList(localStart, end), emit)
+        localStart = end
+      }
+    }
+
+    if (canReuseAncestorChunks()) {
+      var index = 0
+      while (index < contributions.size) {
+        val inherited =
+          factory.bindingPropertyContext.reusableChunk(builder.type, contributions, index)
+        if (inherited == null) {
+          index++
+          continue
+        }
+
+        emitLocal(index)
+        +invokeAncestorChunk(builder, inherited)
+        index += inherited.keys.size
+        localStart = index
+      }
+    }
+
+    emitLocal(contributions.size)
+  }
+
+  private fun canReuseAncestorChunks(): Boolean {
+    // Traced contributions must record spans against the graph that requested the collection.
+    if (factory.node.parentGraph == null || expressionDecorator.decoratesExpressions) {
+      return false
+    }
+
+    // A self-contained shard has no path to the parent graph.
+    val context = shardContext ?: return true
+    if (context.parentShardIndex != null) {
+      return context.shardGraphProperty != null
+    }
+
+    return context.graphProperty != null
+  }
+
+  private fun IrBuilderWithScope.invokeAncestorChunk(
+    builder: IrValueDeclaration,
+    chunk: MultibindingChunk,
+  ): IrExpression {
+    val graph = parentGenerator.ancestorGraphAccess(chunk.ownerGraphKey)
+    val receiver = chunk.shardProperty?.let { irGetProperty(graph, it) } ?: graph
+    val graphArgument =
+      if (chunk.needsGraphParameter) {
+        parentGenerator.ancestorGraphAccess(chunk.ownerGraphKey)
+      } else {
+        null
+      }
+
+    chunk.function.visibility = DescriptorVisibilities.INTERNAL
+    return irInvoke(
+      dispatchReceiver = receiver,
+      callee = chunk.function.symbol,
+      args = listOfNotNull(irGet(builder), graphArgument),
+    )
+  }
+
+  /** Each helper needs its own receiver and any graph reference held in a caller local. */
+  private fun IrStatementsBuilder<*>.emitChunk(
+    builder: IrValueDeclaration,
+    chunk: List<IrBinding>,
+    emit: IrStatementsBuilder<*>.(GraphExpressionGenerator, IrValueDeclaration, IrBinding) -> Unit,
+  ) {
     val owner = thisReceiver.type.classOrFail.owner
     val names = factory.functionNamesFor(owner)
     val graphValue = shardContext?.graphValue
 
-    for (chunk in contributions.chunked(options.multibindingChunkSize)) {
-      val helper =
-        owner.addFunction(
-          names.newName("addMultibindingChunk"),
-          irBuiltIns.unitType,
-          visibility = DescriptorVisibilities.PRIVATE,
-        )
-      val receiver = thisReceiver.copyTo(helper, type = thisReceiver.type)
-      helper.setDispatchReceiver(receiver)
-      val target = helper.addValueParameter("builder", builder.type)
-      val context =
-        if (graphValue != null) {
-          shardContext.withGraphValue(helper.addValueParameter("graph", graphValue.type))
-        } else {
-          shardContext
-        }
-
-      helper.buildBlockBody {
-        val generator = factory.create(receiver, context)
-        for (binding in chunk) {
-          emit(generator, target, binding)
-        }
+    val helper =
+      owner.addFunction(
+        names.newName("addMultibindingChunk"),
+        irBuiltIns.unitType,
+        visibility = DescriptorVisibilities.PRIVATE,
+      )
+    val receiver = thisReceiver.copyTo(helper, type = thisReceiver.type)
+    helper.setDispatchReceiver(receiver)
+    val target = helper.addValueParameter("builder", builder.type)
+    val context =
+      if (graphValue != null) {
+        shardContext.withGraphValue(helper.addValueParameter("graph", graphValue.type))
+      } else {
+        shardContext
       }
 
-      +irInvoke(
-        dispatchReceiver = irGet(thisReceiver),
-        callee = helper.symbol,
-        args = listOfNotNull(irGet(builder), graphValue?.let { irGet(it) }),
+    helper.buildBlockBody {
+      val generator = factory.create(receiver, context)
+      for (binding in chunk) {
+        emit(generator, target, binding)
+      }
+    }
+
+    // Children hold their parent graph and its shards. A switching provider is a local receiver.
+    if (factory.node.graphExtensions.isNotEmpty() && shardContext?.isSwitchingProvider != true) {
+      factory.bindingPropertyContext.registerChunk(
+        builder.type,
+        MultibindingChunk(
+          helper,
+          chunk.map { it.typeKey },
+          factory.node.typeKey,
+          shardContext?.shardFields?.get(shardContext.currentShardIndex),
+          needsGraphParameter = graphValue != null,
+        ),
       )
     }
+
+    +irInvoke(
+      dispatchReceiver = irGet(thisReceiver),
+      callee = helper.symbol,
+      args = listOfNotNull(irGet(builder), graphValue?.let { irGet(it) }),
+    )
   }
 
   context(scope: IrBuilderWithScope)

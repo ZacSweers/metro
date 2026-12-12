@@ -30,7 +30,6 @@ import dev.zacsweers.metro.compiler.ir.graph.irInitializedGraph
 import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardExpressionContext
 import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
-import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.metroFunctionOf
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
@@ -76,7 +75,7 @@ import org.jetbrains.kotlin.name.Name
 
 internal class GraphExpressionGenerator
 private constructor(
-  factory: Factory,
+  private val factory: Factory,
   context: IrMetroContext,
   traceScope: TraceScope,
   private val node: GraphNode.Local,
@@ -116,8 +115,8 @@ private constructor(
     val functionNamesFor: (IrClass) -> NameAllocator,
     private val context: IrMetroContext,
     private val traceScope: TraceScope,
-    private val node: GraphNode.Local,
-    private val bindingPropertyContext: BindingPropertyContext,
+    val node: GraphNode.Local,
+    val bindingPropertyContext: BindingPropertyContext,
     private val bindingGraph: IrBindingGraph,
     private val metroDeclarations: MetroDeclarations,
     private val graphExtensionGenerator: IrGraphExtensionGenerator,
@@ -156,9 +155,6 @@ private constructor(
   }
 
   private val wrappedTypeGenerators = listOf(IrOptionalExpressionGenerator).associateBy { it.key }
-  private val multibindingExpressionGenerator by irLazy {
-    MultibindingExpressionGenerator(this, factory, shardContext)
-  }
 
   /** Resolves the existing graph binding for AndroidX's tracer input. */
   context(scope: IrBuilderWithScope)
@@ -291,7 +287,8 @@ private constructor(
         is AssistedFactory ->
           generateAssistedFactoryCode(binding, contextualTypeKey, fieldInitKey, bindingKind)
         is Multibinding ->
-          generateMultibindingCode(binding, contextualTypeKey, accessType, fieldInitKey)
+          MultibindingExpressionGenerator(this@GraphExpressionGenerator, factory, shardContext)
+            .generateBindingCode(binding, contextualTypeKey, accessType, fieldInitKey)
         is MembersInjected ->
           generateMembersInjectedCode(binding, contextualTypeKey, fieldInitKey, bindingKind)
         is Absent -> generateAbsentCode(binding)
@@ -787,22 +784,6 @@ private constructor(
         actual = AccessType.PROVIDER,
         contextualTypeKey = contextualTypeKey,
         bindingKind = bindingKind,
-      )
-    }
-
-  context(scope: IrBuilderWithScope)
-  private fun generateMultibindingCode(
-    binding: IrBinding.Multibinding,
-    contextualTypeKey: IrContextualTypeKey,
-    accessType: AccessType,
-    fieldInitKey: IrTypeKey?,
-  ): IrExpression =
-    with(scope) {
-      multibindingExpressionGenerator.generateBindingCode(
-        binding,
-        contextualTypeKey,
-        accessType,
-        fieldInitKey,
       )
     }
 
@@ -2049,7 +2030,7 @@ private constructor(
 
   /** Returns the instance of the ancestor graph keyed by [ownerGraphKey]. */
   context(scope: IrBuilderWithScope)
-  private fun ancestorGraphAccess(ownerGraphKey: IrTypeKey): IrExpression {
+  internal fun ancestorGraphAccess(ownerGraphKey: IrTypeKey): IrExpression {
     val ancestorChain =
       shardContext?.ancestorGraphProperties?.get(ownerGraphKey)
         ?: ancestorGraphProperties[ownerGraphKey]
