@@ -350,6 +350,18 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       valueMapper = { it.toInt() },
     ),
   ),
+  MULTIBINDING_CHUNK_SIZE(
+    RawMetroOption(
+      name = "multibinding-chunk-size",
+      defaultValue = 64,
+      valueDescription = "<count>",
+      description =
+        "Maximum number of contributions per multibinding helper. Values below 2 disable chunking.",
+      required = false,
+      allowMultipleOccurrences = false,
+      valueMapper = { it.toInt() },
+    ),
+  ),
   MULTIBINDING_GETTER_THRESHOLD(
     RawMetroOption(
       name = "multibinding-getter-threshold",
@@ -1255,6 +1267,8 @@ public class MetroOptions(
   public val keysPerGraphShard: Int = MetroOption.KEYS_PER_GRAPH_SHARD.raw.defaultValue.expectAs(),
   public val mergedSupertypeChunkSize: Int =
     MetroOption.MERGED_SUPERTYPE_CHUNK_SIZE.raw.defaultValue.expectAs(),
+  public val multibindingChunkSize: Int =
+    MetroOption.MULTIBINDING_CHUNK_SIZE.raw.defaultValue.expectAs(),
   public val multibindingGetterThreshold: Int =
     MetroOption.MULTIBINDING_GETTER_THRESHOLD.raw.defaultValue.expectAs(),
   public val forceProviderGetters: Boolean =
@@ -1682,6 +1696,7 @@ public class MetroOptions(
     public var enableGraphSharding: Boolean = base.enableGraphSharding
     public var keysPerGraphShard: Int = base.keysPerGraphShard
     public var mergedSupertypeChunkSize: Int = base.mergedSupertypeChunkSize
+    public var multibindingChunkSize: Int = base.multibindingChunkSize
     public var multibindingGetterThreshold: Int = base.multibindingGetterThreshold
     public var forceProviderGetters: Boolean = base.forceProviderGetters
     public var enableSwitchingProviders: Boolean = base.enableSwitchingProviders
@@ -2045,6 +2060,7 @@ public class MetroOptions(
         MetroOption.ENABLE_GRAPH_SHARDING -> enableGraphSharding = value.expectAs()
         MetroOption.KEYS_PER_GRAPH_SHARD -> keysPerGraphShard = value.expectAs()
         MetroOption.MERGED_SUPERTYPE_CHUNK_SIZE -> mergedSupertypeChunkSize = value.expectAs()
+        MetroOption.MULTIBINDING_CHUNK_SIZE -> multibindingChunkSize = value.expectAs()
         MetroOption.MULTIBINDING_GETTER_THRESHOLD -> multibindingGetterThreshold = value.expectAs()
         MetroOption.FORCE_PROVIDER_GETTERS -> forceProviderGetters = value.expectAs()
         MetroOption.ENABLE_SWITCHING_PROVIDERS -> enableSwitchingProviders = value.expectAs()
@@ -2190,6 +2206,7 @@ public class MetroOptions(
         enableGraphSharding = enableGraphSharding,
         keysPerGraphShard = keysPerGraphShard,
         mergedSupertypeChunkSize = mergedSupertypeChunkSize,
+        multibindingChunkSize = multibindingChunkSize,
         multibindingGetterThreshold = multibindingGetterThreshold,
         forceProviderGetters = forceProviderGetters,
         enableSwitchingProviders = enableSwitchingProviders,
