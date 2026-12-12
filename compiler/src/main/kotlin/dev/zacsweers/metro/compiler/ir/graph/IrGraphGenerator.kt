@@ -192,19 +192,16 @@ internal class IrGraphGenerator(
       }
     }
 
-  private var _functionNameAllocatorInitialized = false
   private var convertedProviderKeys: Set<IrContextualTypeKey> = emptySet()
-  private val _functionNameAllocator = NameAllocator(mode = NameAllocator.Mode.COUNT)
-  private val functionNameAllocator: NameAllocator
-    get() {
-      if (!_functionNameAllocatorInitialized) {
-        // pre-allocate existing function names
-        for (function in graphClass.functions) {
-          _functionNameAllocator.reserveName(function.name.asString())
+  private val functionNameAllocators = mutableMapOf<IrClass, NameAllocator>()
+
+  private fun functionNamesFor(owner: IrClass): NameAllocator =
+    functionNameAllocators.getOrPut(owner) {
+      NameAllocator(mode = NameAllocator.Mode.COUNT).apply {
+        for (function in owner.functions) {
+          reserveName(function.name.asString())
         }
-        _functionNameAllocatorInitialized = true
       }
-      return _functionNameAllocator
     }
 
   private val bindingPropertyContext =
@@ -510,6 +507,7 @@ internal class IrGraphGenerator(
     traceContextProperty: IrProperty?,
   ): GraphExpressionGenerator.Factory {
     return GraphExpressionGenerator.Factory(
+      functionNamesFor = ::functionNamesFor,
       context = this@IrGraphGenerator,
       traceScope = this@IrGraphGenerator,
       node = node,
@@ -1749,14 +1747,6 @@ internal class IrGraphGenerator(
   ) {
     val mustChunkInits = shardPropertyInitializers.size > options.statementsPerInitFun
 
-    // Create name allocator for init functions on this shard
-    val shardFunctionNameAllocator =
-      if (shard.isGraphAsShard) {
-        functionNameAllocator
-      } else {
-        NameAllocator(mode = NameAllocator.Mode.COUNT)
-      }
-
     // Helper to generate setDelegate calls for deferred properties in this shard
     fun IrBuilderWithScope.generateDeferredSetDelegateCalls(
       thisReceiver: IrValueParameter,
@@ -1801,7 +1791,7 @@ internal class IrGraphGenerator(
       trace("Generate chunked inits") {
         generateChunkedInits(
           shard = shard,
-          shardFunctionNameAllocator = shardFunctionNameAllocator,
+          shardFunctionNameAllocator = functionNamesFor(shard.shardClass),
           shardPropertyInitializers = shardPropertyInitializers,
           shardPropertiesToTypeKeys = shardPropertiesToTypeKeys,
           generateDeferredSetDelegateCalls = { thisReceiver ->

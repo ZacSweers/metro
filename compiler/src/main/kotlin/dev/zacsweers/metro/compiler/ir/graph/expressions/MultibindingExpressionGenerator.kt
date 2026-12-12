@@ -6,10 +6,12 @@ import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
+import dev.zacsweers.metro.compiler.ir.buildBlockBody
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
+import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardExpressionContext
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLambda
 import dev.zacsweers.metro.compiler.ir.irTemporaryVariable
@@ -18,6 +20,7 @@ import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
+import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.shouldUnwrapMapKeyValues
 import dev.zacsweers.metro.compiler.ir.stripIfLazy
 import dev.zacsweers.metro.compiler.ir.stripSuspendProvider
@@ -29,13 +32,19 @@ import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.symbols.FrameworkSymbols
 import dev.zacsweers.metro.compiler.symbols.Symbols
+import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.UNDEFINED_OFFSET
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
+import org.jetbrains.kotlin.ir.builders.IrStatementsBuilder
+import org.jetbrains.kotlin.ir.builders.declarations.addFunction
+import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.irBlock
 import org.jetbrains.kotlin.ir.builders.irCall
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irInt
+import org.jetbrains.kotlin.ir.builders.irReturn
 import org.jetbrains.kotlin.ir.builders.parent
+import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.IrExpression
@@ -48,13 +57,16 @@ import org.jetbrains.kotlin.ir.types.makeNullable
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.types.typeWithArguments
+import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.platform.isJs
 import org.jetbrains.kotlin.platform.jvm.isJvm
 
 internal class MultibindingExpressionGenerator(
-  private val parentGenerator: BindingExpressionGenerator<IrBinding>,
+  private val parentGenerator: GraphExpressionGenerator,
+  private val factory: GraphExpressionGenerator.Factory,
+  private val shardContext: ShardExpressionContext?,
 ) :
   BindingExpressionGenerator<IrBinding.Multibinding>(
     parentGenerator,
@@ -114,6 +126,62 @@ internal class MultibindingExpressionGenerator(
     }
   }
 
+  private fun shouldChunk(count: Int): Boolean {
+    val size = options.multibindingChunkSize
+    return size >= 2 && count > size
+  }
+
+  /** Each helper needs its own receiver and any graph reference held in a caller local. */
+  private fun IrStatementsBuilder<*>.emitContributions(
+    builder: IrValueDeclaration,
+    contributions: List<IrBinding>,
+    chunked: Boolean = shouldChunk(contributions.size),
+    emit: IrStatementsBuilder<*>.(GraphExpressionGenerator, IrValueDeclaration, IrBinding) -> Unit,
+  ) {
+    if (!chunked) {
+      for (binding in contributions) {
+        emit(parentGenerator, builder, binding)
+      }
+
+      return
+    }
+
+    val owner = thisReceiver.type.classOrFail.owner
+    val names = factory.functionNamesFor(owner)
+    val graphValue = shardContext?.graphValue
+
+    for (chunk in contributions.chunked(options.multibindingChunkSize)) {
+      val helper =
+        owner.addFunction(
+          names.newName("addMultibindingChunk"),
+          irBuiltIns.unitType,
+          visibility = DescriptorVisibilities.PRIVATE,
+        )
+      val receiver = thisReceiver.copyTo(helper, type = thisReceiver.type)
+      helper.setDispatchReceiver(receiver)
+      val target = helper.addValueParameter("builder", builder.type)
+      val context =
+        if (graphValue != null) {
+          shardContext.withGraphValue(helper.addValueParameter("graph", graphValue.type))
+        } else {
+          shardContext
+        }
+
+      helper.buildBlockBody {
+        val generator = factory.create(receiver, context)
+        for (binding in chunk) {
+          emit(generator, target, binding)
+        }
+      }
+
+      +irInvoke(
+        dispatchReceiver = irGet(thisReceiver),
+        callee = helper.symbol,
+        args = listOfNotNull(irGet(builder), graphValue?.let { irGet(it) }),
+      )
+    }
+  }
+
   context(scope: IrBuilderWithScope)
   private fun generateSetMultibindingExpression(
     binding: IrBinding.Multibinding,
@@ -128,7 +196,6 @@ internal class MultibindingExpressionGenerator(
         .partition { it.typeKey.multibindingKeyData?.isElementsIntoSet ?: false }
 
     val actualAccessType: AccessType
-    // If we have any @ElementsIntoSet, we need to use SetFactory
     val instance =
       if (accessType == AccessType.PROVIDER) {
         actualAccessType = AccessType.PROVIDER
@@ -183,20 +250,11 @@ internal class MultibindingExpressionGenerator(
           // Use the JVM singleton, which rejects mutation.
           val callee = metroSymbols.setOfSingleton
           val provider = individualProviders.single()
-          val args =
-            listOf(
-              generateMultibindingArgument(
-                provider,
-                provider.contextualTypeKey,
-                fieldInitKey,
-                accessType = AccessType.INSTANCE,
-              ),
-            )
           irInvoke(
             callee = callee,
             typeHint = binding.typeKey.type,
             typeArgs = listOf(elementType),
-            args = args,
+            args = listOf(parentGenerator.generateSetElement(provider, fieldInitKey)),
           )
         }
 
@@ -204,50 +262,41 @@ internal class MultibindingExpressionGenerator(
           // buildSet(<size>) { ... }
           irBlock {
             val callee = metroSymbols.buildSetWithCapacity
-            val collectionProviderInstanceVars = mutableListOf<IrVariable>()
-            if (collectionProviders.isNotEmpty()) {
-              for (provider in collectionProviders) {
-                +irTemporaryVariable(
-                    generateMultibindingArgument(
-                      provider,
-                      provider.contextualTypeKey,
-                      fieldInitKey,
-                      accessType = AccessType.INSTANCE,
-                    ),
-                  )
-                  .also(collectionProviderInstanceVars::add)
-              }
-            }
-            var sizeVar: IrExpression? = null
-            if (individualProvidersSize != 0) {
-              sizeVar = irInt(individualProvidersSize)
-            }
-            if (collectionProviderInstanceVars.isNotEmpty()) {
-              for ((i, collectionProviderVar) in collectionProviderInstanceVars.withIndex()) {
-                if (i == 0 && sizeVar == null) {
-                  sizeVar =
-                    irInvoke(
-                      dispatchReceiver = irGet(collectionProviderVar),
-                      callee = metroSymbols.collectionSize,
-                    )
-                  continue
+            // Evaluate collections once before sizing the set or evaluating individual elements.
+            val collectionType = irBuiltIns.collectionClass.typeWith(elementType)
+            val locals = mutableListOf<IrVariable>()
+            val collections =
+              if (shouldChunk(collectionProviders.size)) {
+                createAndAddTemporaryVariable(
+                  buildCollectionList(collectionProviders, collectionType, fieldInitKey),
+                  nameHint = "collections",
+                )
+              } else {
+                for (provider in collectionProviders) {
+                  val value = parentGenerator.generateSetElement(provider, fieldInitKey)
+                  +irTemporaryVariable(value).also(locals::add)
                 }
 
-                sizeVar =
-                  irInvoke(
-                    dispatchReceiver = sizeVar!!,
-                    callee = metroSymbols.intPlus,
-                    args =
-                      listOf(
-                        irInvoke(
-                          dispatchReceiver = irGet(collectionProviderVar),
-                          callee = metroSymbols.collectionSize,
-                        ),
-                      ),
-                    typeHint = irBuiltIns.intType,
-                  )
+                null
               }
-            }
+
+            val capacity =
+              if (collections != null) {
+                collectionCapacity(collections, collectionType, individualProvidersSize)
+              } else {
+                var size: IrExpression = irInt(individualProvidersSize)
+                for ((index, local) in locals.withIndex()) {
+                  val previous =
+                    if (index == 0 && individualProvidersSize == 0) {
+                      null
+                    } else {
+                      size
+                    }
+                  size = addCollectionSize(previous, local)
+                }
+
+                size
+              }
 
             val lambda =
               irLambda(
@@ -259,43 +308,157 @@ internal class MultibindingExpressionGenerator(
               ) { function ->
                 // This is the mutable set receiver
                 val functionReceiver = function.extensionReceiverParameterCompat!!
-                for (binding in individualProviders) {
+                emitContributions(
+                  functionReceiver,
+                  individualProviders,
+                  chunked = shouldChunk(individualProvidersSize + collectionProviders.size),
+                ) { generator, target, binding ->
                   +irInvoke(
-                    dispatchReceiver = irGet(functionReceiver),
+                    dispatchReceiver = irGet(target),
                     callee = metroSymbols.mutableSetAdd.symbol,
-                    args =
-                      listOf(
-                        generateMultibindingArgument(
-                          binding,
-                          binding.contextualTypeKey,
-                          fieldInitKey,
-                          accessType = AccessType.INSTANCE,
-                        ),
-                      ),
+                    args = listOf(generator.generateSetElement(binding, fieldInitKey)),
                   )
                 }
-                for (collectionProviderInstance in collectionProviderInstanceVars) {
-                  +irInvoke(
-                    dispatchReceiver = irGet(functionReceiver),
-                    callee = metroSymbols.mutableSetAddAll.symbol,
-                    args = listOf(irGet(collectionProviderInstance)),
-                  )
+
+                if (collections != null) {
+                  +addCollections(functionReceiver, collections, collectionType)
+                } else {
+                  for (local in locals) {
+                    +addCollection(functionReceiver, local)
+                  }
                 }
               }
 
-            // If we have any collectionProviders, extract them to local vars first so we can
-            // include their sizes into the call
-            val args = listOf(sizeVar!!, lambda)
             +irInvoke(
               callee = callee,
               typeHint = binding.typeKey.type,
               typeArgs = listOf(elementType),
-              args = args,
+              args = listOf(capacity, lambda),
             )
           }
         }
       }
     }
+
+  context(scope: IrBuilderWithScope)
+  private fun GraphExpressionGenerator.generateSetElement(
+    binding: IrBinding,
+    fieldInitKey: IrTypeKey?,
+  ): IrExpression =
+    generateMultibindingArgument(
+      binding,
+      binding.contextualTypeKey,
+      fieldInitKey,
+      AccessType.INSTANCE,
+    )
+
+  /** Keep the capacity calculation and addAll loop bounded for large groups of @ElementsIntoSet. */
+  private fun IrBuilderWithScope.buildCollectionList(
+    providers: List<IrBinding>,
+    collectionType: IrType,
+    fieldInitKey: IrTypeKey?,
+  ): IrExpression {
+    val populate =
+      irLambda(
+        parent = parent,
+        receiverParameter = irBuiltIns.mutableListClass.typeWith(collectionType),
+        valueParameters = emptyList(),
+        returnType = irBuiltIns.unitType,
+      ) { function ->
+        emitContributions(function.extensionReceiverParameterCompat!!, providers) {
+          generator,
+          target,
+          provider ->
+          +irInvoke(
+            dispatchReceiver = irGet(target),
+            callee = metroSymbols.mutableListAdd,
+            args = listOf(generator.generateSetElement(provider, fieldInitKey)),
+          )
+        }
+      }
+
+    return irInvoke(
+      callee = metroSymbols.buildListWithCapacity,
+      typeHint = irBuiltIns.listClass.typeWith(collectionType),
+      typeArgs = listOf(collectionType),
+      args = listOf(irInt(providers.size), populate),
+    )
+  }
+
+  private fun IrBuilderWithScope.addCollectionSize(
+    previous: IrExpression?,
+    collection: IrValueDeclaration,
+  ): IrExpression {
+    val size = irInvoke(dispatchReceiver = irGet(collection), callee = metroSymbols.collectionSize)
+    if (previous == null) {
+      return size
+    }
+
+    return irInvoke(
+      dispatchReceiver = previous,
+      callee = metroSymbols.intPlus,
+      args = listOf(size),
+      typeHint = irBuiltIns.intType,
+    )
+  }
+
+  private fun IrBuilderWithScope.collectionCapacity(
+    collections: IrVariable,
+    collectionType: IrType,
+    individualCount: Int,
+  ): IrExpression {
+    val sum =
+      irLambda(
+        parent = parent,
+        receiverParameter = null,
+        valueParameters = listOf(irBuiltIns.intType, collectionType),
+        returnType = irBuiltIns.intType,
+      ) { function ->
+        val (size, collection) = function.regularParameters
+        +irReturn(addCollectionSize(irGet(size), collection))
+      }
+
+    return irInvoke(
+      extensionReceiver = irGet(collections),
+      callee = metroSymbols.iterableFold,
+      typeHint = irBuiltIns.intType,
+      typeArgs = listOf(collectionType, irBuiltIns.intType),
+      args = listOf(irInt(individualCount), sum),
+    )
+  }
+
+  private fun IrBuilderWithScope.addCollection(
+    set: IrValueParameter,
+    collection: IrValueDeclaration,
+  ): IrExpression =
+    irInvoke(
+      dispatchReceiver = irGet(set),
+      callee = metroSymbols.mutableSetAddAll.symbol,
+      args = listOf(irGet(collection)),
+    )
+
+  private fun IrBuilderWithScope.addCollections(
+    set: IrValueParameter,
+    collections: IrVariable,
+    collectionType: IrType,
+  ): IrExpression {
+    val addAll =
+      irLambda(
+        parent = parent,
+        receiverParameter = null,
+        valueParameters = listOf(collectionType),
+        returnType = irBuiltIns.unitType,
+      ) { function ->
+        +addCollection(set, function.regularParameters.single())
+      }
+
+    return irInvoke(
+      extensionReceiver = irGet(collections),
+      callee = metroSymbols.iterableForEach,
+      typeArgs = listOf(collectionType),
+      args = listOf(addAll),
+    )
+  }
 
   private fun generateMapKeyLiteral(binding: IrBinding): IrExpression {
     val mapKey =
@@ -360,7 +523,7 @@ internal class MultibindingExpressionGenerator(
             ) { function ->
               // This is the mutable map receiver
               val functionReceiver = function.extensionReceiverParameterCompat!!
-              for (binding in sourceBindings) {
+              emitContributions(functionReceiver, sourceBindings) { generator, target, binding ->
                 // Build the context key for generating the binding argument
                 val bindingContextKey =
                   if (wrapInLazy || wrapInProviderLazy) {
@@ -374,7 +537,7 @@ internal class MultibindingExpressionGenerator(
                   }
 
                 var valueExpr =
-                  generateMultibindingArgument(
+                  generator.generateMultibindingArgument(
                     binding,
                     bindingContextKey,
                     fieldInitKey,
@@ -414,7 +577,7 @@ internal class MultibindingExpressionGenerator(
                 }
 
                 +irInvoke(
-                  dispatchReceiver = irGet(functionReceiver),
+                  dispatchReceiver = irGet(target),
                   callee = metroSymbols.mutableMapPut.symbol,
                   typeHint = valueType.makeNullable(),
                   args = listOf(generateMapKeyLiteral(binding), valueExpr),
@@ -507,33 +670,24 @@ internal class MultibindingExpressionGenerator(
             nameHint = "builder",
           )
 
-        // builder.addProvider(...)
-        for (provider in individualProviders) {
-          +irInvoke(
-            dispatchReceiver = irGet(builder),
-            callee = valueProviderSymbols.setFactoryBuilderAddProviderFunction,
-            typeHint = builder.type,
-            args =
-              listOf(
-                parentGenerator.generateBindingCode(
-                  provider,
-                  provider.contextualTypeKey.wrapInProvider(providerClass),
-                  accessType = AccessType.PROVIDER,
-                  fieldInitKey = fieldInitKey,
-                ),
-              ),
-          )
-        }
+        emitContributions(builder, individualProviders + collectionProviders) {
+          generator,
+          target,
+          provider ->
+          val add =
+            if (provider.typeKey.multibindingKeyData?.isElementsIntoSet == true) {
+              valueProviderSymbols.setFactoryBuilderAddCollectionProviderFunction
+            } else {
+              valueProviderSymbols.setFactoryBuilderAddProviderFunction
+            }
 
-        // builder.addCollectionProvider(...)
-        for (provider in collectionProviders) {
           +irInvoke(
-            dispatchReceiver = irGet(builder),
-            callee = valueProviderSymbols.setFactoryBuilderAddCollectionProviderFunction,
-            typeHint = builder.type,
+            dispatchReceiver = irGet(target),
+            callee = add,
+            typeHint = target.type,
             args =
               listOf(
-                parentGenerator.generateBindingCode(
+                generator.generateBindingCode(
                   provider,
                   provider.contextualTypeKey.wrapInProvider(providerClass),
                   accessType = AccessType.PROVIDER,
@@ -839,7 +993,7 @@ internal class MultibindingExpressionGenerator(
                 args =
                   listOf(
                     generateMapKeyLiteral(sourceBinding),
-                    generateMultibindingArgument(
+                    parentGenerator.generateMultibindingArgument(
                       sourceBinding,
                       valueContextKey,
                       fieldInitKey,
@@ -889,7 +1043,7 @@ internal class MultibindingExpressionGenerator(
 
             // .put(key, provider) for each binding.
             // Each source is one @IntoMap entry, even when its value type is itself a Map.
-            for (sourceBinding in sourceBindings) {
+            emitContributions(builder, sourceBindings) { generator, target, sourceBinding ->
               // .put(1, FileSystemModule_Companion_ProvideMapInt1Factory.create())
               val putter = putFunction
 
@@ -908,13 +1062,13 @@ internal class MultibindingExpressionGenerator(
                     .withIrTypeKey(sourceBinding.typeKey)
                 }
               +irInvoke(
-                dispatchReceiver = irGet(builder),
+                dispatchReceiver = irGet(target),
                 callee = putter,
-                typeHint = builder.type,
+                typeHint = target.type,
                 args =
                   listOf(
                     generateMapKeyLiteral(sourceBinding),
-                    generateMultibindingArgument(
+                    generator.generateMultibindingArgument(
                       sourceBinding,
                       valueContextKey,
                       fieldInitKey,
@@ -1050,32 +1204,26 @@ internal class MultibindingExpressionGenerator(
     }
 
   context(scope: IrBuilderWithScope)
-  private fun generateMultibindingArgument(
+  private fun GraphExpressionGenerator.generateMultibindingArgument(
     provider: IrBinding,
     contextKey: IrContextualTypeKey,
     fieldInitKey: IrTypeKey?,
     accessType: AccessType,
-  ): IrExpression =
-    with(scope) {
-      return parentGenerator
-        .generateBindingCode(
-          provider,
-          contextKey,
-          accessType = accessType,
-          fieldInitKey = fieldInitKey,
-        )
-        .letIf(accessType != AccessType.INSTANCE) {
-          // Rebuild the requested provider spelling at the map value boundary. This is required
-          // for suspend function values on JS, where SuspendProvider is not itself callable.
-          typeAsProviderArgument(
-            contextKey = contextKey,
-            bindingCode = it,
-            isAssisted = false,
-            isGraphInstance = false,
-            actualIsSuspendProvider = accessType.isSuspendProvider,
-          )
-        }
+  ): IrExpression {
+    val argument = generateBindingCode(provider, contextKey, accessType, fieldInitKey)
+    if (accessType == AccessType.INSTANCE) {
+      return argument
     }
+
+    // JS suspend function values need an adapter to make the provider callable.
+    return scope.typeAsProviderArgument(
+      contextKey = contextKey,
+      bindingCode = argument,
+      isAssisted = false,
+      isGraphInstance = false,
+      actualIsSuspendProvider = accessType.isSuspendProvider,
+    )
+  }
 
   /** True when generated expressions should flow through decorator hooks before being returned. */
   private val GraphBindingExpressionDecorator.decoratesExpressions: Boolean
