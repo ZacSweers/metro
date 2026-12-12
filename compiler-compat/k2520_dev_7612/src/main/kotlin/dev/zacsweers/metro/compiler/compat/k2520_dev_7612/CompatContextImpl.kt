@@ -20,10 +20,18 @@ import org.jetbrains.kotlin.diagnostics.DiagnosticFactory0DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory1DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory2DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
+import org.jetbrains.kotlin.diagnostics.KtDiagnostic
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory0
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory2
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticWithParameters1
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticWithParameters2
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticWithParameters3
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticWithParameters4
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticWithParameters5
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticWithoutSource
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
+import org.jetbrains.kotlin.diagnostics.KtSimpleDiagnostic
 import org.jetbrains.kotlin.diagnostics.PositioningStrategyKinds
 import org.jetbrains.kotlin.diagnostics.Severity
 import org.jetbrains.kotlin.diagnostics.reportOn
@@ -140,6 +148,20 @@ public class CompatContextImpl : CompatContext by DelegateType() {
     replaceStatus(
       FirResolvedCallableDeclarationStatusImpl(visibility, modality, effectiveVisibility),
     )
+  }
+
+  // The new positioning strategy type also changes the signatures of diagnostic copy methods.
+  override fun KtDiagnostic.withSeverityCompat(severity: Severity): KtDiagnostic {
+    return when (this) {
+      is KtSimpleDiagnostic -> copy(severity = severity)
+      is KtDiagnosticWithParameters1<*> -> copy(severity = severity)
+      is KtDiagnosticWithParameters2<*, *> -> copy(severity = severity)
+      is KtDiagnosticWithParameters3<*, *, *> -> copy(severity = severity)
+      is KtDiagnosticWithParameters4<*, *, *, *> -> copy(severity = severity)
+      is KtDiagnosticWithParameters5<*, *, *, *, *> -> copy(severity = severity)
+      is KtDiagnosticWithoutSource ->
+        KtDiagnosticWithoutSource(message, location, severity, factory, context)
+    }
   }
 
   override fun KtDiagnosticsContainer.diagnosticFactory0Compat(
