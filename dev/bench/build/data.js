@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796763962223,
+  "lastUpdate": 1797041295077,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30072,6 +30072,62 @@ window.BENCHMARK_DATA = {
             "value": 13113.895999999999,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +3.44%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "036b090c~1",
+          "message": "[before] Build Metro with Kotlin 2.5.0 and the multiplatfor",
+          "timestamp": "2026-12-12T01:12:48Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/036b090c6623e31dce3900dedaacd659ee76c85e"
+        },
+        "date": 1797041295077,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 12970.329000000002,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "036b090c6623e31dce3900dedaacd659ee76c85e",
+          "message": "[after] Build Metro with Kotlin 2.5.0 and the multiplatfor",
+          "timestamp": "2026-12-12T01:12:48Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/036b090c6623e31dce3900dedaacd659ee76c85e"
+        },
+        "date": 1797041295078,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13031.489,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +0.47%"
           }
         ]
       }

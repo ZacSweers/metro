@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796763961689,
+  "lastUpdate": 1797041294799,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -30072,6 +30072,62 @@ window.BENCHMARK_DATA = {
             "value": 0.2248708561110373,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: +0.19%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "036b090c~1",
+          "message": "[before] Build Metro with Kotlin 2.5.0 and the multiplatfor",
+          "timestamp": "2026-12-12T01:12:48Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/036b090c6623e31dce3900dedaacd659ee76c85e"
+        },
+        "date": 1797041294799,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.14955488721125137,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "036b090c6623e31dce3900dedaacd659ee76c85e",
+          "message": "[after] Build Metro with Kotlin 2.5.0 and the multiplatfor",
+          "timestamp": "2026-12-12T01:12:48Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/036b090c6623e31dce3900dedaacd659ee76c85e"
+        },
+        "date": 1797041294800,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.14621639732557426,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: -2.23%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
