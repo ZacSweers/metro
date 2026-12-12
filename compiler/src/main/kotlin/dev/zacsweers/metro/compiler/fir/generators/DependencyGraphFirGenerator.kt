@@ -218,6 +218,15 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
   FirDeclarationGenerationExtension(session), CompatContext by compatContext {
 
   companion object {
+    fun needsGraphCompanion(session: FirSession, graph: FirClassSymbol<*>): Boolean {
+      if (graph.origin !is FirDeclarationOrigin.Source || graph.isLocal) {
+        return false
+      }
+
+      val mode = session.metroFirBuiltIns.options.companionMode
+      return mode.generatesCompanionCreators && graph.isDependencyGraph(session)
+    }
+
     private val PLACEHOLDER_SAM_FUNCTION = $$$"$$PLACEHOLDER_FOR_SAM".asName()
   }
 
@@ -274,8 +283,11 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
         names += classId.shortClassName
       }
 
-      if (!hasCompanion && generatesCompanionCreators) {
-        // Generate a companion for us to generate these functions on to
+      // Extension-generated graphs still need Metro to create their companions.
+      val compilerOwnsCompanion =
+        supportsSharedCompanions && classSymbol.origin is FirDeclarationOrigin.Source
+      val needsManualCompanion = generatesCompanionCreators && !compilerOwnsCompanion
+      if (!hasCompanion && needsManualCompanion) {
         names += SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT
       }
     } else if (
@@ -315,7 +327,10 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     // Impl class or companion
     return when (name) {
       SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT -> {
-        // It's a companion object, just generate the declaration
+        if (supportsSharedCompanions && needsGraphCompanion(session, owner)) {
+          return null
+        }
+
         val isGraph = owner.isDependencyGraph(session)
         val key =
           if (isGraph) {
@@ -456,10 +471,9 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
      * 2. A graph factory's hidden `Impl` declaration.
      * 3. The graph itself when the mode generates companion-block creators.
      *
-     * Companions and `Impl` classes get a constructor. Every owner gets a PLACEHOLDER_SAM_FUNCTION
-     * plus the `invoke` and `factory` names. The placeholder is important because not everything
-     * about a creator is resolvable at this point. generateFunctions() uses it to generate a SAM
-     * creator whose name wasn't reserved.
+     * Kotlin supplies the constructor for shared companions. Metro reserves `invoke`, `factory`
+     * and PLACEHOLDER_SAM_FUNCTION for every owner. The placeholder lets generateFunctions()
+     * generate a SAM creator before its name can be resolved.
      */
     val isGraphCompanion =
       if (generatesCompanionCreators && classSymbol.isCompanion) {
@@ -473,9 +487,11 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     val isBlockCreator = generatesBlockCreators && classSymbol.isDependencyGraph(session)
 
     if (isCreatorImpl || isBlockCreator) {
-      if (isCreatorImpl) {
+      val isShared = classSymbol.origin.sharedCompanionKeys.isNotEmpty()
+      if (isCreatorImpl && !isShared) {
         names += SpecialNames.INIT
       }
+
       names += PLACEHOLDER_SAM_FUNCTION
       names += Symbols.Names.invoke
       names += Symbols.Names.factory
@@ -487,15 +503,13 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
         classSymbol.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>().mapTo(names) {
           it.name
         }
-        // FIR asks for a source class's generated member names during supertype resolution. Later,
-        // it only looks up generated members by those names. A creator generated under the
-        // placeholder name would be invisible to calls like `AppGraph.create()` and to override
-        // checks. So reserve every name the creator could have and generate it under its real
-        // name. Companions that Metro generates don't need this because the placeholder already
-        // works for them.
+
+        // FIR looks up members of source and shared companions by name during supertype resolution.
+        // Reserve the real creator names so calls like AppGraph.create() and override checks work.
         val isSourceCompanion = classSymbol.origin is FirDeclarationOrigin.Source
         val graphClass = classSymbol.requireContainingClassSymbol() as? FirClassSymbol<*>
-        if (isSourceCompanion && graphClass != null) {
+        val needsCreatorNames = isSourceCompanion || isShared
+        if (needsCreatorNames && graphClass != null) {
           names += graphFactoryFunctionNames(graphClass)
         }
       }
@@ -690,6 +704,10 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
   }
 
   override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
+    if (context.owner.origin.sharedCompanionKeys.isNotEmpty()) {
+      return emptyList()
+    }
+
     val constructor =
       if (context.owner.classKind == ClassKind.OBJECT) {
         log("Generating companion object constructor for ${context.owner.classId}")

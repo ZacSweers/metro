@@ -59,6 +59,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
@@ -106,6 +107,20 @@ public interface CompatContext {
     initialParent: IrDeclarationParent?,
     remapper: TypeRemapper?,
   ): IrElement
+
+  /**
+   * Kotlin can create a single companion for multiple FIR extensions starting in 2.5.20-dev-7971.
+   */
+  public val supportsSharedCompanions: Boolean
+    get() = false
+
+  public fun sharedCompanionGenerator(
+    key: GeneratedDeclarationKey,
+    needsCompanion: (FirSession, FirRegularClassSymbol) -> Boolean,
+  ): FirDeclarationGenerationExtension.Factory? = null
+
+  public val FirDeclarationOrigin.sharedCompanionKeys: Set<GeneratedDeclarationKey>
+    get() = emptySet()
 
   /** Reads the FIR type parameter across lookup tag ABI changes. */
   public fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol
