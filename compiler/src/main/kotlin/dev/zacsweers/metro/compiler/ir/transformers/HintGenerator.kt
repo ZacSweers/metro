@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.builder.buildPackageDirective
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.builder.buildFile
+import org.jetbrains.kotlin.fir.symbols.impl.FirFileSymbol
 import org.jetbrains.kotlin.ir.builders.declarations.buildFun
 import org.jetbrains.kotlin.ir.builders.declarations.buildValueParameter
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -105,6 +106,7 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
         )
       }
       moduleData = (metadataSourceClass.metadata as FirMetadataSource.Class).fir.moduleData
+      symbol = FirFileSymbol()
       origin = FirDeclarationOrigin.Synthetic.PluginFile
       packageDirective = buildPackageDirective {
         packageFqName = Symbols.FqNames.metroHintsPackage
