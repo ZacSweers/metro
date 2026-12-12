@@ -132,7 +132,7 @@ internal fun copyParameterDefaultValues(
 
 /**
  * The factory's create function expects a `Provider<T>`. A default of type `Provider<T>` already
- * matches that parameter.
+ * matches that parameter. Interop providers need an adapter to Metro's provider type.
  *
  * When `enableFunctionProviders` is on, Metro treats `Function0` as a provider intrinsic. Its
  * default is already a `() -> T` that we can pass directly to `provider(fn)`. Wrapping it in
@@ -152,6 +152,24 @@ private fun factoryDefault(
     return expression
   }
 
+  val builder = context.createIrBuilder(target.symbol)
+  if (classId in context.metroSymbols.classIds.nonFunctionProviderTypes) {
+    val targetKey =
+      target.type.asContextualTypeKey(
+        qualifierAnnotation = null,
+        hasDefault = true,
+        patchMutableCollections = false,
+        declaration = target,
+      )
+
+    // Use the declared provider type because a default like error("missing") has type Nothing.
+    return with(builder) {
+      with(context.metroSymbols.providerTypeConverter) {
+        expression.convertTo(targetKey, providerType = source.type)
+      }
+    }
+  }
+
   val valueType = target.type.requireSimpleType(target).arguments[0].typeOrFail
   val isFunctionProvider =
     context.options.enableFunctionProviders && classId == Symbols.ClassIds.function0
@@ -167,7 +185,7 @@ private fun factoryDefault(
       ) {
         // The factory wraps the provider in a Lazy when it calls the constructor.
         val value =
-          if (classId == Symbols.ClassIds.Lazy) {
+          if (source.type.implementsLazyType()) {
             irInvoke(
               dispatchReceiver = expression,
               callee = context.metroSymbols.lazyValue(source.type),
@@ -181,12 +199,10 @@ private fun factoryDefault(
       }
     }
 
-  return context
-    .createIrBuilder(target.symbol)
-    .irInvoke(
-      callee = context.metroSymbols.metroProviderFunction,
-      typeHint = target.type,
-      typeArgs = listOf(valueType),
-      args = listOf(providerFunction),
-    )
+  return builder.irInvoke(
+    callee = context.metroSymbols.metroProviderFunction,
+    typeHint = target.type,
+    typeArgs = listOf(valueType),
+    args = listOf(providerFunction),
+  )
 }
