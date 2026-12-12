@@ -118,8 +118,8 @@ public sealed interface MetroFirTypeResolver {
   }
 
   /**
-   * Looks for a qualified name in [owner]'s enclosing classes before the file's imports.
-   * Contribution class literals can refer to a sibling of any enclosing class.
+   * Looks for a written name in [owner]'s enclosing classes before the file's imports. Contribution
+   * class literals can refer to a sibling of any enclosing class.
    */
   private class ContributionTypeResolver(
     private val owner: ClassId,

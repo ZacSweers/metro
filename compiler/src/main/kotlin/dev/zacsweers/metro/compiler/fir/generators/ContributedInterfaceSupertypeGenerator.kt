@@ -96,9 +96,12 @@ internal class ContributedInterfaceSupertypeGenerator(
   override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean =
     contributions.needTransformSupertypes(declaration)
 
-  // For generated @DependencyGraph classes, FIR calls the generated nested class callback instead
-  // of computeAdditionalSupertypes. Graphs from Metro extensions already got their contributions in
-  // mergeIntoGeneratedGraph, so only graphs from other plugins need the bridge.
+  /**
+   * FIR doesn't call [computeAdditionalSupertypes] for generated nested `@DependencyGraph` classes.
+   * It calls a separate callback for them. Graphs from Metro extensions already got their
+   * contributions in [ContributionSupertypes.mergeIntoGeneratedGraph], so only graphs from other
+   * plugins need the bridge.
+   */
   override fun needsGeneratedClassBridge(klass: FirRegularClass): Boolean {
     return klass.isExtensionGenerated != true && needTransformSupertypes(klass)
   }

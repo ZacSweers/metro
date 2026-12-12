@@ -206,8 +206,10 @@ internal class ContributionsFirGenerator(
    */
   private val mirrorClassesToGenerate = mutableSetOf<ClassId>()
 
-  // Explicit binding types resolved in the contributing class's scope. Provider functions are
-  // generated in a different scope from the binding annotation.
+  /**
+   * Explicit binding types resolved in the contributing class's scope. Provider functions are
+   * generated in a different scope from the binding annotation.
+   */
   private val explicitBindingTypes = mutableMapOf<FirAnnotation, FirResolvedTypeRef>()
 
   /** Cache for [resolveDefaultBindingTypeKey] results to avoid redundant resolution. */
