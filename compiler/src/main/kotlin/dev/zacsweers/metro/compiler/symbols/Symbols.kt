@@ -845,11 +845,14 @@ internal class Symbols(
       }
   }
 
-  val buildListWithCapacity by lazy {
-    builtinsFinder
-      .findFunctions(CallableId(stdlibCollections.packageFqName, "buildList".asName()))
-      .first { it.owner.hasShape(regularParameters = 2) }
-  }
+  val buildListWithCapacity by lazy { collectionBuilder("buildList") }
+  val buildSetWithCapacity by lazy { collectionBuilder("buildSet") }
+  val buildMapWithCapacity by lazy { collectionBuilder("buildMap") }
+
+  private fun collectionBuilder(name: String): IrSimpleFunctionSymbol =
+    builtinsFinder.findFunctions(CallableId(stdlibCollections.packageFqName, name.asName())).first {
+      it.owner.hasShape(regularParameters = 2)
+    }
 
   val mutableListAdd by lazy {
     pluginContext.irBuiltIns.mutableListClass.owner.functions
@@ -869,12 +872,6 @@ internal class Symbols(
         it.owner.extensionReceiverParameterCompat?.type?.classOrNull ==
           pluginContext.irBuiltIns.iterableClass
       }
-
-  val buildSetWithCapacity by lazy {
-    builtinsFinder
-      .findFunctions(CallableId(stdlibCollections.packageFqName, "buildSet".asName()))
-      .first { it.owner.hasShape(regularParameters = 2) }
-  }
 
   val mutableSetAdd by lazy {
     pluginContext.irBuiltIns.mutableSetClass.owner.declarations
@@ -922,12 +919,6 @@ internal class Symbols(
           )
       }
       .symbol
-  }
-
-  val buildMapWithCapacity by lazy {
-    builtinsFinder
-      .findFunctions(CallableId(stdlibCollections.packageFqName, "buildMap".asName()))
-      .first { it.owner.hasShape(regularParameters = 2) }
   }
 
   val mutableMapPut by lazy {
