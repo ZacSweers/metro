@@ -1,3 +1,4 @@
+// MULTIBINDING_CHUNK_SIZE: 2
 // Test for Map<K, Lazy<V>> multibindings
 @DependencyGraph
 interface ExampleGraph {
@@ -24,6 +25,7 @@ fun box(): String {
 
   // Test Map<Int, Lazy<Int>>
   val lazyInts = graph.lazyInts
+  assertTrue(lazyInts.values.none { it.isInitialized() })
   assertEquals(mapOf(0 to 0, 1 to 1, 2 to 2), lazyInts.mapValues { (_, lazy) -> lazy.value })
 
   // Test () -> Map<Int, Lazy<Int>>
