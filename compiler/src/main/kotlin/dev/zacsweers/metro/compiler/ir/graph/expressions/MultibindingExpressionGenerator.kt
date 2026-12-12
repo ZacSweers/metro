@@ -37,7 +37,6 @@ import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.UNDEFINED_OFFSET
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.IrStatementsBuilder
-import org.jetbrains.kotlin.ir.builders.declarations.addFunction
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.irBlock
 import org.jetbrains.kotlin.ir.builders.irGet
@@ -45,6 +44,7 @@ import org.jetbrains.kotlin.ir.builders.irInt
 import org.jetbrains.kotlin.ir.builders.irReturn
 import org.jetbrains.kotlin.ir.builders.parent
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.IrVariable
@@ -55,6 +55,7 @@ import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrFail
 import org.jetbrains.kotlin.ir.types.makeNullable
+import org.jetbrains.kotlin.ir.types.starProjectedType
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.types.typeWithArguments
@@ -150,10 +151,17 @@ internal class MultibindingExpressionGenerator(
       return
     }
 
+    val chunkSize =
+      if (options.enableGraphSharding) {
+        minOf(options.multibindingChunkSize, options.keysPerGraphShard)
+      } else {
+        options.multibindingChunkSize
+      }
+
     var localStart = 0
     fun emitLocal(until: Int) {
       while (localStart < until) {
-        val end = minOf(until, localStart + options.multibindingChunkSize)
+        val end = minOf(until, localStart + chunkSize)
         emitChunk(builder, contributions.subList(localStart, end), emit)
         localStart = end
       }
@@ -208,10 +216,21 @@ internal class MultibindingExpressionGenerator(
       }
 
     chunk.function.visibility = DescriptorVisibilities.INTERNAL
+    return invokeChunk(chunk.function, receiver, builder, graphArgument)
+  }
+
+  /** A helper on another shard takes the original receiver as its first argument. */
+  private fun IrBuilderWithScope.invokeChunk(
+    helper: IrSimpleFunction,
+    receiver: IrExpression,
+    builder: IrValueDeclaration,
+    graph: IrExpression?,
+  ): IrExpression {
+    val isStatic = helper.dispatchReceiverParameter == null
     return irInvoke(
-      dispatchReceiver = receiver,
-      callee = chunk.function.symbol,
-      args = listOfNotNull(irGet(builder), graphArgument),
+      dispatchReceiver = receiver.takeUnless { isStatic },
+      callee = helper.symbol,
+      args = listOfNotNull(receiver.takeIf { isStatic }, irGet(builder), graph),
     )
   }
 
@@ -222,18 +241,20 @@ internal class MultibindingExpressionGenerator(
     emit: IrStatementsBuilder<*>.(GraphExpressionGenerator, IrValueDeclaration, IrBinding) -> Unit,
   ) {
     val owner = thisReceiver.type.classOrFail.owner
-    val names = factory.functionNamesFor(owner)
-    val graphValue = shardContext?.graphValue
-
-    val helper =
-      owner.addFunction(
-        names.newName("addMultibindingChunk"),
-        irBuiltIns.unitType,
-        visibility = DescriptorVisibilities.PRIVATE,
-      )
-    val receiver = thisReceiver.copyTo(helper, type = thisReceiver.type)
-    helper.setDispatchReceiver(receiver)
+    val helper = factory.newMultibindingChunk(owner, chunk.size)
+    val isLocal = helper.parent == owner
+    val receiver =
+      if (isLocal) {
+        thisReceiver.copyTo(helper, type = thisReceiver.type).also {
+          helper.setDispatchReceiver(it)
+        }
+      } else {
+        // A static helper can't refer to SwitchingProvider's type parameter T.
+        helper.addValueParameter("owner", owner.symbol.starProjectedType)
+      }
     val target = helper.addValueParameter("builder", builder.type)
+
+    val graphValue = shardContext?.graphValue
     val context =
       if (graphValue != null) {
         shardContext.withGraphValue(helper.addValueParameter("graph", graphValue.type))
@@ -262,11 +283,7 @@ internal class MultibindingExpressionGenerator(
       )
     }
 
-    +irInvoke(
-      dispatchReceiver = irGet(thisReceiver),
-      callee = helper.symbol,
-      args = listOfNotNull(irGet(builder), graphValue?.let { irGet(it) }),
-    )
+    +invokeChunk(helper, irGet(thisReceiver), builder, graphValue?.let { irGet(it) })
   }
 
   context(scope: IrBuilderWithScope)

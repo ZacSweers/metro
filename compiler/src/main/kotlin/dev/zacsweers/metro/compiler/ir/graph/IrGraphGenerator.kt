@@ -5,12 +5,14 @@ package dev.zacsweers.metro.compiler.ir.graph
 import androidx.collection.IntObjectMap
 import androidx.collection.MutableIntObjectMap
 import androidx.collection.emptyIntObjectMap
+import dev.zacsweers.metro.compiler.DEFAULT_KEYS_PER_GRAPH_SHARD
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.expectAs
+import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -27,6 +29,7 @@ import dev.zacsweers.metro.compiler.ir.createMetroMetadata
 import dev.zacsweers.metro.compiler.ir.doubleCheck
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
+import dev.zacsweers.metro.compiler.ir.forEachFieldRead
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionDecorator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphBindingExpressionScope
@@ -35,6 +38,7 @@ import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphTraceContextAccess
 import dev.zacsweers.metro.compiler.ir.graph.expressions.ProviderExpressionOrigin
 import dev.zacsweers.metro.compiler.ir.graph.expressions.ProviderExpressionRequest
 import dev.zacsweers.metro.compiler.ir.graph.sharding.IrGraphShardGenerator
+import dev.zacsweers.metro.compiler.ir.graph.sharding.MultibindingShards
 import dev.zacsweers.metro.compiler.ir.graph.sharding.Shard
 import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardBinding
 import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardExpressionContext
@@ -50,8 +54,8 @@ import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.remapTypes
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
-import dev.zacsweers.metro.compiler.ir.readsField
 import dev.zacsweers.metro.compiler.ir.regularParameters
+import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
@@ -101,6 +105,7 @@ import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrSetField
 import org.jetbrains.kotlin.ir.irAttribute
+import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeOrFail
@@ -194,6 +199,7 @@ internal class IrGraphGenerator(
 
   private var convertedProviderKeys: Set<IrContextualTypeKey> = emptySet()
   private val functionNameAllocators = mutableMapOf<IrClass, NameAllocator>()
+  private val multibindingShards = MultibindingShards(this, graphClass, classNameAllocator)
 
   private fun functionNamesFor(owner: IrClass): NameAllocator =
     functionNameAllocators.getOrPut(owner) {
@@ -360,9 +366,10 @@ internal class IrGraphGenerator(
             )
             .generateShards(diagnosticTag = diagnosticTag)
         }
-      codegenStats?.shards = shardResult?.takeUnless { it.isGraphAsShard }?.shards?.size ?: 0
 
       if (shardResult != null) {
+        multibindingShards.registerShards(shardResult)
+
         // Create shard field properties on the main class (only for nested shards)
         val shardFields = trace("Create shard fields") { createShardFieldProperties(shardResult) }
 
@@ -430,6 +437,14 @@ internal class IrGraphGenerator(
       }
 
       trace("Generate lifecycle close") { lifecycle.implementClose() }
+
+      // A collection can need its own shards even when all binding properties fit in the graph.
+      val propertyShards = shardResult?.takeUnless { it.isGraphAsShard }?.shards?.size ?: 0
+      val shardCount = propertyShards + multibindingShards.additionalShardCount
+      codegenStats?.shards = shardCount
+      if (shardCount == 0 && shardResult != null) {
+        warnIfShardingThresholdNotReached(shardBindings.size)
+      }
 
       if (!graphClass.origin.isSyntheticGeneratedGraph) {
         trace("Generate Metro metadata") {
@@ -508,7 +523,7 @@ internal class IrGraphGenerator(
     traceContextProperty: IrProperty?,
   ): GraphExpressionGenerator.Factory {
     return GraphExpressionGenerator.Factory(
-      functionNamesFor = ::functionNamesFor,
+      newMultibindingChunk = ::newMultibindingChunk,
       context = this@IrGraphGenerator,
       traceScope = this@IrGraphGenerator,
       node = node,
@@ -521,6 +536,40 @@ internal class IrGraphGenerator(
       codegenStats = codegenStats,
       bindingExpressionDecorator = bindingExpressionDecorator,
       suspendFactoryGenerator = suspendFactoryGenerator,
+    )
+  }
+
+  private fun newMultibindingChunk(receiver: IrClass, entryCount: Int): IrSimpleFunction {
+    val owner = multibindingShards.ownerFor(receiver, entryCount)
+    val isLocal = owner == receiver
+
+    // Calling a static helper on another shard never reads that shard during initialization.
+    return owner.addFunction(
+      functionNamesFor(owner).newName("addMultibindingChunk"),
+      irBuiltIns.unitType,
+      visibility =
+        if (isLocal) {
+          DescriptorVisibilities.PRIVATE
+        } else {
+          DescriptorVisibilities.INTERNAL
+        },
+      isStatic = !isLocal,
+    )
+  }
+
+  private fun warnIfShardingThresholdNotReached(bindingCount: Int) {
+    // Only warn when the user explicitly changed the threshold and expected sharding to occur.
+    val threshold = options.keysPerGraphShard
+    if (!options.enableGraphSharding || threshold == DEFAULT_KEYS_PER_GRAPH_SHARD) {
+      return
+    }
+
+    reportCompat(
+      graphClass,
+      MetroDiagnostics.METRO_WARNING,
+      "Graph sharding is configured with keysPerGraphShard=$threshold, " +
+        "but graph '${graphClass.name.asString()}' has only $bindingCount bindings " +
+        "(threshold is $threshold), so sharding is not applied.",
     )
   }
 
@@ -1376,6 +1425,10 @@ internal class IrGraphGenerator(
         )
       }
     }
+
+    if (!shardResult.isGraphAsShard) {
+      removeUnreadGraphProperties(shardResult.shards)
+    }
   }
 
   /** Processes a single shard, generating its property initializers and constructor code. */
@@ -1517,21 +1570,36 @@ internal class IrGraphGenerator(
         )
       }
     }
-
-    if (!shard.isGraphAsShard) {
-      shard.removeGraphPropertyIfUnread()
-    }
   }
 
   /**
-   * Removes a nested shard's `graph` property when nothing outside its constructor reads it. The
-   * constructor reads its parameter instead.
+   * Removes each shard's `graph` property when nothing outside its constructor reads it. The
+   * constructor reads its parameter instead. A multibinding helper in another shard can be the only
+   * reader of the field, so check the whole graph after generating all the shards.
    */
-  private fun Shard.removeGraphPropertyIfUnread() {
+  private fun removeUnreadGraphProperties(shards: List<Shard>) {
+    val unread = mutableMapOf<IrFieldSymbol, Shard>()
+    for (shard in shards) {
+      val field = shard.graphProperty?.backingField ?: continue
+      unread[field.symbol] = shard
+    }
+
+    if (unread.isEmpty()) {
+      return
+    }
+
+    graphClass.forEachFieldRead { unread.remove(it) }
+
+    for (shard in unread.values) {
+      shard.removeGraphProperty()
+    }
+  }
+
+  private fun Shard.removeGraphProperty() {
     val property = graphProperty ?: return
     val graphField = property.backingField ?: return
-    if (shardClass.readsField(graphField)) return
     val constructorBody = shardClass.primaryConstructor?.body as? IrBlockBody ?: return
+
     constructorBody.statements.removeAll { it is IrSetField && it.symbol == graphField.symbol }
     shardClass.declarations.remove(property)
     graphProperty = null

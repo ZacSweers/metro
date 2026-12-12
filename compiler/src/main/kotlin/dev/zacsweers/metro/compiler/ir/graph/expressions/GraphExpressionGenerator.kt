@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph.expressions
 
-import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -112,7 +111,7 @@ private constructor(
   ) {
 
   class Factory(
-    val functionNamesFor: (IrClass) -> NameAllocator,
+    val newMultibindingChunk: (IrClass, Int) -> IrSimpleFunction,
     private val context: IrMetroContext,
     private val traceScope: TraceScope,
     val node: GraphNode.Local,

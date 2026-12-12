@@ -319,9 +319,11 @@ Default `0` disables chunking. Each chunk holds up to N contributions plus their
 
 ### `multibinding-chunk-size`
 
-On all targets, Metro splits map and set builders into private methods when the number of contributions exceeds `multibinding-chunk-size`. The default is `64`. For a map with 65 entries, one method adds the first 64 entries and a second adds the last entry to the same builder. Each `@ElementsIntoSet` collection counts as one contribution.
+On all targets, Metro splits map and set builders into helper methods when the number of contributions exceeds `multibinding-chunk-size`. The default is `64`. For a map with 65 entries, one method adds the first 64 entries and a second adds the last entry to the same builder. Each `@ElementsIntoSet` collection counts as one contribution.
 
 Chunking keeps generated methods small even when [`multibinding-getter-threshold`](#multibinding-getter-threshold) gives the multibinding its own getter.
+
+Graph extensions can reuse a parent's helpers for entries that stay together in the same order and resolve to the same bindings. When graph sharding is enabled, Metro also distributes helpers across classes using `keys-per-graph-shard`.
 
 Values below `2` disable chunking. In Gradle, use the raw compiler option.
 
