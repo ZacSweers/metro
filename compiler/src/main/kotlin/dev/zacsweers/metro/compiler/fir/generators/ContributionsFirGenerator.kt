@@ -188,7 +188,7 @@ internal class ContributionsFirGenerator(
   private fun List<Contribution.BindingContribution>.needsSyntheticScopedProvider(): Boolean =
     size > 1 && first().annotatedType.isScoped()
 
-  private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session) }
+  private val typeResolverFactory by lazy { MetroFirTypeResolver.forContributions(session) }
 
   // Maps holder ClassId -> info. Only populated for generateContributionProviders mode.
   // This uses a simple map because the holder ClassId is deterministic (no scope resolution
@@ -1155,20 +1155,9 @@ internal class ContributionsFirGenerator(
     if (contributionHolder != null) {
       val containerClassId = owner.classId.createNestedClassId(name)
       val containerScope = contributionHolder.scopeForContainer(containerClassId) ?: return null
-      val contributingSymbol = contributionHolder.contributingClassSymbol
-      val contributionAnnotations =
-        contributingSymbol.resolvedCompilerAnnotationsWithClassIds
-          .annotationsIn(session, session.classIds.allContributesAnnotations)
-          .toList()
 
-      // Match the computed name using the full scope identity. Find all annotations for this
-      // scope to collect replaces from all of them.
-      val typeResolver = typeResolverFactory.create(contributingSymbol)
-      val matchingAnnotations = contributionAnnotations.filter { annotation ->
-        annotation.resolvedScopeClassId(session, typeResolver) == containerScope
-      }
-      if (matchingAnnotations.isEmpty()) return null
-      val scopeArg = matchingAnnotations.firstNotNullOfOrNull { it.scopeArgument(session) }
+      // The generated holder has no imports. Use the scope resolved in the contributing class.
+      val scopeArg = buildClassReference(session, containerScope)
 
       return createNestedClass(
           owner,
@@ -1185,7 +1174,7 @@ internal class ContributionsFirGenerator(
               buildMetroContributionAnnotation().apply {
                 replaceArgumentMapping(
                   buildAnnotationArgumentMapping {
-                    scopeArg?.let { this.mapping[Symbols.Names.scope] = it }
+                    this.mapping[Symbols.Names.scope] = scopeArg
                   },
                 )
               },
@@ -1355,17 +1344,15 @@ internal class ContributionsFirGenerator(
     }
   }
 
-  private fun buildContributesToAnnotation(scopeArg: FirGetClassCall?): FirAnnotation {
+  private fun buildContributesToAnnotation(scopeArg: FirGetClassCall): FirAnnotation {
     val classId = ClassId(Symbols.FqNames.metroRuntimePackage, Name.identifier("ContributesTo"))
     return buildSimpleAnnotation {
       session.symbolProvider.getClassLikeSymbolByClassId(classId) as FirRegularClassSymbol
     }
       .apply {
-        if (scopeArg != null) {
-          replaceArgumentMapping(
-            buildAnnotationArgumentMapping { this.mapping[Symbols.Names.scope] = scopeArg },
-          )
-        }
+        replaceArgumentMapping(
+          buildAnnotationArgumentMapping { this.mapping[Symbols.Names.scope] = scopeArg },
+        )
       }
   }
 

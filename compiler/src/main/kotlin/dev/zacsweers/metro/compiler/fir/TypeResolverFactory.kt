@@ -23,6 +23,8 @@ import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.FirUserTypeRef
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.coneTypeOrNull
+import org.jetbrains.kotlin.fir.types.constructClassLikeType
+import org.jetbrains.kotlin.name.ClassId
 
 /**
  * A custom type resolver focused on resolving [FirTypeRef] instances potentially from other files
@@ -51,7 +53,10 @@ public sealed interface MetroFirTypeResolver {
     }
   }
 
-  private class FactoryImpl(private val session: FirSession) : Factory {
+  private class FactoryImpl(
+    private val session: FirSession,
+    private val enclosingScopes: FirSupertypeLookup? = null,
+  ) : Factory {
     private val scopeSession = ScopeSession()
     private val resolversByFile = mutableMapOf<FirFile, LocalMetroFirTypeResolver?>()
     private val externalResolver by lazy { ExternalMetroFirTypeResolver(session) }
@@ -66,7 +71,12 @@ public sealed interface MetroFirTypeResolver {
         allSessions.firstNotNullOfOrNull {
           it.firProvider.getFirClassifierContainerFileIfAny(classSymbol)
         } ?: return null
-      return create(file)
+      val fileResolver = create(file) ?: return null
+      if (enclosingScopes == null || !classSymbol.classId.isNestedClass) {
+        return fileResolver
+      }
+
+      return ContributionTypeResolver(classSymbol.classId, enclosingScopes, fileResolver)
     }
 
     context(compatContext: CompatContext)
@@ -89,11 +99,30 @@ public sealed interface MetroFirTypeResolver {
 
     private fun create(file: FirFile): MetroFirTypeResolver? {
       return resolversByFile.getOrPut(file) {
-        val scopes = createImportingScopes(file, session, scopeSession)
+        // Kotlin builds importing scopes from lowest to highest priority.
+        val scopes = createImportingScopes(file, session, scopeSession).asReversed()
         val configuration =
           session.compatContext.createTypeResolutionConfigurationCompat(scopes, useSiteFile = file)
         LocalMetroFirTypeResolver(session, configuration)
       }
+    }
+  }
+
+  /** Contribution class literals can refer to a sibling of any enclosing class. */
+  private class ContributionTypeResolver(
+    private val owner: ClassId,
+    private val lookup: FirSupertypeLookup,
+    private val fileResolver: MetroFirTypeResolver,
+  ) : MetroFirTypeResolver {
+    override fun resolveType(typeRef: FirTypeRef): ConeKotlinType {
+      if (typeRef is FirUserTypeRef && typeRef.qualifier.isNotEmpty()) {
+        val nested = lookup.enclosingClassifierOrNull(owner, typeRef.qualifier.map { it.name })
+        if (nested != null) {
+          return nested.constructClassLikeType()
+        }
+      }
+
+      return fileResolver.resolveType(typeRef)
     }
   }
 
@@ -146,6 +175,9 @@ public sealed interface MetroFirTypeResolver {
   }
 
   public companion object {
+    internal fun forContributions(session: FirSession): Factory =
+      FactoryImpl(session, FirSupertypeLookup(session))
+
     // For cases where we use this in IR, types are already resolved so just read coneType
     internal fun forIrUse(): MetroFirTypeResolver = IrMetroFirTypeResolver
   }

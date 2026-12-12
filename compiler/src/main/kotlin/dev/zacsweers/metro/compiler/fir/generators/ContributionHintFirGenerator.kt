@@ -80,7 +80,7 @@ internal class ContributionHintFirGenerator(
       .distinct()
   }
 
-  private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session) }
+  private val typeResolverFactory by lazy { MetroFirTypeResolver.forContributions(session) }
 
   private val contributedClassesByScope:
     FirCache<Unit, Map<CallableId, Set<FirClassSymbol<*>>>, Unit> =
