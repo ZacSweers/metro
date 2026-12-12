@@ -59,6 +59,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
+import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.builders.IrBuilder
@@ -150,6 +151,12 @@ public interface CompatContext {
     positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory2DelegateProvider<A, B>
+
+  public fun resolveTypeCompat(
+    session: FirSession,
+    typeRef: FirTypeRef,
+    configuration: TypeResolutionConfiguration,
+  ): ConeKotlinType
 
   /** Creates a file type-resolution configuration across Kotlin constructor signature changes. */
   public fun createTypeResolutionConfigurationCompat(

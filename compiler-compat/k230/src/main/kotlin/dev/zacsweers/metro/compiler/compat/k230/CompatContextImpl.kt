@@ -93,7 +93,9 @@ import org.jetbrains.kotlin.fir.plugin.ClassBuildingContext
 import org.jetbrains.kotlin.fir.plugin.SimpleFunctionBuildingContext
 import org.jetbrains.kotlin.fir.plugin.createMemberFunction as createMemberFunctionNative
 import org.jetbrains.kotlin.fir.plugin.createTopLevelFunction as createTopLevelFunctionNative
+import org.jetbrains.kotlin.fir.resolve.SupertypeSupplier
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
+import org.jetbrains.kotlin.fir.resolve.typeResolver
 import org.jetbrains.kotlin.fir.scopes.FirScope
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
@@ -105,6 +107,7 @@ import org.jetbrains.kotlin.fir.toEffectiveVisibility
 import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
+import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.constructType
 import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.IrElement
@@ -617,6 +620,24 @@ public class CompatContextImpl : CompatContext {
     }
 
     return deepCopyWithSymbols(initialParent) { remapper }
+  }
+
+  override fun resolveTypeCompat(
+    session: FirSession,
+    typeRef: FirTypeRef,
+    configuration: TypeResolutionConfiguration,
+  ): ConeKotlinType {
+    return session.typeResolver
+      .resolveType(
+        typeRef = typeRef,
+        configuration = configuration,
+        areBareTypesAllowed = true,
+        isOperandOfIsOperator = false,
+        resolveDeprecations = false,
+        supertypeSupplier = SupertypeSupplier.Default,
+        expandTypeAliases = false,
+      )
+      .type
   }
 
   public class Factory : CompatContext.Factory {
