@@ -95,6 +95,8 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 public interface CompatContext {
+  public fun IrPackageFragment.canSeeInternalsOfCompat(other: IrPackageFragment): Boolean
+
   public fun IrModuleFragment.createFileCompat(
     fileEntry: IrFileEntry,
     packageName: FqName,

@@ -135,6 +135,7 @@ import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.createEmptyExternalPackageFragment as createEmptyExternalPackageFragmentNative
 import org.jetbrains.kotlin.ir.declarations.impl.IrFileImpl
+import org.jetbrains.kotlin.ir.declarations.moduleDescriptor
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
@@ -142,11 +143,13 @@ import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
+import org.jetbrains.kotlin.ir.symbols.impl.DescriptorlessExternalPackageFragmentSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.getValueArgument as getValueArgumentNative
+import org.jetbrains.kotlin.library.KOTLIN_JS_STDLIB_NAME
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
@@ -674,6 +677,15 @@ public class CompatContextImpl : CompatContext {
     b: B,
   ) {
     reportOn(element, factory, a, b)
+  }
+
+  override fun IrPackageFragment.canSeeInternalsOfCompat(other: IrPackageFragment): Boolean {
+    if (other.symbol is DescriptorlessExternalPackageFragmentSymbol) {
+      // Kotlin moves JS stdlib intrinsics to a separate module without a descriptor.
+      return this is IrFile && module.name.asString() == "<$KOTLIN_JS_STDLIB_NAME>"
+    }
+
+    return moduleDescriptor.shouldSeeInternalsOf(other.moduleDescriptor)
   }
 
   override fun IrModuleFragment.createFileCompat(

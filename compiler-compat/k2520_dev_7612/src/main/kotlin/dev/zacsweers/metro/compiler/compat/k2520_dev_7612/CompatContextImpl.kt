@@ -66,9 +66,11 @@ import org.jetbrains.kotlin.ir.IrFileEntry
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.declarations.impl.IrFileImpl
 import org.jetbrains.kotlin.ir.symbols.impl.IrFileSymbolImpl
 import org.jetbrains.kotlin.ir.util.TypeRemapper
+import org.jetbrains.kotlin.ir.util.canSeeInternalsOf
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.FqName
@@ -285,6 +287,10 @@ public class CompatContextImpl : CompatContext by DelegateType() {
     b: B,
   ) {
     reportOn(element, factory, a, b)
+  }
+
+  override fun IrPackageFragment.canSeeInternalsOfCompat(other: IrPackageFragment): Boolean {
+    return module.canSeeInternalsOf(other.module)
   }
 
   override fun IrModuleFragment.createFileCompat(
