@@ -23,6 +23,7 @@ Changelog
 - **[core]** Report a `Metro/MultibindingConflict` error when `@Multibinds` declarations for the same set or map disagree on `allowEmpty`. Omitting `allowEmpty` is equivalent to setting it to `false`.
 - **[FIR]** Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like `kotlin.Result`, when a declaration or explicit import in the file has the same name.
 - **[FIR]** Metro incorrectly marked the generated `invoke()` method for injected composable functions with `@Stable`. It now uses `@NonRestartableComposable`.
+- **[FIR]** Fix `SUPERTYPE_APPEARS_TWICE` when a graph's `companion object` already declares the graph's factory interface as a supertype.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[IR]** Report duplicate bindings instead of crashing when two accessors on the same `@Includes` input supply the same binding, such as `Lazy<T>` and `T`.
