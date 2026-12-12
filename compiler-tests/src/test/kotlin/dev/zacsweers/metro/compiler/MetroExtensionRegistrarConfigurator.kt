@@ -150,6 +150,9 @@ class MetroExtensionRegistrarConfigurator(
       module.directives.singleOrZeroValue(MetroDirectives.MERGED_SUPERTYPE_CHUNK_SIZE)?.let {
         mergedSupertypeChunkSize = it
       }
+      module.directives.singleOrZeroValue(MetroDirectives.MULTIBINDING_CHUNK_SIZE)?.let {
+        multibindingChunkSize = it
+      }
       module.directives.singleOrZeroValue(MetroDirectives.MULTIBINDING_GETTER_THRESHOLD)?.let {
         multibindingGetterThreshold = it
       }
