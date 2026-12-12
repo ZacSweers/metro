@@ -1,0 +1,34 @@
+FILE: IndependentGeneratedSupertypes.kt
+    package test
+
+    public final annotation class GenerateGraphFactory : R|kotlin/Annotation| {
+        public constructor(): R|test/GenerateGraphFactory| {
+            super<R|kotlin/Any|>()
+        }
+
+    }
+    @R|dev/zacsweers/metro/ContributesTo|(scope = <getClass>(Q|dev/zacsweers/metro/AppScope|) [evaluated = <getClass>(Q|dev/zacsweers/metro/AppScope|)]) public abstract interface Service : R|kotlin/Any| {
+        public abstract val text: R|kotlin/String|
+            public get(): R|kotlin/String|
+
+        @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) @R|dev/zacsweers/metro/internal/MetroContribution|(scope = <getClass>(Q|dev/zacsweers/metro/AppScope|)) public abstract interface MetroContributionToAppScope : R|test/Service| {
+        }
+
+    }
+    @R|test/GenerateGraphFactory|() public final class Application : R|kotlin/Any| {
+        public constructor(): R|test/Application| {
+            super<R|kotlin/Any|>()
+        }
+
+        @R|dev/zacsweers/metro/DependencyGraph|(scope = <getClass>(Q|dev/zacsweers/metro/AppScope|)) public abstract interface AppGraph : R|test/Service|, R|test/Service.MetroContributionToAppScope| {
+            @R|dev/zacsweers/metro/DependencyGraph.Factory|() public abstract interface Factory : R|kotlin/Any| {
+                public abstract fun create(@R|dev/zacsweers/metro/Provides|() text: R|kotlin/String|): R|test/Application.AppGraph|
+
+            }
+
+        }
+
+    }
+    public final fun service(graph: R|test/Application.AppGraph|): R|test/Service| {
+        ^service R|<local>/graph|
+    }
