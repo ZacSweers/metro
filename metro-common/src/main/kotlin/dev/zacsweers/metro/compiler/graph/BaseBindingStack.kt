@@ -73,9 +73,19 @@ public interface BaseBindingStack<
     public val chainRoot: String?
       get() = null
 
-    public fun render(graph: FqName, short: Boolean): String {
+    /**
+     * Renders this entry as trace text. Set [forDiagnostic] when the text goes in an error report.
+     * The key then renders with [BaseTypeKey.renderDiagnostic].
+     */
+    public fun render(graph: FqName, short: Boolean, forDiagnostic: Boolean = false): String {
       return buildString {
-        append(displayTypeKey.render(short))
+        val renderedKey =
+          if (forDiagnostic) {
+            displayTypeKey.renderDiagnostic(short)
+          } else {
+            displayTypeKey.render(short)
+          }
+        append(renderedKey)
         usage?.let {
           append(' ')
           append(it)

@@ -79,18 +79,48 @@ private constructor(
     includeQualifier: Boolean,
     useRelativeClassNames: Boolean,
   ): String =
-    renderForDiagnostic(
+    renderWithOptions(
       short = short,
       includeQualifier = includeQualifier,
       useOriginalQualifier = false,
       useRelativeClassNames = useRelativeClassNames,
     )
 
-  fun renderForDiagnostic(
+  /**
+   * Renders the same key as [render] for an error report. The qualifier leaves out the arguments
+   * its use site didn't write, so `@Tagged Int` doesn't print as `@Tagged(<null>) Int`.
+   *
+   * A multibinding element keeps its synthetic qualifier here, as it does in [render]. Call
+   * [renderWithOptions] to print the multibinding's own qualifier.
+   */
+  override fun renderDiagnostic(
+    short: Boolean,
+    includeQualifier: Boolean,
+    useRelativeClassNames: Boolean,
+  ): String =
+    renderWithOptions(
+      short = short,
+      includeQualifier = includeQualifier,
+      useOriginalQualifier = false,
+      useRelativeClassNames = useRelativeClassNames,
+      omitDefaultedArguments = true,
+    )
+
+  /**
+   * Renders this key with each option set by the caller. [render] and [renderDiagnostic] call it
+   * with fixed options.
+   *
+   * [omitDefaultedArguments] renders the qualifier with [IrAnnotation.renderForDiagnostic]. That
+   * leaves out the arguments its use site didn't write. It's off by default because [render] and
+   * [toString] share this function. Report files and graph metadata print their text. Set it for
+   * text that goes in an error report.
+   */
+  fun renderWithOptions(
     short: Boolean,
     includeQualifier: Boolean = true,
     useOriginalQualifier: Boolean = includeQualifier,
     useRelativeClassNames: Boolean = false,
+    omitDefaultedArguments: Boolean = false,
   ): String = buildString {
     if (includeQualifier) {
       var qualifierToRender = qualifier
@@ -100,7 +130,13 @@ private constructor(
         multibindingKeyData?.multibindingTypeKey?.let { qualifierToRender = it.qualifier }
       }
       qualifierToRender?.let {
-        append(it.render(short, useRelativeClassNames = useRelativeClassNames))
+        val renderedQualifier =
+          if (omitDefaultedArguments) {
+            it.renderForDiagnostic(short, useRelativeClassNames = useRelativeClassNames)
+          } else {
+            it.render(short, useRelativeClassNames = useRelativeClassNames)
+          }
+        append(renderedQualifier)
         append(" ")
       }
     }

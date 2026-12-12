@@ -284,10 +284,11 @@ private fun StringBuilder.renderForDiagnosticImpl(
       parameters.contextParameters.joinTo(this, ", ", prefix = "context(", postfix = ")\n") {
         it.name.asString() +
           ": " +
-          it.typeKey.renderForDiagnostic(
+          it.typeKey.renderWithOptions(
             short = short,
             includeQualifier = true,
             useOriginalQualifier = true,
+            omitDefaultedArguments = true,
           )
       }
     }
@@ -327,14 +328,15 @@ private fun StringBuilder.renderForDiagnosticImpl(
       append('(')
     }
     it.typeKey.qualifier?.let { qualifier ->
-      append(qualifier.render(short = short, "receiver"))
+      append(qualifier.renderForDiagnostic(short = short, useSiteTarget = "receiver"))
       append(' ')
     }
     append(
-      it.typeKey.renderForDiagnostic(
+      it.typeKey.renderWithOptions(
         short = short,
         includeQualifier = true,
         useOriginalQualifier = true,
+        omitDefaultedArguments = true,
       ),
     )
     if (format.isCall) {
@@ -361,10 +363,11 @@ private fun StringBuilder.renderForDiagnosticImpl(
     paramsToDisplay.joinTo(this, ", ", prefix = "(", postfix = ")") {
       it.name.asString() +
         ": " +
-        it.typeKey.renderForDiagnostic(
+        it.typeKey.renderWithOptions(
           short = short,
           includeQualifier = true,
           useOriginalQualifier = true,
+          omitDefaultedArguments = true,
         )
     }
   } else if (!isProperty) {
@@ -374,7 +377,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
   if (typeKey != null && !(declaration is IrFunction && type.isUnit())) {
     append(": ")
     val returnTypeString =
-      typeKey.renderForDiagnostic(
+      typeKey.renderWithOptions(
         short = short,
         includeQualifier = false,
         useOriginalQualifier = true,
@@ -543,16 +546,16 @@ private fun StringBuilder.renderAnnotations(
   val annotationStrings =
     with(annotations) {
       buildList {
-        qualifier?.let { add(it.render(short = short)) }
+        qualifier?.let { add(it.renderForDiagnostic(short = short)) }
         if (isBinds) add("@Binds")
         if (isProvides) add("@Provides")
         if (isIntoSet) add("@IntoSet")
         if (isElementsIntoSet) add("@ElementsIntoSet")
         if (isMultibinds) add("@Multibinds")
         if (isBindsOptionalOf) add("@BindsOptionalOf")
-        scope?.let { add(it.render(short = short)) }
+        scope?.let { add(it.renderForDiagnostic(short = short)) }
         if (isIntoMap) add("@IntoMap")
-        mapKey?.let { add(it.render(short = short)) }
+        mapKey?.let { add(it.renderForDiagnostic(short = short)) }
         if (isClass) {
           if (isInject) add("@Inject")
         }
