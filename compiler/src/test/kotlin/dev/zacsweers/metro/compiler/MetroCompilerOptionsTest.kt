@@ -14,6 +14,29 @@ class MetroCompilerOptionsTest {
   private val compatContext by lazy { CompatContext.create() }
 
   @Test
+  fun `multibinding chunks default to 64 contributions`() {
+    assertThat(MetroOptions.buildOptions {}.multibindingChunkSize).isEqualTo(64)
+    assertThat(loadOptions("2.4.20").multibindingChunkSize).isEqualTo(64)
+  }
+
+  @Test
+  fun `raw compiler options preserve the multibinding chunk size`() {
+    for (size in listOf(-1, 0, 1, 2, 128)) {
+      val options = MetroOptions.buildOptions {
+        applyRawOption("multibinding-chunk-size", size.toString())
+      }
+      assertThat(options.multibindingChunkSize).isEqualTo(size)
+      assertThat(options.toBuilder().build().multibindingChunkSize).isEqualTo(size)
+
+      val loaded =
+        loadOptions("2.4.20") {
+          MetroOption.MULTIBINDING_CHUNK_SIZE.raw.put(this, size.toString())
+        }
+      assertThat(loaded.multibindingChunkSize).isEqualTo(size)
+    }
+  }
+
+  @Test
   fun `provider getters are disabled by default`() {
     assertThat(MetroOptions.buildOptions {}.forceProviderGetters).isFalse()
     assertThat(loadOptions("2.4.20").forceProviderGetters).isFalse()

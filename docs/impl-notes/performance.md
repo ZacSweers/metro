@@ -483,6 +483,14 @@ The short example represents the real 25-initializer limit. Other constructor se
 
 `statements-per-init-fun` controls this limit. The same limit also bounds switching-provider dispatch helpers.
 
+### Multibinding builders
+
+Metro applies [`multibinding-chunk-size`](../performance.md#multibinding-chunk-size) after choosing where to build a map or set. It generates private helpers on the class that owns the builder, so shared getters and provider reuse stay unchanged. The limit is independent of `statements-per-init-fun`.
+
+The caller invokes the helpers in contribution order and passes the same builder to each. Direct requests pass the mutable receiver of `buildMap` or `buildSet`. Provider requests and runtime tracing pass the factory builder. If a shard constructor or switching provider holds the graph in a local variable, it also passes that reference to each helper.
+
+Direct sets evaluate each `@ElementsIntoSet` collection once. Metro uses local variables for collections that fit in one chunk. When the collections alone exceed the limit, helpers store them in a list so the caller can loop over them twice. The first loop adds their sizes to the individual contribution count to compute capacity. The second appends the collections after all the individual elements.
+
 ### Graph sharding
 
 Graph sharding is enabled by default. The default target is 2,000 binding keys per shard.
@@ -677,6 +685,7 @@ Use ordinary box tests for small generated shapes and IR dump tests when generat
 | `keys-per-graph-shard`            | `2000`        | Sets the target number of bindings per shard        |
 | `enable-switching-providers`      | `false`       | Keeps ordinary binding-specific provider generation |
 | `merged-supertype-chunk-size`     | `0`           | Leaves contribution supertypes unchunked            |
+| `multibinding-chunk-size`         | `64`          | Limits contributions per multibinding helper        |
 | `multibinding-getter-threshold`   | `25`          | Gives larger single-reader multibindings a getter   |
 | `generate-static-annotations`     | `true`        | Adds platform static factory entry points           |
 | `enable-provider-inlining`        | `true`        | Inlines eligible constant providers                 |

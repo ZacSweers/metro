@@ -293,7 +293,7 @@ kotlin.internal.jvm.enableKmpClasspathMetadataForIncrementalCompilation=true
 
 ## Scaling to Very Large Graphs
 
-For graphs aggregating thousands of contributions, two opt-in knobs help work around JVM and Kotlin metadata size limits. Both are power-user features and unnecessary for typical graphs.
+Large graphs can hit JVM limits on method size or class signatures. Metro splits large multibinding builders automatically. For graphs with thousands of contributed supertypes, you can also move merging to IR and group supertypes into intermediate interfaces.
 
 ### `@MergeContributionsInIr`
 
@@ -316,6 +316,22 @@ metro {
 ```
 
 Default `0` disables chunking. Each chunk holds up to N contributions plus their promoted parent interfaces, so the chunk count tracks the contribution count rather than the raw supertype count. Most useful paired with `@MergeContributionsInIr` for the largest graphs.
+
+### `multibinding-chunk-size`
+
+On all targets, Metro splits map and set builders into private methods when the number of contributions exceeds `multibinding-chunk-size`. The default is `64`. For a map with 65 entries, one method adds the first 64 entries and a second adds the last entry to the same builder. Each `@ElementsIntoSet` collection counts as one contribution.
+
+Chunking keeps generated methods small even when [`multibinding-getter-threshold`](#multibinding-getter-threshold) gives the multibinding its own getter.
+
+Values below `2` disable chunking. In Gradle, use the raw compiler option.
+
+```kotlin
+metro {
+  compilerOptions.put("multibinding-chunk-size", "0")
+}
+```
+
+With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:multibinding-chunk-size=0`.
 
 ### `multibinding-getter-threshold`
 

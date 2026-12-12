@@ -154,6 +154,7 @@ abstract class MetroCompilerTest {
             KEYS_PER_GRAPH_SHARD -> processor.option(entry.raw.cliOption, keysPerGraphShard)
             MERGED_SUPERTYPE_CHUNK_SIZE ->
               processor.option(entry.raw.cliOption, mergedSupertypeChunkSize)
+            MULTIBINDING_CHUNK_SIZE -> processor.option(entry.raw.cliOption, multibindingChunkSize)
             MULTIBINDING_GETTER_THRESHOLD ->
               processor.option(entry.raw.cliOption, multibindingGetterThreshold)
             FORCE_PROVIDER_GETTERS -> processor.option(entry.raw.cliOption, forceProviderGetters)

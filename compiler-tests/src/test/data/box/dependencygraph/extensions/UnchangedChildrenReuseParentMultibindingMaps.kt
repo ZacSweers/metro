@@ -1,3 +1,7 @@
+// MULTIBINDING_CHUNK_SIZE: 2
+// ENABLE_GRAPH_SHARDING: true
+// KEYS_PER_GRAPH_SHARD: 2
+
 // https://github.com/ZacSweers/metro/discussions/2923#discussioncomment-18823579
 
 @Qualifier annotation class Named
@@ -14,6 +18,7 @@
 object Bindings {
   @Provides @IntoMap @StringKey("first") fun first(): Item = Item()
   @Provides @IntoMap @StringKey("second") fun second(): Item = Item()
+  @Provides @IntoMap @StringKey("other") fun other(): Item = Item()
   @Provides @IntoSet @Named fun name(): String = "parent"
 }
 
@@ -60,12 +65,13 @@ fun box(): String {
   val child = graph.child
   val registry = child.registry
   assertTrue(registry !== child.registry)
-  assertEquals(setOf("first", "second"), registry.values.keys)
+  assertEquals(setOf("first", "second", "other"), registry.values.keys)
   assertEquals(registry.values.keys, registry.providers.keys)
   assertEquals(registry.values.keys, registry.lazies.keys)
   assertEquals(setOf("parent"), registry.names)
   assertTrue(registry.empty.isEmpty())
   assertTrue(registry.providers.getValue("first")() !== registry.providers.getValue("first")())
+  assertSame(graph.providers.getValue("other"), registry.providers.getValue("other"))
   val itemLazy = registry.lazies.getValue("first")
   assertTrue(itemLazy.value === itemLazy.value)
   assertEquals(registry.values.keys, child.values.keys)
@@ -75,6 +81,6 @@ fun box(): String {
   val mapLazy = child.lazy
   assertTrue(mapLazy.value === mapLazy.value)
   assertEquals(registry.values.keys, graph.sibling.registry.values.keys)
-  assertEquals(setOf("first", "second", "third"), child.grandchild.registry.values.keys)
+  assertEquals(setOf("first", "second", "other", "third"), child.grandchild.registry.values.keys)
   return "OK"
 }
