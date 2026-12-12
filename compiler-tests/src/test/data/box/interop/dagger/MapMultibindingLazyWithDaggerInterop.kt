@@ -1,6 +1,7 @@
 // Test for Dagger interop map multibinding with Lazy values
 // Tests that Map<K, Lazy<V>> and Map<K, Provider<Lazy<V>>> work correctly with Dagger interop
 // ENABLE_DAGGER_INTEROP
+// MULTIBINDING_CHUNK_SIZE: 2
 import dagger.Lazy
 import dagger.Module
 import javax.inject.Provider

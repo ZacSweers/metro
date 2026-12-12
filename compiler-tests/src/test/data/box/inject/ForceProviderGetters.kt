@@ -1,3 +1,4 @@
+// MULTIBINDING_CHUNK_SIZE: 2
 // FORCE_PROVIDER_GETTERS: true
 // ENABLE_GRAPH_SHARDING: true
 // KEYS_PER_GRAPH_SHARD: 2
@@ -31,8 +32,10 @@ interface AppGraph {
 
   @Provides @IntoSet fun firstSet(foo: Foo): Foo = foo
   @Provides @IntoSet fun secondSet(foo: Foo): Foo = foo
+  @Provides @IntoSet fun thirdSet(foo: Foo): Foo = foo
   @Provides @IntoMap @StringKey("first") fun firstMap(foo: Foo): Foo = foo
   @Provides @IntoMap @StringKey("second") fun secondMap(foo: Foo): Foo = foo
+  @Provides @IntoMap @StringKey("third") fun thirdMap(foo: Foo): Foo = foo
 }
 
 @GraphExtension
@@ -58,11 +61,11 @@ fun box(): String {
   val provider = graph.foo
   assertNotSame(provider(), provider())
   assertEquals(2, constructions)
-  assertEquals(2, graph.set().size)
-  assertEquals(setOf("first", "second"), graph.map().keys)
-  assertEquals(6, constructions)
+  assertEquals(3, graph.set().size)
+  assertEquals(setOf("first", "second", "third"), graph.map().keys)
+  assertEquals(8, constructions)
   val providers = graph.providerMap()
-  assertEquals(6, constructions)
+  assertEquals(8, constructions)
   // Map entries keep their providers across reads.
   assertSame(providers.getValue("first"), graph.providerMap().getValue("first"))
   assertNotSame(providers.getValue("first")(), providers.getValue("first")())
@@ -76,6 +79,6 @@ fun box(): String {
   assertNotSame(child.set, child.set)
   assertNotSame(child.foo(), graph.foo())
   assertSame(graph.scoped(), child.scoped())
-  assertEquals(2, child.set().size)
+  assertEquals(3, child.set().size)
   return "OK"
 }
