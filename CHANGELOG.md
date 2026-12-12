@@ -8,6 +8,7 @@ Changelog
 
 ### Fixes
 
+- **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
 
 1.6.1
