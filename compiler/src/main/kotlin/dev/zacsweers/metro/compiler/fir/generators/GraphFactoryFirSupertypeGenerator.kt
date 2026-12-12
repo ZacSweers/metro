@@ -75,7 +75,7 @@ internal class GraphFactoryFirSupertypeGenerator(
   override fun computeAdditionalSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
     resolvedSupertypes: List<FirResolvedTypeRef>,
-    typeResolver: CompatTypeResolver?,
+    typeResolver: CompatTypeResolver,
   ): List<ConeKotlinType> {
     val graph =
       classLikeDeclaration.getContainingDeclaration(session) as? FirClass ?: return emptyList()

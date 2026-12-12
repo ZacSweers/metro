@@ -109,7 +109,7 @@ internal class ContributedInterfaceSupertypeGenerator(
   override fun computeAdditionalSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
     resolvedSupertypes: List<FirResolvedTypeRef>,
-    typeResolver: CompatTypeResolver?,
+    typeResolver: CompatTypeResolver,
   ): List<ConeKotlinType> {
     return contributions.computeContributionSupertypes(
       classLikeDeclaration,

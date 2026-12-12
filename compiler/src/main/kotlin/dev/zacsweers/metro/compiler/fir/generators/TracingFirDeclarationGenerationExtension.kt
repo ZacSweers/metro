@@ -131,7 +131,7 @@ internal class TracingFirSupertypeGenerationExtension(
   override fun computeAdditionalSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
     resolvedSupertypes: List<FirResolvedTypeRef>,
-    typeResolver: CompatTypeResolver?,
+    typeResolver: CompatTypeResolver,
   ): List<ConeKotlinType> =
     session.trace(
       name = { "$tag.computeAdditionalSupertypes(${classLikeDeclaration.classId})" },

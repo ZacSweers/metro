@@ -35,6 +35,6 @@ public interface FirSupertypeGenerator {
   public fun computeAdditionalSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
     resolvedSupertypes: List<FirResolvedTypeRef>,
-    typeResolver: CompatTypeResolver?,
+    typeResolver: CompatTypeResolver,
   ): List<ConeKotlinType>
 }

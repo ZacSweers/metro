@@ -188,7 +188,7 @@ internal class LoggingFirSupertypeGenerationExtension(
   override fun computeAdditionalSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
     resolvedSupertypes: List<FirResolvedTypeRef>,
-    typeResolver: CompatTypeResolver?,
+    typeResolver: CompatTypeResolver,
   ): List<ConeKotlinType> {
     val additionalSupertypes =
       delegate.computeAdditionalSupertypes(classLikeDeclaration, resolvedSupertypes, typeResolver)
