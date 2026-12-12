@@ -76,12 +76,15 @@ internal class BindingPropertyContext(
   // The builder type distinguishes direct collections from each of the factory variants.
   private val chunks by irLazy { mutableMapOf<IrType, MutableMap<IrTypeKey, MultibindingChunk>>() }
 
+  /** Records a helper so extension graphs can find it with [reusableChunk]. */
   fun registerChunk(builderType: IrType, chunk: MultibindingChunk) {
     val byFirstKey = chunks.getOrPut(builderType) { mutableMapOf() }
     byFirstKey[chunk.keys.first()] = chunk
   }
 
   /**
+   * Returns an ancestor's helper that adds the same run of [entries] starting at [start], if any.
+   *
    * A child contribution can land anywhere in the sorted entries. Match the entire run starting at
    * [start] so an insertion only invalidates the helper it splits. A child can also replace a
    * dependency of an inherited contribution without changing the contribution's key.

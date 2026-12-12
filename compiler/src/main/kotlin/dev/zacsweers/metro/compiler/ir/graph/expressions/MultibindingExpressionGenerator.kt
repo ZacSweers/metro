@@ -136,7 +136,12 @@ internal class MultibindingExpressionGenerator(
     return size >= 2 && count > size
   }
 
-  /** Fill one builder in contribution order, including any matching runs from ancestor graphs. */
+  /**
+   * Adds [contributions] to [builder] in order. [emit] writes the code for one contribution.
+   *
+   * A chunked list goes into helper functions that the caller invokes one after another. Where an
+   * ancestor graph already has a helper for a run of them, the caller invokes that helper.
+   */
   private fun IrStatementsBuilder<*>.emitContributions(
     builder: IrValueDeclaration,
     contributions: List<IrBinding>,
@@ -151,6 +156,7 @@ internal class MultibindingExpressionGenerator(
       return
     }
 
+    // A helper also has to fit in one shard when sharding is on.
     val chunkSize =
       if (options.enableGraphSharding) {
         minOf(options.multibindingChunkSize, options.keysPerGraphShard)
@@ -159,6 +165,8 @@ internal class MultibindingExpressionGenerator(
       }
 
     var localStart = 0
+
+    // Generates helpers for the contributions from localStart up to until.
     fun emitLocal(until: Int) {
       while (localStart < until) {
         val end = minOf(until, localStart + chunkSize)
@@ -202,6 +210,9 @@ internal class MultibindingExpressionGenerator(
     return context.graphProperty != null
   }
 
+  /**
+   * Calls an ancestor's helper with the graph or shard instance it reads its contributions from.
+   */
   private fun IrBuilderWithScope.invokeAncestorChunk(
     builder: IrValueDeclaration,
     chunk: MultibindingChunk,
@@ -215,6 +226,7 @@ internal class MultibindingExpressionGenerator(
         null
       }
 
+    // Widen a private helper so this extension's class can call it.
     chunk.function.visibility = DescriptorVisibilities.INTERNAL
     return invokeChunk(chunk.function, receiver, builder, graphArgument)
   }
@@ -234,7 +246,10 @@ internal class MultibindingExpressionGenerator(
     )
   }
 
-  /** Each helper needs its own receiver and any graph reference held in a caller local. */
+  /**
+   * Moves [chunk] into a new helper function and calls it. Each helper needs its own receiver and
+   * any graph reference held in a caller local.
+   */
   private fun IrStatementsBuilder<*>.emitChunk(
     builder: IrValueDeclaration,
     chunk: List<IrBinding>,
@@ -270,14 +285,15 @@ internal class MultibindingExpressionGenerator(
     }
 
     // Children hold their parent graph and its shards. A switching provider is a local receiver.
-    if (factory.node.graphExtensions.isNotEmpty() && shardContext?.isSwitchingProvider != true) {
+    val isSwitchingProvider = shardContext?.isSwitchingProvider == true
+    if (factory.node.hasExtensions && !isSwitchingProvider) {
       factory.bindingPropertyContext.registerChunk(
         builder.type,
         MultibindingChunk(
-          helper,
-          chunk.map { it.typeKey },
-          factory.node.typeKey,
-          shardContext?.shardFields?.get(shardContext.currentShardIndex),
+          function = helper,
+          keys = chunk.map { it.typeKey },
+          ownerGraphKey = factory.node.typeKey,
+          shardProperty = shardContext?.shardFields?.get(shardContext.currentShardIndex),
           needsGraphParameter = graphValue != null,
         ),
       )

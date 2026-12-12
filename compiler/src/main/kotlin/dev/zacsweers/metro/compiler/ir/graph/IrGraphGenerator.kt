@@ -539,6 +539,10 @@ internal class IrGraphGenerator(
     )
   }
 
+  /**
+   * Declares an empty multibinding helper for code in [receiver]. It's a private member of
+   * [receiver] unless sharding moves it to another class as a static function.
+   */
   private fun newMultibindingChunk(receiver: IrClass, entryCount: Int): IrSimpleFunction {
     val owner = multibindingShards.ownerFor(receiver, entryCount)
     val isLocal = owner == receiver

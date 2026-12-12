@@ -26,6 +26,7 @@ internal class MultibindingShards(
   var additionalShardCount = 0
     private set
 
+  /** Lets helpers that don't fit in their own class go into the graph's property shards. */
   fun registerShards(result: ShardResult) {
     if (!result.isGraphAsShard) {
       for (shard in result.shards) {
@@ -34,6 +35,7 @@ internal class MultibindingShards(
     }
   }
 
+  /** Returns the class that holds a helper with [entryCount] additions for code in [receiver]. */
   fun ownerFor(receiver: IrClass, entryCount: Int): IrClass {
     if (!context.options.enableGraphSharding || reserve(receiver, entryCount)) {
       return receiver
