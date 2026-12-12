@@ -327,7 +327,7 @@ Any assisted context parameters will be carried as context parameters to the gen
 
 Top-level function injection is opt-in for three reasons:
 
-1. Kotlin recompiles files containing injected top-level functions on incremental builds. Before Kotlin `2.5.20-dev-6103`, this also affects files containing other uses of `@Inject` by default. See [incremental compilation](performance.md#incremental-compilation).
+1. Kotlin recompiles files containing injected top-level functions on every incremental build. See [incremental compilation](performance.md#incremental-compilation).
 2. IDE support requires enabling a custom registry flag. See [the docs for how to enable IDE support](installation.md#ide-support).
 3. Before Kotlin 2.3.20, generating top-level declarations in FIR isn't compatible with incremental compilation or with non-JVM targets. Kotlin/JS gained incremental compilation support for generated top-level declarations in Kotlin 2.3.21 and Kotlin 2.4.0-Beta2. See [KT-82395](https://youtrack.jetbrains.com/issue/KT-82395).
 
@@ -346,7 +346,7 @@ metro {
 
 ### Custom function injection annotations
 
-On Kotlin versions before `2.5.20-dev-6103`, a dedicated annotation can keep files with only class, constructor, or member injection out of the function lookup. Newer compilers filter by declaration kind automatically. You can still define a dedicated annotation such as `com.example.InjectFunction` and configure it with this free compiler option:
+Before Kotlin `2.5.20-dev-6103`, the default lookup includes every use of `@Inject`. Newer compilers limit the lookup to top-level functions. To use a dedicated annotation such as `com.example.InjectFunction`, set this free compiler option.
 
 ```kotlin
 metro.compilerOptions {

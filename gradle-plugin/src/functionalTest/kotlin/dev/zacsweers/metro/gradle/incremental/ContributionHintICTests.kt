@@ -233,9 +233,8 @@ class ContributionHintICTests :
     )
 
   private fun compileAfterUnrelatedEdit(project: GradleProject, expected: String): Set<String> {
-    val firstBuild = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
-    assertThat(firstBuild.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
-    assertThat(project.invokeMain<String>(target = null)).isEqualTo(expected)
+    project.compileAndAssertMain(expected)
+
     val reportsDir = project.rootDir.resolve("build/reports/kotlin-build")
     val initialReports = reportsDir.listFiles().orEmpty().toSet()
     assertThat(initialReports).isNotEmpty()
@@ -244,14 +243,18 @@ class ContributionHintICTests :
       .resolve("src/main/kotlin/test/Unrelated.kt")
       .writeText("package test\nprivate fun unrelated(): String = \"after\"\n")
 
-    val secondBuild = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
-    assertThat(secondBuild.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    project.compileAndAssertMain(expected)
+
     val report = reportsDir.listFiles().orEmpty().single { it !in initialReports }
     val compiledSources = compiledMainSources(report)
     assertThat(compiledSources).contains("Unrelated.kt")
-    assertThat(project.invokeMain<String>(target = null)).isEqualTo(expected)
-
     return compiledSources
+  }
+
+  private fun GradleProject.compileAndAssertMain(expected: String) {
+    val build = compileKotlin(":compileKotlin", false, "--no-build-cache")
+    assertThat(build.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(invokeMain<String>(target = null)).isEqualTo(expected)
   }
 
   private fun assertInjectionOnlyFilesSkipped(compiledSources: Set<String>) {
@@ -388,19 +391,18 @@ class ContributionHintICTests :
     }
 
     // Adding a dependency forces Metro to update the generated wrapper's constructor.
-    val messageFile = project.rootDir.resolve("src/main/kotlin/test/Message.kt")
-    messageFile.writeText(
-      messageFile
-        .readText()
-        .replace(
-          "message(): String = \"before\"",
-          "message(value: Value): String = value.value()",
-        ),
-    )
+    project.rootDir
+      .resolve("src/main/kotlin/test/Message.kt")
+      .writeText(
+        """
+        package test
+        import dev.zacsweers.metro.Inject
+        @Inject fun message(value: Value): String = value.value()
+        """
+          .trimIndent(),
+      )
 
-    val thirdBuild = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
-    assertThat(thirdBuild.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
-    assertThat(project.invokeMain<String>(target = null)).isEqualTo("contributed:contributed")
+    project.compileAndAssertMain("contributed:contributed")
   }
 
   // https://github.com/ZacSweers/metro/issues/3098
