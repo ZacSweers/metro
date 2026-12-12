@@ -679,9 +679,14 @@ public class CompatContextImpl : CompatContext {
     reportOn(element, factory, a, b)
   }
 
+  // Copied from CheckerUtils.kt
   override fun IrPackageFragment.canSeeInternalsOfCompat(other: IrPackageFragment): Boolean {
     if (other.symbol is DescriptorlessExternalPackageFragmentSymbol) {
-      // Kotlin moves JS stdlib intrinsics to a separate module without a descriptor.
+      // When compiling JS stdlib, intrinsic declarations are moved to a special module that doesn't
+      // have a descriptor.
+      // This happens after deserialization but before executing any lowerings, including IR
+      // validating lowering
+      // See MoveBodilessDeclarationsToSeparatePlaceLowering
       return this is IrFile && module.name.asString() == "<$KOTLIN_JS_STDLIB_NAME>"
     }
 

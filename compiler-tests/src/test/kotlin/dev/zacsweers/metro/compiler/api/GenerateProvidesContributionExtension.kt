@@ -116,6 +116,8 @@ internal class GenerateProvidesContributionExtension(
     if (name != NESTED_INTERFACE_NAME) return null
     if (owner !in annotatedClasses) return null
 
+    // Build the class first so klass.symbol.fir is initialized (createMemberFunction
+    // accesses owner.fir for defaultType/resolvedStatus/classKind).
     val klass =
       createNestedInterface(owner, name, Key, buildContributesToAnnotation(APP_SCOPE_CLASS_ID))
 
@@ -126,7 +128,7 @@ internal class GenerateProvidesContributionExtension(
 
     val providesFunction =
       createMemberFunction(klass.symbol, Key, functionName, outerClassType) {
-        // The IR extension supplies the body.
+        // Set modality to OPEN since this @Provides function needs a body (added in IR)
         modality = Modality.OPEN
       }
 

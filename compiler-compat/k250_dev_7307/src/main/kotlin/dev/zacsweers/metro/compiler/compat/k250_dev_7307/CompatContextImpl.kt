@@ -46,10 +46,16 @@ public class CompatContextImpl(private val delegate: CompatContext = DelegateTyp
     return createRegistrar(pluginContext) { function, isOperator ->
       val status = function.status as FirDeclarationStatusImpl
       status.isStatic = true
+      // Keep `operator` so a receiverless `invoke()` creator still supports `AppGraph()` calls.
       status.isOperator = isOperator
     }
   }
 
+  /**
+   * Creates the registrar that repairs companion-block metadata. [setStatic] marks a function
+   * static and sets its `operator` flag. Adapters pass their own [setStatic] when their compiler
+   * uses a different status implementation class.
+   */
   public fun createRegistrar(
     pluginContext: IrPluginContext,
     setStatic: (FirFunction, Boolean) -> Unit,

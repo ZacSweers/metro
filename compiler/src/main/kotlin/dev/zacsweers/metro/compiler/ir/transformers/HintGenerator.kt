@@ -105,6 +105,7 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
         )
       }
       moduleData = (metadataSourceClass.metadata as FirMetadataSource.Class).fir.moduleData
+      // Kotlin 2.5.20's builder doesn't create a default symbol.
       symbol = FirFileSymbol()
       origin = FirDeclarationOrigin.Synthetic.PluginFile
       packageDirective = buildPackageDirective {

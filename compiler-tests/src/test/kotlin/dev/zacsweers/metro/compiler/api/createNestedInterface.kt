@@ -12,6 +12,10 @@ import org.jetbrains.kotlin.fir.plugin.createNestedClass
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.name.Name
 
+/**
+ * Creates a public nested interface named [name] in [owner] and puts [annotations] on it. It uses
+ * Kotlin's plugin API, so the test extensions don't build version-specific FIR statuses.
+ */
 internal fun FirDeclarationGenerationExtension.createNestedInterface(
   owner: FirClassSymbol<*>,
   name: Name,

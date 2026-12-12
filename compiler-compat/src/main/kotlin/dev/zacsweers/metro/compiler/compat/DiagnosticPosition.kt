@@ -2,7 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.compat
 
-/** Kotlin 2.5.20 replaced source element positioning strategies with positioning kinds. */
+/**
+ * Names the diagnostic positions that Metro uses. Kotlin 2.5.20 diagnostics take a
+ * `PositioningStrategyKind`. Older compilers take an `AbstractSourceElementPositioningStrategy`.
+ * Each adapter maps an entry to its compiler's type.
+ */
 public enum class DiagnosticPosition {
   ABSTRACT_MODIFIER,
   DECLARATION_RETURN_TYPE,

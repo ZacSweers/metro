@@ -185,6 +185,7 @@ internal class GenerateDependencyGraphExtension(
     // Create: fun create(@Provides text: String): GraphType
     val createFunction =
       createMemberFunction(owner, Key, CREATE_NAME, graphType) {
+        // Set ABSTRACT modality (createMemberFunction may default to a different modality)
         modality = Modality.ABSTRACT
         valueParameter(Name.identifier("text"), stringType, key = Key)
       }

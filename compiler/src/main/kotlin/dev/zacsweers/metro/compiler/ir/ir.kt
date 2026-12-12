@@ -318,6 +318,11 @@ internal fun IrType.rawTypeOrNull(): IrClass? {
   }
 }
 
+
+/**
+ * Replaces Kotlin's inline `deepCopyWithSymbols`. Kotlin's version inlines a call to the
+ * `DeepCopySymbolRemapper` constructor, and that constructor's signature differs across compilers.
+ */
 context(context: IrAnnotationContext)
 internal inline fun <reified T : IrElement> T.deepCopyWithSymbols(
   initialParent: IrDeclarationParent? = null,

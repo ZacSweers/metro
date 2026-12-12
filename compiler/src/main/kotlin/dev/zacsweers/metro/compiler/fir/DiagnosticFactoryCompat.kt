@@ -47,6 +47,8 @@ internal inline fun <reified P : PsiElement, A> CompatContext.warning1Compat(
   positioningStrategy: DiagnosticPosition = DEFAULT,
 ) = container.diagnosticFactory1Compat<A>(WARNING, positioningStrategy, P::class)
 
+// Import these in place of Kotlin's `reportOn`. Kotlin's overloads have an optional positioning
+// parameter whose type changed in 2.5.20, so a direct call only links on one side of that change.
 context(context: CheckerContext)
 internal fun DiagnosticReporter.reportOn(
   element: AbstractKtSourceElement?,
