@@ -15,7 +15,6 @@ import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.FirRefTypeKey
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
-import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
@@ -188,7 +187,8 @@ internal class ContributionsFirGenerator(
   private fun List<Contribution.BindingContribution>.needsSyntheticScopedProvider(): Boolean =
     size > 1 && first().annotatedType.isScoped()
 
-  private val typeResolverFactory by lazy { MetroFirTypeResolver.forContributions(session) }
+  private val typeResolverFactory
+    get() = session.metroFirBuiltIns.contributionResolverFactory
 
   // Maps holder ClassId -> info. Only populated for generateContributionProviders mode.
   // This uses a simple map because the holder ClassId is deterministic (no scope resolution

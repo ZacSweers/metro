@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.fir.FirSupertypeLookup
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
@@ -216,7 +215,6 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     private val PLACEHOLDER_SAM_FUNCTION = $$$"$$PLACEHOLDER_FOR_SAM".asName()
   }
 
-  private val supertypeLookup = FirSupertypeLookup(session)
   private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session).caching() }
 
   // The graph's Impl may need a signature that only resolves in the factory's own scope.
@@ -571,7 +569,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
         names += it.name
       }
 
-      for (superClass in supertypeLookup.directSuperClasses(classSymbol)) {
+      for (superClass in session.metroFirBuiltIns.supertypeLookup.directSuperClasses(classSymbol)) {
         collect(superClass)
       }
     }

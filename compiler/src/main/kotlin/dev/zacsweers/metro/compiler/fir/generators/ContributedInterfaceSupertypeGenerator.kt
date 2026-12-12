@@ -11,7 +11,6 @@ import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import dev.zacsweers.metro.compiler.computeOriginClassIdChain
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
-import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.caching
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -123,7 +122,7 @@ internal class ContributionSupertypes(
   }
 
   private val typeResolverFactory by lazy {
-    MetroFirTypeResolver.forContributions(session).caching()
+    session.metroFirBuiltIns.contributionResolverFactory.caching()
   }
 
   /**

@@ -33,6 +33,10 @@ internal class MetroFirBuiltIns(
     (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
 ) : FirExtensionSessionComponent(session) {
 
+  val supertypeLookup = FirSupertypeLookup(session)
+
+  val contributionResolverFactory by lazy { MetroFirTypeResolver.forContributions(session) }
+
   val contributionSupertypes by lazy {
     ContributionSupertypes(session, compatContext, loadExternalContributionExtensions)
   }
