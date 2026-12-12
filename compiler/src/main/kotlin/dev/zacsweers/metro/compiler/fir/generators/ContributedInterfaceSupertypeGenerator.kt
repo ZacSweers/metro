@@ -77,6 +77,11 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.platform.isJs
 import org.jetbrains.kotlin.platform.isWasm
 
+/**
+ * Adds contributed interfaces to the supertypes of `@DependencyGraph` classes. The work happens in
+ * [ContributionSupertypes], which [CompositeMetroFirDeclarationGenerationExtension] also uses for
+ * graphs from Metro extensions.
+ */
 internal class ContributedInterfaceSupertypeGenerator(
   private val session: FirSession,
 ) : FirSupertypeGenerator {
@@ -91,6 +96,9 @@ internal class ContributedInterfaceSupertypeGenerator(
   override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean =
     contributions.needTransformSupertypes(declaration)
 
+  // For generated @DependencyGraph classes, FIR calls the generated nested class callback instead
+  // of computeAdditionalSupertypes. Graphs from Metro extensions already got their contributions in
+  // mergeIntoGeneratedGraph, so only graphs from other plugins need the bridge.
   override fun needsGeneratedClassBridge(klass: FirRegularClass): Boolean {
     return klass.isExtensionGenerated != true && needTransformSupertypes(klass)
   }
@@ -108,6 +116,10 @@ internal class ContributedInterfaceSupertypeGenerator(
   }
 }
 
+/**
+ * Computes the contributed supertypes of `@DependencyGraph` classes. `MetroFirBuiltIns` holds one
+ * instance per session, so every caller shares its contribution caches.
+ */
 internal class ContributionSupertypes(
   private val session: FirSession,
   compatContext: CompatContext,
@@ -388,6 +400,11 @@ internal class ContributionSupertypes(
     }
   }
 
+  /**
+   * Adds contributed supertypes to a `@DependencyGraph` class that a Metro extension generated.
+   * This drops the default `Any` supertype when it adds others. Kotlin does the same for generated
+   * nested classes.
+   */
   fun mergeIntoGeneratedGraph(klass: FirClass) {
     if (!needTransformSupertypes(klass)) {
       return

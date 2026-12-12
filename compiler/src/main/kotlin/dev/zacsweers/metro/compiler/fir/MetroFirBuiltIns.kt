@@ -33,10 +33,13 @@ internal class MetroFirBuiltIns(
     (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
 ) : FirExtensionSessionComponent(session) {
 
+  /** Finds supertypes that Kotlin hasn't resolved yet. */
   val supertypeLookup = FirSupertypeLookup(session)
 
+  /** Resolves contribution annotation arguments in the contributing class's scope. */
   val contributionResolverFactory by lazy { MetroFirTypeResolver.forContributions(session) }
 
+  /** Shared so supertype generation and extension-generated graphs use the same caches. */
   val contributionSupertypes by lazy {
     ContributionSupertypes(session, compatContext, loadExternalContributionExtensions)
   }

@@ -20,11 +20,16 @@ import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
+/**
+ * Finds supertypes and enclosing-scope classifiers by their written names. Generators use it when
+ * they run before Kotlin has resolved a class's supertypes.
+ */
 internal class FirSupertypeLookup(private val session: FirSession) {
   /**
    * Returns the classes that [classSymbol] directly extends or implements. Unresolved source
    * supertypes are looked up by their written names. [visited] is passed to
-   * [unresolvedSuperClassOrNull].
+   * [unresolvedSuperClassOrNull]. [ownerResolver] is Kotlin's resolver for [classSymbol]'s scope,
+   * and it's tried before the written-name lookup.
    */
   fun directSuperClasses(
     classSymbol: FirClassSymbol<*>,
@@ -97,7 +102,11 @@ internal class FirSupertypeLookup(private val session: FirSession) {
     return expandedRegularClassOrNull(classifierId)
   }
 
-  /** Nested declarations, companion members and inherited classifiers precede file imports. */
+  /**
+   * Finds the classifier that [qualifiers] names in the scopes of [owner]'s enclosing classes, or
+   * null if none declares it. Nested declarations, companion members and inherited classifiers
+   * precede file imports.
+   */
   @OptIn(DirectDeclarationsAccess::class)
   fun enclosingClassifierOrNull(
     owner: ClassId,

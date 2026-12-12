@@ -327,6 +327,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
 
         log("Generating companion object for ${owner.classId}")
         createCompanionObject(owner, key) {
+            // Kotlin doesn't call computeAdditionalSupertypes for companions we generate.
             if (isGraph && generatesCompanionCreators) {
               owner.creatorInterfaceType(session)?.let { superType(it) }
             }
@@ -381,6 +382,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     }
   }
 
+  /** Saves the factory function's return type while Kotlin's resolver for [factory] is usable. */
   @OptIn(DirectDeclarationsAccess::class, SymbolInternals::class)
   private fun resolveFactoryReturnType(
     factory: FirClassSymbol<*>,
@@ -425,6 +427,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     sam: FirFunctionSymbol<*>,
     factory: FirClassSymbol<*>,
   ): ConeKotlinType? {
+    // Nested headers can be requested before Kotlin has resolved the factory signature.
     val ref = sam.fir.returnTypeRef
     val knownType = ref.coneTypeOrNull ?: factoryReturnTypes[sam]
     if (knownType != null) {
@@ -810,6 +813,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
               graphClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
             },
           ) {
+            // Kotlin's resolver works in the owner's scope, so only use it when that's the graph.
             val resolver =
               if (owner == graphClass) {
                 context.typeResolverCompat()

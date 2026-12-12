@@ -206,7 +206,8 @@ internal class ContributionsFirGenerator(
    */
   private val mirrorClassesToGenerate = mutableSetOf<ClassId>()
 
-  // Provider functions are generated in a different scope from the binding annotation.
+  // Explicit binding types resolved in the contributing class's scope. Provider functions are
+  // generated in a different scope from the binding annotation.
   private val explicitBindingTypes = mutableMapOf<FirAnnotation, FirResolvedTypeRef>()
 
   /** Cache for [resolveDefaultBindingTypeKey] results to avoid redundant resolution. */
@@ -975,6 +976,7 @@ internal class ContributionsFirGenerator(
     contributingClassSymbol: FirClassSymbol<*>,
     annotation: FirAnnotation,
   ): Pair<FirTypeRef?, MetroFirAnnotation?> {
+    // Try explicit binding argument (Metro's binding() API and Anvil's boundType KClass)
     explicitBindingTypes[annotation]?.let {
       return it to null
     }
@@ -1065,6 +1067,8 @@ internal class ContributionsFirGenerator(
       // @ExposeImplBinding) fall through to the standard nested contribution path.
       val contributions = findContributions(classSymbol)
       val resolver = context.typeResolverCompat()
+
+      // Resolve explicit binding types while Kotlin's resolver for this class is available.
       if (resolver != null && contributions != null) {
         val ownerResolver = typeResolverFactory.forOwner(classSymbol, resolver)
         for (binding in contributions.filterIsInstance<Contribution.BindingContribution>()) {

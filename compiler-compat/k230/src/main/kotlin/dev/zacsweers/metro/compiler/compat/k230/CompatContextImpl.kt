@@ -557,10 +557,17 @@ public class CompatContextImpl : CompatContext {
   }
 }
 
+/**
+ * Adapts a [FirSupertypeGenerator] to the `TypeResolveService` callbacks of Kotlin's
+ * [FirSupertypeGenerationExtension]. It's open so compat modules for newer Kotlin versions can add
+ * the callbacks those versions use.
+ */
 public open class LegacySupertypeGenerationExtension(
   session: FirSession,
   private val generator: FirSupertypeGenerator,
 ) : FirSupertypeGenerationExtension(session) {
+  // Forward registerPredicates to the generator so its predicates actually get registered. Without
+  // this, predicate-based provider lookups inside the generator return empty.
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     with(generator) { registerPredicates() }
   }

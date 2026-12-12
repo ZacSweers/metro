@@ -167,6 +167,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
       return generateFactoryClass(
         factoryTarget,
         null,
+        // Function targets get their factory type from the function's return type.
         checkNotNull(factoryTarget.factoryType),
         // We don't know hasConstructorParams yet, for now always generate as CLASS
         hasConstructorParams = true,
@@ -199,9 +200,19 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     val resolver = context.typeResolverCompat()
     val target = getOrComputeClassTarget(annotatedClass, resolver) ?: return null
     val factoryType = factoryType(owner, target.codegenTarget, resolver) ?: return null
+
+    // Class-based factories always have constructor params (provider or assisted factory)
     return generateFactoryClass(target, owner, factoryType, hasConstructorParams = true)
   }
 
+  /**
+   * Determines whether [owner]'s nested factory is a `Presenter.Factory` or a `Ui.Factory`. This
+   * does a BFS through [owner]'s supertypes for the [target]'s Presenter or Ui class.
+   *
+   * Nested classes can be requested before Kotlin resolves [owner]'s supertypes, so this reads them
+   * through `FirSupertypeLookup`. Top-level function factories skip this search. Their factory type
+   * comes from the function's return type.
+   */
   private fun factoryType(
     owner: FirClassSymbol<*>,
     target: CircuitCodegenTarget,
@@ -212,7 +223,8 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     val seen = mutableSetOf<ClassId>()
     queue.add(owner)
 
-    // An assisted factory can be nested inside the actual Presenter or Ui.
+    // The owner may be an @AssistedFactory nested inside the actual Presenter/Ui class, so search
+    // its containing class too.
     if (owner.isAnnotatedWithAny(session, session.classIds.assistedFactoryAnnotations)) {
       val parent = owner.getContainingClassSymbol() as? FirClassSymbol<*>
       if (parent != null) {
@@ -226,6 +238,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
         continue
       }
 
+      // Kotlin's resolver works in the owner's scope, so only use it for the owner's supertypes.
       val localResolver = resolver.takeIf { current == owner }
       for (parent in supertypeLookup.directSuperClasses(current, ownerResolver = localResolver)) {
         when (parent.classId) {
@@ -443,7 +456,12 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
       .apply { populateForFunction(returnType, factoryType) }
   }
 
-  /** Contribution hints also need the screen and scope before the factory class exists. */
+  /**
+   * Computes the early factory target for a class. Only extracts annotation args. Contribution
+   * hints also need the screen and scope before the factory class exists. Deferred fields like
+   * `isAssisted` and `injectableParamNames` are populated later via [CircuitFactoryTarget.populate]
+   * during constructor generation.
+   */
   private fun computeFactoryTarget(
     classSymbol: FirClassSymbol<*>,
     typeResolver: MetroFirTypeResolver,
@@ -662,8 +680,11 @@ private data class AnnotatedCircuitFunction(
 /**
  * Holds all information needed to generate a Circuit factory.
  *
- * Class targets can supply contribution hints before nested class generation determines
- * [factoryType]. Constructor generation calls [populate] once the parameter types are available.
+ * Early fields ([originClassId], [factoryClassId], [screenType], [scopeClassId]) are set at
+ * construction. Class targets can supply contribution hints from them before nested class
+ * generation determines [factoryType]. Deferred fields ([targetType], [isAssisted],
+ * [assistedFactoryType], [injectableParamNames]) are populated lazily via [populate] during
+ * constructor generation, when the parameter types are available.
  */
 internal class CircuitFactoryTarget(
   /** The original class that the factory is for (used for @Origin annotation). */
@@ -697,6 +718,10 @@ internal class CircuitFactoryTarget(
   var assistedFactoryType: ConeKotlinType? = null
     private set
 
+  /**
+   * Whether this is a Presenter or Ui factory. Function targets set this in [populateForFunction].
+   * `CircuitFirExtension` sets it for class targets when it generates the factory class.
+   */
   var factoryType: FactoryType? = null
 
   /**
@@ -734,7 +759,10 @@ internal class CircuitFactoryTarget(
       classSymbol.isAnnotatedWithAny(session, session.classIds.assistedFactoryAnnotations)
 
     if (isAssistedFactory) {
-      // The enclosing class supplied the supertype when we created this nested factory.
+      // For @AssistedFactory-annotated classes like FavoritesPresenter.Factory, resolving the SAM
+      // function return type and its supertypes isn't safe during member generation due to FIR
+      // lifecycle constraints. Set the minimum fields needed for constructor generation. The
+      // enclosing class already supplied factoryType when we created this nested factory.
       isAssisted = true
       assistedFactoryType = classSymbol.defaultType()
       instantiationType = InstantiationType.CLASS

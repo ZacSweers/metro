@@ -212,8 +212,12 @@ internal fun FirDeclarationGenerationExtension.buildSimpleValueParameter(
 internal fun DeclarationBuildingContext<*>.copyTypeParametersFrom(
   classSymbol: FirClassSymbol<*>,
   session: FirSession,
-  // Only user-visible creators need bounds. Hidden factory headers can be requested too early.
+  // This is disabled by default because in all our type parameter lookups, we are generating
+  // declarations where we don't actually need bounds to be present/visible to the user and they are
+  // usually not resolved at the time we look. We can revisit in the future if there's a way added
+  // to call resolvedBounds without it throwing (such as an "isResolved" or something first)
   includeBounds: Boolean = false,
+  // Resolves bounds in the owner's scope when Kotlin hasn't resolved them yet.
   ownerResolver: CompatTypeResolver? = null,
 ) {
   for (parameter in classSymbol.typeParameterSymbols) {
@@ -231,6 +235,10 @@ internal fun DeclarationBuildingContext<*>.copyTypeParametersFrom(
   }
 }
 
+/**
+ * Returns this type parameter's bounds. [resolver] resolves unresolved bounds in the owner's scope.
+ * All bounds come from `resolvedBounds` if any bound fails to resolve there.
+ */
 @OptIn(SymbolInternals::class)
 private fun FirTypeParameterSymbol.boundsForGeneration(
   resolver: CompatTypeResolver?,

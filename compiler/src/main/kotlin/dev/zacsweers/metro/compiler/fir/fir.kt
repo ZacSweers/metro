@@ -1187,6 +1187,7 @@ internal fun FirGetClassCall.resolveClassId(
   session: FirSession,
   typeResolver: MetroFirTypeResolver? = null,
 ): ClassId? {
+  // Try to resolve it normally first. If this fails, try to resolve within the resolver's scope
   val type = resolvedArgumentConeKotlinType(typeResolver)
   val resolvedClassId = type?.classId.usableClassIdOrNull()
   return resolvedClassId?.expandedClassId(session) ?: referencedClassId()?.expandedClassId(session)
@@ -1206,13 +1207,16 @@ internal fun FirGetClassCall.referencedClassId() =
 internal fun FirGetClassCall.resolvedArgumentConeKotlinType(
   typeResolver: MetroFirTypeResolver?,
 ): ConeKotlinType? {
+  // If it's available and resolved, just use it directly!
   coneTypeIfResolved()?.let {
     return it
   }
+
   if (typeResolver == null) {
     return null
   }
 
+  // Otherwise fall back to trying to parse from the reference
   val ref = resolvedArgumentTypeRef() ?: return null
   return typeResolver.resolveType(ref)
 }

@@ -81,9 +81,11 @@ internal class GraphFactoryFirSupertypeGenerator(
       classLikeDeclaration.getContainingDeclaration(session) as? FirClass ?: return emptyList()
     val creator = graph.symbol.creatorInterfaceType(session) ?: return emptyList()
 
+    // Check for existing supertype?
     for (supertype in resolvedSupertypes) {
       val classId = supertype.coneType.classId?.expandedClassId(session) ?: continue
       if (classId == graph.symbol.classId || classId == creator.lookupTag.classId) {
+        // Already implements it in source, assume the user knows what they're doing here
         return emptyList()
       }
     }
@@ -92,6 +94,10 @@ internal class GraphFactoryFirSupertypeGenerator(
   }
 }
 
+/**
+ * Returns the type of this graph's declared factory if it's an interface, or null otherwise. The
+ * graph's companion object implements this type.
+ */
 internal fun FirClassSymbol<*>.creatorInterfaceType(session: FirSession): ConeClassLikeType? {
   val graph = DependencyGraphFirGenerator.GraphObject(this)
   val creator = graph.findDeclaredCreator(session) ?: return null
@@ -99,5 +105,6 @@ internal fun FirClassSymbol<*>.creatorInterfaceType(session: FirSession): ConeCl
     return null
   }
 
+  // TODO Preserve type arguments when building the graph companion's supertype.
   return creator.classSymbol.defaultType()
 }

@@ -124,8 +124,13 @@ public interface CompatContext {
     psiType: KClass<*>,
   ): DiagnosticFactory2DelegateProvider<A, B>
 
+  /**
+   * Returns Kotlin's type resolver for this generation callback's owner. Returns null if Kotlin
+   * doesn't supply one.
+   */
   public fun DeclarationGenerationContext<*>.typeResolverCompat(): CompatTypeResolver?
 
+  /** Adapts [generator] to this Kotlin version's [FirSupertypeGenerationExtension] callbacks. */
   public fun createSupertypeGenerationExtension(
     session: FirSession,
     generator: FirSupertypeGenerator,

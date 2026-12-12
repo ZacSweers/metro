@@ -27,9 +27,18 @@ import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.name.ClassId
 
 /**
- * Resolves types in the declaring file's import scope. A contribution can refer to a replacement
- * from another file with different imports. During generation Kotlin can also supply a resolver for
- * the current owner via [forOwner].
+ * A custom type resolver focused on resolving [FirTypeRef] instances potentially from other files
+ * in the same compilation. To do this, we manually create custom
+ * [MetroFirTypeResolver.LocalMetroFirTypeResolver] instances that encapsulate a cached
+ * [TypeResolutionConfiguration] that can resolve types in that file. This is particularly important
+ * for `@Contributes*.replaces` resolution in contribution merging, as these class references may
+ * otherwise not be resolvable otherwise if they are in the same compilation but a different file
+ * from the graph.
+ *
+ * For external origins, this just looks up the type ref [ConeKotlinType] directly since it is
+ * already resolved.
+ *
+ * During generation Kotlin can also supply a resolver for the current owner via [forOwner].
  */
 public sealed interface MetroFirTypeResolver {
   public fun resolveType(typeRef: FirTypeRef): ConeKotlinType
@@ -60,7 +69,9 @@ public sealed interface MetroFirTypeResolver {
         return externalResolver
       }
 
-      // A common source file can belong to another session.
+      // Look up through all firProviders as we may be a KMP compilation
+      // The implementation of getFirClassifierContainerFileIfAny is an O(1) lookup in its impl in
+      // FirProviderImpl
       val file: FirFile =
         allSessions.firstNotNullOfOrNull {
           it.firProvider.getFirClassifierContainerFileIfAny(classSymbol)
@@ -80,11 +91,13 @@ public sealed interface MetroFirTypeResolver {
         return externalResolver
       }
 
+      // if it's not top-level, create in the class instead
       val enclosingClass = functionSymbol.getContainingClassSymbol()
       if (enclosingClass != null) {
         return create(enclosingClass)
       }
 
+      // Look up through all firProviders as we may be a KMP compilation
       val file: FirFile =
         allSessions.firstNotNullOfOrNull {
           it.firProvider.getFirCallableContainerFile(functionSymbol)
@@ -104,7 +117,10 @@ public sealed interface MetroFirTypeResolver {
     }
   }
 
-  /** Contribution class literals can refer to a sibling of any enclosing class. */
+  /**
+   * Looks for a qualified name in [owner]'s enclosing classes before the file's imports.
+   * Contribution class literals can refer to a sibling of any enclosing class.
+   */
   private class ContributionTypeResolver(
     private val owner: ClassId,
     private val lookup: FirSupertypeLookup,
@@ -171,6 +187,7 @@ public sealed interface MetroFirTypeResolver {
   }
 
   public companion object {
+    /** Creates a factory whose resolvers also search a nested class's enclosing classes. */
     internal fun forContributions(session: FirSession): Factory =
       FactoryImpl(session, session.metroFirBuiltIns.supertypeLookup)
 
@@ -206,7 +223,13 @@ public fun MetroFirTypeResolver.Factory.caching(): MetroFirTypeResolver.Factory 
 
 private val NULL_SENTINEL = Any()
 
-/** A generation resolver is valid only for this callback. Cache just the file resolver. */
+/**
+ * Returns a resolver that tries Kotlin's [resolver] for [owner] first. It falls back to this
+ * factory's file resolver, which it only creates when [resolver] can't resolve a type.
+ *
+ * Kotlin's [resolver] is only valid during the current generation callback, so don't cache the
+ * returned resolver. A null [resolver] returns the factory's resolver for [owner].
+ */
 internal fun MetroFirTypeResolver.Factory.forOwner(
   owner: FirClassLikeSymbol<*>,
   resolver: CompatTypeResolver?,
@@ -239,9 +262,14 @@ private class OwnerTypeResolver(
   }
 }
 
+/**
+ * Resolves this type ref with Kotlin's owner [resolver]. Returns null if it can't be resolved or
+ * resolves to an error type.
+ */
 internal fun FirTypeRef.resolveInOwner(resolver: CompatTypeResolver?): FirResolvedTypeRef? =
   resolveInOwnerOrError(resolver)?.takeUnless { it.coneType is ConeErrorType }
 
+/** Resolves like [resolveInOwner] and keeps Kotlin's error types. */
 private fun FirTypeRef.resolveInOwnerOrError(resolver: CompatTypeResolver?): FirResolvedTypeRef? {
   if (this is FirResolvedTypeRef) {
     return this
