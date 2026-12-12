@@ -304,13 +304,17 @@ public sealed class AnnotationValueIdentity {
 /** Escapes characters the encoding uses as separators, so names can't run into each other. */
 internal fun StringBuilder.appendName(name: String) {
   for (char in name) {
-    val isPlain = char.isLetterOrDigit() || char == '_' || char == '$' || char == '/' || char == '.'
-    if (isPlain) {
+    if (char.isPlainNameChar()) {
       append(char)
     } else {
       appendEscaped(char)
     }
   }
+}
+
+/** Characters [appendName] writes without escaping. The decoder reads names with the same set. */
+internal fun Char.isPlainNameChar(): Boolean {
+  return isLetterOrDigit() || this == '_' || this == '$' || this == '/' || this == '.'
 }
 
 private fun StringBuilder.appendQuoted(value: String) {

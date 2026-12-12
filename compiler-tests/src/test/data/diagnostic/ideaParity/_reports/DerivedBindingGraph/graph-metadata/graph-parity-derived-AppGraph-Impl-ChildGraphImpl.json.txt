@@ -153,6 +153,7 @@
     {
       "key": "parity/derived/Cache<parity/derived/User>",
       "renderedKey": "parity.derived.Cache<parity.derived.User>",
+      "inheritedFrom": "parity.derived.AppGraph",
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "lru",
@@ -176,6 +177,7 @@
     {
       "key": "parity/derived/Encoder<kotlin/collections/List<kotlin/collections/List<parity/derived/User>>>",
       "renderedKey": "parity.derived.Encoder<kotlin.collections.List<kotlin.collections.List<parity.derived.User>>>",
+      "inheritedFrom": "parity.derived.AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "list",
@@ -198,6 +200,7 @@
     {
       "key": "parity/derived/Encoder<kotlin/collections/List<parity/derived/User>>",
       "renderedKey": "parity.derived.Encoder<kotlin.collections.List<parity.derived.User>>",
+      "inheritedFrom": "parity.derived.AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "list",
@@ -220,6 +223,7 @@
     {
       "key": "parity/derived/Encoder<parity/derived/User>",
       "renderedKey": "parity.derived.Encoder<parity.derived.User>",
+      "inheritedFrom": "parity.derived.AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "user",

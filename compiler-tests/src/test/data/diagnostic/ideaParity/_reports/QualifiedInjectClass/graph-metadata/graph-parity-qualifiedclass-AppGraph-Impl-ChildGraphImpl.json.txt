@@ -167,6 +167,7 @@
     {
       "key": "@parity/qualifiedclass/Chosen parity/qualifiedclass/Battery",
       "renderedKey": "@parity.qualifiedclass.Chosen parity.qualifiedclass.Battery",
+      "qualifierParameters": [],
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "ChildGraphImplBattery",

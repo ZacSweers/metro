@@ -183,6 +183,10 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"libtest/LibAnalytics\",\"libtest/LibAnalyticsImpl|dev/zacsweers/metro/AppScope\") libtest/LibAnalytics",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"libtest/LibAnalytics\", \"libtest/LibAnalyticsImpl|dev/zacsweers/metro/AppScope\") libtest.LibAnalytics",
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "bindIntoSetAsLibAnalytics",
