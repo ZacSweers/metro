@@ -144,6 +144,8 @@ If the extension's source file isn't in the project, like an extension declared 
 
 ### Converting the extension
 
+The Metro IDE plugin's **Convert graph extension to standalone graph** intention does steps 1 to 4. Invoke it on the extension after the task generates the interface. If a creator signature comes from a shared supertype or the parents require different inputs, follow the steps manually.
+
 1. Make each parent graph implement the interface. With `--contribute`, the interface is contributed to the parent's scope instead. This option needs exactly one aggregation scope that every parent shares.
 2. If the interface KDoc says that a parent already declares an accessor, add `override` to that declaration.
 3. Change `@GraphExtension` to `@DependencyGraph`, and change `@GraphExtension.Factory` to `@DependencyGraph.Factory`.
