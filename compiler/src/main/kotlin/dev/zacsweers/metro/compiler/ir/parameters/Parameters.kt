@@ -11,6 +11,7 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.contextParameters
+import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
@@ -25,7 +26,6 @@ import org.jetbrains.kotlin.ir.declarations.isPropertyAccessor
 import org.jetbrains.kotlin.ir.types.isUnit
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.callableId
-import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.CallableId.Companion.PACKAGE_FQ_NAME_FOR_LOCAL
 import org.jetbrains.kotlin.name.Name
@@ -278,6 +278,6 @@ internal fun Parameters.remapTypes(remapper: TypeRemapper): Parameters {
     extensionReceiver = extensionReceiverParameter?.remapTypes(remapper),
     regularParameters = regularParameters.map { it.remapTypes(remapper) },
     contextParameters = contextParameters.map { it.remapTypes(remapper) },
-    ir = ir?.let { it.deepCopyWithSymbols(it.parent) { remapper } },
+    ir = ir?.let { it.deepCopyWithSymbols(it.parent, remapper) },
   )
 }

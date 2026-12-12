@@ -164,48 +164,14 @@ public class CompatContextImpl : CompatContext by DelegateType() {
     modality: Modality,
     body: CompatContext.FunctionBuilderScope.() -> Unit,
   ): FirFunction {
-    return buildNamedFunction {
-      resolvePhase = FirResolvePhase.BODY_RESOLVE
-      moduleData = session.moduleData
-      this.origin = origin
-
-      // New in 2.3.20
-      this.isLocal = false
-
-      // We don't assign a source here. Even using fakeElement() still sometimes results in
-      // using mismatched offsets, regardless of the kind
-      source = null
-
-      val functionSymbol = FirNamedFunctionSymbol(callableId)
-      symbol = functionSymbol
-      name = callableId.callableName
-
+    return buildMemberFunctionWithStatus(owner, returnTypeProvider, callableId, origin, body) {
       status =
         FirResolvedDeclarationStatusImpl(
           visibility,
           modality,
           Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
         )
-
-      dispatchReceiverType = owner.constructType()
-
-      FunctionBuilderScopeImpl(this).body()
-
-      // Must go after body() because type parameters are added there
-      this.returnTypeRef = returnTypeProvider(typeParameters).toFirResolvedTypeRef()
     }
-  }
-
-  private class FunctionBuilderScopeImpl(private val builder: FirNamedFunctionBuilder) :
-    CompatContext.FunctionBuilderScope {
-    override val symbol: FirNamedFunctionSymbol
-      get() = builder.symbol
-
-    override val typeParameters: MutableList<FirTypeParameter>
-      get() = builder.typeParameters
-
-    override val valueParameters: MutableList<FirValueParameter>
-      get() = builder.valueParameters
   }
 
   override fun IrProperty.addBackingFieldCompat(builder: IrFieldBuilder.() -> Unit): IrField {
@@ -278,4 +244,51 @@ private class ReferenceApiDeclarationFinderCompat(private val delegate: Declarat
   override fun findProperties(callableId: CallableId): Collection<IrPropertySymbol> {
     return delegate.findProperties(callableId)
   }
+}
+
+public fun FirDeclarationGenerationExtension.buildMemberFunctionWithStatus(
+  owner: FirClassLikeSymbol<*>,
+  returnTypeProvider: (List<FirTypeParameterRef>) -> ConeKotlinType,
+  callableId: CallableId,
+  origin: FirDeclarationOrigin,
+  body: CompatContext.FunctionBuilderScope.() -> Unit,
+  setStatus: FirNamedFunctionBuilder.() -> Unit,
+): FirFunction {
+  return buildNamedFunction {
+    resolvePhase = FirResolvePhase.BODY_RESOLVE
+    moduleData = session.moduleData
+    this.origin = origin
+
+    // New in 2.3.20
+    this.isLocal = false
+
+    // We don't assign a source here. Even using fakeElement() still sometimes results in
+    // using mismatched offsets, regardless of the kind
+    source = null
+
+    val functionSymbol = FirNamedFunctionSymbol(callableId)
+    symbol = functionSymbol
+    name = callableId.callableName
+
+    setStatus()
+
+    dispatchReceiverType = owner.constructType()
+
+    FunctionBuilderScopeImpl(this).body()
+
+    // Must go after body() because type parameters are added there
+    this.returnTypeRef = returnTypeProvider(typeParameters).toFirResolvedTypeRef()
+  }
+}
+
+private class FunctionBuilderScopeImpl(private val builder: FirNamedFunctionBuilder) :
+  CompatContext.FunctionBuilderScope {
+  override val symbol: FirNamedFunctionSymbol
+    get() = builder.symbol
+
+  override val typeParameters: MutableList<FirTypeParameter>
+    get() = builder.typeParameters
+
+  override val valueParameters: MutableList<FirValueParameter>
+    get() = builder.valueParameters
 }

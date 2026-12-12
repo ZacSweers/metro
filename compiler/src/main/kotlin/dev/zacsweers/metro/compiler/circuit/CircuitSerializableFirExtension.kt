@@ -19,6 +19,7 @@ import dev.zacsweers.metro.compiler.fir.getOrCompute
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import dev.zacsweers.metro.compiler.fir.predicates
+import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
@@ -53,7 +54,7 @@ public class CircuitSerializableFirExtension(
   private val serializerRegistrationClassIds by session.cliCached {
     buildMap {
       for (serializedType in session.findCircuitSerializableClasses()) {
-        if (expectDeclarationsOnly && !serializedType.rawStatus.isExpect) {
+        if (expectDeclarationsOnly && !serializedType.rawStatusCompat.isExpect) {
           continue
         }
 

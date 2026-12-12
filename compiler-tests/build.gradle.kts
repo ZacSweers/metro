@@ -231,6 +231,14 @@ dependencies {
     // KotlinJars lives here, but the test framework artifact doesn't declare it.
     testRuntimeOnly("org.jetbrains.kotlin:kotlin-scripting-jvm:$kotlinArtifactsVersion")
   }
+  if (testKotlinVersion >= KotlinToolingVersion("2.5.20-dev-8102")) {
+    // The compiler test framework loads TestDataManagerMode when comparing expected files.
+    testRuntimeOnly(
+      "org.jetbrains.kotlin:kotlin-analysis-api-internal-test-framework:$kotlinArtifactsVersion",
+    ) {
+      isTransitive = false
+    }
+  }
   testImplementation("org.jetbrains.kotlin:kotlin-compose-compiler-plugin:$kotlinArtifactsVersion")
   testImplementation(
     "org.jetbrains.kotlin:kotlin-serialization-compiler-plugin:$kotlinArtifactsVersion",

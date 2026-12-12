@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.fir.copyTypeParametersFrom
 import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.implements
+import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.isDependencyGraph
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
 import dev.zacsweers.metro.compiler.fir.joinToRender
@@ -42,7 +43,6 @@ import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.declarations.utils.isInterface
 import org.jetbrains.kotlin.fir.declarations.utils.isLocal
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
@@ -767,28 +767,28 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
       val generated =
         with(session.compatContext) {
             createMemberFunction(
-              owner,
-              Keys.MetroGraphCreatorsObjectInvokeDeclaration,
-              function.name,
-              returnType = function.resolvedReturnType,
-            ) {
-              // These modifiers are syntactic, so the raw status is reliable before resolution.
-              status {
-                isOverride = !owner.isCompanion && !isBlockCreator
-                isOperator = function.rawStatus.isOperator
-                isSuspend = function.rawStatus.isSuspend
-              }
-              for ((index, parameter) in function.valueParameterSymbols.withIndex()) {
-                valueParameter(
-                  name = parameter.name,
-                  key = Keys.RegularParameter,
-                  type = parameter.resolvedReturnType,
-                  isVararg = parameter.isVararg,
-                  isCrossinline = parameter.isCrossinline,
-                  isNoinline = parameter.isNoinline,
-                  hasDefaultValue = index in sourceDefaults,
-                )
-              }
+            owner,
+            Keys.MetroGraphCreatorsObjectInvokeDeclaration,
+            function.name,
+            returnType = function.resolvedReturnType,
+          ) {
+            // These modifiers are syntactic, so the raw status is reliable before resolution.
+            setFunctionFlagsCompat(
+              override = !owner.isCompanion && !isBlockCreator,
+              operator = function.isRawOperatorCompat,
+              suspend = function.isRawSuspendCompat,
+            )
+            for ((index, parameter) in function.valueParameterSymbols.withIndex()) {
+              valueParameter(
+                name = parameter.name,
+                key = Keys.RegularParameter,
+                type = parameter.resolvedReturnType,
+                isVararg = parameter.isVararg,
+                isCrossinline = parameter.isCrossinline,
+                isNoinline = parameter.isNoinline,
+                hasDefaultValue = index in sourceDefaults,
+              )
+            }
             }
           }
           .apply {
@@ -814,28 +814,28 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
         val generatedFunction =
           with(session.compatContext) {
             createMemberFunction(
-              owner,
-              Keys.MetroGraphCreatorsObjectInvokeDeclaration,
-              MetroIds.Names.invoke,
-              returnTypeProvider = {
-                graphClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
-              },
-            ) {
-              // Kotlin's resolver works in the owner's scope, so only use it when that's the graph.
-              val resolver =
-                if (owner == graphClass) {
-                  context.typeResolverCompat()
-                } else {
-                  null
-                }
-              copyTypeParametersFrom(
-                graphClass,
-                session,
-                includeBounds = true,
-                ownerResolver = resolver,
-              )
-              status { isOperator = true }
-            }
+            owner,
+            Keys.MetroGraphCreatorsObjectInvokeDeclaration,
+            MetroIds.Names.invoke,
+            returnTypeProvider = {
+              graphClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
+            },
+          ) {
+            // Kotlin's resolver works in the owner's scope, so only use it when that's the graph.
+            val resolver =
+              if (owner == graphClass) {
+                context.typeResolverCompat()
+              } else {
+                null
+              }
+            copyTypeParametersFrom(
+              graphClass,
+              session,
+              includeBounds = true,
+              ownerResolver = resolver,
+            )
+            setFunctionFlagsCompat(operator = true)
+          }
           }
         finishCreator(generatedFunction, marksGraphCreator = true)
       } else if (sam != null) {

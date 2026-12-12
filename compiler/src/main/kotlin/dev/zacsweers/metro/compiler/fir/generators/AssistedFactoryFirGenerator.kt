@@ -222,7 +222,7 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
     return createNestedClass(owner, name, Keys.Default, classKind = ClassKind.INTERFACE) {
         // annoyingly not implicit from the class kind
         modality = Modality.ABSTRACT
-        status { isFun = true }
+        markFunInterfaceCompat()
       }
       .apply {
         replaceAnnotationsSafe(
