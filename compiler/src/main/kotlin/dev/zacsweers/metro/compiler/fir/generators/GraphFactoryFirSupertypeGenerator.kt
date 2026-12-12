@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.fir.resolve.defaultType
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
 import org.jetbrains.kotlin.fir.resolve.getContainingDeclaration
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
-import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeClassLikeType
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
@@ -109,7 +108,7 @@ internal class GraphFactoryFirSupertypeGenerator(
 
     val graphCreator = computeCompanionSupertype(klass, typeResolver) ?: return emptyList()
 
-    return listOf(graphCreator.toFirResolvedTypeRef().coneType)
+    return listOf(graphCreator)
   }
 
   private fun computeCompanionSupertype(
@@ -124,8 +123,7 @@ internal class GraphFactoryFirSupertypeGenerator(
       return null
     }
 
-    val type = graphCreator.defaultType()
-    return type
+    return graphCreator.defaultType()
   }
 
   private fun isCompanionTheTarget(

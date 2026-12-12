@@ -4,15 +4,14 @@ package dev.zacsweers.metro.compiler.api
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.GeneratedDeclarationKey
-import org.jetbrains.kotlin.descriptors.ClassKind
-import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
-import org.jetbrains.kotlin.fir.plugin.createNestedClass
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 /** Requests a companion independently of Metro and contributes a nested marker to it. */
@@ -20,13 +19,12 @@ internal class SharedCompanionTestRegistrar(private val compat: CompatContext) :
   FirExtensionRegistrar() {
   private object Key : GeneratedDeclarationKey()
 
+  private val graph = ClassId.topLevel(FqName("test.SharedGraph"))
   private val marker = Name.identifier("Marker")
 
   override fun ExtensionRegistrarContext.configurePlugin() {
     val request =
-      compat.sharedCompanionGenerator(Key) { _, symbol ->
-        symbol.classId.asSingleFqName().asString() == "test.SharedGraph"
-      } ?: return
+      compat.sharedCompanionGenerator(Key) { _, symbol -> symbol.classId == graph } ?: return
 
     +request
     +{ session: FirSession -> MarkerGenerator(session) }
@@ -56,10 +54,7 @@ internal class SharedCompanionTestRegistrar(private val compat: CompatContext) :
         return null
       }
 
-      return createNestedClass(owner, name, Key, classKind = ClassKind.INTERFACE) {
-          modality = Modality.ABSTRACT
-        }
-        .symbol
+      return createNestedInterface(owner, name, Key).symbol
     }
   }
 }
