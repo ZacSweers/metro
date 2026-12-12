@@ -2147,6 +2147,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#multibinding-builders" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Multibinding builders
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#graph-sharding" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2638,6 +2649,12 @@ Stored order:           A -&gt; B, C
 </code></pre></div>
 <p>The short example represents the real 25-initializer limit. Other constructor setup and delegate connections are not included in that count. Cycle delegates are connected only after their required provider fields exist.</p>
 <p><code>statements-per-init-fun</code> controls this limit. The same limit also bounds switching-provider dispatch helpers.</p>
+<h3 id="multibinding-builders">Multibinding builders<a class="headerlink" href="#multibinding-builders" title="Permanent link">&para;</a></h3>
+<p>Metro applies <a href="../../performance/#multibinding-chunk-size"><code>multibinding-chunk-size</code></a> after choosing where to build a map or set. Shared getters and stored providers still own their builders. The limit is independent of <code>statements-per-init-fun</code>.</p>
+<p>The caller invokes the helpers in entry order and passes the same builder to each. Direct requests pass the mutable receiver of <code>buildMap</code> or <code>buildSet</code>. Provider requests and runtime tracing pass the factory builder. If a shard constructor or switching provider holds the graph in a local variable, it also passes that reference to each helper.</p>
+<p>An extension with unchanged entries can call the parent&rsquo;s getter or read its stored provider. When the extension adds an entry, Metro looks for whole parent chunks in the new order. An insertion between two chunks preserves both. An insertion inside a chunk splits that run, so the child generates those additions locally. The builder type and every entry&rsquo;s binding fingerprint must match. Tracing keeps helpers local to the requesting graph so spans have the right owner.</p>
+<p>When sharding is enabled, Metro counts the additions in each class separately from binding properties. An inlined entry may have no property at all. Each helper fits within both the chunk size and <code>keys-per-graph-shard</code>. Once a class reaches its target, Metro uses space in existing shards and creates extra nested classes only as needed. Helpers on other classes are static and take the original receiver explicitly. This lets a constructor call a helper before the shard containing it has been initialized.</p>
+<p>Direct sets evaluate each <code>@ElementsIntoSet</code> collection once. Metro uses local variables for collections that fit in one chunk. When the collections alone exceed the limit, helpers store them in a list so the caller can loop over them twice. The first loop adds their sizes to the individual element count to compute capacity. The second appends the collections after all the individual elements.</p>
 <h3 id="graph-sharding">Graph sharding<a class="headerlink" href="#graph-sharding" title="Permanent link">&para;</a></h3>
 <p>Graph sharding is enabled by default. The default target is 2,000 binding keys per shard.</p>
 <p>Small graphs act as their own shard and do not receive extra nested classes. Larger graphs place binding properties on generated shard classes, while the main graph stores references to those shards.</p>
@@ -2811,6 +2828,11 @@ Stored order:           A -&gt; B, C
 <td>Leaves contribution supertypes unchunked</td>
 </tr>
 <tr>
+<td><code>multibinding-chunk-size</code></td>
+<td><code>64</code></td>
+<td>Limits entries per multibinding helper</td>
+</tr>
+<tr>
 <td><code>multibinding-getter-threshold</code></td>
 <td><code>25</code></td>
 <td>Gives larger single-reader multibindings a getter</td>
@@ -2886,7 +2908,7 @@ Stored order:           A -&gt; B, C
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 25, 2026 21:23:42 UTC">November 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 23:17:03 UTC">December 12, 2026</span>
   </span>
 
     
