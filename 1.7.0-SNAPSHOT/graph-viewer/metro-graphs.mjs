@@ -1,29 +1,32 @@
 import {
   ArrayListSerializer7k5wnrulb3y6 as ArrayListSerializer,
-  StringSerializer_getInstance1p9zda6r6kb23 as StringSerializer_getInstance,
+  StringSerializer$getInstance1p9zda6r6kb23 as StringSerializer$getInstance,
   PluginGeneratedSerialDescriptorqdzeg5asqhfg as PluginGeneratedSerialDescriptor,
-  UnknownFieldException_init_$Create$3n7tjepqfwwvc as UnknownFieldException_init_$Create$,
+  UnknownFieldException$UnknownFieldException_init_$Create$3n7tjepqfwwvc as UnknownFieldException$UnknownFieldException_init_$Create$,
   get_nullable197rfua9r7fsz as get_nullable,
   typeParametersSerializers2likxjr48tr7y as typeParametersSerializers,
   GeneratedSerializer1f7t7hssdd2ws as GeneratedSerializer,
   throwMissingFieldException2cmke0v3ynf14 as throwMissingFieldException,
   createAnnotatedEnumSerializer20ay4pme9p2h9 as createAnnotatedEnumSerializer,
   SerializerFactory1qv9hivitncuv as SerializerFactory,
-  BooleanSerializer_getInstance22aja3hu17sxf as BooleanSerializer_getInstance,
-  IntSerializer_getInstance3jyhns9ue706g as IntSerializer_getInstance,
+  BooleanSerializer$getInstance22aja3hu17sxf as BooleanSerializer$getInstance,
+  IntSerializer$getInstance3jyhns9ue706g as IntSerializer$getInstance,
   SerializableWithd2dap36updxd as SerializableWith,
-  DoubleSerializer_getInstance1tuvibnyg07o1 as DoubleSerializer_getInstance,
+  DoubleSerializer$getInstance1tuvibnyg07o1 as DoubleSerializer$getInstance,
   LinkedHashMapSerializermaoj2nyji7op as LinkedHashMapSerializer,
   createSimpleEnumSerializer2guioz11kk1m0 as createSimpleEnumSerializer,
 } from './kotlinx-serialization-kotlinx-serialization-core.mjs';
 import {
-  LazyThreadSafetyMode_PUBLICATION_getInstance23f213579at67 as LazyThreadSafetyMode_PUBLICATION_getInstance,
+  Unit$instance3kz1zqli6gr1r as Unit$instance,
+  staticInitializationFailureWithClassName361v7ih158jx0 as staticInitializationFailureWithClassName,
+  staticInitializationFailure3bt9sgdbkogwk as staticInitializationFailure,
+  LazyThreadSafetyMode$PUBLICATION$getInstance23f213579at67 as LazyThreadSafetyMode$PUBLICATION$getInstance,
   lazy1261dae0bgscp as lazy,
   protoOf180f3jzyo7rfj as protoOf,
   initMetadataForCompanion1wyw17z38v6ac as initMetadataForCompanion,
-  Unit_instance3kz1zqli6gr1r as Unit_instance,
   emptyList1g2z5xcrvp2zy as emptyList,
   equals2au1ep9vhcato as equals,
+  ensureNotNull1e947j3ixpazm as ensureNotNull,
   THROW_CCE2g6jy02ryeudk as THROW_CCE,
   initMetadataForObject1cxne3s9w65el as initMetadataForObject,
   VOID3gxj6tk5isa35 as VOID,
@@ -33,197 +36,219 @@ import {
   hashCodeq5arwsb9dgti as hashCode,
   initMetadataForClassbxx6q50dy2s7 as initMetadataForClass,
   getStringHashCode26igk1bx568vk as getStringHashCode,
-  Companion_instance13way2il9a8jt as Companion_instance,
   Enum3alwj03lh1n41 as Enum,
   getBooleanHashCode1bbj3u6b3v0a7 as getBooleanHashCode,
-  ArrayList_init_$Create$2xrifdqz5xirg as ArrayList_init_$Create$,
-  LinkedHashSet_init_$Create$vv7nkva6wxy5 as LinkedHashSet_init_$Create$,
+  ArrayList$ArrayList_init_$Create$2xrifdqz5xirg as ArrayList$ArrayList_init_$Create$,
+  LinkedHashSet$LinkedHashSet_init_$Create$vv7nkva6wxy5 as LinkedHashSet$LinkedHashSet_init_$Create$,
   emptyMapr06gerzljqtm as emptyMap,
   getNumberHashCode2l4nbdcihl25f as getNumberHashCode,
 } from './kotlin-kotlin-stdlib.mjs';
-import { JsonObjectSerializer_getInstance15ehqyi55oo4q as JsonObjectSerializer_getInstance } from './kotlinx-serialization-kotlinx-serialization-json.mjs';
+import { JsonObjectSerializer$getInstance15ehqyi55oo4q as JsonObjectSerializer$getInstance } from './kotlinx-serialization-kotlinx-serialization-json.mjs';
 //region block: imports
 var imul = Math.imul;
 //endregion
 //region block: pre-declaration
-initMetadataForCompanion(Companion);
-initMetadataForObject($serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(BindingExplanation, 'BindingExplanation', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance});
-initMetadataForCompanion(Companion_0);
-initMetadataForObject($serializer_0, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(BindingExplanationCandidate, 'BindingExplanationCandidate', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_0});
-initMetadataForCompanion(Companion_1, VOID, [SerializerFactory]);
-initMetadataForClass(BindingExplanationOutcome, 'BindingExplanationOutcome', VOID, Enum, VOID, VOID, VOID, {0: Companion_getInstance_1});
-initMetadataForObject($serializer_1, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(BindingExplanationRequest, 'BindingExplanationRequest', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_1});
-initMetadataForCompanion(Companion_2, VOID, [SerializerFactory]);
-initMetadataForClass(BindingCandidateStatus, 'BindingCandidateStatus', VOID, Enum, VOID, VOID, VOID, {0: Companion_getInstance_2});
-initMetadataForObject($serializer_2, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(BindingExplanationContext, 'BindingExplanationContext', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_2});
-initMetadataForCompanion(Companion_3, VOID, [SerializerFactory]);
-initMetadataForClass(BindingExplanationPhase, 'BindingExplanationPhase', VOID, Enum, VOID, VOID, VOID, {0: Companion_getInstance_3});
-initMetadataForObject($serializer_3, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(BindingDeclaration, 'BindingDeclaration', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_3});
-initMetadataForObject($serializer_4, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(BindingSourceLocation, 'BindingSourceLocation', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_4});
-initMetadataForCompanion(Companion_4, VOID, [SerializerFactory]);
-initMetadataForClass(BindingReason, 'BindingReason', VOID, Enum, VOID, VOID, VOID, {0: Companion_getInstance_4});
+initMetadataForCompanion(BindingExplanation$Companion);
+initMetadataForObject(BindingExplanation$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(BindingExplanation, 'BindingExplanation', VOID, VOID, VOID, VOID, VOID, {0: BindingExplanation$$serializer$getInstance});
+initMetadataForCompanion(BindingExplanationCandidate$Companion);
+initMetadataForObject(BindingExplanationCandidate$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(BindingExplanationCandidate, 'BindingExplanationCandidate', VOID, VOID, VOID, VOID, VOID, {0: BindingExplanationCandidate$$serializer$getInstance});
+initMetadataForCompanion(BindingExplanationOutcome$Companion, VOID, [SerializerFactory]);
+initMetadataForClass(BindingExplanationOutcome, 'BindingExplanationOutcome', VOID, Enum, VOID, VOID, VOID, {0: BindingExplanationOutcome$Companion$getInstance});
+initMetadataForObject(BindingExplanationRequest$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(BindingExplanationRequest, 'BindingExplanationRequest', VOID, VOID, VOID, VOID, VOID, {0: BindingExplanationRequest$$serializer$getInstance});
+initMetadataForCompanion(BindingCandidateStatus$Companion, VOID, [SerializerFactory]);
+initMetadataForClass(BindingCandidateStatus, 'BindingCandidateStatus', VOID, Enum, VOID, VOID, VOID, {0: BindingCandidateStatus$Companion$getInstance});
+initMetadataForObject(BindingExplanationContext$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(BindingExplanationContext, 'BindingExplanationContext', VOID, VOID, VOID, VOID, VOID, {0: BindingExplanationContext$$serializer$getInstance});
+initMetadataForCompanion(BindingExplanationPhase$Companion, VOID, [SerializerFactory]);
+initMetadataForClass(BindingExplanationPhase, 'BindingExplanationPhase', VOID, Enum, VOID, VOID, VOID, {0: BindingExplanationPhase$Companion$getInstance});
+initMetadataForObject(BindingDeclaration$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(BindingDeclaration, 'BindingDeclaration', VOID, VOID, VOID, VOID, VOID, {0: BindingDeclaration$$serializer$getInstance});
+initMetadataForObject(BindingSourceLocation$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(BindingSourceLocation, 'BindingSourceLocation', VOID, VOID, VOID, VOID, VOID, {0: BindingSourceLocation$$serializer$getInstance});
+initMetadataForCompanion(BindingReason$Companion, VOID, [SerializerFactory]);
+initMetadataForClass(BindingReason, 'BindingReason', VOID, Enum, VOID, VOID, VOID, {0: BindingReason$Companion$getInstance});
 initMetadataForClass(AnalysisEdge, 'AnalysisEdge');
-initMetadataForCompanion(Companion_5);
-initMetadataForObject($serializer_5, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(FullAnalysisReport, 'FullAnalysisReport', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_5});
-initMetadataForCompanion(Companion_6);
-initMetadataForObject($serializer_6, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(GraphAnalysis, 'GraphAnalysis', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_6});
-initMetadataForCompanion(Companion_7);
-initMetadataForObject($serializer_7, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(FanScore, 'FanScore', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_7});
-initMetadataForCompanion(Companion_8);
-initMetadataForObject($serializer_8, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(FanAnalysisResult, 'FanAnalysisResult', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_8});
-initMetadataForObject($serializer_9, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(CentralityScore, 'CentralityScore', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_9});
-initMetadataForCompanion(Companion_9);
-initMetadataForObject($serializer_10, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(CentralityResult, 'CentralityResult', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_10});
-initMetadataForCompanion(Companion_10);
-initMetadataForObject($serializer_11, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(DominatorNode, 'DominatorNode', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_11});
-initMetadataForCompanion(Companion_11);
-initMetadataForObject($serializer_12, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(DominatorResult, 'DominatorResult', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_12});
-initMetadataForCompanion(Companion_12);
-initMetadataForObject($serializer_13, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(PathsToRootResult, 'PathsToRootResult', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_13});
-initMetadataForCompanion(Companion_13);
-initMetadataForObject($serializer_14, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(LongestPathResult, 'LongestPathResult', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_14});
-initMetadataForCompanion(Companion_14);
-initMetadataForObject($serializer_15, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(GraphStatistics, 'GraphStatistics', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_15});
-initMetadataForCompanion(Companion_15);
-initMetadataForObject($serializer_16, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(GraphMetadata, 'GraphMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_16});
-initMetadataForCompanion(Companion_16);
-initMetadataForObject($serializer_17, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(GraphStatsMetadata, 'GraphStatsMetadata', GraphStatsMetadata, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_17});
-initMetadataForCompanion(Companion_17);
-initMetadataForObject($serializer_18, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(BindingMetadata, 'BindingMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_18});
-initMetadataForObject($serializer_19, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(IncludedGraphMetadata, 'IncludedGraphMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_19});
-initMetadataForCompanion(Companion_18);
-initMetadataForObject($serializer_20, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(GraphDependencyMetadata, 'GraphDependencyMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_20});
-initMetadataForCompanion(Companion_19);
-initMetadataForObject($serializer_21, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(DependencyMetadata, 'DependencyMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_21});
-initMetadataForCompanion(Companion_20);
-initMetadataForObject($serializer_22, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(AccessorMetadata, 'AccessorMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_22});
-initMetadataForCompanion(Companion_21);
-initMetadataForObject($serializer_23, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(RootsMetadata, 'RootsMetadata', RootsMetadata, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_23});
-initMetadataForCompanion(Companion_22);
-initMetadataForObject($serializer_24, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(DerivedFromMetadata, 'DerivedFromMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_24});
-initMetadataForCompanion(Companion_23);
-initMetadataForObject($serializer_25, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(MultibindingMetadata, 'MultibindingMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_25});
-initMetadataForCompanion(Companion_24);
-initMetadataForObject($serializer_26, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(OptionalWrapperMetadata, 'OptionalWrapperMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_26});
-initMetadataForCompanion(Companion_25);
-initMetadataForObject($serializer_27, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(LifecycleCallbackMetadata, 'LifecycleCallbackMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_27});
-initMetadataForCompanion(Companion_26);
-initMetadataForObject($serializer_28, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(AssistedTargetMetadata, 'AssistedTargetMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_28});
-initMetadataForObject($serializer_29, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(InjectorMetadata, 'InjectorMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_29});
-initMetadataForObject($serializer_30, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(ExtensionAccessorMetadata, 'ExtensionAccessorMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_30});
-initMetadataForCompanion(Companion_27);
-initMetadataForObject($serializer_31, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(ExtensionsMetadata, 'ExtensionsMetadata', ExtensionsMetadata, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_31});
-initMetadataForObject($serializer_32, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(ExtensionFactoryAccessorMetadata, 'ExtensionFactoryAccessorMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_32});
-initMetadataForCompanion(Companion_28, VOID, [SerializerFactory]);
-initMetadataForClass(LifecyclePhase, 'LifecyclePhase', VOID, Enum, VOID, VOID, VOID, {0: Companion_getInstance_28});
-initMetadataForCompanion(Companion_29);
-initMetadataForObject($serializer_33, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(LifecycleParameterMetadata, 'LifecycleParameterMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_33});
-initMetadataForObject($serializer_34, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(AssistedParameterMetadata, 'AssistedParameterMetadata', VOID, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_34});
-initMetadataForCompanion(Companion_30);
-initMetadataForObject($serializer_35, '$serializer', VOID, VOID, [GeneratedSerializer]);
-initMetadataForClass(GraphOptimizationStatsMetadata, 'GraphOptimizationStatsMetadata', GraphOptimizationStatsMetadata, VOID, VOID, VOID, VOID, {0: $serializer_getInstance_35});
+initMetadataForCompanion(FullAnalysisReport$Companion);
+initMetadataForObject(FullAnalysisReport$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(FullAnalysisReport, 'FullAnalysisReport', VOID, VOID, VOID, VOID, VOID, {0: FullAnalysisReport$$serializer$getInstance});
+initMetadataForCompanion(GraphAnalysis$Companion);
+initMetadataForObject(GraphAnalysis$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(GraphAnalysis, 'GraphAnalysis', VOID, VOID, VOID, VOID, VOID, {0: GraphAnalysis$$serializer$getInstance});
+initMetadataForCompanion(FanScore$Companion);
+initMetadataForObject(FanScore$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(FanScore, 'FanScore', VOID, VOID, VOID, VOID, VOID, {0: FanScore$$serializer$getInstance});
+initMetadataForCompanion(FanAnalysisResult$Companion);
+initMetadataForObject(FanAnalysisResult$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(FanAnalysisResult, 'FanAnalysisResult', VOID, VOID, VOID, VOID, VOID, {0: FanAnalysisResult$$serializer$getInstance});
+initMetadataForObject(CentralityScore$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(CentralityScore, 'CentralityScore', VOID, VOID, VOID, VOID, VOID, {0: CentralityScore$$serializer$getInstance});
+initMetadataForCompanion(CentralityResult$Companion);
+initMetadataForObject(CentralityResult$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(CentralityResult, 'CentralityResult', VOID, VOID, VOID, VOID, VOID, {0: CentralityResult$$serializer$getInstance});
+initMetadataForCompanion(DominatorNode$Companion);
+initMetadataForObject(DominatorNode$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(DominatorNode, 'DominatorNode', VOID, VOID, VOID, VOID, VOID, {0: DominatorNode$$serializer$getInstance});
+initMetadataForCompanion(DominatorResult$Companion);
+initMetadataForObject(DominatorResult$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(DominatorResult, 'DominatorResult', VOID, VOID, VOID, VOID, VOID, {0: DominatorResult$$serializer$getInstance});
+initMetadataForCompanion(PathsToRootResult$Companion);
+initMetadataForObject(PathsToRootResult$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(PathsToRootResult, 'PathsToRootResult', VOID, VOID, VOID, VOID, VOID, {0: PathsToRootResult$$serializer$getInstance});
+initMetadataForCompanion(LongestPathResult$Companion);
+initMetadataForObject(LongestPathResult$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(LongestPathResult, 'LongestPathResult', VOID, VOID, VOID, VOID, VOID, {0: LongestPathResult$$serializer$getInstance});
+initMetadataForCompanion(GraphStatistics$Companion);
+initMetadataForObject(GraphStatistics$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(GraphStatistics, 'GraphStatistics', VOID, VOID, VOID, VOID, VOID, {0: GraphStatistics$$serializer$getInstance});
+initMetadataForCompanion(GraphMetadata$Companion);
+initMetadataForObject(GraphMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(GraphMetadata, 'GraphMetadata', VOID, VOID, VOID, VOID, VOID, {0: GraphMetadata$$serializer$getInstance});
+initMetadataForCompanion(GraphStatsMetadata$Companion);
+initMetadataForObject(GraphStatsMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(GraphStatsMetadata, 'GraphStatsMetadata', GraphStatsMetadata, VOID, VOID, VOID, VOID, {0: GraphStatsMetadata$$serializer$getInstance});
+initMetadataForCompanion(BindingMetadata$Companion);
+initMetadataForObject(BindingMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(BindingMetadata, 'BindingMetadata', VOID, VOID, VOID, VOID, VOID, {0: BindingMetadata$$serializer$getInstance});
+initMetadataForObject(IncludedGraphMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(IncludedGraphMetadata, 'IncludedGraphMetadata', VOID, VOID, VOID, VOID, VOID, {0: IncludedGraphMetadata$$serializer$getInstance});
+initMetadataForCompanion(GraphDependencyMetadata$Companion);
+initMetadataForObject(GraphDependencyMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(GraphDependencyMetadata, 'GraphDependencyMetadata', VOID, VOID, VOID, VOID, VOID, {0: GraphDependencyMetadata$$serializer$getInstance});
+initMetadataForCompanion(DependencyMetadata$Companion);
+initMetadataForObject(DependencyMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(DependencyMetadata, 'DependencyMetadata', VOID, VOID, VOID, VOID, VOID, {0: DependencyMetadata$$serializer$getInstance});
+initMetadataForCompanion(AccessorMetadata$Companion);
+initMetadataForObject(AccessorMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(AccessorMetadata, 'AccessorMetadata', VOID, VOID, VOID, VOID, VOID, {0: AccessorMetadata$$serializer$getInstance});
+initMetadataForCompanion(RootsMetadata$Companion);
+initMetadataForObject(RootsMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(RootsMetadata, 'RootsMetadata', RootsMetadata, VOID, VOID, VOID, VOID, {0: RootsMetadata$$serializer$getInstance});
+initMetadataForCompanion(DerivedFromMetadata$Companion);
+initMetadataForObject(DerivedFromMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(DerivedFromMetadata, 'DerivedFromMetadata', VOID, VOID, VOID, VOID, VOID, {0: DerivedFromMetadata$$serializer$getInstance});
+initMetadataForCompanion(MultibindingMetadata$Companion);
+initMetadataForObject(MultibindingMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(MultibindingMetadata, 'MultibindingMetadata', VOID, VOID, VOID, VOID, VOID, {0: MultibindingMetadata$$serializer$getInstance});
+initMetadataForCompanion(OptionalWrapperMetadata$Companion);
+initMetadataForObject(OptionalWrapperMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(OptionalWrapperMetadata, 'OptionalWrapperMetadata', VOID, VOID, VOID, VOID, VOID, {0: OptionalWrapperMetadata$$serializer$getInstance});
+initMetadataForCompanion(LifecycleCallbackMetadata$Companion);
+initMetadataForObject(LifecycleCallbackMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(LifecycleCallbackMetadata, 'LifecycleCallbackMetadata', VOID, VOID, VOID, VOID, VOID, {0: LifecycleCallbackMetadata$$serializer$getInstance});
+initMetadataForCompanion(AssistedTargetMetadata$Companion);
+initMetadataForObject(AssistedTargetMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(AssistedTargetMetadata, 'AssistedTargetMetadata', VOID, VOID, VOID, VOID, VOID, {0: AssistedTargetMetadata$$serializer$getInstance});
+initMetadataForObject(InjectorMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(InjectorMetadata, 'InjectorMetadata', VOID, VOID, VOID, VOID, VOID, {0: InjectorMetadata$$serializer$getInstance});
+initMetadataForObject(ExtensionAccessorMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(ExtensionAccessorMetadata, 'ExtensionAccessorMetadata', VOID, VOID, VOID, VOID, VOID, {0: ExtensionAccessorMetadata$$serializer$getInstance});
+initMetadataForCompanion(ExtensionsMetadata$Companion);
+initMetadataForObject(ExtensionsMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(ExtensionsMetadata, 'ExtensionsMetadata', ExtensionsMetadata, VOID, VOID, VOID, VOID, {0: ExtensionsMetadata$$serializer$getInstance});
+initMetadataForObject(ExtensionFactoryAccessorMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(ExtensionFactoryAccessorMetadata, 'ExtensionFactoryAccessorMetadata', VOID, VOID, VOID, VOID, VOID, {0: ExtensionFactoryAccessorMetadata$$serializer$getInstance});
+initMetadataForCompanion(LifecyclePhase$Companion, VOID, [SerializerFactory]);
+initMetadataForClass(LifecyclePhase, 'LifecyclePhase', VOID, Enum, VOID, VOID, VOID, {0: LifecyclePhase$Companion$getInstance});
+initMetadataForCompanion(LifecycleParameterMetadata$Companion);
+initMetadataForObject(LifecycleParameterMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(LifecycleParameterMetadata, 'LifecycleParameterMetadata', VOID, VOID, VOID, VOID, VOID, {0: LifecycleParameterMetadata$$serializer$getInstance});
+initMetadataForObject(AssistedParameterMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(AssistedParameterMetadata, 'AssistedParameterMetadata', VOID, VOID, VOID, VOID, VOID, {0: AssistedParameterMetadata$$serializer$getInstance});
+initMetadataForCompanion(GraphOptimizationStatsMetadata$Companion);
+initMetadataForObject(GraphOptimizationStatsMetadata$$serializer, '$serializer', VOID, VOID, [GeneratedSerializer]);
+initMetadataForClass(GraphOptimizationStatsMetadata, 'GraphOptimizationStatsMetadata', GraphOptimizationStatsMetadata, VOID, VOID, VOID, VOID, {0: GraphOptimizationStatsMetadata$$serializer$getInstance});
 //endregion
-function BindingExplanation$Companion$$childSerializers$_anonymous__p4yka2() {
-  return Companion_getInstance_3().serializer_9w0wvi_k$();
+var BindingExplanation$Companion$instance;
+function BindingExplanation$Companion$getInstance() {
+  BindingExplanation$static_init();
+  return BindingExplanation$Companion$instance;
 }
-function BindingExplanation$Companion$$childSerializers$_anonymous__p4yka2_0() {
-  return Companion_getInstance_1().serializer_9w0wvi_k$();
+function BindingExplanation$Companion$BindingExplanation$Companion$$childSerializers$_anonymous__vqxogi() {
+  return BindingExplanationPhase$Companion$getInstance().z15();
 }
-function BindingExplanation$Companion$$childSerializers$_anonymous__p4yka2_1() {
-  return new ArrayListSerializer($serializer_getInstance_0());
+function BindingExplanation$Companion$BindingExplanation$Companion$$childSerializers$_anonymous__vqxogi_0() {
+  return BindingExplanationOutcome$Companion$getInstance().z15();
 }
-function BindingExplanation$Companion$$childSerializers$_anonymous__p4yka2_2() {
-  return new ArrayListSerializer(StringSerializer_getInstance());
+function BindingExplanation$Companion$BindingExplanation$Companion$$childSerializers$_anonymous__vqxogi_1() {
+  return new ArrayListSerializer(BindingExplanationCandidate$$serializer$getInstance());
 }
-function Companion() {
-  Companion_instance_0 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_1 = lazy(tmp_0, BindingExplanation$Companion$$childSerializers$_anonymous__p4yka2);
-  var tmp_2 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_3 = lazy(tmp_2, BindingExplanation$Companion$$childSerializers$_anonymous__p4yka2_0);
-  var tmp_4 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_5 = lazy(tmp_4, BindingExplanation$Companion$$childSerializers$_anonymous__p4yka2_1);
-  var tmp_6 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function BindingExplanation$Companion$BindingExplanation$Companion$$childSerializers$_anonymous__vqxogi_2() {
+  return new ArrayListSerializer(StringSerializer$getInstance());
+}
+var BindingExplanation$$serializer$instance;
+function BindingExplanation$$serializer$getInstance() {
+  if (BindingExplanation$$serializer$instance == null)
+    new BindingExplanation$$serializer();
+  return BindingExplanation$$serializer$instance;
+}
+var BindingExplanation$static_init_state;
+function BindingExplanation$static_init() {
+  var state = BindingExplanation$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(BindingExplanation);
+  }
+  BindingExplanation$static_init_state = 0;
+  try {
+    if (BindingExplanation$Companion$instance == null)
+      new BindingExplanation$Companion();
+  } catch ($p) {
+    var reason = $p;
+    BindingExplanation$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function BindingExplanation$Companion() {
+  BindingExplanation$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_0 = lazy(tmp, BindingExplanation$Companion$BindingExplanation$Companion$$childSerializers$_anonymous__vqxogi);
+  var tmp_1 = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_2 = lazy(tmp_1, BindingExplanation$Companion$BindingExplanation$Companion$$childSerializers$_anonymous__vqxogi_0);
+  var tmp_3 = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_4 = lazy(tmp_3, BindingExplanation$Companion$BindingExplanation$Companion$$childSerializers$_anonymous__vqxogi_1);
+  var tmp_5 = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, tmp_1, tmp_3, tmp_5, null, lazy(tmp_6, BindingExplanation$Companion$$childSerializers$_anonymous__p4yka2_2)];
+  this.t1h_1 = [null, tmp_0, tmp_2, tmp_4, null, lazy(tmp_5, BindingExplanation$Companion$BindingExplanation$Companion$$childSerializers$_anonymous__vqxogi_2)];
 }
-var Companion_instance_0;
-function Companion_getInstance() {
-  if (Companion_instance_0 == null)
-    new Companion();
-  return Companion_instance_0;
-}
-function $serializer() {
-  $serializer_instance = this;
+function BindingExplanation$$serializer() {
+  BindingExplanation$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.compiler.graph.explanation.BindingExplanation', this, 6);
-  tmp0_serialDesc.addElement_5pzumi_k$('context', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('phase', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('outcome', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('candidates', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('request', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('details', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('context', false);
+  tmp0_serialDesc.ct('phase', false);
+  tmp0_serialDesc.ct('outcome', false);
+  tmp0_serialDesc.ct('candidates', false);
+  tmp0_serialDesc.ct('request', true);
+  tmp0_serialDesc.ct('details', true);
+  this.u1h_1 = tmp0_serialDesc;
 }
-protoOf($serializer).serialize_z71xrc_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance().$childSerializers_1;
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 0, $serializer_getInstance_2(), value.context_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 1, tmp2_cached[1].get_value_j01efc_k$(), value.phase_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 2, tmp2_cached[2].get_value_j01efc_k$(), value.outcome_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 3, tmp2_cached[3].get_value_j01efc_k$(), value.candidates_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 4) ? true : !(value.request_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 4, $serializer_getInstance_1(), value.request_1);
+protoOf(BindingExplanation$$serializer).v1h = function (encoder, value) {
+  var tmp0_desc = this.u1h_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = BindingExplanation$Companion$getInstance().t1h_1;
+  tmp1_output.bn(tmp0_desc, 0, BindingExplanationContext$$serializer$getInstance(), value.w1h_1);
+  tmp1_output.bn(tmp0_desc, 1, tmp2_cached[1].d2(), value.x1h_1);
+  tmp1_output.bn(tmp0_desc, 2, tmp2_cached[2].d2(), value.y1h_1);
+  tmp1_output.bn(tmp0_desc, 3, tmp2_cached[3].d2(), value.z1h_1);
+  if (tmp1_output.hn(tmp0_desc, 4) ? true : !(value.a1i_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 4, BindingExplanationRequest$$serializer$getInstance(), value.a1i_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 5) ? true : !equals(value.details_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 5, tmp2_cached[5].get_value_j01efc_k$(), value.details_1);
+  if (tmp1_output.hn(tmp0_desc, 5) ? true : !equals(value.b1i_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 5, tmp2_cached[5].d2(), value.b1i_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_z71xrc_k$(encoder, value instanceof BindingExplanation ? value : THROW_CCE());
+protoOf(BindingExplanation$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.v1h(encoder, tmp instanceof BindingExplanation ? tmp : THROW_CCE());
 };
-protoOf($serializer).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(BindingExplanation$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.u1h_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -233,117 +258,113 @@ protoOf($serializer).deserialize_sy6x50_k$ = function (decoder) {
   var tmp7_local3 = null;
   var tmp8_local4 = null;
   var tmp9_local5 = null;
-  var tmp10_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp11_cached = Companion_getInstance().$childSerializers_1;
-  if (tmp10_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp10_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, $serializer_getInstance_2(), tmp4_local0);
+  var tmp10_input = decoder.kl(tmp0_desc);
+  var tmp11_cached = BindingExplanation$Companion$getInstance().t1h_1;
+  if (tmp10_input.am()) {
+    tmp4_local0 = tmp10_input.wl(tmp0_desc, 0, BindingExplanationContext$$serializer$getInstance(), tmp4_local0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp10_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp11_cached[1].get_value_j01efc_k$(), tmp5_local1);
+    tmp5_local1 = tmp10_input.wl(tmp0_desc, 1, tmp11_cached[1].d2(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp10_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp11_cached[2].get_value_j01efc_k$(), tmp6_local2);
+    tmp6_local2 = tmp10_input.wl(tmp0_desc, 2, tmp11_cached[2].d2(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp10_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp11_cached[3].get_value_j01efc_k$(), tmp7_local3);
+    tmp7_local3 = tmp10_input.wl(tmp0_desc, 3, tmp11_cached[3].d2(), tmp7_local3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp10_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 4, $serializer_getInstance_1(), tmp8_local4);
+    tmp8_local4 = tmp10_input.yl(tmp0_desc, 4, BindingExplanationRequest$$serializer$getInstance(), tmp8_local4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp10_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 5, tmp11_cached[5].get_value_j01efc_k$(), tmp9_local5);
+    tmp9_local5 = tmp10_input.wl(tmp0_desc, 5, tmp11_cached[5].d2(), tmp9_local5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp10_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp10_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp10_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, $serializer_getInstance_2(), tmp4_local0);
+          tmp4_local0 = tmp10_input.wl(tmp0_desc, 0, BindingExplanationContext$$serializer$getInstance(), tmp4_local0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp10_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp11_cached[1].get_value_j01efc_k$(), tmp5_local1);
+          tmp5_local1 = tmp10_input.wl(tmp0_desc, 1, tmp11_cached[1].d2(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp10_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp11_cached[2].get_value_j01efc_k$(), tmp6_local2);
+          tmp6_local2 = tmp10_input.wl(tmp0_desc, 2, tmp11_cached[2].d2(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp10_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp11_cached[3].get_value_j01efc_k$(), tmp7_local3);
+          tmp7_local3 = tmp10_input.wl(tmp0_desc, 3, tmp11_cached[3].d2(), tmp7_local3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp10_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 4, $serializer_getInstance_1(), tmp8_local4);
+          tmp8_local4 = tmp10_input.yl(tmp0_desc, 4, BindingExplanationRequest$$serializer$getInstance(), tmp8_local4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp10_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 5, tmp11_cached[5].get_value_j01efc_k$(), tmp9_local5);
+          tmp9_local5 = tmp10_input.wl(tmp0_desc, 5, tmp11_cached[5].d2(), tmp9_local5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp10_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return BindingExplanation_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, null);
+  tmp10_input.ll(tmp0_desc);
+  return BindingExplanation$BindingExplanation_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, null);
 };
-protoOf($serializer).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(BindingExplanation$$serializer).ii = function () {
+  return this.u1h_1;
 };
-protoOf($serializer).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance().$childSerializers_1;
+protoOf(BindingExplanation$$serializer).rt = function () {
+  var tmp0_cached = BindingExplanation$Companion$getInstance().t1h_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [$serializer_getInstance_2(), tmp0_cached[1].get_value_j01efc_k$(), tmp0_cached[2].get_value_j01efc_k$(), tmp0_cached[3].get_value_j01efc_k$(), get_nullable($serializer_getInstance_1()), tmp0_cached[5].get_value_j01efc_k$()];
+  return [BindingExplanationContext$$serializer$getInstance(), tmp0_cached[1].d2(), tmp0_cached[2].d2(), tmp0_cached[3].d2(), get_nullable(BindingExplanationRequest$$serializer$getInstance()), tmp0_cached[5].d2()];
 };
-var $serializer_instance;
-function $serializer_getInstance() {
-  if ($serializer_instance == null)
-    new $serializer();
-  return $serializer_instance;
-}
-function BindingExplanation_init_$Init$(seen0, context, phase, outcome, candidates, request, details, serializationConstructorMarker, $this) {
+function BindingExplanation$BindingExplanation_init_$Init$(seen0, context, phase, outcome, candidates, request, details, serializationConstructorMarker, $this) {
+  BindingExplanation$static_init();
   if (!(15 === (15 & seen0))) {
-    throwMissingFieldException(seen0, 15, $serializer_getInstance().descriptor_1);
+    throwMissingFieldException(seen0, 15, BindingExplanation$$serializer$getInstance().u1h_1);
   }
-  $this.context_1 = context;
-  $this.phase_1 = phase;
-  $this.outcome_1 = outcome;
-  $this.candidates_1 = candidates;
+  $this.w1h_1 = context;
+  $this.x1h_1 = phase;
+  $this.y1h_1 = outcome;
+  $this.z1h_1 = candidates;
   if (0 === (seen0 & 16))
-    $this.request_1 = null;
+    $this.a1i_1 = null;
   else
-    $this.request_1 = request;
+    $this.a1i_1 = request;
   if (0 === (seen0 & 32))
-    $this.details_1 = emptyList();
+    $this.b1i_1 = emptyList();
   else
-    $this.details_1 = details;
+    $this.b1i_1 = details;
   return $this;
 }
-function BindingExplanation_init_$Create$(seen0, context, phase, outcome, candidates, request, details, serializationConstructorMarker) {
-  return BindingExplanation_init_$Init$(seen0, context, phase, outcome, candidates, request, details, serializationConstructorMarker, objectCreate(protoOf(BindingExplanation)));
+function BindingExplanation$BindingExplanation_init_$Create$(seen0, context, phase, outcome, candidates, request, details, serializationConstructorMarker) {
+  return BindingExplanation$BindingExplanation_init_$Init$(seen0, context, phase, outcome, candidates, request, details, serializationConstructorMarker, objectCreate(protoOf(BindingExplanation)));
 }
 function BindingExplanation(context, phase, outcome, candidates, request, details) {
-  Companion_getInstance();
+  BindingExplanation$Companion$getInstance();
   request = request === VOID ? null : request;
   details = details === VOID ? emptyList() : details;
-  this.context_1 = context;
-  this.phase_1 = phase;
-  this.outcome_1 = outcome;
-  this.candidates_1 = candidates;
-  this.request_1 = request;
-  this.details_1 = details;
+  BindingExplanation$static_init();
+  this.w1h_1 = context;
+  this.x1h_1 = phase;
+  this.y1h_1 = outcome;
+  this.z1h_1 = candidates;
+  this.a1i_1 = request;
+  this.b1i_1 = details;
 }
 protoOf(BindingExplanation).toString = function () {
-  return 'BindingExplanation(context=' + this.context_1.toString() + ', phase=' + this.phase_1.toString() + ', outcome=' + this.outcome_1.toString() + ', candidates=' + toString(this.candidates_1) + ', request=' + toString_0(this.request_1) + ', details=' + toString(this.details_1) + ')';
+  return 'BindingExplanation(' + 'context=' + this.w1h_1.toString() + ', ' + 'phase=' + this.x1h_1.toString() + ', ' + 'outcome=' + this.y1h_1.toString() + ', ' + 'candidates=' + toString(this.z1h_1) + ', ' + 'request=' + toString_0(this.a1i_1) + ', ' + 'details=' + toString(this.b1i_1) + ')';
 };
 protoOf(BindingExplanation).hashCode = function () {
-  var result = this.context_1.hashCode();
-  result = imul(result, 31) + this.phase_1.hashCode() | 0;
-  result = imul(result, 31) + this.outcome_1.hashCode() | 0;
-  result = imul(result, 31) + hashCode(this.candidates_1) | 0;
-  result = imul(result, 31) + (this.request_1 == null ? 0 : this.request_1.hashCode()) | 0;
-  result = imul(result, 31) + hashCode(this.details_1) | 0;
+  var result = this.w1h_1.hashCode();
+  result = imul(result, 31) + this.x1h_1.hashCode() | 0;
+  result = imul(result, 31) + this.y1h_1.hashCode() | 0;
+  result = imul(result, 31) + hashCode(this.z1h_1) | 0;
+  result = imul(result, 31) + (this.a1i_1 == null ? 0 : this.a1i_1.hashCode()) | 0;
+  result = imul(result, 31) + hashCode(this.b1i_1) | 0;
   return result;
 };
 protoOf(BindingExplanation).equals = function (other) {
@@ -351,97 +372,120 @@ protoOf(BindingExplanation).equals = function (other) {
     return true;
   if (!(other instanceof BindingExplanation))
     return false;
-  if (!this.context_1.equals(other.context_1))
+  if (!this.w1h_1.equals(other.w1h_1))
     return false;
-  if (!this.phase_1.equals(other.phase_1))
+  if (!this.x1h_1.equals(other.x1h_1))
     return false;
-  if (!this.outcome_1.equals(other.outcome_1))
+  if (!this.y1h_1.equals(other.y1h_1))
     return false;
-  if (!equals(this.candidates_1, other.candidates_1))
+  if (!equals(this.z1h_1, other.z1h_1))
     return false;
-  if (!equals(this.request_1, other.request_1))
+  if (!equals(this.a1i_1, other.a1i_1))
     return false;
-  if (!equals(this.details_1, other.details_1))
+  if (!equals(this.b1i_1, other.b1i_1))
     return false;
   return true;
 };
-function BindingExplanationCandidate$Companion$$childSerializers$_anonymous__fs20it() {
-  return Companion_getInstance_2().serializer_9w0wvi_k$();
+var BindingExplanationCandidate$Companion$instance;
+function BindingExplanationCandidate$Companion$getInstance() {
+  BindingExplanationCandidate$static_init();
+  return BindingExplanationCandidate$Companion$instance;
 }
-function BindingExplanationCandidate$Companion$$childSerializers$_anonymous__fs20it_0() {
-  return Companion_getInstance_4().serializer_9w0wvi_k$();
+function BindingExplanationCandidate$Companion$BindingExplanationCandidate$Companion$$childSerializers$_anonymous__omaia0() {
+  return BindingCandidateStatus$Companion$getInstance().z15();
 }
-function BindingExplanationCandidate$Companion$$childSerializers$_anonymous__fs20it_1() {
-  return new ArrayListSerializer($serializer_getInstance_3());
+function BindingExplanationCandidate$Companion$BindingExplanationCandidate$Companion$$childSerializers$_anonymous__omaia0_0() {
+  return BindingReason$Companion$getInstance().z15();
 }
-function BindingExplanationCandidate$Companion$$childSerializers$_anonymous__fs20it_2() {
-  return new ArrayListSerializer(StringSerializer_getInstance());
+function BindingExplanationCandidate$Companion$BindingExplanationCandidate$Companion$$childSerializers$_anonymous__omaia0_1() {
+  return new ArrayListSerializer(BindingDeclaration$$serializer$getInstance());
 }
-function Companion_0() {
-  Companion_instance_1 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_1 = lazy(tmp_0, BindingExplanationCandidate$Companion$$childSerializers$_anonymous__fs20it);
-  var tmp_2 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_3 = lazy(tmp_2, BindingExplanationCandidate$Companion$$childSerializers$_anonymous__fs20it_0);
-  var tmp_4 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_5 = lazy(tmp_4, BindingExplanationCandidate$Companion$$childSerializers$_anonymous__fs20it_1);
-  var tmp_6 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function BindingExplanationCandidate$Companion$BindingExplanationCandidate$Companion$$childSerializers$_anonymous__omaia0_2() {
+  return new ArrayListSerializer(StringSerializer$getInstance());
+}
+var BindingExplanationCandidate$$serializer$instance;
+function BindingExplanationCandidate$$serializer$getInstance() {
+  if (BindingExplanationCandidate$$serializer$instance == null)
+    new BindingExplanationCandidate$$serializer();
+  return BindingExplanationCandidate$$serializer$instance;
+}
+var BindingExplanationCandidate$static_init_state;
+function BindingExplanationCandidate$static_init() {
+  var state = BindingExplanationCandidate$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(BindingExplanationCandidate);
+  }
+  BindingExplanationCandidate$static_init_state = 0;
+  try {
+    if (BindingExplanationCandidate$Companion$instance == null)
+      new BindingExplanationCandidate$Companion();
+  } catch ($p) {
+    var reason = $p;
+    BindingExplanationCandidate$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function BindingExplanationCandidate$Companion() {
+  BindingExplanationCandidate$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_0 = lazy(tmp, BindingExplanationCandidate$Companion$BindingExplanationCandidate$Companion$$childSerializers$_anonymous__omaia0);
+  var tmp_1 = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_2 = lazy(tmp_1, BindingExplanationCandidate$Companion$BindingExplanationCandidate$Companion$$childSerializers$_anonymous__omaia0_0);
+  var tmp_3 = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_4 = lazy(tmp_3, BindingExplanationCandidate$Companion$BindingExplanationCandidate$Companion$$childSerializers$_anonymous__omaia0_1);
+  var tmp_5 = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, null, tmp_1, tmp_3, null, null, tmp_5, lazy(tmp_6, BindingExplanationCandidate$Companion$$childSerializers$_anonymous__fs20it_2), null];
+  this.e1i_1 = [null, null, tmp_0, tmp_2, null, null, tmp_4, lazy(tmp_5, BindingExplanationCandidate$Companion$BindingExplanationCandidate$Companion$$childSerializers$_anonymous__omaia0_2), null];
 }
-var Companion_instance_1;
-function Companion_getInstance_0() {
-  if (Companion_instance_1 == null)
-    new Companion_0();
-  return Companion_instance_1;
-}
-function $serializer_0() {
-  $serializer_instance_0 = this;
+function BindingExplanationCandidate$$serializer() {
+  BindingExplanationCandidate$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.compiler.graph.explanation.BindingExplanationCandidate', this, 9);
-  tmp0_serialDesc.addElement_5pzumi_k$('id', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('status', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('reason', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('declaration', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('ownerGraphId', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('relatedDeclarations', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('details', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('id', false);
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('status', false);
+  tmp0_serialDesc.ct('reason', false);
+  tmp0_serialDesc.ct('declaration', true);
+  tmp0_serialDesc.ct('ownerGraphId', true);
+  tmp0_serialDesc.ct('relatedDeclarations', true);
+  tmp0_serialDesc.ct('details', true);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.f1i_1 = tmp0_serialDesc;
 }
-protoOf($serializer_0).serialize_bigj1h_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_0().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.id_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.key_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 2, tmp2_cached[2].get_value_j01efc_k$(), value.status_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 3, tmp2_cached[3].get_value_j01efc_k$(), value.reason_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 4) ? true : !(value.declaration_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 4, $serializer_getInstance_3(), value.declaration_1);
+protoOf(BindingExplanationCandidate$$serializer).g1i = function (encoder, value) {
+  var tmp0_desc = this.f1i_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = BindingExplanationCandidate$Companion$getInstance().e1i_1;
+  tmp1_output.zm(tmp0_desc, 0, value.h1i_1);
+  tmp1_output.zm(tmp0_desc, 1, value.i1i_1);
+  tmp1_output.bn(tmp0_desc, 2, tmp2_cached[2].d2(), value.j1i_1);
+  tmp1_output.bn(tmp0_desc, 3, tmp2_cached[3].d2(), value.k1i_1);
+  if (tmp1_output.hn(tmp0_desc, 4) ? true : !(value.l1i_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 4, BindingDeclaration$$serializer$getInstance(), value.l1i_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 5) ? true : !(value.ownerGraphId_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 5, StringSerializer_getInstance(), value.ownerGraphId_1);
+  if (tmp1_output.hn(tmp0_desc, 5) ? true : !(value.m1i_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 5, StringSerializer$getInstance(), value.m1i_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 6) ? true : !equals(value.relatedDeclarations_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 6, tmp2_cached[6].get_value_j01efc_k$(), value.relatedDeclarations_1);
+  if (tmp1_output.hn(tmp0_desc, 6) ? true : !equals(value.n1i_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 6, tmp2_cached[6].d2(), value.n1i_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 7) ? true : !equals(value.details_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 7, tmp2_cached[7].get_value_j01efc_k$(), value.details_1);
+  if (tmp1_output.hn(tmp0_desc, 7) ? true : !equals(value.o1i_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 7, tmp2_cached[7].d2(), value.o1i_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 8) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 8, value.renderedKey_1);
+  if (tmp1_output.hn(tmp0_desc, 8) ? true : !(value.p1i_1 === value.i1i_1)) {
+    tmp1_output.zm(tmp0_desc, 8, value.p1i_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_0).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_bigj1h_k$(encoder, value instanceof BindingExplanationCandidate ? value : THROW_CCE());
+protoOf(BindingExplanationCandidate$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.g1i(encoder, tmp instanceof BindingExplanationCandidate ? tmp : THROW_CCE());
 };
-protoOf($serializer_0).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(BindingExplanationCandidate$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.f1i_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -454,141 +498,152 @@ protoOf($serializer_0).deserialize_sy6x50_k$ = function (decoder) {
   var tmp10_local6 = null;
   var tmp11_local7 = null;
   var tmp12_local8 = null;
-  var tmp13_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp14_cached = Companion_getInstance_0().$childSerializers_1;
-  if (tmp13_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp13_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp13_input = decoder.kl(tmp0_desc);
+  var tmp14_cached = BindingExplanationCandidate$Companion$getInstance().e1i_1;
+  if (tmp13_input.am()) {
+    tmp4_local0 = tmp13_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp13_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp13_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp13_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp14_cached[2].get_value_j01efc_k$(), tmp6_local2);
+    tmp6_local2 = tmp13_input.wl(tmp0_desc, 2, tmp14_cached[2].d2(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp13_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp14_cached[3].get_value_j01efc_k$(), tmp7_local3);
+    tmp7_local3 = tmp13_input.wl(tmp0_desc, 3, tmp14_cached[3].d2(), tmp7_local3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp13_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 4, $serializer_getInstance_3(), tmp8_local4);
+    tmp8_local4 = tmp13_input.yl(tmp0_desc, 4, BindingDeclaration$$serializer$getInstance(), tmp8_local4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp13_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 5, StringSerializer_getInstance(), tmp9_local5);
+    tmp9_local5 = tmp13_input.yl(tmp0_desc, 5, StringSerializer$getInstance(), tmp9_local5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
-    tmp10_local6 = tmp13_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 6, tmp14_cached[6].get_value_j01efc_k$(), tmp10_local6);
+    tmp10_local6 = tmp13_input.wl(tmp0_desc, 6, tmp14_cached[6].d2(), tmp10_local6);
     tmp3_bitMask0 = tmp3_bitMask0 | 64;
-    tmp11_local7 = tmp13_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 7, tmp14_cached[7].get_value_j01efc_k$(), tmp11_local7);
+    tmp11_local7 = tmp13_input.wl(tmp0_desc, 7, tmp14_cached[7].d2(), tmp11_local7);
     tmp3_bitMask0 = tmp3_bitMask0 | 128;
-    tmp12_local8 = tmp13_input.decodeStringElement_3oenpg_k$(tmp0_desc, 8);
+    tmp12_local8 = tmp13_input.ul(tmp0_desc, 8);
     tmp3_bitMask0 = tmp3_bitMask0 | 256;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp13_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp13_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp13_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp13_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp13_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp13_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp13_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp14_cached[2].get_value_j01efc_k$(), tmp6_local2);
+          tmp6_local2 = tmp13_input.wl(tmp0_desc, 2, tmp14_cached[2].d2(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp13_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp14_cached[3].get_value_j01efc_k$(), tmp7_local3);
+          tmp7_local3 = tmp13_input.wl(tmp0_desc, 3, tmp14_cached[3].d2(), tmp7_local3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp13_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 4, $serializer_getInstance_3(), tmp8_local4);
+          tmp8_local4 = tmp13_input.yl(tmp0_desc, 4, BindingDeclaration$$serializer$getInstance(), tmp8_local4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp13_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 5, StringSerializer_getInstance(), tmp9_local5);
+          tmp9_local5 = tmp13_input.yl(tmp0_desc, 5, StringSerializer$getInstance(), tmp9_local5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         case 6:
-          tmp10_local6 = tmp13_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 6, tmp14_cached[6].get_value_j01efc_k$(), tmp10_local6);
+          tmp10_local6 = tmp13_input.wl(tmp0_desc, 6, tmp14_cached[6].d2(), tmp10_local6);
           tmp3_bitMask0 = tmp3_bitMask0 | 64;
           break;
         case 7:
-          tmp11_local7 = tmp13_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 7, tmp14_cached[7].get_value_j01efc_k$(), tmp11_local7);
+          tmp11_local7 = tmp13_input.wl(tmp0_desc, 7, tmp14_cached[7].d2(), tmp11_local7);
           tmp3_bitMask0 = tmp3_bitMask0 | 128;
           break;
         case 8:
-          tmp12_local8 = tmp13_input.decodeStringElement_3oenpg_k$(tmp0_desc, 8);
+          tmp12_local8 = tmp13_input.ul(tmp0_desc, 8);
           tmp3_bitMask0 = tmp3_bitMask0 | 256;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp13_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return BindingExplanationCandidate_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, null);
+  tmp13_input.ll(tmp0_desc);
+  return BindingExplanationCandidate$BindingExplanationCandidate_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, null);
 };
-protoOf($serializer_0).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(BindingExplanationCandidate$$serializer).ii = function () {
+  return this.f1i_1;
 };
-protoOf($serializer_0).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_0().$childSerializers_1;
+protoOf(BindingExplanationCandidate$$serializer).rt = function () {
+  var tmp0_cached = BindingExplanationCandidate$Companion$getInstance().e1i_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance(), tmp0_cached[2].get_value_j01efc_k$(), tmp0_cached[3].get_value_j01efc_k$(), get_nullable($serializer_getInstance_3()), get_nullable(StringSerializer_getInstance()), tmp0_cached[6].get_value_j01efc_k$(), tmp0_cached[7].get_value_j01efc_k$(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance(), tmp0_cached[2].d2(), tmp0_cached[3].d2(), get_nullable(BindingDeclaration$$serializer$getInstance()), get_nullable(StringSerializer$getInstance()), tmp0_cached[6].d2(), tmp0_cached[7].d2(), StringSerializer$getInstance()];
 };
-var $serializer_instance_0;
-function $serializer_getInstance_0() {
-  if ($serializer_instance_0 == null)
-    new $serializer_0();
-  return $serializer_instance_0;
-}
-function BindingExplanationCandidate_init_$Init$(seen0, id, key, status, reason, declaration, ownerGraphId, relatedDeclarations, details, renderedKey, serializationConstructorMarker, $this) {
+function BindingExplanationCandidate$BindingExplanationCandidate_init_$Init$(seen0, id, key, status, reason, declaration, ownerGraphId, relatedDeclarations, details, renderedKey, serializationConstructorMarker, $this) {
+  BindingExplanationCandidate$static_init();
   if (!(15 === (15 & seen0))) {
-    throwMissingFieldException(seen0, 15, $serializer_getInstance_0().descriptor_1);
+    throwMissingFieldException(seen0, 15, BindingExplanationCandidate$$serializer$getInstance().f1i_1);
   }
-  $this.id_1 = id;
-  $this.key_1 = key;
-  $this.status_1 = status;
-  $this.reason_1 = reason;
+  $this.h1i_1 = id;
+  $this.i1i_1 = key;
+  $this.j1i_1 = status;
+  $this.k1i_1 = reason;
   if (0 === (seen0 & 16))
-    $this.declaration_1 = null;
+    $this.l1i_1 = null;
   else
-    $this.declaration_1 = declaration;
+    $this.l1i_1 = declaration;
   if (0 === (seen0 & 32))
-    $this.ownerGraphId_1 = null;
+    $this.m1i_1 = null;
   else
-    $this.ownerGraphId_1 = ownerGraphId;
+    $this.m1i_1 = ownerGraphId;
   if (0 === (seen0 & 64))
-    $this.relatedDeclarations_1 = emptyList();
+    $this.n1i_1 = emptyList();
   else
-    $this.relatedDeclarations_1 = relatedDeclarations;
+    $this.n1i_1 = relatedDeclarations;
   if (0 === (seen0 & 128))
-    $this.details_1 = emptyList();
+    $this.o1i_1 = emptyList();
   else
-    $this.details_1 = details;
+    $this.o1i_1 = details;
   if (0 === (seen0 & 256))
-    $this.renderedKey_1 = $this.key_1;
+    $this.p1i_1 = $this.i1i_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.p1i_1 = renderedKey;
   return $this;
 }
-function BindingExplanationCandidate_init_$Create$(seen0, id, key, status, reason, declaration, ownerGraphId, relatedDeclarations, details, renderedKey, serializationConstructorMarker) {
-  return BindingExplanationCandidate_init_$Init$(seen0, id, key, status, reason, declaration, ownerGraphId, relatedDeclarations, details, renderedKey, serializationConstructorMarker, objectCreate(protoOf(BindingExplanationCandidate)));
+function BindingExplanationCandidate$BindingExplanationCandidate_init_$Create$(seen0, id, key, status, reason, declaration, ownerGraphId, relatedDeclarations, details, renderedKey, serializationConstructorMarker) {
+  return BindingExplanationCandidate$BindingExplanationCandidate_init_$Init$(seen0, id, key, status, reason, declaration, ownerGraphId, relatedDeclarations, details, renderedKey, serializationConstructorMarker, objectCreate(protoOf(BindingExplanationCandidate)));
 }
-function BindingExplanationCandidate() {
+function BindingExplanationCandidate(id, key, status, reason, declaration, ownerGraphId, relatedDeclarations, details, renderedKey) {
+  BindingExplanationCandidate$Companion$getInstance();
+  declaration = declaration === VOID ? null : declaration;
+  ownerGraphId = ownerGraphId === VOID ? null : ownerGraphId;
+  relatedDeclarations = relatedDeclarations === VOID ? emptyList() : relatedDeclarations;
+  details = details === VOID ? emptyList() : details;
+  renderedKey = renderedKey === VOID ? key : renderedKey;
+  BindingExplanationCandidate$static_init();
+  this.h1i_1 = id;
+  this.i1i_1 = key;
+  this.j1i_1 = status;
+  this.k1i_1 = reason;
+  this.l1i_1 = declaration;
+  this.m1i_1 = ownerGraphId;
+  this.n1i_1 = relatedDeclarations;
+  this.o1i_1 = details;
+  this.p1i_1 = renderedKey;
 }
 protoOf(BindingExplanationCandidate).toString = function () {
-  return 'BindingExplanationCandidate(id=' + this.id_1 + ', key=' + this.key_1 + ', status=' + this.status_1.toString() + ', reason=' + this.reason_1.toString() + ', declaration=' + toString_0(this.declaration_1) + ', ownerGraphId=' + this.ownerGraphId_1 + ', relatedDeclarations=' + toString(this.relatedDeclarations_1) + ', details=' + toString(this.details_1) + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'BindingExplanationCandidate(' + 'id=' + this.h1i_1 + ', ' + 'key=' + this.i1i_1 + ', ' + 'status=' + this.j1i_1.toString() + ', ' + 'reason=' + this.k1i_1.toString() + ', ' + 'declaration=' + toString_0(this.l1i_1) + ', ' + 'ownerGraphId=' + this.m1i_1 + ', ' + 'relatedDeclarations=' + toString(this.n1i_1) + ', ' + 'details=' + toString(this.o1i_1) + ', ' + 'renderedKey=' + this.p1i_1 + ')';
 };
 protoOf(BindingExplanationCandidate).hashCode = function () {
-  var result = getStringHashCode(this.id_1);
-  result = imul(result, 31) + getStringHashCode(this.key_1) | 0;
-  result = imul(result, 31) + this.status_1.hashCode() | 0;
-  result = imul(result, 31) + this.reason_1.hashCode() | 0;
-  result = imul(result, 31) + (this.declaration_1 == null ? 0 : this.declaration_1.hashCode()) | 0;
-  result = imul(result, 31) + (this.ownerGraphId_1 == null ? 0 : getStringHashCode(this.ownerGraphId_1)) | 0;
-  result = imul(result, 31) + hashCode(this.relatedDeclarations_1) | 0;
-  result = imul(result, 31) + hashCode(this.details_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.h1i_1);
+  result = imul(result, 31) + getStringHashCode(this.i1i_1) | 0;
+  result = imul(result, 31) + this.j1i_1.hashCode() | 0;
+  result = imul(result, 31) + this.k1i_1.hashCode() | 0;
+  result = imul(result, 31) + (this.l1i_1 == null ? 0 : this.l1i_1.hashCode()) | 0;
+  result = imul(result, 31) + (this.m1i_1 == null ? 0 : getStringHashCode(this.m1i_1)) | 0;
+  result = imul(result, 31) + hashCode(this.n1i_1) | 0;
+  result = imul(result, 31) + hashCode(this.o1i_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.p1i_1) | 0;
   return result;
 };
 protoOf(BindingExplanationCandidate).equals = function (other) {
@@ -596,31 +651,36 @@ protoOf(BindingExplanationCandidate).equals = function (other) {
     return true;
   if (!(other instanceof BindingExplanationCandidate))
     return false;
-  if (!(this.id_1 === other.id_1))
+  if (!(this.h1i_1 === other.h1i_1))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.i1i_1 === other.i1i_1))
     return false;
-  if (!this.status_1.equals(other.status_1))
+  if (!this.j1i_1.equals(other.j1i_1))
     return false;
-  if (!this.reason_1.equals(other.reason_1))
+  if (!this.k1i_1.equals(other.k1i_1))
     return false;
-  if (!equals(this.declaration_1, other.declaration_1))
+  if (!equals(this.l1i_1, other.l1i_1))
     return false;
-  if (!(this.ownerGraphId_1 == other.ownerGraphId_1))
+  if (!(this.m1i_1 == other.m1i_1))
     return false;
-  if (!equals(this.relatedDeclarations_1, other.relatedDeclarations_1))
+  if (!equals(this.n1i_1, other.n1i_1))
     return false;
-  if (!equals(this.details_1, other.details_1))
+  if (!equals(this.o1i_1, other.o1i_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.p1i_1 === other.p1i_1))
     return false;
   return true;
 };
-function _get_$cachedSerializer__te6jhj($this) {
-  return $this.$cachedSerializer$delegate_1.get_value_j01efc_k$();
+var BindingExplanationOutcome$Companion$instance;
+function BindingExplanationOutcome$Companion$getInstance() {
+  BindingExplanationOutcome$static_init();
+  return BindingExplanationOutcome$Companion$instance;
 }
-function BindingExplanationOutcome$Companion$_anonymous__au64nj() {
-  var tmp = values();
+function BindingExplanationOutcome$Companion$_get_$cachedSerializer__62ffp7($this) {
+  return $this.s1h_1.d2();
+}
+function BindingExplanationOutcome$Companion$BindingExplanationOutcome$Companion$_anonymous__vfjlgx() {
+  var tmp = BindingExplanationOutcome$values();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
@@ -631,83 +691,112 @@ function BindingExplanationOutcome$Companion$_anonymous__au64nj() {
   var tmp$ret$3 = [null, null, null, null, null];
   return createAnnotatedEnumSerializer('dev.zacsweers.metro.compiler.graph.explanation.BindingExplanationOutcome', tmp, tmp_0, tmp$ret$3, null);
 }
-var static_init_called;
-function static_init() {
-  if (static_init_called)
-    return Unit_instance;
-  static_init_called = true;
-  BindingExplanationOutcome_SELECTED_instance = new BindingExplanationOutcome('SELECTED', 0);
-  BindingExplanationOutcome_MISSING_instance = new BindingExplanationOutcome('MISSING', 1);
-  BindingExplanationOutcome_CONFLICT_instance = new BindingExplanationOutcome('CONFLICT', 2);
-  BindingExplanationOutcome_INVALID_REQUEST_instance = new BindingExplanationOutcome('INVALID_REQUEST', 3);
-  BindingExplanationOutcome_FILTERED_instance = new BindingExplanationOutcome('FILTERED', 4);
-  if (Companion_instance_2 == null) {
-    Companion_instance;
-    new Companion_1();
+var BindingExplanationOutcome$static_init_state;
+function BindingExplanationOutcome$static_init() {
+  var state = BindingExplanationOutcome$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(BindingExplanationOutcome);
+  }
+  BindingExplanationOutcome$static_init_state = 0;
+  try {
+    BindingExplanationOutcome$SELECTED$instance = new BindingExplanationOutcome('SELECTED', 0);
+    BindingExplanationOutcome$MISSING$instance = new BindingExplanationOutcome('MISSING', 1);
+    BindingExplanationOutcome$CONFLICT$instance = new BindingExplanationOutcome('CONFLICT', 2);
+    BindingExplanationOutcome$INVALID_REQUEST$instance = new BindingExplanationOutcome('INVALID_REQUEST', 3);
+    BindingExplanationOutcome$FILTERED$instance = new BindingExplanationOutcome('FILTERED', 4);
+    if (BindingExplanationOutcome$Companion$instance == null)
+      new BindingExplanationOutcome$Companion();
+  } catch ($p) {
+    var reason = $p;
+    BindingExplanationOutcome$static_init_state = 2;
+    staticInitializationFailure(reason);
   }
 }
-var BindingExplanationOutcome_SELECTED_instance;
-var BindingExplanationOutcome_MISSING_instance;
-var BindingExplanationOutcome_CONFLICT_instance;
-var BindingExplanationOutcome_INVALID_REQUEST_instance;
-var BindingExplanationOutcome_FILTERED_instance;
-function values() {
-  static_init();
-  return [BindingExplanationOutcome_SELECTED_getInstance(), BindingExplanationOutcome_MISSING_getInstance(), BindingExplanationOutcome_CONFLICT_getInstance(), BindingExplanationOutcome_INVALID_REQUEST_getInstance(), BindingExplanationOutcome_FILTERED_getInstance()];
+var BindingExplanationOutcome$SELECTED$instance;
+var BindingExplanationOutcome$MISSING$instance;
+var BindingExplanationOutcome$CONFLICT$instance;
+var BindingExplanationOutcome$INVALID_REQUEST$instance;
+var BindingExplanationOutcome$FILTERED$instance;
+function BindingExplanationOutcome$values() {
+  BindingExplanationOutcome$static_init();
+  return [BindingExplanationOutcome$SELECTED$getInstance(), BindingExplanationOutcome$MISSING$getInstance(), BindingExplanationOutcome$CONFLICT$getInstance(), BindingExplanationOutcome$INVALID_REQUEST$getInstance(), BindingExplanationOutcome$FILTERED$getInstance()];
 }
-function Companion_1() {
-  Companion_instance_2 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  tmp.$cachedSerializer$delegate_1 = lazy(tmp_0, BindingExplanationOutcome$Companion$_anonymous__au64nj);
+function BindingExplanationOutcome$Companion() {
+  BindingExplanationOutcome$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  this.s1h_1 = lazy(tmp, BindingExplanationOutcome$Companion$BindingExplanationOutcome$Companion$_anonymous__vfjlgx);
 }
-protoOf(Companion_1).serializer_9w0wvi_k$ = function () {
-  return _get_$cachedSerializer__te6jhj(this);
+protoOf(BindingExplanationOutcome$Companion).z15 = function () {
+  return BindingExplanationOutcome$Companion$_get_$cachedSerializer__62ffp7(this);
 };
-protoOf(Companion_1).serializer_nv39qc_k$ = function (typeParamsSerializers) {
-  return this.serializer_9w0wvi_k$();
+protoOf(BindingExplanationOutcome$Companion).cu = function (typeParamsSerializers) {
+  return this.z15();
 };
-var Companion_instance_2;
-function Companion_getInstance_1() {
-  static_init();
-  return Companion_instance_2;
+function BindingExplanationOutcome$SELECTED$getInstance() {
+  BindingExplanationOutcome$static_init();
+  return BindingExplanationOutcome$SELECTED$instance;
+}
+function BindingExplanationOutcome$MISSING$getInstance() {
+  BindingExplanationOutcome$static_init();
+  return BindingExplanationOutcome$MISSING$instance;
+}
+function BindingExplanationOutcome$CONFLICT$getInstance() {
+  BindingExplanationOutcome$static_init();
+  return BindingExplanationOutcome$CONFLICT$instance;
+}
+function BindingExplanationOutcome$INVALID_REQUEST$getInstance() {
+  BindingExplanationOutcome$static_init();
+  return BindingExplanationOutcome$INVALID_REQUEST$instance;
+}
+function BindingExplanationOutcome$FILTERED$getInstance() {
+  BindingExplanationOutcome$static_init();
+  return BindingExplanationOutcome$FILTERED$instance;
 }
 function BindingExplanationOutcome(name, ordinal) {
   Enum.call(this, name, ordinal);
 }
-function $serializer_1() {
-  $serializer_instance_1 = this;
-  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.compiler.graph.explanation.BindingExplanationRequest', this, 5);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('declaration', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('hasDefault', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('isOptional', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+var BindingExplanationRequest$$serializer$instance;
+function BindingExplanationRequest$$serializer$getInstance() {
+  if (BindingExplanationRequest$$serializer$instance == null)
+    new BindingExplanationRequest$$serializer();
+  return BindingExplanationRequest$$serializer$instance;
 }
-protoOf($serializer_1).serialize_rdm8y7_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !(value.declaration_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 1, $serializer_getInstance_3(), value.declaration_1);
+function BindingExplanationRequest$$serializer() {
+  BindingExplanationRequest$$serializer$instance = this;
+  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.compiler.graph.explanation.BindingExplanationRequest', this, 5);
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('declaration', true);
+  tmp0_serialDesc.ct('hasDefault', true);
+  tmp0_serialDesc.ct('isOptional', true);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.q1i_1 = tmp0_serialDesc;
+}
+protoOf(BindingExplanationRequest$$serializer).r1i = function (encoder, value) {
+  var tmp0_desc = this.q1i_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.s1i_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !(value.t1i_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 1, BindingDeclaration$$serializer$getInstance(), value.t1i_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.hasDefault_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 2, value.hasDefault_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.u1i_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 2, value.u1i_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 3) ? true : !(value.isOptional_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 3, value.isOptional_1);
+  if (tmp1_output.hn(tmp0_desc, 3) ? true : !(value.v1i_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 3, value.v1i_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 4) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 4, value.renderedKey_1);
+  if (tmp1_output.hn(tmp0_desc, 4) ? true : !(value.w1i_1 === value.s1i_1)) {
+    tmp1_output.zm(tmp0_desc, 4, value.w1i_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_1).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_rdm8y7_k$(encoder, value instanceof BindingExplanationRequest ? value : THROW_CCE());
+protoOf(BindingExplanationRequest$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.r1i(encoder, tmp instanceof BindingExplanationRequest ? tmp : THROW_CCE());
 };
-protoOf($serializer_1).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(BindingExplanationRequest$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.q1i_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -716,104 +805,98 @@ protoOf($serializer_1).deserialize_sy6x50_k$ = function (decoder) {
   var tmp6_local2 = false;
   var tmp7_local3 = false;
   var tmp8_local4 = null;
-  var tmp9_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp9_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp9_input = decoder.kl(tmp0_desc);
+  if (tmp9_input.am()) {
+    tmp4_local0 = tmp9_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp9_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 1, $serializer_getInstance_3(), tmp5_local1);
+    tmp5_local1 = tmp9_input.yl(tmp0_desc, 1, BindingDeclaration$$serializer$getInstance(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp9_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp9_input.ml(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp9_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp9_input.ml(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp9_input.ul(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp9_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp9_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp9_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp9_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 1, $serializer_getInstance_3(), tmp5_local1);
+          tmp5_local1 = tmp9_input.yl(tmp0_desc, 1, BindingDeclaration$$serializer$getInstance(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp9_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp9_input.ml(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp9_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp9_input.ml(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp9_input.ul(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp9_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return BindingExplanationRequest_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, null);
+  tmp9_input.ll(tmp0_desc);
+  return BindingExplanationRequest$BindingExplanationRequest_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, null);
 };
-protoOf($serializer_1).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(BindingExplanationRequest$$serializer).ii = function () {
+  return this.q1i_1;
 };
-protoOf($serializer_1).childSerializers_5ghqw5_k$ = function () {
+protoOf(BindingExplanationRequest$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), get_nullable($serializer_getInstance_3()), BooleanSerializer_getInstance(), BooleanSerializer_getInstance(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), get_nullable(BindingDeclaration$$serializer$getInstance()), BooleanSerializer$getInstance(), BooleanSerializer$getInstance(), StringSerializer$getInstance()];
 };
-var $serializer_instance_1;
-function $serializer_getInstance_1() {
-  if ($serializer_instance_1 == null)
-    new $serializer_1();
-  return $serializer_instance_1;
-}
-function BindingExplanationRequest_init_$Init$(seen0, key, declaration, hasDefault, isOptional, renderedKey, serializationConstructorMarker, $this) {
+function BindingExplanationRequest$BindingExplanationRequest_init_$Init$(seen0, key, declaration, hasDefault, isOptional, renderedKey, serializationConstructorMarker, $this) {
   if (!(1 === (1 & seen0))) {
-    throwMissingFieldException(seen0, 1, $serializer_getInstance_1().descriptor_1);
+    throwMissingFieldException(seen0, 1, BindingExplanationRequest$$serializer$getInstance().q1i_1);
   }
-  $this.key_1 = key;
+  $this.s1i_1 = key;
   if (0 === (seen0 & 2))
-    $this.declaration_1 = null;
+    $this.t1i_1 = null;
   else
-    $this.declaration_1 = declaration;
+    $this.t1i_1 = declaration;
   if (0 === (seen0 & 4))
-    $this.hasDefault_1 = false;
+    $this.u1i_1 = false;
   else
-    $this.hasDefault_1 = hasDefault;
+    $this.u1i_1 = hasDefault;
   if (0 === (seen0 & 8))
-    $this.isOptional_1 = false;
+    $this.v1i_1 = false;
   else
-    $this.isOptional_1 = isOptional;
+    $this.v1i_1 = isOptional;
   if (0 === (seen0 & 16))
-    $this.renderedKey_1 = $this.key_1;
+    $this.w1i_1 = $this.s1i_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.w1i_1 = renderedKey;
   return $this;
 }
-function BindingExplanationRequest_init_$Create$(seen0, key, declaration, hasDefault, isOptional, renderedKey, serializationConstructorMarker) {
-  return BindingExplanationRequest_init_$Init$(seen0, key, declaration, hasDefault, isOptional, renderedKey, serializationConstructorMarker, objectCreate(protoOf(BindingExplanationRequest)));
+function BindingExplanationRequest$BindingExplanationRequest_init_$Create$(seen0, key, declaration, hasDefault, isOptional, renderedKey, serializationConstructorMarker) {
+  return BindingExplanationRequest$BindingExplanationRequest_init_$Init$(seen0, key, declaration, hasDefault, isOptional, renderedKey, serializationConstructorMarker, objectCreate(protoOf(BindingExplanationRequest)));
 }
 function BindingExplanationRequest() {
 }
 protoOf(BindingExplanationRequest).toString = function () {
-  return 'BindingExplanationRequest(key=' + this.key_1 + ', declaration=' + toString_0(this.declaration_1) + ', hasDefault=' + this.hasDefault_1 + ', isOptional=' + this.isOptional_1 + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'BindingExplanationRequest(' + 'key=' + this.s1i_1 + ', ' + 'declaration=' + toString_0(this.t1i_1) + ', ' + 'hasDefault=' + this.u1i_1 + ', ' + 'isOptional=' + this.v1i_1 + ', ' + 'renderedKey=' + this.w1i_1 + ')';
 };
 protoOf(BindingExplanationRequest).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + (this.declaration_1 == null ? 0 : this.declaration_1.hashCode()) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.hasDefault_1) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.isOptional_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.s1i_1);
+  result = imul(result, 31) + (this.t1i_1 == null ? 0 : this.t1i_1.hashCode()) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.u1i_1) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.v1i_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.w1i_1) | 0;
   return result;
 };
 protoOf(BindingExplanationRequest).equals = function (other) {
@@ -821,23 +904,28 @@ protoOf(BindingExplanationRequest).equals = function (other) {
     return true;
   if (!(other instanceof BindingExplanationRequest))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.s1i_1 === other.s1i_1))
     return false;
-  if (!equals(this.declaration_1, other.declaration_1))
+  if (!equals(this.t1i_1, other.t1i_1))
     return false;
-  if (!(this.hasDefault_1 === other.hasDefault_1))
+  if (!(this.u1i_1 === other.u1i_1))
     return false;
-  if (!(this.isOptional_1 === other.isOptional_1))
+  if (!(this.v1i_1 === other.v1i_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.w1i_1 === other.w1i_1))
     return false;
   return true;
 };
-function _get_$cachedSerializer__te6jhj_0($this) {
-  return $this.$cachedSerializer$delegate_1.get_value_j01efc_k$();
+var BindingCandidateStatus$Companion$instance;
+function BindingCandidateStatus$Companion$getInstance() {
+  BindingCandidateStatus$static_init();
+  return BindingCandidateStatus$Companion$instance;
 }
-function BindingCandidateStatus$Companion$_anonymous__gox0n5() {
-  var tmp = values_0();
+function BindingCandidateStatus$Companion$_get_$cachedSerializer__avegml($this) {
+  return $this.c1i_1.d2();
+}
+function BindingCandidateStatus$Companion$BindingCandidateStatus$Companion$_anonymous__ptz8ib() {
+  var tmp = BindingCandidateStatus$values();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
@@ -848,132 +936,147 @@ function BindingCandidateStatus$Companion$_anonymous__gox0n5() {
   var tmp$ret$3 = [null, null, null];
   return createAnnotatedEnumSerializer('dev.zacsweers.metro.compiler.graph.explanation.BindingCandidateStatus', tmp, tmp_0, tmp$ret$3, null);
 }
-var static_init_called_0;
-function static_init_0() {
-  if (static_init_called_0)
-    return Unit_instance;
-  static_init_called_0 = true;
-  BindingCandidateStatus_SELECTED_instance = new BindingCandidateStatus('SELECTED', 0);
-  BindingCandidateStatus_REJECTED_instance = new BindingCandidateStatus('REJECTED', 1);
-  BindingCandidateStatus_CONFLICT_instance = new BindingCandidateStatus('CONFLICT', 2);
-  if (Companion_instance_3 == null) {
-    Companion_instance;
-    new Companion_2();
+var BindingCandidateStatus$static_init_state;
+function BindingCandidateStatus$static_init() {
+  var state = BindingCandidateStatus$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(BindingCandidateStatus);
+  }
+  BindingCandidateStatus$static_init_state = 0;
+  try {
+    BindingCandidateStatus$SELECTED$instance = new BindingCandidateStatus('SELECTED', 0);
+    BindingCandidateStatus$REJECTED$instance = new BindingCandidateStatus('REJECTED', 1);
+    BindingCandidateStatus$CONFLICT$instance = new BindingCandidateStatus('CONFLICT', 2);
+    if (BindingCandidateStatus$Companion$instance == null)
+      new BindingCandidateStatus$Companion();
+  } catch ($p) {
+    var reason = $p;
+    BindingCandidateStatus$static_init_state = 2;
+    staticInitializationFailure(reason);
   }
 }
-var BindingCandidateStatus_SELECTED_instance;
-var BindingCandidateStatus_REJECTED_instance;
-var BindingCandidateStatus_CONFLICT_instance;
-function values_0() {
-  static_init_0();
-  return [BindingCandidateStatus_SELECTED_getInstance(), BindingCandidateStatus_REJECTED_getInstance(), BindingCandidateStatus_CONFLICT_getInstance()];
+var BindingCandidateStatus$SELECTED$instance;
+var BindingCandidateStatus$REJECTED$instance;
+var BindingCandidateStatus$CONFLICT$instance;
+function BindingCandidateStatus$values() {
+  BindingCandidateStatus$static_init();
+  return [BindingCandidateStatus$SELECTED$getInstance(), BindingCandidateStatus$REJECTED$getInstance(), BindingCandidateStatus$CONFLICT$getInstance()];
 }
-function Companion_2() {
-  Companion_instance_3 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  tmp.$cachedSerializer$delegate_1 = lazy(tmp_0, BindingCandidateStatus$Companion$_anonymous__gox0n5);
+function BindingCandidateStatus$Companion() {
+  BindingCandidateStatus$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  this.c1i_1 = lazy(tmp, BindingCandidateStatus$Companion$BindingCandidateStatus$Companion$_anonymous__ptz8ib);
 }
-protoOf(Companion_2).serializer_9w0wvi_k$ = function () {
-  return _get_$cachedSerializer__te6jhj_0(this);
+protoOf(BindingCandidateStatus$Companion).z15 = function () {
+  return BindingCandidateStatus$Companion$_get_$cachedSerializer__avegml(this);
 };
-protoOf(Companion_2).serializer_nv39qc_k$ = function (typeParamsSerializers) {
-  return this.serializer_9w0wvi_k$();
+protoOf(BindingCandidateStatus$Companion).cu = function (typeParamsSerializers) {
+  return this.z15();
 };
-var Companion_instance_3;
-function Companion_getInstance_2() {
-  static_init_0();
-  return Companion_instance_3;
+function BindingCandidateStatus$SELECTED$getInstance() {
+  BindingCandidateStatus$static_init();
+  return BindingCandidateStatus$SELECTED$instance;
+}
+function BindingCandidateStatus$REJECTED$getInstance() {
+  BindingCandidateStatus$static_init();
+  return BindingCandidateStatus$REJECTED$instance;
+}
+function BindingCandidateStatus$CONFLICT$getInstance() {
+  BindingCandidateStatus$static_init();
+  return BindingCandidateStatus$CONFLICT$instance;
 }
 function BindingCandidateStatus(name, ordinal) {
   Enum.call(this, name, ordinal);
 }
-function $serializer_2() {
-  $serializer_instance_2 = this;
-  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.compiler.graph.explanation.BindingExplanationContext', this, 2);
-  tmp0_serialDesc.addElement_5pzumi_k$('id', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('label', false);
-  this.descriptor_1 = tmp0_serialDesc;
+var BindingExplanationContext$$serializer$instance;
+function BindingExplanationContext$$serializer$getInstance() {
+  if (BindingExplanationContext$$serializer$instance == null)
+    new BindingExplanationContext$$serializer();
+  return BindingExplanationContext$$serializer$instance;
 }
-protoOf($serializer_2).serialize_aqbfwx_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.id_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.label_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+function BindingExplanationContext$$serializer() {
+  BindingExplanationContext$$serializer$instance = this;
+  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.compiler.graph.explanation.BindingExplanationContext', this, 2);
+  tmp0_serialDesc.ct('id', false);
+  tmp0_serialDesc.ct('label', false);
+  this.x1i_1 = tmp0_serialDesc;
+}
+protoOf(BindingExplanationContext$$serializer).y1i = function (encoder, value) {
+  var tmp0_desc = this.x1i_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.z1i_1);
+  tmp1_output.zm(tmp0_desc, 1, value.a1j_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_2).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_aqbfwx_k$(encoder, value instanceof BindingExplanationContext ? value : THROW_CCE());
+protoOf(BindingExplanationContext$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.y1i(encoder, tmp instanceof BindingExplanationContext ? tmp : THROW_CCE());
 };
-protoOf($serializer_2).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(BindingExplanationContext$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.x1i_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
-  var tmp6_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp6_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp6_input = decoder.kl(tmp0_desc);
+  if (tmp6_input.am()) {
+    tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp6_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp6_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp6_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp6_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp6_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return BindingExplanationContext_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
+  tmp6_input.ll(tmp0_desc);
+  return BindingExplanationContext$BindingExplanationContext_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
 };
-protoOf($serializer_2).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(BindingExplanationContext$$serializer).ii = function () {
+  return this.x1i_1;
 };
-protoOf($serializer_2).childSerializers_5ghqw5_k$ = function () {
+protoOf(BindingExplanationContext$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance()];
 };
-var $serializer_instance_2;
-function $serializer_getInstance_2() {
-  if ($serializer_instance_2 == null)
-    new $serializer_2();
-  return $serializer_instance_2;
-}
-function BindingExplanationContext_init_$Init$(seen0, id, label, serializationConstructorMarker, $this) {
+function BindingExplanationContext$BindingExplanationContext_init_$Init$(seen0, id, label, serializationConstructorMarker, $this) {
   if (!(3 === (3 & seen0))) {
-    throwMissingFieldException(seen0, 3, $serializer_getInstance_2().descriptor_1);
+    throwMissingFieldException(seen0, 3, BindingExplanationContext$$serializer$getInstance().x1i_1);
   }
-  $this.id_1 = id;
-  $this.label_1 = label;
+  $this.z1i_1 = id;
+  $this.a1j_1 = label;
   return $this;
 }
-function BindingExplanationContext_init_$Create$(seen0, id, label, serializationConstructorMarker) {
-  return BindingExplanationContext_init_$Init$(seen0, id, label, serializationConstructorMarker, objectCreate(protoOf(BindingExplanationContext)));
+function BindingExplanationContext$BindingExplanationContext_init_$Create$(seen0, id, label, serializationConstructorMarker) {
+  return BindingExplanationContext$BindingExplanationContext_init_$Init$(seen0, id, label, serializationConstructorMarker, objectCreate(protoOf(BindingExplanationContext)));
 }
 function BindingExplanationContext() {
 }
 protoOf(BindingExplanationContext).toString = function () {
-  return 'BindingExplanationContext(id=' + this.id_1 + ', label=' + this.label_1 + ')';
+  return 'BindingExplanationContext(' + 'id=' + this.z1i_1 + ', ' + 'label=' + this.a1j_1 + ')';
 };
 protoOf(BindingExplanationContext).hashCode = function () {
-  var result = getStringHashCode(this.id_1);
-  result = imul(result, 31) + getStringHashCode(this.label_1) | 0;
+  var result = getStringHashCode(this.z1i_1);
+  result = imul(result, 31) + getStringHashCode(this.a1j_1) | 0;
   return result;
 };
 protoOf(BindingExplanationContext).equals = function (other) {
@@ -981,17 +1084,22 @@ protoOf(BindingExplanationContext).equals = function (other) {
     return true;
   if (!(other instanceof BindingExplanationContext))
     return false;
-  if (!(this.id_1 === other.id_1))
+  if (!(this.z1i_1 === other.z1i_1))
     return false;
-  if (!(this.label_1 === other.label_1))
+  if (!(this.a1j_1 === other.a1j_1))
     return false;
   return true;
 };
-function _get_$cachedSerializer__te6jhj_1($this) {
-  return $this.$cachedSerializer$delegate_1.get_value_j01efc_k$();
+var BindingExplanationPhase$Companion$instance;
+function BindingExplanationPhase$Companion$getInstance() {
+  BindingExplanationPhase$static_init();
+  return BindingExplanationPhase$Companion$instance;
 }
-function BindingExplanationPhase$Companion$_anonymous__5k9tag() {
-  var tmp = values_1();
+function BindingExplanationPhase$Companion$_get_$cachedSerializer__h5vcis($this) {
+  return $this.r1h_1.d2();
+}
+function BindingExplanationPhase$Companion$BindingExplanationPhase$Companion$_anonymous__2szxx9() {
+  var tmp = BindingExplanationPhase$values();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
@@ -1002,148 +1110,163 @@ function BindingExplanationPhase$Companion$_anonymous__5k9tag() {
   var tmp$ret$3 = [null, null, null];
   return createAnnotatedEnumSerializer('dev.zacsweers.metro.compiler.graph.explanation.BindingExplanationPhase', tmp, tmp_0, tmp$ret$3, null);
 }
-var static_init_called_1;
-function static_init_1() {
-  if (static_init_called_1)
-    return Unit_instance;
-  static_init_called_1 = true;
-  BindingExplanationPhase_LOOKUP_instance = new BindingExplanationPhase('LOOKUP', 0);
-  BindingExplanationPhase_REGISTRATION_instance = new BindingExplanationPhase('REGISTRATION', 1);
-  BindingExplanationPhase_CANDIDATE_FILTERING_instance = new BindingExplanationPhase('CANDIDATE_FILTERING', 2);
-  if (Companion_instance_4 == null) {
-    Companion_instance;
-    new Companion_3();
+var BindingExplanationPhase$static_init_state;
+function BindingExplanationPhase$static_init() {
+  var state = BindingExplanationPhase$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(BindingExplanationPhase);
+  }
+  BindingExplanationPhase$static_init_state = 0;
+  try {
+    BindingExplanationPhase$LOOKUP$instance = new BindingExplanationPhase('LOOKUP', 0);
+    BindingExplanationPhase$REGISTRATION$instance = new BindingExplanationPhase('REGISTRATION', 1);
+    BindingExplanationPhase$CANDIDATE_FILTERING$instance = new BindingExplanationPhase('CANDIDATE_FILTERING', 2);
+    if (BindingExplanationPhase$Companion$instance == null)
+      new BindingExplanationPhase$Companion();
+  } catch ($p) {
+    var reason = $p;
+    BindingExplanationPhase$static_init_state = 2;
+    staticInitializationFailure(reason);
   }
 }
-var BindingExplanationPhase_LOOKUP_instance;
-var BindingExplanationPhase_REGISTRATION_instance;
-var BindingExplanationPhase_CANDIDATE_FILTERING_instance;
-function values_1() {
-  static_init_1();
-  return [BindingExplanationPhase_LOOKUP_getInstance(), BindingExplanationPhase_REGISTRATION_getInstance(), BindingExplanationPhase_CANDIDATE_FILTERING_getInstance()];
+var BindingExplanationPhase$LOOKUP$instance;
+var BindingExplanationPhase$REGISTRATION$instance;
+var BindingExplanationPhase$CANDIDATE_FILTERING$instance;
+function BindingExplanationPhase$values() {
+  BindingExplanationPhase$static_init();
+  return [BindingExplanationPhase$LOOKUP$getInstance(), BindingExplanationPhase$REGISTRATION$getInstance(), BindingExplanationPhase$CANDIDATE_FILTERING$getInstance()];
 }
-function Companion_3() {
-  Companion_instance_4 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  tmp.$cachedSerializer$delegate_1 = lazy(tmp_0, BindingExplanationPhase$Companion$_anonymous__5k9tag);
+function BindingExplanationPhase$Companion() {
+  BindingExplanationPhase$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  this.r1h_1 = lazy(tmp, BindingExplanationPhase$Companion$BindingExplanationPhase$Companion$_anonymous__2szxx9);
 }
-protoOf(Companion_3).serializer_9w0wvi_k$ = function () {
-  return _get_$cachedSerializer__te6jhj_1(this);
+protoOf(BindingExplanationPhase$Companion).z15 = function () {
+  return BindingExplanationPhase$Companion$_get_$cachedSerializer__h5vcis(this);
 };
-protoOf(Companion_3).serializer_nv39qc_k$ = function (typeParamsSerializers) {
-  return this.serializer_9w0wvi_k$();
+protoOf(BindingExplanationPhase$Companion).cu = function (typeParamsSerializers) {
+  return this.z15();
 };
-var Companion_instance_4;
-function Companion_getInstance_3() {
-  static_init_1();
-  return Companion_instance_4;
+function BindingExplanationPhase$LOOKUP$getInstance() {
+  BindingExplanationPhase$static_init();
+  return BindingExplanationPhase$LOOKUP$instance;
+}
+function BindingExplanationPhase$REGISTRATION$getInstance() {
+  BindingExplanationPhase$static_init();
+  return BindingExplanationPhase$REGISTRATION$instance;
+}
+function BindingExplanationPhase$CANDIDATE_FILTERING$getInstance() {
+  BindingExplanationPhase$static_init();
+  return BindingExplanationPhase$CANDIDATE_FILTERING$instance;
 }
 function BindingExplanationPhase(name, ordinal) {
   Enum.call(this, name, ordinal);
 }
-function $serializer_3() {
-  $serializer_instance_3 = this;
-  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.compiler.graph.explanation.BindingDeclaration', this, 3);
-  tmp0_serialDesc.addElement_5pzumi_k$('id', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('label', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('source', true);
-  this.descriptor_1 = tmp0_serialDesc;
+var BindingDeclaration$$serializer$instance;
+function BindingDeclaration$$serializer$getInstance() {
+  if (BindingDeclaration$$serializer$instance == null)
+    new BindingDeclaration$$serializer();
+  return BindingDeclaration$$serializer$instance;
 }
-protoOf($serializer_3).serialize_jwvxll_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.id_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.label_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.source_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 2, $serializer_getInstance_4(), value.source_1);
+function BindingDeclaration$$serializer() {
+  BindingDeclaration$$serializer$instance = this;
+  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.compiler.graph.explanation.BindingDeclaration', this, 3);
+  tmp0_serialDesc.ct('id', false);
+  tmp0_serialDesc.ct('label', false);
+  tmp0_serialDesc.ct('source', true);
+  this.b1j_1 = tmp0_serialDesc;
+}
+protoOf(BindingDeclaration$$serializer).c1j = function (encoder, value) {
+  var tmp0_desc = this.b1j_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.d1j_1);
+  tmp1_output.zm(tmp0_desc, 1, value.e1j_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.f1j_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 2, BindingSourceLocation$$serializer$getInstance(), value.f1j_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_3).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_jwvxll_k$(encoder, value instanceof BindingDeclaration ? value : THROW_CCE());
+protoOf(BindingDeclaration$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.c1j(encoder, tmp instanceof BindingDeclaration ? tmp : THROW_CCE());
 };
-protoOf($serializer_3).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(BindingDeclaration$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.b1j_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
   var tmp6_local2 = null;
-  var tmp7_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp7_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp7_input = decoder.kl(tmp0_desc);
+  if (tmp7_input.am()) {
+    tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp7_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp7_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, $serializer_getInstance_4(), tmp6_local2);
+    tmp6_local2 = tmp7_input.yl(tmp0_desc, 2, BindingSourceLocation$$serializer$getInstance(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp7_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp7_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp7_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp7_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, $serializer_getInstance_4(), tmp6_local2);
+          tmp6_local2 = tmp7_input.yl(tmp0_desc, 2, BindingSourceLocation$$serializer$getInstance(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp7_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return BindingDeclaration_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
+  tmp7_input.ll(tmp0_desc);
+  return BindingDeclaration$BindingDeclaration_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
 };
-protoOf($serializer_3).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(BindingDeclaration$$serializer).ii = function () {
+  return this.b1j_1;
 };
-protoOf($serializer_3).childSerializers_5ghqw5_k$ = function () {
+protoOf(BindingDeclaration$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance(), get_nullable($serializer_getInstance_4())];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance(), get_nullable(BindingSourceLocation$$serializer$getInstance())];
 };
-var $serializer_instance_3;
-function $serializer_getInstance_3() {
-  if ($serializer_instance_3 == null)
-    new $serializer_3();
-  return $serializer_instance_3;
-}
-function BindingDeclaration_init_$Init$(seen0, id, label, source, serializationConstructorMarker, $this) {
+function BindingDeclaration$BindingDeclaration_init_$Init$(seen0, id, label, source, serializationConstructorMarker, $this) {
   if (!(3 === (3 & seen0))) {
-    throwMissingFieldException(seen0, 3, $serializer_getInstance_3().descriptor_1);
+    throwMissingFieldException(seen0, 3, BindingDeclaration$$serializer$getInstance().b1j_1);
   }
-  $this.id_1 = id;
-  $this.label_1 = label;
+  $this.d1j_1 = id;
+  $this.e1j_1 = label;
   if (0 === (seen0 & 4))
-    $this.source_1 = null;
+    $this.f1j_1 = null;
   else
-    $this.source_1 = source;
+    $this.f1j_1 = source;
   return $this;
 }
-function BindingDeclaration_init_$Create$(seen0, id, label, source, serializationConstructorMarker) {
-  return BindingDeclaration_init_$Init$(seen0, id, label, source, serializationConstructorMarker, objectCreate(protoOf(BindingDeclaration)));
+function BindingDeclaration$BindingDeclaration_init_$Create$(seen0, id, label, source, serializationConstructorMarker) {
+  return BindingDeclaration$BindingDeclaration_init_$Init$(seen0, id, label, source, serializationConstructorMarker, objectCreate(protoOf(BindingDeclaration)));
 }
 function BindingDeclaration() {
 }
 protoOf(BindingDeclaration).toString = function () {
-  return 'BindingDeclaration(id=' + this.id_1 + ', label=' + this.label_1 + ', source=' + toString_0(this.source_1) + ')';
+  return 'BindingDeclaration(' + 'id=' + this.d1j_1 + ', ' + 'label=' + this.e1j_1 + ', ' + 'source=' + toString_0(this.f1j_1) + ')';
 };
 protoOf(BindingDeclaration).hashCode = function () {
-  var result = getStringHashCode(this.id_1);
-  result = imul(result, 31) + getStringHashCode(this.label_1) | 0;
-  result = imul(result, 31) + (this.source_1 == null ? 0 : this.source_1.hashCode()) | 0;
+  var result = getStringHashCode(this.d1j_1);
+  result = imul(result, 31) + getStringHashCode(this.e1j_1) | 0;
+  result = imul(result, 31) + (this.f1j_1 == null ? 0 : this.f1j_1.hashCode()) | 0;
   return result;
 };
 protoOf(BindingDeclaration).equals = function (other) {
@@ -1151,121 +1274,122 @@ protoOf(BindingDeclaration).equals = function (other) {
     return true;
   if (!(other instanceof BindingDeclaration))
     return false;
-  if (!(this.id_1 === other.id_1))
+  if (!(this.d1j_1 === other.d1j_1))
     return false;
-  if (!(this.label_1 === other.label_1))
+  if (!(this.e1j_1 === other.e1j_1))
     return false;
-  if (!equals(this.source_1, other.source_1))
+  if (!equals(this.f1j_1, other.f1j_1))
     return false;
   return true;
 };
-function $serializer_4() {
-  $serializer_instance_4 = this;
-  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.compiler.graph.explanation.BindingSourceLocation', this, 3);
-  tmp0_serialDesc.addElement_5pzumi_k$('path', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('line', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('column', true);
-  this.descriptor_1 = tmp0_serialDesc;
+var BindingSourceLocation$$serializer$instance;
+function BindingSourceLocation$$serializer$getInstance() {
+  if (BindingSourceLocation$$serializer$instance == null)
+    new BindingSourceLocation$$serializer();
+  return BindingSourceLocation$$serializer$instance;
 }
-protoOf($serializer_4).serialize_t8puc5_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.path_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !(value.line_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 1, IntSerializer_getInstance(), value.line_1);
+function BindingSourceLocation$$serializer() {
+  BindingSourceLocation$$serializer$instance = this;
+  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.compiler.graph.explanation.BindingSourceLocation', this, 3);
+  tmp0_serialDesc.ct('path', false);
+  tmp0_serialDesc.ct('line', true);
+  tmp0_serialDesc.ct('column', true);
+  this.g1j_1 = tmp0_serialDesc;
+}
+protoOf(BindingSourceLocation$$serializer).h1j = function (encoder, value) {
+  var tmp0_desc = this.g1j_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.i1j_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !(value.j1j_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 1, IntSerializer$getInstance(), value.j1j_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.column_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 2, IntSerializer_getInstance(), value.column_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.k1j_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 2, IntSerializer$getInstance(), value.k1j_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_4).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_t8puc5_k$(encoder, value instanceof BindingSourceLocation ? value : THROW_CCE());
+protoOf(BindingSourceLocation$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.h1j(encoder, tmp instanceof BindingSourceLocation ? tmp : THROW_CCE());
 };
-protoOf($serializer_4).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(BindingSourceLocation$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.g1j_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
   var tmp6_local2 = null;
-  var tmp7_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp7_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp7_input = decoder.kl(tmp0_desc);
+  if (tmp7_input.am()) {
+    tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp7_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 1, IntSerializer_getInstance(), tmp5_local1);
+    tmp5_local1 = tmp7_input.yl(tmp0_desc, 1, IntSerializer$getInstance(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp7_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, IntSerializer_getInstance(), tmp6_local2);
+    tmp6_local2 = tmp7_input.yl(tmp0_desc, 2, IntSerializer$getInstance(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp7_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp7_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp7_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 1, IntSerializer_getInstance(), tmp5_local1);
+          tmp5_local1 = tmp7_input.yl(tmp0_desc, 1, IntSerializer$getInstance(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp7_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, IntSerializer_getInstance(), tmp6_local2);
+          tmp6_local2 = tmp7_input.yl(tmp0_desc, 2, IntSerializer$getInstance(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp7_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return BindingSourceLocation_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
+  tmp7_input.ll(tmp0_desc);
+  return BindingSourceLocation$BindingSourceLocation_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
 };
-protoOf($serializer_4).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(BindingSourceLocation$$serializer).ii = function () {
+  return this.g1j_1;
 };
-protoOf($serializer_4).childSerializers_5ghqw5_k$ = function () {
+protoOf(BindingSourceLocation$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), get_nullable(IntSerializer_getInstance()), get_nullable(IntSerializer_getInstance())];
+  return [StringSerializer$getInstance(), get_nullable(IntSerializer$getInstance()), get_nullable(IntSerializer$getInstance())];
 };
-var $serializer_instance_4;
-function $serializer_getInstance_4() {
-  if ($serializer_instance_4 == null)
-    new $serializer_4();
-  return $serializer_instance_4;
-}
-function BindingSourceLocation_init_$Init$(seen0, path, line, column, serializationConstructorMarker, $this) {
+function BindingSourceLocation$BindingSourceLocation_init_$Init$(seen0, path, line, column, serializationConstructorMarker, $this) {
   if (!(1 === (1 & seen0))) {
-    throwMissingFieldException(seen0, 1, $serializer_getInstance_4().descriptor_1);
+    throwMissingFieldException(seen0, 1, BindingSourceLocation$$serializer$getInstance().g1j_1);
   }
-  $this.path_1 = path;
+  $this.i1j_1 = path;
   if (0 === (seen0 & 2))
-    $this.line_1 = null;
+    $this.j1j_1 = null;
   else
-    $this.line_1 = line;
+    $this.j1j_1 = line;
   if (0 === (seen0 & 4))
-    $this.column_1 = null;
+    $this.k1j_1 = null;
   else
-    $this.column_1 = column;
+    $this.k1j_1 = column;
   return $this;
 }
-function BindingSourceLocation_init_$Create$(seen0, path, line, column, serializationConstructorMarker) {
-  return BindingSourceLocation_init_$Init$(seen0, path, line, column, serializationConstructorMarker, objectCreate(protoOf(BindingSourceLocation)));
+function BindingSourceLocation$BindingSourceLocation_init_$Create$(seen0, path, line, column, serializationConstructorMarker) {
+  return BindingSourceLocation$BindingSourceLocation_init_$Init$(seen0, path, line, column, serializationConstructorMarker, objectCreate(protoOf(BindingSourceLocation)));
 }
 function BindingSourceLocation() {
 }
 protoOf(BindingSourceLocation).toString = function () {
-  return 'BindingSourceLocation(path=' + this.path_1 + ', line=' + this.line_1 + ', column=' + this.column_1 + ')';
+  return 'BindingSourceLocation(' + 'path=' + this.i1j_1 + ', ' + 'line=' + this.j1j_1 + ', ' + 'column=' + this.k1j_1 + ')';
 };
 protoOf(BindingSourceLocation).hashCode = function () {
-  var result = getStringHashCode(this.path_1);
-  result = imul(result, 31) + (this.line_1 == null ? 0 : this.line_1) | 0;
-  result = imul(result, 31) + (this.column_1 == null ? 0 : this.column_1) | 0;
+  var result = getStringHashCode(this.i1j_1);
+  result = imul(result, 31) + (this.j1j_1 == null ? 0 : this.j1j_1) | 0;
+  result = imul(result, 31) + (this.k1j_1 == null ? 0 : this.k1j_1) | 0;
   return result;
 };
 protoOf(BindingSourceLocation).equals = function (other) {
@@ -1273,63 +1397,24 @@ protoOf(BindingSourceLocation).equals = function (other) {
     return true;
   if (!(other instanceof BindingSourceLocation))
     return false;
-  if (!(this.path_1 === other.path_1))
+  if (!(this.i1j_1 === other.i1j_1))
     return false;
-  if (!(this.line_1 == other.line_1))
+  if (!(this.j1j_1 == other.j1j_1))
     return false;
-  if (!(this.column_1 == other.column_1))
+  if (!(this.k1j_1 == other.k1j_1))
     return false;
   return true;
 };
-function BindingExplanationOutcome_SELECTED_getInstance() {
-  static_init();
-  return BindingExplanationOutcome_SELECTED_instance;
+var BindingReason$Companion$instance;
+function BindingReason$Companion$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$Companion$instance;
 }
-function BindingExplanationOutcome_MISSING_getInstance() {
-  static_init();
-  return BindingExplanationOutcome_MISSING_instance;
+function BindingReason$Companion$_get_$cachedSerializer__jzlvt2($this) {
+  return $this.d1i_1.d2();
 }
-function BindingExplanationOutcome_CONFLICT_getInstance() {
-  static_init();
-  return BindingExplanationOutcome_CONFLICT_instance;
-}
-function BindingExplanationOutcome_INVALID_REQUEST_getInstance() {
-  static_init();
-  return BindingExplanationOutcome_INVALID_REQUEST_instance;
-}
-function BindingExplanationOutcome_FILTERED_getInstance() {
-  static_init();
-  return BindingExplanationOutcome_FILTERED_instance;
-}
-function BindingCandidateStatus_SELECTED_getInstance() {
-  static_init_0();
-  return BindingCandidateStatus_SELECTED_instance;
-}
-function BindingCandidateStatus_REJECTED_getInstance() {
-  static_init_0();
-  return BindingCandidateStatus_REJECTED_instance;
-}
-function BindingCandidateStatus_CONFLICT_getInstance() {
-  static_init_0();
-  return BindingCandidateStatus_CONFLICT_instance;
-}
-function BindingExplanationPhase_LOOKUP_getInstance() {
-  static_init_1();
-  return BindingExplanationPhase_LOOKUP_instance;
-}
-function BindingExplanationPhase_REGISTRATION_getInstance() {
-  static_init_1();
-  return BindingExplanationPhase_REGISTRATION_instance;
-}
-function BindingExplanationPhase_CANDIDATE_FILTERING_getInstance() {
-  static_init_1();
-  return BindingExplanationPhase_CANDIDATE_FILTERING_instance;
-}
-function _get_$cachedSerializer__te6jhj_2($this) {
-  return $this.$cachedSerializer$delegate_1.get_value_j01efc_k$();
-}
-function BindingReason$Companion$_anonymous__b5c2ai() {
-  var tmp = values_2();
+function BindingReason$Companion$BindingReason$Companion$_anonymous__cj0arr() {
+  var tmp = BindingReason$values();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
@@ -1340,214 +1425,216 @@ function BindingReason$Companion$_anonymous__b5c2ai() {
   var tmp$ret$3 = [null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null, null];
   return createAnnotatedEnumSerializer('dev.zacsweers.metro.compiler.graph.explanation.BindingReason', tmp, tmp_0, tmp$ret$3, null);
 }
-var static_init_called_2;
-function static_init_2() {
-  if (static_init_called_2)
-    return Unit_instance;
-  static_init_called_2 = true;
-  BindingReason_SELECTED_EXPLICIT_instance = new BindingReason('SELECTED_EXPLICIT', 0);
-  BindingReason_SELECTED_GENERATED_instance = new BindingReason('SELECTED_GENERATED', 1);
-  BindingReason_SELECTED_MULTIBINDING_instance = new BindingReason('SELECTED_MULTIBINDING', 2);
-  BindingReason_SELECTED_OPTIONAL_instance = new BindingReason('SELECTED_OPTIONAL', 3);
-  BindingReason_SELECTED_DERIVED_instance = new BindingReason('SELECTED_DERIVED', 4);
-  BindingReason_SELECTED_IMPLICIT_instance = new BindingReason('SELECTED_IMPLICIT', 5);
-  BindingReason_SELECTED_PARENT_instance = new BindingReason('SELECTED_PARENT', 6);
-  BindingReason_ASSISTED_TARGET_instance = new BindingReason('ASSISTED_TARGET', 7);
-  BindingReason_CONFLICT_instance = new BindingReason('CONFLICT', 8);
-  BindingReason_QUALIFIER_MISMATCH_instance = new BindingReason('QUALIFIER_MISMATCH', 9);
-  BindingReason_EARLIER_OPTIONAL_instance = new BindingReason('EARLIER_OPTIONAL', 10);
-  BindingReason_HIGHER_PRECEDENCE_instance = new BindingReason('HIGHER_PRECEDENCE', 11);
-  BindingReason_LESS_SPECIFIC_instance = new BindingReason('LESS_SPECIFIC', 12);
-  BindingReason_NOT_VISIBLE_instance = new BindingReason('NOT_VISIBLE', 13);
-  BindingReason_CONTRIBUTION_UNAVAILABLE_instance = new BindingReason('CONTRIBUTION_UNAVAILABLE', 14);
-  BindingReason_OVERRIDDEN_instance = new BindingReason('OVERRIDDEN', 15);
-  BindingReason_PRIVATE_TO_GRAPH_instance = new BindingReason('PRIVATE_TO_GRAPH', 16);
-  BindingReason_DYNAMIC_REPLACEMENT_instance = new BindingReason('DYNAMIC_REPLACEMENT', 17);
-  BindingReason_OTHER_GRAPH_instance = new BindingReason('OTHER_GRAPH', 18);
-  BindingReason_NEARER_INPUT_instance = new BindingReason('NEARER_INPUT', 19);
-  BindingReason_EXCLUDED_instance = new BindingReason('EXCLUDED', 20);
-  BindingReason_INCOMPATIBLE_SCOPE_instance = new BindingReason('INCOMPATIBLE_SCOPE', 21);
-  BindingReason_CONTRIBUTION_SCOPE_instance = new BindingReason('CONTRIBUTION_SCOPE', 22);
-  BindingReason_CONTAINER_UNAVAILABLE_instance = new BindingReason('CONTAINER_UNAVAILABLE', 23);
-  BindingReason_REPLACED_instance = new BindingReason('REPLACED', 24);
-  BindingReason_LOWER_PRIORITY_instance = new BindingReason('LOWER_PRIORITY', 25);
-  BindingReason_INCOMPATIBLE_MAP_VALUE_instance = new BindingReason('INCOMPATIBLE_MAP_VALUE', 26);
-  if (Companion_instance_5 == null) {
-    Companion_instance;
-    new Companion_4();
+var BindingReason$static_init_state;
+function BindingReason$static_init() {
+  var state = BindingReason$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(BindingReason);
+  }
+  BindingReason$static_init_state = 0;
+  try {
+    BindingReason$SELECTED_EXPLICIT$instance = new BindingReason('SELECTED_EXPLICIT', 0);
+    BindingReason$SELECTED_GENERATED$instance = new BindingReason('SELECTED_GENERATED', 1);
+    BindingReason$SELECTED_MULTIBINDING$instance = new BindingReason('SELECTED_MULTIBINDING', 2);
+    BindingReason$SELECTED_OPTIONAL$instance = new BindingReason('SELECTED_OPTIONAL', 3);
+    BindingReason$SELECTED_DERIVED$instance = new BindingReason('SELECTED_DERIVED', 4);
+    BindingReason$SELECTED_IMPLICIT$instance = new BindingReason('SELECTED_IMPLICIT', 5);
+    BindingReason$SELECTED_PARENT$instance = new BindingReason('SELECTED_PARENT', 6);
+    BindingReason$ASSISTED_TARGET$instance = new BindingReason('ASSISTED_TARGET', 7);
+    BindingReason$CONFLICT$instance = new BindingReason('CONFLICT', 8);
+    BindingReason$QUALIFIER_MISMATCH$instance = new BindingReason('QUALIFIER_MISMATCH', 9);
+    BindingReason$EARLIER_OPTIONAL$instance = new BindingReason('EARLIER_OPTIONAL', 10);
+    BindingReason$HIGHER_PRECEDENCE$instance = new BindingReason('HIGHER_PRECEDENCE', 11);
+    BindingReason$LESS_SPECIFIC$instance = new BindingReason('LESS_SPECIFIC', 12);
+    BindingReason$NOT_VISIBLE$instance = new BindingReason('NOT_VISIBLE', 13);
+    BindingReason$CONTRIBUTION_UNAVAILABLE$instance = new BindingReason('CONTRIBUTION_UNAVAILABLE', 14);
+    BindingReason$OVERRIDDEN$instance = new BindingReason('OVERRIDDEN', 15);
+    BindingReason$PRIVATE_TO_GRAPH$instance = new BindingReason('PRIVATE_TO_GRAPH', 16);
+    BindingReason$DYNAMIC_REPLACEMENT$instance = new BindingReason('DYNAMIC_REPLACEMENT', 17);
+    BindingReason$OTHER_GRAPH$instance = new BindingReason('OTHER_GRAPH', 18);
+    BindingReason$NEARER_INPUT$instance = new BindingReason('NEARER_INPUT', 19);
+    BindingReason$EXCLUDED$instance = new BindingReason('EXCLUDED', 20);
+    BindingReason$INCOMPATIBLE_SCOPE$instance = new BindingReason('INCOMPATIBLE_SCOPE', 21);
+    BindingReason$CONTRIBUTION_SCOPE$instance = new BindingReason('CONTRIBUTION_SCOPE', 22);
+    BindingReason$CONTAINER_UNAVAILABLE$instance = new BindingReason('CONTAINER_UNAVAILABLE', 23);
+    BindingReason$REPLACED$instance = new BindingReason('REPLACED', 24);
+    BindingReason$LOWER_PRIORITY$instance = new BindingReason('LOWER_PRIORITY', 25);
+    BindingReason$INCOMPATIBLE_MAP_VALUE$instance = new BindingReason('INCOMPATIBLE_MAP_VALUE', 26);
+    if (BindingReason$Companion$instance == null)
+      new BindingReason$Companion();
+  } catch ($p) {
+    var reason = $p;
+    BindingReason$static_init_state = 2;
+    staticInitializationFailure(reason);
   }
 }
-var BindingReason_SELECTED_EXPLICIT_instance;
-var BindingReason_SELECTED_GENERATED_instance;
-var BindingReason_SELECTED_MULTIBINDING_instance;
-var BindingReason_SELECTED_OPTIONAL_instance;
-var BindingReason_SELECTED_DERIVED_instance;
-var BindingReason_SELECTED_IMPLICIT_instance;
-var BindingReason_SELECTED_PARENT_instance;
-var BindingReason_ASSISTED_TARGET_instance;
-var BindingReason_CONFLICT_instance;
-var BindingReason_QUALIFIER_MISMATCH_instance;
-var BindingReason_EARLIER_OPTIONAL_instance;
-var BindingReason_HIGHER_PRECEDENCE_instance;
-var BindingReason_LESS_SPECIFIC_instance;
-var BindingReason_NOT_VISIBLE_instance;
-var BindingReason_CONTRIBUTION_UNAVAILABLE_instance;
-var BindingReason_OVERRIDDEN_instance;
-var BindingReason_PRIVATE_TO_GRAPH_instance;
-var BindingReason_DYNAMIC_REPLACEMENT_instance;
-var BindingReason_OTHER_GRAPH_instance;
-var BindingReason_NEARER_INPUT_instance;
-var BindingReason_EXCLUDED_instance;
-var BindingReason_INCOMPATIBLE_SCOPE_instance;
-var BindingReason_CONTRIBUTION_SCOPE_instance;
-var BindingReason_CONTAINER_UNAVAILABLE_instance;
-var BindingReason_REPLACED_instance;
-var BindingReason_LOWER_PRIORITY_instance;
-var BindingReason_INCOMPATIBLE_MAP_VALUE_instance;
-function values_2() {
-  static_init_2();
-  return [BindingReason_SELECTED_EXPLICIT_getInstance(), BindingReason_SELECTED_GENERATED_getInstance(), BindingReason_SELECTED_MULTIBINDING_getInstance(), BindingReason_SELECTED_OPTIONAL_getInstance(), BindingReason_SELECTED_DERIVED_getInstance(), BindingReason_SELECTED_IMPLICIT_getInstance(), BindingReason_SELECTED_PARENT_getInstance(), BindingReason_ASSISTED_TARGET_getInstance(), BindingReason_CONFLICT_getInstance(), BindingReason_QUALIFIER_MISMATCH_getInstance(), BindingReason_EARLIER_OPTIONAL_getInstance(), BindingReason_HIGHER_PRECEDENCE_getInstance(), BindingReason_LESS_SPECIFIC_getInstance(), BindingReason_NOT_VISIBLE_getInstance(), BindingReason_CONTRIBUTION_UNAVAILABLE_getInstance(), BindingReason_OVERRIDDEN_getInstance(), BindingReason_PRIVATE_TO_GRAPH_getInstance(), BindingReason_DYNAMIC_REPLACEMENT_getInstance(), BindingReason_OTHER_GRAPH_getInstance(), BindingReason_NEARER_INPUT_getInstance(), BindingReason_EXCLUDED_getInstance(), BindingReason_INCOMPATIBLE_SCOPE_getInstance(), BindingReason_CONTRIBUTION_SCOPE_getInstance(), BindingReason_CONTAINER_UNAVAILABLE_getInstance(), BindingReason_REPLACED_getInstance(), BindingReason_LOWER_PRIORITY_getInstance(), BindingReason_INCOMPATIBLE_MAP_VALUE_getInstance()];
+var BindingReason$SELECTED_EXPLICIT$instance;
+var BindingReason$SELECTED_GENERATED$instance;
+var BindingReason$SELECTED_MULTIBINDING$instance;
+var BindingReason$SELECTED_OPTIONAL$instance;
+var BindingReason$SELECTED_DERIVED$instance;
+var BindingReason$SELECTED_IMPLICIT$instance;
+var BindingReason$SELECTED_PARENT$instance;
+var BindingReason$ASSISTED_TARGET$instance;
+var BindingReason$CONFLICT$instance;
+var BindingReason$QUALIFIER_MISMATCH$instance;
+var BindingReason$EARLIER_OPTIONAL$instance;
+var BindingReason$HIGHER_PRECEDENCE$instance;
+var BindingReason$LESS_SPECIFIC$instance;
+var BindingReason$NOT_VISIBLE$instance;
+var BindingReason$CONTRIBUTION_UNAVAILABLE$instance;
+var BindingReason$OVERRIDDEN$instance;
+var BindingReason$PRIVATE_TO_GRAPH$instance;
+var BindingReason$DYNAMIC_REPLACEMENT$instance;
+var BindingReason$OTHER_GRAPH$instance;
+var BindingReason$NEARER_INPUT$instance;
+var BindingReason$EXCLUDED$instance;
+var BindingReason$INCOMPATIBLE_SCOPE$instance;
+var BindingReason$CONTRIBUTION_SCOPE$instance;
+var BindingReason$CONTAINER_UNAVAILABLE$instance;
+var BindingReason$REPLACED$instance;
+var BindingReason$LOWER_PRIORITY$instance;
+var BindingReason$INCOMPATIBLE_MAP_VALUE$instance;
+function BindingReason$values() {
+  BindingReason$static_init();
+  return [BindingReason$SELECTED_EXPLICIT$getInstance(), BindingReason$SELECTED_GENERATED$getInstance(), BindingReason$SELECTED_MULTIBINDING$getInstance(), BindingReason$SELECTED_OPTIONAL$getInstance(), BindingReason$SELECTED_DERIVED$getInstance(), BindingReason$SELECTED_IMPLICIT$getInstance(), BindingReason$SELECTED_PARENT$getInstance(), BindingReason$ASSISTED_TARGET$getInstance(), BindingReason$CONFLICT$getInstance(), BindingReason$QUALIFIER_MISMATCH$getInstance(), BindingReason$EARLIER_OPTIONAL$getInstance(), BindingReason$HIGHER_PRECEDENCE$getInstance(), BindingReason$LESS_SPECIFIC$getInstance(), BindingReason$NOT_VISIBLE$getInstance(), BindingReason$CONTRIBUTION_UNAVAILABLE$getInstance(), BindingReason$OVERRIDDEN$getInstance(), BindingReason$PRIVATE_TO_GRAPH$getInstance(), BindingReason$DYNAMIC_REPLACEMENT$getInstance(), BindingReason$OTHER_GRAPH$getInstance(), BindingReason$NEARER_INPUT$getInstance(), BindingReason$EXCLUDED$getInstance(), BindingReason$INCOMPATIBLE_SCOPE$getInstance(), BindingReason$CONTRIBUTION_SCOPE$getInstance(), BindingReason$CONTAINER_UNAVAILABLE$getInstance(), BindingReason$REPLACED$getInstance(), BindingReason$LOWER_PRIORITY$getInstance(), BindingReason$INCOMPATIBLE_MAP_VALUE$getInstance()];
 }
-function Companion_4() {
-  Companion_instance_5 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  tmp.$cachedSerializer$delegate_1 = lazy(tmp_0, BindingReason$Companion$_anonymous__b5c2ai);
+function BindingReason$Companion() {
+  BindingReason$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  this.d1i_1 = lazy(tmp, BindingReason$Companion$BindingReason$Companion$_anonymous__cj0arr);
 }
-protoOf(Companion_4).serializer_9w0wvi_k$ = function () {
-  return _get_$cachedSerializer__te6jhj_2(this);
+protoOf(BindingReason$Companion).z15 = function () {
+  return BindingReason$Companion$_get_$cachedSerializer__jzlvt2(this);
 };
-protoOf(Companion_4).serializer_nv39qc_k$ = function (typeParamsSerializers) {
-  return this.serializer_9w0wvi_k$();
+protoOf(BindingReason$Companion).cu = function (typeParamsSerializers) {
+  return this.z15();
 };
-var Companion_instance_5;
-function Companion_getInstance_4() {
-  static_init_2();
-  return Companion_instance_5;
+function BindingReason$SELECTED_EXPLICIT$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$SELECTED_EXPLICIT$instance;
+}
+function BindingReason$SELECTED_GENERATED$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$SELECTED_GENERATED$instance;
+}
+function BindingReason$SELECTED_MULTIBINDING$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$SELECTED_MULTIBINDING$instance;
+}
+function BindingReason$SELECTED_OPTIONAL$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$SELECTED_OPTIONAL$instance;
+}
+function BindingReason$SELECTED_DERIVED$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$SELECTED_DERIVED$instance;
+}
+function BindingReason$SELECTED_IMPLICIT$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$SELECTED_IMPLICIT$instance;
+}
+function BindingReason$SELECTED_PARENT$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$SELECTED_PARENT$instance;
+}
+function BindingReason$ASSISTED_TARGET$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$ASSISTED_TARGET$instance;
+}
+function BindingReason$CONFLICT$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$CONFLICT$instance;
+}
+function BindingReason$QUALIFIER_MISMATCH$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$QUALIFIER_MISMATCH$instance;
+}
+function BindingReason$EARLIER_OPTIONAL$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$EARLIER_OPTIONAL$instance;
+}
+function BindingReason$HIGHER_PRECEDENCE$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$HIGHER_PRECEDENCE$instance;
+}
+function BindingReason$LESS_SPECIFIC$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$LESS_SPECIFIC$instance;
+}
+function BindingReason$NOT_VISIBLE$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$NOT_VISIBLE$instance;
+}
+function BindingReason$CONTRIBUTION_UNAVAILABLE$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$CONTRIBUTION_UNAVAILABLE$instance;
+}
+function BindingReason$OVERRIDDEN$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$OVERRIDDEN$instance;
+}
+function BindingReason$PRIVATE_TO_GRAPH$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$PRIVATE_TO_GRAPH$instance;
+}
+function BindingReason$DYNAMIC_REPLACEMENT$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$DYNAMIC_REPLACEMENT$instance;
+}
+function BindingReason$OTHER_GRAPH$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$OTHER_GRAPH$instance;
+}
+function BindingReason$NEARER_INPUT$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$NEARER_INPUT$instance;
+}
+function BindingReason$EXCLUDED$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$EXCLUDED$instance;
+}
+function BindingReason$INCOMPATIBLE_SCOPE$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$INCOMPATIBLE_SCOPE$instance;
+}
+function BindingReason$CONTRIBUTION_SCOPE$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$CONTRIBUTION_SCOPE$instance;
+}
+function BindingReason$CONTAINER_UNAVAILABLE$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$CONTAINER_UNAVAILABLE$instance;
+}
+function BindingReason$REPLACED$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$REPLACED$instance;
+}
+function BindingReason$LOWER_PRIORITY$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$LOWER_PRIORITY$instance;
+}
+function BindingReason$INCOMPATIBLE_MAP_VALUE$getInstance() {
+  BindingReason$static_init();
+  return BindingReason$INCOMPATIBLE_MAP_VALUE$instance;
 }
 function BindingReason(name, ordinal) {
   Enum.call(this, name, ordinal);
 }
-function BindingReason_SELECTED_EXPLICIT_getInstance() {
-  static_init_2();
-  return BindingReason_SELECTED_EXPLICIT_instance;
-}
-function BindingReason_SELECTED_GENERATED_getInstance() {
-  static_init_2();
-  return BindingReason_SELECTED_GENERATED_instance;
-}
-function BindingReason_SELECTED_MULTIBINDING_getInstance() {
-  static_init_2();
-  return BindingReason_SELECTED_MULTIBINDING_instance;
-}
-function BindingReason_SELECTED_OPTIONAL_getInstance() {
-  static_init_2();
-  return BindingReason_SELECTED_OPTIONAL_instance;
-}
-function BindingReason_SELECTED_DERIVED_getInstance() {
-  static_init_2();
-  return BindingReason_SELECTED_DERIVED_instance;
-}
-function BindingReason_SELECTED_IMPLICIT_getInstance() {
-  static_init_2();
-  return BindingReason_SELECTED_IMPLICIT_instance;
-}
-function BindingReason_SELECTED_PARENT_getInstance() {
-  static_init_2();
-  return BindingReason_SELECTED_PARENT_instance;
-}
-function BindingReason_ASSISTED_TARGET_getInstance() {
-  static_init_2();
-  return BindingReason_ASSISTED_TARGET_instance;
-}
-function BindingReason_CONFLICT_getInstance() {
-  static_init_2();
-  return BindingReason_CONFLICT_instance;
-}
-function BindingReason_QUALIFIER_MISMATCH_getInstance() {
-  static_init_2();
-  return BindingReason_QUALIFIER_MISMATCH_instance;
-}
-function BindingReason_EARLIER_OPTIONAL_getInstance() {
-  static_init_2();
-  return BindingReason_EARLIER_OPTIONAL_instance;
-}
-function BindingReason_HIGHER_PRECEDENCE_getInstance() {
-  static_init_2();
-  return BindingReason_HIGHER_PRECEDENCE_instance;
-}
-function BindingReason_LESS_SPECIFIC_getInstance() {
-  static_init_2();
-  return BindingReason_LESS_SPECIFIC_instance;
-}
-function BindingReason_NOT_VISIBLE_getInstance() {
-  static_init_2();
-  return BindingReason_NOT_VISIBLE_instance;
-}
-function BindingReason_CONTRIBUTION_UNAVAILABLE_getInstance() {
-  static_init_2();
-  return BindingReason_CONTRIBUTION_UNAVAILABLE_instance;
-}
-function BindingReason_OVERRIDDEN_getInstance() {
-  static_init_2();
-  return BindingReason_OVERRIDDEN_instance;
-}
-function BindingReason_PRIVATE_TO_GRAPH_getInstance() {
-  static_init_2();
-  return BindingReason_PRIVATE_TO_GRAPH_instance;
-}
-function BindingReason_DYNAMIC_REPLACEMENT_getInstance() {
-  static_init_2();
-  return BindingReason_DYNAMIC_REPLACEMENT_instance;
-}
-function BindingReason_OTHER_GRAPH_getInstance() {
-  static_init_2();
-  return BindingReason_OTHER_GRAPH_instance;
-}
-function BindingReason_NEARER_INPUT_getInstance() {
-  static_init_2();
-  return BindingReason_NEARER_INPUT_instance;
-}
-function BindingReason_EXCLUDED_getInstance() {
-  static_init_2();
-  return BindingReason_EXCLUDED_instance;
-}
-function BindingReason_INCOMPATIBLE_SCOPE_getInstance() {
-  static_init_2();
-  return BindingReason_INCOMPATIBLE_SCOPE_instance;
-}
-function BindingReason_CONTRIBUTION_SCOPE_getInstance() {
-  static_init_2();
-  return BindingReason_CONTRIBUTION_SCOPE_instance;
-}
-function BindingReason_CONTAINER_UNAVAILABLE_getInstance() {
-  static_init_2();
-  return BindingReason_CONTAINER_UNAVAILABLE_instance;
-}
-function BindingReason_REPLACED_getInstance() {
-  static_init_2();
-  return BindingReason_REPLACED_instance;
-}
-function BindingReason_LOWER_PRIORITY_getInstance() {
-  static_init_2();
-  return BindingReason_LOWER_PRIORITY_instance;
-}
-function BindingReason_INCOMPATIBLE_MAP_VALUE_getInstance() {
-  static_init_2();
-  return BindingReason_INCOMPATIBLE_MAP_VALUE_instance;
-}
 function AnalysisEdge(source, target, eager) {
-  this.source_1 = source;
-  this.target_1 = target;
-  this.eager_1 = eager;
+  this.l1j_1 = source;
+  this.m1j_1 = target;
+  this.n1j_1 = eager;
 }
 protoOf(AnalysisEdge).toString = function () {
-  return 'AnalysisEdge(source=' + this.source_1 + ', target=' + this.target_1 + ', eager=' + this.eager_1 + ')';
+  return 'AnalysisEdge(' + 'source=' + this.l1j_1 + ', ' + 'target=' + this.m1j_1 + ', ' + 'eager=' + this.n1j_1 + ')';
 };
 protoOf(AnalysisEdge).hashCode = function () {
-  var result = getStringHashCode(this.source_1);
-  result = imul(result, 31) + getStringHashCode(this.target_1) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.eager_1) | 0;
+  var result = getStringHashCode(this.l1j_1);
+  result = imul(result, 31) + getStringHashCode(this.m1j_1) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.n1j_1) | 0;
   return result;
 };
 protoOf(AnalysisEdge).equals = function (other) {
@@ -1555,11 +1642,11 @@ protoOf(AnalysisEdge).equals = function (other) {
     return true;
   if (!(other instanceof AnalysisEdge))
     return false;
-  if (!(this.source_1 === other.source_1))
+  if (!(this.l1j_1 === other.l1j_1))
     return false;
-  if (!(this.target_1 === other.target_1))
+  if (!(this.m1j_1 === other.m1j_1))
     return false;
-  if (!(this.eager_1 === other.eager_1))
+  if (!(this.n1j_1 === other.n1j_1))
     return false;
   return true;
 };
@@ -1567,167 +1654,186 @@ function analysisEdges(_this__u8e3s4) {
   // Inline function 'kotlin.collections.buildList' call
   // Inline function 'kotlin.collections.buildListInternal' call
   // Inline function 'kotlin.apply' call
-  var this_0 = ArrayList_init_$Create$();
-  var tmp0 = _this__u8e3s4.bindings_1;
+  var this_0 = ArrayList$ArrayList_init_$Create$();
+  var tmp0 = _this__u8e3s4.w1j_1;
   // Inline function 'kotlin.collections.mutableSetOf' call
   // Inline function 'kotlin.collections.mapTo' call
-  var destination = LinkedHashSet_init_$Create$();
-  var _iterator__ex2g4s = tmp0.iterator_jk1svi_k$();
-  while (_iterator__ex2g4s.hasNext_bitz1p_k$()) {
-    var item = _iterator__ex2g4s.next_20eer_k$();
-    var tmp$ret$6 = item.key_1;
-    destination.add_utx5q5_k$(tmp$ret$6);
+  var destination = LinkedHashSet$LinkedHashSet_init_$Create$();
+  var _iterator__ex2g4s = tmp0.t();
+  while (_iterator__ex2g4s.u()) {
+    var item = _iterator__ex2g4s.v();
+    var tmp$ret$6 = item.b1k_1;
+    destination.y(tmp$ret$6);
   }
   var bindingKeys = destination;
-  var _iterator__ex2g4s_0 = _this__u8e3s4.bindings_1.iterator_jk1svi_k$();
-  while (_iterator__ex2g4s_0.hasNext_bitz1p_k$()) {
-    var binding = _iterator__ex2g4s_0.next_20eer_k$();
-    var _iterator__ex2g4s_1 = binding.dependencies_1.iterator_jk1svi_k$();
-    while (_iterator__ex2g4s_1.hasNext_bitz1p_k$()) {
-      var dependency = _iterator__ex2g4s_1.next_20eer_k$();
-      if (bindingKeys.contains_aljjnj_k$(dependency.key_1)) {
-        this_0.add_utx5q5_k$(new AnalysisEdge(binding.key_1, dependency.key_1, !dependency.get_isDeferrable_x0h2s3_k$()));
+  var _iterator__ex2g4s_0 = _this__u8e3s4.w1j_1.t();
+  while (_iterator__ex2g4s_0.u()) {
+    var binding = _iterator__ex2g4s_0.v();
+    var _iterator__ex2g4s_1 = binding.g1k_1.t();
+    while (_iterator__ex2g4s_1.u()) {
+      var dependency = _iterator__ex2g4s_1.v();
+      if (bindingKeys.n1(dependency.t1k_1)) {
+        this_0.y(new AnalysisEdge(binding.b1k_1, dependency.t1k_1, !dependency.x1k()));
       }
     }
   }
-  var tmp0_safe_receiver = _this__u8e3s4.roots_1;
+  var tmp0_safe_receiver = _this__u8e3s4.s1j_1;
   // Inline function 'kotlin.collections.orEmpty' call
-  var tmp0_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.lifecycleCallbacks_1;
-  var _iterator__ex2g4s_2 = (tmp0_elvis_lhs == null ? emptyList() : tmp0_elvis_lhs).iterator_jk1svi_k$();
-  while (_iterator__ex2g4s_2.hasNext_bitz1p_k$()) {
-    var callback = _iterator__ex2g4s_2.next_20eer_k$();
-    var _iterator__ex2g4s_3 = callback.parameters_1.iterator_jk1svi_k$();
-    while (_iterator__ex2g4s_3.hasNext_bitz1p_k$()) {
-      var parameter = _iterator__ex2g4s_3.next_20eer_k$();
-      var request = parameter.request_1;
-      if (bindingKeys.contains_aljjnj_k$(request.key_1)) {
-        var eager = callback.phase_1.equals(LifecyclePhase_INIT_getInstance()) && !request.get_isDeferrable_x0h2s3_k$();
-        this_0.add_utx5q5_k$(new AnalysisEdge(_this__u8e3s4.key_1, request.key_1, eager));
+  var tmp0_elvis_lhs = tmp0_safe_receiver == null ? null : tmp0_safe_receiver.a1l_1;
+  var _iterator__ex2g4s_2 = (tmp0_elvis_lhs == null ? emptyList() : tmp0_elvis_lhs).t();
+  while (_iterator__ex2g4s_2.u()) {
+    var callback = _iterator__ex2g4s_2.v();
+    var _iterator__ex2g4s_3 = callback.e1l_1.t();
+    while (_iterator__ex2g4s_3.u()) {
+      var parameter = _iterator__ex2g4s_3.v();
+      var request = parameter.g1l_1;
+      if (bindingKeys.n1(request.t1k_1)) {
+        var eager = callback.b1l_1.equals(LifecyclePhase$INIT$getInstance()) && !request.x1k();
+        this_0.y(new AnalysisEdge(_this__u8e3s4.p1j_1, request.t1k_1, eager));
       }
     }
   }
-  var tmp1_safe_receiver = _this__u8e3s4.roots_1;
+  var tmp1_safe_receiver = _this__u8e3s4.s1j_1;
   // Inline function 'kotlin.collections.orEmpty' call
-  var tmp0_elvis_lhs_0 = tmp1_safe_receiver == null ? null : tmp1_safe_receiver.accessors_1;
-  var _iterator__ex2g4s_4 = (tmp0_elvis_lhs_0 == null ? emptyList() : tmp0_elvis_lhs_0).iterator_jk1svi_k$();
-  while (_iterator__ex2g4s_4.hasNext_bitz1p_k$()) {
-    var accessor = _iterator__ex2g4s_4.next_20eer_k$();
-    if (bindingKeys.contains_aljjnj_k$(accessor.key_1)) {
-      this_0.add_utx5q5_k$(new AnalysisEdge(_this__u8e3s4.key_1, accessor.key_1, false));
+  var tmp0_elvis_lhs_0 = tmp1_safe_receiver == null ? null : tmp1_safe_receiver.y1k_1;
+  var _iterator__ex2g4s_4 = (tmp0_elvis_lhs_0 == null ? emptyList() : tmp0_elvis_lhs_0).t();
+  while (_iterator__ex2g4s_4.u()) {
+    var accessor = _iterator__ex2g4s_4.v();
+    if (bindingKeys.n1(accessor.h1l_1)) {
+      this_0.y(new AnalysisEdge(_this__u8e3s4.p1j_1, accessor.h1l_1, false));
     }
   }
-  return this_0.build_nmwvly_k$();
+  return this_0.t4();
 }
-function FullAnalysisReport$Companion$$childSerializers$_anonymous__6xi1kl() {
-  return new ArrayListSerializer($serializer_getInstance_6());
+var FullAnalysisReport$Companion$instance;
+function FullAnalysisReport$Companion$getInstance() {
+  FullAnalysisReport$static_init();
+  return FullAnalysisReport$Companion$instance;
 }
-function Companion_5() {
-  Companion_instance_6 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function FullAnalysisReport$Companion$FullAnalysisReport$Companion$$childSerializers$_anonymous__2h5ype() {
+  return new ArrayListSerializer(GraphAnalysis$$serializer$getInstance());
+}
+var FullAnalysisReport$$serializer$instance;
+function FullAnalysisReport$$serializer$getInstance() {
+  if (FullAnalysisReport$$serializer$instance == null)
+    new FullAnalysisReport$$serializer();
+  return FullAnalysisReport$$serializer$instance;
+}
+var FullAnalysisReport$static_init_state;
+function FullAnalysisReport$static_init() {
+  var state = FullAnalysisReport$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(FullAnalysisReport);
+  }
+  FullAnalysisReport$static_init_state = 0;
+  try {
+    if (FullAnalysisReport$Companion$instance == null)
+      new FullAnalysisReport$Companion();
+  } catch ($p) {
+    var reason = $p;
+    FullAnalysisReport$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function FullAnalysisReport$Companion() {
+  FullAnalysisReport$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, lazy(tmp_0, FullAnalysisReport$Companion$$childSerializers$_anonymous__6xi1kl)];
+  this.r1l_1 = [null, lazy(tmp, FullAnalysisReport$Companion$FullAnalysisReport$Companion$$childSerializers$_anonymous__2h5ype)];
 }
-var Companion_instance_6;
-function Companion_getInstance_5() {
-  if (Companion_instance_6 == null)
-    new Companion_5();
-  return Companion_instance_6;
-}
-function $serializer_5() {
-  $serializer_instance_5 = this;
+function FullAnalysisReport$$serializer() {
+  FullAnalysisReport$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.FullAnalysisReport', this, 2);
-  tmp0_serialDesc.addElement_5pzumi_k$('projectPath', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('graphs', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('projectPath', false);
+  tmp0_serialDesc.ct('graphs', false);
+  this.s1l_1 = tmp0_serialDesc;
 }
-protoOf($serializer_5).serialize_jlsg9z_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_5().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.projectPath_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 1, tmp2_cached[1].get_value_j01efc_k$(), value.graphs_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(FullAnalysisReport$$serializer).t1l = function (encoder, value) {
+  var tmp0_desc = this.s1l_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = FullAnalysisReport$Companion$getInstance().r1l_1;
+  tmp1_output.zm(tmp0_desc, 0, value.u1l_1);
+  tmp1_output.bn(tmp0_desc, 1, tmp2_cached[1].d2(), value.v1l_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_5).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_jlsg9z_k$(encoder, value instanceof FullAnalysisReport ? value : THROW_CCE());
+protoOf(FullAnalysisReport$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.t1l(encoder, tmp instanceof FullAnalysisReport ? tmp : THROW_CCE());
 };
-protoOf($serializer_5).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(FullAnalysisReport$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.s1l_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
-  var tmp6_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp7_cached = Companion_getInstance_5().$childSerializers_1;
-  if (tmp6_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp6_input = decoder.kl(tmp0_desc);
+  var tmp7_cached = FullAnalysisReport$Companion$getInstance().r1l_1;
+  if (tmp6_input.am()) {
+    tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp6_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp7_cached[1].get_value_j01efc_k$(), tmp5_local1);
+    tmp5_local1 = tmp6_input.wl(tmp0_desc, 1, tmp7_cached[1].d2(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp6_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp6_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp6_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp7_cached[1].get_value_j01efc_k$(), tmp5_local1);
+          tmp5_local1 = tmp6_input.wl(tmp0_desc, 1, tmp7_cached[1].d2(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp6_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return FullAnalysisReport_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
+  tmp6_input.ll(tmp0_desc);
+  return FullAnalysisReport$FullAnalysisReport_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
 };
-protoOf($serializer_5).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(FullAnalysisReport$$serializer).ii = function () {
+  return this.s1l_1;
 };
-protoOf($serializer_5).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_5().$childSerializers_1;
+protoOf(FullAnalysisReport$$serializer).rt = function () {
+  var tmp0_cached = FullAnalysisReport$Companion$getInstance().r1l_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), tmp0_cached[1].get_value_j01efc_k$()];
+  return [StringSerializer$getInstance(), tmp0_cached[1].d2()];
 };
-var $serializer_instance_5;
-function $serializer_getInstance_5() {
-  if ($serializer_instance_5 == null)
-    new $serializer_5();
-  return $serializer_instance_5;
-}
-function FullAnalysisReport_init_$Init$(seen0, projectPath, graphs, serializationConstructorMarker, $this) {
+function FullAnalysisReport$FullAnalysisReport_init_$Init$(seen0, projectPath, graphs, serializationConstructorMarker, $this) {
+  FullAnalysisReport$static_init();
   if (!(3 === (3 & seen0))) {
-    throwMissingFieldException(seen0, 3, $serializer_getInstance_5().descriptor_1);
+    throwMissingFieldException(seen0, 3, FullAnalysisReport$$serializer$getInstance().s1l_1);
   }
-  $this.projectPath_1 = projectPath;
-  $this.graphs_1 = graphs;
+  $this.u1l_1 = projectPath;
+  $this.v1l_1 = graphs;
   return $this;
 }
-function FullAnalysisReport_init_$Create$(seen0, projectPath, graphs, serializationConstructorMarker) {
-  return FullAnalysisReport_init_$Init$(seen0, projectPath, graphs, serializationConstructorMarker, objectCreate(protoOf(FullAnalysisReport)));
+function FullAnalysisReport$FullAnalysisReport_init_$Create$(seen0, projectPath, graphs, serializationConstructorMarker) {
+  return FullAnalysisReport$FullAnalysisReport_init_$Init$(seen0, projectPath, graphs, serializationConstructorMarker, objectCreate(protoOf(FullAnalysisReport)));
 }
 function FullAnalysisReport(projectPath, graphs) {
-  Companion_getInstance_5();
-  this.projectPath_1 = projectPath;
-  this.graphs_1 = graphs;
+  FullAnalysisReport$Companion$getInstance();
+  FullAnalysisReport$static_init();
+  this.u1l_1 = projectPath;
+  this.v1l_1 = graphs;
 }
 protoOf(FullAnalysisReport).toString = function () {
-  return 'FullAnalysisReport(projectPath=' + this.projectPath_1 + ', graphs=' + toString(this.graphs_1) + ')';
+  return 'FullAnalysisReport(' + 'projectPath=' + this.u1l_1 + ', ' + 'graphs=' + toString(this.v1l_1) + ')';
 };
 protoOf(FullAnalysisReport).hashCode = function () {
-  var result = getStringHashCode(this.projectPath_1);
-  result = imul(result, 31) + hashCode(this.graphs_1) | 0;
+  var result = getStringHashCode(this.u1l_1);
+  result = imul(result, 31) + hashCode(this.v1l_1) | 0;
   return result;
 };
 protoOf(FullAnalysisReport).equals = function (other) {
@@ -1735,66 +1841,89 @@ protoOf(FullAnalysisReport).equals = function (other) {
     return true;
   if (!(other instanceof FullAnalysisReport))
     return false;
-  if (!(this.projectPath_1 === other.projectPath_1))
+  if (!(this.u1l_1 === other.u1l_1))
     return false;
-  if (!equals(this.graphs_1, other.graphs_1))
+  if (!equals(this.v1l_1, other.v1l_1))
     return false;
   return true;
 };
-function GraphAnalysis$Companion$$childSerializers$_anonymous__pk13og() {
-  return new ArrayListSerializer($serializer_getInstance());
+var GraphAnalysis$Companion$instance;
+function GraphAnalysis$Companion$getInstance() {
+  GraphAnalysis$static_init();
+  return GraphAnalysis$Companion$instance;
 }
-function Companion_6() {
-  Companion_instance_7 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function GraphAnalysis$Companion$GraphAnalysis$Companion$$childSerializers$_anonymous__k61sxa() {
+  return new ArrayListSerializer(BindingExplanation$$serializer$getInstance());
+}
+var GraphAnalysis$$serializer$instance;
+function GraphAnalysis$$serializer$getInstance() {
+  if (GraphAnalysis$$serializer$instance == null)
+    new GraphAnalysis$$serializer();
+  return GraphAnalysis$$serializer$instance;
+}
+var GraphAnalysis$static_init_state;
+function GraphAnalysis$static_init() {
+  var state = GraphAnalysis$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(GraphAnalysis);
+  }
+  GraphAnalysis$static_init_state = 0;
+  try {
+    if (GraphAnalysis$Companion$instance == null)
+      new GraphAnalysis$Companion();
+  } catch ($p) {
+    var reason = $p;
+    GraphAnalysis$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function GraphAnalysis$Companion() {
+  GraphAnalysis$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, null, null, null, null, null, null, lazy(tmp_0, GraphAnalysis$Companion$$childSerializers$_anonymous__pk13og)];
+  this.w1l_1 = [null, null, null, null, null, null, null, lazy(tmp, GraphAnalysis$Companion$GraphAnalysis$Companion$$childSerializers$_anonymous__k61sxa)];
 }
-var Companion_instance_7;
-function Companion_getInstance_6() {
-  if (Companion_instance_7 == null)
-    new Companion_6();
-  return Companion_instance_7;
-}
-function $serializer_6() {
-  $serializer_instance_6 = this;
+function GraphAnalysis$$serializer() {
+  GraphAnalysis$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.GraphAnalysis', this, 8);
-  tmp0_serialDesc.addElement_5pzumi_k$('graphName', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('statistics', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('longestPath', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('dominator', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('centrality', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('fanAnalysis', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('pathsToRoot', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindingExplanations', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('graphName', false);
+  tmp0_serialDesc.ct('statistics', false);
+  tmp0_serialDesc.ct('longestPath', false);
+  tmp0_serialDesc.ct('dominator', false);
+  tmp0_serialDesc.ct('centrality', false);
+  tmp0_serialDesc.ct('fanAnalysis', false);
+  tmp0_serialDesc.ct('pathsToRoot', true);
+  tmp0_serialDesc.ct('bindingExplanations', true);
+  this.x1l_1 = tmp0_serialDesc;
 }
-protoOf($serializer_6).serialize_veeuak_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_6().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.graphName_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 1, $serializer_getInstance_15(), value.statistics_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 2, $serializer_getInstance_14(), value.longestPath_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 3, $serializer_getInstance_12(), value.dominator_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 4, $serializer_getInstance_10(), value.centrality_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 5, $serializer_getInstance_8(), value.fanAnalysis_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 6) ? true : !value.pathsToRoot_1.equals(new PathsToRootResult('', emptyMap()))) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 6, $serializer_getInstance_13(), value.pathsToRoot_1);
+protoOf(GraphAnalysis$$serializer).y1l = function (encoder, value) {
+  var tmp0_desc = this.x1l_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = GraphAnalysis$Companion$getInstance().w1l_1;
+  tmp1_output.zm(tmp0_desc, 0, value.z1l_1);
+  tmp1_output.bn(tmp0_desc, 1, GraphStatistics$$serializer$getInstance(), value.a1m_1);
+  tmp1_output.bn(tmp0_desc, 2, LongestPathResult$$serializer$getInstance(), value.b1m_1);
+  tmp1_output.bn(tmp0_desc, 3, DominatorResult$$serializer$getInstance(), value.c1m_1);
+  tmp1_output.bn(tmp0_desc, 4, CentralityResult$$serializer$getInstance(), value.d1m_1);
+  tmp1_output.bn(tmp0_desc, 5, FanAnalysisResult$$serializer$getInstance(), value.e1m_1);
+  if (tmp1_output.hn(tmp0_desc, 6) ? true : !value.f1m_1.equals(new PathsToRootResult('', emptyMap()))) {
+    tmp1_output.bn(tmp0_desc, 6, PathsToRootResult$$serializer$getInstance(), value.f1m_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 7) ? true : !equals(value.bindingExplanations_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 7, tmp2_cached[7].get_value_j01efc_k$(), value.bindingExplanations_1);
+  if (tmp1_output.hn(tmp0_desc, 7) ? true : !equals(value.g1m_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 7, tmp2_cached[7].d2(), value.g1m_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_6).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_veeuak_k$(encoder, value instanceof GraphAnalysis ? value : THROW_CCE());
+protoOf(GraphAnalysis$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.y1l(encoder, tmp instanceof GraphAnalysis ? tmp : THROW_CCE());
 };
-protoOf($serializer_6).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(GraphAnalysis$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.x1l_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -1806,135 +1935,131 @@ protoOf($serializer_6).deserialize_sy6x50_k$ = function (decoder) {
   var tmp9_local5 = null;
   var tmp10_local6 = null;
   var tmp11_local7 = null;
-  var tmp12_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp13_cached = Companion_getInstance_6().$childSerializers_1;
-  if (tmp12_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp12_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp12_input = decoder.kl(tmp0_desc);
+  var tmp13_cached = GraphAnalysis$Companion$getInstance().w1l_1;
+  if (tmp12_input.am()) {
+    tmp4_local0 = tmp12_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, $serializer_getInstance_15(), tmp5_local1);
+    tmp5_local1 = tmp12_input.wl(tmp0_desc, 1, GraphStatistics$$serializer$getInstance(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, $serializer_getInstance_14(), tmp6_local2);
+    tmp6_local2 = tmp12_input.wl(tmp0_desc, 2, LongestPathResult$$serializer$getInstance(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, $serializer_getInstance_12(), tmp7_local3);
+    tmp7_local3 = tmp12_input.wl(tmp0_desc, 3, DominatorResult$$serializer$getInstance(), tmp7_local3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 4, $serializer_getInstance_10(), tmp8_local4);
+    tmp8_local4 = tmp12_input.wl(tmp0_desc, 4, CentralityResult$$serializer$getInstance(), tmp8_local4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 5, $serializer_getInstance_8(), tmp9_local5);
+    tmp9_local5 = tmp12_input.wl(tmp0_desc, 5, FanAnalysisResult$$serializer$getInstance(), tmp9_local5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
-    tmp10_local6 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 6, $serializer_getInstance_13(), tmp10_local6);
+    tmp10_local6 = tmp12_input.wl(tmp0_desc, 6, PathsToRootResult$$serializer$getInstance(), tmp10_local6);
     tmp3_bitMask0 = tmp3_bitMask0 | 64;
-    tmp11_local7 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 7, tmp13_cached[7].get_value_j01efc_k$(), tmp11_local7);
+    tmp11_local7 = tmp12_input.wl(tmp0_desc, 7, tmp13_cached[7].d2(), tmp11_local7);
     tmp3_bitMask0 = tmp3_bitMask0 | 128;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp12_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp12_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp12_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp12_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, $serializer_getInstance_15(), tmp5_local1);
+          tmp5_local1 = tmp12_input.wl(tmp0_desc, 1, GraphStatistics$$serializer$getInstance(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, $serializer_getInstance_14(), tmp6_local2);
+          tmp6_local2 = tmp12_input.wl(tmp0_desc, 2, LongestPathResult$$serializer$getInstance(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, $serializer_getInstance_12(), tmp7_local3);
+          tmp7_local3 = tmp12_input.wl(tmp0_desc, 3, DominatorResult$$serializer$getInstance(), tmp7_local3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 4, $serializer_getInstance_10(), tmp8_local4);
+          tmp8_local4 = tmp12_input.wl(tmp0_desc, 4, CentralityResult$$serializer$getInstance(), tmp8_local4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 5, $serializer_getInstance_8(), tmp9_local5);
+          tmp9_local5 = tmp12_input.wl(tmp0_desc, 5, FanAnalysisResult$$serializer$getInstance(), tmp9_local5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         case 6:
-          tmp10_local6 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 6, $serializer_getInstance_13(), tmp10_local6);
+          tmp10_local6 = tmp12_input.wl(tmp0_desc, 6, PathsToRootResult$$serializer$getInstance(), tmp10_local6);
           tmp3_bitMask0 = tmp3_bitMask0 | 64;
           break;
         case 7:
-          tmp11_local7 = tmp12_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 7, tmp13_cached[7].get_value_j01efc_k$(), tmp11_local7);
+          tmp11_local7 = tmp12_input.wl(tmp0_desc, 7, tmp13_cached[7].d2(), tmp11_local7);
           tmp3_bitMask0 = tmp3_bitMask0 | 128;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp12_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return GraphAnalysis_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, null);
+  tmp12_input.ll(tmp0_desc);
+  return GraphAnalysis$GraphAnalysis_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, null);
 };
-protoOf($serializer_6).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(GraphAnalysis$$serializer).ii = function () {
+  return this.x1l_1;
 };
-protoOf($serializer_6).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_6().$childSerializers_1;
+protoOf(GraphAnalysis$$serializer).rt = function () {
+  var tmp0_cached = GraphAnalysis$Companion$getInstance().w1l_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), $serializer_getInstance_15(), $serializer_getInstance_14(), $serializer_getInstance_12(), $serializer_getInstance_10(), $serializer_getInstance_8(), $serializer_getInstance_13(), tmp0_cached[7].get_value_j01efc_k$()];
+  return [StringSerializer$getInstance(), GraphStatistics$$serializer$getInstance(), LongestPathResult$$serializer$getInstance(), DominatorResult$$serializer$getInstance(), CentralityResult$$serializer$getInstance(), FanAnalysisResult$$serializer$getInstance(), PathsToRootResult$$serializer$getInstance(), tmp0_cached[7].d2()];
 };
-var $serializer_instance_6;
-function $serializer_getInstance_6() {
-  if ($serializer_instance_6 == null)
-    new $serializer_6();
-  return $serializer_instance_6;
-}
-function GraphAnalysis_init_$Init$(seen0, graphName, statistics, longestPath, dominator, centrality, fanAnalysis, pathsToRoot, bindingExplanations, serializationConstructorMarker, $this) {
+function GraphAnalysis$GraphAnalysis_init_$Init$(seen0, graphName, statistics, longestPath, dominator, centrality, fanAnalysis, pathsToRoot, bindingExplanations, serializationConstructorMarker, $this) {
+  GraphAnalysis$static_init();
   if (!(63 === (63 & seen0))) {
-    throwMissingFieldException(seen0, 63, $serializer_getInstance_6().descriptor_1);
+    throwMissingFieldException(seen0, 63, GraphAnalysis$$serializer$getInstance().x1l_1);
   }
-  $this.graphName_1 = graphName;
-  $this.statistics_1 = statistics;
-  $this.longestPath_1 = longestPath;
-  $this.dominator_1 = dominator;
-  $this.centrality_1 = centrality;
-  $this.fanAnalysis_1 = fanAnalysis;
+  $this.z1l_1 = graphName;
+  $this.a1m_1 = statistics;
+  $this.b1m_1 = longestPath;
+  $this.c1m_1 = dominator;
+  $this.d1m_1 = centrality;
+  $this.e1m_1 = fanAnalysis;
   if (0 === (seen0 & 64))
-    $this.pathsToRoot_1 = new PathsToRootResult('', emptyMap());
+    $this.f1m_1 = new PathsToRootResult('', emptyMap());
   else
-    $this.pathsToRoot_1 = pathsToRoot;
+    $this.f1m_1 = pathsToRoot;
   if (0 === (seen0 & 128))
-    $this.bindingExplanations_1 = emptyList();
+    $this.g1m_1 = emptyList();
   else
-    $this.bindingExplanations_1 = bindingExplanations;
+    $this.g1m_1 = bindingExplanations;
   return $this;
 }
-function GraphAnalysis_init_$Create$(seen0, graphName, statistics, longestPath, dominator, centrality, fanAnalysis, pathsToRoot, bindingExplanations, serializationConstructorMarker) {
-  return GraphAnalysis_init_$Init$(seen0, graphName, statistics, longestPath, dominator, centrality, fanAnalysis, pathsToRoot, bindingExplanations, serializationConstructorMarker, objectCreate(protoOf(GraphAnalysis)));
+function GraphAnalysis$GraphAnalysis_init_$Create$(seen0, graphName, statistics, longestPath, dominator, centrality, fanAnalysis, pathsToRoot, bindingExplanations, serializationConstructorMarker) {
+  return GraphAnalysis$GraphAnalysis_init_$Init$(seen0, graphName, statistics, longestPath, dominator, centrality, fanAnalysis, pathsToRoot, bindingExplanations, serializationConstructorMarker, objectCreate(protoOf(GraphAnalysis)));
 }
 function GraphAnalysis(graphName, statistics, longestPath, dominator, centrality, fanAnalysis, pathsToRoot, bindingExplanations) {
-  Companion_getInstance_6();
+  GraphAnalysis$Companion$getInstance();
   pathsToRoot = pathsToRoot === VOID ? new PathsToRootResult('', emptyMap()) : pathsToRoot;
   bindingExplanations = bindingExplanations === VOID ? emptyList() : bindingExplanations;
-  this.graphName_1 = graphName;
-  this.statistics_1 = statistics;
-  this.longestPath_1 = longestPath;
-  this.dominator_1 = dominator;
-  this.centrality_1 = centrality;
-  this.fanAnalysis_1 = fanAnalysis;
-  this.pathsToRoot_1 = pathsToRoot;
-  this.bindingExplanations_1 = bindingExplanations;
+  GraphAnalysis$static_init();
+  this.z1l_1 = graphName;
+  this.a1m_1 = statistics;
+  this.b1m_1 = longestPath;
+  this.c1m_1 = dominator;
+  this.d1m_1 = centrality;
+  this.e1m_1 = fanAnalysis;
+  this.f1m_1 = pathsToRoot;
+  this.g1m_1 = bindingExplanations;
 }
 protoOf(GraphAnalysis).toString = function () {
-  return 'GraphAnalysis(graphName=' + this.graphName_1 + ', statistics=' + this.statistics_1.toString() + ', longestPath=' + this.longestPath_1.toString() + ', dominator=' + this.dominator_1.toString() + ', centrality=' + this.centrality_1.toString() + ', fanAnalysis=' + this.fanAnalysis_1.toString() + ', pathsToRoot=' + this.pathsToRoot_1.toString() + ', bindingExplanations=' + toString(this.bindingExplanations_1) + ')';
+  return 'GraphAnalysis(' + 'graphName=' + this.z1l_1 + ', ' + 'statistics=' + this.a1m_1.toString() + ', ' + 'longestPath=' + this.b1m_1.toString() + ', ' + 'dominator=' + this.c1m_1.toString() + ', ' + 'centrality=' + this.d1m_1.toString() + ', ' + 'fanAnalysis=' + this.e1m_1.toString() + ', ' + 'pathsToRoot=' + this.f1m_1.toString() + ', ' + 'bindingExplanations=' + toString(this.g1m_1) + ')';
 };
 protoOf(GraphAnalysis).hashCode = function () {
-  var result = getStringHashCode(this.graphName_1);
-  result = imul(result, 31) + this.statistics_1.hashCode() | 0;
-  result = imul(result, 31) + this.longestPath_1.hashCode() | 0;
-  result = imul(result, 31) + this.dominator_1.hashCode() | 0;
-  result = imul(result, 31) + this.centrality_1.hashCode() | 0;
-  result = imul(result, 31) + this.fanAnalysis_1.hashCode() | 0;
-  result = imul(result, 31) + this.pathsToRoot_1.hashCode() | 0;
-  result = imul(result, 31) + hashCode(this.bindingExplanations_1) | 0;
+  var result = getStringHashCode(this.z1l_1);
+  result = imul(result, 31) + this.a1m_1.hashCode() | 0;
+  result = imul(result, 31) + this.b1m_1.hashCode() | 0;
+  result = imul(result, 31) + this.c1m_1.hashCode() | 0;
+  result = imul(result, 31) + this.d1m_1.hashCode() | 0;
+  result = imul(result, 31) + this.e1m_1.hashCode() | 0;
+  result = imul(result, 31) + this.f1m_1.hashCode() | 0;
+  result = imul(result, 31) + hashCode(this.g1m_1) | 0;
   return result;
 };
 protoOf(GraphAnalysis).equals = function (other) {
@@ -1942,79 +2067,102 @@ protoOf(GraphAnalysis).equals = function (other) {
     return true;
   if (!(other instanceof GraphAnalysis))
     return false;
-  if (!(this.graphName_1 === other.graphName_1))
+  if (!(this.z1l_1 === other.z1l_1))
     return false;
-  if (!this.statistics_1.equals(other.statistics_1))
+  if (!this.a1m_1.equals(other.a1m_1))
     return false;
-  if (!this.longestPath_1.equals(other.longestPath_1))
+  if (!this.b1m_1.equals(other.b1m_1))
     return false;
-  if (!this.dominator_1.equals(other.dominator_1))
+  if (!this.c1m_1.equals(other.c1m_1))
     return false;
-  if (!this.centrality_1.equals(other.centrality_1))
+  if (!this.d1m_1.equals(other.d1m_1))
     return false;
-  if (!this.fanAnalysis_1.equals(other.fanAnalysis_1))
+  if (!this.e1m_1.equals(other.e1m_1))
     return false;
-  if (!this.pathsToRoot_1.equals(other.pathsToRoot_1))
+  if (!this.f1m_1.equals(other.f1m_1))
     return false;
-  if (!equals(this.bindingExplanations_1, other.bindingExplanations_1))
+  if (!equals(this.g1m_1, other.g1m_1))
     return false;
   return true;
 };
-function FanScore$Companion$$childSerializers$_anonymous__pk7n6d() {
-  return new ArrayListSerializer(StringSerializer_getInstance());
+var FanScore$Companion$instance;
+function FanScore$Companion$getInstance() {
+  FanScore$static_init();
+  return FanScore$Companion$instance;
 }
-function FanScore$Companion$$childSerializers$_anonymous__pk7n6d_0() {
-  return new ArrayListSerializer(StringSerializer_getInstance());
+function FanScore$Companion$FanScore$Companion$$childSerializers$_anonymous__z7nmby() {
+  return new ArrayListSerializer(StringSerializer$getInstance());
 }
-function Companion_7() {
-  Companion_instance_8 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_1 = lazy(tmp_0, FanScore$Companion$$childSerializers$_anonymous__pk7n6d);
-  var tmp_2 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function FanScore$Companion$FanScore$Companion$$childSerializers$_anonymous__z7nmby_0() {
+  return new ArrayListSerializer(StringSerializer$getInstance());
+}
+var FanScore$$serializer$instance;
+function FanScore$$serializer$getInstance() {
+  if (FanScore$$serializer$instance == null)
+    new FanScore$$serializer();
+  return FanScore$$serializer$instance;
+}
+var FanScore$static_init_state;
+function FanScore$static_init() {
+  var state = FanScore$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(FanScore);
+  }
+  FanScore$static_init_state = 0;
+  try {
+    if (FanScore$Companion$instance == null)
+      new FanScore$Companion();
+  } catch ($p) {
+    var reason = $p;
+    FanScore$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function FanScore$Companion() {
+  FanScore$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_0 = lazy(tmp, FanScore$Companion$FanScore$Companion$$childSerializers$_anonymous__z7nmby);
+  var tmp_1 = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, null, null, null, tmp_1, lazy(tmp_2, FanScore$Companion$$childSerializers$_anonymous__pk7n6d_0), null];
+  this.h1m_1 = [null, null, null, null, tmp_0, lazy(tmp_1, FanScore$Companion$FanScore$Companion$$childSerializers$_anonymous__z7nmby_0), null];
 }
-var Companion_instance_8;
-function Companion_getInstance_7() {
-  if (Companion_instance_8 == null)
-    new Companion_7();
-  return Companion_instance_8;
-}
-function $serializer_7() {
-  $serializer_instance_7 = this;
+function FanScore$$serializer() {
+  FanScore$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.FanScore', this, 7);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindingKind', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('fanIn', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('fanOut', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('dependents', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('dependencies', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('bindingKind', false);
+  tmp0_serialDesc.ct('fanIn', false);
+  tmp0_serialDesc.ct('fanOut', false);
+  tmp0_serialDesc.ct('dependents', false);
+  tmp0_serialDesc.ct('dependencies', false);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.i1m_1 = tmp0_serialDesc;
 }
-protoOf($serializer_7).serialize_s9sddz_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_7().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.bindingKind_1);
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 2, value.fanIn_1);
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 3, value.fanOut_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 4, tmp2_cached[4].get_value_j01efc_k$(), value.dependents_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 5, tmp2_cached[5].get_value_j01efc_k$(), value.dependencies_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 6) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 6, value.renderedKey_1);
+protoOf(FanScore$$serializer).j1m = function (encoder, value) {
+  var tmp0_desc = this.i1m_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = FanScore$Companion$getInstance().h1m_1;
+  tmp1_output.zm(tmp0_desc, 0, value.k1m_1);
+  tmp1_output.zm(tmp0_desc, 1, value.l1m_1);
+  tmp1_output.um(tmp0_desc, 2, value.m1m_1);
+  tmp1_output.um(tmp0_desc, 3, value.n1m_1);
+  tmp1_output.bn(tmp0_desc, 4, tmp2_cached[4].d2(), value.o1m_1);
+  tmp1_output.bn(tmp0_desc, 5, tmp2_cached[5].d2(), value.p1m_1);
+  if (tmp1_output.hn(tmp0_desc, 6) ? true : !(value.q1m_1 === value.k1m_1)) {
+    tmp1_output.zm(tmp0_desc, 6, value.q1m_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_7).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_s9sddz_k$(encoder, value instanceof FanScore ? value : THROW_CCE());
+protoOf(FanScore$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.j1m(encoder, tmp instanceof FanScore ? tmp : THROW_CCE());
 };
-protoOf($serializer_7).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(FanScore$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.i1m_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -2025,113 +2173,118 @@ protoOf($serializer_7).deserialize_sy6x50_k$ = function (decoder) {
   var tmp8_local4 = null;
   var tmp9_local5 = null;
   var tmp10_local6 = null;
-  var tmp11_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp12_cached = Companion_getInstance_7().$childSerializers_1;
-  if (tmp11_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp11_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp11_input = decoder.kl(tmp0_desc);
+  var tmp12_cached = FanScore$Companion$getInstance().h1m_1;
+  if (tmp11_input.am()) {
+    tmp4_local0 = tmp11_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp11_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp11_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp11_input.decodeIntElement_941u6a_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp11_input.pl(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp11_input.decodeIntElement_941u6a_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp11_input.pl(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp11_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 4, tmp12_cached[4].get_value_j01efc_k$(), tmp8_local4);
+    tmp8_local4 = tmp11_input.wl(tmp0_desc, 4, tmp12_cached[4].d2(), tmp8_local4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp11_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 5, tmp12_cached[5].get_value_j01efc_k$(), tmp9_local5);
+    tmp9_local5 = tmp11_input.wl(tmp0_desc, 5, tmp12_cached[5].d2(), tmp9_local5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
-    tmp10_local6 = tmp11_input.decodeStringElement_3oenpg_k$(tmp0_desc, 6);
+    tmp10_local6 = tmp11_input.ul(tmp0_desc, 6);
     tmp3_bitMask0 = tmp3_bitMask0 | 64;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp11_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp11_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp11_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp11_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp11_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp11_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp11_input.decodeIntElement_941u6a_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp11_input.pl(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp11_input.decodeIntElement_941u6a_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp11_input.pl(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp11_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 4, tmp12_cached[4].get_value_j01efc_k$(), tmp8_local4);
+          tmp8_local4 = tmp11_input.wl(tmp0_desc, 4, tmp12_cached[4].d2(), tmp8_local4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp11_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 5, tmp12_cached[5].get_value_j01efc_k$(), tmp9_local5);
+          tmp9_local5 = tmp11_input.wl(tmp0_desc, 5, tmp12_cached[5].d2(), tmp9_local5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         case 6:
-          tmp10_local6 = tmp11_input.decodeStringElement_3oenpg_k$(tmp0_desc, 6);
+          tmp10_local6 = tmp11_input.ul(tmp0_desc, 6);
           tmp3_bitMask0 = tmp3_bitMask0 | 64;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp11_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return FanScore_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, null);
+  tmp11_input.ll(tmp0_desc);
+  return FanScore$FanScore_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, null);
 };
-protoOf($serializer_7).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(FanScore$$serializer).ii = function () {
+  return this.i1m_1;
 };
-protoOf($serializer_7).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_7().$childSerializers_1;
+protoOf(FanScore$$serializer).rt = function () {
+  var tmp0_cached = FanScore$Companion$getInstance().h1m_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), tmp0_cached[4].get_value_j01efc_k$(), tmp0_cached[5].get_value_j01efc_k$(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), tmp0_cached[4].d2(), tmp0_cached[5].d2(), StringSerializer$getInstance()];
 };
-var $serializer_instance_7;
-function $serializer_getInstance_7() {
-  if ($serializer_instance_7 == null)
-    new $serializer_7();
-  return $serializer_instance_7;
-}
-function FanScore_init_$Init$(seen0, key, bindingKind, fanIn, fanOut, dependents, dependencies, renderedKey, serializationConstructorMarker, $this) {
+function FanScore$FanScore_init_$Init$(seen0, key, bindingKind, fanIn, fanOut, dependents, dependencies, renderedKey, serializationConstructorMarker, $this) {
+  FanScore$static_init();
   if (!(63 === (63 & seen0))) {
-    throwMissingFieldException(seen0, 63, $serializer_getInstance_7().descriptor_1);
+    throwMissingFieldException(seen0, 63, FanScore$$serializer$getInstance().i1m_1);
   }
-  $this.key_1 = key;
-  $this.bindingKind_1 = bindingKind;
-  $this.fanIn_1 = fanIn;
-  $this.fanOut_1 = fanOut;
-  $this.dependents_1 = dependents;
-  $this.dependencies_1 = dependencies;
+  $this.k1m_1 = key;
+  $this.l1m_1 = bindingKind;
+  $this.m1m_1 = fanIn;
+  $this.n1m_1 = fanOut;
+  $this.o1m_1 = dependents;
+  $this.p1m_1 = dependencies;
   if (0 === (seen0 & 64))
-    $this.renderedKey_1 = $this.key_1;
+    $this.q1m_1 = $this.k1m_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.q1m_1 = renderedKey;
   return $this;
 }
-function FanScore_init_$Create$(seen0, key, bindingKind, fanIn, fanOut, dependents, dependencies, renderedKey, serializationConstructorMarker) {
-  return FanScore_init_$Init$(seen0, key, bindingKind, fanIn, fanOut, dependents, dependencies, renderedKey, serializationConstructorMarker, objectCreate(protoOf(FanScore)));
+function FanScore$FanScore_init_$Create$(seen0, key, bindingKind, fanIn, fanOut, dependents, dependencies, renderedKey, serializationConstructorMarker) {
+  return FanScore$FanScore_init_$Init$(seen0, key, bindingKind, fanIn, fanOut, dependents, dependencies, renderedKey, serializationConstructorMarker, objectCreate(protoOf(FanScore)));
 }
-function FanScore() {
+function FanScore(key, bindingKind, fanIn, fanOut, dependents, dependencies, renderedKey) {
+  FanScore$Companion$getInstance();
+  renderedKey = renderedKey === VOID ? key : renderedKey;
+  FanScore$static_init();
+  this.k1m_1 = key;
+  this.l1m_1 = bindingKind;
+  this.m1m_1 = fanIn;
+  this.n1m_1 = fanOut;
+  this.o1m_1 = dependents;
+  this.p1m_1 = dependencies;
+  this.q1m_1 = renderedKey;
 }
 protoOf(FanScore).toString = function () {
-  return 'FanScore(key=' + this.key_1 + ', bindingKind=' + this.bindingKind_1 + ', fanIn=' + this.fanIn_1 + ', fanOut=' + this.fanOut_1 + ', dependents=' + toString(this.dependents_1) + ', dependencies=' + toString(this.dependencies_1) + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'FanScore(' + 'key=' + this.k1m_1 + ', ' + 'bindingKind=' + this.l1m_1 + ', ' + 'fanIn=' + this.m1m_1 + ', ' + 'fanOut=' + this.n1m_1 + ', ' + 'dependents=' + toString(this.o1m_1) + ', ' + 'dependencies=' + toString(this.p1m_1) + ', ' + 'renderedKey=' + this.q1m_1 + ')';
 };
 protoOf(FanScore).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + getStringHashCode(this.bindingKind_1) | 0;
-  result = imul(result, 31) + this.fanIn_1 | 0;
-  result = imul(result, 31) + this.fanOut_1 | 0;
-  result = imul(result, 31) + hashCode(this.dependents_1) | 0;
-  result = imul(result, 31) + hashCode(this.dependencies_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.k1m_1);
+  result = imul(result, 31) + getStringHashCode(this.l1m_1) | 0;
+  result = imul(result, 31) + this.m1m_1 | 0;
+  result = imul(result, 31) + this.n1m_1 | 0;
+  result = imul(result, 31) + hashCode(this.o1m_1) | 0;
+  result = imul(result, 31) + hashCode(this.p1m_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.q1m_1) | 0;
   return result;
 };
 protoOf(FanScore).equals = function (other) {
@@ -2139,76 +2292,99 @@ protoOf(FanScore).equals = function (other) {
     return true;
   if (!(other instanceof FanScore))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.k1m_1 === other.k1m_1))
     return false;
-  if (!(this.bindingKind_1 === other.bindingKind_1))
+  if (!(this.l1m_1 === other.l1m_1))
     return false;
-  if (!(this.fanIn_1 === other.fanIn_1))
+  if (!(this.m1m_1 === other.m1m_1))
     return false;
-  if (!(this.fanOut_1 === other.fanOut_1))
+  if (!(this.n1m_1 === other.n1m_1))
     return false;
-  if (!equals(this.dependents_1, other.dependents_1))
+  if (!equals(this.o1m_1, other.o1m_1))
     return false;
-  if (!equals(this.dependencies_1, other.dependencies_1))
+  if (!equals(this.p1m_1, other.p1m_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.q1m_1 === other.q1m_1))
     return false;
   return true;
 };
-function FanAnalysisResult$Companion$$childSerializers$_anonymous__tr28wy() {
-  return new ArrayListSerializer($serializer_getInstance_7());
+var FanAnalysisResult$Companion$instance;
+function FanAnalysisResult$Companion$getInstance() {
+  FanAnalysisResult$static_init();
+  return FanAnalysisResult$Companion$instance;
 }
-function FanAnalysisResult$Companion$$childSerializers$_anonymous__tr28wy_0() {
-  return new ArrayListSerializer($serializer_getInstance_7());
+function FanAnalysisResult$Companion$FanAnalysisResult$Companion$$childSerializers$_anonymous__sbrlce() {
+  return new ArrayListSerializer(FanScore$$serializer$getInstance());
 }
-function FanAnalysisResult$Companion$$childSerializers$_anonymous__tr28wy_1() {
-  return new ArrayListSerializer($serializer_getInstance_7());
+function FanAnalysisResult$Companion$FanAnalysisResult$Companion$$childSerializers$_anonymous__sbrlce_0() {
+  return new ArrayListSerializer(FanScore$$serializer$getInstance());
 }
-function Companion_8() {
-  Companion_instance_9 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_1 = lazy(tmp_0, FanAnalysisResult$Companion$$childSerializers$_anonymous__tr28wy);
-  var tmp_2 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_3 = lazy(tmp_2, FanAnalysisResult$Companion$$childSerializers$_anonymous__tr28wy_0);
-  var tmp_4 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function FanAnalysisResult$Companion$FanAnalysisResult$Companion$$childSerializers$_anonymous__sbrlce_1() {
+  return new ArrayListSerializer(FanScore$$serializer$getInstance());
+}
+var FanAnalysisResult$$serializer$instance;
+function FanAnalysisResult$$serializer$getInstance() {
+  if (FanAnalysisResult$$serializer$instance == null)
+    new FanAnalysisResult$$serializer();
+  return FanAnalysisResult$$serializer$instance;
+}
+var FanAnalysisResult$static_init_state;
+function FanAnalysisResult$static_init() {
+  var state = FanAnalysisResult$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(FanAnalysisResult);
+  }
+  FanAnalysisResult$static_init_state = 0;
+  try {
+    if (FanAnalysisResult$Companion$instance == null)
+      new FanAnalysisResult$Companion();
+  } catch ($p) {
+    var reason = $p;
+    FanAnalysisResult$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function FanAnalysisResult$Companion() {
+  FanAnalysisResult$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_0 = lazy(tmp, FanAnalysisResult$Companion$FanAnalysisResult$Companion$$childSerializers$_anonymous__sbrlce);
+  var tmp_1 = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_2 = lazy(tmp_1, FanAnalysisResult$Companion$FanAnalysisResult$Companion$$childSerializers$_anonymous__sbrlce_0);
+  var tmp_3 = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [tmp_1, tmp_3, lazy(tmp_4, FanAnalysisResult$Companion$$childSerializers$_anonymous__tr28wy_1), null, null];
+  this.r1m_1 = [tmp_0, tmp_2, lazy(tmp_3, FanAnalysisResult$Companion$FanAnalysisResult$Companion$$childSerializers$_anonymous__sbrlce_1), null, null];
 }
-var Companion_instance_9;
-function Companion_getInstance_8() {
-  if (Companion_instance_9 == null)
-    new Companion_8();
-  return Companion_instance_9;
-}
-function $serializer_8() {
-  $serializer_instance_8 = this;
+function FanAnalysisResult$$serializer() {
+  FanAnalysisResult$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.FanAnalysisResult', this, 5);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindings', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('highFanIn', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('highFanOut', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('averageFanIn', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('averageFanOut', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('bindings', false);
+  tmp0_serialDesc.ct('highFanIn', false);
+  tmp0_serialDesc.ct('highFanOut', false);
+  tmp0_serialDesc.ct('averageFanIn', false);
+  tmp0_serialDesc.ct('averageFanOut', false);
+  this.s1m_1 = tmp0_serialDesc;
 }
-protoOf($serializer_8).serialize_4iixcu_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_8().$childSerializers_1;
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 0, tmp2_cached[0].get_value_j01efc_k$(), value.bindings_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 1, tmp2_cached[1].get_value_j01efc_k$(), value.highFanIn_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 2, tmp2_cached[2].get_value_j01efc_k$(), value.highFanOut_1);
-  tmp1_output.encodeDoubleElement_a6rqhe_k$(tmp0_desc, 3, value.averageFanIn_1);
-  tmp1_output.encodeDoubleElement_a6rqhe_k$(tmp0_desc, 4, value.averageFanOut_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(FanAnalysisResult$$serializer).t1m = function (encoder, value) {
+  var tmp0_desc = this.s1m_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = FanAnalysisResult$Companion$getInstance().r1m_1;
+  tmp1_output.bn(tmp0_desc, 0, tmp2_cached[0].d2(), value.u1m_1);
+  tmp1_output.bn(tmp0_desc, 1, tmp2_cached[1].d2(), value.v1m_1);
+  tmp1_output.bn(tmp0_desc, 2, tmp2_cached[2].d2(), value.w1m_1);
+  tmp1_output.xm(tmp0_desc, 3, value.x1m_1);
+  tmp1_output.xm(tmp0_desc, 4, value.y1m_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_8).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_4iixcu_k$(encoder, value instanceof FanAnalysisResult ? value : THROW_CCE());
+protoOf(FanAnalysisResult$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.t1m(encoder, tmp instanceof FanAnalysisResult ? tmp : THROW_CCE());
 };
-protoOf($serializer_8).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(FanAnalysisResult$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.s1m_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -2217,94 +2393,96 @@ protoOf($serializer_8).deserialize_sy6x50_k$ = function (decoder) {
   var tmp6_local2 = null;
   var tmp7_local3 = 0.0;
   var tmp8_local4 = 0.0;
-  var tmp9_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp10_cached = Companion_getInstance_8().$childSerializers_1;
-  if (tmp9_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp9_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp10_cached[0].get_value_j01efc_k$(), tmp4_local0);
+  var tmp9_input = decoder.kl(tmp0_desc);
+  var tmp10_cached = FanAnalysisResult$Companion$getInstance().r1m_1;
+  if (tmp9_input.am()) {
+    tmp4_local0 = tmp9_input.wl(tmp0_desc, 0, tmp10_cached[0].d2(), tmp4_local0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp9_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp10_cached[1].get_value_j01efc_k$(), tmp5_local1);
+    tmp5_local1 = tmp9_input.wl(tmp0_desc, 1, tmp10_cached[1].d2(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp9_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp10_cached[2].get_value_j01efc_k$(), tmp6_local2);
+    tmp6_local2 = tmp9_input.wl(tmp0_desc, 2, tmp10_cached[2].d2(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp9_input.decodeDoubleElement_isei84_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp9_input.sl(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp9_input.decodeDoubleElement_isei84_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp9_input.sl(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp9_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp9_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp9_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp10_cached[0].get_value_j01efc_k$(), tmp4_local0);
+          tmp4_local0 = tmp9_input.wl(tmp0_desc, 0, tmp10_cached[0].d2(), tmp4_local0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp9_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp10_cached[1].get_value_j01efc_k$(), tmp5_local1);
+          tmp5_local1 = tmp9_input.wl(tmp0_desc, 1, tmp10_cached[1].d2(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp9_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp10_cached[2].get_value_j01efc_k$(), tmp6_local2);
+          tmp6_local2 = tmp9_input.wl(tmp0_desc, 2, tmp10_cached[2].d2(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp9_input.decodeDoubleElement_isei84_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp9_input.sl(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp9_input.decodeDoubleElement_isei84_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp9_input.sl(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp9_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return FanAnalysisResult_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, null);
+  tmp9_input.ll(tmp0_desc);
+  return FanAnalysisResult$FanAnalysisResult_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, null);
 };
-protoOf($serializer_8).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(FanAnalysisResult$$serializer).ii = function () {
+  return this.s1m_1;
 };
-protoOf($serializer_8).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_8().$childSerializers_1;
+protoOf(FanAnalysisResult$$serializer).rt = function () {
+  var tmp0_cached = FanAnalysisResult$Companion$getInstance().r1m_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [tmp0_cached[0].get_value_j01efc_k$(), tmp0_cached[1].get_value_j01efc_k$(), tmp0_cached[2].get_value_j01efc_k$(), DoubleSerializer_getInstance(), DoubleSerializer_getInstance()];
+  return [tmp0_cached[0].d2(), tmp0_cached[1].d2(), tmp0_cached[2].d2(), DoubleSerializer$getInstance(), DoubleSerializer$getInstance()];
 };
-var $serializer_instance_8;
-function $serializer_getInstance_8() {
-  if ($serializer_instance_8 == null)
-    new $serializer_8();
-  return $serializer_instance_8;
-}
-function FanAnalysisResult_init_$Init$(seen0, bindings, highFanIn, highFanOut, averageFanIn, averageFanOut, serializationConstructorMarker, $this) {
+function FanAnalysisResult$FanAnalysisResult_init_$Init$(seen0, bindings, highFanIn, highFanOut, averageFanIn, averageFanOut, serializationConstructorMarker, $this) {
+  FanAnalysisResult$static_init();
   if (!(31 === (31 & seen0))) {
-    throwMissingFieldException(seen0, 31, $serializer_getInstance_8().descriptor_1);
+    throwMissingFieldException(seen0, 31, FanAnalysisResult$$serializer$getInstance().s1m_1);
   }
-  $this.bindings_1 = bindings;
-  $this.highFanIn_1 = highFanIn;
-  $this.highFanOut_1 = highFanOut;
-  $this.averageFanIn_1 = averageFanIn;
-  $this.averageFanOut_1 = averageFanOut;
+  $this.u1m_1 = bindings;
+  $this.v1m_1 = highFanIn;
+  $this.w1m_1 = highFanOut;
+  $this.x1m_1 = averageFanIn;
+  $this.y1m_1 = averageFanOut;
   return $this;
 }
-function FanAnalysisResult_init_$Create$(seen0, bindings, highFanIn, highFanOut, averageFanIn, averageFanOut, serializationConstructorMarker) {
-  return FanAnalysisResult_init_$Init$(seen0, bindings, highFanIn, highFanOut, averageFanIn, averageFanOut, serializationConstructorMarker, objectCreate(protoOf(FanAnalysisResult)));
+function FanAnalysisResult$FanAnalysisResult_init_$Create$(seen0, bindings, highFanIn, highFanOut, averageFanIn, averageFanOut, serializationConstructorMarker) {
+  return FanAnalysisResult$FanAnalysisResult_init_$Init$(seen0, bindings, highFanIn, highFanOut, averageFanIn, averageFanOut, serializationConstructorMarker, objectCreate(protoOf(FanAnalysisResult)));
 }
-function FanAnalysisResult() {
+function FanAnalysisResult(bindings, highFanIn, highFanOut, averageFanIn, averageFanOut) {
+  FanAnalysisResult$Companion$getInstance();
+  FanAnalysisResult$static_init();
+  this.u1m_1 = bindings;
+  this.v1m_1 = highFanIn;
+  this.w1m_1 = highFanOut;
+  this.x1m_1 = averageFanIn;
+  this.y1m_1 = averageFanOut;
 }
 protoOf(FanAnalysisResult).toString = function () {
-  return 'FanAnalysisResult(bindings=' + toString(this.bindings_1) + ', highFanIn=' + toString(this.highFanIn_1) + ', highFanOut=' + toString(this.highFanOut_1) + ', averageFanIn=' + this.averageFanIn_1 + ', averageFanOut=' + this.averageFanOut_1 + ')';
+  return 'FanAnalysisResult(' + 'bindings=' + toString(this.u1m_1) + ', ' + 'highFanIn=' + toString(this.v1m_1) + ', ' + 'highFanOut=' + toString(this.w1m_1) + ', ' + 'averageFanIn=' + this.x1m_1 + ', ' + 'averageFanOut=' + this.y1m_1 + ')';
 };
 protoOf(FanAnalysisResult).hashCode = function () {
-  var result = hashCode(this.bindings_1);
-  result = imul(result, 31) + hashCode(this.highFanIn_1) | 0;
-  result = imul(result, 31) + hashCode(this.highFanOut_1) | 0;
-  result = imul(result, 31) + getNumberHashCode(this.averageFanIn_1) | 0;
-  result = imul(result, 31) + getNumberHashCode(this.averageFanOut_1) | 0;
+  var result = hashCode(this.u1m_1);
+  result = imul(result, 31) + hashCode(this.v1m_1) | 0;
+  result = imul(result, 31) + hashCode(this.w1m_1) | 0;
+  result = imul(result, 31) + getNumberHashCode(this.x1m_1) | 0;
+  result = imul(result, 31) + getNumberHashCode(this.y1m_1) | 0;
   return result;
 };
 protoOf(FanAnalysisResult).equals = function (other) {
@@ -2312,45 +2490,52 @@ protoOf(FanAnalysisResult).equals = function (other) {
     return true;
   if (!(other instanceof FanAnalysisResult))
     return false;
-  if (!equals(this.bindings_1, other.bindings_1))
+  if (!equals(this.u1m_1, other.u1m_1))
     return false;
-  if (!equals(this.highFanIn_1, other.highFanIn_1))
+  if (!equals(this.v1m_1, other.v1m_1))
     return false;
-  if (!equals(this.highFanOut_1, other.highFanOut_1))
+  if (!equals(this.w1m_1, other.w1m_1))
     return false;
-  if (!equals(this.averageFanIn_1, other.averageFanIn_1))
+  if (!equals(this.x1m_1, other.x1m_1))
     return false;
-  if (!equals(this.averageFanOut_1, other.averageFanOut_1))
+  if (!equals(this.y1m_1, other.y1m_1))
     return false;
   return true;
 };
-function $serializer_9() {
-  $serializer_instance_9 = this;
-  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.CentralityScore', this, 5);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindingKind', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('betweennessCentrality', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('normalizedCentrality', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+var CentralityScore$$serializer$instance;
+function CentralityScore$$serializer$getInstance() {
+  if (CentralityScore$$serializer$instance == null)
+    new CentralityScore$$serializer();
+  return CentralityScore$$serializer$instance;
 }
-protoOf($serializer_9).serialize_cl4fh1_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.bindingKind_1);
-  tmp1_output.encodeDoubleElement_a6rqhe_k$(tmp0_desc, 2, value.betweennessCentrality_1);
-  tmp1_output.encodeDoubleElement_a6rqhe_k$(tmp0_desc, 3, value.normalizedCentrality_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 4) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 4, value.renderedKey_1);
+function CentralityScore$$serializer() {
+  CentralityScore$$serializer$instance = this;
+  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.CentralityScore', this, 5);
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('bindingKind', false);
+  tmp0_serialDesc.ct('betweennessCentrality', false);
+  tmp0_serialDesc.ct('normalizedCentrality', false);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.z1m_1 = tmp0_serialDesc;
+}
+protoOf(CentralityScore$$serializer).a1n = function (encoder, value) {
+  var tmp0_desc = this.z1m_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.b1n_1);
+  tmp1_output.zm(tmp0_desc, 1, value.c1n_1);
+  tmp1_output.xm(tmp0_desc, 2, value.d1n_1);
+  tmp1_output.xm(tmp0_desc, 3, value.e1n_1);
+  if (tmp1_output.hn(tmp0_desc, 4) ? true : !(value.f1n_1 === value.b1n_1)) {
+    tmp1_output.zm(tmp0_desc, 4, value.f1n_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_9).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_cl4fh1_k$(encoder, value instanceof CentralityScore ? value : THROW_CCE());
+protoOf(CentralityScore$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.a1n(encoder, tmp instanceof CentralityScore ? tmp : THROW_CCE());
 };
-protoOf($serializer_9).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(CentralityScore$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.z1m_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -2359,95 +2544,89 @@ protoOf($serializer_9).deserialize_sy6x50_k$ = function (decoder) {
   var tmp6_local2 = 0.0;
   var tmp7_local3 = 0.0;
   var tmp8_local4 = null;
-  var tmp9_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp9_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp9_input = decoder.kl(tmp0_desc);
+  if (tmp9_input.am()) {
+    tmp4_local0 = tmp9_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp9_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp9_input.decodeDoubleElement_isei84_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp9_input.sl(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp9_input.decodeDoubleElement_isei84_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp9_input.sl(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp9_input.ul(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp9_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp9_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp9_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp9_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp9_input.decodeDoubleElement_isei84_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp9_input.sl(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp9_input.decodeDoubleElement_isei84_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp9_input.sl(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp9_input.ul(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp9_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return CentralityScore_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, null);
+  tmp9_input.ll(tmp0_desc);
+  return CentralityScore$CentralityScore_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, null);
 };
-protoOf($serializer_9).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(CentralityScore$$serializer).ii = function () {
+  return this.z1m_1;
 };
-protoOf($serializer_9).childSerializers_5ghqw5_k$ = function () {
+protoOf(CentralityScore$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance(), DoubleSerializer_getInstance(), DoubleSerializer_getInstance(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance(), DoubleSerializer$getInstance(), DoubleSerializer$getInstance(), StringSerializer$getInstance()];
 };
-var $serializer_instance_9;
-function $serializer_getInstance_9() {
-  if ($serializer_instance_9 == null)
-    new $serializer_9();
-  return $serializer_instance_9;
-}
-function CentralityScore_init_$Init$(seen0, key, bindingKind, betweennessCentrality, normalizedCentrality, renderedKey, serializationConstructorMarker, $this) {
+function CentralityScore$CentralityScore_init_$Init$(seen0, key, bindingKind, betweennessCentrality, normalizedCentrality, renderedKey, serializationConstructorMarker, $this) {
   if (!(15 === (15 & seen0))) {
-    throwMissingFieldException(seen0, 15, $serializer_getInstance_9().descriptor_1);
+    throwMissingFieldException(seen0, 15, CentralityScore$$serializer$getInstance().z1m_1);
   }
-  $this.key_1 = key;
-  $this.bindingKind_1 = bindingKind;
-  $this.betweennessCentrality_1 = betweennessCentrality;
-  $this.normalizedCentrality_1 = normalizedCentrality;
+  $this.b1n_1 = key;
+  $this.c1n_1 = bindingKind;
+  $this.d1n_1 = betweennessCentrality;
+  $this.e1n_1 = normalizedCentrality;
   if (0 === (seen0 & 16))
-    $this.renderedKey_1 = $this.key_1;
+    $this.f1n_1 = $this.b1n_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.f1n_1 = renderedKey;
   return $this;
 }
-function CentralityScore_init_$Create$(seen0, key, bindingKind, betweennessCentrality, normalizedCentrality, renderedKey, serializationConstructorMarker) {
-  return CentralityScore_init_$Init$(seen0, key, bindingKind, betweennessCentrality, normalizedCentrality, renderedKey, serializationConstructorMarker, objectCreate(protoOf(CentralityScore)));
+function CentralityScore$CentralityScore_init_$Create$(seen0, key, bindingKind, betweennessCentrality, normalizedCentrality, renderedKey, serializationConstructorMarker) {
+  return CentralityScore$CentralityScore_init_$Init$(seen0, key, bindingKind, betweennessCentrality, normalizedCentrality, renderedKey, serializationConstructorMarker, objectCreate(protoOf(CentralityScore)));
 }
 function CentralityScore() {
 }
 protoOf(CentralityScore).toString = function () {
-  return 'CentralityScore(key=' + this.key_1 + ', bindingKind=' + this.bindingKind_1 + ', betweennessCentrality=' + this.betweennessCentrality_1 + ', normalizedCentrality=' + this.normalizedCentrality_1 + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'CentralityScore(' + 'key=' + this.b1n_1 + ', ' + 'bindingKind=' + this.c1n_1 + ', ' + 'betweennessCentrality=' + this.d1n_1 + ', ' + 'normalizedCentrality=' + this.e1n_1 + ', ' + 'renderedKey=' + this.f1n_1 + ')';
 };
 protoOf(CentralityScore).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + getStringHashCode(this.bindingKind_1) | 0;
-  result = imul(result, 31) + getNumberHashCode(this.betweennessCentrality_1) | 0;
-  result = imul(result, 31) + getNumberHashCode(this.normalizedCentrality_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.b1n_1);
+  result = imul(result, 31) + getStringHashCode(this.c1n_1) | 0;
+  result = imul(result, 31) + getNumberHashCode(this.d1n_1) | 0;
+  result = imul(result, 31) + getNumberHashCode(this.e1n_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.f1n_1) | 0;
   return result;
 };
 protoOf(CentralityScore).equals = function (other) {
@@ -2455,169 +2634,213 @@ protoOf(CentralityScore).equals = function (other) {
     return true;
   if (!(other instanceof CentralityScore))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.b1n_1 === other.b1n_1))
     return false;
-  if (!(this.bindingKind_1 === other.bindingKind_1))
+  if (!(this.c1n_1 === other.c1n_1))
     return false;
-  if (!equals(this.betweennessCentrality_1, other.betweennessCentrality_1))
+  if (!equals(this.d1n_1, other.d1n_1))
     return false;
-  if (!equals(this.normalizedCentrality_1, other.normalizedCentrality_1))
+  if (!equals(this.e1n_1, other.e1n_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.f1n_1 === other.f1n_1))
     return false;
   return true;
 };
-function CentralityResult$Companion$$childSerializers$_anonymous__ucn444() {
-  return new ArrayListSerializer($serializer_getInstance_9());
+var CentralityResult$Companion$instance;
+function CentralityResult$Companion$getInstance() {
+  CentralityResult$static_init();
+  return CentralityResult$Companion$instance;
 }
-function Companion_9() {
-  Companion_instance_10 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function CentralityResult$Companion$CentralityResult$Companion$$childSerializers$_anonymous__rfb6j6() {
+  return new ArrayListSerializer(CentralityScore$$serializer$getInstance());
+}
+var CentralityResult$$serializer$instance;
+function CentralityResult$$serializer$getInstance() {
+  if (CentralityResult$$serializer$instance == null)
+    new CentralityResult$$serializer();
+  return CentralityResult$$serializer$instance;
+}
+var CentralityResult$static_init_state;
+function CentralityResult$static_init() {
+  var state = CentralityResult$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(CentralityResult);
+  }
+  CentralityResult$static_init_state = 0;
+  try {
+    if (CentralityResult$Companion$instance == null)
+      new CentralityResult$Companion();
+  } catch ($p) {
+    var reason = $p;
+    CentralityResult$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function CentralityResult$Companion() {
+  CentralityResult$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [lazy(tmp_0, CentralityResult$Companion$$childSerializers$_anonymous__ucn444)];
+  this.g1n_1 = [lazy(tmp, CentralityResult$Companion$CentralityResult$Companion$$childSerializers$_anonymous__rfb6j6)];
 }
-var Companion_instance_10;
-function Companion_getInstance_9() {
-  if (Companion_instance_10 == null)
-    new Companion_9();
-  return Companion_instance_10;
-}
-function $serializer_10() {
-  $serializer_instance_10 = this;
+function CentralityResult$$serializer() {
+  CentralityResult$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.CentralityResult', this, 1);
-  tmp0_serialDesc.addElement_5pzumi_k$('centralityScores', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('centralityScores', false);
+  this.h1n_1 = tmp0_serialDesc;
 }
-protoOf($serializer_10).serialize_4qgsqq_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_9().$childSerializers_1;
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 0, tmp2_cached[0].get_value_j01efc_k$(), value.centralityScores_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(CentralityResult$$serializer).i1n = function (encoder, value) {
+  var tmp0_desc = this.h1n_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = CentralityResult$Companion$getInstance().g1n_1;
+  tmp1_output.bn(tmp0_desc, 0, tmp2_cached[0].d2(), value.j1n_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_10).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_4qgsqq_k$(encoder, value instanceof CentralityResult ? value : THROW_CCE());
+protoOf(CentralityResult$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.i1n(encoder, tmp instanceof CentralityResult ? tmp : THROW_CCE());
 };
-protoOf($serializer_10).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(CentralityResult$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.h1n_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
-  var tmp5_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp6_cached = Companion_getInstance_9().$childSerializers_1;
-  if (tmp5_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp5_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp6_cached[0].get_value_j01efc_k$(), tmp4_local0);
+  var tmp5_input = decoder.kl(tmp0_desc);
+  var tmp6_cached = CentralityResult$Companion$getInstance().g1n_1;
+  if (tmp5_input.am()) {
+    tmp4_local0 = tmp5_input.wl(tmp0_desc, 0, tmp6_cached[0].d2(), tmp4_local0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp5_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp5_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp5_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp6_cached[0].get_value_j01efc_k$(), tmp4_local0);
+          tmp4_local0 = tmp5_input.wl(tmp0_desc, 0, tmp6_cached[0].d2(), tmp4_local0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp5_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return CentralityResult_init_$Create$(tmp3_bitMask0, tmp4_local0, null);
+  tmp5_input.ll(tmp0_desc);
+  return CentralityResult$CentralityResult_init_$Create$(tmp3_bitMask0, tmp4_local0, null);
 };
-protoOf($serializer_10).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(CentralityResult$$serializer).ii = function () {
+  return this.h1n_1;
 };
-protoOf($serializer_10).childSerializers_5ghqw5_k$ = function () {
+protoOf(CentralityResult$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [Companion_getInstance_9().$childSerializers_1[0].get_value_j01efc_k$()];
+  return [CentralityResult$Companion$getInstance().g1n_1[0].d2()];
 };
-var $serializer_instance_10;
-function $serializer_getInstance_10() {
-  if ($serializer_instance_10 == null)
-    new $serializer_10();
-  return $serializer_instance_10;
-}
-function CentralityResult_init_$Init$(seen0, centralityScores, serializationConstructorMarker, $this) {
+function CentralityResult$CentralityResult_init_$Init$(seen0, centralityScores, serializationConstructorMarker, $this) {
+  CentralityResult$static_init();
   if (!(1 === (1 & seen0))) {
-    throwMissingFieldException(seen0, 1, $serializer_getInstance_10().descriptor_1);
+    throwMissingFieldException(seen0, 1, CentralityResult$$serializer$getInstance().h1n_1);
   }
-  $this.centralityScores_1 = centralityScores;
+  $this.j1n_1 = centralityScores;
   return $this;
 }
-function CentralityResult_init_$Create$(seen0, centralityScores, serializationConstructorMarker) {
-  return CentralityResult_init_$Init$(seen0, centralityScores, serializationConstructorMarker, objectCreate(protoOf(CentralityResult)));
+function CentralityResult$CentralityResult_init_$Create$(seen0, centralityScores, serializationConstructorMarker) {
+  return CentralityResult$CentralityResult_init_$Init$(seen0, centralityScores, serializationConstructorMarker, objectCreate(protoOf(CentralityResult)));
 }
-function CentralityResult() {
+function CentralityResult(centralityScores) {
+  CentralityResult$Companion$getInstance();
+  CentralityResult$static_init();
+  this.j1n_1 = centralityScores;
 }
 protoOf(CentralityResult).toString = function () {
-  return 'CentralityResult(centralityScores=' + toString(this.centralityScores_1) + ')';
+  return 'CentralityResult(' + 'centralityScores=' + toString(this.j1n_1) + ')';
 };
 protoOf(CentralityResult).hashCode = function () {
-  return hashCode(this.centralityScores_1);
+  return hashCode(this.j1n_1);
 };
 protoOf(CentralityResult).equals = function (other) {
   if (this === other)
     return true;
   if (!(other instanceof CentralityResult))
     return false;
-  if (!equals(this.centralityScores_1, other.centralityScores_1))
+  if (!equals(this.j1n_1, other.j1n_1))
     return false;
   return true;
 };
-function DominatorNode$Companion$$childSerializers$_anonymous__ldb5dh() {
-  return new ArrayListSerializer(StringSerializer_getInstance());
+var DominatorNode$Companion$instance;
+function DominatorNode$Companion$getInstance() {
+  DominatorNode$static_init();
+  return DominatorNode$Companion$instance;
 }
-function Companion_10() {
-  Companion_instance_11 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function DominatorNode$Companion$DominatorNode$Companion$$childSerializers$_anonymous__ainnbs() {
+  return new ArrayListSerializer(StringSerializer$getInstance());
+}
+var DominatorNode$$serializer$instance;
+function DominatorNode$$serializer$getInstance() {
+  if (DominatorNode$$serializer$instance == null)
+    new DominatorNode$$serializer();
+  return DominatorNode$$serializer$instance;
+}
+var DominatorNode$static_init_state;
+function DominatorNode$static_init() {
+  var state = DominatorNode$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(DominatorNode);
+  }
+  DominatorNode$static_init_state = 0;
+  try {
+    if (DominatorNode$Companion$instance == null)
+      new DominatorNode$Companion();
+  } catch ($p) {
+    var reason = $p;
+    DominatorNode$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function DominatorNode$Companion() {
+  DominatorNode$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, null, null, lazy(tmp_0, DominatorNode$Companion$$childSerializers$_anonymous__ldb5dh), null];
+  this.k1n_1 = [null, null, null, lazy(tmp, DominatorNode$Companion$DominatorNode$Companion$$childSerializers$_anonymous__ainnbs), null];
 }
-var Companion_instance_11;
-function Companion_getInstance_10() {
-  if (Companion_instance_11 == null)
-    new Companion_10();
-  return Companion_instance_11;
-}
-function $serializer_11() {
-  $serializer_instance_11 = this;
+function DominatorNode$$serializer() {
+  DominatorNode$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.DominatorNode', this, 5);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindingKind', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('dominatedCount', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('dominatedKeys', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('bindingKind', false);
+  tmp0_serialDesc.ct('dominatedCount', false);
+  tmp0_serialDesc.ct('dominatedKeys', false);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.l1n_1 = tmp0_serialDesc;
 }
-protoOf($serializer_11).serialize_enai35_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_10().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.bindingKind_1);
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 2, value.dominatedCount_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 3, tmp2_cached[3].get_value_j01efc_k$(), value.dominatedKeys_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 4) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 4, value.renderedKey_1);
+protoOf(DominatorNode$$serializer).m1n = function (encoder, value) {
+  var tmp0_desc = this.l1n_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = DominatorNode$Companion$getInstance().k1n_1;
+  tmp1_output.zm(tmp0_desc, 0, value.n1n_1);
+  tmp1_output.zm(tmp0_desc, 1, value.o1n_1);
+  tmp1_output.um(tmp0_desc, 2, value.p1n_1);
+  tmp1_output.bn(tmp0_desc, 3, tmp2_cached[3].d2(), value.q1n_1);
+  if (tmp1_output.hn(tmp0_desc, 4) ? true : !(value.r1n_1 === value.n1n_1)) {
+    tmp1_output.zm(tmp0_desc, 4, value.r1n_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_11).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_enai35_k$(encoder, value instanceof DominatorNode ? value : THROW_CCE());
+protoOf(DominatorNode$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.m1n(encoder, tmp instanceof DominatorNode ? tmp : THROW_CCE());
 };
-protoOf($serializer_11).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(DominatorNode$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.l1n_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -2626,97 +2849,100 @@ protoOf($serializer_11).deserialize_sy6x50_k$ = function (decoder) {
   var tmp6_local2 = 0;
   var tmp7_local3 = null;
   var tmp8_local4 = null;
-  var tmp9_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp10_cached = Companion_getInstance_10().$childSerializers_1;
-  if (tmp9_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp9_input = decoder.kl(tmp0_desc);
+  var tmp10_cached = DominatorNode$Companion$getInstance().k1n_1;
+  if (tmp9_input.am()) {
+    tmp4_local0 = tmp9_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp9_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp9_input.decodeIntElement_941u6a_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp9_input.pl(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp9_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp10_cached[3].get_value_j01efc_k$(), tmp7_local3);
+    tmp7_local3 = tmp9_input.wl(tmp0_desc, 3, tmp10_cached[3].d2(), tmp7_local3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp9_input.ul(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp9_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp9_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp9_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp9_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp9_input.decodeIntElement_941u6a_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp9_input.pl(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp9_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp10_cached[3].get_value_j01efc_k$(), tmp7_local3);
+          tmp7_local3 = tmp9_input.wl(tmp0_desc, 3, tmp10_cached[3].d2(), tmp7_local3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp9_input.ul(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp9_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return DominatorNode_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, null);
+  tmp9_input.ll(tmp0_desc);
+  return DominatorNode$DominatorNode_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, null);
 };
-protoOf($serializer_11).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(DominatorNode$$serializer).ii = function () {
+  return this.l1n_1;
 };
-protoOf($serializer_11).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_10().$childSerializers_1;
+protoOf(DominatorNode$$serializer).rt = function () {
+  var tmp0_cached = DominatorNode$Companion$getInstance().k1n_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance(), IntSerializer_getInstance(), tmp0_cached[3].get_value_j01efc_k$(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance(), IntSerializer$getInstance(), tmp0_cached[3].d2(), StringSerializer$getInstance()];
 };
-var $serializer_instance_11;
-function $serializer_getInstance_11() {
-  if ($serializer_instance_11 == null)
-    new $serializer_11();
-  return $serializer_instance_11;
-}
-function DominatorNode_init_$Init$(seen0, key, bindingKind, dominatedCount, dominatedKeys, renderedKey, serializationConstructorMarker, $this) {
+function DominatorNode$DominatorNode_init_$Init$(seen0, key, bindingKind, dominatedCount, dominatedKeys, renderedKey, serializationConstructorMarker, $this) {
+  DominatorNode$static_init();
   if (!(15 === (15 & seen0))) {
-    throwMissingFieldException(seen0, 15, $serializer_getInstance_11().descriptor_1);
+    throwMissingFieldException(seen0, 15, DominatorNode$$serializer$getInstance().l1n_1);
   }
-  $this.key_1 = key;
-  $this.bindingKind_1 = bindingKind;
-  $this.dominatedCount_1 = dominatedCount;
-  $this.dominatedKeys_1 = dominatedKeys;
+  $this.n1n_1 = key;
+  $this.o1n_1 = bindingKind;
+  $this.p1n_1 = dominatedCount;
+  $this.q1n_1 = dominatedKeys;
   if (0 === (seen0 & 16))
-    $this.renderedKey_1 = $this.key_1;
+    $this.r1n_1 = $this.n1n_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.r1n_1 = renderedKey;
   return $this;
 }
-function DominatorNode_init_$Create$(seen0, key, bindingKind, dominatedCount, dominatedKeys, renderedKey, serializationConstructorMarker) {
-  return DominatorNode_init_$Init$(seen0, key, bindingKind, dominatedCount, dominatedKeys, renderedKey, serializationConstructorMarker, objectCreate(protoOf(DominatorNode)));
+function DominatorNode$DominatorNode_init_$Create$(seen0, key, bindingKind, dominatedCount, dominatedKeys, renderedKey, serializationConstructorMarker) {
+  return DominatorNode$DominatorNode_init_$Init$(seen0, key, bindingKind, dominatedCount, dominatedKeys, renderedKey, serializationConstructorMarker, objectCreate(protoOf(DominatorNode)));
 }
-function DominatorNode() {
+function DominatorNode(key, bindingKind, dominatedCount, dominatedKeys, renderedKey) {
+  DominatorNode$Companion$getInstance();
+  renderedKey = renderedKey === VOID ? key : renderedKey;
+  DominatorNode$static_init();
+  this.n1n_1 = key;
+  this.o1n_1 = bindingKind;
+  this.p1n_1 = dominatedCount;
+  this.q1n_1 = dominatedKeys;
+  this.r1n_1 = renderedKey;
 }
 protoOf(DominatorNode).toString = function () {
-  return 'DominatorNode(key=' + this.key_1 + ', bindingKind=' + this.bindingKind_1 + ', dominatedCount=' + this.dominatedCount_1 + ', dominatedKeys=' + toString(this.dominatedKeys_1) + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'DominatorNode(' + 'key=' + this.n1n_1 + ', ' + 'bindingKind=' + this.o1n_1 + ', ' + 'dominatedCount=' + this.p1n_1 + ', ' + 'dominatedKeys=' + toString(this.q1n_1) + ', ' + 'renderedKey=' + this.r1n_1 + ')';
 };
 protoOf(DominatorNode).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + getStringHashCode(this.bindingKind_1) | 0;
-  result = imul(result, 31) + this.dominatedCount_1 | 0;
-  result = imul(result, 31) + hashCode(this.dominatedKeys_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.n1n_1);
+  result = imul(result, 31) + getStringHashCode(this.o1n_1) | 0;
+  result = imul(result, 31) + this.p1n_1 | 0;
+  result = imul(result, 31) + hashCode(this.q1n_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.r1n_1) | 0;
   return result;
 };
 protoOf(DominatorNode).equals = function (other) {
@@ -2724,233 +2950,273 @@ protoOf(DominatorNode).equals = function (other) {
     return true;
   if (!(other instanceof DominatorNode))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.n1n_1 === other.n1n_1))
     return false;
-  if (!(this.bindingKind_1 === other.bindingKind_1))
+  if (!(this.o1n_1 === other.o1n_1))
     return false;
-  if (!(this.dominatedCount_1 === other.dominatedCount_1))
+  if (!(this.p1n_1 === other.p1n_1))
     return false;
-  if (!equals(this.dominatedKeys_1, other.dominatedKeys_1))
+  if (!equals(this.q1n_1, other.q1n_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.r1n_1 === other.r1n_1))
     return false;
   return true;
 };
-function DominatorResult$Companion$$childSerializers$_anonymous__h5bbo0() {
-  return new ArrayListSerializer($serializer_getInstance_11());
+var DominatorResult$Companion$instance;
+function DominatorResult$Companion$getInstance() {
+  DominatorResult$static_init();
+  return DominatorResult$Companion$instance;
 }
-function Companion_11() {
-  Companion_instance_12 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function DominatorResult$Companion$DominatorResult$Companion$$childSerializers$_anonymous__gtq1hq() {
+  return new ArrayListSerializer(DominatorNode$$serializer$getInstance());
+}
+var DominatorResult$$serializer$instance;
+function DominatorResult$$serializer$getInstance() {
+  if (DominatorResult$$serializer$instance == null)
+    new DominatorResult$$serializer();
+  return DominatorResult$$serializer$instance;
+}
+var DominatorResult$static_init_state;
+function DominatorResult$static_init() {
+  var state = DominatorResult$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(DominatorResult);
+  }
+  DominatorResult$static_init_state = 0;
+  try {
+    if (DominatorResult$Companion$instance == null)
+      new DominatorResult$Companion();
+  } catch ($p) {
+    var reason = $p;
+    DominatorResult$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function DominatorResult$Companion() {
+  DominatorResult$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [lazy(tmp_0, DominatorResult$Companion$$childSerializers$_anonymous__h5bbo0)];
+  this.s1n_1 = [lazy(tmp, DominatorResult$Companion$DominatorResult$Companion$$childSerializers$_anonymous__gtq1hq)];
 }
-var Companion_instance_12;
-function Companion_getInstance_11() {
-  if (Companion_instance_12 == null)
-    new Companion_11();
-  return Companion_instance_12;
-}
-function $serializer_12() {
-  $serializer_instance_12 = this;
+function DominatorResult$$serializer() {
+  DominatorResult$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.DominatorResult', this, 1);
-  tmp0_serialDesc.addElement_5pzumi_k$('dominators', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('dominators', false);
+  this.t1n_1 = tmp0_serialDesc;
 }
-protoOf($serializer_12).serialize_pu8fpo_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_11().$childSerializers_1;
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 0, tmp2_cached[0].get_value_j01efc_k$(), value.dominators_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(DominatorResult$$serializer).u1n = function (encoder, value) {
+  var tmp0_desc = this.t1n_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = DominatorResult$Companion$getInstance().s1n_1;
+  tmp1_output.bn(tmp0_desc, 0, tmp2_cached[0].d2(), value.v1n_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_12).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_pu8fpo_k$(encoder, value instanceof DominatorResult ? value : THROW_CCE());
+protoOf(DominatorResult$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.u1n(encoder, tmp instanceof DominatorResult ? tmp : THROW_CCE());
 };
-protoOf($serializer_12).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(DominatorResult$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.t1n_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
-  var tmp5_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp6_cached = Companion_getInstance_11().$childSerializers_1;
-  if (tmp5_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp5_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp6_cached[0].get_value_j01efc_k$(), tmp4_local0);
+  var tmp5_input = decoder.kl(tmp0_desc);
+  var tmp6_cached = DominatorResult$Companion$getInstance().s1n_1;
+  if (tmp5_input.am()) {
+    tmp4_local0 = tmp5_input.wl(tmp0_desc, 0, tmp6_cached[0].d2(), tmp4_local0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp5_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp5_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp5_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp6_cached[0].get_value_j01efc_k$(), tmp4_local0);
+          tmp4_local0 = tmp5_input.wl(tmp0_desc, 0, tmp6_cached[0].d2(), tmp4_local0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp5_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return DominatorResult_init_$Create$(tmp3_bitMask0, tmp4_local0, null);
+  tmp5_input.ll(tmp0_desc);
+  return DominatorResult$DominatorResult_init_$Create$(tmp3_bitMask0, tmp4_local0, null);
 };
-protoOf($serializer_12).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(DominatorResult$$serializer).ii = function () {
+  return this.t1n_1;
 };
-protoOf($serializer_12).childSerializers_5ghqw5_k$ = function () {
+protoOf(DominatorResult$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [Companion_getInstance_11().$childSerializers_1[0].get_value_j01efc_k$()];
+  return [DominatorResult$Companion$getInstance().s1n_1[0].d2()];
 };
-var $serializer_instance_12;
-function $serializer_getInstance_12() {
-  if ($serializer_instance_12 == null)
-    new $serializer_12();
-  return $serializer_instance_12;
-}
-function DominatorResult_init_$Init$(seen0, dominators, serializationConstructorMarker, $this) {
+function DominatorResult$DominatorResult_init_$Init$(seen0, dominators, serializationConstructorMarker, $this) {
+  DominatorResult$static_init();
   if (!(1 === (1 & seen0))) {
-    throwMissingFieldException(seen0, 1, $serializer_getInstance_12().descriptor_1);
+    throwMissingFieldException(seen0, 1, DominatorResult$$serializer$getInstance().t1n_1);
   }
-  $this.dominators_1 = dominators;
+  $this.v1n_1 = dominators;
   return $this;
 }
-function DominatorResult_init_$Create$(seen0, dominators, serializationConstructorMarker) {
-  return DominatorResult_init_$Init$(seen0, dominators, serializationConstructorMarker, objectCreate(protoOf(DominatorResult)));
+function DominatorResult$DominatorResult_init_$Create$(seen0, dominators, serializationConstructorMarker) {
+  return DominatorResult$DominatorResult_init_$Init$(seen0, dominators, serializationConstructorMarker, objectCreate(protoOf(DominatorResult)));
 }
-function DominatorResult() {
+function DominatorResult(dominators) {
+  DominatorResult$Companion$getInstance();
+  DominatorResult$static_init();
+  this.v1n_1 = dominators;
 }
 protoOf(DominatorResult).toString = function () {
-  return 'DominatorResult(dominators=' + toString(this.dominators_1) + ')';
+  return 'DominatorResult(' + 'dominators=' + toString(this.v1n_1) + ')';
 };
 protoOf(DominatorResult).hashCode = function () {
-  return hashCode(this.dominators_1);
+  return hashCode(this.v1n_1);
 };
 protoOf(DominatorResult).equals = function (other) {
   if (this === other)
     return true;
   if (!(other instanceof DominatorResult))
     return false;
-  if (!equals(this.dominators_1, other.dominators_1))
+  if (!equals(this.v1n_1, other.v1n_1))
     return false;
   return true;
 };
-function PathsToRootResult$Companion$$childSerializers$_anonymous__47nxni() {
-  return new LinkedHashMapSerializer(StringSerializer_getInstance(), new ArrayListSerializer(StringSerializer_getInstance()));
+var PathsToRootResult$Companion$instance;
+function PathsToRootResult$Companion$getInstance() {
+  PathsToRootResult$static_init();
+  return PathsToRootResult$Companion$instance;
 }
-function Companion_12() {
-  Companion_instance_13 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function PathsToRootResult$Companion$PathsToRootResult$Companion$$childSerializers$_anonymous__t1nro6() {
+  return new LinkedHashMapSerializer(StringSerializer$getInstance(), new ArrayListSerializer(StringSerializer$getInstance()));
+}
+var PathsToRootResult$$serializer$instance;
+function PathsToRootResult$$serializer$getInstance() {
+  if (PathsToRootResult$$serializer$instance == null)
+    new PathsToRootResult$$serializer();
+  return PathsToRootResult$$serializer$instance;
+}
+var PathsToRootResult$static_init_state;
+function PathsToRootResult$static_init() {
+  var state = PathsToRootResult$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(PathsToRootResult);
+  }
+  PathsToRootResult$static_init_state = 0;
+  try {
+    if (PathsToRootResult$Companion$instance == null)
+      new PathsToRootResult$Companion();
+  } catch ($p) {
+    var reason = $p;
+    PathsToRootResult$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function PathsToRootResult$Companion() {
+  PathsToRootResult$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, lazy(tmp_0, PathsToRootResult$Companion$$childSerializers$_anonymous__47nxni)];
+  this.w1n_1 = [null, lazy(tmp, PathsToRootResult$Companion$PathsToRootResult$Companion$$childSerializers$_anonymous__t1nro6)];
 }
-var Companion_instance_13;
-function Companion_getInstance_12() {
-  if (Companion_instance_13 == null)
-    new Companion_12();
-  return Companion_instance_13;
-}
-function $serializer_13() {
-  $serializer_instance_13 = this;
+function PathsToRootResult$$serializer() {
+  PathsToRootResult$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.PathsToRootResult', this, 2);
-  tmp0_serialDesc.addElement_5pzumi_k$('rootKey', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('paths', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('rootKey', false);
+  tmp0_serialDesc.ct('paths', false);
+  this.x1n_1 = tmp0_serialDesc;
 }
-protoOf($serializer_13).serialize_qy0day_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_12().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.rootKey_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 1, tmp2_cached[1].get_value_j01efc_k$(), value.paths_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(PathsToRootResult$$serializer).y1n = function (encoder, value) {
+  var tmp0_desc = this.x1n_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = PathsToRootResult$Companion$getInstance().w1n_1;
+  tmp1_output.zm(tmp0_desc, 0, value.z1n_1);
+  tmp1_output.bn(tmp0_desc, 1, tmp2_cached[1].d2(), value.a1o_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_13).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_qy0day_k$(encoder, value instanceof PathsToRootResult ? value : THROW_CCE());
+protoOf(PathsToRootResult$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.y1n(encoder, tmp instanceof PathsToRootResult ? tmp : THROW_CCE());
 };
-protoOf($serializer_13).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(PathsToRootResult$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.x1n_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
-  var tmp6_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp7_cached = Companion_getInstance_12().$childSerializers_1;
-  if (tmp6_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp6_input = decoder.kl(tmp0_desc);
+  var tmp7_cached = PathsToRootResult$Companion$getInstance().w1n_1;
+  if (tmp6_input.am()) {
+    tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp6_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp7_cached[1].get_value_j01efc_k$(), tmp5_local1);
+    tmp5_local1 = tmp6_input.wl(tmp0_desc, 1, tmp7_cached[1].d2(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp6_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp6_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp6_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp7_cached[1].get_value_j01efc_k$(), tmp5_local1);
+          tmp5_local1 = tmp6_input.wl(tmp0_desc, 1, tmp7_cached[1].d2(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp6_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return PathsToRootResult_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
+  tmp6_input.ll(tmp0_desc);
+  return PathsToRootResult$PathsToRootResult_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
 };
-protoOf($serializer_13).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(PathsToRootResult$$serializer).ii = function () {
+  return this.x1n_1;
 };
-protoOf($serializer_13).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_12().$childSerializers_1;
+protoOf(PathsToRootResult$$serializer).rt = function () {
+  var tmp0_cached = PathsToRootResult$Companion$getInstance().w1n_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), tmp0_cached[1].get_value_j01efc_k$()];
+  return [StringSerializer$getInstance(), tmp0_cached[1].d2()];
 };
-var $serializer_instance_13;
-function $serializer_getInstance_13() {
-  if ($serializer_instance_13 == null)
-    new $serializer_13();
-  return $serializer_instance_13;
-}
-function PathsToRootResult_init_$Init$(seen0, rootKey, paths, serializationConstructorMarker, $this) {
+function PathsToRootResult$PathsToRootResult_init_$Init$(seen0, rootKey, paths, serializationConstructorMarker, $this) {
+  PathsToRootResult$static_init();
   if (!(3 === (3 & seen0))) {
-    throwMissingFieldException(seen0, 3, $serializer_getInstance_13().descriptor_1);
+    throwMissingFieldException(seen0, 3, PathsToRootResult$$serializer$getInstance().x1n_1);
   }
-  $this.rootKey_1 = rootKey;
-  $this.paths_1 = paths;
+  $this.z1n_1 = rootKey;
+  $this.a1o_1 = paths;
   return $this;
 }
-function PathsToRootResult_init_$Create$(seen0, rootKey, paths, serializationConstructorMarker) {
-  return PathsToRootResult_init_$Init$(seen0, rootKey, paths, serializationConstructorMarker, objectCreate(protoOf(PathsToRootResult)));
+function PathsToRootResult$PathsToRootResult_init_$Create$(seen0, rootKey, paths, serializationConstructorMarker) {
+  return PathsToRootResult$PathsToRootResult_init_$Init$(seen0, rootKey, paths, serializationConstructorMarker, objectCreate(protoOf(PathsToRootResult)));
 }
 function PathsToRootResult(rootKey, paths) {
-  Companion_getInstance_12();
-  this.rootKey_1 = rootKey;
-  this.paths_1 = paths;
+  PathsToRootResult$Companion$getInstance();
+  PathsToRootResult$static_init();
+  this.z1n_1 = rootKey;
+  this.a1o_1 = paths;
 }
 protoOf(PathsToRootResult).toString = function () {
-  return 'PathsToRootResult(rootKey=' + this.rootKey_1 + ', paths=' + toString(this.paths_1) + ')';
+  return 'PathsToRootResult(' + 'rootKey=' + this.z1n_1 + ', ' + 'paths=' + toString(this.a1o_1) + ')';
 };
 protoOf(PathsToRootResult).hashCode = function () {
-  var result = getStringHashCode(this.rootKey_1);
-  result = imul(result, 31) + hashCode(this.paths_1) | 0;
+  var result = getStringHashCode(this.z1n_1);
+  result = imul(result, 31) + hashCode(this.a1o_1) | 0;
   return result;
 };
 protoOf(PathsToRootResult).equals = function (other) {
@@ -2958,59 +3224,82 @@ protoOf(PathsToRootResult).equals = function (other) {
     return true;
   if (!(other instanceof PathsToRootResult))
     return false;
-  if (!(this.rootKey_1 === other.rootKey_1))
+  if (!(this.z1n_1 === other.z1n_1))
     return false;
-  if (!equals(this.paths_1, other.paths_1))
+  if (!equals(this.a1o_1, other.a1o_1))
     return false;
   return true;
 };
-function LongestPathResult$Companion$$childSerializers$_anonymous__qlo8ki() {
-  return new ArrayListSerializer(new ArrayListSerializer(StringSerializer_getInstance()));
+var LongestPathResult$Companion$instance;
+function LongestPathResult$Companion$getInstance() {
+  LongestPathResult$static_init();
+  return LongestPathResult$Companion$instance;
 }
-function LongestPathResult$Companion$$childSerializers$_anonymous__qlo8ki_0() {
-  return new LinkedHashMapSerializer(IntSerializer_getInstance(), IntSerializer_getInstance());
+function LongestPathResult$Companion$LongestPathResult$Companion$$childSerializers$_anonymous__gge0tu() {
+  return new ArrayListSerializer(new ArrayListSerializer(StringSerializer$getInstance()));
 }
-function Companion_13() {
-  Companion_instance_14 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_1 = lazy(tmp_0, LongestPathResult$Companion$$childSerializers$_anonymous__qlo8ki);
-  var tmp_2 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function LongestPathResult$Companion$LongestPathResult$Companion$$childSerializers$_anonymous__gge0tu_0() {
+  return new LinkedHashMapSerializer(IntSerializer$getInstance(), IntSerializer$getInstance());
+}
+var LongestPathResult$$serializer$instance;
+function LongestPathResult$$serializer$getInstance() {
+  if (LongestPathResult$$serializer$instance == null)
+    new LongestPathResult$$serializer();
+  return LongestPathResult$$serializer$instance;
+}
+var LongestPathResult$static_init_state;
+function LongestPathResult$static_init() {
+  var state = LongestPathResult$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(LongestPathResult);
+  }
+  LongestPathResult$static_init_state = 0;
+  try {
+    if (LongestPathResult$Companion$instance == null)
+      new LongestPathResult$Companion();
+  } catch ($p) {
+    var reason = $p;
+    LongestPathResult$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function LongestPathResult$Companion() {
+  LongestPathResult$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_0 = lazy(tmp, LongestPathResult$Companion$LongestPathResult$Companion$$childSerializers$_anonymous__gge0tu);
+  var tmp_1 = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, tmp_1, null, lazy(tmp_2, LongestPathResult$Companion$$childSerializers$_anonymous__qlo8ki_0)];
+  this.b1o_1 = [null, tmp_0, null, lazy(tmp_1, LongestPathResult$Companion$LongestPathResult$Companion$$childSerializers$_anonymous__gge0tu_0)];
 }
-var Companion_instance_14;
-function Companion_getInstance_13() {
-  if (Companion_instance_14 == null)
-    new Companion_13();
-  return Companion_instance_14;
-}
-function $serializer_14() {
-  $serializer_instance_14 = this;
+function LongestPathResult$$serializer() {
+  LongestPathResult$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.LongestPathResult', this, 4);
-  tmp0_serialDesc.addElement_5pzumi_k$('longestPathLength', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('longestPaths', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('averagePathLength', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('pathLengthDistribution', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('longestPathLength', false);
+  tmp0_serialDesc.ct('longestPaths', false);
+  tmp0_serialDesc.ct('averagePathLength', false);
+  tmp0_serialDesc.ct('pathLengthDistribution', false);
+  this.c1o_1 = tmp0_serialDesc;
 }
-protoOf($serializer_14).serialize_zh0bfm_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_13().$childSerializers_1;
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 0, value.longestPathLength_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 1, tmp2_cached[1].get_value_j01efc_k$(), value.longestPaths_1);
-  tmp1_output.encodeDoubleElement_a6rqhe_k$(tmp0_desc, 2, value.averagePathLength_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 3, tmp2_cached[3].get_value_j01efc_k$(), value.pathLengthDistribution_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(LongestPathResult$$serializer).d1o = function (encoder, value) {
+  var tmp0_desc = this.c1o_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = LongestPathResult$Companion$getInstance().b1o_1;
+  tmp1_output.um(tmp0_desc, 0, value.e1o_1);
+  tmp1_output.bn(tmp0_desc, 1, tmp2_cached[1].d2(), value.f1o_1);
+  tmp1_output.xm(tmp0_desc, 2, value.g1o_1);
+  tmp1_output.bn(tmp0_desc, 3, tmp2_cached[3].d2(), value.h1o_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_14).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_zh0bfm_k$(encoder, value instanceof LongestPathResult ? value : THROW_CCE());
+protoOf(LongestPathResult$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.d1o(encoder, tmp instanceof LongestPathResult ? tmp : THROW_CCE());
 };
-protoOf($serializer_14).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(LongestPathResult$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.c1o_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -3018,86 +3307,87 @@ protoOf($serializer_14).deserialize_sy6x50_k$ = function (decoder) {
   var tmp5_local1 = null;
   var tmp6_local2 = 0.0;
   var tmp7_local3 = null;
-  var tmp8_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp9_cached = Companion_getInstance_13().$childSerializers_1;
-  if (tmp8_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp8_input.decodeIntElement_941u6a_k$(tmp0_desc, 0);
+  var tmp8_input = decoder.kl(tmp0_desc);
+  var tmp9_cached = LongestPathResult$Companion$getInstance().b1o_1;
+  if (tmp8_input.am()) {
+    tmp4_local0 = tmp8_input.pl(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp8_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp9_cached[1].get_value_j01efc_k$(), tmp5_local1);
+    tmp5_local1 = tmp8_input.wl(tmp0_desc, 1, tmp9_cached[1].d2(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp8_input.decodeDoubleElement_isei84_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp8_input.sl(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp8_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp9_cached[3].get_value_j01efc_k$(), tmp7_local3);
+    tmp7_local3 = tmp8_input.wl(tmp0_desc, 3, tmp9_cached[3].d2(), tmp7_local3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp8_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp8_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp8_input.decodeIntElement_941u6a_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp8_input.pl(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp8_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp9_cached[1].get_value_j01efc_k$(), tmp5_local1);
+          tmp5_local1 = tmp8_input.wl(tmp0_desc, 1, tmp9_cached[1].d2(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp8_input.decodeDoubleElement_isei84_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp8_input.sl(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp8_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp9_cached[3].get_value_j01efc_k$(), tmp7_local3);
+          tmp7_local3 = tmp8_input.wl(tmp0_desc, 3, tmp9_cached[3].d2(), tmp7_local3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp8_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return LongestPathResult_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, null);
+  tmp8_input.ll(tmp0_desc);
+  return LongestPathResult$LongestPathResult_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, null);
 };
-protoOf($serializer_14).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(LongestPathResult$$serializer).ii = function () {
+  return this.c1o_1;
 };
-protoOf($serializer_14).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_13().$childSerializers_1;
+protoOf(LongestPathResult$$serializer).rt = function () {
+  var tmp0_cached = LongestPathResult$Companion$getInstance().b1o_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [IntSerializer_getInstance(), tmp0_cached[1].get_value_j01efc_k$(), DoubleSerializer_getInstance(), tmp0_cached[3].get_value_j01efc_k$()];
+  return [IntSerializer$getInstance(), tmp0_cached[1].d2(), DoubleSerializer$getInstance(), tmp0_cached[3].d2()];
 };
-var $serializer_instance_14;
-function $serializer_getInstance_14() {
-  if ($serializer_instance_14 == null)
-    new $serializer_14();
-  return $serializer_instance_14;
-}
-function LongestPathResult_init_$Init$(seen0, longestPathLength, longestPaths, averagePathLength, pathLengthDistribution, serializationConstructorMarker, $this) {
+function LongestPathResult$LongestPathResult_init_$Init$(seen0, longestPathLength, longestPaths, averagePathLength, pathLengthDistribution, serializationConstructorMarker, $this) {
+  LongestPathResult$static_init();
   if (!(15 === (15 & seen0))) {
-    throwMissingFieldException(seen0, 15, $serializer_getInstance_14().descriptor_1);
+    throwMissingFieldException(seen0, 15, LongestPathResult$$serializer$getInstance().c1o_1);
   }
-  $this.longestPathLength_1 = longestPathLength;
-  $this.longestPaths_1 = longestPaths;
-  $this.averagePathLength_1 = averagePathLength;
-  $this.pathLengthDistribution_1 = pathLengthDistribution;
+  $this.e1o_1 = longestPathLength;
+  $this.f1o_1 = longestPaths;
+  $this.g1o_1 = averagePathLength;
+  $this.h1o_1 = pathLengthDistribution;
   return $this;
 }
-function LongestPathResult_init_$Create$(seen0, longestPathLength, longestPaths, averagePathLength, pathLengthDistribution, serializationConstructorMarker) {
-  return LongestPathResult_init_$Init$(seen0, longestPathLength, longestPaths, averagePathLength, pathLengthDistribution, serializationConstructorMarker, objectCreate(protoOf(LongestPathResult)));
+function LongestPathResult$LongestPathResult_init_$Create$(seen0, longestPathLength, longestPaths, averagePathLength, pathLengthDistribution, serializationConstructorMarker) {
+  return LongestPathResult$LongestPathResult_init_$Init$(seen0, longestPathLength, longestPaths, averagePathLength, pathLengthDistribution, serializationConstructorMarker, objectCreate(protoOf(LongestPathResult)));
 }
-function LongestPathResult() {
+function LongestPathResult(longestPathLength, longestPaths, averagePathLength, pathLengthDistribution) {
+  LongestPathResult$Companion$getInstance();
+  LongestPathResult$static_init();
+  this.e1o_1 = longestPathLength;
+  this.f1o_1 = longestPaths;
+  this.g1o_1 = averagePathLength;
+  this.h1o_1 = pathLengthDistribution;
 }
 protoOf(LongestPathResult).toString = function () {
-  return 'LongestPathResult(longestPathLength=' + this.longestPathLength_1 + ', longestPaths=' + toString(this.longestPaths_1) + ', averagePathLength=' + this.averagePathLength_1 + ', pathLengthDistribution=' + toString(this.pathLengthDistribution_1) + ')';
+  return 'LongestPathResult(' + 'longestPathLength=' + this.e1o_1 + ', ' + 'longestPaths=' + toString(this.f1o_1) + ', ' + 'averagePathLength=' + this.g1o_1 + ', ' + 'pathLengthDistribution=' + toString(this.h1o_1) + ')';
 };
 protoOf(LongestPathResult).hashCode = function () {
-  var result = this.longestPathLength_1;
-  result = imul(result, 31) + hashCode(this.longestPaths_1) | 0;
-  result = imul(result, 31) + getNumberHashCode(this.averagePathLength_1) | 0;
-  result = imul(result, 31) + hashCode(this.pathLengthDistribution_1) | 0;
+  var result = this.e1o_1;
+  result = imul(result, 31) + hashCode(this.f1o_1) | 0;
+  result = imul(result, 31) + getNumberHashCode(this.g1o_1) | 0;
+  result = imul(result, 31) + hashCode(this.h1o_1) | 0;
   return result;
 };
 protoOf(LongestPathResult).equals = function (other) {
@@ -3105,72 +3395,95 @@ protoOf(LongestPathResult).equals = function (other) {
     return true;
   if (!(other instanceof LongestPathResult))
     return false;
-  if (!(this.longestPathLength_1 === other.longestPathLength_1))
+  if (!(this.e1o_1 === other.e1o_1))
     return false;
-  if (!equals(this.longestPaths_1, other.longestPaths_1))
+  if (!equals(this.f1o_1, other.f1o_1))
     return false;
-  if (!equals(this.averagePathLength_1, other.averagePathLength_1))
+  if (!equals(this.g1o_1, other.g1o_1))
     return false;
-  if (!equals(this.pathLengthDistribution_1, other.pathLengthDistribution_1))
+  if (!equals(this.h1o_1, other.h1o_1))
     return false;
   return true;
 };
-function GraphStatistics$Companion$$childSerializers$_anonymous__3nmd7d() {
-  return new LinkedHashMapSerializer(StringSerializer_getInstance(), IntSerializer_getInstance());
+var GraphStatistics$Companion$instance;
+function GraphStatistics$Companion$getInstance() {
+  GraphStatistics$static_init();
+  return GraphStatistics$Companion$instance;
 }
-function Companion_14() {
-  Companion_instance_15 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function GraphStatistics$Companion$GraphStatistics$Companion$$childSerializers$_anonymous__mn435w() {
+  return new LinkedHashMapSerializer(StringSerializer$getInstance(), IntSerializer$getInstance());
+}
+var GraphStatistics$$serializer$instance;
+function GraphStatistics$$serializer$getInstance() {
+  if (GraphStatistics$$serializer$instance == null)
+    new GraphStatistics$$serializer();
+  return GraphStatistics$$serializer$instance;
+}
+var GraphStatistics$static_init_state;
+function GraphStatistics$static_init() {
+  var state = GraphStatistics$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(GraphStatistics);
+  }
+  GraphStatistics$static_init_state = 0;
+  try {
+    if (GraphStatistics$Companion$instance == null)
+      new GraphStatistics$Companion();
+  } catch ($p) {
+    var reason = $p;
+    GraphStatistics$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function GraphStatistics$Companion() {
+  GraphStatistics$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, null, null, lazy(tmp_0, GraphStatistics$Companion$$childSerializers$_anonymous__3nmd7d), null, null, null, null, null, null, null];
+  this.i1o_1 = [null, null, null, lazy(tmp, GraphStatistics$Companion$GraphStatistics$Companion$$childSerializers$_anonymous__mn435w), null, null, null, null, null, null, null];
 }
-var Companion_instance_15;
-function Companion_getInstance_14() {
-  if (Companion_instance_15 == null)
-    new Companion_14();
-  return Companion_instance_15;
-}
-function $serializer_15() {
-  $serializer_instance_15 = this;
+function GraphStatistics$$serializer() {
+  GraphStatistics$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.GraphStatistics', this, 11);
-  tmp0_serialDesc.addElement_5pzumi_k$('totalBindings', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('scopedBindings', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('unscopedBindings', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindingsByKind', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('averageDependencies', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('maxDependencies', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('maxDependenciesBinding', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('rootBindings', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('leafBindings', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('multibindingCount', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('aliasCount', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('totalBindings', false);
+  tmp0_serialDesc.ct('scopedBindings', false);
+  tmp0_serialDesc.ct('unscopedBindings', false);
+  tmp0_serialDesc.ct('bindingsByKind', false);
+  tmp0_serialDesc.ct('averageDependencies', false);
+  tmp0_serialDesc.ct('maxDependencies', false);
+  tmp0_serialDesc.ct('maxDependenciesBinding', false);
+  tmp0_serialDesc.ct('rootBindings', false);
+  tmp0_serialDesc.ct('leafBindings', false);
+  tmp0_serialDesc.ct('multibindingCount', false);
+  tmp0_serialDesc.ct('aliasCount', false);
+  this.j1o_1 = tmp0_serialDesc;
 }
-protoOf($serializer_15).serialize_lwm9c3_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_14().$childSerializers_1;
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 0, value.totalBindings_1);
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 1, value.scopedBindings_1);
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 2, value.unscopedBindings_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 3, tmp2_cached[3].get_value_j01efc_k$(), value.bindingsByKind_1);
-  tmp1_output.encodeDoubleElement_a6rqhe_k$(tmp0_desc, 4, value.averageDependencies_1);
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 5, value.maxDependencies_1);
-  tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 6, StringSerializer_getInstance(), value.maxDependenciesBinding_1);
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 7, value.rootBindings_1);
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 8, value.leafBindings_1);
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 9, value.multibindingCount_1);
-  tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 10, value.aliasCount_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(GraphStatistics$$serializer).k1o = function (encoder, value) {
+  var tmp0_desc = this.j1o_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = GraphStatistics$Companion$getInstance().i1o_1;
+  tmp1_output.um(tmp0_desc, 0, value.l1o_1);
+  tmp1_output.um(tmp0_desc, 1, value.m1o_1);
+  tmp1_output.um(tmp0_desc, 2, value.n1o_1);
+  tmp1_output.bn(tmp0_desc, 3, tmp2_cached[3].d2(), value.o1o_1);
+  tmp1_output.xm(tmp0_desc, 4, value.p1o_1);
+  tmp1_output.um(tmp0_desc, 5, value.q1o_1);
+  tmp1_output.dn(tmp0_desc, 6, StringSerializer$getInstance(), value.r1o_1);
+  tmp1_output.um(tmp0_desc, 7, value.s1o_1);
+  tmp1_output.um(tmp0_desc, 8, value.t1o_1);
+  tmp1_output.um(tmp0_desc, 9, value.u1o_1);
+  tmp1_output.um(tmp0_desc, 10, value.v1o_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_15).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_lwm9c3_k$(encoder, value instanceof GraphStatistics ? value : THROW_CCE());
+protoOf(GraphStatistics$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.k1o(encoder, tmp instanceof GraphStatistics ? tmp : THROW_CCE());
 };
-protoOf($serializer_15).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(GraphStatistics$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.j1o_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -3185,142 +3498,150 @@ protoOf($serializer_15).deserialize_sy6x50_k$ = function (decoder) {
   var tmp12_local8 = 0;
   var tmp13_local9 = 0;
   var tmp14_local10 = 0;
-  var tmp15_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp16_cached = Companion_getInstance_14().$childSerializers_1;
-  if (tmp15_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 0);
+  var tmp15_input = decoder.kl(tmp0_desc);
+  var tmp16_cached = GraphStatistics$Companion$getInstance().i1o_1;
+  if (tmp15_input.am()) {
+    tmp4_local0 = tmp15_input.pl(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp15_input.pl(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp15_input.pl(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp15_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp16_cached[3].get_value_j01efc_k$(), tmp7_local3);
+    tmp7_local3 = tmp15_input.wl(tmp0_desc, 3, tmp16_cached[3].d2(), tmp7_local3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp15_input.decodeDoubleElement_isei84_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp15_input.sl(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 5);
+    tmp9_local5 = tmp15_input.pl(tmp0_desc, 5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
-    tmp10_local6 = tmp15_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 6, StringSerializer_getInstance(), tmp10_local6);
+    tmp10_local6 = tmp15_input.yl(tmp0_desc, 6, StringSerializer$getInstance(), tmp10_local6);
     tmp3_bitMask0 = tmp3_bitMask0 | 64;
-    tmp11_local7 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 7);
+    tmp11_local7 = tmp15_input.pl(tmp0_desc, 7);
     tmp3_bitMask0 = tmp3_bitMask0 | 128;
-    tmp12_local8 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 8);
+    tmp12_local8 = tmp15_input.pl(tmp0_desc, 8);
     tmp3_bitMask0 = tmp3_bitMask0 | 256;
-    tmp13_local9 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 9);
+    tmp13_local9 = tmp15_input.pl(tmp0_desc, 9);
     tmp3_bitMask0 = tmp3_bitMask0 | 512;
-    tmp14_local10 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 10);
+    tmp14_local10 = tmp15_input.pl(tmp0_desc, 10);
     tmp3_bitMask0 = tmp3_bitMask0 | 1024;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp15_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp15_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp15_input.pl(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp15_input.pl(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp15_input.pl(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp15_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp16_cached[3].get_value_j01efc_k$(), tmp7_local3);
+          tmp7_local3 = tmp15_input.wl(tmp0_desc, 3, tmp16_cached[3].d2(), tmp7_local3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp15_input.decodeDoubleElement_isei84_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp15_input.sl(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 5);
+          tmp9_local5 = tmp15_input.pl(tmp0_desc, 5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         case 6:
-          tmp10_local6 = tmp15_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 6, StringSerializer_getInstance(), tmp10_local6);
+          tmp10_local6 = tmp15_input.yl(tmp0_desc, 6, StringSerializer$getInstance(), tmp10_local6);
           tmp3_bitMask0 = tmp3_bitMask0 | 64;
           break;
         case 7:
-          tmp11_local7 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 7);
+          tmp11_local7 = tmp15_input.pl(tmp0_desc, 7);
           tmp3_bitMask0 = tmp3_bitMask0 | 128;
           break;
         case 8:
-          tmp12_local8 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 8);
+          tmp12_local8 = tmp15_input.pl(tmp0_desc, 8);
           tmp3_bitMask0 = tmp3_bitMask0 | 256;
           break;
         case 9:
-          tmp13_local9 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 9);
+          tmp13_local9 = tmp15_input.pl(tmp0_desc, 9);
           tmp3_bitMask0 = tmp3_bitMask0 | 512;
           break;
         case 10:
-          tmp14_local10 = tmp15_input.decodeIntElement_941u6a_k$(tmp0_desc, 10);
+          tmp14_local10 = tmp15_input.pl(tmp0_desc, 10);
           tmp3_bitMask0 = tmp3_bitMask0 | 1024;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp15_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return GraphStatistics_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, null);
+  tmp15_input.ll(tmp0_desc);
+  return GraphStatistics$GraphStatistics_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, null);
 };
-protoOf($serializer_15).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(GraphStatistics$$serializer).ii = function () {
+  return this.j1o_1;
 };
-protoOf($serializer_15).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_14().$childSerializers_1;
+protoOf(GraphStatistics$$serializer).rt = function () {
+  var tmp0_cached = GraphStatistics$Companion$getInstance().i1o_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), tmp0_cached[3].get_value_j01efc_k$(), DoubleSerializer_getInstance(), IntSerializer_getInstance(), get_nullable(StringSerializer_getInstance()), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance()];
+  return [IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), tmp0_cached[3].d2(), DoubleSerializer$getInstance(), IntSerializer$getInstance(), get_nullable(StringSerializer$getInstance()), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance()];
 };
-var $serializer_instance_15;
-function $serializer_getInstance_15() {
-  if ($serializer_instance_15 == null)
-    new $serializer_15();
-  return $serializer_instance_15;
-}
-function GraphStatistics_init_$Init$(seen0, totalBindings, scopedBindings, unscopedBindings, bindingsByKind, averageDependencies, maxDependencies, maxDependenciesBinding, rootBindings, leafBindings, multibindingCount, aliasCount, serializationConstructorMarker, $this) {
+function GraphStatistics$GraphStatistics_init_$Init$(seen0, totalBindings, scopedBindings, unscopedBindings, bindingsByKind, averageDependencies, maxDependencies, maxDependenciesBinding, rootBindings, leafBindings, multibindingCount, aliasCount, serializationConstructorMarker, $this) {
+  GraphStatistics$static_init();
   if (!(2047 === (2047 & seen0))) {
-    throwMissingFieldException(seen0, 2047, $serializer_getInstance_15().descriptor_1);
+    throwMissingFieldException(seen0, 2047, GraphStatistics$$serializer$getInstance().j1o_1);
   }
-  $this.totalBindings_1 = totalBindings;
-  $this.scopedBindings_1 = scopedBindings;
-  $this.unscopedBindings_1 = unscopedBindings;
-  $this.bindingsByKind_1 = bindingsByKind;
-  $this.averageDependencies_1 = averageDependencies;
-  $this.maxDependencies_1 = maxDependencies;
-  $this.maxDependenciesBinding_1 = maxDependenciesBinding;
-  $this.rootBindings_1 = rootBindings;
-  $this.leafBindings_1 = leafBindings;
-  $this.multibindingCount_1 = multibindingCount;
-  $this.aliasCount_1 = aliasCount;
+  $this.l1o_1 = totalBindings;
+  $this.m1o_1 = scopedBindings;
+  $this.n1o_1 = unscopedBindings;
+  $this.o1o_1 = bindingsByKind;
+  $this.p1o_1 = averageDependencies;
+  $this.q1o_1 = maxDependencies;
+  $this.r1o_1 = maxDependenciesBinding;
+  $this.s1o_1 = rootBindings;
+  $this.t1o_1 = leafBindings;
+  $this.u1o_1 = multibindingCount;
+  $this.v1o_1 = aliasCount;
   return $this;
 }
-function GraphStatistics_init_$Create$(seen0, totalBindings, scopedBindings, unscopedBindings, bindingsByKind, averageDependencies, maxDependencies, maxDependenciesBinding, rootBindings, leafBindings, multibindingCount, aliasCount, serializationConstructorMarker) {
-  return GraphStatistics_init_$Init$(seen0, totalBindings, scopedBindings, unscopedBindings, bindingsByKind, averageDependencies, maxDependencies, maxDependenciesBinding, rootBindings, leafBindings, multibindingCount, aliasCount, serializationConstructorMarker, objectCreate(protoOf(GraphStatistics)));
+function GraphStatistics$GraphStatistics_init_$Create$(seen0, totalBindings, scopedBindings, unscopedBindings, bindingsByKind, averageDependencies, maxDependencies, maxDependenciesBinding, rootBindings, leafBindings, multibindingCount, aliasCount, serializationConstructorMarker) {
+  return GraphStatistics$GraphStatistics_init_$Init$(seen0, totalBindings, scopedBindings, unscopedBindings, bindingsByKind, averageDependencies, maxDependencies, maxDependenciesBinding, rootBindings, leafBindings, multibindingCount, aliasCount, serializationConstructorMarker, objectCreate(protoOf(GraphStatistics)));
 }
-function GraphStatistics() {
+function GraphStatistics(totalBindings, scopedBindings, unscopedBindings, bindingsByKind, averageDependencies, maxDependencies, maxDependenciesBinding, rootBindings, leafBindings, multibindingCount, aliasCount) {
+  GraphStatistics$Companion$getInstance();
+  GraphStatistics$static_init();
+  this.l1o_1 = totalBindings;
+  this.m1o_1 = scopedBindings;
+  this.n1o_1 = unscopedBindings;
+  this.o1o_1 = bindingsByKind;
+  this.p1o_1 = averageDependencies;
+  this.q1o_1 = maxDependencies;
+  this.r1o_1 = maxDependenciesBinding;
+  this.s1o_1 = rootBindings;
+  this.t1o_1 = leafBindings;
+  this.u1o_1 = multibindingCount;
+  this.v1o_1 = aliasCount;
 }
 protoOf(GraphStatistics).toString = function () {
-  return 'GraphStatistics(totalBindings=' + this.totalBindings_1 + ', scopedBindings=' + this.scopedBindings_1 + ', unscopedBindings=' + this.unscopedBindings_1 + ', bindingsByKind=' + toString(this.bindingsByKind_1) + ', averageDependencies=' + this.averageDependencies_1 + ', maxDependencies=' + this.maxDependencies_1 + ', maxDependenciesBinding=' + this.maxDependenciesBinding_1 + ', rootBindings=' + this.rootBindings_1 + ', leafBindings=' + this.leafBindings_1 + ', multibindingCount=' + this.multibindingCount_1 + ', aliasCount=' + this.aliasCount_1 + ')';
+  return 'GraphStatistics(' + 'totalBindings=' + this.l1o_1 + ', ' + 'scopedBindings=' + this.m1o_1 + ', ' + 'unscopedBindings=' + this.n1o_1 + ', ' + 'bindingsByKind=' + toString(this.o1o_1) + ', ' + 'averageDependencies=' + this.p1o_1 + ', ' + 'maxDependencies=' + this.q1o_1 + ', ' + 'maxDependenciesBinding=' + this.r1o_1 + ', ' + 'rootBindings=' + this.s1o_1 + ', ' + 'leafBindings=' + this.t1o_1 + ', ' + 'multibindingCount=' + this.u1o_1 + ', ' + 'aliasCount=' + this.v1o_1 + ')';
 };
 protoOf(GraphStatistics).hashCode = function () {
-  var result = this.totalBindings_1;
-  result = imul(result, 31) + this.scopedBindings_1 | 0;
-  result = imul(result, 31) + this.unscopedBindings_1 | 0;
-  result = imul(result, 31) + hashCode(this.bindingsByKind_1) | 0;
-  result = imul(result, 31) + getNumberHashCode(this.averageDependencies_1) | 0;
-  result = imul(result, 31) + this.maxDependencies_1 | 0;
-  result = imul(result, 31) + (this.maxDependenciesBinding_1 == null ? 0 : getStringHashCode(this.maxDependenciesBinding_1)) | 0;
-  result = imul(result, 31) + this.rootBindings_1 | 0;
-  result = imul(result, 31) + this.leafBindings_1 | 0;
-  result = imul(result, 31) + this.multibindingCount_1 | 0;
-  result = imul(result, 31) + this.aliasCount_1 | 0;
+  var result = this.l1o_1;
+  result = imul(result, 31) + this.m1o_1 | 0;
+  result = imul(result, 31) + this.n1o_1 | 0;
+  result = imul(result, 31) + hashCode(this.o1o_1) | 0;
+  result = imul(result, 31) + getNumberHashCode(this.p1o_1) | 0;
+  result = imul(result, 31) + this.q1o_1 | 0;
+  result = imul(result, 31) + (this.r1o_1 == null ? 0 : getStringHashCode(this.r1o_1)) | 0;
+  result = imul(result, 31) + this.s1o_1 | 0;
+  result = imul(result, 31) + this.t1o_1 | 0;
+  result = imul(result, 31) + this.u1o_1 | 0;
+  result = imul(result, 31) + this.v1o_1 | 0;
   return result;
 };
 protoOf(GraphStatistics).equals = function (other) {
@@ -3328,126 +3649,149 @@ protoOf(GraphStatistics).equals = function (other) {
     return true;
   if (!(other instanceof GraphStatistics))
     return false;
-  if (!(this.totalBindings_1 === other.totalBindings_1))
+  if (!(this.l1o_1 === other.l1o_1))
     return false;
-  if (!(this.scopedBindings_1 === other.scopedBindings_1))
+  if (!(this.m1o_1 === other.m1o_1))
     return false;
-  if (!(this.unscopedBindings_1 === other.unscopedBindings_1))
+  if (!(this.n1o_1 === other.n1o_1))
     return false;
-  if (!equals(this.bindingsByKind_1, other.bindingsByKind_1))
+  if (!equals(this.o1o_1, other.o1o_1))
     return false;
-  if (!equals(this.averageDependencies_1, other.averageDependencies_1))
+  if (!equals(this.p1o_1, other.p1o_1))
     return false;
-  if (!(this.maxDependencies_1 === other.maxDependencies_1))
+  if (!(this.q1o_1 === other.q1o_1))
     return false;
-  if (!(this.maxDependenciesBinding_1 == other.maxDependenciesBinding_1))
+  if (!(this.r1o_1 == other.r1o_1))
     return false;
-  if (!(this.rootBindings_1 === other.rootBindings_1))
+  if (!(this.s1o_1 === other.s1o_1))
     return false;
-  if (!(this.leafBindings_1 === other.leafBindings_1))
+  if (!(this.t1o_1 === other.t1o_1))
     return false;
-  if (!(this.multibindingCount_1 === other.multibindingCount_1))
+  if (!(this.u1o_1 === other.u1o_1))
     return false;
-  if (!(this.aliasCount_1 === other.aliasCount_1))
+  if (!(this.v1o_1 === other.v1o_1))
     return false;
   return true;
 };
-function GraphMetadata$Companion$$childSerializers$_anonymous__r0lhyr() {
-  return new ArrayListSerializer(StringSerializer_getInstance());
+var GraphMetadata$Companion$instance;
+function GraphMetadata$Companion$getInstance() {
+  GraphMetadata$static_init();
+  return GraphMetadata$Companion$instance;
 }
-function GraphMetadata$Companion$$childSerializers$_anonymous__r0lhyr_0() {
-  return new ArrayListSerializer(StringSerializer_getInstance());
+function GraphMetadata$Companion$GraphMetadata$Companion$$childSerializers$_anonymous__6dwod0() {
+  return new ArrayListSerializer(StringSerializer$getInstance());
 }
-function GraphMetadata$Companion$$childSerializers$_anonymous__r0lhyr_1() {
-  return new ArrayListSerializer($serializer_getInstance_18());
+function GraphMetadata$Companion$GraphMetadata$Companion$$childSerializers$_anonymous__6dwod0_0() {
+  return new ArrayListSerializer(StringSerializer$getInstance());
 }
-function GraphMetadata$Companion$$childSerializers$_anonymous__r0lhyr_2() {
-  return new ArrayListSerializer($serializer_getInstance());
+function GraphMetadata$Companion$GraphMetadata$Companion$$childSerializers$_anonymous__6dwod0_1() {
+  return new ArrayListSerializer(BindingMetadata$$serializer$getInstance());
 }
-function GraphMetadata$Companion$$childSerializers$_anonymous__r0lhyr_3() {
-  return new ArrayListSerializer($serializer_getInstance_19());
+function GraphMetadata$Companion$GraphMetadata$Companion$$childSerializers$_anonymous__6dwod0_2() {
+  return new ArrayListSerializer(BindingExplanation$$serializer$getInstance());
 }
-function Companion_15() {
-  Companion_instance_16 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_1 = lazy(tmp_0, GraphMetadata$Companion$$childSerializers$_anonymous__r0lhyr);
-  var tmp_2 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_3 = lazy(tmp_2, GraphMetadata$Companion$$childSerializers$_anonymous__r0lhyr_0);
-  var tmp_4 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_5 = lazy(tmp_4, GraphMetadata$Companion$$childSerializers$_anonymous__r0lhyr_1);
-  var tmp_6 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_7 = lazy(tmp_6, GraphMetadata$Companion$$childSerializers$_anonymous__r0lhyr_2);
-  var tmp_8 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function GraphMetadata$Companion$GraphMetadata$Companion$$childSerializers$_anonymous__6dwod0_3() {
+  return new ArrayListSerializer(IncludedGraphMetadata$$serializer$getInstance());
+}
+var GraphMetadata$$serializer$instance;
+function GraphMetadata$$serializer$getInstance() {
+  if (GraphMetadata$$serializer$instance == null)
+    new GraphMetadata$$serializer();
+  return GraphMetadata$$serializer$instance;
+}
+var GraphMetadata$static_init_state;
+function GraphMetadata$static_init() {
+  var state = GraphMetadata$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(GraphMetadata);
+  }
+  GraphMetadata$static_init_state = 0;
+  try {
+    if (GraphMetadata$Companion$instance == null)
+      new GraphMetadata$Companion();
+  } catch ($p) {
+    var reason = $p;
+    GraphMetadata$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function GraphMetadata$Companion() {
+  GraphMetadata$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_0 = lazy(tmp, GraphMetadata$Companion$GraphMetadata$Companion$$childSerializers$_anonymous__6dwod0);
+  var tmp_1 = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_2 = lazy(tmp_1, GraphMetadata$Companion$GraphMetadata$Companion$$childSerializers$_anonymous__6dwod0_0);
+  var tmp_3 = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_4 = lazy(tmp_3, GraphMetadata$Companion$GraphMetadata$Companion$$childSerializers$_anonymous__6dwod0_1);
+  var tmp_5 = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_6 = lazy(tmp_5, GraphMetadata$Companion$GraphMetadata$Companion$$childSerializers$_anonymous__6dwod0_2);
+  var tmp_7 = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, null, tmp_1, tmp_3, null, null, null, null, tmp_5, tmp_7, null, null, lazy(tmp_8, GraphMetadata$Companion$$childSerializers$_anonymous__r0lhyr_3)];
+  this.w1o_1 = [null, null, tmp_0, tmp_2, null, null, null, null, tmp_4, tmp_6, null, null, lazy(tmp_7, GraphMetadata$Companion$GraphMetadata$Companion$$childSerializers$_anonymous__6dwod0_3)];
 }
-var Companion_instance_16;
-function Companion_getInstance_15() {
-  if (Companion_instance_16 == null)
-    new Companion_15();
-  return Companion_instance_16;
-}
-function $serializer_16() {
-  $serializer_instance_16 = this;
+function GraphMetadata$$serializer() {
+  GraphMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.GraphMetadata', this, 13);
-  tmp0_serialDesc.addElement_5pzumi_k$('graph', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('scopes', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('aggregationScopes', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('roots', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('extensions', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('config', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('stats', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindings', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindingExplanations', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('graphType', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('parentGraph', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('includedGraphs', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('graph', false);
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('scopes', false);
+  tmp0_serialDesc.ct('aggregationScopes', false);
+  tmp0_serialDesc.ct('roots', true);
+  tmp0_serialDesc.ct('extensions', true);
+  tmp0_serialDesc.ct('config', true);
+  tmp0_serialDesc.ct('stats', true);
+  tmp0_serialDesc.ct('bindings', false);
+  tmp0_serialDesc.ct('bindingExplanations', true);
+  tmp0_serialDesc.ct('graphType', true);
+  tmp0_serialDesc.ct('parentGraph', true);
+  tmp0_serialDesc.ct('includedGraphs', true);
+  this.x1o_1 = tmp0_serialDesc;
 }
-protoOf($serializer_16).serialize_ecaolr_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_15().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.graph_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.key_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 2, tmp2_cached[2].get_value_j01efc_k$(), value.scopes_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 3, tmp2_cached[3].get_value_j01efc_k$(), value.aggregationScopes_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 4) ? true : !(value.roots_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 4, $serializer_getInstance_23(), value.roots_1);
+protoOf(GraphMetadata$$serializer).y1o = function (encoder, value) {
+  var tmp0_desc = this.x1o_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = GraphMetadata$Companion$getInstance().w1o_1;
+  tmp1_output.zm(tmp0_desc, 0, value.o1j_1);
+  tmp1_output.zm(tmp0_desc, 1, value.p1j_1);
+  tmp1_output.bn(tmp0_desc, 2, tmp2_cached[2].d2(), value.q1j_1);
+  tmp1_output.bn(tmp0_desc, 3, tmp2_cached[3].d2(), value.r1j_1);
+  if (tmp1_output.hn(tmp0_desc, 4) ? true : !(value.s1j_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 4, RootsMetadata$$serializer$getInstance(), value.s1j_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 5) ? true : !(value.extensions_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 5, $serializer_getInstance_31(), value.extensions_1);
+  if (tmp1_output.hn(tmp0_desc, 5) ? true : !(value.t1j_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 5, ExtensionsMetadata$$serializer$getInstance(), value.t1j_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 6) ? true : !(value.config_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 6, JsonObjectSerializer_getInstance(), value.config_1);
+  if (tmp1_output.hn(tmp0_desc, 6) ? true : !(value.u1j_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 6, JsonObjectSerializer$getInstance(), value.u1j_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 7) ? true : !(value.stats_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 7, $serializer_getInstance_17(), value.stats_1);
+  if (tmp1_output.hn(tmp0_desc, 7) ? true : !(value.v1j_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 7, GraphStatsMetadata$$serializer$getInstance(), value.v1j_1);
   }
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 8, tmp2_cached[8].get_value_j01efc_k$(), value.bindings_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 9) ? true : !equals(value.bindingExplanations_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 9, tmp2_cached[9].get_value_j01efc_k$(), value.bindingExplanations_1);
+  tmp1_output.bn(tmp0_desc, 8, tmp2_cached[8].d2(), value.w1j_1);
+  if (tmp1_output.hn(tmp0_desc, 9) ? true : !equals(value.x1j_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 9, tmp2_cached[9].d2(), value.x1j_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 10) ? true : !(value.graphType_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 10, StringSerializer_getInstance(), value.graphType_1);
+  if (tmp1_output.hn(tmp0_desc, 10) ? true : !(value.y1j_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 10, StringSerializer$getInstance(), value.y1j_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 11) ? true : !(value.parentGraph_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 11, StringSerializer_getInstance(), value.parentGraph_1);
+  if (tmp1_output.hn(tmp0_desc, 11) ? true : !(value.z1j_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 11, StringSerializer$getInstance(), value.z1j_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 12) ? true : !equals(value.includedGraphs_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 12, tmp2_cached[12].get_value_j01efc_k$(), value.includedGraphs_1);
+  if (tmp1_output.hn(tmp0_desc, 12) ? true : !equals(value.a1k_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 12, tmp2_cached[12].d2(), value.a1k_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_16).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_ecaolr_k$(encoder, value instanceof GraphMetadata ? value : THROW_CCE());
+protoOf(GraphMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.y1o(encoder, tmp instanceof GraphMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_16).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(GraphMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.x1o_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -3464,165 +3808,160 @@ protoOf($serializer_16).deserialize_sy6x50_k$ = function (decoder) {
   var tmp14_local10 = null;
   var tmp15_local11 = null;
   var tmp16_local12 = null;
-  var tmp17_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp18_cached = Companion_getInstance_15().$childSerializers_1;
-  if (tmp17_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp17_input = decoder.kl(tmp0_desc);
+  var tmp18_cached = GraphMetadata$Companion$getInstance().w1o_1;
+  if (tmp17_input.am()) {
+    tmp4_local0 = tmp17_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp17_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp18_cached[2].get_value_j01efc_k$(), tmp6_local2);
+    tmp6_local2 = tmp17_input.wl(tmp0_desc, 2, tmp18_cached[2].d2(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp18_cached[3].get_value_j01efc_k$(), tmp7_local3);
+    tmp7_local3 = tmp17_input.wl(tmp0_desc, 3, tmp18_cached[3].d2(), tmp7_local3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 4, $serializer_getInstance_23(), tmp8_local4);
+    tmp8_local4 = tmp17_input.yl(tmp0_desc, 4, RootsMetadata$$serializer$getInstance(), tmp8_local4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 5, $serializer_getInstance_31(), tmp9_local5);
+    tmp9_local5 = tmp17_input.yl(tmp0_desc, 5, ExtensionsMetadata$$serializer$getInstance(), tmp9_local5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
-    tmp10_local6 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 6, JsonObjectSerializer_getInstance(), tmp10_local6);
+    tmp10_local6 = tmp17_input.yl(tmp0_desc, 6, JsonObjectSerializer$getInstance(), tmp10_local6);
     tmp3_bitMask0 = tmp3_bitMask0 | 64;
-    tmp11_local7 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 7, $serializer_getInstance_17(), tmp11_local7);
+    tmp11_local7 = tmp17_input.yl(tmp0_desc, 7, GraphStatsMetadata$$serializer$getInstance(), tmp11_local7);
     tmp3_bitMask0 = tmp3_bitMask0 | 128;
-    tmp12_local8 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 8, tmp18_cached[8].get_value_j01efc_k$(), tmp12_local8);
+    tmp12_local8 = tmp17_input.wl(tmp0_desc, 8, tmp18_cached[8].d2(), tmp12_local8);
     tmp3_bitMask0 = tmp3_bitMask0 | 256;
-    tmp13_local9 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 9, tmp18_cached[9].get_value_j01efc_k$(), tmp13_local9);
+    tmp13_local9 = tmp17_input.wl(tmp0_desc, 9, tmp18_cached[9].d2(), tmp13_local9);
     tmp3_bitMask0 = tmp3_bitMask0 | 512;
-    tmp14_local10 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 10, StringSerializer_getInstance(), tmp14_local10);
+    tmp14_local10 = tmp17_input.yl(tmp0_desc, 10, StringSerializer$getInstance(), tmp14_local10);
     tmp3_bitMask0 = tmp3_bitMask0 | 1024;
-    tmp15_local11 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 11, StringSerializer_getInstance(), tmp15_local11);
+    tmp15_local11 = tmp17_input.yl(tmp0_desc, 11, StringSerializer$getInstance(), tmp15_local11);
     tmp3_bitMask0 = tmp3_bitMask0 | 2048;
-    tmp16_local12 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 12, tmp18_cached[12].get_value_j01efc_k$(), tmp16_local12);
+    tmp16_local12 = tmp17_input.wl(tmp0_desc, 12, tmp18_cached[12].d2(), tmp16_local12);
     tmp3_bitMask0 = tmp3_bitMask0 | 4096;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp17_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp17_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp17_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp17_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp18_cached[2].get_value_j01efc_k$(), tmp6_local2);
+          tmp6_local2 = tmp17_input.wl(tmp0_desc, 2, tmp18_cached[2].d2(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp18_cached[3].get_value_j01efc_k$(), tmp7_local3);
+          tmp7_local3 = tmp17_input.wl(tmp0_desc, 3, tmp18_cached[3].d2(), tmp7_local3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 4, $serializer_getInstance_23(), tmp8_local4);
+          tmp8_local4 = tmp17_input.yl(tmp0_desc, 4, RootsMetadata$$serializer$getInstance(), tmp8_local4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 5, $serializer_getInstance_31(), tmp9_local5);
+          tmp9_local5 = tmp17_input.yl(tmp0_desc, 5, ExtensionsMetadata$$serializer$getInstance(), tmp9_local5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         case 6:
-          tmp10_local6 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 6, JsonObjectSerializer_getInstance(), tmp10_local6);
+          tmp10_local6 = tmp17_input.yl(tmp0_desc, 6, JsonObjectSerializer$getInstance(), tmp10_local6);
           tmp3_bitMask0 = tmp3_bitMask0 | 64;
           break;
         case 7:
-          tmp11_local7 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 7, $serializer_getInstance_17(), tmp11_local7);
+          tmp11_local7 = tmp17_input.yl(tmp0_desc, 7, GraphStatsMetadata$$serializer$getInstance(), tmp11_local7);
           tmp3_bitMask0 = tmp3_bitMask0 | 128;
           break;
         case 8:
-          tmp12_local8 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 8, tmp18_cached[8].get_value_j01efc_k$(), tmp12_local8);
+          tmp12_local8 = tmp17_input.wl(tmp0_desc, 8, tmp18_cached[8].d2(), tmp12_local8);
           tmp3_bitMask0 = tmp3_bitMask0 | 256;
           break;
         case 9:
-          tmp13_local9 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 9, tmp18_cached[9].get_value_j01efc_k$(), tmp13_local9);
+          tmp13_local9 = tmp17_input.wl(tmp0_desc, 9, tmp18_cached[9].d2(), tmp13_local9);
           tmp3_bitMask0 = tmp3_bitMask0 | 512;
           break;
         case 10:
-          tmp14_local10 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 10, StringSerializer_getInstance(), tmp14_local10);
+          tmp14_local10 = tmp17_input.yl(tmp0_desc, 10, StringSerializer$getInstance(), tmp14_local10);
           tmp3_bitMask0 = tmp3_bitMask0 | 1024;
           break;
         case 11:
-          tmp15_local11 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 11, StringSerializer_getInstance(), tmp15_local11);
+          tmp15_local11 = tmp17_input.yl(tmp0_desc, 11, StringSerializer$getInstance(), tmp15_local11);
           tmp3_bitMask0 = tmp3_bitMask0 | 2048;
           break;
         case 12:
-          tmp16_local12 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 12, tmp18_cached[12].get_value_j01efc_k$(), tmp16_local12);
+          tmp16_local12 = tmp17_input.wl(tmp0_desc, 12, tmp18_cached[12].d2(), tmp16_local12);
           tmp3_bitMask0 = tmp3_bitMask0 | 4096;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp17_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return GraphMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, tmp15_local11, tmp16_local12, null);
+  tmp17_input.ll(tmp0_desc);
+  return GraphMetadata$GraphMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, tmp15_local11, tmp16_local12, null);
 };
-protoOf($serializer_16).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(GraphMetadata$$serializer).ii = function () {
+  return this.x1o_1;
 };
-protoOf($serializer_16).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_15().$childSerializers_1;
+protoOf(GraphMetadata$$serializer).rt = function () {
+  var tmp0_cached = GraphMetadata$Companion$getInstance().w1o_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance(), tmp0_cached[2].get_value_j01efc_k$(), tmp0_cached[3].get_value_j01efc_k$(), get_nullable($serializer_getInstance_23()), get_nullable($serializer_getInstance_31()), get_nullable(JsonObjectSerializer_getInstance()), get_nullable($serializer_getInstance_17()), tmp0_cached[8].get_value_j01efc_k$(), tmp0_cached[9].get_value_j01efc_k$(), get_nullable(StringSerializer_getInstance()), get_nullable(StringSerializer_getInstance()), tmp0_cached[12].get_value_j01efc_k$()];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance(), tmp0_cached[2].d2(), tmp0_cached[3].d2(), get_nullable(RootsMetadata$$serializer$getInstance()), get_nullable(ExtensionsMetadata$$serializer$getInstance()), get_nullable(JsonObjectSerializer$getInstance()), get_nullable(GraphStatsMetadata$$serializer$getInstance()), tmp0_cached[8].d2(), tmp0_cached[9].d2(), get_nullable(StringSerializer$getInstance()), get_nullable(StringSerializer$getInstance()), tmp0_cached[12].d2()];
 };
-var $serializer_instance_16;
-function $serializer_getInstance_16() {
-  if ($serializer_instance_16 == null)
-    new $serializer_16();
-  return $serializer_instance_16;
-}
-function GraphMetadata_init_$Init$(seen0, graph, key, scopes, aggregationScopes, roots, extensions, config, stats, bindings, bindingExplanations, graphType, parentGraph, includedGraphs, serializationConstructorMarker, $this) {
+function GraphMetadata$GraphMetadata_init_$Init$(seen0, graph, key, scopes, aggregationScopes, roots, extensions, config, stats, bindings, bindingExplanations, graphType, parentGraph, includedGraphs, serializationConstructorMarker, $this) {
+  GraphMetadata$static_init();
   if (!(271 === (271 & seen0))) {
-    throwMissingFieldException(seen0, 271, $serializer_getInstance_16().descriptor_1);
+    throwMissingFieldException(seen0, 271, GraphMetadata$$serializer$getInstance().x1o_1);
   }
-  $this.graph_1 = graph;
-  $this.key_1 = key;
-  $this.scopes_1 = scopes;
-  $this.aggregationScopes_1 = aggregationScopes;
+  $this.o1j_1 = graph;
+  $this.p1j_1 = key;
+  $this.q1j_1 = scopes;
+  $this.r1j_1 = aggregationScopes;
   if (0 === (seen0 & 16))
-    $this.roots_1 = null;
+    $this.s1j_1 = null;
   else
-    $this.roots_1 = roots;
+    $this.s1j_1 = roots;
   if (0 === (seen0 & 32))
-    $this.extensions_1 = null;
+    $this.t1j_1 = null;
   else
-    $this.extensions_1 = extensions;
+    $this.t1j_1 = extensions;
   if (0 === (seen0 & 64))
-    $this.config_1 = null;
+    $this.u1j_1 = null;
   else
-    $this.config_1 = config;
+    $this.u1j_1 = config;
   if (0 === (seen0 & 128))
-    $this.stats_1 = null;
+    $this.v1j_1 = null;
   else
-    $this.stats_1 = stats;
-  $this.bindings_1 = bindings;
+    $this.v1j_1 = stats;
+  $this.w1j_1 = bindings;
   if (0 === (seen0 & 512))
-    $this.bindingExplanations_1 = emptyList();
+    $this.x1j_1 = emptyList();
   else
-    $this.bindingExplanations_1 = bindingExplanations;
+    $this.x1j_1 = bindingExplanations;
   if (0 === (seen0 & 1024))
-    $this.graphType_1 = null;
+    $this.y1j_1 = null;
   else
-    $this.graphType_1 = graphType;
+    $this.y1j_1 = graphType;
   if (0 === (seen0 & 2048))
-    $this.parentGraph_1 = null;
+    $this.z1j_1 = null;
   else
-    $this.parentGraph_1 = parentGraph;
+    $this.z1j_1 = parentGraph;
   if (0 === (seen0 & 4096))
-    $this.includedGraphs_1 = emptyList();
+    $this.a1k_1 = emptyList();
   else
-    $this.includedGraphs_1 = includedGraphs;
+    $this.a1k_1 = includedGraphs;
   return $this;
 }
-function GraphMetadata_init_$Create$(seen0, graph, key, scopes, aggregationScopes, roots, extensions, config, stats, bindings, bindingExplanations, graphType, parentGraph, includedGraphs, serializationConstructorMarker) {
-  return GraphMetadata_init_$Init$(seen0, graph, key, scopes, aggregationScopes, roots, extensions, config, stats, bindings, bindingExplanations, graphType, parentGraph, includedGraphs, serializationConstructorMarker, objectCreate(protoOf(GraphMetadata)));
+function GraphMetadata$GraphMetadata_init_$Create$(seen0, graph, key, scopes, aggregationScopes, roots, extensions, config, stats, bindings, bindingExplanations, graphType, parentGraph, includedGraphs, serializationConstructorMarker) {
+  return GraphMetadata$GraphMetadata_init_$Init$(seen0, graph, key, scopes, aggregationScopes, roots, extensions, config, stats, bindings, bindingExplanations, graphType, parentGraph, includedGraphs, serializationConstructorMarker, objectCreate(protoOf(GraphMetadata)));
 }
 function GraphMetadata(graph, key, scopes, aggregationScopes, roots, extensions, config, stats, bindings, bindingExplanations, graphType, parentGraph, includedGraphs) {
-  Companion_getInstance_15();
+  GraphMetadata$Companion$getInstance();
   roots = roots === VOID ? null : roots;
   extensions = extensions === VOID ? null : extensions;
   config = config === VOID ? null : config;
@@ -3631,37 +3970,38 @@ function GraphMetadata(graph, key, scopes, aggregationScopes, roots, extensions,
   graphType = graphType === VOID ? null : graphType;
   parentGraph = parentGraph === VOID ? null : parentGraph;
   includedGraphs = includedGraphs === VOID ? emptyList() : includedGraphs;
-  this.graph_1 = graph;
-  this.key_1 = key;
-  this.scopes_1 = scopes;
-  this.aggregationScopes_1 = aggregationScopes;
-  this.roots_1 = roots;
-  this.extensions_1 = extensions;
-  this.config_1 = config;
-  this.stats_1 = stats;
-  this.bindings_1 = bindings;
-  this.bindingExplanations_1 = bindingExplanations;
-  this.graphType_1 = graphType;
-  this.parentGraph_1 = parentGraph;
-  this.includedGraphs_1 = includedGraphs;
+  GraphMetadata$static_init();
+  this.o1j_1 = graph;
+  this.p1j_1 = key;
+  this.q1j_1 = scopes;
+  this.r1j_1 = aggregationScopes;
+  this.s1j_1 = roots;
+  this.t1j_1 = extensions;
+  this.u1j_1 = config;
+  this.v1j_1 = stats;
+  this.w1j_1 = bindings;
+  this.x1j_1 = bindingExplanations;
+  this.y1j_1 = graphType;
+  this.z1j_1 = parentGraph;
+  this.a1k_1 = includedGraphs;
 }
 protoOf(GraphMetadata).toString = function () {
-  return 'GraphMetadata(graph=' + this.graph_1 + ', key=' + this.key_1 + ', scopes=' + toString(this.scopes_1) + ', aggregationScopes=' + toString(this.aggregationScopes_1) + ', roots=' + toString_0(this.roots_1) + ', extensions=' + toString_0(this.extensions_1) + ', config=' + toString_0(this.config_1) + ', stats=' + toString_0(this.stats_1) + ', bindings=' + toString(this.bindings_1) + ', bindingExplanations=' + toString(this.bindingExplanations_1) + ', graphType=' + this.graphType_1 + ', parentGraph=' + this.parentGraph_1 + ', includedGraphs=' + toString(this.includedGraphs_1) + ')';
+  return 'GraphMetadata(' + 'graph=' + this.o1j_1 + ', ' + 'key=' + this.p1j_1 + ', ' + 'scopes=' + toString(this.q1j_1) + ', ' + 'aggregationScopes=' + toString(this.r1j_1) + ', ' + 'roots=' + toString_0(this.s1j_1) + ', ' + 'extensions=' + toString_0(this.t1j_1) + ', ' + 'config=' + toString_0(this.u1j_1) + ', ' + 'stats=' + toString_0(this.v1j_1) + ', ' + 'bindings=' + toString(this.w1j_1) + ', ' + 'bindingExplanations=' + toString(this.x1j_1) + ', ' + 'graphType=' + this.y1j_1 + ', ' + 'parentGraph=' + this.z1j_1 + ', ' + 'includedGraphs=' + toString(this.a1k_1) + ')';
 };
 protoOf(GraphMetadata).hashCode = function () {
-  var result = getStringHashCode(this.graph_1);
-  result = imul(result, 31) + getStringHashCode(this.key_1) | 0;
-  result = imul(result, 31) + hashCode(this.scopes_1) | 0;
-  result = imul(result, 31) + hashCode(this.aggregationScopes_1) | 0;
-  result = imul(result, 31) + (this.roots_1 == null ? 0 : this.roots_1.hashCode()) | 0;
-  result = imul(result, 31) + (this.extensions_1 == null ? 0 : this.extensions_1.hashCode()) | 0;
-  result = imul(result, 31) + (this.config_1 == null ? 0 : this.config_1.hashCode()) | 0;
-  result = imul(result, 31) + (this.stats_1 == null ? 0 : this.stats_1.hashCode()) | 0;
-  result = imul(result, 31) + hashCode(this.bindings_1) | 0;
-  result = imul(result, 31) + hashCode(this.bindingExplanations_1) | 0;
-  result = imul(result, 31) + (this.graphType_1 == null ? 0 : getStringHashCode(this.graphType_1)) | 0;
-  result = imul(result, 31) + (this.parentGraph_1 == null ? 0 : getStringHashCode(this.parentGraph_1)) | 0;
-  result = imul(result, 31) + hashCode(this.includedGraphs_1) | 0;
+  var result = getStringHashCode(this.o1j_1);
+  result = imul(result, 31) + getStringHashCode(this.p1j_1) | 0;
+  result = imul(result, 31) + hashCode(this.q1j_1) | 0;
+  result = imul(result, 31) + hashCode(this.r1j_1) | 0;
+  result = imul(result, 31) + (this.s1j_1 == null ? 0 : this.s1j_1.hashCode()) | 0;
+  result = imul(result, 31) + (this.t1j_1 == null ? 0 : this.t1j_1.hashCode()) | 0;
+  result = imul(result, 31) + (this.u1j_1 == null ? 0 : this.u1j_1.hashCode()) | 0;
+  result = imul(result, 31) + (this.v1j_1 == null ? 0 : this.v1j_1.hashCode()) | 0;
+  result = imul(result, 31) + hashCode(this.w1j_1) | 0;
+  result = imul(result, 31) + hashCode(this.x1j_1) | 0;
+  result = imul(result, 31) + (this.y1j_1 == null ? 0 : getStringHashCode(this.y1j_1)) | 0;
+  result = imul(result, 31) + (this.z1j_1 == null ? 0 : getStringHashCode(this.z1j_1)) | 0;
+  result = imul(result, 31) + hashCode(this.a1k_1) | 0;
   return result;
 };
 protoOf(GraphMetadata).equals = function (other) {
@@ -3669,143 +4009,147 @@ protoOf(GraphMetadata).equals = function (other) {
     return true;
   if (!(other instanceof GraphMetadata))
     return false;
-  if (!(this.graph_1 === other.graph_1))
+  if (!(this.o1j_1 === other.o1j_1))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.p1j_1 === other.p1j_1))
     return false;
-  if (!equals(this.scopes_1, other.scopes_1))
+  if (!equals(this.q1j_1, other.q1j_1))
     return false;
-  if (!equals(this.aggregationScopes_1, other.aggregationScopes_1))
+  if (!equals(this.r1j_1, other.r1j_1))
     return false;
-  if (!equals(this.roots_1, other.roots_1))
+  if (!equals(this.s1j_1, other.s1j_1))
     return false;
-  if (!equals(this.extensions_1, other.extensions_1))
+  if (!equals(this.t1j_1, other.t1j_1))
     return false;
-  if (!equals(this.config_1, other.config_1))
+  if (!equals(this.u1j_1, other.u1j_1))
     return false;
-  if (!equals(this.stats_1, other.stats_1))
+  if (!equals(this.v1j_1, other.v1j_1))
     return false;
-  if (!equals(this.bindings_1, other.bindings_1))
+  if (!equals(this.w1j_1, other.w1j_1))
     return false;
-  if (!equals(this.bindingExplanations_1, other.bindingExplanations_1))
+  if (!equals(this.x1j_1, other.x1j_1))
     return false;
-  if (!(this.graphType_1 == other.graphType_1))
+  if (!(this.y1j_1 == other.y1j_1))
     return false;
-  if (!(this.parentGraph_1 == other.parentGraph_1))
+  if (!(this.z1j_1 == other.z1j_1))
     return false;
-  if (!equals(this.includedGraphs_1, other.includedGraphs_1))
+  if (!equals(this.a1k_1, other.a1k_1))
     return false;
   return true;
 };
-function Companion_16() {
+var GraphStatsMetadata$Companion$instance;
+var GraphStatsMetadata$$serializer$instance;
+function GraphStatsMetadata$$serializer$getInstance() {
+  if (GraphStatsMetadata$$serializer$instance == null)
+    new GraphStatsMetadata$$serializer();
+  return GraphStatsMetadata$$serializer$instance;
 }
-var Companion_instance_17;
-function Companion_getInstance_16() {
-  return Companion_instance_17;
+function GraphStatsMetadata$Companion() {
 }
-function $serializer_17() {
-  $serializer_instance_17 = this;
+function GraphStatsMetadata$$serializer() {
+  GraphStatsMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.GraphStatsMetadata', this, 22);
-  tmp0_serialDesc.addElement_5pzumi_k$('providerFactories', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindsCallables', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('multibindsCallables', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('optionalBindings', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('accessors', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('injectors', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('graphExtensionAccessors', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('graphExtensionFactories', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('includedGraphs', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindingContainers', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('dynamicBindings', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('graphPrivateKeys', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('publishedBindsKeys', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('populatedKeys', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('validatedKeys', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('reachableKeys', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('deferredKeys', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('unusedInputs', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('providerProperties', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('scopedProviderProperties', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('shards', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('optimizations', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('providerFactories', true);
+  tmp0_serialDesc.ct('bindsCallables', true);
+  tmp0_serialDesc.ct('multibindsCallables', true);
+  tmp0_serialDesc.ct('optionalBindings', true);
+  tmp0_serialDesc.ct('accessors', true);
+  tmp0_serialDesc.ct('injectors', true);
+  tmp0_serialDesc.ct('graphExtensionAccessors', true);
+  tmp0_serialDesc.ct('graphExtensionFactories', true);
+  tmp0_serialDesc.ct('includedGraphs', true);
+  tmp0_serialDesc.ct('bindingContainers', true);
+  tmp0_serialDesc.ct('dynamicBindings', true);
+  tmp0_serialDesc.ct('graphPrivateKeys', true);
+  tmp0_serialDesc.ct('publishedBindsKeys', true);
+  tmp0_serialDesc.ct('populatedKeys', true);
+  tmp0_serialDesc.ct('validatedKeys', true);
+  tmp0_serialDesc.ct('reachableKeys', true);
+  tmp0_serialDesc.ct('deferredKeys', true);
+  tmp0_serialDesc.ct('unusedInputs', true);
+  tmp0_serialDesc.ct('providerProperties', true);
+  tmp0_serialDesc.ct('scopedProviderProperties', true);
+  tmp0_serialDesc.ct('shards', true);
+  tmp0_serialDesc.ct('optimizations', true);
+  this.z1o_1 = tmp0_serialDesc;
 }
-protoOf($serializer_17).serialize_mxpyzc_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 0) ? true : !(value.providerFactories_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 0, value.providerFactories_1);
+protoOf(GraphStatsMetadata$$serializer).a1p = function (encoder, value) {
+  var tmp0_desc = this.z1o_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  if (tmp1_output.hn(tmp0_desc, 0) ? true : !(value.b1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 0, value.b1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !(value.bindsCallables_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 1, value.bindsCallables_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !(value.c1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 1, value.c1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.multibindsCallables_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 2, value.multibindsCallables_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.d1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 2, value.d1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 3) ? true : !(value.optionalBindings_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 3, value.optionalBindings_1);
+  if (tmp1_output.hn(tmp0_desc, 3) ? true : !(value.e1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 3, value.e1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 4) ? true : !(value.accessors_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 4, value.accessors_1);
+  if (tmp1_output.hn(tmp0_desc, 4) ? true : !(value.f1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 4, value.f1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 5) ? true : !(value.injectors_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 5, value.injectors_1);
+  if (tmp1_output.hn(tmp0_desc, 5) ? true : !(value.g1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 5, value.g1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 6) ? true : !(value.graphExtensionAccessors_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 6, value.graphExtensionAccessors_1);
+  if (tmp1_output.hn(tmp0_desc, 6) ? true : !(value.h1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 6, value.h1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 7) ? true : !(value.graphExtensionFactories_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 7, value.graphExtensionFactories_1);
+  if (tmp1_output.hn(tmp0_desc, 7) ? true : !(value.i1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 7, value.i1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 8) ? true : !(value.includedGraphs_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 8, value.includedGraphs_1);
+  if (tmp1_output.hn(tmp0_desc, 8) ? true : !(value.j1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 8, value.j1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 9) ? true : !(value.bindingContainers_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 9, value.bindingContainers_1);
+  if (tmp1_output.hn(tmp0_desc, 9) ? true : !(value.k1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 9, value.k1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 10) ? true : !(value.dynamicBindings_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 10, value.dynamicBindings_1);
+  if (tmp1_output.hn(tmp0_desc, 10) ? true : !(value.l1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 10, value.l1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 11) ? true : !(value.graphPrivateKeys_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 11, value.graphPrivateKeys_1);
+  if (tmp1_output.hn(tmp0_desc, 11) ? true : !(value.m1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 11, value.m1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 12) ? true : !(value.publishedBindsKeys_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 12, value.publishedBindsKeys_1);
+  if (tmp1_output.hn(tmp0_desc, 12) ? true : !(value.n1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 12, value.n1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 13) ? true : !(value.populatedKeys_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 13, value.populatedKeys_1);
+  if (tmp1_output.hn(tmp0_desc, 13) ? true : !(value.o1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 13, value.o1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 14) ? true : !(value.validatedKeys_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 14, value.validatedKeys_1);
+  if (tmp1_output.hn(tmp0_desc, 14) ? true : !(value.p1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 14, value.p1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 15) ? true : !(value.reachableKeys_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 15, value.reachableKeys_1);
+  if (tmp1_output.hn(tmp0_desc, 15) ? true : !(value.q1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 15, value.q1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 16) ? true : !(value.deferredKeys_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 16, value.deferredKeys_1);
+  if (tmp1_output.hn(tmp0_desc, 16) ? true : !(value.r1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 16, value.r1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 17) ? true : !(value.unusedInputs_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 17, value.unusedInputs_1);
+  if (tmp1_output.hn(tmp0_desc, 17) ? true : !(value.s1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 17, value.s1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 18) ? true : !(value.providerProperties_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 18, value.providerProperties_1);
+  if (tmp1_output.hn(tmp0_desc, 18) ? true : !(value.t1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 18, value.t1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 19) ? true : !(value.scopedProviderProperties_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 19, value.scopedProviderProperties_1);
+  if (tmp1_output.hn(tmp0_desc, 19) ? true : !(value.u1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 19, value.u1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 20) ? true : !(value.shards_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 20, value.shards_1);
+  if (tmp1_output.hn(tmp0_desc, 20) ? true : !(value.v1p_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 20, value.v1p_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 21) ? true : !value.optimizations_1.equals(new GraphOptimizationStatsMetadata())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 21, $serializer_getInstance_35(), value.optimizations_1);
+  if (tmp1_output.hn(tmp0_desc, 21) ? true : !value.w1p_1.equals(new GraphOptimizationStatsMetadata())) {
+    tmp1_output.bn(tmp0_desc, 21, GraphOptimizationStatsMetadata$$serializer$getInstance(), value.w1p_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_17).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_mxpyzc_k$(encoder, value instanceof GraphStatsMetadata ? value : THROW_CCE());
+protoOf(GraphStatsMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.a1p(encoder, tmp instanceof GraphStatsMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_17).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(GraphStatsMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.z1o_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -3831,265 +4175,259 @@ protoOf($serializer_17).deserialize_sy6x50_k$ = function (decoder) {
   var tmp23_local19 = 0;
   var tmp24_local20 = 0;
   var tmp25_local21 = null;
-  var tmp26_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp26_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 0);
+  var tmp26_input = decoder.kl(tmp0_desc);
+  if (tmp26_input.am()) {
+    tmp4_local0 = tmp26_input.pl(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp26_input.pl(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp26_input.pl(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp26_input.pl(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp26_input.pl(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 5);
+    tmp9_local5 = tmp26_input.pl(tmp0_desc, 5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
-    tmp10_local6 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 6);
+    tmp10_local6 = tmp26_input.pl(tmp0_desc, 6);
     tmp3_bitMask0 = tmp3_bitMask0 | 64;
-    tmp11_local7 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 7);
+    tmp11_local7 = tmp26_input.pl(tmp0_desc, 7);
     tmp3_bitMask0 = tmp3_bitMask0 | 128;
-    tmp12_local8 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 8);
+    tmp12_local8 = tmp26_input.pl(tmp0_desc, 8);
     tmp3_bitMask0 = tmp3_bitMask0 | 256;
-    tmp13_local9 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 9);
+    tmp13_local9 = tmp26_input.pl(tmp0_desc, 9);
     tmp3_bitMask0 = tmp3_bitMask0 | 512;
-    tmp14_local10 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 10);
+    tmp14_local10 = tmp26_input.pl(tmp0_desc, 10);
     tmp3_bitMask0 = tmp3_bitMask0 | 1024;
-    tmp15_local11 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 11);
+    tmp15_local11 = tmp26_input.pl(tmp0_desc, 11);
     tmp3_bitMask0 = tmp3_bitMask0 | 2048;
-    tmp16_local12 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 12);
+    tmp16_local12 = tmp26_input.pl(tmp0_desc, 12);
     tmp3_bitMask0 = tmp3_bitMask0 | 4096;
-    tmp17_local13 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 13);
+    tmp17_local13 = tmp26_input.pl(tmp0_desc, 13);
     tmp3_bitMask0 = tmp3_bitMask0 | 8192;
-    tmp18_local14 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 14);
+    tmp18_local14 = tmp26_input.pl(tmp0_desc, 14);
     tmp3_bitMask0 = tmp3_bitMask0 | 16384;
-    tmp19_local15 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 15);
+    tmp19_local15 = tmp26_input.pl(tmp0_desc, 15);
     tmp3_bitMask0 = tmp3_bitMask0 | 32768;
-    tmp20_local16 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 16);
+    tmp20_local16 = tmp26_input.pl(tmp0_desc, 16);
     tmp3_bitMask0 = tmp3_bitMask0 | 65536;
-    tmp21_local17 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 17);
+    tmp21_local17 = tmp26_input.pl(tmp0_desc, 17);
     tmp3_bitMask0 = tmp3_bitMask0 | 131072;
-    tmp22_local18 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 18);
+    tmp22_local18 = tmp26_input.pl(tmp0_desc, 18);
     tmp3_bitMask0 = tmp3_bitMask0 | 262144;
-    tmp23_local19 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 19);
+    tmp23_local19 = tmp26_input.pl(tmp0_desc, 19);
     tmp3_bitMask0 = tmp3_bitMask0 | 524288;
-    tmp24_local20 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 20);
+    tmp24_local20 = tmp26_input.pl(tmp0_desc, 20);
     tmp3_bitMask0 = tmp3_bitMask0 | 1048576;
-    tmp25_local21 = tmp26_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 21, $serializer_getInstance_35(), tmp25_local21);
+    tmp25_local21 = tmp26_input.wl(tmp0_desc, 21, GraphOptimizationStatsMetadata$$serializer$getInstance(), tmp25_local21);
     tmp3_bitMask0 = tmp3_bitMask0 | 2097152;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp26_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp26_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp26_input.pl(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp26_input.pl(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp26_input.pl(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp26_input.pl(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp26_input.pl(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 5);
+          tmp9_local5 = tmp26_input.pl(tmp0_desc, 5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         case 6:
-          tmp10_local6 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 6);
+          tmp10_local6 = tmp26_input.pl(tmp0_desc, 6);
           tmp3_bitMask0 = tmp3_bitMask0 | 64;
           break;
         case 7:
-          tmp11_local7 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 7);
+          tmp11_local7 = tmp26_input.pl(tmp0_desc, 7);
           tmp3_bitMask0 = tmp3_bitMask0 | 128;
           break;
         case 8:
-          tmp12_local8 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 8);
+          tmp12_local8 = tmp26_input.pl(tmp0_desc, 8);
           tmp3_bitMask0 = tmp3_bitMask0 | 256;
           break;
         case 9:
-          tmp13_local9 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 9);
+          tmp13_local9 = tmp26_input.pl(tmp0_desc, 9);
           tmp3_bitMask0 = tmp3_bitMask0 | 512;
           break;
         case 10:
-          tmp14_local10 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 10);
+          tmp14_local10 = tmp26_input.pl(tmp0_desc, 10);
           tmp3_bitMask0 = tmp3_bitMask0 | 1024;
           break;
         case 11:
-          tmp15_local11 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 11);
+          tmp15_local11 = tmp26_input.pl(tmp0_desc, 11);
           tmp3_bitMask0 = tmp3_bitMask0 | 2048;
           break;
         case 12:
-          tmp16_local12 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 12);
+          tmp16_local12 = tmp26_input.pl(tmp0_desc, 12);
           tmp3_bitMask0 = tmp3_bitMask0 | 4096;
           break;
         case 13:
-          tmp17_local13 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 13);
+          tmp17_local13 = tmp26_input.pl(tmp0_desc, 13);
           tmp3_bitMask0 = tmp3_bitMask0 | 8192;
           break;
         case 14:
-          tmp18_local14 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 14);
+          tmp18_local14 = tmp26_input.pl(tmp0_desc, 14);
           tmp3_bitMask0 = tmp3_bitMask0 | 16384;
           break;
         case 15:
-          tmp19_local15 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 15);
+          tmp19_local15 = tmp26_input.pl(tmp0_desc, 15);
           tmp3_bitMask0 = tmp3_bitMask0 | 32768;
           break;
         case 16:
-          tmp20_local16 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 16);
+          tmp20_local16 = tmp26_input.pl(tmp0_desc, 16);
           tmp3_bitMask0 = tmp3_bitMask0 | 65536;
           break;
         case 17:
-          tmp21_local17 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 17);
+          tmp21_local17 = tmp26_input.pl(tmp0_desc, 17);
           tmp3_bitMask0 = tmp3_bitMask0 | 131072;
           break;
         case 18:
-          tmp22_local18 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 18);
+          tmp22_local18 = tmp26_input.pl(tmp0_desc, 18);
           tmp3_bitMask0 = tmp3_bitMask0 | 262144;
           break;
         case 19:
-          tmp23_local19 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 19);
+          tmp23_local19 = tmp26_input.pl(tmp0_desc, 19);
           tmp3_bitMask0 = tmp3_bitMask0 | 524288;
           break;
         case 20:
-          tmp24_local20 = tmp26_input.decodeIntElement_941u6a_k$(tmp0_desc, 20);
+          tmp24_local20 = tmp26_input.pl(tmp0_desc, 20);
           tmp3_bitMask0 = tmp3_bitMask0 | 1048576;
           break;
         case 21:
-          tmp25_local21 = tmp26_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 21, $serializer_getInstance_35(), tmp25_local21);
+          tmp25_local21 = tmp26_input.wl(tmp0_desc, 21, GraphOptimizationStatsMetadata$$serializer$getInstance(), tmp25_local21);
           tmp3_bitMask0 = tmp3_bitMask0 | 2097152;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp26_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return GraphStatsMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, tmp15_local11, tmp16_local12, tmp17_local13, tmp18_local14, tmp19_local15, tmp20_local16, tmp21_local17, tmp22_local18, tmp23_local19, tmp24_local20, tmp25_local21, null);
+  tmp26_input.ll(tmp0_desc);
+  return GraphStatsMetadata$GraphStatsMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, tmp15_local11, tmp16_local12, tmp17_local13, tmp18_local14, tmp19_local15, tmp20_local16, tmp21_local17, tmp22_local18, tmp23_local19, tmp24_local20, tmp25_local21, null);
 };
-protoOf($serializer_17).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(GraphStatsMetadata$$serializer).ii = function () {
+  return this.z1o_1;
 };
-protoOf($serializer_17).childSerializers_5ghqw5_k$ = function () {
+protoOf(GraphStatsMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), $serializer_getInstance_35()];
+  return [IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), GraphOptimizationStatsMetadata$$serializer$getInstance()];
 };
-var $serializer_instance_17;
-function $serializer_getInstance_17() {
-  if ($serializer_instance_17 == null)
-    new $serializer_17();
-  return $serializer_instance_17;
-}
-function GraphStatsMetadata_init_$Init$(seen0, providerFactories, bindsCallables, multibindsCallables, optionalBindings, accessors, injectors, graphExtensionAccessors, graphExtensionFactories, includedGraphs, bindingContainers, dynamicBindings, graphPrivateKeys, publishedBindsKeys, populatedKeys, validatedKeys, reachableKeys, deferredKeys, unusedInputs, providerProperties, scopedProviderProperties, shards, optimizations, serializationConstructorMarker, $this) {
+function GraphStatsMetadata$GraphStatsMetadata_init_$Init$(seen0, providerFactories, bindsCallables, multibindsCallables, optionalBindings, accessors, injectors, graphExtensionAccessors, graphExtensionFactories, includedGraphs, bindingContainers, dynamicBindings, graphPrivateKeys, publishedBindsKeys, populatedKeys, validatedKeys, reachableKeys, deferredKeys, unusedInputs, providerProperties, scopedProviderProperties, shards, optimizations, serializationConstructorMarker, $this) {
   if (!(0 === (0 & seen0))) {
-    throwMissingFieldException(seen0, 0, $serializer_getInstance_17().descriptor_1);
+    throwMissingFieldException(seen0, 0, GraphStatsMetadata$$serializer$getInstance().z1o_1);
   }
   if (0 === (seen0 & 1))
-    $this.providerFactories_1 = 0;
+    $this.b1p_1 = 0;
   else
-    $this.providerFactories_1 = providerFactories;
+    $this.b1p_1 = providerFactories;
   if (0 === (seen0 & 2))
-    $this.bindsCallables_1 = 0;
+    $this.c1p_1 = 0;
   else
-    $this.bindsCallables_1 = bindsCallables;
+    $this.c1p_1 = bindsCallables;
   if (0 === (seen0 & 4))
-    $this.multibindsCallables_1 = 0;
+    $this.d1p_1 = 0;
   else
-    $this.multibindsCallables_1 = multibindsCallables;
+    $this.d1p_1 = multibindsCallables;
   if (0 === (seen0 & 8))
-    $this.optionalBindings_1 = 0;
+    $this.e1p_1 = 0;
   else
-    $this.optionalBindings_1 = optionalBindings;
+    $this.e1p_1 = optionalBindings;
   if (0 === (seen0 & 16))
-    $this.accessors_1 = 0;
+    $this.f1p_1 = 0;
   else
-    $this.accessors_1 = accessors;
+    $this.f1p_1 = accessors;
   if (0 === (seen0 & 32))
-    $this.injectors_1 = 0;
+    $this.g1p_1 = 0;
   else
-    $this.injectors_1 = injectors;
+    $this.g1p_1 = injectors;
   if (0 === (seen0 & 64))
-    $this.graphExtensionAccessors_1 = 0;
+    $this.h1p_1 = 0;
   else
-    $this.graphExtensionAccessors_1 = graphExtensionAccessors;
+    $this.h1p_1 = graphExtensionAccessors;
   if (0 === (seen0 & 128))
-    $this.graphExtensionFactories_1 = 0;
+    $this.i1p_1 = 0;
   else
-    $this.graphExtensionFactories_1 = graphExtensionFactories;
+    $this.i1p_1 = graphExtensionFactories;
   if (0 === (seen0 & 256))
-    $this.includedGraphs_1 = 0;
+    $this.j1p_1 = 0;
   else
-    $this.includedGraphs_1 = includedGraphs;
+    $this.j1p_1 = includedGraphs;
   if (0 === (seen0 & 512))
-    $this.bindingContainers_1 = 0;
+    $this.k1p_1 = 0;
   else
-    $this.bindingContainers_1 = bindingContainers;
+    $this.k1p_1 = bindingContainers;
   if (0 === (seen0 & 1024))
-    $this.dynamicBindings_1 = 0;
+    $this.l1p_1 = 0;
   else
-    $this.dynamicBindings_1 = dynamicBindings;
+    $this.l1p_1 = dynamicBindings;
   if (0 === (seen0 & 2048))
-    $this.graphPrivateKeys_1 = 0;
+    $this.m1p_1 = 0;
   else
-    $this.graphPrivateKeys_1 = graphPrivateKeys;
+    $this.m1p_1 = graphPrivateKeys;
   if (0 === (seen0 & 4096))
-    $this.publishedBindsKeys_1 = 0;
+    $this.n1p_1 = 0;
   else
-    $this.publishedBindsKeys_1 = publishedBindsKeys;
+    $this.n1p_1 = publishedBindsKeys;
   if (0 === (seen0 & 8192))
-    $this.populatedKeys_1 = 0;
+    $this.o1p_1 = 0;
   else
-    $this.populatedKeys_1 = populatedKeys;
+    $this.o1p_1 = populatedKeys;
   if (0 === (seen0 & 16384))
-    $this.validatedKeys_1 = 0;
+    $this.p1p_1 = 0;
   else
-    $this.validatedKeys_1 = validatedKeys;
+    $this.p1p_1 = validatedKeys;
   if (0 === (seen0 & 32768))
-    $this.reachableKeys_1 = 0;
+    $this.q1p_1 = 0;
   else
-    $this.reachableKeys_1 = reachableKeys;
+    $this.q1p_1 = reachableKeys;
   if (0 === (seen0 & 65536))
-    $this.deferredKeys_1 = 0;
+    $this.r1p_1 = 0;
   else
-    $this.deferredKeys_1 = deferredKeys;
+    $this.r1p_1 = deferredKeys;
   if (0 === (seen0 & 131072))
-    $this.unusedInputs_1 = 0;
+    $this.s1p_1 = 0;
   else
-    $this.unusedInputs_1 = unusedInputs;
+    $this.s1p_1 = unusedInputs;
   if (0 === (seen0 & 262144))
-    $this.providerProperties_1 = 0;
+    $this.t1p_1 = 0;
   else
-    $this.providerProperties_1 = providerProperties;
+    $this.t1p_1 = providerProperties;
   if (0 === (seen0 & 524288))
-    $this.scopedProviderProperties_1 = 0;
+    $this.u1p_1 = 0;
   else
-    $this.scopedProviderProperties_1 = scopedProviderProperties;
+    $this.u1p_1 = scopedProviderProperties;
   if (0 === (seen0 & 1048576))
-    $this.shards_1 = 0;
+    $this.v1p_1 = 0;
   else
-    $this.shards_1 = shards;
+    $this.v1p_1 = shards;
   if (0 === (seen0 & 2097152))
-    $this.optimizations_1 = new GraphOptimizationStatsMetadata();
+    $this.w1p_1 = new GraphOptimizationStatsMetadata();
   else
-    $this.optimizations_1 = optimizations;
+    $this.w1p_1 = optimizations;
   return $this;
 }
-function GraphStatsMetadata_init_$Create$(seen0, providerFactories, bindsCallables, multibindsCallables, optionalBindings, accessors, injectors, graphExtensionAccessors, graphExtensionFactories, includedGraphs, bindingContainers, dynamicBindings, graphPrivateKeys, publishedBindsKeys, populatedKeys, validatedKeys, reachableKeys, deferredKeys, unusedInputs, providerProperties, scopedProviderProperties, shards, optimizations, serializationConstructorMarker) {
-  return GraphStatsMetadata_init_$Init$(seen0, providerFactories, bindsCallables, multibindsCallables, optionalBindings, accessors, injectors, graphExtensionAccessors, graphExtensionFactories, includedGraphs, bindingContainers, dynamicBindings, graphPrivateKeys, publishedBindsKeys, populatedKeys, validatedKeys, reachableKeys, deferredKeys, unusedInputs, providerProperties, scopedProviderProperties, shards, optimizations, serializationConstructorMarker, objectCreate(protoOf(GraphStatsMetadata)));
+function GraphStatsMetadata$GraphStatsMetadata_init_$Create$(seen0, providerFactories, bindsCallables, multibindsCallables, optionalBindings, accessors, injectors, graphExtensionAccessors, graphExtensionFactories, includedGraphs, bindingContainers, dynamicBindings, graphPrivateKeys, publishedBindsKeys, populatedKeys, validatedKeys, reachableKeys, deferredKeys, unusedInputs, providerProperties, scopedProviderProperties, shards, optimizations, serializationConstructorMarker) {
+  return GraphStatsMetadata$GraphStatsMetadata_init_$Init$(seen0, providerFactories, bindsCallables, multibindsCallables, optionalBindings, accessors, injectors, graphExtensionAccessors, graphExtensionFactories, includedGraphs, bindingContainers, dynamicBindings, graphPrivateKeys, publishedBindsKeys, populatedKeys, validatedKeys, reachableKeys, deferredKeys, unusedInputs, providerProperties, scopedProviderProperties, shards, optimizations, serializationConstructorMarker, objectCreate(protoOf(GraphStatsMetadata)));
 }
 function GraphStatsMetadata(providerFactories, bindsCallables, multibindsCallables, optionalBindings, accessors, injectors, graphExtensionAccessors, graphExtensionFactories, includedGraphs, bindingContainers, dynamicBindings, graphPrivateKeys, publishedBindsKeys, populatedKeys, validatedKeys, reachableKeys, deferredKeys, unusedInputs, providerProperties, scopedProviderProperties, shards, optimizations) {
   providerFactories = providerFactories === VOID ? 0 : providerFactories;
@@ -4114,55 +4452,55 @@ function GraphStatsMetadata(providerFactories, bindsCallables, multibindsCallabl
   scopedProviderProperties = scopedProviderProperties === VOID ? 0 : scopedProviderProperties;
   shards = shards === VOID ? 0 : shards;
   optimizations = optimizations === VOID ? new GraphOptimizationStatsMetadata() : optimizations;
-  this.providerFactories_1 = providerFactories;
-  this.bindsCallables_1 = bindsCallables;
-  this.multibindsCallables_1 = multibindsCallables;
-  this.optionalBindings_1 = optionalBindings;
-  this.accessors_1 = accessors;
-  this.injectors_1 = injectors;
-  this.graphExtensionAccessors_1 = graphExtensionAccessors;
-  this.graphExtensionFactories_1 = graphExtensionFactories;
-  this.includedGraphs_1 = includedGraphs;
-  this.bindingContainers_1 = bindingContainers;
-  this.dynamicBindings_1 = dynamicBindings;
-  this.graphPrivateKeys_1 = graphPrivateKeys;
-  this.publishedBindsKeys_1 = publishedBindsKeys;
-  this.populatedKeys_1 = populatedKeys;
-  this.validatedKeys_1 = validatedKeys;
-  this.reachableKeys_1 = reachableKeys;
-  this.deferredKeys_1 = deferredKeys;
-  this.unusedInputs_1 = unusedInputs;
-  this.providerProperties_1 = providerProperties;
-  this.scopedProviderProperties_1 = scopedProviderProperties;
-  this.shards_1 = shards;
-  this.optimizations_1 = optimizations;
+  this.b1p_1 = providerFactories;
+  this.c1p_1 = bindsCallables;
+  this.d1p_1 = multibindsCallables;
+  this.e1p_1 = optionalBindings;
+  this.f1p_1 = accessors;
+  this.g1p_1 = injectors;
+  this.h1p_1 = graphExtensionAccessors;
+  this.i1p_1 = graphExtensionFactories;
+  this.j1p_1 = includedGraphs;
+  this.k1p_1 = bindingContainers;
+  this.l1p_1 = dynamicBindings;
+  this.m1p_1 = graphPrivateKeys;
+  this.n1p_1 = publishedBindsKeys;
+  this.o1p_1 = populatedKeys;
+  this.p1p_1 = validatedKeys;
+  this.q1p_1 = reachableKeys;
+  this.r1p_1 = deferredKeys;
+  this.s1p_1 = unusedInputs;
+  this.t1p_1 = providerProperties;
+  this.u1p_1 = scopedProviderProperties;
+  this.v1p_1 = shards;
+  this.w1p_1 = optimizations;
 }
 protoOf(GraphStatsMetadata).toString = function () {
-  return 'GraphStatsMetadata(providerFactories=' + this.providerFactories_1 + ', bindsCallables=' + this.bindsCallables_1 + ', multibindsCallables=' + this.multibindsCallables_1 + ', optionalBindings=' + this.optionalBindings_1 + ', accessors=' + this.accessors_1 + ', injectors=' + this.injectors_1 + ', graphExtensionAccessors=' + this.graphExtensionAccessors_1 + ', graphExtensionFactories=' + this.graphExtensionFactories_1 + ', includedGraphs=' + this.includedGraphs_1 + ', bindingContainers=' + this.bindingContainers_1 + ', dynamicBindings=' + this.dynamicBindings_1 + ', graphPrivateKeys=' + this.graphPrivateKeys_1 + ', publishedBindsKeys=' + this.publishedBindsKeys_1 + ', populatedKeys=' + this.populatedKeys_1 + ', validatedKeys=' + this.validatedKeys_1 + ', reachableKeys=' + this.reachableKeys_1 + ', deferredKeys=' + this.deferredKeys_1 + ', unusedInputs=' + this.unusedInputs_1 + ', providerProperties=' + this.providerProperties_1 + ', scopedProviderProperties=' + this.scopedProviderProperties_1 + ', shards=' + this.shards_1 + ', optimizations=' + this.optimizations_1.toString() + ')';
+  return 'GraphStatsMetadata(' + 'providerFactories=' + this.b1p_1 + ', ' + 'bindsCallables=' + this.c1p_1 + ', ' + 'multibindsCallables=' + this.d1p_1 + ', ' + 'optionalBindings=' + this.e1p_1 + ', ' + 'accessors=' + this.f1p_1 + ', ' + 'injectors=' + this.g1p_1 + ', ' + 'graphExtensionAccessors=' + this.h1p_1 + ', ' + 'graphExtensionFactories=' + this.i1p_1 + ', ' + 'includedGraphs=' + this.j1p_1 + ', ' + 'bindingContainers=' + this.k1p_1 + ', ' + 'dynamicBindings=' + this.l1p_1 + ', ' + 'graphPrivateKeys=' + this.m1p_1 + ', ' + 'publishedBindsKeys=' + this.n1p_1 + ', ' + 'populatedKeys=' + this.o1p_1 + ', ' + 'validatedKeys=' + this.p1p_1 + ', ' + 'reachableKeys=' + this.q1p_1 + ', ' + 'deferredKeys=' + this.r1p_1 + ', ' + 'unusedInputs=' + this.s1p_1 + ', ' + 'providerProperties=' + this.t1p_1 + ', ' + 'scopedProviderProperties=' + this.u1p_1 + ', ' + 'shards=' + this.v1p_1 + ', ' + 'optimizations=' + this.w1p_1.toString() + ')';
 };
 protoOf(GraphStatsMetadata).hashCode = function () {
-  var result = this.providerFactories_1;
-  result = imul(result, 31) + this.bindsCallables_1 | 0;
-  result = imul(result, 31) + this.multibindsCallables_1 | 0;
-  result = imul(result, 31) + this.optionalBindings_1 | 0;
-  result = imul(result, 31) + this.accessors_1 | 0;
-  result = imul(result, 31) + this.injectors_1 | 0;
-  result = imul(result, 31) + this.graphExtensionAccessors_1 | 0;
-  result = imul(result, 31) + this.graphExtensionFactories_1 | 0;
-  result = imul(result, 31) + this.includedGraphs_1 | 0;
-  result = imul(result, 31) + this.bindingContainers_1 | 0;
-  result = imul(result, 31) + this.dynamicBindings_1 | 0;
-  result = imul(result, 31) + this.graphPrivateKeys_1 | 0;
-  result = imul(result, 31) + this.publishedBindsKeys_1 | 0;
-  result = imul(result, 31) + this.populatedKeys_1 | 0;
-  result = imul(result, 31) + this.validatedKeys_1 | 0;
-  result = imul(result, 31) + this.reachableKeys_1 | 0;
-  result = imul(result, 31) + this.deferredKeys_1 | 0;
-  result = imul(result, 31) + this.unusedInputs_1 | 0;
-  result = imul(result, 31) + this.providerProperties_1 | 0;
-  result = imul(result, 31) + this.scopedProviderProperties_1 | 0;
-  result = imul(result, 31) + this.shards_1 | 0;
-  result = imul(result, 31) + this.optimizations_1.hashCode() | 0;
+  var result = this.b1p_1;
+  result = imul(result, 31) + this.c1p_1 | 0;
+  result = imul(result, 31) + this.d1p_1 | 0;
+  result = imul(result, 31) + this.e1p_1 | 0;
+  result = imul(result, 31) + this.f1p_1 | 0;
+  result = imul(result, 31) + this.g1p_1 | 0;
+  result = imul(result, 31) + this.h1p_1 | 0;
+  result = imul(result, 31) + this.i1p_1 | 0;
+  result = imul(result, 31) + this.j1p_1 | 0;
+  result = imul(result, 31) + this.k1p_1 | 0;
+  result = imul(result, 31) + this.l1p_1 | 0;
+  result = imul(result, 31) + this.m1p_1 | 0;
+  result = imul(result, 31) + this.n1p_1 | 0;
+  result = imul(result, 31) + this.o1p_1 | 0;
+  result = imul(result, 31) + this.p1p_1 | 0;
+  result = imul(result, 31) + this.q1p_1 | 0;
+  result = imul(result, 31) + this.r1p_1 | 0;
+  result = imul(result, 31) + this.s1p_1 | 0;
+  result = imul(result, 31) + this.t1p_1 | 0;
+  result = imul(result, 31) + this.u1p_1 | 0;
+  result = imul(result, 31) + this.v1p_1 | 0;
+  result = imul(result, 31) + this.w1p_1.hashCode() | 0;
   return result;
 };
 protoOf(GraphStatsMetadata).equals = function (other) {
@@ -4170,148 +4508,171 @@ protoOf(GraphStatsMetadata).equals = function (other) {
     return true;
   if (!(other instanceof GraphStatsMetadata))
     return false;
-  if (!(this.providerFactories_1 === other.providerFactories_1))
+  if (!(this.b1p_1 === other.b1p_1))
     return false;
-  if (!(this.bindsCallables_1 === other.bindsCallables_1))
+  if (!(this.c1p_1 === other.c1p_1))
     return false;
-  if (!(this.multibindsCallables_1 === other.multibindsCallables_1))
+  if (!(this.d1p_1 === other.d1p_1))
     return false;
-  if (!(this.optionalBindings_1 === other.optionalBindings_1))
+  if (!(this.e1p_1 === other.e1p_1))
     return false;
-  if (!(this.accessors_1 === other.accessors_1))
+  if (!(this.f1p_1 === other.f1p_1))
     return false;
-  if (!(this.injectors_1 === other.injectors_1))
+  if (!(this.g1p_1 === other.g1p_1))
     return false;
-  if (!(this.graphExtensionAccessors_1 === other.graphExtensionAccessors_1))
+  if (!(this.h1p_1 === other.h1p_1))
     return false;
-  if (!(this.graphExtensionFactories_1 === other.graphExtensionFactories_1))
+  if (!(this.i1p_1 === other.i1p_1))
     return false;
-  if (!(this.includedGraphs_1 === other.includedGraphs_1))
+  if (!(this.j1p_1 === other.j1p_1))
     return false;
-  if (!(this.bindingContainers_1 === other.bindingContainers_1))
+  if (!(this.k1p_1 === other.k1p_1))
     return false;
-  if (!(this.dynamicBindings_1 === other.dynamicBindings_1))
+  if (!(this.l1p_1 === other.l1p_1))
     return false;
-  if (!(this.graphPrivateKeys_1 === other.graphPrivateKeys_1))
+  if (!(this.m1p_1 === other.m1p_1))
     return false;
-  if (!(this.publishedBindsKeys_1 === other.publishedBindsKeys_1))
+  if (!(this.n1p_1 === other.n1p_1))
     return false;
-  if (!(this.populatedKeys_1 === other.populatedKeys_1))
+  if (!(this.o1p_1 === other.o1p_1))
     return false;
-  if (!(this.validatedKeys_1 === other.validatedKeys_1))
+  if (!(this.p1p_1 === other.p1p_1))
     return false;
-  if (!(this.reachableKeys_1 === other.reachableKeys_1))
+  if (!(this.q1p_1 === other.q1p_1))
     return false;
-  if (!(this.deferredKeys_1 === other.deferredKeys_1))
+  if (!(this.r1p_1 === other.r1p_1))
     return false;
-  if (!(this.unusedInputs_1 === other.unusedInputs_1))
+  if (!(this.s1p_1 === other.s1p_1))
     return false;
-  if (!(this.providerProperties_1 === other.providerProperties_1))
+  if (!(this.t1p_1 === other.t1p_1))
     return false;
-  if (!(this.scopedProviderProperties_1 === other.scopedProviderProperties_1))
+  if (!(this.u1p_1 === other.u1p_1))
     return false;
-  if (!(this.shards_1 === other.shards_1))
+  if (!(this.v1p_1 === other.v1p_1))
     return false;
-  if (!this.optimizations_1.equals(other.optimizations_1))
+  if (!this.w1p_1.equals(other.w1p_1))
     return false;
   return true;
 };
-function BindingMetadata$Companion$$childSerializers$_anonymous__1o8lg6() {
-  return new ArrayListSerializer($serializer_getInstance_21());
+var BindingMetadata$Companion$instance;
+function BindingMetadata$Companion$getInstance() {
+  BindingMetadata$static_init();
+  return BindingMetadata$Companion$instance;
 }
-function Companion_17() {
-  Companion_instance_18 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function BindingMetadata$Companion$BindingMetadata$Companion$$childSerializers$_anonymous__e7n2ny() {
+  return new ArrayListSerializer(DependencyMetadata$$serializer$getInstance());
+}
+var BindingMetadata$$serializer$instance;
+function BindingMetadata$$serializer$getInstance() {
+  if (BindingMetadata$$serializer$instance == null)
+    new BindingMetadata$$serializer();
+  return BindingMetadata$$serializer$instance;
+}
+var BindingMetadata$static_init_state;
+function BindingMetadata$static_init() {
+  var state = BindingMetadata$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(BindingMetadata);
+  }
+  BindingMetadata$static_init_state = 0;
+  try {
+    if (BindingMetadata$Companion$instance == null)
+      new BindingMetadata$Companion();
+  } catch ($p) {
+    var reason = $p;
+    BindingMetadata$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function BindingMetadata$Companion() {
+  BindingMetadata$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, null, null, null, null, lazy(tmp_0, BindingMetadata$Companion$$childSerializers$_anonymous__1o8lg6), null, null, null, null, null, null, null, null, null, null, null, null];
+  this.x1p_1 = [null, null, null, null, null, lazy(tmp, BindingMetadata$Companion$BindingMetadata$Companion$$childSerializers$_anonymous__e7n2ny), null, null, null, null, null, null, null, null, null, null, null, null];
 }
-var Companion_instance_18;
-function Companion_getInstance_17() {
-  if (Companion_instance_18 == null)
-    new Companion_17();
-  return Companion_instance_18;
-}
-function $serializer_18() {
-  $serializer_instance_18 = this;
+function BindingMetadata$$serializer() {
+  BindingMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.BindingMetadata', this, 18);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindingKind', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('scope', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('isScoped', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('nameHint', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('dependencies', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('origin', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('declaration', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('multibinding', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('optionalWrapper', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('aliasTarget', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('isSynthetic', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('assistedTarget', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('isGraphInput', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('extensionType', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('graphDependency', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('derivedFrom', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('bindingKind', false);
+  tmp0_serialDesc.ct('scope', true);
+  tmp0_serialDesc.ct('isScoped', false);
+  tmp0_serialDesc.ct('nameHint', false);
+  tmp0_serialDesc.ct('dependencies', false);
+  tmp0_serialDesc.ct('origin', true);
+  tmp0_serialDesc.ct('declaration', true);
+  tmp0_serialDesc.ct('multibinding', true);
+  tmp0_serialDesc.ct('optionalWrapper', true);
+  tmp0_serialDesc.ct('aliasTarget', true);
+  tmp0_serialDesc.ct('isSynthetic', true);
+  tmp0_serialDesc.ct('assistedTarget', true);
+  tmp0_serialDesc.ct('isGraphInput', true);
+  tmp0_serialDesc.ct('extensionType', true);
+  tmp0_serialDesc.ct('graphDependency', true);
+  tmp0_serialDesc.ct('renderedKey', true);
+  tmp0_serialDesc.ct('derivedFrom', true);
+  this.y1p_1 = tmp0_serialDesc;
 }
-protoOf($serializer_18).serialize_aetqp2_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_17().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.bindingKind_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.scope_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 2, StringSerializer_getInstance(), value.scope_1);
+protoOf(BindingMetadata$$serializer).z1p = function (encoder, value) {
+  var tmp0_desc = this.y1p_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = BindingMetadata$Companion$getInstance().x1p_1;
+  tmp1_output.zm(tmp0_desc, 0, value.b1k_1);
+  tmp1_output.zm(tmp0_desc, 1, value.c1k_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.d1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 2, StringSerializer$getInstance(), value.d1k_1);
   }
-  tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 3, value.isScoped_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 4, value.nameHint_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 5, tmp2_cached[5].get_value_j01efc_k$(), value.dependencies_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 6) ? true : !(value.origin_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 6, StringSerializer_getInstance(), value.origin_1);
+  tmp1_output.rm(tmp0_desc, 3, value.e1k_1);
+  tmp1_output.zm(tmp0_desc, 4, value.f1k_1);
+  tmp1_output.bn(tmp0_desc, 5, tmp2_cached[5].d2(), value.g1k_1);
+  if (tmp1_output.hn(tmp0_desc, 6) ? true : !(value.h1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 6, StringSerializer$getInstance(), value.h1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 7) ? true : !(value.declaration_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 7, StringSerializer_getInstance(), value.declaration_1);
+  if (tmp1_output.hn(tmp0_desc, 7) ? true : !(value.i1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 7, StringSerializer$getInstance(), value.i1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 8) ? true : !(value.multibinding_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 8, $serializer_getInstance_25(), value.multibinding_1);
+  if (tmp1_output.hn(tmp0_desc, 8) ? true : !(value.j1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 8, MultibindingMetadata$$serializer$getInstance(), value.j1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 9) ? true : !(value.optionalWrapper_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 9, $serializer_getInstance_26(), value.optionalWrapper_1);
+  if (tmp1_output.hn(tmp0_desc, 9) ? true : !(value.k1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 9, OptionalWrapperMetadata$$serializer$getInstance(), value.k1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 10) ? true : !(value.aliasTarget_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 10, StringSerializer_getInstance(), value.aliasTarget_1);
+  if (tmp1_output.hn(tmp0_desc, 10) ? true : !(value.l1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 10, StringSerializer$getInstance(), value.l1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 11) ? true : !(value.isSynthetic_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 11, value.isSynthetic_1);
+  if (tmp1_output.hn(tmp0_desc, 11) ? true : !(value.m1k_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 11, value.m1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 12) ? true : !(value.assistedTarget_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 12, $serializer_getInstance_28(), value.assistedTarget_1);
+  if (tmp1_output.hn(tmp0_desc, 12) ? true : !(value.n1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 12, AssistedTargetMetadata$$serializer$getInstance(), value.n1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 13) ? true : !(value.isGraphInput_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 13, BooleanSerializer_getInstance(), value.isGraphInput_1);
+  if (tmp1_output.hn(tmp0_desc, 13) ? true : !(value.o1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 13, BooleanSerializer$getInstance(), value.o1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 14) ? true : !(value.extensionType_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 14, StringSerializer_getInstance(), value.extensionType_1);
+  if (tmp1_output.hn(tmp0_desc, 14) ? true : !(value.p1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 14, StringSerializer$getInstance(), value.p1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 15) ? true : !(value.graphDependency_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 15, $serializer_getInstance_20(), value.graphDependency_1);
+  if (tmp1_output.hn(tmp0_desc, 15) ? true : !(value.q1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 15, GraphDependencyMetadata$$serializer$getInstance(), value.q1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 16) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 16, value.renderedKey_1);
+  if (tmp1_output.hn(tmp0_desc, 16) ? true : !(value.r1k_1 === value.b1k_1)) {
+    tmp1_output.zm(tmp0_desc, 16, value.r1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 17) ? true : !(value.derivedFrom_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 17, $serializer_getInstance_24(), value.derivedFrom_1);
+  if (tmp1_output.hn(tmp0_desc, 17) ? true : !(value.s1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 17, DerivedFromMetadata$$serializer$getInstance(), value.s1k_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_18).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_aetqp2_k$(encoder, value instanceof BindingMetadata ? value : THROW_CCE());
+protoOf(BindingMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.z1p(encoder, tmp instanceof BindingMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_18).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(BindingMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.y1p_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -4333,215 +4694,210 @@ protoOf($serializer_18).deserialize_sy6x50_k$ = function (decoder) {
   var tmp19_local15 = null;
   var tmp20_local16 = null;
   var tmp21_local17 = null;
-  var tmp22_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp23_cached = Companion_getInstance_17().$childSerializers_1;
-  if (tmp22_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp22_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp22_input = decoder.kl(tmp0_desc);
+  var tmp23_cached = BindingMetadata$Companion$getInstance().x1p_1;
+  if (tmp22_input.am()) {
+    tmp4_local0 = tmp22_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp22_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp22_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, StringSerializer_getInstance(), tmp6_local2);
+    tmp6_local2 = tmp22_input.yl(tmp0_desc, 2, StringSerializer$getInstance(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp22_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp22_input.ml(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp22_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp22_input.ul(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp22_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 5, tmp23_cached[5].get_value_j01efc_k$(), tmp9_local5);
+    tmp9_local5 = tmp22_input.wl(tmp0_desc, 5, tmp23_cached[5].d2(), tmp9_local5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
-    tmp10_local6 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 6, StringSerializer_getInstance(), tmp10_local6);
+    tmp10_local6 = tmp22_input.yl(tmp0_desc, 6, StringSerializer$getInstance(), tmp10_local6);
     tmp3_bitMask0 = tmp3_bitMask0 | 64;
-    tmp11_local7 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 7, StringSerializer_getInstance(), tmp11_local7);
+    tmp11_local7 = tmp22_input.yl(tmp0_desc, 7, StringSerializer$getInstance(), tmp11_local7);
     tmp3_bitMask0 = tmp3_bitMask0 | 128;
-    tmp12_local8 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 8, $serializer_getInstance_25(), tmp12_local8);
+    tmp12_local8 = tmp22_input.yl(tmp0_desc, 8, MultibindingMetadata$$serializer$getInstance(), tmp12_local8);
     tmp3_bitMask0 = tmp3_bitMask0 | 256;
-    tmp13_local9 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 9, $serializer_getInstance_26(), tmp13_local9);
+    tmp13_local9 = tmp22_input.yl(tmp0_desc, 9, OptionalWrapperMetadata$$serializer$getInstance(), tmp13_local9);
     tmp3_bitMask0 = tmp3_bitMask0 | 512;
-    tmp14_local10 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 10, StringSerializer_getInstance(), tmp14_local10);
+    tmp14_local10 = tmp22_input.yl(tmp0_desc, 10, StringSerializer$getInstance(), tmp14_local10);
     tmp3_bitMask0 = tmp3_bitMask0 | 1024;
-    tmp15_local11 = tmp22_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 11);
+    tmp15_local11 = tmp22_input.ml(tmp0_desc, 11);
     tmp3_bitMask0 = tmp3_bitMask0 | 2048;
-    tmp16_local12 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 12, $serializer_getInstance_28(), tmp16_local12);
+    tmp16_local12 = tmp22_input.yl(tmp0_desc, 12, AssistedTargetMetadata$$serializer$getInstance(), tmp16_local12);
     tmp3_bitMask0 = tmp3_bitMask0 | 4096;
-    tmp17_local13 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 13, BooleanSerializer_getInstance(), tmp17_local13);
+    tmp17_local13 = tmp22_input.yl(tmp0_desc, 13, BooleanSerializer$getInstance(), tmp17_local13);
     tmp3_bitMask0 = tmp3_bitMask0 | 8192;
-    tmp18_local14 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 14, StringSerializer_getInstance(), tmp18_local14);
+    tmp18_local14 = tmp22_input.yl(tmp0_desc, 14, StringSerializer$getInstance(), tmp18_local14);
     tmp3_bitMask0 = tmp3_bitMask0 | 16384;
-    tmp19_local15 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 15, $serializer_getInstance_20(), tmp19_local15);
+    tmp19_local15 = tmp22_input.yl(tmp0_desc, 15, GraphDependencyMetadata$$serializer$getInstance(), tmp19_local15);
     tmp3_bitMask0 = tmp3_bitMask0 | 32768;
-    tmp20_local16 = tmp22_input.decodeStringElement_3oenpg_k$(tmp0_desc, 16);
+    tmp20_local16 = tmp22_input.ul(tmp0_desc, 16);
     tmp3_bitMask0 = tmp3_bitMask0 | 65536;
-    tmp21_local17 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 17, $serializer_getInstance_24(), tmp21_local17);
+    tmp21_local17 = tmp22_input.yl(tmp0_desc, 17, DerivedFromMetadata$$serializer$getInstance(), tmp21_local17);
     tmp3_bitMask0 = tmp3_bitMask0 | 131072;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp22_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp22_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp22_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp22_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp22_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp22_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, StringSerializer_getInstance(), tmp6_local2);
+          tmp6_local2 = tmp22_input.yl(tmp0_desc, 2, StringSerializer$getInstance(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp22_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp22_input.ml(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp22_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp22_input.ul(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp22_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 5, tmp23_cached[5].get_value_j01efc_k$(), tmp9_local5);
+          tmp9_local5 = tmp22_input.wl(tmp0_desc, 5, tmp23_cached[5].d2(), tmp9_local5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         case 6:
-          tmp10_local6 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 6, StringSerializer_getInstance(), tmp10_local6);
+          tmp10_local6 = tmp22_input.yl(tmp0_desc, 6, StringSerializer$getInstance(), tmp10_local6);
           tmp3_bitMask0 = tmp3_bitMask0 | 64;
           break;
         case 7:
-          tmp11_local7 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 7, StringSerializer_getInstance(), tmp11_local7);
+          tmp11_local7 = tmp22_input.yl(tmp0_desc, 7, StringSerializer$getInstance(), tmp11_local7);
           tmp3_bitMask0 = tmp3_bitMask0 | 128;
           break;
         case 8:
-          tmp12_local8 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 8, $serializer_getInstance_25(), tmp12_local8);
+          tmp12_local8 = tmp22_input.yl(tmp0_desc, 8, MultibindingMetadata$$serializer$getInstance(), tmp12_local8);
           tmp3_bitMask0 = tmp3_bitMask0 | 256;
           break;
         case 9:
-          tmp13_local9 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 9, $serializer_getInstance_26(), tmp13_local9);
+          tmp13_local9 = tmp22_input.yl(tmp0_desc, 9, OptionalWrapperMetadata$$serializer$getInstance(), tmp13_local9);
           tmp3_bitMask0 = tmp3_bitMask0 | 512;
           break;
         case 10:
-          tmp14_local10 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 10, StringSerializer_getInstance(), tmp14_local10);
+          tmp14_local10 = tmp22_input.yl(tmp0_desc, 10, StringSerializer$getInstance(), tmp14_local10);
           tmp3_bitMask0 = tmp3_bitMask0 | 1024;
           break;
         case 11:
-          tmp15_local11 = tmp22_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 11);
+          tmp15_local11 = tmp22_input.ml(tmp0_desc, 11);
           tmp3_bitMask0 = tmp3_bitMask0 | 2048;
           break;
         case 12:
-          tmp16_local12 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 12, $serializer_getInstance_28(), tmp16_local12);
+          tmp16_local12 = tmp22_input.yl(tmp0_desc, 12, AssistedTargetMetadata$$serializer$getInstance(), tmp16_local12);
           tmp3_bitMask0 = tmp3_bitMask0 | 4096;
           break;
         case 13:
-          tmp17_local13 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 13, BooleanSerializer_getInstance(), tmp17_local13);
+          tmp17_local13 = tmp22_input.yl(tmp0_desc, 13, BooleanSerializer$getInstance(), tmp17_local13);
           tmp3_bitMask0 = tmp3_bitMask0 | 8192;
           break;
         case 14:
-          tmp18_local14 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 14, StringSerializer_getInstance(), tmp18_local14);
+          tmp18_local14 = tmp22_input.yl(tmp0_desc, 14, StringSerializer$getInstance(), tmp18_local14);
           tmp3_bitMask0 = tmp3_bitMask0 | 16384;
           break;
         case 15:
-          tmp19_local15 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 15, $serializer_getInstance_20(), tmp19_local15);
+          tmp19_local15 = tmp22_input.yl(tmp0_desc, 15, GraphDependencyMetadata$$serializer$getInstance(), tmp19_local15);
           tmp3_bitMask0 = tmp3_bitMask0 | 32768;
           break;
         case 16:
-          tmp20_local16 = tmp22_input.decodeStringElement_3oenpg_k$(tmp0_desc, 16);
+          tmp20_local16 = tmp22_input.ul(tmp0_desc, 16);
           tmp3_bitMask0 = tmp3_bitMask0 | 65536;
           break;
         case 17:
-          tmp21_local17 = tmp22_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 17, $serializer_getInstance_24(), tmp21_local17);
+          tmp21_local17 = tmp22_input.yl(tmp0_desc, 17, DerivedFromMetadata$$serializer$getInstance(), tmp21_local17);
           tmp3_bitMask0 = tmp3_bitMask0 | 131072;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp22_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return BindingMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, tmp15_local11, tmp16_local12, tmp17_local13, tmp18_local14, tmp19_local15, tmp20_local16, tmp21_local17, null);
+  tmp22_input.ll(tmp0_desc);
+  return BindingMetadata$BindingMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, tmp15_local11, tmp16_local12, tmp17_local13, tmp18_local14, tmp19_local15, tmp20_local16, tmp21_local17, null);
 };
-protoOf($serializer_18).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(BindingMetadata$$serializer).ii = function () {
+  return this.y1p_1;
 };
-protoOf($serializer_18).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_17().$childSerializers_1;
+protoOf(BindingMetadata$$serializer).rt = function () {
+  var tmp0_cached = BindingMetadata$Companion$getInstance().x1p_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance(), get_nullable(StringSerializer_getInstance()), BooleanSerializer_getInstance(), StringSerializer_getInstance(), tmp0_cached[5].get_value_j01efc_k$(), get_nullable(StringSerializer_getInstance()), get_nullable(StringSerializer_getInstance()), get_nullable($serializer_getInstance_25()), get_nullable($serializer_getInstance_26()), get_nullable(StringSerializer_getInstance()), BooleanSerializer_getInstance(), get_nullable($serializer_getInstance_28()), get_nullable(BooleanSerializer_getInstance()), get_nullable(StringSerializer_getInstance()), get_nullable($serializer_getInstance_20()), StringSerializer_getInstance(), get_nullable($serializer_getInstance_24())];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance(), get_nullable(StringSerializer$getInstance()), BooleanSerializer$getInstance(), StringSerializer$getInstance(), tmp0_cached[5].d2(), get_nullable(StringSerializer$getInstance()), get_nullable(StringSerializer$getInstance()), get_nullable(MultibindingMetadata$$serializer$getInstance()), get_nullable(OptionalWrapperMetadata$$serializer$getInstance()), get_nullable(StringSerializer$getInstance()), BooleanSerializer$getInstance(), get_nullable(AssistedTargetMetadata$$serializer$getInstance()), get_nullable(BooleanSerializer$getInstance()), get_nullable(StringSerializer$getInstance()), get_nullable(GraphDependencyMetadata$$serializer$getInstance()), StringSerializer$getInstance(), get_nullable(DerivedFromMetadata$$serializer$getInstance())];
 };
-var $serializer_instance_18;
-function $serializer_getInstance_18() {
-  if ($serializer_instance_18 == null)
-    new $serializer_18();
-  return $serializer_instance_18;
-}
-function BindingMetadata_init_$Init$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, aliasTarget, isSynthetic, assistedTarget, isGraphInput, extensionType, graphDependency, renderedKey, derivedFrom, serializationConstructorMarker, $this) {
+function BindingMetadata$BindingMetadata_init_$Init$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, aliasTarget, isSynthetic, assistedTarget, isGraphInput, extensionType, graphDependency, renderedKey, derivedFrom, serializationConstructorMarker, $this) {
+  BindingMetadata$static_init();
   if (!(59 === (59 & seen0))) {
-    throwMissingFieldException(seen0, 59, $serializer_getInstance_18().descriptor_1);
+    throwMissingFieldException(seen0, 59, BindingMetadata$$serializer$getInstance().y1p_1);
   }
-  $this.key_1 = key;
-  $this.bindingKind_1 = bindingKind;
+  $this.b1k_1 = key;
+  $this.c1k_1 = bindingKind;
   if (0 === (seen0 & 4))
-    $this.scope_1 = null;
+    $this.d1k_1 = null;
   else
-    $this.scope_1 = scope;
-  $this.isScoped_1 = isScoped;
-  $this.nameHint_1 = nameHint;
-  $this.dependencies_1 = dependencies;
+    $this.d1k_1 = scope;
+  $this.e1k_1 = isScoped;
+  $this.f1k_1 = nameHint;
+  $this.g1k_1 = dependencies;
   if (0 === (seen0 & 64))
-    $this.origin_1 = null;
+    $this.h1k_1 = null;
   else
-    $this.origin_1 = origin;
+    $this.h1k_1 = origin;
   if (0 === (seen0 & 128))
-    $this.declaration_1 = null;
+    $this.i1k_1 = null;
   else
-    $this.declaration_1 = declaration;
+    $this.i1k_1 = declaration;
   if (0 === (seen0 & 256))
-    $this.multibinding_1 = null;
+    $this.j1k_1 = null;
   else
-    $this.multibinding_1 = multibinding;
+    $this.j1k_1 = multibinding;
   if (0 === (seen0 & 512))
-    $this.optionalWrapper_1 = null;
+    $this.k1k_1 = null;
   else
-    $this.optionalWrapper_1 = optionalWrapper;
+    $this.k1k_1 = optionalWrapper;
   if (0 === (seen0 & 1024))
-    $this.aliasTarget_1 = null;
+    $this.l1k_1 = null;
   else
-    $this.aliasTarget_1 = aliasTarget;
+    $this.l1k_1 = aliasTarget;
   if (0 === (seen0 & 2048))
-    $this.isSynthetic_1 = false;
+    $this.m1k_1 = false;
   else
-    $this.isSynthetic_1 = isSynthetic;
+    $this.m1k_1 = isSynthetic;
   if (0 === (seen0 & 4096))
-    $this.assistedTarget_1 = null;
+    $this.n1k_1 = null;
   else
-    $this.assistedTarget_1 = assistedTarget;
+    $this.n1k_1 = assistedTarget;
   if (0 === (seen0 & 8192))
-    $this.isGraphInput_1 = null;
+    $this.o1k_1 = null;
   else
-    $this.isGraphInput_1 = isGraphInput;
+    $this.o1k_1 = isGraphInput;
   if (0 === (seen0 & 16384))
-    $this.extensionType_1 = null;
+    $this.p1k_1 = null;
   else
-    $this.extensionType_1 = extensionType;
+    $this.p1k_1 = extensionType;
   if (0 === (seen0 & 32768))
-    $this.graphDependency_1 = null;
+    $this.q1k_1 = null;
   else
-    $this.graphDependency_1 = graphDependency;
+    $this.q1k_1 = graphDependency;
   if (0 === (seen0 & 65536))
-    $this.renderedKey_1 = $this.key_1;
+    $this.r1k_1 = $this.b1k_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.r1k_1 = renderedKey;
   if (0 === (seen0 & 131072))
-    $this.derivedFrom_1 = null;
+    $this.s1k_1 = null;
   else
-    $this.derivedFrom_1 = derivedFrom;
+    $this.s1k_1 = derivedFrom;
   return $this;
 }
-function BindingMetadata_init_$Create$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, aliasTarget, isSynthetic, assistedTarget, isGraphInput, extensionType, graphDependency, renderedKey, derivedFrom, serializationConstructorMarker) {
-  return BindingMetadata_init_$Init$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, aliasTarget, isSynthetic, assistedTarget, isGraphInput, extensionType, graphDependency, renderedKey, derivedFrom, serializationConstructorMarker, objectCreate(protoOf(BindingMetadata)));
+function BindingMetadata$BindingMetadata_init_$Create$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, aliasTarget, isSynthetic, assistedTarget, isGraphInput, extensionType, graphDependency, renderedKey, derivedFrom, serializationConstructorMarker) {
+  return BindingMetadata$BindingMetadata_init_$Init$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, aliasTarget, isSynthetic, assistedTarget, isGraphInput, extensionType, graphDependency, renderedKey, derivedFrom, serializationConstructorMarker, objectCreate(protoOf(BindingMetadata)));
 }
 function BindingMetadata(key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, aliasTarget, isSynthetic, assistedTarget, isGraphInput, extensionType, graphDependency, renderedKey, derivedFrom) {
-  Companion_getInstance_17();
+  BindingMetadata$Companion$getInstance();
   scope = scope === VOID ? null : scope;
   origin = origin === VOID ? null : origin;
   declaration = declaration === VOID ? null : declaration;
@@ -4555,47 +4911,48 @@ function BindingMetadata(key, bindingKind, scope, isScoped, nameHint, dependenci
   graphDependency = graphDependency === VOID ? null : graphDependency;
   renderedKey = renderedKey === VOID ? key : renderedKey;
   derivedFrom = derivedFrom === VOID ? null : derivedFrom;
-  this.key_1 = key;
-  this.bindingKind_1 = bindingKind;
-  this.scope_1 = scope;
-  this.isScoped_1 = isScoped;
-  this.nameHint_1 = nameHint;
-  this.dependencies_1 = dependencies;
-  this.origin_1 = origin;
-  this.declaration_1 = declaration;
-  this.multibinding_1 = multibinding;
-  this.optionalWrapper_1 = optionalWrapper;
-  this.aliasTarget_1 = aliasTarget;
-  this.isSynthetic_1 = isSynthetic;
-  this.assistedTarget_1 = assistedTarget;
-  this.isGraphInput_1 = isGraphInput;
-  this.extensionType_1 = extensionType;
-  this.graphDependency_1 = graphDependency;
-  this.renderedKey_1 = renderedKey;
-  this.derivedFrom_1 = derivedFrom;
+  BindingMetadata$static_init();
+  this.b1k_1 = key;
+  this.c1k_1 = bindingKind;
+  this.d1k_1 = scope;
+  this.e1k_1 = isScoped;
+  this.f1k_1 = nameHint;
+  this.g1k_1 = dependencies;
+  this.h1k_1 = origin;
+  this.i1k_1 = declaration;
+  this.j1k_1 = multibinding;
+  this.k1k_1 = optionalWrapper;
+  this.l1k_1 = aliasTarget;
+  this.m1k_1 = isSynthetic;
+  this.n1k_1 = assistedTarget;
+  this.o1k_1 = isGraphInput;
+  this.p1k_1 = extensionType;
+  this.q1k_1 = graphDependency;
+  this.r1k_1 = renderedKey;
+  this.s1k_1 = derivedFrom;
 }
 protoOf(BindingMetadata).toString = function () {
-  return 'BindingMetadata(key=' + this.key_1 + ', bindingKind=' + this.bindingKind_1 + ', scope=' + this.scope_1 + ', isScoped=' + this.isScoped_1 + ', nameHint=' + this.nameHint_1 + ', dependencies=' + toString(this.dependencies_1) + ', origin=' + this.origin_1 + ', declaration=' + this.declaration_1 + ', multibinding=' + toString_0(this.multibinding_1) + ', optionalWrapper=' + toString_0(this.optionalWrapper_1) + ', aliasTarget=' + this.aliasTarget_1 + ', isSynthetic=' + this.isSynthetic_1 + ', assistedTarget=' + toString_0(this.assistedTarget_1) + ', isGraphInput=' + this.isGraphInput_1 + ', extensionType=' + this.extensionType_1 + ', graphDependency=' + toString_0(this.graphDependency_1) + ', renderedKey=' + this.renderedKey_1 + ', derivedFrom=' + toString_0(this.derivedFrom_1) + ')';
+  return 'BindingMetadata(' + 'key=' + this.b1k_1 + ', ' + 'bindingKind=' + this.c1k_1 + ', ' + 'scope=' + this.d1k_1 + ', ' + 'isScoped=' + this.e1k_1 + ', ' + 'nameHint=' + this.f1k_1 + ', ' + 'dependencies=' + toString(this.g1k_1) + ', ' + 'origin=' + this.h1k_1 + ', ' + 'declaration=' + this.i1k_1 + ', ' + 'multibinding=' + toString_0(this.j1k_1) + ', ' + 'optionalWrapper=' + toString_0(this.k1k_1) + ', ' + 'aliasTarget=' + this.l1k_1 + ', ' + 'isSynthetic=' + this.m1k_1 + ', ' + 'assistedTarget=' + toString_0(this.n1k_1) + ', ' + 'isGraphInput=' + this.o1k_1 + ', ' + 'extensionType=' + this.p1k_1 + ', ' + 'graphDependency=' + toString_0(this.q1k_1) + ', ' + 'renderedKey=' + this.r1k_1 + ', ' + 'derivedFrom=' + toString_0(this.s1k_1) + ')';
 };
 protoOf(BindingMetadata).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + getStringHashCode(this.bindingKind_1) | 0;
-  result = imul(result, 31) + (this.scope_1 == null ? 0 : getStringHashCode(this.scope_1)) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.isScoped_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.nameHint_1) | 0;
-  result = imul(result, 31) + hashCode(this.dependencies_1) | 0;
-  result = imul(result, 31) + (this.origin_1 == null ? 0 : getStringHashCode(this.origin_1)) | 0;
-  result = imul(result, 31) + (this.declaration_1 == null ? 0 : getStringHashCode(this.declaration_1)) | 0;
-  result = imul(result, 31) + (this.multibinding_1 == null ? 0 : this.multibinding_1.hashCode()) | 0;
-  result = imul(result, 31) + (this.optionalWrapper_1 == null ? 0 : this.optionalWrapper_1.hashCode()) | 0;
-  result = imul(result, 31) + (this.aliasTarget_1 == null ? 0 : getStringHashCode(this.aliasTarget_1)) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.isSynthetic_1) | 0;
-  result = imul(result, 31) + (this.assistedTarget_1 == null ? 0 : this.assistedTarget_1.hashCode()) | 0;
-  result = imul(result, 31) + (this.isGraphInput_1 == null ? 0 : getBooleanHashCode(this.isGraphInput_1)) | 0;
-  result = imul(result, 31) + (this.extensionType_1 == null ? 0 : getStringHashCode(this.extensionType_1)) | 0;
-  result = imul(result, 31) + (this.graphDependency_1 == null ? 0 : this.graphDependency_1.hashCode()) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
-  result = imul(result, 31) + (this.derivedFrom_1 == null ? 0 : this.derivedFrom_1.hashCode()) | 0;
+  var result = getStringHashCode(this.b1k_1);
+  result = imul(result, 31) + getStringHashCode(this.c1k_1) | 0;
+  result = imul(result, 31) + (this.d1k_1 == null ? 0 : getStringHashCode(this.d1k_1)) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.e1k_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.f1k_1) | 0;
+  result = imul(result, 31) + hashCode(this.g1k_1) | 0;
+  result = imul(result, 31) + (this.h1k_1 == null ? 0 : getStringHashCode(this.h1k_1)) | 0;
+  result = imul(result, 31) + (this.i1k_1 == null ? 0 : getStringHashCode(this.i1k_1)) | 0;
+  result = imul(result, 31) + (this.j1k_1 == null ? 0 : this.j1k_1.hashCode()) | 0;
+  result = imul(result, 31) + (this.k1k_1 == null ? 0 : this.k1k_1.hashCode()) | 0;
+  result = imul(result, 31) + (this.l1k_1 == null ? 0 : getStringHashCode(this.l1k_1)) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.m1k_1) | 0;
+  result = imul(result, 31) + (this.n1k_1 == null ? 0 : this.n1k_1.hashCode()) | 0;
+  result = imul(result, 31) + (this.o1k_1 == null ? 0 : getBooleanHashCode(this.o1k_1)) | 0;
+  result = imul(result, 31) + (this.p1k_1 == null ? 0 : getStringHashCode(this.p1k_1)) | 0;
+  result = imul(result, 31) + (this.q1k_1 == null ? 0 : this.q1k_1.hashCode()) | 0;
+  result = imul(result, 31) + getStringHashCode(this.r1k_1) | 0;
+  result = imul(result, 31) + (this.s1k_1 == null ? 0 : this.s1k_1.hashCode()) | 0;
   return result;
 };
 protoOf(BindingMetadata).equals = function (other) {
@@ -4603,130 +4960,131 @@ protoOf(BindingMetadata).equals = function (other) {
     return true;
   if (!(other instanceof BindingMetadata))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.b1k_1 === other.b1k_1))
     return false;
-  if (!(this.bindingKind_1 === other.bindingKind_1))
+  if (!(this.c1k_1 === other.c1k_1))
     return false;
-  if (!(this.scope_1 == other.scope_1))
+  if (!(this.d1k_1 == other.d1k_1))
     return false;
-  if (!(this.isScoped_1 === other.isScoped_1))
+  if (!(this.e1k_1 === other.e1k_1))
     return false;
-  if (!(this.nameHint_1 === other.nameHint_1))
+  if (!(this.f1k_1 === other.f1k_1))
     return false;
-  if (!equals(this.dependencies_1, other.dependencies_1))
+  if (!equals(this.g1k_1, other.g1k_1))
     return false;
-  if (!(this.origin_1 == other.origin_1))
+  if (!(this.h1k_1 == other.h1k_1))
     return false;
-  if (!(this.declaration_1 == other.declaration_1))
+  if (!(this.i1k_1 == other.i1k_1))
     return false;
-  if (!equals(this.multibinding_1, other.multibinding_1))
+  if (!equals(this.j1k_1, other.j1k_1))
     return false;
-  if (!equals(this.optionalWrapper_1, other.optionalWrapper_1))
+  if (!equals(this.k1k_1, other.k1k_1))
     return false;
-  if (!(this.aliasTarget_1 == other.aliasTarget_1))
+  if (!(this.l1k_1 == other.l1k_1))
     return false;
-  if (!(this.isSynthetic_1 === other.isSynthetic_1))
+  if (!(this.m1k_1 === other.m1k_1))
     return false;
-  if (!equals(this.assistedTarget_1, other.assistedTarget_1))
+  if (!equals(this.n1k_1, other.n1k_1))
     return false;
-  if (!(this.isGraphInput_1 == other.isGraphInput_1))
+  if (!(this.o1k_1 == other.o1k_1))
     return false;
-  if (!(this.extensionType_1 == other.extensionType_1))
+  if (!(this.p1k_1 == other.p1k_1))
     return false;
-  if (!equals(this.graphDependency_1, other.graphDependency_1))
+  if (!equals(this.q1k_1, other.q1k_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.r1k_1 === other.r1k_1))
     return false;
-  if (!equals(this.derivedFrom_1, other.derivedFrom_1))
+  if (!equals(this.s1k_1, other.s1k_1))
     return false;
   return true;
 };
-function $serializer_19() {
-  $serializer_instance_19 = this;
-  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.IncludedGraphMetadata', this, 2);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('graph', false);
-  this.descriptor_1 = tmp0_serialDesc;
+var IncludedGraphMetadata$$serializer$instance;
+function IncludedGraphMetadata$$serializer$getInstance() {
+  if (IncludedGraphMetadata$$serializer$instance == null)
+    new IncludedGraphMetadata$$serializer();
+  return IncludedGraphMetadata$$serializer$instance;
 }
-protoOf($serializer_19).serialize_wpljxv_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.graph_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+function IncludedGraphMetadata$$serializer() {
+  IncludedGraphMetadata$$serializer$instance = this;
+  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.IncludedGraphMetadata', this, 2);
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('graph', false);
+  this.a1q_1 = tmp0_serialDesc;
+}
+protoOf(IncludedGraphMetadata$$serializer).b1q = function (encoder, value) {
+  var tmp0_desc = this.a1q_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.c1q_1);
+  tmp1_output.zm(tmp0_desc, 1, value.d1q_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_19).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_wpljxv_k$(encoder, value instanceof IncludedGraphMetadata ? value : THROW_CCE());
+protoOf(IncludedGraphMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.b1q(encoder, tmp instanceof IncludedGraphMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_19).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(IncludedGraphMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.a1q_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
-  var tmp6_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp6_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp6_input = decoder.kl(tmp0_desc);
+  if (tmp6_input.am()) {
+    tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp6_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp6_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp6_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp6_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp6_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return IncludedGraphMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
+  tmp6_input.ll(tmp0_desc);
+  return IncludedGraphMetadata$IncludedGraphMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
 };
-protoOf($serializer_19).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(IncludedGraphMetadata$$serializer).ii = function () {
+  return this.a1q_1;
 };
-protoOf($serializer_19).childSerializers_5ghqw5_k$ = function () {
+protoOf(IncludedGraphMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance()];
 };
-var $serializer_instance_19;
-function $serializer_getInstance_19() {
-  if ($serializer_instance_19 == null)
-    new $serializer_19();
-  return $serializer_instance_19;
-}
-function IncludedGraphMetadata_init_$Init$(seen0, key, graph, serializationConstructorMarker, $this) {
+function IncludedGraphMetadata$IncludedGraphMetadata_init_$Init$(seen0, key, graph, serializationConstructorMarker, $this) {
   if (!(3 === (3 & seen0))) {
-    throwMissingFieldException(seen0, 3, $serializer_getInstance_19().descriptor_1);
+    throwMissingFieldException(seen0, 3, IncludedGraphMetadata$$serializer$getInstance().a1q_1);
   }
-  $this.key_1 = key;
-  $this.graph_1 = graph;
+  $this.c1q_1 = key;
+  $this.d1q_1 = graph;
   return $this;
 }
-function IncludedGraphMetadata_init_$Create$(seen0, key, graph, serializationConstructorMarker) {
-  return IncludedGraphMetadata_init_$Init$(seen0, key, graph, serializationConstructorMarker, objectCreate(protoOf(IncludedGraphMetadata)));
+function IncludedGraphMetadata$IncludedGraphMetadata_init_$Create$(seen0, key, graph, serializationConstructorMarker) {
+  return IncludedGraphMetadata$IncludedGraphMetadata_init_$Init$(seen0, key, graph, serializationConstructorMarker, objectCreate(protoOf(IncludedGraphMetadata)));
 }
 function IncludedGraphMetadata() {
 }
 protoOf(IncludedGraphMetadata).toString = function () {
-  return 'IncludedGraphMetadata(key=' + this.key_1 + ', graph=' + this.graph_1 + ')';
+  return 'IncludedGraphMetadata(' + 'key=' + this.c1q_1 + ', ' + 'graph=' + this.d1q_1 + ')';
 };
 protoOf(IncludedGraphMetadata).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + getStringHashCode(this.graph_1) | 0;
+  var result = getStringHashCode(this.c1q_1);
+  result = imul(result, 31) + getStringHashCode(this.d1q_1) | 0;
   return result;
 };
 protoOf(IncludedGraphMetadata).equals = function (other) {
@@ -4734,130 +5092,128 @@ protoOf(IncludedGraphMetadata).equals = function (other) {
     return true;
   if (!(other instanceof IncludedGraphMetadata))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.c1q_1 === other.c1q_1))
     return false;
-  if (!(this.graph_1 === other.graph_1))
+  if (!(this.d1q_1 === other.d1q_1))
     return false;
   return true;
 };
-function Companion_18() {
+var GraphDependencyMetadata$Companion$instance;
+var GraphDependencyMetadata$$serializer$instance;
+function GraphDependencyMetadata$$serializer$getInstance() {
+  if (GraphDependencyMetadata$$serializer$instance == null)
+    new GraphDependencyMetadata$$serializer();
+  return GraphDependencyMetadata$$serializer$instance;
 }
-var Companion_instance_19;
-function Companion_getInstance_18() {
-  return Companion_instance_19;
+function GraphDependencyMetadata$Companion() {
 }
-function $serializer_20() {
-  $serializer_instance_20 = this;
+function GraphDependencyMetadata$$serializer() {
+  GraphDependencyMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.GraphDependencyMetadata', this, 3);
-  tmp0_serialDesc.addElement_5pzumi_k$('ownerKey', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('ownerGraph', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('fromParent', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('ownerKey', false);
+  tmp0_serialDesc.ct('ownerGraph', true);
+  tmp0_serialDesc.ct('fromParent', true);
+  this.e1q_1 = tmp0_serialDesc;
 }
-protoOf($serializer_20).serialize_d4fhba_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.ownerKey_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !(value.ownerGraph_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 1, StringSerializer_getInstance(), value.ownerGraph_1);
+protoOf(GraphDependencyMetadata$$serializer).f1q = function (encoder, value) {
+  var tmp0_desc = this.e1q_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.g1q_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !(value.h1q_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 1, StringSerializer$getInstance(), value.h1q_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.fromParent_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 2, value.fromParent_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.i1q_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 2, value.i1q_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_20).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_d4fhba_k$(encoder, value instanceof GraphDependencyMetadata ? value : THROW_CCE());
+protoOf(GraphDependencyMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.f1q(encoder, tmp instanceof GraphDependencyMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_20).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(GraphDependencyMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.e1q_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
   var tmp6_local2 = false;
-  var tmp7_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp7_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp7_input = decoder.kl(tmp0_desc);
+  if (tmp7_input.am()) {
+    tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp7_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 1, StringSerializer_getInstance(), tmp5_local1);
+    tmp5_local1 = tmp7_input.yl(tmp0_desc, 1, StringSerializer$getInstance(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp7_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp7_input.ml(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp7_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp7_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp7_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 1, StringSerializer_getInstance(), tmp5_local1);
+          tmp5_local1 = tmp7_input.yl(tmp0_desc, 1, StringSerializer$getInstance(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp7_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp7_input.ml(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp7_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return GraphDependencyMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
+  tmp7_input.ll(tmp0_desc);
+  return GraphDependencyMetadata$GraphDependencyMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
 };
-protoOf($serializer_20).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(GraphDependencyMetadata$$serializer).ii = function () {
+  return this.e1q_1;
 };
-protoOf($serializer_20).childSerializers_5ghqw5_k$ = function () {
+protoOf(GraphDependencyMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), get_nullable(StringSerializer_getInstance()), BooleanSerializer_getInstance()];
+  return [StringSerializer$getInstance(), get_nullable(StringSerializer$getInstance()), BooleanSerializer$getInstance()];
 };
-var $serializer_instance_20;
-function $serializer_getInstance_20() {
-  if ($serializer_instance_20 == null)
-    new $serializer_20();
-  return $serializer_instance_20;
-}
-function GraphDependencyMetadata_init_$Init$(seen0, ownerKey, ownerGraph, fromParent, serializationConstructorMarker, $this) {
+function GraphDependencyMetadata$GraphDependencyMetadata_init_$Init$(seen0, ownerKey, ownerGraph, fromParent, serializationConstructorMarker, $this) {
   if (!(1 === (1 & seen0))) {
-    throwMissingFieldException(seen0, 1, $serializer_getInstance_20().descriptor_1);
+    throwMissingFieldException(seen0, 1, GraphDependencyMetadata$$serializer$getInstance().e1q_1);
   }
-  $this.ownerKey_1 = ownerKey;
+  $this.g1q_1 = ownerKey;
   if (0 === (seen0 & 2))
-    $this.ownerGraph_1 = null;
+    $this.h1q_1 = null;
   else
-    $this.ownerGraph_1 = ownerGraph;
+    $this.h1q_1 = ownerGraph;
   if (0 === (seen0 & 4))
-    $this.fromParent_1 = false;
+    $this.i1q_1 = false;
   else
-    $this.fromParent_1 = fromParent;
+    $this.i1q_1 = fromParent;
   return $this;
 }
-function GraphDependencyMetadata_init_$Create$(seen0, ownerKey, ownerGraph, fromParent, serializationConstructorMarker) {
-  return GraphDependencyMetadata_init_$Init$(seen0, ownerKey, ownerGraph, fromParent, serializationConstructorMarker, objectCreate(protoOf(GraphDependencyMetadata)));
+function GraphDependencyMetadata$GraphDependencyMetadata_init_$Create$(seen0, ownerKey, ownerGraph, fromParent, serializationConstructorMarker) {
+  return GraphDependencyMetadata$GraphDependencyMetadata_init_$Init$(seen0, ownerKey, ownerGraph, fromParent, serializationConstructorMarker, objectCreate(protoOf(GraphDependencyMetadata)));
 }
 function GraphDependencyMetadata(ownerKey, ownerGraph, fromParent) {
   ownerGraph = ownerGraph === VOID ? null : ownerGraph;
   fromParent = fromParent === VOID ? false : fromParent;
-  this.ownerKey_1 = ownerKey;
-  this.ownerGraph_1 = ownerGraph;
-  this.fromParent_1 = fromParent;
+  this.g1q_1 = ownerKey;
+  this.h1q_1 = ownerGraph;
+  this.i1q_1 = fromParent;
 }
 protoOf(GraphDependencyMetadata).toString = function () {
-  return 'GraphDependencyMetadata(ownerKey=' + this.ownerKey_1 + ', ownerGraph=' + this.ownerGraph_1 + ', fromParent=' + this.fromParent_1 + ')';
+  return 'GraphDependencyMetadata(' + 'ownerKey=' + this.g1q_1 + ', ' + 'ownerGraph=' + this.h1q_1 + ', ' + 'fromParent=' + this.i1q_1 + ')';
 };
 protoOf(GraphDependencyMetadata).hashCode = function () {
-  var result = getStringHashCode(this.ownerKey_1);
-  result = imul(result, 31) + (this.ownerGraph_1 == null ? 0 : getStringHashCode(this.ownerGraph_1)) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.fromParent_1) | 0;
+  var result = getStringHashCode(this.g1q_1);
+  result = imul(result, 31) + (this.h1q_1 == null ? 0 : getStringHashCode(this.h1q_1)) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.i1q_1) | 0;
   return result;
 };
 protoOf(GraphDependencyMetadata).equals = function (other) {
@@ -4865,47 +5221,51 @@ protoOf(GraphDependencyMetadata).equals = function (other) {
     return true;
   if (!(other instanceof GraphDependencyMetadata))
     return false;
-  if (!(this.ownerKey_1 === other.ownerKey_1))
+  if (!(this.g1q_1 === other.g1q_1))
     return false;
-  if (!(this.ownerGraph_1 == other.ownerGraph_1))
+  if (!(this.h1q_1 == other.h1q_1))
     return false;
-  if (!(this.fromParent_1 === other.fromParent_1))
+  if (!(this.i1q_1 === other.i1q_1))
     return false;
   return true;
 };
-function Companion_19() {
+var DependencyMetadata$Companion$instance;
+var DependencyMetadata$$serializer$instance;
+function DependencyMetadata$$serializer$getInstance() {
+  if (DependencyMetadata$$serializer$instance == null)
+    new DependencyMetadata$$serializer();
+  return DependencyMetadata$$serializer$instance;
 }
-var Companion_instance_20;
-function Companion_getInstance_19() {
-  return Companion_instance_20;
+function DependencyMetadata$Companion() {
 }
-function $serializer_21() {
-  $serializer_instance_21 = this;
+function DependencyMetadata$$serializer() {
+  DependencyMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.DependencyMetadata', this, 4);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('hasDefault', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('wrapperType', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('hasDefault', false);
+  tmp0_serialDesc.ct('wrapperType', true);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.j1q_1 = tmp0_serialDesc;
 }
-protoOf($serializer_21).serialize_rvnovy_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 1, value.hasDefault_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.wrapperType_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 2, StringSerializer_getInstance(), value.wrapperType_1);
+protoOf(DependencyMetadata$$serializer).k1q = function (encoder, value) {
+  var tmp0_desc = this.j1q_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.t1k_1);
+  tmp1_output.rm(tmp0_desc, 1, value.u1k_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.v1k_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 2, StringSerializer$getInstance(), value.v1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 3) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 3, value.renderedKey_1);
+  if (tmp1_output.hn(tmp0_desc, 3) ? true : !(value.w1k_1 === value.t1k_1)) {
+    tmp1_output.zm(tmp0_desc, 3, value.w1k_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_21).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_rvnovy_k$(encoder, value instanceof DependencyMetadata ? value : THROW_CCE());
+protoOf(DependencyMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.k1q(encoder, tmp instanceof DependencyMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_21).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(DependencyMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.j1q_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -4913,99 +5273,93 @@ protoOf($serializer_21).deserialize_sy6x50_k$ = function (decoder) {
   var tmp5_local1 = false;
   var tmp6_local2 = null;
   var tmp7_local3 = null;
-  var tmp8_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp8_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp8_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp8_input = decoder.kl(tmp0_desc);
+  if (tmp8_input.am()) {
+    tmp4_local0 = tmp8_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp8_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp8_input.ml(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp8_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, StringSerializer_getInstance(), tmp6_local2);
+    tmp6_local2 = tmp8_input.yl(tmp0_desc, 2, StringSerializer$getInstance(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp8_input.decodeStringElement_3oenpg_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp8_input.ul(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp8_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp8_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp8_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp8_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp8_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp8_input.ml(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp8_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, StringSerializer_getInstance(), tmp6_local2);
+          tmp6_local2 = tmp8_input.yl(tmp0_desc, 2, StringSerializer$getInstance(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp8_input.decodeStringElement_3oenpg_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp8_input.ul(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp8_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return DependencyMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, null);
+  tmp8_input.ll(tmp0_desc);
+  return DependencyMetadata$DependencyMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, null);
 };
-protoOf($serializer_21).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(DependencyMetadata$$serializer).ii = function () {
+  return this.j1q_1;
 };
-protoOf($serializer_21).childSerializers_5ghqw5_k$ = function () {
+protoOf(DependencyMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), BooleanSerializer_getInstance(), get_nullable(StringSerializer_getInstance()), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), BooleanSerializer$getInstance(), get_nullable(StringSerializer$getInstance()), StringSerializer$getInstance()];
 };
-var $serializer_instance_21;
-function $serializer_getInstance_21() {
-  if ($serializer_instance_21 == null)
-    new $serializer_21();
-  return $serializer_instance_21;
-}
-function DependencyMetadata_init_$Init$(seen0, key, hasDefault, wrapperType, renderedKey, serializationConstructorMarker, $this) {
+function DependencyMetadata$DependencyMetadata_init_$Init$(seen0, key, hasDefault, wrapperType, renderedKey, serializationConstructorMarker, $this) {
   if (!(3 === (3 & seen0))) {
-    throwMissingFieldException(seen0, 3, $serializer_getInstance_21().descriptor_1);
+    throwMissingFieldException(seen0, 3, DependencyMetadata$$serializer$getInstance().j1q_1);
   }
-  $this.key_1 = key;
-  $this.hasDefault_1 = hasDefault;
+  $this.t1k_1 = key;
+  $this.u1k_1 = hasDefault;
   if (0 === (seen0 & 4))
-    $this.wrapperType_1 = null;
+    $this.v1k_1 = null;
   else
-    $this.wrapperType_1 = wrapperType;
+    $this.v1k_1 = wrapperType;
   if (0 === (seen0 & 8))
-    $this.renderedKey_1 = $this.key_1;
+    $this.w1k_1 = $this.t1k_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.w1k_1 = renderedKey;
   return $this;
 }
-function DependencyMetadata_init_$Create$(seen0, key, hasDefault, wrapperType, renderedKey, serializationConstructorMarker) {
-  return DependencyMetadata_init_$Init$(seen0, key, hasDefault, wrapperType, renderedKey, serializationConstructorMarker, objectCreate(protoOf(DependencyMetadata)));
+function DependencyMetadata$DependencyMetadata_init_$Create$(seen0, key, hasDefault, wrapperType, renderedKey, serializationConstructorMarker) {
+  return DependencyMetadata$DependencyMetadata_init_$Init$(seen0, key, hasDefault, wrapperType, renderedKey, serializationConstructorMarker, objectCreate(protoOf(DependencyMetadata)));
 }
 function DependencyMetadata(key, hasDefault, wrapperType, renderedKey) {
   wrapperType = wrapperType === VOID ? null : wrapperType;
   renderedKey = renderedKey === VOID ? key : renderedKey;
-  this.key_1 = key;
-  this.hasDefault_1 = hasDefault;
-  this.wrapperType_1 = wrapperType;
-  this.renderedKey_1 = renderedKey;
+  this.t1k_1 = key;
+  this.u1k_1 = hasDefault;
+  this.v1k_1 = wrapperType;
+  this.w1k_1 = renderedKey;
 }
-protoOf(DependencyMetadata).get_isDeferrable_x0h2s3_k$ = function () {
-  return !(this.wrapperType_1 == null);
+protoOf(DependencyMetadata).x1k = function () {
+  return !(this.v1k_1 == null);
 };
 protoOf(DependencyMetadata).toString = function () {
-  return 'DependencyMetadata(key=' + this.key_1 + ', hasDefault=' + this.hasDefault_1 + ', wrapperType=' + this.wrapperType_1 + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'DependencyMetadata(' + 'key=' + this.t1k_1 + ', ' + 'hasDefault=' + this.u1k_1 + ', ' + 'wrapperType=' + this.v1k_1 + ', ' + 'renderedKey=' + this.w1k_1 + ')';
 };
 protoOf(DependencyMetadata).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + getBooleanHashCode(this.hasDefault_1) | 0;
-  result = imul(result, 31) + (this.wrapperType_1 == null ? 0 : getStringHashCode(this.wrapperType_1)) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.t1k_1);
+  result = imul(result, 31) + getBooleanHashCode(this.u1k_1) | 0;
+  result = imul(result, 31) + (this.v1k_1 == null ? 0 : getStringHashCode(this.v1k_1)) | 0;
+  result = imul(result, 31) + getStringHashCode(this.w1k_1) | 0;
   return result;
 };
 protoOf(DependencyMetadata).equals = function (other) {
@@ -5013,75 +5367,79 @@ protoOf(DependencyMetadata).equals = function (other) {
     return true;
   if (!(other instanceof DependencyMetadata))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.t1k_1 === other.t1k_1))
     return false;
-  if (!(this.hasDefault_1 === other.hasDefault_1))
+  if (!(this.u1k_1 === other.u1k_1))
     return false;
-  if (!(this.wrapperType_1 == other.wrapperType_1))
+  if (!(this.v1k_1 == other.v1k_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.w1k_1 === other.w1k_1))
     return false;
   return true;
 };
-function Companion_20() {
+var AccessorMetadata$Companion$instance;
+var AccessorMetadata$$serializer$instance;
+function AccessorMetadata$$serializer$getInstance() {
+  if (AccessorMetadata$$serializer$instance == null)
+    new AccessorMetadata$$serializer();
+  return AccessorMetadata$$serializer$instance;
 }
-var Companion_instance_21;
-function Companion_getInstance_20() {
-  return Companion_instance_21;
+function AccessorMetadata$Companion() {
 }
-function $serializer_22() {
-  $serializer_instance_22 = this;
+function AccessorMetadata$$serializer() {
+  AccessorMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.AccessorMetadata', this, 10);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('isDeferrable', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('wrapperType', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('name', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('isProperty', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('isInherited', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('declaringGraph', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('declaringType', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('origin', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('isDeferrable', true);
+  tmp0_serialDesc.ct('wrapperType', true);
+  tmp0_serialDesc.ct('name', true);
+  tmp0_serialDesc.ct('isProperty', true);
+  tmp0_serialDesc.ct('isInherited', true);
+  tmp0_serialDesc.ct('declaringGraph', true);
+  tmp0_serialDesc.ct('declaringType', true);
+  tmp0_serialDesc.ct('origin', true);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.l1q_1 = tmp0_serialDesc;
 }
-protoOf($serializer_22).serialize_l6xc3m_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !(value.isDeferrable_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 1, value.isDeferrable_1);
+protoOf(AccessorMetadata$$serializer).m1q = function (encoder, value) {
+  var tmp0_desc = this.l1q_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.h1l_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !(value.i1l_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 1, value.i1l_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.wrapperType_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 2, StringSerializer_getInstance(), value.wrapperType_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.j1l_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 2, StringSerializer$getInstance(), value.j1l_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 3) ? true : !(value.name_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 3, StringSerializer_getInstance(), value.name_1);
+  if (tmp1_output.hn(tmp0_desc, 3) ? true : !(value.k1l_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 3, StringSerializer$getInstance(), value.k1l_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 4) ? true : !(value.isProperty_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 4, value.isProperty_1);
+  if (tmp1_output.hn(tmp0_desc, 4) ? true : !(value.l1l_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 4, value.l1l_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 5) ? true : !(value.isInherited_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 5, value.isInherited_1);
+  if (tmp1_output.hn(tmp0_desc, 5) ? true : !(value.m1l_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 5, value.m1l_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 6) ? true : !(value.declaringGraph_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 6, StringSerializer_getInstance(), value.declaringGraph_1);
+  if (tmp1_output.hn(tmp0_desc, 6) ? true : !(value.n1l_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 6, StringSerializer$getInstance(), value.n1l_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 7) ? true : !(value.declaringType_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 7, StringSerializer_getInstance(), value.declaringType_1);
+  if (tmp1_output.hn(tmp0_desc, 7) ? true : !(value.o1l_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 7, StringSerializer$getInstance(), value.o1l_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 8) ? true : !(value.origin_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 8, StringSerializer_getInstance(), value.origin_1);
+  if (tmp1_output.hn(tmp0_desc, 8) ? true : !(value.p1l_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 8, StringSerializer$getInstance(), value.p1l_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 9) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 9, value.renderedKey_1);
+  if (tmp1_output.hn(tmp0_desc, 9) ? true : !(value.q1l_1 === value.h1l_1)) {
+    tmp1_output.zm(tmp0_desc, 9, value.q1l_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_22).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_l6xc3m_k$(encoder, value instanceof AccessorMetadata ? value : THROW_CCE());
+protoOf(AccessorMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.m1q(encoder, tmp instanceof AccessorMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_22).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(AccessorMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.l1q_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -5095,142 +5453,136 @@ protoOf($serializer_22).deserialize_sy6x50_k$ = function (decoder) {
   var tmp11_local7 = null;
   var tmp12_local8 = null;
   var tmp13_local9 = null;
-  var tmp14_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp14_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp14_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp14_input = decoder.kl(tmp0_desc);
+  if (tmp14_input.am()) {
+    tmp4_local0 = tmp14_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp14_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp14_input.ml(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp14_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, StringSerializer_getInstance(), tmp6_local2);
+    tmp6_local2 = tmp14_input.yl(tmp0_desc, 2, StringSerializer$getInstance(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp14_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 3, StringSerializer_getInstance(), tmp7_local3);
+    tmp7_local3 = tmp14_input.yl(tmp0_desc, 3, StringSerializer$getInstance(), tmp7_local3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp14_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp14_input.ml(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp14_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 5);
+    tmp9_local5 = tmp14_input.ml(tmp0_desc, 5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
-    tmp10_local6 = tmp14_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 6, StringSerializer_getInstance(), tmp10_local6);
+    tmp10_local6 = tmp14_input.yl(tmp0_desc, 6, StringSerializer$getInstance(), tmp10_local6);
     tmp3_bitMask0 = tmp3_bitMask0 | 64;
-    tmp11_local7 = tmp14_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 7, StringSerializer_getInstance(), tmp11_local7);
+    tmp11_local7 = tmp14_input.yl(tmp0_desc, 7, StringSerializer$getInstance(), tmp11_local7);
     tmp3_bitMask0 = tmp3_bitMask0 | 128;
-    tmp12_local8 = tmp14_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 8, StringSerializer_getInstance(), tmp12_local8);
+    tmp12_local8 = tmp14_input.yl(tmp0_desc, 8, StringSerializer$getInstance(), tmp12_local8);
     tmp3_bitMask0 = tmp3_bitMask0 | 256;
-    tmp13_local9 = tmp14_input.decodeStringElement_3oenpg_k$(tmp0_desc, 9);
+    tmp13_local9 = tmp14_input.ul(tmp0_desc, 9);
     tmp3_bitMask0 = tmp3_bitMask0 | 512;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp14_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp14_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp14_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp14_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp14_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp14_input.ml(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp14_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, StringSerializer_getInstance(), tmp6_local2);
+          tmp6_local2 = tmp14_input.yl(tmp0_desc, 2, StringSerializer$getInstance(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp14_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 3, StringSerializer_getInstance(), tmp7_local3);
+          tmp7_local3 = tmp14_input.yl(tmp0_desc, 3, StringSerializer$getInstance(), tmp7_local3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp14_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp14_input.ml(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp14_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 5);
+          tmp9_local5 = tmp14_input.ml(tmp0_desc, 5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         case 6:
-          tmp10_local6 = tmp14_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 6, StringSerializer_getInstance(), tmp10_local6);
+          tmp10_local6 = tmp14_input.yl(tmp0_desc, 6, StringSerializer$getInstance(), tmp10_local6);
           tmp3_bitMask0 = tmp3_bitMask0 | 64;
           break;
         case 7:
-          tmp11_local7 = tmp14_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 7, StringSerializer_getInstance(), tmp11_local7);
+          tmp11_local7 = tmp14_input.yl(tmp0_desc, 7, StringSerializer$getInstance(), tmp11_local7);
           tmp3_bitMask0 = tmp3_bitMask0 | 128;
           break;
         case 8:
-          tmp12_local8 = tmp14_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 8, StringSerializer_getInstance(), tmp12_local8);
+          tmp12_local8 = tmp14_input.yl(tmp0_desc, 8, StringSerializer$getInstance(), tmp12_local8);
           tmp3_bitMask0 = tmp3_bitMask0 | 256;
           break;
         case 9:
-          tmp13_local9 = tmp14_input.decodeStringElement_3oenpg_k$(tmp0_desc, 9);
+          tmp13_local9 = tmp14_input.ul(tmp0_desc, 9);
           tmp3_bitMask0 = tmp3_bitMask0 | 512;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp14_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return AccessorMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, null);
+  tmp14_input.ll(tmp0_desc);
+  return AccessorMetadata$AccessorMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, null);
 };
-protoOf($serializer_22).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(AccessorMetadata$$serializer).ii = function () {
+  return this.l1q_1;
 };
-protoOf($serializer_22).childSerializers_5ghqw5_k$ = function () {
+protoOf(AccessorMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), BooleanSerializer_getInstance(), get_nullable(StringSerializer_getInstance()), get_nullable(StringSerializer_getInstance()), BooleanSerializer_getInstance(), BooleanSerializer_getInstance(), get_nullable(StringSerializer_getInstance()), get_nullable(StringSerializer_getInstance()), get_nullable(StringSerializer_getInstance()), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), BooleanSerializer$getInstance(), get_nullable(StringSerializer$getInstance()), get_nullable(StringSerializer$getInstance()), BooleanSerializer$getInstance(), BooleanSerializer$getInstance(), get_nullable(StringSerializer$getInstance()), get_nullable(StringSerializer$getInstance()), get_nullable(StringSerializer$getInstance()), StringSerializer$getInstance()];
 };
-var $serializer_instance_22;
-function $serializer_getInstance_22() {
-  if ($serializer_instance_22 == null)
-    new $serializer_22();
-  return $serializer_instance_22;
-}
-function AccessorMetadata_init_$Init$(seen0, key, isDeferrable, wrapperType, name, isProperty, isInherited, declaringGraph, declaringType, origin, renderedKey, serializationConstructorMarker, $this) {
+function AccessorMetadata$AccessorMetadata_init_$Init$(seen0, key, isDeferrable, wrapperType, name, isProperty, isInherited, declaringGraph, declaringType, origin, renderedKey, serializationConstructorMarker, $this) {
   if (!(1 === (1 & seen0))) {
-    throwMissingFieldException(seen0, 1, $serializer_getInstance_22().descriptor_1);
+    throwMissingFieldException(seen0, 1, AccessorMetadata$$serializer$getInstance().l1q_1);
   }
-  $this.key_1 = key;
+  $this.h1l_1 = key;
   if (0 === (seen0 & 2))
-    $this.isDeferrable_1 = false;
+    $this.i1l_1 = false;
   else
-    $this.isDeferrable_1 = isDeferrable;
+    $this.i1l_1 = isDeferrable;
   if (0 === (seen0 & 4))
-    $this.wrapperType_1 = null;
+    $this.j1l_1 = null;
   else
-    $this.wrapperType_1 = wrapperType;
+    $this.j1l_1 = wrapperType;
   if (0 === (seen0 & 8))
-    $this.name_1 = null;
+    $this.k1l_1 = null;
   else
-    $this.name_1 = name;
+    $this.k1l_1 = name;
   if (0 === (seen0 & 16))
-    $this.isProperty_1 = false;
+    $this.l1l_1 = false;
   else
-    $this.isProperty_1 = isProperty;
+    $this.l1l_1 = isProperty;
   if (0 === (seen0 & 32))
-    $this.isInherited_1 = false;
+    $this.m1l_1 = false;
   else
-    $this.isInherited_1 = isInherited;
+    $this.m1l_1 = isInherited;
   if (0 === (seen0 & 64))
-    $this.declaringGraph_1 = null;
+    $this.n1l_1 = null;
   else
-    $this.declaringGraph_1 = declaringGraph;
+    $this.n1l_1 = declaringGraph;
   if (0 === (seen0 & 128))
-    $this.declaringType_1 = null;
+    $this.o1l_1 = null;
   else
-    $this.declaringType_1 = declaringType;
+    $this.o1l_1 = declaringType;
   if (0 === (seen0 & 256))
-    $this.origin_1 = null;
+    $this.p1l_1 = null;
   else
-    $this.origin_1 = origin;
+    $this.p1l_1 = origin;
   if (0 === (seen0 & 512))
-    $this.renderedKey_1 = $this.key_1;
+    $this.q1l_1 = $this.h1l_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.q1l_1 = renderedKey;
   return $this;
 }
-function AccessorMetadata_init_$Create$(seen0, key, isDeferrable, wrapperType, name, isProperty, isInherited, declaringGraph, declaringType, origin, renderedKey, serializationConstructorMarker) {
-  return AccessorMetadata_init_$Init$(seen0, key, isDeferrable, wrapperType, name, isProperty, isInherited, declaringGraph, declaringType, origin, renderedKey, serializationConstructorMarker, objectCreate(protoOf(AccessorMetadata)));
+function AccessorMetadata$AccessorMetadata_init_$Create$(seen0, key, isDeferrable, wrapperType, name, isProperty, isInherited, declaringGraph, declaringType, origin, renderedKey, serializationConstructorMarker) {
+  return AccessorMetadata$AccessorMetadata_init_$Init$(seen0, key, isDeferrable, wrapperType, name, isProperty, isInherited, declaringGraph, declaringType, origin, renderedKey, serializationConstructorMarker, objectCreate(protoOf(AccessorMetadata)));
 }
 function AccessorMetadata(key, isDeferrable, wrapperType, name, isProperty, isInherited, declaringGraph, declaringType, origin, renderedKey) {
   isDeferrable = isDeferrable === VOID ? false : isDeferrable;
@@ -5242,31 +5594,31 @@ function AccessorMetadata(key, isDeferrable, wrapperType, name, isProperty, isIn
   declaringType = declaringType === VOID ? null : declaringType;
   origin = origin === VOID ? null : origin;
   renderedKey = renderedKey === VOID ? key : renderedKey;
-  this.key_1 = key;
-  this.isDeferrable_1 = isDeferrable;
-  this.wrapperType_1 = wrapperType;
-  this.name_1 = name;
-  this.isProperty_1 = isProperty;
-  this.isInherited_1 = isInherited;
-  this.declaringGraph_1 = declaringGraph;
-  this.declaringType_1 = declaringType;
-  this.origin_1 = origin;
-  this.renderedKey_1 = renderedKey;
+  this.h1l_1 = key;
+  this.i1l_1 = isDeferrable;
+  this.j1l_1 = wrapperType;
+  this.k1l_1 = name;
+  this.l1l_1 = isProperty;
+  this.m1l_1 = isInherited;
+  this.n1l_1 = declaringGraph;
+  this.o1l_1 = declaringType;
+  this.p1l_1 = origin;
+  this.q1l_1 = renderedKey;
 }
 protoOf(AccessorMetadata).toString = function () {
-  return 'AccessorMetadata(key=' + this.key_1 + ', isDeferrable=' + this.isDeferrable_1 + ', wrapperType=' + this.wrapperType_1 + ', name=' + this.name_1 + ', isProperty=' + this.isProperty_1 + ', isInherited=' + this.isInherited_1 + ', declaringGraph=' + this.declaringGraph_1 + ', declaringType=' + this.declaringType_1 + ', origin=' + this.origin_1 + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'AccessorMetadata(' + 'key=' + this.h1l_1 + ', ' + 'isDeferrable=' + this.i1l_1 + ', ' + 'wrapperType=' + this.j1l_1 + ', ' + 'name=' + this.k1l_1 + ', ' + 'isProperty=' + this.l1l_1 + ', ' + 'isInherited=' + this.m1l_1 + ', ' + 'declaringGraph=' + this.n1l_1 + ', ' + 'declaringType=' + this.o1l_1 + ', ' + 'origin=' + this.p1l_1 + ', ' + 'renderedKey=' + this.q1l_1 + ')';
 };
 protoOf(AccessorMetadata).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + getBooleanHashCode(this.isDeferrable_1) | 0;
-  result = imul(result, 31) + (this.wrapperType_1 == null ? 0 : getStringHashCode(this.wrapperType_1)) | 0;
-  result = imul(result, 31) + (this.name_1 == null ? 0 : getStringHashCode(this.name_1)) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.isProperty_1) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.isInherited_1) | 0;
-  result = imul(result, 31) + (this.declaringGraph_1 == null ? 0 : getStringHashCode(this.declaringGraph_1)) | 0;
-  result = imul(result, 31) + (this.declaringType_1 == null ? 0 : getStringHashCode(this.declaringType_1)) | 0;
-  result = imul(result, 31) + (this.origin_1 == null ? 0 : getStringHashCode(this.origin_1)) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.h1l_1);
+  result = imul(result, 31) + getBooleanHashCode(this.i1l_1) | 0;
+  result = imul(result, 31) + (this.j1l_1 == null ? 0 : getStringHashCode(this.j1l_1)) | 0;
+  result = imul(result, 31) + (this.k1l_1 == null ? 0 : getStringHashCode(this.k1l_1)) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.l1l_1) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.m1l_1) | 0;
+  result = imul(result, 31) + (this.n1l_1 == null ? 0 : getStringHashCode(this.n1l_1)) | 0;
+  result = imul(result, 31) + (this.o1l_1 == null ? 0 : getStringHashCode(this.o1l_1)) | 0;
+  result = imul(result, 31) + (this.p1l_1 == null ? 0 : getStringHashCode(this.p1l_1)) | 0;
+  result = imul(result, 31) + getStringHashCode(this.q1l_1) | 0;
   return result;
 };
 protoOf(AccessorMetadata).equals = function (other) {
@@ -5274,178 +5626,197 @@ protoOf(AccessorMetadata).equals = function (other) {
     return true;
   if (!(other instanceof AccessorMetadata))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.h1l_1 === other.h1l_1))
     return false;
-  if (!(this.isDeferrable_1 === other.isDeferrable_1))
+  if (!(this.i1l_1 === other.i1l_1))
     return false;
-  if (!(this.wrapperType_1 == other.wrapperType_1))
+  if (!(this.j1l_1 == other.j1l_1))
     return false;
-  if (!(this.name_1 == other.name_1))
+  if (!(this.k1l_1 == other.k1l_1))
     return false;
-  if (!(this.isProperty_1 === other.isProperty_1))
+  if (!(this.l1l_1 === other.l1l_1))
     return false;
-  if (!(this.isInherited_1 === other.isInherited_1))
+  if (!(this.m1l_1 === other.m1l_1))
     return false;
-  if (!(this.declaringGraph_1 == other.declaringGraph_1))
+  if (!(this.n1l_1 == other.n1l_1))
     return false;
-  if (!(this.declaringType_1 == other.declaringType_1))
+  if (!(this.o1l_1 == other.o1l_1))
     return false;
-  if (!(this.origin_1 == other.origin_1))
+  if (!(this.p1l_1 == other.p1l_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.q1l_1 === other.q1l_1))
     return false;
   return true;
 };
-function RootsMetadata$Companion$$childSerializers$_anonymous__po78hi() {
-  return new ArrayListSerializer($serializer_getInstance_22());
+var RootsMetadata$Companion$instance;
+function RootsMetadata$Companion$getInstance() {
+  RootsMetadata$static_init();
+  return RootsMetadata$Companion$instance;
 }
-function RootsMetadata$Companion$$childSerializers$_anonymous__po78hi_0() {
-  return new ArrayListSerializer($serializer_getInstance_29());
+function RootsMetadata$Companion$RootsMetadata$Companion$$childSerializers$_anonymous__8rdwey() {
+  return new ArrayListSerializer(AccessorMetadata$$serializer$getInstance());
 }
-function RootsMetadata$Companion$$childSerializers$_anonymous__po78hi_1() {
-  return new ArrayListSerializer($serializer_getInstance_27());
+function RootsMetadata$Companion$RootsMetadata$Companion$$childSerializers$_anonymous__8rdwey_0() {
+  return new ArrayListSerializer(InjectorMetadata$$serializer$getInstance());
 }
-function Companion_21() {
-  Companion_instance_22 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_1 = lazy(tmp_0, RootsMetadata$Companion$$childSerializers$_anonymous__po78hi);
-  var tmp_2 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_3 = lazy(tmp_2, RootsMetadata$Companion$$childSerializers$_anonymous__po78hi_0);
-  var tmp_4 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function RootsMetadata$Companion$RootsMetadata$Companion$$childSerializers$_anonymous__8rdwey_1() {
+  return new ArrayListSerializer(LifecycleCallbackMetadata$$serializer$getInstance());
+}
+var RootsMetadata$$serializer$instance;
+function RootsMetadata$$serializer$getInstance() {
+  if (RootsMetadata$$serializer$instance == null)
+    new RootsMetadata$$serializer();
+  return RootsMetadata$$serializer$instance;
+}
+var RootsMetadata$static_init_state;
+function RootsMetadata$static_init() {
+  var state = RootsMetadata$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(RootsMetadata);
+  }
+  RootsMetadata$static_init_state = 0;
+  try {
+    if (RootsMetadata$Companion$instance == null)
+      new RootsMetadata$Companion();
+  } catch ($p) {
+    var reason = $p;
+    RootsMetadata$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function RootsMetadata$Companion() {
+  RootsMetadata$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_0 = lazy(tmp, RootsMetadata$Companion$RootsMetadata$Companion$$childSerializers$_anonymous__8rdwey);
+  var tmp_1 = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_2 = lazy(tmp_1, RootsMetadata$Companion$RootsMetadata$Companion$$childSerializers$_anonymous__8rdwey_0);
+  var tmp_3 = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [tmp_1, tmp_3, lazy(tmp_4, RootsMetadata$Companion$$childSerializers$_anonymous__po78hi_1)];
+  this.n1q_1 = [tmp_0, tmp_2, lazy(tmp_3, RootsMetadata$Companion$RootsMetadata$Companion$$childSerializers$_anonymous__8rdwey_1)];
 }
-var Companion_instance_22;
-function Companion_getInstance_21() {
-  if (Companion_instance_22 == null)
-    new Companion_21();
-  return Companion_instance_22;
-}
-function $serializer_23() {
-  $serializer_instance_23 = this;
+function RootsMetadata$$serializer() {
+  RootsMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.RootsMetadata', this, 3);
-  tmp0_serialDesc.addElement_5pzumi_k$('accessors', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('injectors', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('lifecycleCallbacks', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('accessors', true);
+  tmp0_serialDesc.ct('injectors', true);
+  tmp0_serialDesc.ct('lifecycleCallbacks', true);
+  this.o1q_1 = tmp0_serialDesc;
 }
-protoOf($serializer_23).serialize_dh0i2a_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_21().$childSerializers_1;
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 0) ? true : !equals(value.accessors_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 0, tmp2_cached[0].get_value_j01efc_k$(), value.accessors_1);
+protoOf(RootsMetadata$$serializer).p1q = function (encoder, value) {
+  var tmp0_desc = this.o1q_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = RootsMetadata$Companion$getInstance().n1q_1;
+  if (tmp1_output.hn(tmp0_desc, 0) ? true : !equals(value.y1k_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 0, tmp2_cached[0].d2(), value.y1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !equals(value.injectors_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 1, tmp2_cached[1].get_value_j01efc_k$(), value.injectors_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !equals(value.z1k_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 1, tmp2_cached[1].d2(), value.z1k_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !equals(value.lifecycleCallbacks_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 2, tmp2_cached[2].get_value_j01efc_k$(), value.lifecycleCallbacks_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !equals(value.a1l_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 2, tmp2_cached[2].d2(), value.a1l_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_23).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_dh0i2a_k$(encoder, value instanceof RootsMetadata ? value : THROW_CCE());
+protoOf(RootsMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.p1q(encoder, tmp instanceof RootsMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_23).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(RootsMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.o1q_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
   var tmp6_local2 = null;
-  var tmp7_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp8_cached = Companion_getInstance_21().$childSerializers_1;
-  if (tmp7_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp8_cached[0].get_value_j01efc_k$(), tmp4_local0);
+  var tmp7_input = decoder.kl(tmp0_desc);
+  var tmp8_cached = RootsMetadata$Companion$getInstance().n1q_1;
+  if (tmp7_input.am()) {
+    tmp4_local0 = tmp7_input.wl(tmp0_desc, 0, tmp8_cached[0].d2(), tmp4_local0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp8_cached[1].get_value_j01efc_k$(), tmp5_local1);
+    tmp5_local1 = tmp7_input.wl(tmp0_desc, 1, tmp8_cached[1].d2(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp8_cached[2].get_value_j01efc_k$(), tmp6_local2);
+    tmp6_local2 = tmp7_input.wl(tmp0_desc, 2, tmp8_cached[2].d2(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp7_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp7_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp8_cached[0].get_value_j01efc_k$(), tmp4_local0);
+          tmp4_local0 = tmp7_input.wl(tmp0_desc, 0, tmp8_cached[0].d2(), tmp4_local0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp8_cached[1].get_value_j01efc_k$(), tmp5_local1);
+          tmp5_local1 = tmp7_input.wl(tmp0_desc, 1, tmp8_cached[1].d2(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp8_cached[2].get_value_j01efc_k$(), tmp6_local2);
+          tmp6_local2 = tmp7_input.wl(tmp0_desc, 2, tmp8_cached[2].d2(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp7_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return RootsMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
+  tmp7_input.ll(tmp0_desc);
+  return RootsMetadata$RootsMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
 };
-protoOf($serializer_23).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(RootsMetadata$$serializer).ii = function () {
+  return this.o1q_1;
 };
-protoOf($serializer_23).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_21().$childSerializers_1;
+protoOf(RootsMetadata$$serializer).rt = function () {
+  var tmp0_cached = RootsMetadata$Companion$getInstance().n1q_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [tmp0_cached[0].get_value_j01efc_k$(), tmp0_cached[1].get_value_j01efc_k$(), tmp0_cached[2].get_value_j01efc_k$()];
+  return [tmp0_cached[0].d2(), tmp0_cached[1].d2(), tmp0_cached[2].d2()];
 };
-var $serializer_instance_23;
-function $serializer_getInstance_23() {
-  if ($serializer_instance_23 == null)
-    new $serializer_23();
-  return $serializer_instance_23;
-}
-function RootsMetadata_init_$Init$(seen0, accessors, injectors, lifecycleCallbacks, serializationConstructorMarker, $this) {
+function RootsMetadata$RootsMetadata_init_$Init$(seen0, accessors, injectors, lifecycleCallbacks, serializationConstructorMarker, $this) {
+  RootsMetadata$static_init();
   if (!(0 === (0 & seen0))) {
-    throwMissingFieldException(seen0, 0, $serializer_getInstance_23().descriptor_1);
+    throwMissingFieldException(seen0, 0, RootsMetadata$$serializer$getInstance().o1q_1);
   }
   if (0 === (seen0 & 1))
-    $this.accessors_1 = emptyList();
+    $this.y1k_1 = emptyList();
   else
-    $this.accessors_1 = accessors;
+    $this.y1k_1 = accessors;
   if (0 === (seen0 & 2))
-    $this.injectors_1 = emptyList();
+    $this.z1k_1 = emptyList();
   else
-    $this.injectors_1 = injectors;
+    $this.z1k_1 = injectors;
   if (0 === (seen0 & 4))
-    $this.lifecycleCallbacks_1 = emptyList();
+    $this.a1l_1 = emptyList();
   else
-    $this.lifecycleCallbacks_1 = lifecycleCallbacks;
+    $this.a1l_1 = lifecycleCallbacks;
   return $this;
 }
-function RootsMetadata_init_$Create$(seen0, accessors, injectors, lifecycleCallbacks, serializationConstructorMarker) {
-  return RootsMetadata_init_$Init$(seen0, accessors, injectors, lifecycleCallbacks, serializationConstructorMarker, objectCreate(protoOf(RootsMetadata)));
+function RootsMetadata$RootsMetadata_init_$Create$(seen0, accessors, injectors, lifecycleCallbacks, serializationConstructorMarker) {
+  return RootsMetadata$RootsMetadata_init_$Init$(seen0, accessors, injectors, lifecycleCallbacks, serializationConstructorMarker, objectCreate(protoOf(RootsMetadata)));
 }
 function RootsMetadata(accessors, injectors, lifecycleCallbacks) {
-  Companion_getInstance_21();
+  RootsMetadata$Companion$getInstance();
   accessors = accessors === VOID ? emptyList() : accessors;
   injectors = injectors === VOID ? emptyList() : injectors;
   lifecycleCallbacks = lifecycleCallbacks === VOID ? emptyList() : lifecycleCallbacks;
-  this.accessors_1 = accessors;
-  this.injectors_1 = injectors;
-  this.lifecycleCallbacks_1 = lifecycleCallbacks;
+  RootsMetadata$static_init();
+  this.y1k_1 = accessors;
+  this.z1k_1 = injectors;
+  this.a1l_1 = lifecycleCallbacks;
 }
 protoOf(RootsMetadata).toString = function () {
-  return 'RootsMetadata(accessors=' + toString(this.accessors_1) + ', injectors=' + toString(this.injectors_1) + ', lifecycleCallbacks=' + toString(this.lifecycleCallbacks_1) + ')';
+  return 'RootsMetadata(' + 'accessors=' + toString(this.y1k_1) + ', ' + 'injectors=' + toString(this.z1k_1) + ', ' + 'lifecycleCallbacks=' + toString(this.a1l_1) + ')';
 };
 protoOf(RootsMetadata).hashCode = function () {
-  var result = hashCode(this.accessors_1);
-  result = imul(result, 31) + hashCode(this.injectors_1) | 0;
-  result = imul(result, 31) + hashCode(this.lifecycleCallbacks_1) | 0;
+  var result = hashCode(this.y1k_1);
+  result = imul(result, 31) + hashCode(this.z1k_1) | 0;
+  result = imul(result, 31) + hashCode(this.a1l_1) | 0;
   return result;
 };
 protoOf(RootsMetadata).equals = function (other) {
@@ -5453,124 +5824,143 @@ protoOf(RootsMetadata).equals = function (other) {
     return true;
   if (!(other instanceof RootsMetadata))
     return false;
-  if (!equals(this.accessors_1, other.accessors_1))
+  if (!equals(this.y1k_1, other.y1k_1))
     return false;
-  if (!equals(this.injectors_1, other.injectors_1))
+  if (!equals(this.z1k_1, other.z1k_1))
     return false;
-  if (!equals(this.lifecycleCallbacks_1, other.lifecycleCallbacks_1))
+  if (!equals(this.a1l_1, other.a1l_1))
     return false;
   return true;
 };
-function DerivedFromMetadata$Companion$$childSerializers$_anonymous__oqxpkk() {
-  return new LinkedHashMapSerializer(StringSerializer_getInstance(), StringSerializer_getInstance());
+var DerivedFromMetadata$Companion$instance;
+function DerivedFromMetadata$Companion$getInstance() {
+  DerivedFromMetadata$static_init();
+  return DerivedFromMetadata$Companion$instance;
 }
-function Companion_22() {
-  Companion_instance_23 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function DerivedFromMetadata$Companion$DerivedFromMetadata$Companion$$childSerializers$_anonymous__7gjunu() {
+  return new LinkedHashMapSerializer(StringSerializer$getInstance(), StringSerializer$getInstance());
+}
+var DerivedFromMetadata$$serializer$instance;
+function DerivedFromMetadata$$serializer$getInstance() {
+  if (DerivedFromMetadata$$serializer$instance == null)
+    new DerivedFromMetadata$$serializer();
+  return DerivedFromMetadata$$serializer$instance;
+}
+var DerivedFromMetadata$static_init_state;
+function DerivedFromMetadata$static_init() {
+  var state = DerivedFromMetadata$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(DerivedFromMetadata);
+  }
+  DerivedFromMetadata$static_init_state = 0;
+  try {
+    if (DerivedFromMetadata$Companion$instance == null)
+      new DerivedFromMetadata$Companion();
+  } catch ($p) {
+    var reason = $p;
+    DerivedFromMetadata$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function DerivedFromMetadata$Companion() {
+  DerivedFromMetadata$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, lazy(tmp_0, DerivedFromMetadata$Companion$$childSerializers$_anonymous__oqxpkk)];
+  this.q1q_1 = [null, lazy(tmp, DerivedFromMetadata$Companion$DerivedFromMetadata$Companion$$childSerializers$_anonymous__7gjunu)];
 }
-var Companion_instance_23;
-function Companion_getInstance_22() {
-  if (Companion_instance_23 == null)
-    new Companion_22();
-  return Companion_instance_23;
-}
-function $serializer_24() {
-  $serializer_instance_24 = this;
+function DerivedFromMetadata$$serializer() {
+  DerivedFromMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.DerivedFromMetadata', this, 2);
-  tmp0_serialDesc.addElement_5pzumi_k$('provider', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('typeArguments', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('provider', false);
+  tmp0_serialDesc.ct('typeArguments', false);
+  this.r1q_1 = tmp0_serialDesc;
 }
-protoOf($serializer_24).serialize_fdsnp4_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_22().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.provider_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 1, tmp2_cached[1].get_value_j01efc_k$(), value.typeArguments_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(DerivedFromMetadata$$serializer).s1q = function (encoder, value) {
+  var tmp0_desc = this.r1q_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = DerivedFromMetadata$Companion$getInstance().q1q_1;
+  tmp1_output.zm(tmp0_desc, 0, value.t1q_1);
+  tmp1_output.bn(tmp0_desc, 1, tmp2_cached[1].d2(), value.u1q_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_24).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_fdsnp4_k$(encoder, value instanceof DerivedFromMetadata ? value : THROW_CCE());
+protoOf(DerivedFromMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.s1q(encoder, tmp instanceof DerivedFromMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_24).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(DerivedFromMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.r1q_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
-  var tmp6_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp7_cached = Companion_getInstance_22().$childSerializers_1;
-  if (tmp6_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp6_input = decoder.kl(tmp0_desc);
+  var tmp7_cached = DerivedFromMetadata$Companion$getInstance().q1q_1;
+  if (tmp6_input.am()) {
+    tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp6_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp7_cached[1].get_value_j01efc_k$(), tmp5_local1);
+    tmp5_local1 = tmp6_input.wl(tmp0_desc, 1, tmp7_cached[1].d2(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp6_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp6_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp6_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp7_cached[1].get_value_j01efc_k$(), tmp5_local1);
+          tmp5_local1 = tmp6_input.wl(tmp0_desc, 1, tmp7_cached[1].d2(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp6_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return DerivedFromMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
+  tmp6_input.ll(tmp0_desc);
+  return DerivedFromMetadata$DerivedFromMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
 };
-protoOf($serializer_24).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(DerivedFromMetadata$$serializer).ii = function () {
+  return this.r1q_1;
 };
-protoOf($serializer_24).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_22().$childSerializers_1;
+protoOf(DerivedFromMetadata$$serializer).rt = function () {
+  var tmp0_cached = DerivedFromMetadata$Companion$getInstance().q1q_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), tmp0_cached[1].get_value_j01efc_k$()];
+  return [StringSerializer$getInstance(), tmp0_cached[1].d2()];
 };
-var $serializer_instance_24;
-function $serializer_getInstance_24() {
-  if ($serializer_instance_24 == null)
-    new $serializer_24();
-  return $serializer_instance_24;
-}
-function DerivedFromMetadata_init_$Init$(seen0, provider, typeArguments, serializationConstructorMarker, $this) {
+function DerivedFromMetadata$DerivedFromMetadata_init_$Init$(seen0, provider, typeArguments, serializationConstructorMarker, $this) {
+  DerivedFromMetadata$static_init();
   if (!(3 === (3 & seen0))) {
-    throwMissingFieldException(seen0, 3, $serializer_getInstance_24().descriptor_1);
+    throwMissingFieldException(seen0, 3, DerivedFromMetadata$$serializer$getInstance().r1q_1);
   }
-  $this.provider_1 = provider;
-  $this.typeArguments_1 = typeArguments;
+  $this.t1q_1 = provider;
+  $this.u1q_1 = typeArguments;
   return $this;
 }
-function DerivedFromMetadata_init_$Create$(seen0, provider, typeArguments, serializationConstructorMarker) {
-  return DerivedFromMetadata_init_$Init$(seen0, provider, typeArguments, serializationConstructorMarker, objectCreate(protoOf(DerivedFromMetadata)));
+function DerivedFromMetadata$DerivedFromMetadata_init_$Create$(seen0, provider, typeArguments, serializationConstructorMarker) {
+  return DerivedFromMetadata$DerivedFromMetadata_init_$Init$(seen0, provider, typeArguments, serializationConstructorMarker, objectCreate(protoOf(DerivedFromMetadata)));
 }
 function DerivedFromMetadata(provider, typeArguments) {
-  Companion_getInstance_22();
-  this.provider_1 = provider;
-  this.typeArguments_1 = typeArguments;
+  DerivedFromMetadata$Companion$getInstance();
+  DerivedFromMetadata$static_init();
+  this.t1q_1 = provider;
+  this.u1q_1 = typeArguments;
 }
 protoOf(DerivedFromMetadata).toString = function () {
-  return 'DerivedFromMetadata(provider=' + this.provider_1 + ', typeArguments=' + toString(this.typeArguments_1) + ')';
+  return 'DerivedFromMetadata(' + 'provider=' + this.t1q_1 + ', ' + 'typeArguments=' + toString(this.u1q_1) + ')';
 };
 protoOf(DerivedFromMetadata).hashCode = function () {
-  var result = getStringHashCode(this.provider_1);
-  result = imul(result, 31) + hashCode(this.typeArguments_1) | 0;
+  var result = getStringHashCode(this.t1q_1);
+  result = imul(result, 31) + hashCode(this.u1q_1) | 0;
   return result;
 };
 protoOf(DerivedFromMetadata).equals = function (other) {
@@ -5578,134 +5968,153 @@ protoOf(DerivedFromMetadata).equals = function (other) {
     return true;
   if (!(other instanceof DerivedFromMetadata))
     return false;
-  if (!(this.provider_1 === other.provider_1))
+  if (!(this.t1q_1 === other.t1q_1))
     return false;
-  if (!equals(this.typeArguments_1, other.typeArguments_1))
+  if (!equals(this.u1q_1, other.u1q_1))
     return false;
   return true;
 };
-function MultibindingMetadata$Companion$$childSerializers$_anonymous__uriuun() {
-  return new ArrayListSerializer(StringSerializer_getInstance());
+var MultibindingMetadata$Companion$instance;
+function MultibindingMetadata$Companion$getInstance() {
+  MultibindingMetadata$static_init();
+  return MultibindingMetadata$Companion$instance;
 }
-function Companion_23() {
-  Companion_instance_24 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function MultibindingMetadata$Companion$MultibindingMetadata$Companion$$childSerializers$_anonymous__k2cz4e() {
+  return new ArrayListSerializer(StringSerializer$getInstance());
+}
+var MultibindingMetadata$$serializer$instance;
+function MultibindingMetadata$$serializer$getInstance() {
+  if (MultibindingMetadata$$serializer$instance == null)
+    new MultibindingMetadata$$serializer();
+  return MultibindingMetadata$$serializer$instance;
+}
+var MultibindingMetadata$static_init_state;
+function MultibindingMetadata$static_init() {
+  var state = MultibindingMetadata$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(MultibindingMetadata);
+  }
+  MultibindingMetadata$static_init_state = 0;
+  try {
+    if (MultibindingMetadata$Companion$instance == null)
+      new MultibindingMetadata$Companion();
+  } catch ($p) {
+    var reason = $p;
+    MultibindingMetadata$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function MultibindingMetadata$Companion() {
+  MultibindingMetadata$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, null, lazy(tmp_0, MultibindingMetadata$Companion$$childSerializers$_anonymous__uriuun)];
+  this.v1q_1 = [null, null, lazy(tmp, MultibindingMetadata$Companion$MultibindingMetadata$Companion$$childSerializers$_anonymous__k2cz4e)];
 }
-var Companion_instance_24;
-function Companion_getInstance_23() {
-  if (Companion_instance_24 == null)
-    new Companion_23();
-  return Companion_instance_24;
-}
-function $serializer_25() {
-  $serializer_instance_25 = this;
+function MultibindingMetadata$$serializer() {
+  MultibindingMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.MultibindingMetadata', this, 3);
-  tmp0_serialDesc.addElement_5pzumi_k$('type', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('allowEmpty', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('sources', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('type', false);
+  tmp0_serialDesc.ct('allowEmpty', false);
+  tmp0_serialDesc.ct('sources', false);
+  this.w1q_1 = tmp0_serialDesc;
 }
-protoOf($serializer_25).serialize_9314hv_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_23().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.type_1);
-  tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 1, value.allowEmpty_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 2, tmp2_cached[2].get_value_j01efc_k$(), value.sources_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(MultibindingMetadata$$serializer).x1q = function (encoder, value) {
+  var tmp0_desc = this.w1q_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = MultibindingMetadata$Companion$getInstance().v1q_1;
+  tmp1_output.zm(tmp0_desc, 0, value.y1q_1);
+  tmp1_output.rm(tmp0_desc, 1, value.z1q_1);
+  tmp1_output.bn(tmp0_desc, 2, tmp2_cached[2].d2(), value.a1r_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_25).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_9314hv_k$(encoder, value instanceof MultibindingMetadata ? value : THROW_CCE());
+protoOf(MultibindingMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.x1q(encoder, tmp instanceof MultibindingMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_25).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(MultibindingMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.w1q_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = false;
   var tmp6_local2 = null;
-  var tmp7_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp8_cached = Companion_getInstance_23().$childSerializers_1;
-  if (tmp7_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp7_input = decoder.kl(tmp0_desc);
+  var tmp8_cached = MultibindingMetadata$Companion$getInstance().v1q_1;
+  if (tmp7_input.am()) {
+    tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp7_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp7_input.ml(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp8_cached[2].get_value_j01efc_k$(), tmp6_local2);
+    tmp6_local2 = tmp7_input.wl(tmp0_desc, 2, tmp8_cached[2].d2(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp7_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp7_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp7_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp7_input.ml(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp8_cached[2].get_value_j01efc_k$(), tmp6_local2);
+          tmp6_local2 = tmp7_input.wl(tmp0_desc, 2, tmp8_cached[2].d2(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp7_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return MultibindingMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
+  tmp7_input.ll(tmp0_desc);
+  return MultibindingMetadata$MultibindingMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
 };
-protoOf($serializer_25).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(MultibindingMetadata$$serializer).ii = function () {
+  return this.w1q_1;
 };
-protoOf($serializer_25).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_23().$childSerializers_1;
+protoOf(MultibindingMetadata$$serializer).rt = function () {
+  var tmp0_cached = MultibindingMetadata$Companion$getInstance().v1q_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), BooleanSerializer_getInstance(), tmp0_cached[2].get_value_j01efc_k$()];
+  return [StringSerializer$getInstance(), BooleanSerializer$getInstance(), tmp0_cached[2].d2()];
 };
-var $serializer_instance_25;
-function $serializer_getInstance_25() {
-  if ($serializer_instance_25 == null)
-    new $serializer_25();
-  return $serializer_instance_25;
-}
-function MultibindingMetadata_init_$Init$(seen0, type, allowEmpty, sources, serializationConstructorMarker, $this) {
+function MultibindingMetadata$MultibindingMetadata_init_$Init$(seen0, type, allowEmpty, sources, serializationConstructorMarker, $this) {
+  MultibindingMetadata$static_init();
   if (!(7 === (7 & seen0))) {
-    throwMissingFieldException(seen0, 7, $serializer_getInstance_25().descriptor_1);
+    throwMissingFieldException(seen0, 7, MultibindingMetadata$$serializer$getInstance().w1q_1);
   }
-  $this.type_1 = type;
-  $this.allowEmpty_1 = allowEmpty;
-  $this.sources_1 = sources;
+  $this.y1q_1 = type;
+  $this.z1q_1 = allowEmpty;
+  $this.a1r_1 = sources;
   return $this;
 }
-function MultibindingMetadata_init_$Create$(seen0, type, allowEmpty, sources, serializationConstructorMarker) {
-  return MultibindingMetadata_init_$Init$(seen0, type, allowEmpty, sources, serializationConstructorMarker, objectCreate(protoOf(MultibindingMetadata)));
+function MultibindingMetadata$MultibindingMetadata_init_$Create$(seen0, type, allowEmpty, sources, serializationConstructorMarker) {
+  return MultibindingMetadata$MultibindingMetadata_init_$Init$(seen0, type, allowEmpty, sources, serializationConstructorMarker, objectCreate(protoOf(MultibindingMetadata)));
 }
 function MultibindingMetadata(type, allowEmpty, sources) {
-  Companion_getInstance_23();
-  this.type_1 = type;
-  this.allowEmpty_1 = allowEmpty;
-  this.sources_1 = sources;
+  MultibindingMetadata$Companion$getInstance();
+  MultibindingMetadata$static_init();
+  this.y1q_1 = type;
+  this.z1q_1 = allowEmpty;
+  this.a1r_1 = sources;
 }
 protoOf(MultibindingMetadata).toString = function () {
-  return 'MultibindingMetadata(type=' + this.type_1 + ', allowEmpty=' + this.allowEmpty_1 + ', sources=' + toString(this.sources_1) + ')';
+  return 'MultibindingMetadata(' + 'type=' + this.y1q_1 + ', ' + 'allowEmpty=' + this.z1q_1 + ', ' + 'sources=' + toString(this.a1r_1) + ')';
 };
 protoOf(MultibindingMetadata).hashCode = function () {
-  var result = getStringHashCode(this.type_1);
-  result = imul(result, 31) + getBooleanHashCode(this.allowEmpty_1) | 0;
-  result = imul(result, 31) + hashCode(this.sources_1) | 0;
+  var result = getStringHashCode(this.y1q_1);
+  result = imul(result, 31) + getBooleanHashCode(this.z1q_1) | 0;
+  result = imul(result, 31) + hashCode(this.a1r_1) | 0;
   return result;
 };
 protoOf(MultibindingMetadata).equals = function (other) {
@@ -5713,120 +6122,118 @@ protoOf(MultibindingMetadata).equals = function (other) {
     return true;
   if (!(other instanceof MultibindingMetadata))
     return false;
-  if (!(this.type_1 === other.type_1))
+  if (!(this.y1q_1 === other.y1q_1))
     return false;
-  if (!(this.allowEmpty_1 === other.allowEmpty_1))
+  if (!(this.z1q_1 === other.z1q_1))
     return false;
-  if (!equals(this.sources_1, other.sources_1))
+  if (!equals(this.a1r_1, other.a1r_1))
     return false;
   return true;
 };
-function Companion_24() {
+var OptionalWrapperMetadata$Companion$instance;
+var OptionalWrapperMetadata$$serializer$instance;
+function OptionalWrapperMetadata$$serializer$getInstance() {
+  if (OptionalWrapperMetadata$$serializer$instance == null)
+    new OptionalWrapperMetadata$$serializer();
+  return OptionalWrapperMetadata$$serializer$instance;
 }
-var Companion_instance_25;
-function Companion_getInstance_24() {
-  return Companion_instance_25;
+function OptionalWrapperMetadata$Companion() {
 }
-function $serializer_26() {
-  $serializer_instance_26 = this;
+function OptionalWrapperMetadata$$serializer() {
+  OptionalWrapperMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.OptionalWrapperMetadata', this, 3);
-  tmp0_serialDesc.addElement_5pzumi_k$('wrappedType', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('allowsAbsent', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('wrapperKey', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('wrappedType', false);
+  tmp0_serialDesc.ct('allowsAbsent', false);
+  tmp0_serialDesc.ct('wrapperKey', false);
+  this.b1r_1 = tmp0_serialDesc;
 }
-protoOf($serializer_26).serialize_g2zmic_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.wrappedType_1);
-  tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 1, value.allowsAbsent_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 2, value.wrapperKey_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(OptionalWrapperMetadata$$serializer).c1r = function (encoder, value) {
+  var tmp0_desc = this.b1r_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.d1r_1);
+  tmp1_output.rm(tmp0_desc, 1, value.e1r_1);
+  tmp1_output.zm(tmp0_desc, 2, value.f1r_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_26).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_g2zmic_k$(encoder, value instanceof OptionalWrapperMetadata ? value : THROW_CCE());
+protoOf(OptionalWrapperMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.c1r(encoder, tmp instanceof OptionalWrapperMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_26).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(OptionalWrapperMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.b1r_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = false;
   var tmp6_local2 = null;
-  var tmp7_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp7_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp7_input = decoder.kl(tmp0_desc);
+  if (tmp7_input.am()) {
+    tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp7_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp7_input.ml(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp7_input.ul(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp7_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp7_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp7_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp7_input.ml(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp7_input.ul(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp7_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return OptionalWrapperMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
+  tmp7_input.ll(tmp0_desc);
+  return OptionalWrapperMetadata$OptionalWrapperMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
 };
-protoOf($serializer_26).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(OptionalWrapperMetadata$$serializer).ii = function () {
+  return this.b1r_1;
 };
-protoOf($serializer_26).childSerializers_5ghqw5_k$ = function () {
+protoOf(OptionalWrapperMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), BooleanSerializer_getInstance(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), BooleanSerializer$getInstance(), StringSerializer$getInstance()];
 };
-var $serializer_instance_26;
-function $serializer_getInstance_26() {
-  if ($serializer_instance_26 == null)
-    new $serializer_26();
-  return $serializer_instance_26;
-}
-function OptionalWrapperMetadata_init_$Init$(seen0, wrappedType, allowsAbsent, wrapperKey, serializationConstructorMarker, $this) {
+function OptionalWrapperMetadata$OptionalWrapperMetadata_init_$Init$(seen0, wrappedType, allowsAbsent, wrapperKey, serializationConstructorMarker, $this) {
   if (!(7 === (7 & seen0))) {
-    throwMissingFieldException(seen0, 7, $serializer_getInstance_26().descriptor_1);
+    throwMissingFieldException(seen0, 7, OptionalWrapperMetadata$$serializer$getInstance().b1r_1);
   }
-  $this.wrappedType_1 = wrappedType;
-  $this.allowsAbsent_1 = allowsAbsent;
-  $this.wrapperKey_1 = wrapperKey;
+  $this.d1r_1 = wrappedType;
+  $this.e1r_1 = allowsAbsent;
+  $this.f1r_1 = wrapperKey;
   return $this;
 }
-function OptionalWrapperMetadata_init_$Create$(seen0, wrappedType, allowsAbsent, wrapperKey, serializationConstructorMarker) {
-  return OptionalWrapperMetadata_init_$Init$(seen0, wrappedType, allowsAbsent, wrapperKey, serializationConstructorMarker, objectCreate(protoOf(OptionalWrapperMetadata)));
+function OptionalWrapperMetadata$OptionalWrapperMetadata_init_$Create$(seen0, wrappedType, allowsAbsent, wrapperKey, serializationConstructorMarker) {
+  return OptionalWrapperMetadata$OptionalWrapperMetadata_init_$Init$(seen0, wrappedType, allowsAbsent, wrapperKey, serializationConstructorMarker, objectCreate(protoOf(OptionalWrapperMetadata)));
 }
 function OptionalWrapperMetadata(wrappedType, allowsAbsent, wrapperKey) {
-  this.wrappedType_1 = wrappedType;
-  this.allowsAbsent_1 = allowsAbsent;
-  this.wrapperKey_1 = wrapperKey;
+  this.d1r_1 = wrappedType;
+  this.e1r_1 = allowsAbsent;
+  this.f1r_1 = wrapperKey;
 }
 protoOf(OptionalWrapperMetadata).toString = function () {
-  return 'OptionalWrapperMetadata(wrappedType=' + this.wrappedType_1 + ', allowsAbsent=' + this.allowsAbsent_1 + ', wrapperKey=' + this.wrapperKey_1 + ')';
+  return 'OptionalWrapperMetadata(' + 'wrappedType=' + this.d1r_1 + ', ' + 'allowsAbsent=' + this.e1r_1 + ', ' + 'wrapperKey=' + this.f1r_1 + ')';
 };
 protoOf(OptionalWrapperMetadata).hashCode = function () {
-  var result = getStringHashCode(this.wrappedType_1);
-  result = imul(result, 31) + getBooleanHashCode(this.allowsAbsent_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.wrapperKey_1) | 0;
+  var result = getStringHashCode(this.d1r_1);
+  result = imul(result, 31) + getBooleanHashCode(this.e1r_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.f1r_1) | 0;
   return result;
 };
 protoOf(OptionalWrapperMetadata).equals = function (other) {
@@ -5834,65 +6241,88 @@ protoOf(OptionalWrapperMetadata).equals = function (other) {
     return true;
   if (!(other instanceof OptionalWrapperMetadata))
     return false;
-  if (!(this.wrappedType_1 === other.wrappedType_1))
+  if (!(this.d1r_1 === other.d1r_1))
     return false;
-  if (!(this.allowsAbsent_1 === other.allowsAbsent_1))
+  if (!(this.e1r_1 === other.e1r_1))
     return false;
-  if (!(this.wrapperKey_1 === other.wrapperKey_1))
+  if (!(this.f1r_1 === other.f1r_1))
     return false;
   return true;
 };
-function LifecycleCallbackMetadata$Companion$$childSerializers$_anonymous__fnw6do() {
-  return Companion_getInstance_28().serializer_9w0wvi_k$();
+var LifecycleCallbackMetadata$Companion$instance;
+function LifecycleCallbackMetadata$Companion$getInstance() {
+  LifecycleCallbackMetadata$static_init();
+  return LifecycleCallbackMetadata$Companion$instance;
 }
-function LifecycleCallbackMetadata$Companion$$childSerializers$_anonymous__fnw6do_0() {
-  return new ArrayListSerializer($serializer_getInstance_33());
+function LifecycleCallbackMetadata$Companion$LifecycleCallbackMetadata$Companion$$childSerializers$_anonymous__3dmzze() {
+  return LifecyclePhase$Companion$getInstance().z15();
 }
-function Companion_25() {
-  Companion_instance_26 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_1 = lazy(tmp_0, LifecycleCallbackMetadata$Companion$$childSerializers$_anonymous__fnw6do);
-  var tmp_2 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function LifecycleCallbackMetadata$Companion$LifecycleCallbackMetadata$Companion$$childSerializers$_anonymous__3dmzze_0() {
+  return new ArrayListSerializer(LifecycleParameterMetadata$$serializer$getInstance());
+}
+var LifecycleCallbackMetadata$$serializer$instance;
+function LifecycleCallbackMetadata$$serializer$getInstance() {
+  if (LifecycleCallbackMetadata$$serializer$instance == null)
+    new LifecycleCallbackMetadata$$serializer();
+  return LifecycleCallbackMetadata$$serializer$instance;
+}
+var LifecycleCallbackMetadata$static_init_state;
+function LifecycleCallbackMetadata$static_init() {
+  var state = LifecycleCallbackMetadata$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(LifecycleCallbackMetadata);
+  }
+  LifecycleCallbackMetadata$static_init_state = 0;
+  try {
+    if (LifecycleCallbackMetadata$Companion$instance == null)
+      new LifecycleCallbackMetadata$Companion();
+  } catch ($p) {
+    var reason = $p;
+    LifecycleCallbackMetadata$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function LifecycleCallbackMetadata$Companion() {
+  LifecycleCallbackMetadata$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_0 = lazy(tmp, LifecycleCallbackMetadata$Companion$LifecycleCallbackMetadata$Companion$$childSerializers$_anonymous__3dmzze);
+  var tmp_1 = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [tmp_1, null, null, lazy(tmp_2, LifecycleCallbackMetadata$Companion$$childSerializers$_anonymous__fnw6do_0)];
+  this.h1r_1 = [tmp_0, null, null, lazy(tmp_1, LifecycleCallbackMetadata$Companion$LifecycleCallbackMetadata$Companion$$childSerializers$_anonymous__3dmzze_0)];
 }
-var Companion_instance_26;
-function Companion_getInstance_25() {
-  if (Companion_instance_26 == null)
-    new Companion_25();
-  return Companion_instance_26;
-}
-function $serializer_27() {
-  $serializer_instance_27 = this;
+function LifecycleCallbackMetadata$$serializer() {
+  LifecycleCallbackMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.LifecycleCallbackMetadata', this, 4);
-  tmp0_serialDesc.addElement_5pzumi_k$('phase', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('declaration', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('isSuspend', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('parameters', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('phase', false);
+  tmp0_serialDesc.ct('declaration', false);
+  tmp0_serialDesc.ct('isSuspend', true);
+  tmp0_serialDesc.ct('parameters', true);
+  this.i1r_1 = tmp0_serialDesc;
 }
-protoOf($serializer_27).serialize_phd3kg_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_25().$childSerializers_1;
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 0, tmp2_cached[0].get_value_j01efc_k$(), value.phase_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.declaration_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.isSuspend_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 2, value.isSuspend_1);
+protoOf(LifecycleCallbackMetadata$$serializer).j1r = function (encoder, value) {
+  var tmp0_desc = this.i1r_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = LifecycleCallbackMetadata$Companion$getInstance().h1r_1;
+  tmp1_output.bn(tmp0_desc, 0, tmp2_cached[0].d2(), value.b1l_1);
+  tmp1_output.zm(tmp0_desc, 1, value.c1l_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.d1l_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 2, value.d1l_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 3) ? true : !equals(value.parameters_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 3, tmp2_cached[3].get_value_j01efc_k$(), value.parameters_1);
+  if (tmp1_output.hn(tmp0_desc, 3) ? true : !equals(value.e1l_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 3, tmp2_cached[3].d2(), value.e1l_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_27).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_phd3kg_k$(encoder, value instanceof LifecycleCallbackMetadata ? value : THROW_CCE());
+protoOf(LifecycleCallbackMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.j1r(encoder, tmp instanceof LifecycleCallbackMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_27).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(LifecycleCallbackMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.i1r_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -5900,92 +6330,95 @@ protoOf($serializer_27).deserialize_sy6x50_k$ = function (decoder) {
   var tmp5_local1 = null;
   var tmp6_local2 = false;
   var tmp7_local3 = null;
-  var tmp8_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp9_cached = Companion_getInstance_25().$childSerializers_1;
-  if (tmp8_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp8_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp9_cached[0].get_value_j01efc_k$(), tmp4_local0);
+  var tmp8_input = decoder.kl(tmp0_desc);
+  var tmp9_cached = LifecycleCallbackMetadata$Companion$getInstance().h1r_1;
+  if (tmp8_input.am()) {
+    tmp4_local0 = tmp8_input.wl(tmp0_desc, 0, tmp9_cached[0].d2(), tmp4_local0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp8_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp8_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp8_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp8_input.ml(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp8_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp9_cached[3].get_value_j01efc_k$(), tmp7_local3);
+    tmp7_local3 = tmp8_input.wl(tmp0_desc, 3, tmp9_cached[3].d2(), tmp7_local3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp8_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp8_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp8_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp9_cached[0].get_value_j01efc_k$(), tmp4_local0);
+          tmp4_local0 = tmp8_input.wl(tmp0_desc, 0, tmp9_cached[0].d2(), tmp4_local0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp8_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp8_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp8_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp8_input.ml(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp8_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 3, tmp9_cached[3].get_value_j01efc_k$(), tmp7_local3);
+          tmp7_local3 = tmp8_input.wl(tmp0_desc, 3, tmp9_cached[3].d2(), tmp7_local3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp8_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return LifecycleCallbackMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, null);
+  tmp8_input.ll(tmp0_desc);
+  return LifecycleCallbackMetadata$LifecycleCallbackMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, null);
 };
-protoOf($serializer_27).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(LifecycleCallbackMetadata$$serializer).ii = function () {
+  return this.i1r_1;
 };
-protoOf($serializer_27).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_25().$childSerializers_1;
+protoOf(LifecycleCallbackMetadata$$serializer).rt = function () {
+  var tmp0_cached = LifecycleCallbackMetadata$Companion$getInstance().h1r_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [tmp0_cached[0].get_value_j01efc_k$(), StringSerializer_getInstance(), BooleanSerializer_getInstance(), tmp0_cached[3].get_value_j01efc_k$()];
+  return [tmp0_cached[0].d2(), StringSerializer$getInstance(), BooleanSerializer$getInstance(), tmp0_cached[3].d2()];
 };
-var $serializer_instance_27;
-function $serializer_getInstance_27() {
-  if ($serializer_instance_27 == null)
-    new $serializer_27();
-  return $serializer_instance_27;
-}
-function LifecycleCallbackMetadata_init_$Init$(seen0, phase, declaration, isSuspend, parameters, serializationConstructorMarker, $this) {
+function LifecycleCallbackMetadata$LifecycleCallbackMetadata_init_$Init$(seen0, phase, declaration, isSuspend, parameters, serializationConstructorMarker, $this) {
+  LifecycleCallbackMetadata$static_init();
   if (!(3 === (3 & seen0))) {
-    throwMissingFieldException(seen0, 3, $serializer_getInstance_27().descriptor_1);
+    throwMissingFieldException(seen0, 3, LifecycleCallbackMetadata$$serializer$getInstance().i1r_1);
   }
-  $this.phase_1 = phase;
-  $this.declaration_1 = declaration;
+  $this.b1l_1 = phase;
+  $this.c1l_1 = declaration;
   if (0 === (seen0 & 4))
-    $this.isSuspend_1 = false;
+    $this.d1l_1 = false;
   else
-    $this.isSuspend_1 = isSuspend;
+    $this.d1l_1 = isSuspend;
   if (0 === (seen0 & 8))
-    $this.parameters_1 = emptyList();
+    $this.e1l_1 = emptyList();
   else
-    $this.parameters_1 = parameters;
+    $this.e1l_1 = parameters;
   return $this;
 }
-function LifecycleCallbackMetadata_init_$Create$(seen0, phase, declaration, isSuspend, parameters, serializationConstructorMarker) {
-  return LifecycleCallbackMetadata_init_$Init$(seen0, phase, declaration, isSuspend, parameters, serializationConstructorMarker, objectCreate(protoOf(LifecycleCallbackMetadata)));
+function LifecycleCallbackMetadata$LifecycleCallbackMetadata_init_$Create$(seen0, phase, declaration, isSuspend, parameters, serializationConstructorMarker) {
+  return LifecycleCallbackMetadata$LifecycleCallbackMetadata_init_$Init$(seen0, phase, declaration, isSuspend, parameters, serializationConstructorMarker, objectCreate(protoOf(LifecycleCallbackMetadata)));
 }
-function LifecycleCallbackMetadata() {
+function LifecycleCallbackMetadata(phase, declaration, isSuspend, parameters) {
+  LifecycleCallbackMetadata$Companion$getInstance();
+  isSuspend = isSuspend === VOID ? false : isSuspend;
+  parameters = parameters === VOID ? emptyList() : parameters;
+  LifecycleCallbackMetadata$static_init();
+  this.b1l_1 = phase;
+  this.c1l_1 = declaration;
+  this.d1l_1 = isSuspend;
+  this.e1l_1 = parameters;
 }
 protoOf(LifecycleCallbackMetadata).toString = function () {
-  return 'LifecycleCallbackMetadata(phase=' + this.phase_1.toString() + ', declaration=' + this.declaration_1 + ', isSuspend=' + this.isSuspend_1 + ', parameters=' + toString(this.parameters_1) + ')';
+  return 'LifecycleCallbackMetadata(' + 'phase=' + this.b1l_1.toString() + ', ' + 'declaration=' + this.c1l_1 + ', ' + 'isSuspend=' + this.d1l_1 + ', ' + 'parameters=' + toString(this.e1l_1) + ')';
 };
 protoOf(LifecycleCallbackMetadata).hashCode = function () {
-  var result = this.phase_1.hashCode();
-  result = imul(result, 31) + getStringHashCode(this.declaration_1) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.isSuspend_1) | 0;
-  result = imul(result, 31) + hashCode(this.parameters_1) | 0;
+  var result = this.b1l_1.hashCode();
+  result = imul(result, 31) + getStringHashCode(this.c1l_1) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.d1l_1) | 0;
+  result = imul(result, 31) + hashCode(this.e1l_1) | 0;
   return result;
 };
 protoOf(LifecycleCallbackMetadata).equals = function (other) {
@@ -5993,99 +6426,122 @@ protoOf(LifecycleCallbackMetadata).equals = function (other) {
     return true;
   if (!(other instanceof LifecycleCallbackMetadata))
     return false;
-  if (!this.phase_1.equals(other.phase_1))
+  if (!this.b1l_1.equals(other.b1l_1))
     return false;
-  if (!(this.declaration_1 === other.declaration_1))
+  if (!(this.c1l_1 === other.c1l_1))
     return false;
-  if (!(this.isSuspend_1 === other.isSuspend_1))
+  if (!(this.d1l_1 === other.d1l_1))
     return false;
-  if (!equals(this.parameters_1, other.parameters_1))
+  if (!equals(this.e1l_1, other.e1l_1))
     return false;
   return true;
 };
-function AssistedTargetMetadata$Companion$$childSerializers$_anonymous__r3uxem() {
-  return new ArrayListSerializer($serializer_getInstance_21());
+var AssistedTargetMetadata$Companion$instance;
+function AssistedTargetMetadata$Companion$getInstance() {
+  AssistedTargetMetadata$static_init();
+  return AssistedTargetMetadata$Companion$instance;
 }
-function AssistedTargetMetadata$Companion$$childSerializers$_anonymous__r3uxem_0() {
-  return new ArrayListSerializer($serializer_getInstance_34());
+function AssistedTargetMetadata$Companion$AssistedTargetMetadata$Companion$$childSerializers$_anonymous__ipit7y() {
+  return new ArrayListSerializer(DependencyMetadata$$serializer$getInstance());
 }
-function Companion_26() {
-  Companion_instance_27 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_1 = lazy(tmp_0, AssistedTargetMetadata$Companion$$childSerializers$_anonymous__r3uxem);
-  var tmp_2 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function AssistedTargetMetadata$Companion$AssistedTargetMetadata$Companion$$childSerializers$_anonymous__ipit7y_0() {
+  return new ArrayListSerializer(AssistedParameterMetadata$$serializer$getInstance());
+}
+var AssistedTargetMetadata$$serializer$instance;
+function AssistedTargetMetadata$$serializer$getInstance() {
+  if (AssistedTargetMetadata$$serializer$instance == null)
+    new AssistedTargetMetadata$$serializer();
+  return AssistedTargetMetadata$$serializer$instance;
+}
+var AssistedTargetMetadata$static_init_state;
+function AssistedTargetMetadata$static_init() {
+  var state = AssistedTargetMetadata$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(AssistedTargetMetadata);
+  }
+  AssistedTargetMetadata$static_init_state = 0;
+  try {
+    if (AssistedTargetMetadata$Companion$instance == null)
+      new AssistedTargetMetadata$Companion();
+  } catch ($p) {
+    var reason = $p;
+    AssistedTargetMetadata$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function AssistedTargetMetadata$Companion() {
+  AssistedTargetMetadata$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_0 = lazy(tmp, AssistedTargetMetadata$Companion$AssistedTargetMetadata$Companion$$childSerializers$_anonymous__ipit7y);
+  var tmp_1 = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, null, null, null, null, tmp_1, null, null, null, null, null, lazy(tmp_2, AssistedTargetMetadata$Companion$$childSerializers$_anonymous__r3uxem_0), null];
+  this.k1r_1 = [null, null, null, null, null, tmp_0, null, null, null, null, null, lazy(tmp_1, AssistedTargetMetadata$Companion$AssistedTargetMetadata$Companion$$childSerializers$_anonymous__ipit7y_0), null];
 }
-var Companion_instance_27;
-function Companion_getInstance_26() {
-  if (Companion_instance_27 == null)
-    new Companion_26();
-  return Companion_instance_27;
-}
-function $serializer_28() {
-  $serializer_instance_28 = this;
+function AssistedTargetMetadata$$serializer() {
+  AssistedTargetMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.AssistedTargetMetadata', this, 13);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindingKind', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('scope', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('isScoped', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('nameHint', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('dependencies', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('origin', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('declaration', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('multibinding', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('optionalWrapper', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('isSynthetic', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('assistedParameters', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('bindingKind', false);
+  tmp0_serialDesc.ct('scope', true);
+  tmp0_serialDesc.ct('isScoped', true);
+  tmp0_serialDesc.ct('nameHint', false);
+  tmp0_serialDesc.ct('dependencies', false);
+  tmp0_serialDesc.ct('origin', true);
+  tmp0_serialDesc.ct('declaration', true);
+  tmp0_serialDesc.ct('multibinding', true);
+  tmp0_serialDesc.ct('optionalWrapper', true);
+  tmp0_serialDesc.ct('isSynthetic', true);
+  tmp0_serialDesc.ct('assistedParameters', true);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.l1r_1 = tmp0_serialDesc;
 }
-protoOf($serializer_28).serialize_fgidsg_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_26().$childSerializers_1;
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.bindingKind_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.scope_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 2, StringSerializer_getInstance(), value.scope_1);
+protoOf(AssistedTargetMetadata$$serializer).m1r = function (encoder, value) {
+  var tmp0_desc = this.l1r_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = AssistedTargetMetadata$Companion$getInstance().k1r_1;
+  tmp1_output.zm(tmp0_desc, 0, value.n1r_1);
+  tmp1_output.zm(tmp0_desc, 1, value.o1r_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.p1r_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 2, StringSerializer$getInstance(), value.p1r_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 3) ? true : !(value.isScoped_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 3, value.isScoped_1);
+  if (tmp1_output.hn(tmp0_desc, 3) ? true : !(value.q1r_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 3, value.q1r_1);
   }
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 4, value.nameHint_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 5, tmp2_cached[5].get_value_j01efc_k$(), value.dependencies_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 6) ? true : !(value.origin_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 6, StringSerializer_getInstance(), value.origin_1);
+  tmp1_output.zm(tmp0_desc, 4, value.r1r_1);
+  tmp1_output.bn(tmp0_desc, 5, tmp2_cached[5].d2(), value.s1r_1);
+  if (tmp1_output.hn(tmp0_desc, 6) ? true : !(value.t1r_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 6, StringSerializer$getInstance(), value.t1r_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 7) ? true : !(value.declaration_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 7, StringSerializer_getInstance(), value.declaration_1);
+  if (tmp1_output.hn(tmp0_desc, 7) ? true : !(value.u1r_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 7, StringSerializer$getInstance(), value.u1r_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 8) ? true : !(value.multibinding_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 8, $serializer_getInstance_25(), value.multibinding_1);
+  if (tmp1_output.hn(tmp0_desc, 8) ? true : !(value.v1r_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 8, MultibindingMetadata$$serializer$getInstance(), value.v1r_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 9) ? true : !(value.optionalWrapper_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 9, $serializer_getInstance_26(), value.optionalWrapper_1);
+  if (tmp1_output.hn(tmp0_desc, 9) ? true : !(value.w1r_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 9, OptionalWrapperMetadata$$serializer$getInstance(), value.w1r_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 10) ? true : !(value.isSynthetic_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 10, value.isSynthetic_1);
+  if (tmp1_output.hn(tmp0_desc, 10) ? true : !(value.x1r_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 10, value.x1r_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 11) ? true : !equals(value.assistedParameters_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 11, tmp2_cached[11].get_value_j01efc_k$(), value.assistedParameters_1);
+  if (tmp1_output.hn(tmp0_desc, 11) ? true : !equals(value.y1r_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 11, tmp2_cached[11].d2(), value.y1r_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 12) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 12, value.renderedKey_1);
+  if (tmp1_output.hn(tmp0_desc, 12) ? true : !(value.z1r_1 === value.n1r_1)) {
+    tmp1_output.zm(tmp0_desc, 12, value.z1r_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_28).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_fgidsg_k$(encoder, value instanceof AssistedTargetMetadata ? value : THROW_CCE());
+protoOf(AssistedTargetMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.m1r(encoder, tmp instanceof AssistedTargetMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_28).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(AssistedTargetMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.l1r_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -6102,185 +6558,204 @@ protoOf($serializer_28).deserialize_sy6x50_k$ = function (decoder) {
   var tmp14_local10 = false;
   var tmp15_local11 = null;
   var tmp16_local12 = null;
-  var tmp17_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp18_cached = Companion_getInstance_26().$childSerializers_1;
-  if (tmp17_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp17_input = decoder.kl(tmp0_desc);
+  var tmp18_cached = AssistedTargetMetadata$Companion$getInstance().k1r_1;
+  if (tmp17_input.am()) {
+    tmp4_local0 = tmp17_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp17_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, StringSerializer_getInstance(), tmp6_local2);
+    tmp6_local2 = tmp17_input.yl(tmp0_desc, 2, StringSerializer$getInstance(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp17_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp17_input.ml(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp17_input.ul(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 5, tmp18_cached[5].get_value_j01efc_k$(), tmp9_local5);
+    tmp9_local5 = tmp17_input.wl(tmp0_desc, 5, tmp18_cached[5].d2(), tmp9_local5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
-    tmp10_local6 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 6, StringSerializer_getInstance(), tmp10_local6);
+    tmp10_local6 = tmp17_input.yl(tmp0_desc, 6, StringSerializer$getInstance(), tmp10_local6);
     tmp3_bitMask0 = tmp3_bitMask0 | 64;
-    tmp11_local7 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 7, StringSerializer_getInstance(), tmp11_local7);
+    tmp11_local7 = tmp17_input.yl(tmp0_desc, 7, StringSerializer$getInstance(), tmp11_local7);
     tmp3_bitMask0 = tmp3_bitMask0 | 128;
-    tmp12_local8 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 8, $serializer_getInstance_25(), tmp12_local8);
+    tmp12_local8 = tmp17_input.yl(tmp0_desc, 8, MultibindingMetadata$$serializer$getInstance(), tmp12_local8);
     tmp3_bitMask0 = tmp3_bitMask0 | 256;
-    tmp13_local9 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 9, $serializer_getInstance_26(), tmp13_local9);
+    tmp13_local9 = tmp17_input.yl(tmp0_desc, 9, OptionalWrapperMetadata$$serializer$getInstance(), tmp13_local9);
     tmp3_bitMask0 = tmp3_bitMask0 | 512;
-    tmp14_local10 = tmp17_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 10);
+    tmp14_local10 = tmp17_input.ml(tmp0_desc, 10);
     tmp3_bitMask0 = tmp3_bitMask0 | 1024;
-    tmp15_local11 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 11, tmp18_cached[11].get_value_j01efc_k$(), tmp15_local11);
+    tmp15_local11 = tmp17_input.wl(tmp0_desc, 11, tmp18_cached[11].d2(), tmp15_local11);
     tmp3_bitMask0 = tmp3_bitMask0 | 2048;
-    tmp16_local12 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 12);
+    tmp16_local12 = tmp17_input.ul(tmp0_desc, 12);
     tmp3_bitMask0 = tmp3_bitMask0 | 4096;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp17_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp17_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp17_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp17_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, StringSerializer_getInstance(), tmp6_local2);
+          tmp6_local2 = tmp17_input.yl(tmp0_desc, 2, StringSerializer$getInstance(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp17_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp17_input.ml(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp17_input.ul(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 5, tmp18_cached[5].get_value_j01efc_k$(), tmp9_local5);
+          tmp9_local5 = tmp17_input.wl(tmp0_desc, 5, tmp18_cached[5].d2(), tmp9_local5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         case 6:
-          tmp10_local6 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 6, StringSerializer_getInstance(), tmp10_local6);
+          tmp10_local6 = tmp17_input.yl(tmp0_desc, 6, StringSerializer$getInstance(), tmp10_local6);
           tmp3_bitMask0 = tmp3_bitMask0 | 64;
           break;
         case 7:
-          tmp11_local7 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 7, StringSerializer_getInstance(), tmp11_local7);
+          tmp11_local7 = tmp17_input.yl(tmp0_desc, 7, StringSerializer$getInstance(), tmp11_local7);
           tmp3_bitMask0 = tmp3_bitMask0 | 128;
           break;
         case 8:
-          tmp12_local8 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 8, $serializer_getInstance_25(), tmp12_local8);
+          tmp12_local8 = tmp17_input.yl(tmp0_desc, 8, MultibindingMetadata$$serializer$getInstance(), tmp12_local8);
           tmp3_bitMask0 = tmp3_bitMask0 | 256;
           break;
         case 9:
-          tmp13_local9 = tmp17_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 9, $serializer_getInstance_26(), tmp13_local9);
+          tmp13_local9 = tmp17_input.yl(tmp0_desc, 9, OptionalWrapperMetadata$$serializer$getInstance(), tmp13_local9);
           tmp3_bitMask0 = tmp3_bitMask0 | 512;
           break;
         case 10:
-          tmp14_local10 = tmp17_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 10);
+          tmp14_local10 = tmp17_input.ml(tmp0_desc, 10);
           tmp3_bitMask0 = tmp3_bitMask0 | 1024;
           break;
         case 11:
-          tmp15_local11 = tmp17_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 11, tmp18_cached[11].get_value_j01efc_k$(), tmp15_local11);
+          tmp15_local11 = tmp17_input.wl(tmp0_desc, 11, tmp18_cached[11].d2(), tmp15_local11);
           tmp3_bitMask0 = tmp3_bitMask0 | 2048;
           break;
         case 12:
-          tmp16_local12 = tmp17_input.decodeStringElement_3oenpg_k$(tmp0_desc, 12);
+          tmp16_local12 = tmp17_input.ul(tmp0_desc, 12);
           tmp3_bitMask0 = tmp3_bitMask0 | 4096;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp17_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return AssistedTargetMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, tmp15_local11, tmp16_local12, null);
+  tmp17_input.ll(tmp0_desc);
+  return AssistedTargetMetadata$AssistedTargetMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, tmp14_local10, tmp15_local11, tmp16_local12, null);
 };
-protoOf($serializer_28).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(AssistedTargetMetadata$$serializer).ii = function () {
+  return this.l1r_1;
 };
-protoOf($serializer_28).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_26().$childSerializers_1;
+protoOf(AssistedTargetMetadata$$serializer).rt = function () {
+  var tmp0_cached = AssistedTargetMetadata$Companion$getInstance().k1r_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance(), get_nullable(StringSerializer_getInstance()), BooleanSerializer_getInstance(), StringSerializer_getInstance(), tmp0_cached[5].get_value_j01efc_k$(), get_nullable(StringSerializer_getInstance()), get_nullable(StringSerializer_getInstance()), get_nullable($serializer_getInstance_25()), get_nullable($serializer_getInstance_26()), BooleanSerializer_getInstance(), tmp0_cached[11].get_value_j01efc_k$(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance(), get_nullable(StringSerializer$getInstance()), BooleanSerializer$getInstance(), StringSerializer$getInstance(), tmp0_cached[5].d2(), get_nullable(StringSerializer$getInstance()), get_nullable(StringSerializer$getInstance()), get_nullable(MultibindingMetadata$$serializer$getInstance()), get_nullable(OptionalWrapperMetadata$$serializer$getInstance()), BooleanSerializer$getInstance(), tmp0_cached[11].d2(), StringSerializer$getInstance()];
 };
-var $serializer_instance_28;
-function $serializer_getInstance_28() {
-  if ($serializer_instance_28 == null)
-    new $serializer_28();
-  return $serializer_instance_28;
-}
-function AssistedTargetMetadata_init_$Init$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, isSynthetic, assistedParameters, renderedKey, serializationConstructorMarker, $this) {
+function AssistedTargetMetadata$AssistedTargetMetadata_init_$Init$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, isSynthetic, assistedParameters, renderedKey, serializationConstructorMarker, $this) {
+  AssistedTargetMetadata$static_init();
   if (!(51 === (51 & seen0))) {
-    throwMissingFieldException(seen0, 51, $serializer_getInstance_28().descriptor_1);
+    throwMissingFieldException(seen0, 51, AssistedTargetMetadata$$serializer$getInstance().l1r_1);
   }
-  $this.key_1 = key;
-  $this.bindingKind_1 = bindingKind;
+  $this.n1r_1 = key;
+  $this.o1r_1 = bindingKind;
   if (0 === (seen0 & 4))
-    $this.scope_1 = null;
+    $this.p1r_1 = null;
   else
-    $this.scope_1 = scope;
+    $this.p1r_1 = scope;
   if (0 === (seen0 & 8))
-    $this.isScoped_1 = false;
+    $this.q1r_1 = false;
   else
-    $this.isScoped_1 = isScoped;
-  $this.nameHint_1 = nameHint;
-  $this.dependencies_1 = dependencies;
+    $this.q1r_1 = isScoped;
+  $this.r1r_1 = nameHint;
+  $this.s1r_1 = dependencies;
   if (0 === (seen0 & 64))
-    $this.origin_1 = null;
+    $this.t1r_1 = null;
   else
-    $this.origin_1 = origin;
+    $this.t1r_1 = origin;
   if (0 === (seen0 & 128))
-    $this.declaration_1 = null;
+    $this.u1r_1 = null;
   else
-    $this.declaration_1 = declaration;
+    $this.u1r_1 = declaration;
   if (0 === (seen0 & 256))
-    $this.multibinding_1 = null;
+    $this.v1r_1 = null;
   else
-    $this.multibinding_1 = multibinding;
+    $this.v1r_1 = multibinding;
   if (0 === (seen0 & 512))
-    $this.optionalWrapper_1 = null;
+    $this.w1r_1 = null;
   else
-    $this.optionalWrapper_1 = optionalWrapper;
+    $this.w1r_1 = optionalWrapper;
   if (0 === (seen0 & 1024))
-    $this.isSynthetic_1 = false;
+    $this.x1r_1 = false;
   else
-    $this.isSynthetic_1 = isSynthetic;
+    $this.x1r_1 = isSynthetic;
   if (0 === (seen0 & 2048))
-    $this.assistedParameters_1 = emptyList();
+    $this.y1r_1 = emptyList();
   else
-    $this.assistedParameters_1 = assistedParameters;
+    $this.y1r_1 = assistedParameters;
   if (0 === (seen0 & 4096))
-    $this.renderedKey_1 = $this.key_1;
+    $this.z1r_1 = $this.n1r_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.z1r_1 = renderedKey;
   return $this;
 }
-function AssistedTargetMetadata_init_$Create$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, isSynthetic, assistedParameters, renderedKey, serializationConstructorMarker) {
-  return AssistedTargetMetadata_init_$Init$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, isSynthetic, assistedParameters, renderedKey, serializationConstructorMarker, objectCreate(protoOf(AssistedTargetMetadata)));
+function AssistedTargetMetadata$AssistedTargetMetadata_init_$Create$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, isSynthetic, assistedParameters, renderedKey, serializationConstructorMarker) {
+  return AssistedTargetMetadata$AssistedTargetMetadata_init_$Init$(seen0, key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, isSynthetic, assistedParameters, renderedKey, serializationConstructorMarker, objectCreate(protoOf(AssistedTargetMetadata)));
 }
-function AssistedTargetMetadata() {
+function AssistedTargetMetadata(key, bindingKind, scope, isScoped, nameHint, dependencies, origin, declaration, multibinding, optionalWrapper, isSynthetic, assistedParameters, renderedKey) {
+  AssistedTargetMetadata$Companion$getInstance();
+  scope = scope === VOID ? null : scope;
+  isScoped = isScoped === VOID ? false : isScoped;
+  origin = origin === VOID ? null : origin;
+  declaration = declaration === VOID ? null : declaration;
+  multibinding = multibinding === VOID ? null : multibinding;
+  optionalWrapper = optionalWrapper === VOID ? null : optionalWrapper;
+  isSynthetic = isSynthetic === VOID ? false : isSynthetic;
+  assistedParameters = assistedParameters === VOID ? emptyList() : assistedParameters;
+  renderedKey = renderedKey === VOID ? key : renderedKey;
+  AssistedTargetMetadata$static_init();
+  this.n1r_1 = key;
+  this.o1r_1 = bindingKind;
+  this.p1r_1 = scope;
+  this.q1r_1 = isScoped;
+  this.r1r_1 = nameHint;
+  this.s1r_1 = dependencies;
+  this.t1r_1 = origin;
+  this.u1r_1 = declaration;
+  this.v1r_1 = multibinding;
+  this.w1r_1 = optionalWrapper;
+  this.x1r_1 = isSynthetic;
+  this.y1r_1 = assistedParameters;
+  this.z1r_1 = renderedKey;
 }
 protoOf(AssistedTargetMetadata).toString = function () {
-  return 'AssistedTargetMetadata(key=' + this.key_1 + ', bindingKind=' + this.bindingKind_1 + ', scope=' + this.scope_1 + ', isScoped=' + this.isScoped_1 + ', nameHint=' + this.nameHint_1 + ', dependencies=' + toString(this.dependencies_1) + ', origin=' + this.origin_1 + ', declaration=' + this.declaration_1 + ', multibinding=' + toString_0(this.multibinding_1) + ', optionalWrapper=' + toString_0(this.optionalWrapper_1) + ', isSynthetic=' + this.isSynthetic_1 + ', assistedParameters=' + toString(this.assistedParameters_1) + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'AssistedTargetMetadata(' + 'key=' + this.n1r_1 + ', ' + 'bindingKind=' + this.o1r_1 + ', ' + 'scope=' + this.p1r_1 + ', ' + 'isScoped=' + this.q1r_1 + ', ' + 'nameHint=' + this.r1r_1 + ', ' + 'dependencies=' + toString(this.s1r_1) + ', ' + 'origin=' + this.t1r_1 + ', ' + 'declaration=' + this.u1r_1 + ', ' + 'multibinding=' + toString_0(this.v1r_1) + ', ' + 'optionalWrapper=' + toString_0(this.w1r_1) + ', ' + 'isSynthetic=' + this.x1r_1 + ', ' + 'assistedParameters=' + toString(this.y1r_1) + ', ' + 'renderedKey=' + this.z1r_1 + ')';
 };
 protoOf(AssistedTargetMetadata).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + getStringHashCode(this.bindingKind_1) | 0;
-  result = imul(result, 31) + (this.scope_1 == null ? 0 : getStringHashCode(this.scope_1)) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.isScoped_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.nameHint_1) | 0;
-  result = imul(result, 31) + hashCode(this.dependencies_1) | 0;
-  result = imul(result, 31) + (this.origin_1 == null ? 0 : getStringHashCode(this.origin_1)) | 0;
-  result = imul(result, 31) + (this.declaration_1 == null ? 0 : getStringHashCode(this.declaration_1)) | 0;
-  result = imul(result, 31) + (this.multibinding_1 == null ? 0 : this.multibinding_1.hashCode()) | 0;
-  result = imul(result, 31) + (this.optionalWrapper_1 == null ? 0 : this.optionalWrapper_1.hashCode()) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.isSynthetic_1) | 0;
-  result = imul(result, 31) + hashCode(this.assistedParameters_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.n1r_1);
+  result = imul(result, 31) + getStringHashCode(this.o1r_1) | 0;
+  result = imul(result, 31) + (this.p1r_1 == null ? 0 : getStringHashCode(this.p1r_1)) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.q1r_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.r1r_1) | 0;
+  result = imul(result, 31) + hashCode(this.s1r_1) | 0;
+  result = imul(result, 31) + (this.t1r_1 == null ? 0 : getStringHashCode(this.t1r_1)) | 0;
+  result = imul(result, 31) + (this.u1r_1 == null ? 0 : getStringHashCode(this.u1r_1)) | 0;
+  result = imul(result, 31) + (this.v1r_1 == null ? 0 : this.v1r_1.hashCode()) | 0;
+  result = imul(result, 31) + (this.w1r_1 == null ? 0 : this.w1r_1.hashCode()) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.x1r_1) | 0;
+  result = imul(result, 31) + hashCode(this.y1r_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.z1r_1) | 0;
   return result;
 };
 protoOf(AssistedTargetMetadata).equals = function (other) {
@@ -6288,141 +6763,142 @@ protoOf(AssistedTargetMetadata).equals = function (other) {
     return true;
   if (!(other instanceof AssistedTargetMetadata))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.n1r_1 === other.n1r_1))
     return false;
-  if (!(this.bindingKind_1 === other.bindingKind_1))
+  if (!(this.o1r_1 === other.o1r_1))
     return false;
-  if (!(this.scope_1 == other.scope_1))
+  if (!(this.p1r_1 == other.p1r_1))
     return false;
-  if (!(this.isScoped_1 === other.isScoped_1))
+  if (!(this.q1r_1 === other.q1r_1))
     return false;
-  if (!(this.nameHint_1 === other.nameHint_1))
+  if (!(this.r1r_1 === other.r1r_1))
     return false;
-  if (!equals(this.dependencies_1, other.dependencies_1))
+  if (!equals(this.s1r_1, other.s1r_1))
     return false;
-  if (!(this.origin_1 == other.origin_1))
+  if (!(this.t1r_1 == other.t1r_1))
     return false;
-  if (!(this.declaration_1 == other.declaration_1))
+  if (!(this.u1r_1 == other.u1r_1))
     return false;
-  if (!equals(this.multibinding_1, other.multibinding_1))
+  if (!equals(this.v1r_1, other.v1r_1))
     return false;
-  if (!equals(this.optionalWrapper_1, other.optionalWrapper_1))
+  if (!equals(this.w1r_1, other.w1r_1))
     return false;
-  if (!(this.isSynthetic_1 === other.isSynthetic_1))
+  if (!(this.x1r_1 === other.x1r_1))
     return false;
-  if (!equals(this.assistedParameters_1, other.assistedParameters_1))
+  if (!equals(this.y1r_1, other.y1r_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.z1r_1 === other.z1r_1))
     return false;
   return true;
 };
-function $serializer_29() {
-  $serializer_instance_29 = this;
-  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.InjectorMetadata', this, 3);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('name', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+var InjectorMetadata$$serializer$instance;
+function InjectorMetadata$$serializer$getInstance() {
+  if (InjectorMetadata$$serializer$instance == null)
+    new InjectorMetadata$$serializer();
+  return InjectorMetadata$$serializer$instance;
 }
-protoOf($serializer_29).serialize_vgv2b9_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !(value.name_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 1, StringSerializer_getInstance(), value.name_1);
+function InjectorMetadata$$serializer() {
+  InjectorMetadata$$serializer$instance = this;
+  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.InjectorMetadata', this, 3);
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('name', true);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.a1s_1 = tmp0_serialDesc;
+}
+protoOf(InjectorMetadata$$serializer).b1s = function (encoder, value) {
+  var tmp0_desc = this.a1s_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.c1s_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !(value.d1s_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 1, StringSerializer$getInstance(), value.d1s_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 2, value.renderedKey_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.e1s_1 === value.c1s_1)) {
+    tmp1_output.zm(tmp0_desc, 2, value.e1s_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_29).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_vgv2b9_k$(encoder, value instanceof InjectorMetadata ? value : THROW_CCE());
+protoOf(InjectorMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.b1s(encoder, tmp instanceof InjectorMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_29).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(InjectorMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.a1s_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
   var tmp6_local2 = null;
-  var tmp7_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp7_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp7_input = decoder.kl(tmp0_desc);
+  if (tmp7_input.am()) {
+    tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp7_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 1, StringSerializer_getInstance(), tmp5_local1);
+    tmp5_local1 = tmp7_input.yl(tmp0_desc, 1, StringSerializer$getInstance(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp7_input.ul(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp7_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp7_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp7_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp7_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 1, StringSerializer_getInstance(), tmp5_local1);
+          tmp5_local1 = tmp7_input.yl(tmp0_desc, 1, StringSerializer$getInstance(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp7_input.decodeStringElement_3oenpg_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp7_input.ul(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp7_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return InjectorMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
+  tmp7_input.ll(tmp0_desc);
+  return InjectorMetadata$InjectorMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
 };
-protoOf($serializer_29).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(InjectorMetadata$$serializer).ii = function () {
+  return this.a1s_1;
 };
-protoOf($serializer_29).childSerializers_5ghqw5_k$ = function () {
+protoOf(InjectorMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), get_nullable(StringSerializer_getInstance()), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), get_nullable(StringSerializer$getInstance()), StringSerializer$getInstance()];
 };
-var $serializer_instance_29;
-function $serializer_getInstance_29() {
-  if ($serializer_instance_29 == null)
-    new $serializer_29();
-  return $serializer_instance_29;
-}
-function InjectorMetadata_init_$Init$(seen0, key, name, renderedKey, serializationConstructorMarker, $this) {
+function InjectorMetadata$InjectorMetadata_init_$Init$(seen0, key, name, renderedKey, serializationConstructorMarker, $this) {
   if (!(1 === (1 & seen0))) {
-    throwMissingFieldException(seen0, 1, $serializer_getInstance_29().descriptor_1);
+    throwMissingFieldException(seen0, 1, InjectorMetadata$$serializer$getInstance().a1s_1);
   }
-  $this.key_1 = key;
+  $this.c1s_1 = key;
   if (0 === (seen0 & 2))
-    $this.name_1 = null;
+    $this.d1s_1 = null;
   else
-    $this.name_1 = name;
+    $this.d1s_1 = name;
   if (0 === (seen0 & 4))
-    $this.renderedKey_1 = $this.key_1;
+    $this.e1s_1 = $this.c1s_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.e1s_1 = renderedKey;
   return $this;
 }
-function InjectorMetadata_init_$Create$(seen0, key, name, renderedKey, serializationConstructorMarker) {
-  return InjectorMetadata_init_$Init$(seen0, key, name, renderedKey, serializationConstructorMarker, objectCreate(protoOf(InjectorMetadata)));
+function InjectorMetadata$InjectorMetadata_init_$Create$(seen0, key, name, renderedKey, serializationConstructorMarker) {
+  return InjectorMetadata$InjectorMetadata_init_$Init$(seen0, key, name, renderedKey, serializationConstructorMarker, objectCreate(protoOf(InjectorMetadata)));
 }
 function InjectorMetadata() {
 }
 protoOf(InjectorMetadata).toString = function () {
-  return 'InjectorMetadata(key=' + this.key_1 + ', name=' + this.name_1 + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'InjectorMetadata(' + 'key=' + this.c1s_1 + ', ' + 'name=' + this.d1s_1 + ', ' + 'renderedKey=' + this.e1s_1 + ')';
 };
 protoOf(InjectorMetadata).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + (this.name_1 == null ? 0 : getStringHashCode(this.name_1)) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.c1s_1);
+  result = imul(result, 31) + (this.d1s_1 == null ? 0 : getStringHashCode(this.d1s_1)) | 0;
+  result = imul(result, 31) + getStringHashCode(this.e1s_1) | 0;
   return result;
 };
 protoOf(InjectorMetadata).equals = function (other) {
@@ -6430,43 +6906,50 @@ protoOf(InjectorMetadata).equals = function (other) {
     return true;
   if (!(other instanceof InjectorMetadata))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.c1s_1 === other.c1s_1))
     return false;
-  if (!(this.name_1 == other.name_1))
+  if (!(this.d1s_1 == other.d1s_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.e1s_1 === other.e1s_1))
     return false;
   return true;
 };
-function $serializer_30() {
-  $serializer_instance_30 = this;
-  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.ExtensionAccessorMetadata', this, 4);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('name', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('isProperty', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+var ExtensionAccessorMetadata$$serializer$instance;
+function ExtensionAccessorMetadata$$serializer$getInstance() {
+  if (ExtensionAccessorMetadata$$serializer$instance == null)
+    new ExtensionAccessorMetadata$$serializer();
+  return ExtensionAccessorMetadata$$serializer$instance;
 }
-protoOf($serializer_30).serialize_hw4o49_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !(value.name_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 1, StringSerializer_getInstance(), value.name_1);
+function ExtensionAccessorMetadata$$serializer() {
+  ExtensionAccessorMetadata$$serializer$instance = this;
+  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.ExtensionAccessorMetadata', this, 4);
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('name', true);
+  tmp0_serialDesc.ct('isProperty', true);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.f1s_1 = tmp0_serialDesc;
+}
+protoOf(ExtensionAccessorMetadata$$serializer).g1s = function (encoder, value) {
+  var tmp0_desc = this.f1s_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.h1s_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !(value.i1s_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 1, StringSerializer$getInstance(), value.i1s_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.isProperty_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 2, value.isProperty_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.j1s_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 2, value.j1s_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 3) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 3, value.renderedKey_1);
+  if (tmp1_output.hn(tmp0_desc, 3) ? true : !(value.k1s_1 === value.h1s_1)) {
+    tmp1_output.zm(tmp0_desc, 3, value.k1s_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_30).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_hw4o49_k$(encoder, value instanceof ExtensionAccessorMetadata ? value : THROW_CCE());
+protoOf(ExtensionAccessorMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.g1s(encoder, tmp instanceof ExtensionAccessorMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_30).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(ExtensionAccessorMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.f1s_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -6474,93 +6957,87 @@ protoOf($serializer_30).deserialize_sy6x50_k$ = function (decoder) {
   var tmp5_local1 = null;
   var tmp6_local2 = false;
   var tmp7_local3 = null;
-  var tmp8_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp8_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp8_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp8_input = decoder.kl(tmp0_desc);
+  if (tmp8_input.am()) {
+    tmp4_local0 = tmp8_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp8_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 1, StringSerializer_getInstance(), tmp5_local1);
+    tmp5_local1 = tmp8_input.yl(tmp0_desc, 1, StringSerializer$getInstance(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp8_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp8_input.ml(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp8_input.decodeStringElement_3oenpg_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp8_input.ul(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp8_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp8_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp8_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp8_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp8_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 1, StringSerializer_getInstance(), tmp5_local1);
+          tmp5_local1 = tmp8_input.yl(tmp0_desc, 1, StringSerializer$getInstance(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp8_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp8_input.ml(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp8_input.decodeStringElement_3oenpg_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp8_input.ul(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp8_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return ExtensionAccessorMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, null);
+  tmp8_input.ll(tmp0_desc);
+  return ExtensionAccessorMetadata$ExtensionAccessorMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, null);
 };
-protoOf($serializer_30).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(ExtensionAccessorMetadata$$serializer).ii = function () {
+  return this.f1s_1;
 };
-protoOf($serializer_30).childSerializers_5ghqw5_k$ = function () {
+protoOf(ExtensionAccessorMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), get_nullable(StringSerializer_getInstance()), BooleanSerializer_getInstance(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), get_nullable(StringSerializer$getInstance()), BooleanSerializer$getInstance(), StringSerializer$getInstance()];
 };
-var $serializer_instance_30;
-function $serializer_getInstance_30() {
-  if ($serializer_instance_30 == null)
-    new $serializer_30();
-  return $serializer_instance_30;
-}
-function ExtensionAccessorMetadata_init_$Init$(seen0, key, name, isProperty, renderedKey, serializationConstructorMarker, $this) {
+function ExtensionAccessorMetadata$ExtensionAccessorMetadata_init_$Init$(seen0, key, name, isProperty, renderedKey, serializationConstructorMarker, $this) {
   if (!(1 === (1 & seen0))) {
-    throwMissingFieldException(seen0, 1, $serializer_getInstance_30().descriptor_1);
+    throwMissingFieldException(seen0, 1, ExtensionAccessorMetadata$$serializer$getInstance().f1s_1);
   }
-  $this.key_1 = key;
+  $this.h1s_1 = key;
   if (0 === (seen0 & 2))
-    $this.name_1 = null;
+    $this.i1s_1 = null;
   else
-    $this.name_1 = name;
+    $this.i1s_1 = name;
   if (0 === (seen0 & 4))
-    $this.isProperty_1 = false;
+    $this.j1s_1 = false;
   else
-    $this.isProperty_1 = isProperty;
+    $this.j1s_1 = isProperty;
   if (0 === (seen0 & 8))
-    $this.renderedKey_1 = $this.key_1;
+    $this.k1s_1 = $this.h1s_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.k1s_1 = renderedKey;
   return $this;
 }
-function ExtensionAccessorMetadata_init_$Create$(seen0, key, name, isProperty, renderedKey, serializationConstructorMarker) {
-  return ExtensionAccessorMetadata_init_$Init$(seen0, key, name, isProperty, renderedKey, serializationConstructorMarker, objectCreate(protoOf(ExtensionAccessorMetadata)));
+function ExtensionAccessorMetadata$ExtensionAccessorMetadata_init_$Create$(seen0, key, name, isProperty, renderedKey, serializationConstructorMarker) {
+  return ExtensionAccessorMetadata$ExtensionAccessorMetadata_init_$Init$(seen0, key, name, isProperty, renderedKey, serializationConstructorMarker, objectCreate(protoOf(ExtensionAccessorMetadata)));
 }
 function ExtensionAccessorMetadata() {
 }
 protoOf(ExtensionAccessorMetadata).toString = function () {
-  return 'ExtensionAccessorMetadata(key=' + this.key_1 + ', name=' + this.name_1 + ', isProperty=' + this.isProperty_1 + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'ExtensionAccessorMetadata(' + 'key=' + this.h1s_1 + ', ' + 'name=' + this.i1s_1 + ', ' + 'isProperty=' + this.j1s_1 + ', ' + 'renderedKey=' + this.k1s_1 + ')';
 };
 protoOf(ExtensionAccessorMetadata).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + (this.name_1 == null ? 0 : getStringHashCode(this.name_1)) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.isProperty_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.h1s_1);
+  result = imul(result, 31) + (this.i1s_1 == null ? 0 : getStringHashCode(this.i1s_1)) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.j1s_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.k1s_1) | 0;
   return result;
 };
 protoOf(ExtensionAccessorMetadata).equals = function (other) {
@@ -6568,166 +7045,185 @@ protoOf(ExtensionAccessorMetadata).equals = function (other) {
     return true;
   if (!(other instanceof ExtensionAccessorMetadata))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.h1s_1 === other.h1s_1))
     return false;
-  if (!(this.name_1 == other.name_1))
+  if (!(this.i1s_1 == other.i1s_1))
     return false;
-  if (!(this.isProperty_1 === other.isProperty_1))
+  if (!(this.j1s_1 === other.j1s_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.k1s_1 === other.k1s_1))
     return false;
   return true;
 };
-function ExtensionsMetadata$Companion$$childSerializers$_anonymous__zi7u87() {
-  return new ArrayListSerializer($serializer_getInstance_30());
+var ExtensionsMetadata$Companion$instance;
+function ExtensionsMetadata$Companion$getInstance() {
+  ExtensionsMetadata$static_init();
+  return ExtensionsMetadata$Companion$instance;
 }
-function ExtensionsMetadata$Companion$$childSerializers$_anonymous__zi7u87_0() {
-  return new ArrayListSerializer($serializer_getInstance_32());
+function ExtensionsMetadata$Companion$ExtensionsMetadata$Companion$$childSerializers$_anonymous__7m08s2() {
+  return new ArrayListSerializer(ExtensionAccessorMetadata$$serializer$getInstance());
 }
-function ExtensionsMetadata$Companion$$childSerializers$_anonymous__zi7u87_1() {
-  return new ArrayListSerializer(StringSerializer_getInstance());
+function ExtensionsMetadata$Companion$ExtensionsMetadata$Companion$$childSerializers$_anonymous__7m08s2_0() {
+  return new ArrayListSerializer(ExtensionFactoryAccessorMetadata$$serializer$getInstance());
 }
-function Companion_27() {
-  Companion_instance_28 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_1 = lazy(tmp_0, ExtensionsMetadata$Companion$$childSerializers$_anonymous__zi7u87);
-  var tmp_2 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  var tmp_3 = lazy(tmp_2, ExtensionsMetadata$Companion$$childSerializers$_anonymous__zi7u87_0);
-  var tmp_4 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function ExtensionsMetadata$Companion$ExtensionsMetadata$Companion$$childSerializers$_anonymous__7m08s2_1() {
+  return new ArrayListSerializer(StringSerializer$getInstance());
+}
+var ExtensionsMetadata$$serializer$instance;
+function ExtensionsMetadata$$serializer$getInstance() {
+  if (ExtensionsMetadata$$serializer$instance == null)
+    new ExtensionsMetadata$$serializer();
+  return ExtensionsMetadata$$serializer$instance;
+}
+var ExtensionsMetadata$static_init_state;
+function ExtensionsMetadata$static_init() {
+  var state = ExtensionsMetadata$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(ExtensionsMetadata);
+  }
+  ExtensionsMetadata$static_init_state = 0;
+  try {
+    if (ExtensionsMetadata$Companion$instance == null)
+      new ExtensionsMetadata$Companion();
+  } catch ($p) {
+    var reason = $p;
+    ExtensionsMetadata$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function ExtensionsMetadata$Companion() {
+  ExtensionsMetadata$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_0 = lazy(tmp, ExtensionsMetadata$Companion$ExtensionsMetadata$Companion$$childSerializers$_anonymous__7m08s2);
+  var tmp_1 = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  var tmp_2 = lazy(tmp_1, ExtensionsMetadata$Companion$ExtensionsMetadata$Companion$$childSerializers$_anonymous__7m08s2_0);
+  var tmp_3 = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [tmp_1, tmp_3, lazy(tmp_4, ExtensionsMetadata$Companion$$childSerializers$_anonymous__zi7u87_1)];
+  this.l1s_1 = [tmp_0, tmp_2, lazy(tmp_3, ExtensionsMetadata$Companion$ExtensionsMetadata$Companion$$childSerializers$_anonymous__7m08s2_1)];
 }
-var Companion_instance_28;
-function Companion_getInstance_27() {
-  if (Companion_instance_28 == null)
-    new Companion_27();
-  return Companion_instance_28;
-}
-function $serializer_31() {
-  $serializer_instance_31 = this;
+function ExtensionsMetadata$$serializer() {
+  ExtensionsMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.ExtensionsMetadata', this, 3);
-  tmp0_serialDesc.addElement_5pzumi_k$('accessors', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('factoryAccessors', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('factoriesImplemented', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('accessors', true);
+  tmp0_serialDesc.ct('factoryAccessors', true);
+  tmp0_serialDesc.ct('factoriesImplemented', true);
+  this.m1s_1 = tmp0_serialDesc;
 }
-protoOf($serializer_31).serialize_euf82z_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_27().$childSerializers_1;
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 0) ? true : !equals(value.accessors_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 0, tmp2_cached[0].get_value_j01efc_k$(), value.accessors_1);
+protoOf(ExtensionsMetadata$$serializer).n1s = function (encoder, value) {
+  var tmp0_desc = this.m1s_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = ExtensionsMetadata$Companion$getInstance().l1s_1;
+  if (tmp1_output.hn(tmp0_desc, 0) ? true : !equals(value.o1s_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 0, tmp2_cached[0].d2(), value.o1s_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !equals(value.factoryAccessors_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 1, tmp2_cached[1].get_value_j01efc_k$(), value.factoryAccessors_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !equals(value.p1s_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 1, tmp2_cached[1].d2(), value.p1s_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !equals(value.factoriesImplemented_1, emptyList())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 2, tmp2_cached[2].get_value_j01efc_k$(), value.factoriesImplemented_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !equals(value.q1s_1, emptyList())) {
+    tmp1_output.bn(tmp0_desc, 2, tmp2_cached[2].d2(), value.q1s_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_31).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_euf82z_k$(encoder, value instanceof ExtensionsMetadata ? value : THROW_CCE());
+protoOf(ExtensionsMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.n1s(encoder, tmp instanceof ExtensionsMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_31).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(ExtensionsMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.m1s_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
   var tmp6_local2 = null;
-  var tmp7_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp8_cached = Companion_getInstance_27().$childSerializers_1;
-  if (tmp7_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp8_cached[0].get_value_j01efc_k$(), tmp4_local0);
+  var tmp7_input = decoder.kl(tmp0_desc);
+  var tmp8_cached = ExtensionsMetadata$Companion$getInstance().l1s_1;
+  if (tmp7_input.am()) {
+    tmp4_local0 = tmp7_input.wl(tmp0_desc, 0, tmp8_cached[0].d2(), tmp4_local0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp8_cached[1].get_value_j01efc_k$(), tmp5_local1);
+    tmp5_local1 = tmp7_input.wl(tmp0_desc, 1, tmp8_cached[1].d2(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp8_cached[2].get_value_j01efc_k$(), tmp6_local2);
+    tmp6_local2 = tmp7_input.wl(tmp0_desc, 2, tmp8_cached[2].d2(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp7_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp7_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 0, tmp8_cached[0].get_value_j01efc_k$(), tmp4_local0);
+          tmp4_local0 = tmp7_input.wl(tmp0_desc, 0, tmp8_cached[0].d2(), tmp4_local0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, tmp8_cached[1].get_value_j01efc_k$(), tmp5_local1);
+          tmp5_local1 = tmp7_input.wl(tmp0_desc, 1, tmp8_cached[1].d2(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp7_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 2, tmp8_cached[2].get_value_j01efc_k$(), tmp6_local2);
+          tmp6_local2 = tmp7_input.wl(tmp0_desc, 2, tmp8_cached[2].d2(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp7_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return ExtensionsMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
+  tmp7_input.ll(tmp0_desc);
+  return ExtensionsMetadata$ExtensionsMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, null);
 };
-protoOf($serializer_31).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(ExtensionsMetadata$$serializer).ii = function () {
+  return this.m1s_1;
 };
-protoOf($serializer_31).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_27().$childSerializers_1;
+protoOf(ExtensionsMetadata$$serializer).rt = function () {
+  var tmp0_cached = ExtensionsMetadata$Companion$getInstance().l1s_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [tmp0_cached[0].get_value_j01efc_k$(), tmp0_cached[1].get_value_j01efc_k$(), tmp0_cached[2].get_value_j01efc_k$()];
+  return [tmp0_cached[0].d2(), tmp0_cached[1].d2(), tmp0_cached[2].d2()];
 };
-var $serializer_instance_31;
-function $serializer_getInstance_31() {
-  if ($serializer_instance_31 == null)
-    new $serializer_31();
-  return $serializer_instance_31;
-}
-function ExtensionsMetadata_init_$Init$(seen0, accessors, factoryAccessors, factoriesImplemented, serializationConstructorMarker, $this) {
+function ExtensionsMetadata$ExtensionsMetadata_init_$Init$(seen0, accessors, factoryAccessors, factoriesImplemented, serializationConstructorMarker, $this) {
+  ExtensionsMetadata$static_init();
   if (!(0 === (0 & seen0))) {
-    throwMissingFieldException(seen0, 0, $serializer_getInstance_31().descriptor_1);
+    throwMissingFieldException(seen0, 0, ExtensionsMetadata$$serializer$getInstance().m1s_1);
   }
   if (0 === (seen0 & 1))
-    $this.accessors_1 = emptyList();
+    $this.o1s_1 = emptyList();
   else
-    $this.accessors_1 = accessors;
+    $this.o1s_1 = accessors;
   if (0 === (seen0 & 2))
-    $this.factoryAccessors_1 = emptyList();
+    $this.p1s_1 = emptyList();
   else
-    $this.factoryAccessors_1 = factoryAccessors;
+    $this.p1s_1 = factoryAccessors;
   if (0 === (seen0 & 4))
-    $this.factoriesImplemented_1 = emptyList();
+    $this.q1s_1 = emptyList();
   else
-    $this.factoriesImplemented_1 = factoriesImplemented;
+    $this.q1s_1 = factoriesImplemented;
   return $this;
 }
-function ExtensionsMetadata_init_$Create$(seen0, accessors, factoryAccessors, factoriesImplemented, serializationConstructorMarker) {
-  return ExtensionsMetadata_init_$Init$(seen0, accessors, factoryAccessors, factoriesImplemented, serializationConstructorMarker, objectCreate(protoOf(ExtensionsMetadata)));
+function ExtensionsMetadata$ExtensionsMetadata_init_$Create$(seen0, accessors, factoryAccessors, factoriesImplemented, serializationConstructorMarker) {
+  return ExtensionsMetadata$ExtensionsMetadata_init_$Init$(seen0, accessors, factoryAccessors, factoriesImplemented, serializationConstructorMarker, objectCreate(protoOf(ExtensionsMetadata)));
 }
 function ExtensionsMetadata(accessors, factoryAccessors, factoriesImplemented) {
-  Companion_getInstance_27();
+  ExtensionsMetadata$Companion$getInstance();
   accessors = accessors === VOID ? emptyList() : accessors;
   factoryAccessors = factoryAccessors === VOID ? emptyList() : factoryAccessors;
   factoriesImplemented = factoriesImplemented === VOID ? emptyList() : factoriesImplemented;
-  this.accessors_1 = accessors;
-  this.factoryAccessors_1 = factoryAccessors;
-  this.factoriesImplemented_1 = factoriesImplemented;
+  ExtensionsMetadata$static_init();
+  this.o1s_1 = accessors;
+  this.p1s_1 = factoryAccessors;
+  this.q1s_1 = factoriesImplemented;
 }
 protoOf(ExtensionsMetadata).toString = function () {
-  return 'ExtensionsMetadata(accessors=' + toString(this.accessors_1) + ', factoryAccessors=' + toString(this.factoryAccessors_1) + ', factoriesImplemented=' + toString(this.factoriesImplemented_1) + ')';
+  return 'ExtensionsMetadata(' + 'accessors=' + toString(this.o1s_1) + ', ' + 'factoryAccessors=' + toString(this.p1s_1) + ', ' + 'factoriesImplemented=' + toString(this.q1s_1) + ')';
 };
 protoOf(ExtensionsMetadata).hashCode = function () {
-  var result = hashCode(this.accessors_1);
-  result = imul(result, 31) + hashCode(this.factoryAccessors_1) | 0;
-  result = imul(result, 31) + hashCode(this.factoriesImplemented_1) | 0;
+  var result = hashCode(this.o1s_1);
+  result = imul(result, 31) + hashCode(this.p1s_1) | 0;
+  result = imul(result, 31) + hashCode(this.q1s_1) | 0;
   return result;
 };
 protoOf(ExtensionsMetadata).equals = function (other) {
@@ -6735,47 +7231,54 @@ protoOf(ExtensionsMetadata).equals = function (other) {
     return true;
   if (!(other instanceof ExtensionsMetadata))
     return false;
-  if (!equals(this.accessors_1, other.accessors_1))
+  if (!equals(this.o1s_1, other.o1s_1))
     return false;
-  if (!equals(this.factoryAccessors_1, other.factoryAccessors_1))
+  if (!equals(this.p1s_1, other.p1s_1))
     return false;
-  if (!equals(this.factoriesImplemented_1, other.factoriesImplemented_1))
+  if (!equals(this.q1s_1, other.q1s_1))
     return false;
   return true;
 };
-function $serializer_32() {
-  $serializer_instance_32 = this;
-  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.ExtensionFactoryAccessorMetadata', this, 5);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('isSAM', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('name', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('isProperty', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('renderedKey', true);
-  this.descriptor_1 = tmp0_serialDesc;
+var ExtensionFactoryAccessorMetadata$$serializer$instance;
+function ExtensionFactoryAccessorMetadata$$serializer$getInstance() {
+  if (ExtensionFactoryAccessorMetadata$$serializer$instance == null)
+    new ExtensionFactoryAccessorMetadata$$serializer();
+  return ExtensionFactoryAccessorMetadata$$serializer$instance;
 }
-protoOf($serializer_32).serialize_lf0e5z_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !(value.isSAM_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 1, value.isSAM_1);
+function ExtensionFactoryAccessorMetadata$$serializer() {
+  ExtensionFactoryAccessorMetadata$$serializer$instance = this;
+  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.ExtensionFactoryAccessorMetadata', this, 5);
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('isSAM', true);
+  tmp0_serialDesc.ct('name', true);
+  tmp0_serialDesc.ct('isProperty', true);
+  tmp0_serialDesc.ct('renderedKey', true);
+  this.r1s_1 = tmp0_serialDesc;
+}
+protoOf(ExtensionFactoryAccessorMetadata$$serializer).s1s = function (encoder, value) {
+  var tmp0_desc = this.r1s_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.t1s_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !(value.u1s_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 1, value.u1s_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.name_1 == null)) {
-    tmp1_output.encodeNullableSerializableElement_5lquiv_k$(tmp0_desc, 2, StringSerializer_getInstance(), value.name_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.v1s_1 == null)) {
+    tmp1_output.dn(tmp0_desc, 2, StringSerializer$getInstance(), value.v1s_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 3) ? true : !(value.isProperty_1 === false)) {
-    tmp1_output.encodeBooleanElement_ydht7q_k$(tmp0_desc, 3, value.isProperty_1);
+  if (tmp1_output.hn(tmp0_desc, 3) ? true : !(value.w1s_1 === false)) {
+    tmp1_output.rm(tmp0_desc, 3, value.w1s_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 4) ? true : !(value.renderedKey_1 === value.key_1)) {
-    tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 4, value.renderedKey_1);
+  if (tmp1_output.hn(tmp0_desc, 4) ? true : !(value.x1s_1 === value.t1s_1)) {
+    tmp1_output.zm(tmp0_desc, 4, value.x1s_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_32).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_lf0e5z_k$(encoder, value instanceof ExtensionFactoryAccessorMetadata ? value : THROW_CCE());
+protoOf(ExtensionFactoryAccessorMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.s1s(encoder, tmp instanceof ExtensionFactoryAccessorMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_32).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(ExtensionFactoryAccessorMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.r1s_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -6784,104 +7287,98 @@ protoOf($serializer_32).deserialize_sy6x50_k$ = function (decoder) {
   var tmp6_local2 = null;
   var tmp7_local3 = false;
   var tmp8_local4 = null;
-  var tmp9_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp9_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp9_input = decoder.kl(tmp0_desc);
+  if (tmp9_input.am()) {
+    tmp4_local0 = tmp9_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp9_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp9_input.ml(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp9_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, StringSerializer_getInstance(), tmp6_local2);
+    tmp6_local2 = tmp9_input.yl(tmp0_desc, 2, StringSerializer$getInstance(), tmp6_local2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp9_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp9_input.ml(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp9_input.ul(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp9_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp9_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp9_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp9_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp9_input.ml(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp9_input.decodeNullableSerializableElement_k2y6ab_k$(tmp0_desc, 2, StringSerializer_getInstance(), tmp6_local2);
+          tmp6_local2 = tmp9_input.yl(tmp0_desc, 2, StringSerializer$getInstance(), tmp6_local2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp9_input.decodeBooleanElement_vuyhtj_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp9_input.ml(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp9_input.decodeStringElement_3oenpg_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp9_input.ul(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp9_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return ExtensionFactoryAccessorMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, null);
+  tmp9_input.ll(tmp0_desc);
+  return ExtensionFactoryAccessorMetadata$ExtensionFactoryAccessorMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, null);
 };
-protoOf($serializer_32).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(ExtensionFactoryAccessorMetadata$$serializer).ii = function () {
+  return this.r1s_1;
 };
-protoOf($serializer_32).childSerializers_5ghqw5_k$ = function () {
+protoOf(ExtensionFactoryAccessorMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), BooleanSerializer_getInstance(), get_nullable(StringSerializer_getInstance()), BooleanSerializer_getInstance(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), BooleanSerializer$getInstance(), get_nullable(StringSerializer$getInstance()), BooleanSerializer$getInstance(), StringSerializer$getInstance()];
 };
-var $serializer_instance_32;
-function $serializer_getInstance_32() {
-  if ($serializer_instance_32 == null)
-    new $serializer_32();
-  return $serializer_instance_32;
-}
-function ExtensionFactoryAccessorMetadata_init_$Init$(seen0, key, isSAM, name, isProperty, renderedKey, serializationConstructorMarker, $this) {
+function ExtensionFactoryAccessorMetadata$ExtensionFactoryAccessorMetadata_init_$Init$(seen0, key, isSAM, name, isProperty, renderedKey, serializationConstructorMarker, $this) {
   if (!(1 === (1 & seen0))) {
-    throwMissingFieldException(seen0, 1, $serializer_getInstance_32().descriptor_1);
+    throwMissingFieldException(seen0, 1, ExtensionFactoryAccessorMetadata$$serializer$getInstance().r1s_1);
   }
-  $this.key_1 = key;
+  $this.t1s_1 = key;
   if (0 === (seen0 & 2))
-    $this.isSAM_1 = false;
+    $this.u1s_1 = false;
   else
-    $this.isSAM_1 = isSAM;
+    $this.u1s_1 = isSAM;
   if (0 === (seen0 & 4))
-    $this.name_1 = null;
+    $this.v1s_1 = null;
   else
-    $this.name_1 = name;
+    $this.v1s_1 = name;
   if (0 === (seen0 & 8))
-    $this.isProperty_1 = false;
+    $this.w1s_1 = false;
   else
-    $this.isProperty_1 = isProperty;
+    $this.w1s_1 = isProperty;
   if (0 === (seen0 & 16))
-    $this.renderedKey_1 = $this.key_1;
+    $this.x1s_1 = $this.t1s_1;
   else
-    $this.renderedKey_1 = renderedKey;
+    $this.x1s_1 = renderedKey;
   return $this;
 }
-function ExtensionFactoryAccessorMetadata_init_$Create$(seen0, key, isSAM, name, isProperty, renderedKey, serializationConstructorMarker) {
-  return ExtensionFactoryAccessorMetadata_init_$Init$(seen0, key, isSAM, name, isProperty, renderedKey, serializationConstructorMarker, objectCreate(protoOf(ExtensionFactoryAccessorMetadata)));
+function ExtensionFactoryAccessorMetadata$ExtensionFactoryAccessorMetadata_init_$Create$(seen0, key, isSAM, name, isProperty, renderedKey, serializationConstructorMarker) {
+  return ExtensionFactoryAccessorMetadata$ExtensionFactoryAccessorMetadata_init_$Init$(seen0, key, isSAM, name, isProperty, renderedKey, serializationConstructorMarker, objectCreate(protoOf(ExtensionFactoryAccessorMetadata)));
 }
 function ExtensionFactoryAccessorMetadata() {
 }
 protoOf(ExtensionFactoryAccessorMetadata).toString = function () {
-  return 'ExtensionFactoryAccessorMetadata(key=' + this.key_1 + ', isSAM=' + this.isSAM_1 + ', name=' + this.name_1 + ', isProperty=' + this.isProperty_1 + ', renderedKey=' + this.renderedKey_1 + ')';
+  return 'ExtensionFactoryAccessorMetadata(' + 'key=' + this.t1s_1 + ', ' + 'isSAM=' + this.u1s_1 + ', ' + 'name=' + this.v1s_1 + ', ' + 'isProperty=' + this.w1s_1 + ', ' + 'renderedKey=' + this.x1s_1 + ')';
 };
 protoOf(ExtensionFactoryAccessorMetadata).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + getBooleanHashCode(this.isSAM_1) | 0;
-  result = imul(result, 31) + (this.name_1 == null ? 0 : getStringHashCode(this.name_1)) | 0;
-  result = imul(result, 31) + getBooleanHashCode(this.isProperty_1) | 0;
-  result = imul(result, 31) + getStringHashCode(this.renderedKey_1) | 0;
+  var result = getStringHashCode(this.t1s_1);
+  result = imul(result, 31) + getBooleanHashCode(this.u1s_1) | 0;
+  result = imul(result, 31) + (this.v1s_1 == null ? 0 : getStringHashCode(this.v1s_1)) | 0;
+  result = imul(result, 31) + getBooleanHashCode(this.w1s_1) | 0;
+  result = imul(result, 31) + getStringHashCode(this.x1s_1) | 0;
   return result;
 };
 protoOf(ExtensionFactoryAccessorMetadata).equals = function (other) {
@@ -6889,156 +7386,169 @@ protoOf(ExtensionFactoryAccessorMetadata).equals = function (other) {
     return true;
   if (!(other instanceof ExtensionFactoryAccessorMetadata))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.t1s_1 === other.t1s_1))
     return false;
-  if (!(this.isSAM_1 === other.isSAM_1))
+  if (!(this.u1s_1 === other.u1s_1))
     return false;
-  if (!(this.name_1 == other.name_1))
+  if (!(this.v1s_1 == other.v1s_1))
     return false;
-  if (!(this.isProperty_1 === other.isProperty_1))
+  if (!(this.w1s_1 === other.w1s_1))
     return false;
-  if (!(this.renderedKey_1 === other.renderedKey_1))
+  if (!(this.x1s_1 === other.x1s_1))
     return false;
   return true;
 };
-function _get_$cachedSerializer__te6jhj_3($this) {
-  return $this.$cachedSerializer$delegate_1.get_value_j01efc_k$();
+var LifecyclePhase$Companion$instance;
+function LifecyclePhase$Companion$getInstance() {
+  LifecyclePhase$static_init();
+  return LifecyclePhase$Companion$instance;
 }
-function LifecyclePhase$Companion$_anonymous__c0pgi() {
-  return createSimpleEnumSerializer('dev.zacsweers.metro.gradle.analysis.LifecyclePhase', values_3());
+function LifecyclePhase$Companion$_get_$cachedSerializer__co6fm6($this) {
+  return $this.g1r_1.d2();
 }
-var static_init_called_3;
-function static_init_3() {
-  if (static_init_called_3)
-    return Unit_instance;
-  static_init_called_3 = true;
-  LifecyclePhase_INIT_instance = new LifecyclePhase('INIT', 0);
-  LifecyclePhase_CLOSE_instance = new LifecyclePhase('CLOSE', 1);
-  if (Companion_instance_29 == null) {
-    Companion_instance;
-    new Companion_28();
+function LifecyclePhase$Companion$LifecyclePhase$Companion$_anonymous__53meur() {
+  return createSimpleEnumSerializer('dev.zacsweers.metro.gradle.analysis.LifecyclePhase', LifecyclePhase$values());
+}
+var LifecyclePhase$static_init_state;
+function LifecyclePhase$static_init() {
+  var state = LifecyclePhase$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(LifecyclePhase);
+  }
+  LifecyclePhase$static_init_state = 0;
+  try {
+    LifecyclePhase$INIT$instance = new LifecyclePhase('INIT', 0);
+    LifecyclePhase$CLOSE$instance = new LifecyclePhase('CLOSE', 1);
+    if (LifecyclePhase$Companion$instance == null)
+      new LifecyclePhase$Companion();
+  } catch ($p) {
+    var reason = $p;
+    LifecyclePhase$static_init_state = 2;
+    staticInitializationFailure(reason);
   }
 }
-var LifecyclePhase_INIT_instance;
-var LifecyclePhase_CLOSE_instance;
-function values_3() {
-  static_init_3();
-  return [LifecyclePhase_INIT_getInstance(), LifecyclePhase_CLOSE_getInstance()];
+var LifecyclePhase$INIT$instance;
+var LifecyclePhase$CLOSE$instance;
+function LifecyclePhase$values() {
+  LifecyclePhase$static_init();
+  return [LifecyclePhase$INIT$getInstance(), LifecyclePhase$CLOSE$getInstance()];
 }
-function Companion_28() {
-  Companion_instance_29 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
-  tmp.$cachedSerializer$delegate_1 = lazy(tmp_0, LifecyclePhase$Companion$_anonymous__c0pgi);
+function LifecyclePhase$Companion() {
+  LifecyclePhase$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
+  this.g1r_1 = lazy(tmp, LifecyclePhase$Companion$LifecyclePhase$Companion$_anonymous__53meur);
 }
-protoOf(Companion_28).serializer_9w0wvi_k$ = function () {
-  return _get_$cachedSerializer__te6jhj_3(this);
+protoOf(LifecyclePhase$Companion).z15 = function () {
+  return LifecyclePhase$Companion$_get_$cachedSerializer__co6fm6(this);
 };
-protoOf(Companion_28).serializer_nv39qc_k$ = function (typeParamsSerializers) {
-  return this.serializer_9w0wvi_k$();
+protoOf(LifecyclePhase$Companion).cu = function (typeParamsSerializers) {
+  return this.z15();
 };
-var Companion_instance_29;
-function Companion_getInstance_28() {
-  static_init_3();
-  return Companion_instance_29;
+function LifecyclePhase$INIT$getInstance() {
+  LifecyclePhase$static_init();
+  return LifecyclePhase$INIT$instance;
+}
+function LifecyclePhase$CLOSE$getInstance() {
+  LifecyclePhase$static_init();
+  return LifecyclePhase$CLOSE$instance;
 }
 function LifecyclePhase(name, ordinal) {
   Enum.call(this, name, ordinal);
 }
-function Companion_29() {
+var LifecycleParameterMetadata$Companion$instance;
+var LifecycleParameterMetadata$$serializer$instance;
+function LifecycleParameterMetadata$$serializer$getInstance() {
+  if (LifecycleParameterMetadata$$serializer$instance == null)
+    new LifecycleParameterMetadata$$serializer();
+  return LifecycleParameterMetadata$$serializer$instance;
 }
-var Companion_instance_30;
-function Companion_getInstance_29() {
-  return Companion_instance_30;
+function LifecycleParameterMetadata$Companion() {
 }
-function $serializer_33() {
-  $serializer_instance_33 = this;
+function LifecycleParameterMetadata$$serializer() {
+  LifecycleParameterMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.LifecycleParameterMetadata', this, 2);
-  tmp0_serialDesc.addElement_5pzumi_k$('name', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('request', false);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('name', false);
+  tmp0_serialDesc.ct('request', false);
+  this.y1s_1 = tmp0_serialDesc;
 }
-protoOf($serializer_33).serialize_k4jyui_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.name_1);
-  tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 1, $serializer_getInstance_21(), value.request_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+protoOf(LifecycleParameterMetadata$$serializer).z1s = function (encoder, value) {
+  var tmp0_desc = this.y1s_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.f1l_1);
+  tmp1_output.bn(tmp0_desc, 1, DependencyMetadata$$serializer$getInstance(), value.g1l_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_33).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_k4jyui_k$(encoder, value instanceof LifecycleParameterMetadata ? value : THROW_CCE());
+protoOf(LifecycleParameterMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.z1s(encoder, tmp instanceof LifecycleParameterMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_33).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(LifecycleParameterMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.y1s_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
-  var tmp6_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp6_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp6_input = decoder.kl(tmp0_desc);
+  if (tmp6_input.am()) {
+    tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp6_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, $serializer_getInstance_21(), tmp5_local1);
+    tmp5_local1 = tmp6_input.wl(tmp0_desc, 1, DependencyMetadata$$serializer$getInstance(), tmp5_local1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp6_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp6_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp6_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 1, $serializer_getInstance_21(), tmp5_local1);
+          tmp5_local1 = tmp6_input.wl(tmp0_desc, 1, DependencyMetadata$$serializer$getInstance(), tmp5_local1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp6_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return LifecycleParameterMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
+  tmp6_input.ll(tmp0_desc);
+  return LifecycleParameterMetadata$LifecycleParameterMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
 };
-protoOf($serializer_33).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(LifecycleParameterMetadata$$serializer).ii = function () {
+  return this.y1s_1;
 };
-protoOf($serializer_33).childSerializers_5ghqw5_k$ = function () {
+protoOf(LifecycleParameterMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), $serializer_getInstance_21()];
+  return [StringSerializer$getInstance(), DependencyMetadata$$serializer$getInstance()];
 };
-var $serializer_instance_33;
-function $serializer_getInstance_33() {
-  if ($serializer_instance_33 == null)
-    new $serializer_33();
-  return $serializer_instance_33;
-}
-function LifecycleParameterMetadata_init_$Init$(seen0, name, request, serializationConstructorMarker, $this) {
+function LifecycleParameterMetadata$LifecycleParameterMetadata_init_$Init$(seen0, name, request, serializationConstructorMarker, $this) {
   if (!(3 === (3 & seen0))) {
-    throwMissingFieldException(seen0, 3, $serializer_getInstance_33().descriptor_1);
+    throwMissingFieldException(seen0, 3, LifecycleParameterMetadata$$serializer$getInstance().y1s_1);
   }
-  $this.name_1 = name;
-  $this.request_1 = request;
+  $this.f1l_1 = name;
+  $this.g1l_1 = request;
   return $this;
 }
-function LifecycleParameterMetadata_init_$Create$(seen0, name, request, serializationConstructorMarker) {
-  return LifecycleParameterMetadata_init_$Init$(seen0, name, request, serializationConstructorMarker, objectCreate(protoOf(LifecycleParameterMetadata)));
+function LifecycleParameterMetadata$LifecycleParameterMetadata_init_$Create$(seen0, name, request, serializationConstructorMarker) {
+  return LifecycleParameterMetadata$LifecycleParameterMetadata_init_$Init$(seen0, name, request, serializationConstructorMarker, objectCreate(protoOf(LifecycleParameterMetadata)));
 }
 function LifecycleParameterMetadata(name, request) {
-  this.name_1 = name;
-  this.request_1 = request;
+  this.f1l_1 = name;
+  this.g1l_1 = request;
 }
 protoOf(LifecycleParameterMetadata).toString = function () {
-  return 'LifecycleParameterMetadata(name=' + this.name_1 + ', request=' + this.request_1.toString() + ')';
+  return 'LifecycleParameterMetadata(' + 'name=' + this.f1l_1 + ', ' + 'request=' + this.g1l_1.toString() + ')';
 };
 protoOf(LifecycleParameterMetadata).hashCode = function () {
-  var result = getStringHashCode(this.name_1);
-  result = imul(result, 31) + this.request_1.hashCode() | 0;
+  var result = getStringHashCode(this.f1l_1);
+  result = imul(result, 31) + this.g1l_1.hashCode() | 0;
   return result;
 };
 protoOf(LifecycleParameterMetadata).equals = function (other) {
@@ -7046,98 +7556,99 @@ protoOf(LifecycleParameterMetadata).equals = function (other) {
     return true;
   if (!(other instanceof LifecycleParameterMetadata))
     return false;
-  if (!(this.name_1 === other.name_1))
+  if (!(this.f1l_1 === other.f1l_1))
     return false;
-  if (!this.request_1.equals(other.request_1))
+  if (!this.g1l_1.equals(other.g1l_1))
     return false;
   return true;
 };
-function $serializer_34() {
-  $serializer_instance_34 = this;
-  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.AssistedParameterMetadata', this, 2);
-  tmp0_serialDesc.addElement_5pzumi_k$('key', false);
-  tmp0_serialDesc.addElement_5pzumi_k$('name', false);
-  this.descriptor_1 = tmp0_serialDesc;
+var AssistedParameterMetadata$$serializer$instance;
+function AssistedParameterMetadata$$serializer$getInstance() {
+  if (AssistedParameterMetadata$$serializer$instance == null)
+    new AssistedParameterMetadata$$serializer();
+  return AssistedParameterMetadata$$serializer$instance;
 }
-protoOf($serializer_34).serialize_e238bm_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 0, value.key_1);
-  tmp1_output.encodeStringElement_1n5wu2_k$(tmp0_desc, 1, value.name_1);
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+function AssistedParameterMetadata$$serializer() {
+  AssistedParameterMetadata$$serializer$instance = this;
+  var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.AssistedParameterMetadata', this, 2);
+  tmp0_serialDesc.ct('key', false);
+  tmp0_serialDesc.ct('name', false);
+  this.a1t_1 = tmp0_serialDesc;
+}
+protoOf(AssistedParameterMetadata$$serializer).b1t = function (encoder, value) {
+  var tmp0_desc = this.a1t_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  tmp1_output.zm(tmp0_desc, 0, value.c1t_1);
+  tmp1_output.zm(tmp0_desc, 1, value.d1t_1);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_34).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_e238bm_k$(encoder, value instanceof AssistedParameterMetadata ? value : THROW_CCE());
+protoOf(AssistedParameterMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.b1t(encoder, tmp instanceof AssistedParameterMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_34).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(AssistedParameterMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.a1t_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
   var tmp4_local0 = null;
   var tmp5_local1 = null;
-  var tmp6_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  if (tmp6_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+  var tmp6_input = decoder.kl(tmp0_desc);
+  if (tmp6_input.am()) {
+    tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp6_input.ul(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp6_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp6_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp6_input.ul(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp6_input.decodeStringElement_3oenpg_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp6_input.ul(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp6_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return AssistedParameterMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
+  tmp6_input.ll(tmp0_desc);
+  return AssistedParameterMetadata$AssistedParameterMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, null);
 };
-protoOf($serializer_34).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(AssistedParameterMetadata$$serializer).ii = function () {
+  return this.a1t_1;
 };
-protoOf($serializer_34).childSerializers_5ghqw5_k$ = function () {
+protoOf(AssistedParameterMetadata$$serializer).rt = function () {
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [StringSerializer_getInstance(), StringSerializer_getInstance()];
+  return [StringSerializer$getInstance(), StringSerializer$getInstance()];
 };
-var $serializer_instance_34;
-function $serializer_getInstance_34() {
-  if ($serializer_instance_34 == null)
-    new $serializer_34();
-  return $serializer_instance_34;
-}
-function AssistedParameterMetadata_init_$Init$(seen0, key, name, serializationConstructorMarker, $this) {
+function AssistedParameterMetadata$AssistedParameterMetadata_init_$Init$(seen0, key, name, serializationConstructorMarker, $this) {
   if (!(3 === (3 & seen0))) {
-    throwMissingFieldException(seen0, 3, $serializer_getInstance_34().descriptor_1);
+    throwMissingFieldException(seen0, 3, AssistedParameterMetadata$$serializer$getInstance().a1t_1);
   }
-  $this.key_1 = key;
-  $this.name_1 = name;
+  $this.c1t_1 = key;
+  $this.d1t_1 = name;
   return $this;
 }
-function AssistedParameterMetadata_init_$Create$(seen0, key, name, serializationConstructorMarker) {
-  return AssistedParameterMetadata_init_$Init$(seen0, key, name, serializationConstructorMarker, objectCreate(protoOf(AssistedParameterMetadata)));
+function AssistedParameterMetadata$AssistedParameterMetadata_init_$Create$(seen0, key, name, serializationConstructorMarker) {
+  return AssistedParameterMetadata$AssistedParameterMetadata_init_$Init$(seen0, key, name, serializationConstructorMarker, objectCreate(protoOf(AssistedParameterMetadata)));
 }
 function AssistedParameterMetadata() {
 }
 protoOf(AssistedParameterMetadata).toString = function () {
-  return 'AssistedParameterMetadata(key=' + this.key_1 + ', name=' + this.name_1 + ')';
+  return 'AssistedParameterMetadata(' + 'key=' + this.c1t_1 + ', ' + 'name=' + this.d1t_1 + ')';
 };
 protoOf(AssistedParameterMetadata).hashCode = function () {
-  var result = getStringHashCode(this.key_1);
-  result = imul(result, 31) + getStringHashCode(this.name_1) | 0;
+  var result = getStringHashCode(this.c1t_1);
+  result = imul(result, 31) + getStringHashCode(this.d1t_1) | 0;
   return result;
 };
 protoOf(AssistedParameterMetadata).equals = function (other) {
@@ -7145,86 +7656,109 @@ protoOf(AssistedParameterMetadata).equals = function (other) {
     return true;
   if (!(other instanceof AssistedParameterMetadata))
     return false;
-  if (!(this.key_1 === other.key_1))
+  if (!(this.c1t_1 === other.c1t_1))
     return false;
-  if (!(this.name_1 === other.name_1))
+  if (!(this.d1t_1 === other.d1t_1))
     return false;
   return true;
 };
-function GraphOptimizationStatsMetadata$Companion$$childSerializers$_anonymous__gt51nt() {
-  return new LinkedHashMapSerializer(StringSerializer_getInstance(), IntSerializer_getInstance());
+var GraphOptimizationStatsMetadata$Companion$instance;
+function GraphOptimizationStatsMetadata$Companion$getInstance() {
+  GraphOptimizationStatsMetadata$static_init();
+  return GraphOptimizationStatsMetadata$Companion$instance;
 }
-function Companion_30() {
-  Companion_instance_31 = this;
-  var tmp = this;
-  var tmp_0 = LazyThreadSafetyMode_PUBLICATION_getInstance();
+function GraphOptimizationStatsMetadata$Companion$GraphOptimizationStatsMetadata$Companion$$childSerializers$_anonymous__hbnd3i() {
+  return new LinkedHashMapSerializer(StringSerializer$getInstance(), IntSerializer$getInstance());
+}
+var GraphOptimizationStatsMetadata$$serializer$instance;
+function GraphOptimizationStatsMetadata$$serializer$getInstance() {
+  if (GraphOptimizationStatsMetadata$$serializer$instance == null)
+    new GraphOptimizationStatsMetadata$$serializer();
+  return GraphOptimizationStatsMetadata$$serializer$instance;
+}
+var GraphOptimizationStatsMetadata$static_init_state;
+function GraphOptimizationStatsMetadata$static_init() {
+  var state = GraphOptimizationStatsMetadata$static_init_state;
+  if (!state)
+    return Unit$instance;
+  if (state === 2) {
+    staticInitializationFailureWithClassName(GraphOptimizationStatsMetadata);
+  }
+  GraphOptimizationStatsMetadata$static_init_state = 0;
+  try {
+    if (GraphOptimizationStatsMetadata$Companion$instance == null)
+      new GraphOptimizationStatsMetadata$Companion();
+  } catch ($p) {
+    var reason = $p;
+    GraphOptimizationStatsMetadata$static_init_state = 2;
+    staticInitializationFailure(reason);
+  }
+}
+function GraphOptimizationStatsMetadata$Companion() {
+  GraphOptimizationStatsMetadata$Companion$instance = this;
+  var tmp = LazyThreadSafetyMode$PUBLICATION$getInstance();
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  tmp.$childSerializers_1 = [null, null, null, null, null, null, null, null, null, lazy(tmp_0, GraphOptimizationStatsMetadata$Companion$$childSerializers$_anonymous__gt51nt)];
+  this.e1t_1 = [null, null, null, null, null, null, null, null, null, lazy(tmp, GraphOptimizationStatsMetadata$Companion$GraphOptimizationStatsMetadata$Companion$$childSerializers$_anonymous__hbnd3i)];
 }
-var Companion_instance_31;
-function Companion_getInstance_30() {
-  if (Companion_instance_31 == null)
-    new Companion_30();
-  return Companion_instance_31;
-}
-function $serializer_35() {
-  $serializer_instance_35 = this;
+function GraphOptimizationStatsMetadata$$serializer() {
+  GraphOptimizationStatsMetadata$$serializer$instance = this;
   var tmp0_serialDesc = new PluginGeneratedSerialDescriptor('dev.zacsweers.metro.gradle.analysis.GraphOptimizationStatsMetadata', this, 10);
-  tmp0_serialDesc.addElement_5pzumi_k$('bindingsPrunedByShrinking', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('classConstructorDirectInvocations', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('classConstructorNewInstanceCalls', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('providerDirectInvocations', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('providerNewInstanceCalls', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('shardsGenerated', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('shardedSupertypes', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('shardedInitFunctions', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('providerInlines', true);
-  tmp0_serialDesc.addElement_5pzumi_k$('providerInlineFallbacks', true);
-  this.descriptor_1 = tmp0_serialDesc;
+  tmp0_serialDesc.ct('bindingsPrunedByShrinking', true);
+  tmp0_serialDesc.ct('classConstructorDirectInvocations', true);
+  tmp0_serialDesc.ct('classConstructorNewInstanceCalls', true);
+  tmp0_serialDesc.ct('providerDirectInvocations', true);
+  tmp0_serialDesc.ct('providerNewInstanceCalls', true);
+  tmp0_serialDesc.ct('shardsGenerated', true);
+  tmp0_serialDesc.ct('shardedSupertypes', true);
+  tmp0_serialDesc.ct('shardedInitFunctions', true);
+  tmp0_serialDesc.ct('providerInlines', true);
+  tmp0_serialDesc.ct('providerInlineFallbacks', true);
+  this.f1t_1 = tmp0_serialDesc;
 }
-protoOf($serializer_35).serialize_6kw49n_k$ = function (encoder, value) {
-  var tmp0_desc = this.descriptor_1;
-  var tmp1_output = encoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp2_cached = Companion_getInstance_30().$childSerializers_1;
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 0) ? true : !(value.bindingsPrunedByShrinking_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 0, value.bindingsPrunedByShrinking_1);
+protoOf(GraphOptimizationStatsMetadata$$serializer).g1t = function (encoder, value) {
+  var tmp0_desc = this.f1t_1;
+  var tmp1_output = encoder.kl(tmp0_desc);
+  var tmp2_cached = GraphOptimizationStatsMetadata$Companion$getInstance().e1t_1;
+  if (tmp1_output.hn(tmp0_desc, 0) ? true : !(value.h1t_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 0, value.h1t_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 1) ? true : !(value.classConstructorDirectInvocations_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 1, value.classConstructorDirectInvocations_1);
+  if (tmp1_output.hn(tmp0_desc, 1) ? true : !(value.i1t_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 1, value.i1t_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 2) ? true : !(value.classConstructorNewInstanceCalls_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 2, value.classConstructorNewInstanceCalls_1);
+  if (tmp1_output.hn(tmp0_desc, 2) ? true : !(value.j1t_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 2, value.j1t_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 3) ? true : !(value.providerDirectInvocations_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 3, value.providerDirectInvocations_1);
+  if (tmp1_output.hn(tmp0_desc, 3) ? true : !(value.k1t_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 3, value.k1t_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 4) ? true : !(value.providerNewInstanceCalls_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 4, value.providerNewInstanceCalls_1);
+  if (tmp1_output.hn(tmp0_desc, 4) ? true : !(value.l1t_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 4, value.l1t_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 5) ? true : !(value.shardsGenerated_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 5, value.shardsGenerated_1);
+  if (tmp1_output.hn(tmp0_desc, 5) ? true : !(value.m1t_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 5, value.m1t_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 6) ? true : !(value.shardedSupertypes_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 6, value.shardedSupertypes_1);
+  if (tmp1_output.hn(tmp0_desc, 6) ? true : !(value.n1t_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 6, value.n1t_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 7) ? true : !(value.shardedInitFunctions_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 7, value.shardedInitFunctions_1);
+  if (tmp1_output.hn(tmp0_desc, 7) ? true : !(value.o1t_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 7, value.o1t_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 8) ? true : !(value.providerInlines_1 === 0)) {
-    tmp1_output.encodeIntElement_krhhce_k$(tmp0_desc, 8, value.providerInlines_1);
+  if (tmp1_output.hn(tmp0_desc, 8) ? true : !(value.p1t_1 === 0)) {
+    tmp1_output.um(tmp0_desc, 8, value.p1t_1);
   }
-  if (tmp1_output.shouldEncodeElementDefault_x8eyid_k$(tmp0_desc, 9) ? true : !equals(value.providerInlineFallbacks_1, emptyMap())) {
-    tmp1_output.encodeSerializableElement_isqxcl_k$(tmp0_desc, 9, tmp2_cached[9].get_value_j01efc_k$(), value.providerInlineFallbacks_1);
+  if (tmp1_output.hn(tmp0_desc, 9) ? true : !equals(value.q1t_1, emptyMap())) {
+    tmp1_output.bn(tmp0_desc, 9, tmp2_cached[9].d2(), value.q1t_1);
   }
-  tmp1_output.endStructure_1xqz0n_k$(tmp0_desc);
+  tmp1_output.ll(tmp0_desc);
 };
-protoOf($serializer_35).serialize_5ase3y_k$ = function (encoder, value) {
-  return this.serialize_6kw49n_k$(encoder, value instanceof GraphOptimizationStatsMetadata ? value : THROW_CCE());
+protoOf(GraphOptimizationStatsMetadata$$serializer).ji = function (encoder, value) {
+  var tmp = ensureNotNull(value);
+  return this.g1t(encoder, tmp instanceof GraphOptimizationStatsMetadata ? tmp : THROW_CCE());
 };
-protoOf($serializer_35).deserialize_sy6x50_k$ = function (decoder) {
-  var tmp0_desc = this.descriptor_1;
+protoOf(GraphOptimizationStatsMetadata$$serializer).ki = function (decoder) {
+  var tmp0_desc = this.f1t_1;
   var tmp1_flag = true;
   var tmp2_index = 0;
   var tmp3_bitMask0 = 0;
@@ -7238,150 +7772,145 @@ protoOf($serializer_35).deserialize_sy6x50_k$ = function (decoder) {
   var tmp11_local7 = 0;
   var tmp12_local8 = 0;
   var tmp13_local9 = null;
-  var tmp14_input = decoder.beginStructure_yljocp_k$(tmp0_desc);
-  var tmp15_cached = Companion_getInstance_30().$childSerializers_1;
-  if (tmp14_input.decodeSequentially_xlblqy_k$()) {
-    tmp4_local0 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 0);
+  var tmp14_input = decoder.kl(tmp0_desc);
+  var tmp15_cached = GraphOptimizationStatsMetadata$Companion$getInstance().e1t_1;
+  if (tmp14_input.am()) {
+    tmp4_local0 = tmp14_input.pl(tmp0_desc, 0);
     tmp3_bitMask0 = tmp3_bitMask0 | 1;
-    tmp5_local1 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 1);
+    tmp5_local1 = tmp14_input.pl(tmp0_desc, 1);
     tmp3_bitMask0 = tmp3_bitMask0 | 2;
-    tmp6_local2 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 2);
+    tmp6_local2 = tmp14_input.pl(tmp0_desc, 2);
     tmp3_bitMask0 = tmp3_bitMask0 | 4;
-    tmp7_local3 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 3);
+    tmp7_local3 = tmp14_input.pl(tmp0_desc, 3);
     tmp3_bitMask0 = tmp3_bitMask0 | 8;
-    tmp8_local4 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 4);
+    tmp8_local4 = tmp14_input.pl(tmp0_desc, 4);
     tmp3_bitMask0 = tmp3_bitMask0 | 16;
-    tmp9_local5 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 5);
+    tmp9_local5 = tmp14_input.pl(tmp0_desc, 5);
     tmp3_bitMask0 = tmp3_bitMask0 | 32;
-    tmp10_local6 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 6);
+    tmp10_local6 = tmp14_input.pl(tmp0_desc, 6);
     tmp3_bitMask0 = tmp3_bitMask0 | 64;
-    tmp11_local7 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 7);
+    tmp11_local7 = tmp14_input.pl(tmp0_desc, 7);
     tmp3_bitMask0 = tmp3_bitMask0 | 128;
-    tmp12_local8 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 8);
+    tmp12_local8 = tmp14_input.pl(tmp0_desc, 8);
     tmp3_bitMask0 = tmp3_bitMask0 | 256;
-    tmp13_local9 = tmp14_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 9, tmp15_cached[9].get_value_j01efc_k$(), tmp13_local9);
+    tmp13_local9 = tmp14_input.wl(tmp0_desc, 9, tmp15_cached[9].d2(), tmp13_local9);
     tmp3_bitMask0 = tmp3_bitMask0 | 512;
   } else
     while (tmp1_flag) {
-      tmp2_index = tmp14_input.decodeElementIndex_bstkhp_k$(tmp0_desc);
+      tmp2_index = tmp14_input.bm(tmp0_desc);
       switch (tmp2_index) {
         case -1:
           tmp1_flag = false;
           break;
         case 0:
-          tmp4_local0 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 0);
+          tmp4_local0 = tmp14_input.pl(tmp0_desc, 0);
           tmp3_bitMask0 = tmp3_bitMask0 | 1;
           break;
         case 1:
-          tmp5_local1 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 1);
+          tmp5_local1 = tmp14_input.pl(tmp0_desc, 1);
           tmp3_bitMask0 = tmp3_bitMask0 | 2;
           break;
         case 2:
-          tmp6_local2 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 2);
+          tmp6_local2 = tmp14_input.pl(tmp0_desc, 2);
           tmp3_bitMask0 = tmp3_bitMask0 | 4;
           break;
         case 3:
-          tmp7_local3 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 3);
+          tmp7_local3 = tmp14_input.pl(tmp0_desc, 3);
           tmp3_bitMask0 = tmp3_bitMask0 | 8;
           break;
         case 4:
-          tmp8_local4 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 4);
+          tmp8_local4 = tmp14_input.pl(tmp0_desc, 4);
           tmp3_bitMask0 = tmp3_bitMask0 | 16;
           break;
         case 5:
-          tmp9_local5 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 5);
+          tmp9_local5 = tmp14_input.pl(tmp0_desc, 5);
           tmp3_bitMask0 = tmp3_bitMask0 | 32;
           break;
         case 6:
-          tmp10_local6 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 6);
+          tmp10_local6 = tmp14_input.pl(tmp0_desc, 6);
           tmp3_bitMask0 = tmp3_bitMask0 | 64;
           break;
         case 7:
-          tmp11_local7 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 7);
+          tmp11_local7 = tmp14_input.pl(tmp0_desc, 7);
           tmp3_bitMask0 = tmp3_bitMask0 | 128;
           break;
         case 8:
-          tmp12_local8 = tmp14_input.decodeIntElement_941u6a_k$(tmp0_desc, 8);
+          tmp12_local8 = tmp14_input.pl(tmp0_desc, 8);
           tmp3_bitMask0 = tmp3_bitMask0 | 256;
           break;
         case 9:
-          tmp13_local9 = tmp14_input.decodeSerializableElement_uahnnv_k$(tmp0_desc, 9, tmp15_cached[9].get_value_j01efc_k$(), tmp13_local9);
+          tmp13_local9 = tmp14_input.wl(tmp0_desc, 9, tmp15_cached[9].d2(), tmp13_local9);
           tmp3_bitMask0 = tmp3_bitMask0 | 512;
           break;
         default:
-          throw UnknownFieldException_init_$Create$(tmp2_index);
+          throw UnknownFieldException$UnknownFieldException_init_$Create$(tmp2_index);
       }
     }
-  tmp14_input.endStructure_1xqz0n_k$(tmp0_desc);
-  return GraphOptimizationStatsMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, null);
+  tmp14_input.ll(tmp0_desc);
+  return GraphOptimizationStatsMetadata$GraphOptimizationStatsMetadata_init_$Create$(tmp3_bitMask0, tmp4_local0, tmp5_local1, tmp6_local2, tmp7_local3, tmp8_local4, tmp9_local5, tmp10_local6, tmp11_local7, tmp12_local8, tmp13_local9, null);
 };
-protoOf($serializer_35).get_descriptor_wjt6a0_k$ = function () {
-  return this.descriptor_1;
+protoOf(GraphOptimizationStatsMetadata$$serializer).ii = function () {
+  return this.f1t_1;
 };
-protoOf($serializer_35).childSerializers_5ghqw5_k$ = function () {
-  var tmp0_cached = Companion_getInstance_30().$childSerializers_1;
+protoOf(GraphOptimizationStatsMetadata$$serializer).rt = function () {
+  var tmp0_cached = GraphOptimizationStatsMetadata$Companion$getInstance().e1t_1;
   // Inline function 'kotlin.arrayOf' call
   // Inline function 'kotlin.js.unsafeCast' call
   // Inline function 'kotlin.js.asDynamic' call
-  return [IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), IntSerializer_getInstance(), tmp0_cached[9].get_value_j01efc_k$()];
+  return [IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), IntSerializer$getInstance(), tmp0_cached[9].d2()];
 };
-var $serializer_instance_35;
-function $serializer_getInstance_35() {
-  if ($serializer_instance_35 == null)
-    new $serializer_35();
-  return $serializer_instance_35;
-}
-function GraphOptimizationStatsMetadata_init_$Init$(seen0, bindingsPrunedByShrinking, classConstructorDirectInvocations, classConstructorNewInstanceCalls, providerDirectInvocations, providerNewInstanceCalls, shardsGenerated, shardedSupertypes, shardedInitFunctions, providerInlines, providerInlineFallbacks, serializationConstructorMarker, $this) {
+function GraphOptimizationStatsMetadata$GraphOptimizationStatsMetadata_init_$Init$(seen0, bindingsPrunedByShrinking, classConstructorDirectInvocations, classConstructorNewInstanceCalls, providerDirectInvocations, providerNewInstanceCalls, shardsGenerated, shardedSupertypes, shardedInitFunctions, providerInlines, providerInlineFallbacks, serializationConstructorMarker, $this) {
+  GraphOptimizationStatsMetadata$static_init();
   if (!(0 === (0 & seen0))) {
-    throwMissingFieldException(seen0, 0, $serializer_getInstance_35().descriptor_1);
+    throwMissingFieldException(seen0, 0, GraphOptimizationStatsMetadata$$serializer$getInstance().f1t_1);
   }
   if (0 === (seen0 & 1))
-    $this.bindingsPrunedByShrinking_1 = 0;
+    $this.h1t_1 = 0;
   else
-    $this.bindingsPrunedByShrinking_1 = bindingsPrunedByShrinking;
+    $this.h1t_1 = bindingsPrunedByShrinking;
   if (0 === (seen0 & 2))
-    $this.classConstructorDirectInvocations_1 = 0;
+    $this.i1t_1 = 0;
   else
-    $this.classConstructorDirectInvocations_1 = classConstructorDirectInvocations;
+    $this.i1t_1 = classConstructorDirectInvocations;
   if (0 === (seen0 & 4))
-    $this.classConstructorNewInstanceCalls_1 = 0;
+    $this.j1t_1 = 0;
   else
-    $this.classConstructorNewInstanceCalls_1 = classConstructorNewInstanceCalls;
+    $this.j1t_1 = classConstructorNewInstanceCalls;
   if (0 === (seen0 & 8))
-    $this.providerDirectInvocations_1 = 0;
+    $this.k1t_1 = 0;
   else
-    $this.providerDirectInvocations_1 = providerDirectInvocations;
+    $this.k1t_1 = providerDirectInvocations;
   if (0 === (seen0 & 16))
-    $this.providerNewInstanceCalls_1 = 0;
+    $this.l1t_1 = 0;
   else
-    $this.providerNewInstanceCalls_1 = providerNewInstanceCalls;
+    $this.l1t_1 = providerNewInstanceCalls;
   if (0 === (seen0 & 32))
-    $this.shardsGenerated_1 = 0;
+    $this.m1t_1 = 0;
   else
-    $this.shardsGenerated_1 = shardsGenerated;
+    $this.m1t_1 = shardsGenerated;
   if (0 === (seen0 & 64))
-    $this.shardedSupertypes_1 = 0;
+    $this.n1t_1 = 0;
   else
-    $this.shardedSupertypes_1 = shardedSupertypes;
+    $this.n1t_1 = shardedSupertypes;
   if (0 === (seen0 & 128))
-    $this.shardedInitFunctions_1 = 0;
+    $this.o1t_1 = 0;
   else
-    $this.shardedInitFunctions_1 = shardedInitFunctions;
+    $this.o1t_1 = shardedInitFunctions;
   if (0 === (seen0 & 256))
-    $this.providerInlines_1 = 0;
+    $this.p1t_1 = 0;
   else
-    $this.providerInlines_1 = providerInlines;
+    $this.p1t_1 = providerInlines;
   if (0 === (seen0 & 512))
-    $this.providerInlineFallbacks_1 = emptyMap();
+    $this.q1t_1 = emptyMap();
   else
-    $this.providerInlineFallbacks_1 = providerInlineFallbacks;
+    $this.q1t_1 = providerInlineFallbacks;
   return $this;
 }
-function GraphOptimizationStatsMetadata_init_$Create$(seen0, bindingsPrunedByShrinking, classConstructorDirectInvocations, classConstructorNewInstanceCalls, providerDirectInvocations, providerNewInstanceCalls, shardsGenerated, shardedSupertypes, shardedInitFunctions, providerInlines, providerInlineFallbacks, serializationConstructorMarker) {
-  return GraphOptimizationStatsMetadata_init_$Init$(seen0, bindingsPrunedByShrinking, classConstructorDirectInvocations, classConstructorNewInstanceCalls, providerDirectInvocations, providerNewInstanceCalls, shardsGenerated, shardedSupertypes, shardedInitFunctions, providerInlines, providerInlineFallbacks, serializationConstructorMarker, objectCreate(protoOf(GraphOptimizationStatsMetadata)));
+function GraphOptimizationStatsMetadata$GraphOptimizationStatsMetadata_init_$Create$(seen0, bindingsPrunedByShrinking, classConstructorDirectInvocations, classConstructorNewInstanceCalls, providerDirectInvocations, providerNewInstanceCalls, shardsGenerated, shardedSupertypes, shardedInitFunctions, providerInlines, providerInlineFallbacks, serializationConstructorMarker) {
+  return GraphOptimizationStatsMetadata$GraphOptimizationStatsMetadata_init_$Init$(seen0, bindingsPrunedByShrinking, classConstructorDirectInvocations, classConstructorNewInstanceCalls, providerDirectInvocations, providerNewInstanceCalls, shardsGenerated, shardedSupertypes, shardedInitFunctions, providerInlines, providerInlineFallbacks, serializationConstructorMarker, objectCreate(protoOf(GraphOptimizationStatsMetadata)));
 }
 function GraphOptimizationStatsMetadata(bindingsPrunedByShrinking, classConstructorDirectInvocations, classConstructorNewInstanceCalls, providerDirectInvocations, providerNewInstanceCalls, shardsGenerated, shardedSupertypes, shardedInitFunctions, providerInlines, providerInlineFallbacks) {
-  Companion_getInstance_30();
+  GraphOptimizationStatsMetadata$Companion$getInstance();
   bindingsPrunedByShrinking = bindingsPrunedByShrinking === VOID ? 0 : bindingsPrunedByShrinking;
   classConstructorDirectInvocations = classConstructorDirectInvocations === VOID ? 0 : classConstructorDirectInvocations;
   classConstructorNewInstanceCalls = classConstructorNewInstanceCalls === VOID ? 0 : classConstructorNewInstanceCalls;
@@ -7392,31 +7921,32 @@ function GraphOptimizationStatsMetadata(bindingsPrunedByShrinking, classConstruc
   shardedInitFunctions = shardedInitFunctions === VOID ? 0 : shardedInitFunctions;
   providerInlines = providerInlines === VOID ? 0 : providerInlines;
   providerInlineFallbacks = providerInlineFallbacks === VOID ? emptyMap() : providerInlineFallbacks;
-  this.bindingsPrunedByShrinking_1 = bindingsPrunedByShrinking;
-  this.classConstructorDirectInvocations_1 = classConstructorDirectInvocations;
-  this.classConstructorNewInstanceCalls_1 = classConstructorNewInstanceCalls;
-  this.providerDirectInvocations_1 = providerDirectInvocations;
-  this.providerNewInstanceCalls_1 = providerNewInstanceCalls;
-  this.shardsGenerated_1 = shardsGenerated;
-  this.shardedSupertypes_1 = shardedSupertypes;
-  this.shardedInitFunctions_1 = shardedInitFunctions;
-  this.providerInlines_1 = providerInlines;
-  this.providerInlineFallbacks_1 = providerInlineFallbacks;
+  GraphOptimizationStatsMetadata$static_init();
+  this.h1t_1 = bindingsPrunedByShrinking;
+  this.i1t_1 = classConstructorDirectInvocations;
+  this.j1t_1 = classConstructorNewInstanceCalls;
+  this.k1t_1 = providerDirectInvocations;
+  this.l1t_1 = providerNewInstanceCalls;
+  this.m1t_1 = shardsGenerated;
+  this.n1t_1 = shardedSupertypes;
+  this.o1t_1 = shardedInitFunctions;
+  this.p1t_1 = providerInlines;
+  this.q1t_1 = providerInlineFallbacks;
 }
 protoOf(GraphOptimizationStatsMetadata).toString = function () {
-  return 'GraphOptimizationStatsMetadata(bindingsPrunedByShrinking=' + this.bindingsPrunedByShrinking_1 + ', classConstructorDirectInvocations=' + this.classConstructorDirectInvocations_1 + ', classConstructorNewInstanceCalls=' + this.classConstructorNewInstanceCalls_1 + ', providerDirectInvocations=' + this.providerDirectInvocations_1 + ', providerNewInstanceCalls=' + this.providerNewInstanceCalls_1 + ', shardsGenerated=' + this.shardsGenerated_1 + ', shardedSupertypes=' + this.shardedSupertypes_1 + ', shardedInitFunctions=' + this.shardedInitFunctions_1 + ', providerInlines=' + this.providerInlines_1 + ', providerInlineFallbacks=' + toString(this.providerInlineFallbacks_1) + ')';
+  return 'GraphOptimizationStatsMetadata(' + 'bindingsPrunedByShrinking=' + this.h1t_1 + ', ' + 'classConstructorDirectInvocations=' + this.i1t_1 + ', ' + 'classConstructorNewInstanceCalls=' + this.j1t_1 + ', ' + 'providerDirectInvocations=' + this.k1t_1 + ', ' + 'providerNewInstanceCalls=' + this.l1t_1 + ', ' + 'shardsGenerated=' + this.m1t_1 + ', ' + 'shardedSupertypes=' + this.n1t_1 + ', ' + 'shardedInitFunctions=' + this.o1t_1 + ', ' + 'providerInlines=' + this.p1t_1 + ', ' + 'providerInlineFallbacks=' + toString(this.q1t_1) + ')';
 };
 protoOf(GraphOptimizationStatsMetadata).hashCode = function () {
-  var result = this.bindingsPrunedByShrinking_1;
-  result = imul(result, 31) + this.classConstructorDirectInvocations_1 | 0;
-  result = imul(result, 31) + this.classConstructorNewInstanceCalls_1 | 0;
-  result = imul(result, 31) + this.providerDirectInvocations_1 | 0;
-  result = imul(result, 31) + this.providerNewInstanceCalls_1 | 0;
-  result = imul(result, 31) + this.shardsGenerated_1 | 0;
-  result = imul(result, 31) + this.shardedSupertypes_1 | 0;
-  result = imul(result, 31) + this.shardedInitFunctions_1 | 0;
-  result = imul(result, 31) + this.providerInlines_1 | 0;
-  result = imul(result, 31) + hashCode(this.providerInlineFallbacks_1) | 0;
+  var result = this.h1t_1;
+  result = imul(result, 31) + this.i1t_1 | 0;
+  result = imul(result, 31) + this.j1t_1 | 0;
+  result = imul(result, 31) + this.k1t_1 | 0;
+  result = imul(result, 31) + this.l1t_1 | 0;
+  result = imul(result, 31) + this.m1t_1 | 0;
+  result = imul(result, 31) + this.n1t_1 | 0;
+  result = imul(result, 31) + this.o1t_1 | 0;
+  result = imul(result, 31) + this.p1t_1 | 0;
+  result = imul(result, 31) + hashCode(this.q1t_1) | 0;
   return result;
 };
 protoOf(GraphOptimizationStatsMetadata).equals = function (other) {
@@ -7424,82 +7954,100 @@ protoOf(GraphOptimizationStatsMetadata).equals = function (other) {
     return true;
   if (!(other instanceof GraphOptimizationStatsMetadata))
     return false;
-  if (!(this.bindingsPrunedByShrinking_1 === other.bindingsPrunedByShrinking_1))
+  if (!(this.h1t_1 === other.h1t_1))
     return false;
-  if (!(this.classConstructorDirectInvocations_1 === other.classConstructorDirectInvocations_1))
+  if (!(this.i1t_1 === other.i1t_1))
     return false;
-  if (!(this.classConstructorNewInstanceCalls_1 === other.classConstructorNewInstanceCalls_1))
+  if (!(this.j1t_1 === other.j1t_1))
     return false;
-  if (!(this.providerDirectInvocations_1 === other.providerDirectInvocations_1))
+  if (!(this.k1t_1 === other.k1t_1))
     return false;
-  if (!(this.providerNewInstanceCalls_1 === other.providerNewInstanceCalls_1))
+  if (!(this.l1t_1 === other.l1t_1))
     return false;
-  if (!(this.shardsGenerated_1 === other.shardsGenerated_1))
+  if (!(this.m1t_1 === other.m1t_1))
     return false;
-  if (!(this.shardedSupertypes_1 === other.shardedSupertypes_1))
+  if (!(this.n1t_1 === other.n1t_1))
     return false;
-  if (!(this.shardedInitFunctions_1 === other.shardedInitFunctions_1))
+  if (!(this.o1t_1 === other.o1t_1))
     return false;
-  if (!(this.providerInlines_1 === other.providerInlines_1))
+  if (!(this.p1t_1 === other.p1t_1))
     return false;
-  if (!equals(this.providerInlineFallbacks_1, other.providerInlineFallbacks_1))
+  if (!equals(this.q1t_1, other.q1t_1))
     return false;
   return true;
 };
-function LifecyclePhase_INIT_getInstance() {
-  static_init_3();
-  return LifecyclePhase_INIT_instance;
-}
-function LifecyclePhase_CLOSE_getInstance() {
-  static_init_3();
-  return LifecyclePhase_CLOSE_instance;
-}
 //region block: post-declaration
-protoOf($serializer).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_0).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_1).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_2).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_3).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_4).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_5).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_6).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_7).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_8).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_9).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_10).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_11).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_12).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_13).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_14).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_15).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_16).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_17).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_18).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_19).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_20).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_21).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_22).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_23).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_24).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_25).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_26).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_27).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_28).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_29).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_30).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_31).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_32).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_33).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_34).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
-protoOf($serializer_35).typeParametersSerializers_fr94fx_k$ = typeParametersSerializers;
+protoOf(BindingExplanation$$serializer).st = typeParametersSerializers;
+protoOf(BindingExplanationCandidate$$serializer).st = typeParametersSerializers;
+protoOf(BindingExplanationRequest$$serializer).st = typeParametersSerializers;
+protoOf(BindingExplanationContext$$serializer).st = typeParametersSerializers;
+protoOf(BindingDeclaration$$serializer).st = typeParametersSerializers;
+protoOf(BindingSourceLocation$$serializer).st = typeParametersSerializers;
+protoOf(FullAnalysisReport$$serializer).st = typeParametersSerializers;
+protoOf(GraphAnalysis$$serializer).st = typeParametersSerializers;
+protoOf(FanScore$$serializer).st = typeParametersSerializers;
+protoOf(FanAnalysisResult$$serializer).st = typeParametersSerializers;
+protoOf(CentralityScore$$serializer).st = typeParametersSerializers;
+protoOf(CentralityResult$$serializer).st = typeParametersSerializers;
+protoOf(DominatorNode$$serializer).st = typeParametersSerializers;
+protoOf(DominatorResult$$serializer).st = typeParametersSerializers;
+protoOf(PathsToRootResult$$serializer).st = typeParametersSerializers;
+protoOf(LongestPathResult$$serializer).st = typeParametersSerializers;
+protoOf(GraphStatistics$$serializer).st = typeParametersSerializers;
+protoOf(GraphMetadata$$serializer).st = typeParametersSerializers;
+protoOf(GraphStatsMetadata$$serializer).st = typeParametersSerializers;
+protoOf(BindingMetadata$$serializer).st = typeParametersSerializers;
+protoOf(IncludedGraphMetadata$$serializer).st = typeParametersSerializers;
+protoOf(GraphDependencyMetadata$$serializer).st = typeParametersSerializers;
+protoOf(DependencyMetadata$$serializer).st = typeParametersSerializers;
+protoOf(AccessorMetadata$$serializer).st = typeParametersSerializers;
+protoOf(RootsMetadata$$serializer).st = typeParametersSerializers;
+protoOf(DerivedFromMetadata$$serializer).st = typeParametersSerializers;
+protoOf(MultibindingMetadata$$serializer).st = typeParametersSerializers;
+protoOf(OptionalWrapperMetadata$$serializer).st = typeParametersSerializers;
+protoOf(LifecycleCallbackMetadata$$serializer).st = typeParametersSerializers;
+protoOf(AssistedTargetMetadata$$serializer).st = typeParametersSerializers;
+protoOf(InjectorMetadata$$serializer).st = typeParametersSerializers;
+protoOf(ExtensionAccessorMetadata$$serializer).st = typeParametersSerializers;
+protoOf(ExtensionsMetadata$$serializer).st = typeParametersSerializers;
+protoOf(ExtensionFactoryAccessorMetadata$$serializer).st = typeParametersSerializers;
+protoOf(LifecycleParameterMetadata$$serializer).st = typeParametersSerializers;
+protoOf(AssistedParameterMetadata$$serializer).st = typeParametersSerializers;
+protoOf(GraphOptimizationStatsMetadata$$serializer).st = typeParametersSerializers;
 //endregion
 //region block: init
-Companion_instance_17 = new Companion_16();
-Companion_instance_19 = new Companion_18();
-Companion_instance_20 = new Companion_19();
-Companion_instance_21 = new Companion_20();
-Companion_instance_25 = new Companion_24();
-Companion_instance_30 = new Companion_29();
+BindingExplanation$static_init_state = 1;
+BindingExplanationCandidate$static_init_state = 1;
+BindingExplanationOutcome$static_init_state = 1;
+BindingCandidateStatus$static_init_state = 1;
+BindingExplanationPhase$static_init_state = 1;
+BindingReason$static_init_state = 1;
+FullAnalysisReport$static_init_state = 1;
+GraphAnalysis$static_init_state = 1;
+FanScore$static_init_state = 1;
+FanAnalysisResult$static_init_state = 1;
+CentralityResult$static_init_state = 1;
+DominatorNode$static_init_state = 1;
+DominatorResult$static_init_state = 1;
+PathsToRootResult$static_init_state = 1;
+LongestPathResult$static_init_state = 1;
+GraphStatistics$static_init_state = 1;
+GraphMetadata$static_init_state = 1;
+GraphStatsMetadata$Companion$instance = new GraphStatsMetadata$Companion();
+BindingMetadata$static_init_state = 1;
+GraphDependencyMetadata$Companion$instance = new GraphDependencyMetadata$Companion();
+DependencyMetadata$Companion$instance = new DependencyMetadata$Companion();
+AccessorMetadata$Companion$instance = new AccessorMetadata$Companion();
+RootsMetadata$static_init_state = 1;
+DerivedFromMetadata$static_init_state = 1;
+MultibindingMetadata$static_init_state = 1;
+OptionalWrapperMetadata$Companion$instance = new OptionalWrapperMetadata$Companion();
+LifecycleCallbackMetadata$static_init_state = 1;
+AssistedTargetMetadata$static_init_state = 1;
+ExtensionsMetadata$static_init_state = 1;
+LifecyclePhase$static_init_state = 1;
+LifecycleParameterMetadata$Companion$instance = new LifecycleParameterMetadata$Companion();
+GraphOptimizationStatsMetadata$static_init_state = 1;
 //endregion
 //region block: exports
 export {
@@ -7517,8 +8065,8 @@ export {
   MultibindingMetadata as MultibindingMetadata29e72hjz84wjv,
   OptionalWrapperMetadata as OptionalWrapperMetadata325xthvr1c6hr,
   analysisEdges as analysisEdges21jont9fxzxmq,
-  BindingCandidateStatus_SELECTED_getInstance as BindingCandidateStatus_SELECTED_getInstance2cfyov6j2a6z8,
-  BindingExplanationOutcome_SELECTED_getInstance as BindingExplanationOutcome_SELECTED_getInstance2tfy6rsok1hmq,
+  BindingCandidateStatus$SELECTED$getInstance as BindingCandidateStatus$SELECTED$getInstance2cfyov6j2a6z8,
+  BindingExplanationOutcome$SELECTED$getInstance as BindingExplanationOutcome$SELECTED$getInstance2tfy6rsok1hmq,
 };
 //endregion
 
