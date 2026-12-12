@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.OptionalBindingBehavior
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
-import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.irReturn
@@ -105,7 +104,7 @@ internal fun copyParameterDefaultValues(
     context.options.optionalBindingBehavior == OptionalBindingBehavior.DISABLED
   val preservesOnlyAssistedDefaults = optionalBindingsDisabled && !preserveAllDefaults
 
-  for ((index, parameter) in sourceParameters.withIndex()) {
+  for ([index, parameter] in sourceParameters.withIndex()) {
     // If we did get assisted parameters, do copy them over (i.e. top-level function injection)
     if (
       preservesOnlyAssistedDefaults && sourceMetroParameters[parameter.name]?.isAssisted != true
@@ -115,58 +114,95 @@ internal fun copyParameterDefaultValues(
     val defaultValue = parameter.defaultValue ?: continue
 
     val targetParameter = targetParameters[index]
+    val copiedDefault =
+      defaultValue
+        .deepCopyWithSymbols(initialParent = parameter.parent)
+        .transform(transformer, null)
+
     if (wrapInProvider) {
-      // When the source parameter is itself a Function0 treated as a provider intrinsic
-      // (enableFunctionProviders), the default expression is already a () -> T lambda and
-      // can be passed directly to provider(fn: () -> T): Provider<T>. Otherwise, we wrap
-      // the default expression in a lambda so `provider { <expr> }` produces Provider<T>.
-      val isFunctionProvider =
-        context.options.enableFunctionProviders &&
-          parameter.type.rawTypeOrNull()?.classId == Symbols.ClassIds.function0
-      val valueType =
-        if (isFunctionProvider) {
-          parameter.type.requireSimpleType(parameter).arguments[0].typeOrFail
-        } else {
-          parameter.type
-        }
-      val provider =
-        IrCallImpl.fromSymbolOwner(
-            SYNTHETIC_OFFSET,
-            SYNTHETIC_OFFSET,
-            valueType.wrapInProvider(context.metroSymbols.metroProvider),
-            context.metroSymbols.metroProviderFunction,
-          )
-          .apply {
-            typeArguments[0] = valueType
-            val remappedDefault =
-              defaultValue.expression
-                .deepCopyWithSymbols(initialParent = parameter.parent)
-                .transform(transformer, null)
-            arguments[0] =
-              if (isFunctionProvider) {
-                remappedDefault
-              } else {
-                irLambda(
-                  parent = targetParameter.parent,
-                  valueParameters = emptyList(),
-                  returnType = valueType,
-                  receiverParameter = null,
-                ) {
-                  +irReturn(remappedDefault)
-                }
-              }
-          }
-      targetParameter.defaultValue =
-        defaultValue.deepCopyWithSymbols(initialParent = parameter.parent).apply {
-          expression = provider
-        }
-    } else {
-      targetParameter.defaultValue =
-        defaultValue
-          .deepCopyWithSymbols(initialParent = parameter.parent)
-          .transform(transformer, null)
+      copiedDefault.expression =
+        factoryDefault(parameter, targetParameter, copiedDefault.expression)
     }
+
     // Reparent after wrapping so nested functions belong to their new enclosing declarations.
-    targetParameter.defaultValue?.patchDeclarationParents(targetParameter.parent)
+    copiedDefault.patchDeclarationParents(targetParameter.parent)
+    targetParameter.defaultValue = copiedDefault
   }
+}
+
+/**
+ * The factory's create function expects a `Provider<T>`. A default of type `Provider<T>` already
+ * matches that parameter. Interop providers need an adapter to Metro's provider type.
+ *
+ * When `enableFunctionProviders` is on, Metro treats `Function0` as a provider intrinsic. Its
+ * default is already a `() -> T` that we can pass directly to `provider(fn)`. Wrapping it in
+ * another lambda would produce a `Provider<() -> T>`.
+ *
+ * For ordinary values we generate `provider { default }`. For `Lazy<T>` we generate `provider {
+ * default.value }` so the provider returns `T` and defers evaluation until first use.
+ */
+context(context: IrMetroContext)
+private fun factoryDefault(
+  source: IrValueParameter,
+  target: IrValueParameter,
+  expression: IrExpression,
+): IrExpression {
+  val classId = source.type.rawTypeOrNull()?.classId
+  if (classId == Symbols.ClassIds.metroProvider) {
+    return expression
+  }
+
+  val builder = context.createIrBuilder(target.symbol)
+  if (classId in context.metroSymbols.classIds.nonFunctionProviderTypes) {
+    val targetKey =
+      target.type.asContextualTypeKey(
+        qualifierAnnotation = null,
+        hasDefault = true,
+        patchMutableCollections = false,
+        declaration = target,
+      )
+
+    // Use the declared provider type because a default like error("missing") has type Nothing.
+    return with(builder) {
+      with(context.metroSymbols.providerTypeConverter) {
+        expression.convertTo(targetKey, providerType = source.type)
+      }
+    }
+  }
+
+  val valueType = target.type.requireSimpleType(target).arguments[0].typeOrFail
+  val isFunctionProvider =
+    context.options.enableFunctionProviders && classId == Symbols.ClassIds.function0
+  val providerFunction =
+    if (isFunctionProvider) {
+      expression
+    } else {
+      irLambda(
+        parent = target.parent,
+        valueParameters = emptyList(),
+        returnType = valueType,
+        receiverParameter = null,
+      ) {
+        // The factory wraps the provider in a Lazy when it calls the constructor.
+        val value =
+          if (source.type.implementsLazyType()) {
+            irInvoke(
+              dispatchReceiver = expression,
+              callee = context.metroSymbols.lazyValue(source.type),
+              typeHint = valueType,
+            )
+          } else {
+            expression
+          }
+
+        +irReturn(value)
+      }
+    }
+
+  return builder.irInvoke(
+    callee = context.metroSymbols.metroProviderFunction,
+    typeHint = target.type,
+    typeArgs = listOf(valueType),
+    args = listOf(providerFunction),
+  )
 }

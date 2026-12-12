@@ -4,6 +4,7 @@ package dev.zacsweers.metro.idea
 
 import androidx.tracing.wire.TraceDriver
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.runWriteAction
 import com.intellij.openapi.application.smartReadAction
 import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.service
@@ -929,7 +930,6 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
       )
     val paused = CompletableFuture<Unit>()
     val releaseCoordinator = CountDownLatch(1)
-    projectStateService.clearCurrentState(module)
     val progress = mutableListOf<IndexBuildProgress?>()
     val completed = CompletableFuture<Unit>()
     val warmupStarted = CompletableFuture<Pair<Boolean, Boolean>>()
@@ -950,10 +950,16 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
 
     try {
-      assertNull(projectStateService.currentStateOrNull(module))
       assertFalse(service.isGraphBrowserActivated)
       assertFalse(service.hasGraphBrowserData)
-      assertSame(BindingIndex.EMPTY, service.indexForToolWindow(module))
+
+      // Keep background reads from repopulating the cache before the first tool window request.
+      runWriteAction {
+        projectStateService.clearCurrentState(module)
+        assertNull(projectStateService.currentStateOrNull(module))
+        assertSame(BindingIndex.EMPTY, service.indexForToolWindow(module))
+      }
+
       PlatformTestUtil.waitForFuture(warmupStarted, 30_000)
       val warmupContext = warmupStarted.join()
       assertFalse("Compiler settings must not load on the EDT", warmupContext.first)
