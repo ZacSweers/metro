@@ -151,7 +151,7 @@ Runtime tracing coverage is mostly functional:
 - `compiler-tests/src/test/data/box/tracing`: box tests that exercise generated graphs and assert recorded trace events with `testMetroTrace`.
 - `compiler-tests/src/test/data/diagnostic/dependencygraph/RuntimeTracingRequires*`: FIR diagnostics for missing graph factories and missing tracer factory inputs.
 - `compiler-tests/src/test/data/dump/ir/dependencygraph/RuntimeTracing.kt`: IR dump coverage for generated trace context and wrapper placement.
-- `metro-trace/src/test`: runtime helper tests for `MetroTraceContext` and `TracedProvider`.
+- `runtime/metro-trace/src/test`: runtime helper tests for `MetroTraceContext` and `TracedProvider`.
 - `gradle-plugin/src/functionalTest/.../RuntimeTracingConfigurationTest.kt`: verifies automatic `metro-trace` dependency wiring.
 
 Prefer adding box tests when changing behavior. IR dumps are useful for wrapper placement, but the box tests confirm that emitted trace events are observable in execution order.

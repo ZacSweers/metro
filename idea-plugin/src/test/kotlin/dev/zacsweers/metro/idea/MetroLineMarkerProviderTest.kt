@@ -4,8 +4,6 @@ package dev.zacsweers.metro.idea
 
 import com.intellij.codeInsight.daemon.DaemonCodeAnalyzer
 import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.ActionPlaces
-import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.application.ApplicationManager
@@ -17,6 +15,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.WaitFor
 import dev.zacsweers.metro.idea.graph.KaGraphValidationResult
@@ -338,11 +337,9 @@ class MetroLineMarkerProviderTest : BasePlatformTestCase() {
         else -> null
       }
     }
-    val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN, dataContext)
-    val selectEvent =
-      AnActionEvent.createFromAnAction(selectAction, null, ActionPlaces.UNKNOWN, dataContext)
-    val explainEvent =
-      AnActionEvent.createFromAnAction(explainAction, null, ActionPlaces.UNKNOWN, dataContext)
+    val event = TestActionEvent.createTestEvent(action, dataContext)
+    val selectEvent = TestActionEvent.createTestEvent(selectAction, dataContext)
+    val explainEvent = TestActionEvent.createTestEvent(explainAction, dataContext)
     action.update(event)
     selectAction.update(selectEvent)
     explainAction.update(explainEvent)
@@ -463,7 +460,7 @@ class MetroLineMarkerProviderTest : BasePlatformTestCase() {
         else -> null
       }
     }
-    val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN, dataContext)
+    val event = TestActionEvent.createTestEvent(action, dataContext)
     action.update(event)
     assertTrue(event.presentation.isEnabledAndVisible)
     action.actionPerformed(event)
@@ -659,7 +656,7 @@ class MetroLineMarkerProviderTest : BasePlatformTestCase() {
     val graph = index.graphs.single()
     project.service<MetroGraphValidationService>().validate(file, index.contextsFor(graph).single())
     // The file didn't change, so mimic production's post-validation daemon restart
-    DaemonCodeAnalyzer.getInstance(project).restart()
+    DaemonCodeAnalyzer.getInstance(project).restart("Refresh Metro line markers")
     highlightMetroFile()
     assertEquals(listOf<Any>(MetroIcons.GRAPH_PROBLEMS), validateIcons())
     val tooltip =
@@ -698,7 +695,7 @@ class MetroLineMarkerProviderTest : BasePlatformTestCase() {
     result as KaGraphValidationResult.Incomplete
     assertSame(result, validationService.validate(file, context))
 
-    DaemonCodeAnalyzer.getInstance(project).restart()
+    DaemonCodeAnalyzer.getInstance(project).restart("Refresh Metro line markers")
     highlightMetroFile()
     val gutters = myFixture.findAllGutters()
     assertTrue(gutters.none { it.icon === MetroIcons.GRAPH_VALIDATED })
@@ -738,7 +735,7 @@ class MetroLineMarkerProviderTest : BasePlatformTestCase() {
     val validationService = project.service<MetroGraphValidationService>()
 
     validationService.validate(file, contexts.first())
-    DaemonCodeAnalyzer.getInstance(project).restart()
+    DaemonCodeAnalyzer.getInstance(project).restart("Refresh Metro line markers")
     highlightMetroFile()
     val partialTooltips =
       myFixture
@@ -763,7 +760,7 @@ class MetroLineMarkerProviderTest : BasePlatformTestCase() {
     assertTrue(myFixture.findAllGutters().none { it.icon === MetroIcons.GRAPH_VALIDATED })
 
     validationService.validate(file, contexts.last())
-    DaemonCodeAnalyzer.getInstance(project).restart()
+    DaemonCodeAnalyzer.getInstance(project).restart("Refresh Metro line markers")
     highlightMetroFile()
     assertEquals(
       1,

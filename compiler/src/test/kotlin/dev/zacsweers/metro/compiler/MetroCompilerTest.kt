@@ -13,6 +13,7 @@ import com.tschuchort.compiletesting.SourceFile.Companion.kotlin
 import com.tschuchort.compiletesting.addPreviousResultToClasspath
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.symbols.Symbols
+import java.io.File
 import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.absolutePathString
@@ -95,7 +96,12 @@ abstract class MetroCompilerTest {
       val processor = MetroCommandLineProcessor()
       commandLineProcessors = listOf(processor)
       pluginOptions = finalOptions.toPluginOptions(processor)
-      inheritClassPath = true
+      val fixtureClasspath = System.getProperty("metro.compilerFixtureClasspath")
+      classpaths = fixtureClasspath.split(File.pathSeparator).map(::File)
+      kotlinStdLibJar = null
+      kotlinStdLibJdkJar = null
+      kotlinReflectJar = null
+      kotlinScriptRuntimeJar = null
       sources = sourceFiles.asList()
       verbose = false
       jvmTarget = JVM_TARGET

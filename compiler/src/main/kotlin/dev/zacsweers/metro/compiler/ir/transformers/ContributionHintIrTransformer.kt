@@ -39,6 +39,7 @@ import org.jetbrains.kotlin.load.kotlin.PackagePartClassUtils
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.JvmStandardClassIds
 import org.jetbrains.kotlin.platform.jvm.isJvm
+import org.jetbrains.kotlin.platform.konan.isNative
 
 /**
  * A transformer that generates hint marker functions for _downstream_ compilations. This handles
@@ -92,16 +93,9 @@ internal class ContributionHintIrTransformer(
     }
 
     val hintFileName = Path(file.fileEntry.name).fileName.toString()
-    val isJvm = pluginContext.platform.isJvm()
-    val hintPath =
-      if (isJvm) {
-        sourceFileEntry.name
-      } else {
-        sourcePath.parent.resolve(hintFileName).absolutePathString()
-      }
-
-    file.fileEntry = NaiveSourceBasedFileEntryImpl(hintPath)
-    if (isJvm) {
+    val platform = pluginContext.platform
+    if (platform.isJvm()) {
+      file.fileEntry = NaiveSourceBasedFileEntryImpl(sourceFileEntry.name)
       file.clearTopLevelPluginFileMarkerCompat()
       val jvmNameConstructor =
         builtinsFinderCompat()
@@ -118,6 +112,11 @@ internal class ContributionHintIrTransformer(
         }
       file.addAnnotationCompat(jvmNameAnnotation)
     } else {
+      if (platform.isNative()) {
+        val hintPath = sourcePath.parent.resolve(hintFileName).absolutePathString()
+        file.fileEntry = NaiveSourceBasedFileEntryImpl(hintPath)
+      }
+
       trackClassLookup(hint, sourceClass)
       linkDeclarationsInCompilation(callingFile = file, sourceClass)
     }

@@ -25,12 +25,13 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.createGraphFactory
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
-import kotlin.concurrent.atomics.fetchAndIncrement
+import kotlin.concurrent.atomics.plusAssign
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotSame
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlin.test.fail
@@ -94,7 +95,7 @@ class DoubleCheckCycleTest {
         .create(
           OverrideModule(
             provideAny = {
-              callCount.fetchAndIncrement()
+              callCount += 1
               Any()
             }
           )
@@ -148,10 +149,11 @@ class DoubleCheckCycleTest {
         .create(
           OverrideModule(
             provideReentrantAny = { provider ->
+              val instance = Any()
               if (callCount.incrementAndFetch() == 1) {
-                provider()
+                assertNotSame(instance, provider())
               }
-              Any()
+              instance
             }
           )
         )
@@ -175,7 +177,7 @@ class DoubleCheckCycleTest {
         .create(
           OverrideModule(
             provideAny = {
-              callCount.incrementAndFetch()
+              callCount += 1
               runBlocking { deferred.await() }
             }
           )
@@ -191,10 +193,10 @@ class DoubleCheckCycleTest {
     val jobs =
       List(numCoroutines) {
         launch(Dispatchers.Default) {
-          requestCount.incrementAndFetch()
+          requestCount += 1
           val value = component.obj
           mutex.withLock { values.add(value) }
-          completedCount.incrementAndFetch()
+          completedCount += 1
         }
       }
 

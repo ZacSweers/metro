@@ -171,9 +171,9 @@ dependencies {
   functionalTestImplementation(project(":metro-common"))
   functionalTestImplementation(libs.testkit.support)
   functionalTestImplementation(libs.testkit.truth)
-  functionalTestRuntimeOnly(project(":runtime"))
-  functionalTestRuntimeOnly(project(":runtime-coroutines"))
-  functionalTestRuntimeOnly(project(":interop-dagger"))
+  functionalTestRuntimeOnly(libs.metro.runtime)
+  functionalTestRuntimeOnly(libs.metro.runtimeCoroutines)
+  functionalTestRuntimeOnly(libs.metro.interop.dagger)
   functionalTestRuntimeOnly(libs.circuit.runtime.presenter)
   functionalTestRuntimeOnly(libs.circuit.serialization)
 }
@@ -264,7 +264,10 @@ tasks.named<Test>("functionalTest") {
   systemProperty("metro.gradlePluginPortalMirrorUrl", metroGradlePluginPortalMirrorUrl)
 
   // The fixtures load the compiler from the repository as a Kotlin compiler plugin.
-  dependsOn(":compiler:installForFunctionalTest")
+  dependsOn(
+    ":compiler:installForFunctionalTest",
+    gradle.includedBuild("runtime").task(":installForFunctionalTest"),
+  )
 
   // The fixtures resolve native and web artifacts outside the test JVM classpath.
   val repository = rootProject.fileTree(rootProject.layout.buildDirectory.dir("functionalTestRepo"))

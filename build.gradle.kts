@@ -4,13 +4,11 @@ import kotlinx.validation.ExperimentalBCVApi
 import org.gradle.process.ProcessExecutionException
 
 plugins {
+  base
   alias(libs.plugins.kotlin.jvm) apply false
   alias(libs.plugins.kotlin.multiplatform) apply false
-  alias(libs.plugins.android.library) apply false
   alias(libs.plugins.android.lint) apply false
-  alias(libs.plugins.android.kmp) apply false
   alias(libs.plugins.dokka)
-  alias(libs.plugins.ksp) apply false
   alias(libs.plugins.mavenPublish) apply false
   alias(libs.plugins.binaryCompatibilityValidator)
   alias(libs.plugins.poko) apply false
@@ -80,7 +78,10 @@ dokka {
   }
 }
 
+tasks.check { dependsOn(gradle.includedBuild("runtime").task(":checkLibraries")) }
+
 tasks.register("installForFunctionalTest") {
+  dependsOn(gradle.includedBuild("runtime").task(":installForFunctionalTest"))
   description = "Publishes all Metro artifacts to build/functionalTestRepo"
 }
 
@@ -111,14 +112,14 @@ subprojects {
 
 dependencies {
   dokka(project(":gradle-plugin"))
-  dokka(project(":interop-dagger"))
-  dokka(project(":interop-guice"))
-  dokka(project(":interop-jakarta"))
-  dokka(project(":interop-javax"))
-  dokka(project(":metro-trace"))
-  dokka(project(":metrox-android"))
-  dokka(project(":metrox-viewmodel"))
-  dokka(project(":metrox-viewmodel-compose"))
-  dokka(project(":runtime"))
-  dokka(project(":runtime-coroutines"))
+  dokka(libs.metro.interop.dagger)
+  dokka(libs.metro.interop.guice)
+  dokka(libs.metro.interop.jakarta)
+  dokka(libs.metro.interop.javax)
+  dokka(libs.metro.trace)
+  dokka(libs.metro.android)
+  dokka(libs.metro.viewmodel)
+  dokka(libs.metro.viewmodelCompose)
+  dokka(libs.metro.runtime)
+  dokka(libs.metro.runtimeCoroutines)
 }

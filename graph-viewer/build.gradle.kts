@@ -34,12 +34,7 @@ kotlin {
   sourceSets {
     commonMain.dependencies {
       api(project(":graphs"))
-      api(libs.kotlin.stdlib.published)
       api(libs.kotlinx.serialization.json)
-    }
-    jsMain.dependencies {
-      // https://youtrack.jetbrains.com/issue/KT-84582
-      api(libs.kotlin.stdlib)
     }
     commonTest.dependencies { implementation(libs.kotlin.test) }
   }

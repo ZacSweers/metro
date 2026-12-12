@@ -351,10 +351,10 @@ internal class FileShardBuilder(
         if (!processedBindingCallables.add(target)) return
         analyze(target) {
           val containerId =
-            when (target) {
-              is KtParameter -> instanceBindingContainerId(target)
-              is KtCallableDeclaration -> target.containingClassOrObject?.containerClassId()
-              else -> null
+            if (target is KtParameter) {
+              instanceBindingContainerId(target)
+            } else {
+              target.containingClassOrObject?.containerClassId()
             }
           (target.symbol as? KaAnnotated)?.let { recordAnnotationDependencies(it, target) }
           val dataEntries = target.bindingData(this, options)

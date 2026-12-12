@@ -19,13 +19,12 @@ val enableWindows = providers.gradleProperty("benchmark.native.windows").orNull.
 kotlin {
   jvm()
 
-  js(IR) { nodejs() }
+  js { nodejs() }
 
   @OptIn(ExperimentalWasmDsl::class) wasmJs { nodejs() }
 
   if (enableMacos) {
     macosArm64()
-    macosX64()
   } else if (enableLinux) {
     linuxX64()
   } else if (enableWindows) {
@@ -48,7 +47,6 @@ benchmark {
     register("js")
     register("wasmJs")
     register("macosArm64")
-    register("macosX64")
     if (enableLinux) register("linuxX64")
     if (enableWindows) register("mingwX64")
   }

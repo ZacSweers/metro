@@ -153,6 +153,12 @@ val guiceClasspath = configurations.create("guiceClasspath") {}
 val javaxInteropClasspath = configurations.create("javaxInteropClasspath") { isTransitive = false }
 val jakartaInteropClasspath =
   configurations.create("jakartaInteropClasspath") { isTransitive = false }
+// Fixtures need libraries whose metadata the compiler under test can read.
+val jvmFixtureClasspath =
+  configurations.create("jvmFixtureClasspath") {
+    isTransitive = false
+    attributes { attribute(KotlinPlatformType.attribute, KotlinPlatformType.jvm) }
+  }
 val jsKlibClasspath =
   configurations.create("jsKlibClasspath") {
     isTransitive = false
@@ -166,17 +172,11 @@ val wasmKlibClasspath =
     }
   }
 
-// IntelliJ maven repo doesn't carry compiler test framework versions, so we'll pull from that as
-// needed for those tests
-var compilerTestFrameworkVersion: String
-var reflectVersion: String
-var generatorConfigToUse: String
-
 check(testKotlinVersion >= kotlin23) {
   "compiler-tests requires Kotlin 2.3.0 or newer, but metro.testCompilerVersion=$testCompilerVersion"
 }
 
-generatorConfigToUse =
+val generatorConfigToUse =
   // Any 2.4.20 dev test version compiles against the fallback 2420 artifacts (see
   // kotlinArtifactsVersion above), so the generator helpers must match that framework.
   if (useKotlin2420DevFallbackArtifacts || testKotlinVersion >= kotlin2420Dev6138) {
@@ -189,20 +189,11 @@ generatorConfigToUse =
     "generator230"
   }
 
-compilerTestFrameworkVersion =
-  if (useKotlin2420DevFallbackArtifacts) {
-    kotlin2420Dev6138Version
-  } else {
-    testCompilerVersion
-  }
-
-reflectVersion =
+val reflectVersion =
   if (testKotlinVersion.minor == 3 && testKotlinVersion.isDev) {
     "2.3.20"
-  } else if (useKotlin2420DevFallbackArtifacts) {
-    kotlin2420Dev6138Version
   } else {
-    testCompilerVersion
+    kotlinArtifactsVersion
   }
 
 dependencies {
@@ -212,9 +203,9 @@ dependencies {
 
   // 2.3.0 changed the test gen APIs around into different packages
   "generator230CompileOnly"(
-    "org.jetbrains.kotlin:kotlin-compiler-internal-test-framework:$compilerTestFrameworkVersion",
+    "org.jetbrains.kotlin:kotlin-compiler-internal-test-framework:$kotlinArtifactsVersion",
   )
-  "generator230CompileOnly"("org.jetbrains.kotlin:kotlin-compiler:$compilerTestFrameworkVersion")
+  "generator230CompileOnly"("org.jetbrains.kotlin:kotlin-compiler:$kotlinArtifactsVersion")
   "generator2320CompileOnly"("org.jetbrains.kotlin:kotlin-compiler-internal-test-framework:2.3.20")
   "generator2320CompileOnly"("org.jetbrains.kotlin:kotlin-compiler:2.3.20")
   // Pinned to Beta2 (not Beta1) because Beta2 dropped `diagnosticsByFilePath` for
@@ -233,7 +224,7 @@ dependencies {
 
   testImplementation(sourceSets.named(generatorConfigToUse).map { it.output })
   testImplementation(
-    "org.jetbrains.kotlin:kotlin-compiler-internal-test-framework:$compilerTestFrameworkVersion",
+    "org.jetbrains.kotlin:kotlin-compiler-internal-test-framework:$kotlinArtifactsVersion",
   )
   testImplementation("org.jetbrains.kotlin:kotlin-compiler:$kotlinArtifactsVersion")
   if (testKotlinVersion >= kotlin250Dev9992) {
@@ -260,23 +251,21 @@ dependencies {
   testImplementation(libs.hilt.compiler)
   testImplementation(libs.hilt.core)
 
-  metroRuntimeClasspath(project(":runtime"))
-  metroRuntimeCoroutinesClasspath(project(":runtime-coroutines"))
+  metroRuntimeClasspath(libs.metro.runtime)
+  metroRuntimeCoroutinesClasspath(libs.metro.runtimeCoroutines)
   coroutinesClasspath(libs.coroutines)
-  metroRuntimeKlibClasspath(project(path = ":runtime", configuration = "jsRuntimeElements"))
-  metroRuntimeCoroutinesKlibClasspath(
-    project(path = ":runtime-coroutines", configuration = "jsRuntimeElements"),
-  )
+  metroRuntimeKlibClasspath(libs.metro.runtime)
+  metroRuntimeCoroutinesKlibClasspath(libs.metro.runtimeCoroutines)
   coroutinesKlibClasspath(libs.coroutines)
-  runtimeTracingClasspath(project(":metro-trace"))
+  runtimeTracingClasspath(libs.metro.trace)
 
-  daggerInteropClasspath(project(":interop-dagger"))
+  daggerInteropClasspath(libs.metro.interop.dagger)
 
-  guiceClasspath(project(":interop-guice"))
+  guiceClasspath(libs.metro.interop.guice)
   guiceClasspath(libs.guice)
 
-  javaxInteropClasspath(project(":interop-javax"))
-  jakartaInteropClasspath(project(":interop-jakarta"))
+  javaxInteropClasspath(libs.metro.interop.javax)
+  jakartaInteropClasspath(libs.metro.interop.jakarta)
 
   anvilRuntimeClasspath(libs.anvil.annotations)
   anvilRuntimeClasspath(libs.anvil.annotations.optional)
@@ -302,6 +291,12 @@ dependencies {
   circuitRuntimeKlibClasspath(libs.kotlinInject.anvil.runtime.optional)
   circuitRuntimeKlibClasspath(libs.kotlinInject.runtime)
   circuitRuntimeKlibClasspath(libs.kotlinx.browser)
+
+  jvmFixtureClasspath("org.jetbrains.kotlin:kotlin-stdlib:$kotlinArtifactsVersion")
+  jvmFixtureClasspath("org.jetbrains.kotlin:kotlin-test:$kotlinArtifactsVersion")
+  jvmFixtureClasspath("org.jetbrains.kotlin:kotlin-script-runtime:$kotlinArtifactsVersion")
+  jvmFixtureClasspath("org.jetbrains.kotlin:kotlin-annotations-jvm:$kotlinArtifactsVersion")
+  jvmFixtureClasspath("org.jetbrains.kotlin:kotlin-reflect:$reflectVersion")
 
   jsKlibClasspath("org.jetbrains.kotlin:kotlin-stdlib-js:$kotlinArtifactsVersion")
   jsKlibClasspath("org.jetbrains.kotlin:kotlin-test-js:$kotlinArtifactsVersion")
@@ -517,15 +512,14 @@ tasks.withType<Test>().configureEach {
   val testRuntimeClasspath = project.configurations.testRuntimeClasspath.get()
   // Extra property names are used by e.g. JavaCompilerFacade (thru
   // CodegenTestUtil.prepareJavacOptions) unconditionally
-  setLibraryProperty("kotlin-stdlib", testRuntimeClasspath)
-  setLibraryProperty("kotlin.full.stdlib.path", "kotlin-stdlib-jdk8", testRuntimeClasspath)
-  setLibraryProperty("kotlin.reflect.jar.path", "kotlin-reflect", testRuntimeClasspath)
-  setLibraryProperty("kotlin-test", testRuntimeClasspath)
-  setLibraryProperty("kotlin-script-runtime", testRuntimeClasspath)
+  setLibraryProperty("kotlin.full.stdlib.path", "kotlin-stdlib", jvmFixtureClasspath)
+  setLibraryProperty("kotlin.reflect.jar.path", "kotlin-reflect", jvmFixtureClasspath)
+  setLibraryProperty("kotlin-test", jvmFixtureClasspath)
+  setLibraryProperty("kotlin-script-runtime", jvmFixtureClasspath)
   setLibraryProperty(
     "kotlin.mockJDK.annotations.path",
     "kotlin-annotations-jvm",
-    testRuntimeClasspath,
+    jvmFixtureClasspath,
   )
   setLibraryProperty("kotlin-stdlib-js", jsKlibClasspath)
   setLibraryProperty("kotlin-test-js", jsKlibClasspath)

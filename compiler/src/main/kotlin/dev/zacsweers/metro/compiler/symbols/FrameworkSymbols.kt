@@ -238,7 +238,7 @@ internal class MetroFrameworkSymbols(
       }
     }
 
-  // MapFunctionFactory is JS-only — see runtime/src/jsMain/.../MapFunctionFactory.kt.
+  // MapFunctionFactory is JS-only — see runtime/runtime/src/jsMain/.../MapFunctionFactory.kt.
   // Only access these symbols from code paths gated on `platform.isJs()`. Non-empty function maps
   // use the provider map factories and providerMapAsFunctions instead.
   val mapFunctionFactory: IrClassSymbol by lazy {

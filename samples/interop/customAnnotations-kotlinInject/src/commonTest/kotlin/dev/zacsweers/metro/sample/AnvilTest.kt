@@ -5,7 +5,7 @@ package dev.zacsweers.metro.sample
 import dev.zacsweers.metro.createGraph
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.assertIs
 import me.tatarka.inject.annotations.Inject
 import me.tatarka.inject.annotations.Provides
 import software.amazon.lastmile.kotlin.inject.anvil.ContributesBinding
@@ -38,7 +38,7 @@ class AnvilTest {
     val component = createGraph<MergedComponent>()
     assertEquals("Hello, world!", component.message)
 
-    assertTrue(component is ContributedInterface)
+    assertIs<ContributedInterface>(component)
 
     assertEquals("Hello, world!", component.baseClass.message)
   }

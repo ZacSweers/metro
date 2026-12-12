@@ -9,7 +9,7 @@ import dev.zacsweers.metro.sample.lib.UpstreamMessage
 import javax.inject.Singleton
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.assertIs
 
 /** Verifies upstream Hilt modules and entry points flow into a downstream Metro graph. */
 class HiltMultiModuleTest {
@@ -18,8 +18,7 @@ class HiltMultiModuleTest {
   @Test
   fun upstreamHiltModuleAndEntryPointFlowAcrossModules() {
     val graph = createGraph<AppGraph>()
-    assertTrue(graph is UpstreamEntryPoint)
-    val entryPoint = graph as UpstreamEntryPoint
+    val entryPoint = assertIs<UpstreamEntryPoint>(graph)
     assertEquals(UpstreamMessage("Hello from Hilt"), entryPoint.upstreamMessage)
   }
 }

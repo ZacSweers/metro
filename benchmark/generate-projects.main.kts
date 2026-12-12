@@ -671,11 +671,10 @@ val enableWindows = findProperty("benchmark.native.windows")?.toString()?.toBool
 ${metroDsl()}
 kotlin {
   jvm()
-  js(IR) { nodejs() }
+  js { nodejs() }
   @OptIn(ExperimentalWasmDsl::class)
   wasmJs { nodejs() }
   macosArm64()
-  macosX64()
   if (enableLinux) linuxX64()
   if (enableWindows) mingwX64()
 
@@ -779,11 +778,10 @@ val enableWindows = findProperty("benchmark.native.windows")?.toString()?.toBool
 
 kotlin {
   jvm()
-  js(IR) { nodejs() }
+  js { nodejs() }
   @OptIn(ExperimentalWasmDsl::class)
   wasmJs { nodejs() }
   macosArm64()
-  macosX64()
   if (enableLinux) linuxX64()
   if (enableWindows) mingwX64()
 
@@ -1693,12 +1691,11 @@ val enableWindows = providers.gradleProperty("benchmark.native.windows").orNull.
 
 kotlin {
   jvm()
-  js(IR) { nodejs() }
+  js { nodejs() }
   @OptIn(ExperimentalWasmDsl::class)
   wasmJs { nodejs() }
   if (enableMacos) {
     macosArm64()
-    macosX64()
   } else if (enableLinux) {
     linuxX64()
   } else if (enableWindows) {
@@ -1821,7 +1818,7 @@ val enableWindows = providers.gradleProperty("benchmark.native.windows").orNull.
 ${metroDsl()}
 kotlin {
   jvm()
-  js(IR) {
+  js {
     nodejs()
     binaries.executable()
   }
@@ -1832,7 +1829,6 @@ kotlin {
   }
   if (enableMacos) {
     macosArm64 { binaries.executable() }
-    macosX64 { binaries.executable() }
   } else if (enableLinux) {
     linuxX64 { binaries.executable() }
   } else if (enableWindows) {
@@ -1955,7 +1951,7 @@ val enableWindows = providers.gradleProperty("benchmark.native.windows").orNull.
 
 kotlin {
   jvm()
-  js(IR) {
+  js {
     nodejs()
     binaries.executable()
   }
@@ -1966,7 +1962,6 @@ kotlin {
   }
   if (enableMacos) {
     macosArm64 { binaries.executable() }
-    macosX64 { binaries.executable() }
   } else if (enableLinux) {
     linuxX64 { binaries.executable() }
   } else if (enableWindows) {

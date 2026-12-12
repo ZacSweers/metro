@@ -494,7 +494,7 @@ class IdeTraceRecorderTest : TestCase() {
                 item.measureRead {
                   item.stage("source.file.annotationLookup") { 42 }
                   item.stage("source.file.cacheLookup") {
-                    item.stage("source.file.declarationExtraction") { 43 }
+                    item.stage("source.file.declarationExtraction") {}
                   }
                 }
               }
@@ -509,7 +509,7 @@ class IdeTraceRecorderTest : TestCase() {
                 item?.module = "app"
                 item.measureRead {
                   item.stage("source.class.findClass") { 42 }
-                  item.stage("source.class.cacheCheck") { 43 }
+                  item.stage("source.class.cacheCheck") {}
                 }
               }
             }

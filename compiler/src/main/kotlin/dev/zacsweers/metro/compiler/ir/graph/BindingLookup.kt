@@ -354,7 +354,7 @@ internal class BindingLookup(
 
     // If this is a multibinding contributor, register it
     when (binding) {
-      is IrBinding.BindingWithAnnotations if binding.annotations.isIntoMultibinding -> {
+      is IrBinding.StaticBinding if binding.annotations.isIntoMultibinding -> {
         // The contribution's qualifier and value type decide which multibinding it joins.
         val (qualifier, valueType) =
           when (binding) {

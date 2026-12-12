@@ -32,12 +32,14 @@ jvmTarget = "11"
 compilerJvmTarget = "21"
 ideaJvmTarget = "25"
 kct = "0.15.0"
-kotlin = "2.4.20"
+kotlin = "2.5.0"
 kotlinPublished = "2.3.0"
 kotlinInject = "0.9.0"
 koin = "4.2.2"
 koin-compiler = "1.2.3"
-metro = "1.6.0"
+metro = "1.6.1"
+# Publishing builds supply VERSION_NAME. Samples resolve these modules from the included build.
+metroArtifacts = "unspecified"
 kotlinInject-anvil = "0.1.7"
 kotlinx-benchmark = "0.4.17"
 kotlinx-browser = "0.5.0"
@@ -87,6 +89,18 @@ testkit = { id = "com.autonomousapps.testkit", version = "0.21" }
 wire = { id = "com.squareup.wire", version.ref = "wire" }
 
 [libraries]
+
+metro-android = { module = "dev.zacsweers.metro:metrox-android", version.ref = "metroArtifacts" }
+metro-interop-dagger = { module = "dev.zacsweers.metro:interop-dagger", version.ref = "metroArtifacts" }
+metro-interop-guice = { module = "dev.zacsweers.metro:interop-guice", version.ref = "metroArtifacts" }
+metro-interop-jakarta = { module = "dev.zacsweers.metro:interop-jakarta", version.ref = "metroArtifacts" }
+metro-interop-javax = { module = "dev.zacsweers.metro:interop-javax", version.ref = "metroArtifacts" }
+metro-runtime = { module = "dev.zacsweers.metro:runtime", version.ref = "metroArtifacts" }
+metro-runtimeCoroutines = { module = "dev.zacsweers.metro:runtime-coroutines", version.ref = "metroArtifacts" }
+metro-trace = { module = "dev.zacsweers.metro:metro-trace", version.ref = "metroArtifacts" }
+metro-viewmodel = { module = "dev.zacsweers.metro:metrox-viewmodel", version.ref = "metroArtifacts" }
+metro-viewmodelCompose = { module = "dev.zacsweers.metro:metrox-viewmodel-compose", version.ref = "metroArtifacts" }
+
 asm = "org.ow2.asm:asm:9.11.1"
 android-gradlePlugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 
@@ -180,7 +194,6 @@ kotlin-gradlePlugin-api = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin-
 kotlin-reflect = { module = "org.jetbrains.kotlin:kotlin-reflect", version.ref = "kotlin" }
 kotlin-scriptRuntime = { module = "org.jetbrains.kotlin:kotlin-script-runtime", version.ref = "kotlin" }
 kotlin-stdlib = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlin" }
-kotlin-stdlib-published = { module = "org.jetbrains.kotlin:kotlin-stdlib", version.ref = "kotlinPublished" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 kotlin-testJunit5 = { module = "org.jetbrains.kotlin:kotlin-test-junit5", version.ref = "kotlin" }
 

@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.fir
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
+import org.jetbrains.kotlin.fir.FirImplementationDetail
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationArgumentMapping
@@ -48,7 +49,8 @@ private class NonAcceptingFirAnnotationCall(
   override val containingDeclarationSymbol: FirBasedSymbol<*>,
 ) : FirAnnotationCall() {
   override val source: KtSourceElement?
-    get() = with(compatContext) { delegate.source?.fakeElement(pluginGeneratedSourceElementKind) }
+    get() =
+      with(compatContext) { delegate.source?.fakeElementCompat(pluginGeneratedSourceElementKind) }
 
   @UnresolvedExpressionTypeAccess
   override val coneTypeOrNull: ConeKotlinType?
@@ -77,6 +79,11 @@ private class NonAcceptingFirAnnotationCall(
 
   override val annotationResolvePhase: FirAnnotationResolvePhase
     get() = delegate.annotationResolvePhase
+
+  @FirImplementationDetail
+  override fun replaceSource(newSource: KtSourceElement?) {
+    delegate.replaceSource(newSource)
+  }
 
   override fun replaceConeTypeOrNull(newConeTypeOrNull: ConeKotlinType?) {
     delegate.replaceConeTypeOrNull(newConeTypeOrNull)

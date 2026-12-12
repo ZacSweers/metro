@@ -11,7 +11,7 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertTrue
+import kotlin.test.assertIs
 
 class AnvilTest {
   abstract class AppScope private constructor()
@@ -51,7 +51,7 @@ class AnvilTest {
     val component = createGraphFactory<MergedComponent.Factory>().create("Hello, world!")
     assertEquals("Hello, world!", component.message)
 
-    assertTrue(component is ContributedInterface)
+    assertIs<ContributedInterface>(component)
 
     assertEquals("Hello, world!", component.baseClass.message)
     assertEquals("Hello, world!", component.baseClass2.message)

@@ -65,7 +65,7 @@ Metro is a compile-time dependency injection framework implemented as a Kotlin c
 - Provides `metro` DSL for configuration
 - Automatically wires compiler plugin and runtime dependencies
 
-**interop-dagger/** - Dagger interoperability
+**runtime/interop-dagger/** - Dagger interoperability
 - Bridge functions between Metro and Dagger provider types
 - Allows gradual migration from Dagger to Metro
 
@@ -98,7 +98,7 @@ For Compose-heavy JS tests that exhaust the default 2g heap, use `-Pmetro.compil
 - `compiler/src/main/kotlin/dev/zacsweers/metro/compiler/graph/` - Dependency graph logic
 
 **API Changes:**
-- `runtime/src/commonMain/kotlin/dev/zacsweers/metro/` - Public annotation APIs
+- `runtime/runtime/src/commonMain/kotlin/dev/zacsweers/metro/` - Public annotation APIs
 - Update both runtime and samples when changing public APIs
 
 **Build Configuration:**

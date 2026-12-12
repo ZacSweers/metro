@@ -128,6 +128,7 @@ private fun KotlinLexer.skipHeaderEntry(): Int {
   return offset
 }
 
+@IgnorableReturnValue
 private fun KotlinLexer.nextToken(): Int {
   advance()
   return skipTrivia()
@@ -136,6 +137,7 @@ private fun KotlinLexer.nextToken(): Int {
 /**
  * Prefers the next line boundary outside comments. Keeps the lexer on the next significant token.
  */
+@IgnorableReturnValue
 private fun KotlinLexer.skipTrivia(): Int {
   var nextLine: Int? = null
   while (KtTokens.WHITE_SPACE_OR_COMMENT_BIT_SET.contains(tokenType)) {

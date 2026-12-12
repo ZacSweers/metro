@@ -117,9 +117,6 @@ constructor(private val project: Project, objects: ObjectFactory) {
           mingwX64()
           if (!requiresAndroidXDeps) {
             iosX64()
-            @Suppress("DEPRECATION") macosX64()
-            @Suppress("DEPRECATION") tvosX64()
-            @Suppress("DEPRECATION") watchosX64()
             androidNativeArm32()
             androidNativeArm64()
             androidNativeX86()

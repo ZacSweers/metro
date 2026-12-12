@@ -83,12 +83,12 @@ internal class IrContextualTypeKey(
 
       is WrappedType.SuspendProvider -> {
         val innerType = IrContextualTypeKey(typeKey, wt.innerType, hasDefault).toIrType()
-        innerType.wrapInProvider(context.referenceClass(wt.providerType)!!)
+        innerType.wrapInProvider(context.builtinsFinderCompat().findClass(wt.providerType)!!)
       }
 
       is WrappedType.SuspendLazy -> {
         val innerType = IrContextualTypeKey(typeKey, wt.innerType, hasDefault).toIrType()
-        innerType.wrapInProvider(context.referenceClass(wt.lazyType)!!)
+        innerType.wrapInProvider(context.builtinsFinderCompat().findClass(wt.lazyType)!!)
       }
 
       is WrappedType.Lazy -> {

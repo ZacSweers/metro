@@ -400,6 +400,8 @@ class MetroFilePresentationTest : BasePlatformTestCase() {
     val paused = CompletableFuture<Unit>()
     val release = CountDownLatch(1)
 
+    val cleanup = Disposer.newDisposable()
+    Disposer.register(cleanup, service)
     try {
       service.awaitIndex(file)
       val initialBundle = file.awaitMetroPresentation(service)
@@ -428,7 +430,7 @@ class MetroFilePresentationTest : BasePlatformTestCase() {
       assertNull(service.presentationBundle(target))
     } finally {
       release.countDown()
-      if (!Disposer.isDisposed(service)) Disposer.dispose(service)
+      Disposer.dispose(cleanup)
       serviceScope.cancel()
       dispatcher.close()
       settings.automaticallyRefreshGraphData = true

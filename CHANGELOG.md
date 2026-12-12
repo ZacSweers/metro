@@ -4,6 +4,8 @@ Changelog
 **Unreleased**
 --------------
 
+- Metro now builds with Kotlin 2.5.0.
+
 ### Fixes
 
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.

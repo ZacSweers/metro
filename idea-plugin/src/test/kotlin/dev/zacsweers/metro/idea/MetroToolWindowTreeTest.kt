@@ -4,8 +4,6 @@ package dev.zacsweers.metro.idea
 
 import com.intellij.icons.AllIcons
 import com.intellij.ide.util.treeView.NodeDescriptor
-import com.intellij.openapi.actionSystem.ActionPlaces
-import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.CommonShortcuts
 import com.intellij.openapi.actionSystem.DataContext
@@ -25,6 +23,7 @@ import com.intellij.psi.SmartPointerManager
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.LightProjectDescriptor
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.ui.AnimatedIcon
 import com.intellij.ui.tree.AsyncTreeModel
@@ -249,7 +248,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     assertEquals("DynamicGraph.kt", staticRow.grayText)
     assertTrue(dynamicRow.grayText, dynamicRow.grayText!!.startsWith("dynamic at DynamicGraph.kt:"))
     assertTrue(dynamicRow.grayText, "FakeBindings" in dynamicRow.grayText)
-    assertTrue(dynamicRow.pointer?.element is KtCallExpression)
+    assertTrue(dynamicRow.pointer.element is KtCallExpression)
 
     val unscoped =
       structure.children(dynamicRow).filterIsInstance<MetroTreeNode.Category>().single {
@@ -359,8 +358,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     val otherContext = index.contextsFor(otherGraph).single()
     val pinService = project.service<GraphContextPinService>()
     val action = PinSelectedGraphAction(pinService) { context }
-    val event =
-      AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN, DataContext { null })
+    val event = TestActionEvent.createTestEvent(action, DataContext { null })
 
     // A refreshed graph context recreates the same path in a different object.
     pinService.pin(context.path.copy())
@@ -561,8 +559,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     val explanation = metroBindingExplanations(index, file, offset, null).single()
     val copied = mutableListOf<String>()
     val panel = MetroBindingExplanationPanel(project, explanation) { copied += it }
-    val copyEvent =
-      AnActionEvent.createFromAnAction(panel.copyAction, null, ActionPlaces.UNKNOWN) { null }
+    val copyEvent = TestActionEvent.createTestEvent(panel.copyAction)
     try {
       TestOnlyThreading
         .releaseTheAcquiredWriteIntentLockThenExecuteActionAndTakeWriteIntentLockBack {
@@ -1309,7 +1306,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
         isValidationRunning = { validationRunning },
         validate = { validatedContext = it },
       )
-    val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN) { null }
+    val event = TestActionEvent.createTestEvent(action)
 
     action.update(event)
     assertFalse(event.presentation.isEnabled)
@@ -1338,7 +1335,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     PlatformTestUtil.waitForFuture(settled, 30_000)
     var refreshes = 0
     val action = RefreshGraphsAction(service) { refreshes++ }
-    val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN) { null }
+    val event = TestActionEvent.createTestEvent(action)
     val refreshed = CompletableFuture<Unit>()
     service.addIndexListener(testRootDisposable) {
       if (service.isGraphBrowserActivated && !service.isExplicitGraphRefreshPending) {
@@ -1390,7 +1387,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     val automaticValidation = project.service<MetroPinnedGraphValidationService>()
     var changes = 0
     val action = GraphRefreshModeAction(project) { changes++ }
-    val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN) { null }
+    val event = TestActionEvent.createTestEvent(action)
     val options = action.createPopupActionGroup(JPanel()) { null }.getChildren(null)
     assertEquals(listOf("Manual", "Automatic"), options.map { it.templatePresentation.text })
     val manual = options[0] as ToggleAction
@@ -1434,7 +1431,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
         assertFalse(status.progressBar.isVisible)
         assertFalse(status.progressBar.isIndeterminate)
         val action = panel.refreshGraphsAction
-        val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN) { null }
+        val event = TestActionEvent.createTestEvent(action)
         action.update(event)
         assertTrue(event.presentation.isEnabled)
       }
@@ -1475,7 +1472,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
       assertFalse(status.progressBar.isVisible)
       assertFalse(status.progressBar.isIndeterminate)
       val action = panel.refreshGraphsAction
-      val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN) { null }
+      val event = TestActionEvent.createTestEvent(action)
       action.update(event)
       assertTrue(event.presentation.isEnabled)
       assertFalse(service.isExplicitGraphRefreshPending)
@@ -1589,7 +1586,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
         .collectInTest { if (it != null) builds.incrementAndGet() }
         .use {
           val action = panel.refreshGraphsAction
-          val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN) { null }
+          val event = TestActionEvent.createTestEvent(action)
           repeat(3) {
             panel.isVisible = false
             panel.isVisible = true
@@ -1666,7 +1663,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
       assertSame(initial, service.indexForToolWindow(module))
       assertFalse(status.progressBar.isVisible)
       val action = panel.refreshGraphsAction
-      val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN) { null }
+      val event = TestActionEvent.createTestEvent(action)
       action.update(event)
       assertEquals("Refresh", event.presentation.text)
       assertTrue(event.presentation.isEnabled)
@@ -1866,8 +1863,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
       assertSame(initial, service.indexForToolWindow(module))
       assertFalse(validation.isValidationRunning(original.context.path))
 
-      val close =
-        AnActionEvent.createFromAnAction(results.closeAction, null, ActionPlaces.UNKNOWN) { null }
+      val close = TestActionEvent.createTestEvent(results.closeAction)
       results.closeAction.actionPerformed(close)
       validation.clearResults()
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
@@ -1941,13 +1937,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
       )
       assertEquals(selectedGraph, selectedTreeNode(browser))
 
-      val closeEvent =
-        AnActionEvent.createFromAnAction(
-          results.closeAction,
-          null,
-          ActionPlaces.UNKNOWN,
-          DataContext { null },
-        )
+      val closeEvent = TestActionEvent.createTestEvent(results.closeAction, DataContext { null })
       results.closeAction.actionPerformed(closeEvent)
       assertFalse(results.isVisible)
       assertEquals(selectedGraph, selectedTreeNode(browser))
@@ -2090,9 +2080,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
         waitForValidationResults(panel)
       } else {
         results.closeAction.actionPerformed(
-          AnActionEvent.createFromAnAction(results.closeAction, null, ActionPlaces.UNKNOWN) {
-            null
-          },
+          TestActionEvent.createTestEvent(results.closeAction),
         )
       }
       releaseResolution.complete(Unit)
@@ -2147,6 +2135,9 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
         releasePublication.await()
       }
     }
+    val cleanup = Disposer.newDisposable()
+    Disposer.register(cleanup, panel)
+
     try {
       panel.selectAndValidate(checkNotNull(earlier.classId), file.virtualFile)
       PlatformTestUtil.waitForFuture(publicationReady, 30_000)
@@ -2178,7 +2169,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     } finally {
       releasePublication.countDown()
       validationService.setBeforeValidationPublicationObserver(null)
-      if (!Disposer.isDisposed(panel)) Disposer.dispose(panel)
+      Disposer.dispose(cleanup)
     }
   }
 
@@ -2262,6 +2253,9 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
       releaseResolution.await()
     }
 
+    val cleanup = Disposer.newDisposable()
+    Disposer.register(cleanup, panel)
+
     try {
       val job = checkNotNull(service.resolveTargets(panel, listOf(pointer)) { delivered.set(true) })
       PlatformTestUtil.waitForFuture(resolutionStarted, 30_000)
@@ -2281,7 +2275,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     } finally {
       releaseResolution.complete(Unit)
       service.setTargetResolutionObserver(null)
-      if (!Disposer.isDisposed(panel)) Disposer.dispose(panel)
+      Disposer.dispose(cleanup)
     }
   }
 
@@ -2383,7 +2377,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
         else -> null
       }
     }
-    val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN, dataContext)
+    val event = TestActionEvent.createTestEvent(action, dataContext)
 
     action.update(event)
 
@@ -2667,7 +2661,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     val context = index.contextsFor(index.graphs.single()).single()
     var selected: GraphContext? = null
     val action = ExportGraphDebugInfoAction(project) { selected }
-    val event = AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN) { null }
+    val event = TestActionEvent.createTestEvent(action)
 
     action.update(event)
     assertFalse(event.presentation.isEnabled)
@@ -3038,12 +3032,8 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     val opened = mutableListOf<String>()
     val details =
       MetroDiagnosticDetailsPanel(copyText = { copied += it }, openDocumentation = { opened += it })
-    val copyEvent =
-      AnActionEvent.createFromAnAction(details.copyAction, null, ActionPlaces.UNKNOWN) { null }
-    val documentationEvent =
-      AnActionEvent.createFromAnAction(details.documentationAction, null, ActionPlaces.UNKNOWN) {
-        null
-      }
+    val copyEvent = TestActionEvent.createTestEvent(details.copyAction)
+    val documentationEvent = TestActionEvent.createTestEvent(details.documentationAction)
 
     TestOnlyThreading.releaseTheAcquiredWriteIntentLockThenExecuteActionAndTakeWriteIntentLockBack {
       assertFalse(ApplicationManager.getApplication().isReadAccessAllowed)
@@ -3196,6 +3186,9 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     val visitor = TreeVisitor { TreeVisitor.Action.INTERRUPT }
     val firstPath = TreePath(arrayOf(root, first))
     val secondPath = TreePath(arrayOf(root, second))
+    val cleanup = Disposer.newDisposable()
+    Disposer.register(cleanup, selection)
+
     try {
       selection.request().select(visitor)
       selection.request().select(visitor)
@@ -3219,7 +3212,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
       PlatformTestUtil.dispatchAllInvocationEventsInIdeEventQueue()
       assertEquals(firstPath, tree.selectionPath)
     } finally {
-      if (!Disposer.isDisposed(selection)) Disposer.dispose(selection)
+      Disposer.dispose(cleanup)
     }
   }
 
@@ -3277,13 +3270,9 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
         },
       )
     val autoScrollAction = navigation.autoscrollAction as ToggleAction
-    val autoScrollEvent =
-      AnActionEvent.createFromAnAction(autoScrollAction, null, ActionPlaces.UNKNOWN) { null }
+    val autoScrollEvent = TestActionEvent.createTestEvent(autoScrollAction)
     val wasAutoScrollEnabled = autoScrollAction.isSelected(autoScrollEvent)
-    val sourceEvent =
-      AnActionEvent.createFromAnAction(navigation.openSourceAction, null, ActionPlaces.UNKNOWN) {
-        null
-      }
+    val sourceEvent = TestActionEvent.createTestEvent(navigation.openSourceAction)
     try {
       autoScrollAction.setSelected(autoScrollEvent, false)
       tree.setSelectionRow(0)

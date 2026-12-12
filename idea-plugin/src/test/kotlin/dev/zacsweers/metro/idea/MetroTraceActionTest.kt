@@ -4,13 +4,13 @@ package dev.zacsweers.metro.idea
 
 import androidx.tracing.wire.TraceDriver
 import com.intellij.openapi.actionSystem.ActionManager
-import com.intellij.openapi.actionSystem.ActionPlaces
 import com.intellij.openapi.actionSystem.AnAction
 import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.actionSystem.CommonDataKeys
 import com.intellij.openapi.actionSystem.DataContext
 import com.intellij.openapi.components.service
 import com.intellij.testFramework.PlatformTestUtil
+import com.intellij.testFramework.TestActionEvent
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import dev.zacsweers.metro.idea.index.MetroResolutionService
 import dev.zacsweers.metro.idea.tracing.IdeTraceOutput
@@ -259,6 +259,6 @@ class MetroTraceActionTest : BasePlatformTestCase() {
     val context = DataContext { dataId ->
       if (includeProject && CommonDataKeys.PROJECT.`is`(dataId)) project else null
     }
-    return AnActionEvent.createFromAnAction(action, null, ActionPlaces.UNKNOWN, context)
+    return TestActionEvent.createTestEvent(action, context)
   }
 }

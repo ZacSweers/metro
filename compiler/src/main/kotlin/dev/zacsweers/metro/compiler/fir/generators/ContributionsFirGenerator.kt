@@ -633,7 +633,8 @@ internal class ContributionsFirGenerator(
             if (!added) {
               add(
                 buildAnnotationCallCopy(mapKeyFirAnnotation) {
-                  source = mapKeyFirAnnotation.source?.fakeElement(pluginGeneratedSourceElementKind)
+                  source =
+                    mapKeyFirAnnotation.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
                   containingDeclarationSymbol = function.symbol
                 },
               )
@@ -653,7 +654,7 @@ internal class ContributionsFirGenerator(
           ?.let {
             add(
               buildAnnotationCallCopy(it) {
-                source = it.source?.fakeElement(pluginGeneratedSourceElementKind)
+                source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
                 containingDeclarationSymbol = function.symbol
               },
             )
@@ -671,13 +672,13 @@ internal class ContributionsFirGenerator(
           val anno =
             if (it is FirAnnotationCall) {
               buildAnnotationCallCopy(it) {
-                source = it.source?.fakeElement(pluginGeneratedSourceElementKind)
+                source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
                 containingDeclarationSymbol = function.symbol
               }
             } else {
               // External decl we're copying from
               buildAnnotationCopy(it) {
-                source = it.source?.fakeElement(pluginGeneratedSourceElementKind)
+                source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
               }
             }
           add(anno)
@@ -801,7 +802,7 @@ internal class ContributionsFirGenerator(
         ?.let {
           add(
             buildAnnotationCallCopy(it) {
-              source = it.source?.fakeElement(pluginGeneratedSourceElementKind)
+              source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
               containingDeclarationSymbol = function.symbol
             },
           )

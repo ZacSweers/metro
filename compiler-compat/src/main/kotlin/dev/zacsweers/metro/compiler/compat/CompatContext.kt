@@ -53,8 +53,10 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
+import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.builders.IrBuilder
@@ -81,6 +83,9 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
 public interface CompatContext {
+  /** Reads the FIR type parameter across lookup tag ABI changes. */
+  public fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol
+
   public fun KtDiagnosticsContainer.diagnosticFactory0Compat(
     severity: Severity,
     positioningStrategy: AbstractSourceElementPositioningStrategy,
@@ -408,7 +413,7 @@ public interface CompatContext {
     reason = CompatApi.Reason.ABI_CHANGE,
     message = "fakeElement moved from an extension to a member function",
   )
-  public fun KtSourceElement.fakeElement(
+  public fun KtSourceElement.fakeElementCompat(
     newKind: KtFakeSourceElementKind,
     startOffset: Int = -1,
     endOffset: Int = -1,

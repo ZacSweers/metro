@@ -30,13 +30,8 @@ kotlin {
   }
 
   sourceSets {
-    commonMain.dependencies {
-      api(libs.kotlin.stdlib.published)
-      api(libs.kotlinx.serialization.json)
-    }
-    jsMain.dependencies {
-      // https://youtrack.jetbrains.com/issue/KT-84582
-      api(libs.kotlin.stdlib)
-    }
+    commonMain.dependencies { api(libs.kotlinx.serialization.json) }
+    // The JS stdlib ABI must match the compiler.
+    jsMain.dependencies { api(libs.kotlin.stdlib) }
   }
 }

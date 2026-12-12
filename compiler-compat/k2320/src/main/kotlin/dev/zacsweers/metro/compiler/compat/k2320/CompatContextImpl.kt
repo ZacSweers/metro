@@ -92,7 +92,6 @@ public class CompatContextImpl : CompatContext by DelegateType() {
       is KtOffsetsOnlyDiagnosticWithParameters4<*, *, *, *> -> copy(severity = severity)
       is KtDiagnosticWithoutSource ->
         KtDiagnosticWithoutSource(message, location, severity, factory, context)
-      else -> this
     }
   }
 

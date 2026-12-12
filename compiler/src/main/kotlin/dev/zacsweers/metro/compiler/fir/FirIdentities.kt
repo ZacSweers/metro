@@ -93,7 +93,7 @@ internal object FirTypeReader : TypeReader<ConeKotlinType> {
     type: ConeTypeParameterType,
     nullability: Nullability,
   ): TypeNode<ConeKotlinType> {
-    val symbol = type.lookupTag.typeParameterSymbol
+    val symbol = type.typeParameterSymbolCompat()
     val (ownerId, typeParameters) =
       when (val owner = symbol.containingDeclarationSymbol) {
         is FirClassLikeSymbol<*> -> owner.classId.asString() to owner.typeParameterSymbols
