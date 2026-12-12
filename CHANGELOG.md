@@ -6,9 +6,12 @@ Changelog
 
 - Metro now builds with Kotlin 2.5.0.
 
+### Enhancements
+
+- **[compat]** Support Kotlin `2.5.20-dev-7612` and `2.5.20-dev-7971`. Kotlin `2.5.20-Beta1` and its numbered previews use the `2.5.20-dev-7612` adapter.
+
 ### Fixes
 
-- **[FIR]** Support Kotlin `2.5.20-dev-7612` after Kotlin split declaration statuses and changed diagnostic positioning.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
 

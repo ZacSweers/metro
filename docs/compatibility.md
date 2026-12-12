@@ -8,6 +8,7 @@ Metro normally tests prereleases during their development cycle. After the stabl
 
 | Kotlin version  | Metro versions (inclusive) | Notes                                                                    |
 |-----------------|----------------------------|--------------------------------------------------------------------------|
+| 2.5.20-dev-7971 | 1.7.0-SNAPSHOT -           |                                                                          |
 | 2.5.20-dev-7612 | 1.7.0-SNAPSHOT -           |                                                                          |
 | 2.5.20-dev-6103 | 1.7.0-SNAPSHOT -           |                                                                          |
 | 2.5.20-dev-4223 | 1.6.0 - [1.6.0]            |                                                                          |
@@ -104,6 +105,7 @@ The following Kotlin versions are tested via CI:
 
 | Kotlin Version  |
 |-----------------|
+| 2.5.20-dev-7971 |
 | 2.5.20-dev-7612 |
 | 2.5.20-dev-6103 |
 | 2.5.0-dev-7307  |
