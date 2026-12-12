@@ -3,15 +3,14 @@
 package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.MetroLogger
+import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
+import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
-import org.jetbrains.kotlin.fir.declarations.FirRegularClass
 import org.jetbrains.kotlin.fir.declarations.utils.classId
-import org.jetbrains.kotlin.fir.extensions.ExperimentalSupertypesGenerationApi
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
-import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
@@ -177,10 +176,9 @@ internal class LoggingFirDeclarationGenerationExtension(
 }
 
 internal class LoggingFirSupertypeGenerationExtension(
-  session: FirSession,
   private val logger: MetroLogger,
-  private val delegate: FirSupertypeGenerationExtension,
-) : FirSupertypeGenerationExtension(session) {
+  private val delegate: FirSupertypeGenerator,
+) : FirSupertypeGenerator by delegate {
   override fun needTransformSupertypes(declaration: FirClassLikeDeclaration): Boolean {
     val needsTransform = delegate.needTransformSupertypes(declaration)
     logger.log { "needTransformSupertypes: $needsTransform for ${declaration.classId}" }
@@ -190,7 +188,7 @@ internal class LoggingFirSupertypeGenerationExtension(
   override fun computeAdditionalSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
     resolvedSupertypes: List<FirResolvedTypeRef>,
-    typeResolver: TypeResolveService,
+    typeResolver: CompatTypeResolver?,
   ): List<ConeKotlinType> {
     val additionalSupertypes =
       delegate.computeAdditionalSupertypes(classLikeDeclaration, resolvedSupertypes, typeResolver)
@@ -198,26 +196,5 @@ internal class LoggingFirSupertypeGenerationExtension(
       "computeAdditionalSupertypes: ${additionalSupertypes.size} additional supertypes for ${classLikeDeclaration.classId}: ${additionalSupertypes.joinToString { it.classId!!.asString() }}"
     }
     return additionalSupertypes
-  }
-
-  @ExperimentalSupertypesGenerationApi
-  override fun computeAdditionalSupertypesForGeneratedNestedClass(
-    klass: FirRegularClass,
-    typeResolver: TypeResolveService,
-  ): List<ConeKotlinType> {
-    val additionalSupertypes =
-      delegate.computeAdditionalSupertypesForGeneratedNestedClass(klass, typeResolver)
-    logger.log {
-      "computeAdditionalSupertypesForGeneratedNestedClass: ${additionalSupertypes.size} additional supertypes for nested ${klass.classId}: ${additionalSupertypes.joinToString { it.classId!!.asString() }}"
-    }
-    return additionalSupertypes
-  }
-
-  // Forward registerPredicates to the delegate so the wrapped supertype generator's predicates
-  // actually get registered. Without this, predicate-based provider lookups inside the delegate
-  // return empty.
-  override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    val registrar = this
-    with(delegate) { registrar.registerPredicates() }
   }
 }

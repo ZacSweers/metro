@@ -1,0 +1,57 @@
+FILE: GeneratedCircuitSupertype.kt
+    public final object Detail : R|com/slack/circuit/runtime/screen/Screen| {
+        private constructor(): R|Detail| {
+            super<R|kotlin/Any|>()
+        }
+
+    }
+    public final object State : R|com/slack/circuit/runtime/CircuitUiState| {
+        private constructor(): R|State| {
+            super<R|kotlin/Any|>()
+        }
+
+    }
+    @R|dev/zacsweers/metro/Inject|() @R|com/slack/circuit/codegen/annotations/CircuitInject|(screen = <getClass>(Q|Detail|) [evaluated = <getClass>(Q|Detail|)], scope = <getClass>(Q|dev/zacsweers/metro/AppScope|) [evaluated = <getClass>(Q|dev/zacsweers/metro/AppScope|)]) public final class DetailPresenter : R|com/slack/circuit/runtime/presenter/Presenter<State>| {
+        public constructor(): R|DetailPresenter| {
+            super<R|kotlin/Any|>()
+        }
+
+        @R|androidx/compose/runtime/Composable|() public open override fun present(): R|State| {
+            ^present Q|State|
+        }
+
+        @R|dev/zacsweers/metro/Inject|() @R|dev/zacsweers/metro/ContributesIntoSet|(scope = <getClass>(Q|dev/zacsweers/metro/AppScope|)) @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) public final class CircuitFactory : R|com/slack/circuit/runtime/presenter/Presenter.Factory| {
+            public constructor(): R|DetailPresenter.CircuitFactory| {
+                super<R|kotlin/Any|>()
+            }
+
+            @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) public final class MetroFactory : R|kotlin/Any| {
+                public final companion object Companion : R|kotlin/Any| {
+                    private constructor(): R|DetailPresenter.CircuitFactory.MetroFactory.Companion| {
+                        super<R|kotlin/Any|>()
+                    }
+
+                }
+
+            }
+
+            @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) @R|dev/zacsweers/metro/internal/MetroContribution|(scope = <getClass>(Q|dev/zacsweers/metro/AppScope|)) @R|dev/zacsweers/metro/BindingContainer|() @R|dev/zacsweers/metro/Origin|(value = <getClass>(Q|DetailPresenter.CircuitFactory|)) @R|dev/zacsweers/metro/internal/ComptimeOnly|() public abstract interface MetroContributionToDevzacsweersmetroappScopeocf15 : R|kotlin/Any| {
+                @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) public abstract class BindsMirror : R|kotlin/Any| {
+                    private constructor(): R|DetailPresenter.CircuitFactory.MetroContributionToDevzacsweersmetroappScopeocf15.BindsMirror| {
+                        super<R|kotlin/Any|>()
+                    }
+
+                }
+
+            }
+
+        }
+
+        @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) public final object MetroFactory : R|kotlin/Any| {
+            private constructor(): R|DetailPresenter.MetroFactory| {
+                super<R|kotlin/Any|>()
+            }
+
+        }
+
+    }

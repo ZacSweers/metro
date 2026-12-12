@@ -21,7 +21,6 @@ import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
 import org.jetbrains.kotlin.fir.expressions.FirVarargArgumentsExpression
 import org.jetbrains.kotlin.fir.expressions.arguments
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
-import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension.TypeResolveService
 import org.jetbrains.kotlin.name.ClassId
 
 /**
@@ -121,30 +120,6 @@ internal data class InRoundInstallIn(
 internal fun FirAnnotation.installInComponents(
   session: FirSession,
   typeResolver: MetroFirTypeResolver?,
-): List<ClassId> =
-  installInComponentsImpl(session) { call ->
-    if (typeResolver == null) {
-      call.resolveClassId(session)
-    } else {
-      call.resolveClassId(session, typeResolver)
-    }
-  }
-
-internal fun FirAnnotation.installInComponents(
-  session: FirSession,
-  typeResolver: TypeResolveService?,
-): List<ClassId> =
-  installInComponentsImpl(session) { call ->
-    if (typeResolver == null) {
-      call.resolveClassId(session)
-    } else {
-      call.resolveClassId(session, typeResolver)
-    }
-  }
-
-private inline fun FirAnnotation.installInComponentsImpl(
-  session: FirSession,
-  resolveComponentClassId: (FirGetClassCall) -> ClassId?,
 ): List<ClassId> {
   val arg =
     argumentAsOrNull<FirExpression>(session, StandardNames.DEFAULT_VALUE_PARAMETER, index = 0)
@@ -156,5 +131,5 @@ private inline fun FirAnnotation.installInComponentsImpl(
       is FirCall -> arg.arguments.filterIsInstance<FirGetClassCall>()
       else -> emptyList()
     }
-  return classCalls.mapNotNull(resolveComponentClassId)
+  return classCalls.mapNotNull { it.resolveClassId(session, typeResolver) }
 }

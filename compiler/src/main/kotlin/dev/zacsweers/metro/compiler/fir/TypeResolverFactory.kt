@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFile
@@ -15,6 +16,7 @@ import org.jetbrains.kotlin.fir.resolve.typeResolver
 import org.jetbrains.kotlin.fir.scopes.createImportingScopes
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.fir.types.ConeErrorType
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.FirTypeRef
@@ -175,3 +177,37 @@ public fun MetroFirTypeResolver.Factory.caching(): MetroFirTypeResolver.Factory 
 }
 
 private val NULL_SENTINEL = Any()
+
+/** A generation resolver is valid only for this callback. Cache just the file resolver. */
+internal fun MetroFirTypeResolver.Factory.forOwner(
+  owner: FirClassLikeSymbol<*>,
+  resolver: CompatTypeResolver?,
+): MetroFirTypeResolver? {
+  val fileResolver = create(owner) ?: return null
+  if (resolver == null) {
+    return fileResolver
+  }
+
+  return OwnerTypeResolver(resolver, fileResolver)
+}
+
+private class OwnerTypeResolver(
+  private val resolver: CompatTypeResolver,
+  private val fileResolver: MetroFirTypeResolver,
+) : MetroFirTypeResolver {
+  override fun resolveType(typeRef: FirTypeRef): ConeKotlinType {
+    return typeRef.resolveInOwner(resolver)?.coneType ?: fileResolver.resolveType(typeRef)
+  }
+}
+
+internal fun FirTypeRef.resolveInOwner(resolver: CompatTypeResolver?): FirResolvedTypeRef? {
+  if (this is FirResolvedTypeRef) {
+    return this
+  }
+
+  if (this !is FirUserTypeRef || resolver == null) {
+    return null
+  }
+
+  return resolver.resolveUserType(this).takeUnless { it.coneType is ConeErrorType }
+}

@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
-import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension.TypeResolveService
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
@@ -57,7 +56,7 @@ internal class HiltComponentScopeMapping(private val session: FirSession) {
    */
   fun installInComponents(
     classSymbol: FirRegularClassSymbol,
-    typeResolver: TypeResolveService?,
+    typeResolver: MetroFirTypeResolver?,
   ): List<ClassId> {
     inRoundByClassId[classSymbol.classId]?.let {
       return it.components
