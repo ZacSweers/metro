@@ -25,6 +25,7 @@ import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
+import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.mapToSet
@@ -104,7 +105,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     annotatedSymbols
       .filterIsInstance<FirRegularClassSymbol>()
       // Only read actual declarations to avoid duplicate, plus that's what IR sees
-      .filterNot { it.rawStatus.isExpect }
+      .filterNot { it.rawStatusCompat.isExpect }
       .flatMapTo(mutableSetOf()) { symbol ->
         CircuitCodegenTarget.entries.mapNotNull { target ->
           val annotation =
@@ -118,7 +119,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     annotatedSymbols
       .filterIsInstance<FirNamedFunctionSymbol>()
       .filter { it.callableId.classId == null } // Only top-level functions
-      .filterNot { it.rawStatus.isExpect }
+      .filterNot { it.rawStatusCompat.isExpect }
       .flatMap { symbol ->
         CircuitCodegenTarget.entries.mapNotNull { target ->
           val annotation =
@@ -602,7 +603,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
       return annotatedSymbols
         .filterIsInstance<FirNamedFunctionSymbol>()
         .filter { it.callableId.classId == null } // Only top-level functions
-        .filterNot { it.rawStatus.isExpect }
+        .filterNot { it.rawStatusCompat.isExpect }
         .filter {
           it.annotationsIn(session, setOf(target.injectAnnotation)).firstOrNull() != null
         }

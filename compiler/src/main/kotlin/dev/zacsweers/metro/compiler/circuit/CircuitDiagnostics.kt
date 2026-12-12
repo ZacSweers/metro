@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.ABSTRACT_MODIFIER
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.INNER_MODIFIER
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.NAME_IDENTIFIER
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.TYPE_PARAMETERS_LIST
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.VISIBILITY_MODIFIER
 import dev.zacsweers.metro.compiler.fir.error1Compat as error1
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactoryToRendererMap
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.ABSTRACT_MODIFIER
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.INNER_MODIFIER
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.NAME_IDENTIFIER
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.TYPE_PARAMETERS_LIST
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.VISIBILITY_MODIFIER
 import org.jetbrains.kotlin.diagnostics.rendering.BaseDiagnosticRendererFactory
 import org.jetbrains.kotlin.diagnostics.rendering.CommonRenderers.STRING
 import org.jetbrains.kotlin.psi.KtElement
