@@ -11,8 +11,8 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 
 /**
  * Places multibinding helpers by the number of additions they generate. The property shard planner
- * counts a whole collection as one key and may omit all its inlined contributions. Keep a separate
- * count for the helper bodies so one large collection can't fill a single class.
+ * counts a whole collection as one key and may omit all its inlined entries. Keep a separate count
+ * for the helper bodies so one large collection can't fill a single class.
  */
 internal class MultibindingShards(
   private val context: IrMetroContext,

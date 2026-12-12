@@ -64,7 +64,7 @@ internal class BindingPropertyContext(
   private val shardProperties = mutableMapOf<IrContextualTypeKey, IrProperty>()
   private val shardIndices = MutableObjectIntMap<IrContextualTypeKey>()
 
-  /** A builder helper and the graph or shard instance it reads its contributions from. */
+  /** A builder helper and the graph or shard instance it reads its entries from. */
   class MultibindingChunk(
     val function: IrSimpleFunction,
     val keys: List<IrTypeKey>,
@@ -85,9 +85,9 @@ internal class BindingPropertyContext(
   /**
    * Returns an ancestor's helper that adds the same run of [entries] starting at [start], if any.
    *
-   * A child contribution can land anywhere in the sorted entries. Match the entire run starting at
+   * A child's entry can land anywhere in the sorted entries. Match the entire run starting at
    * [start] so an insertion only invalidates the helper it splits. A child can also replace a
-   * dependency of an inherited contribution without changing the contribution's key.
+   * dependency of an inherited entry without changing the entry's key.
    */
   fun reusableChunk(builderType: IrType, entries: List<IrBinding>, start: Int): MultibindingChunk? {
     val first = entries[start].typeKey

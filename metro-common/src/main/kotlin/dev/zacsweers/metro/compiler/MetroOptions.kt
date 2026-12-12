@@ -356,7 +356,7 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       defaultValue = 64,
       valueDescription = "<count>",
       description =
-        "Maximum number of contributions per multibinding helper. Values below 2 disable chunking.",
+        "Maximum number of entries per multibinding helper. Values below 2 disable chunking.",
       required = false,
       allowMultipleOccurrences = false,
       valueMapper = { it.toInt() },

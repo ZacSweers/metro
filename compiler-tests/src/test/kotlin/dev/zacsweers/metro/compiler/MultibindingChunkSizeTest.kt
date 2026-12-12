@@ -8,26 +8,26 @@ class MultibindingChunkSizeTest : DynamicJvmBoxTest() {
 
   @Test
   fun defaultKeepsExactlyOneChunkInline() {
-    checkHelpers(contributions = 64, expectedHelpers = 0)
+    checkHelpers(entries = 64, expectedHelpers = 0)
   }
 
   @Test
-  fun defaultSplitsOneExtraContribution() {
-    checkHelpers(contributions = 65, expectedHelpers = 2)
+  fun defaultSplitsOneExtraEntry() {
+    checkHelpers(entries = 65, expectedHelpers = 2)
   }
 
   @Test
   fun collectionsAloneCanExceedTheLimit() {
-    checkHelpers(contributions = 65, expectedHelpers = 2, useCollections = true)
+    checkHelpers(entries = 65, expectedHelpers = 2, useCollections = true)
   }
 
   @Test
   fun zeroDisablesChunking() {
-    checkHelpers(contributions = 65, expectedHelpers = 0, chunkSize = 0)
+    checkHelpers(entries = 65, expectedHelpers = 0, chunkSize = 0)
   }
 
   private fun checkHelpers(
-    contributions: Int,
+    entries: Int,
     expectedHelpers: Int,
     chunkSize: Int? = null,
     useCollections: Boolean = false,
@@ -40,7 +40,7 @@ class MultibindingChunkSizeTest : DynamicJvmBoxTest() {
       appendLine("@DependencyGraph interface TestGraph {")
       appendLine("  val values: Set<Int>")
 
-      repeat(contributions) { index ->
+      repeat(entries) { index ->
         if (useCollections) {
           appendLine("  @Provides @ElementsIntoSet fun items$index(): List<Int> = listOf($index)")
         } else {
@@ -53,7 +53,7 @@ class MultibindingChunkSizeTest : DynamicJvmBoxTest() {
         """
         fun box(): String {
           val graph = createGraph<TestGraph>()
-          assertEquals((0 until $contributions).toSet(), graph.values)
+          assertEquals((0 until $entries).toSet(), graph.values)
           val helperCount = graph.javaClass.declaredMethods.count { it.name.startsWith("addMultibindingChunk") }
           assertEquals($expectedHelpers, helperCount)
           return "OK"

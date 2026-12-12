@@ -487,13 +487,13 @@ The short example represents the real 25-initializer limit. Other constructor se
 
 Metro applies [`multibinding-chunk-size`](../performance.md#multibinding-chunk-size) after choosing where to build a map or set. Shared getters and stored providers still own their builders. The limit is independent of `statements-per-init-fun`.
 
-The caller invokes the helpers in contribution order and passes the same builder to each. Direct requests pass the mutable receiver of `buildMap` or `buildSet`. Provider requests and runtime tracing pass the factory builder. If a shard constructor or switching provider holds the graph in a local variable, it also passes that reference to each helper.
+The caller invokes the helpers in entry order and passes the same builder to each. Direct requests pass the mutable receiver of `buildMap` or `buildSet`. Provider requests and runtime tracing pass the factory builder. If a shard constructor or switching provider holds the graph in a local variable, it also passes that reference to each helper.
 
-An extension with unchanged contributions can call the parent's getter or read its stored provider. When the extension adds an entry, Metro looks for whole parent chunks in the new order. An insertion between two chunks preserves both. An insertion inside a chunk splits that run, so the child generates those additions locally. The builder type and every contribution's binding fingerprint must match. Tracing keeps helpers local to the requesting graph so spans have the right owner.
+An extension with unchanged entries can call the parent's getter or read its stored provider. When the extension adds an entry, Metro looks for whole parent chunks in the new order. An insertion between two chunks preserves both. An insertion inside a chunk splits that run, so the child generates those additions locally. The builder type and every entry's binding fingerprint must match. Tracing keeps helpers local to the requesting graph so spans have the right owner.
 
-When sharding is enabled, Metro counts the additions in each class separately from binding properties. An inlined contribution may have no property at all. Each helper fits within both the chunk size and `keys-per-graph-shard`. Once a class reaches its target, Metro uses space in existing shards and creates extra nested classes only as needed. Helpers on other classes are static and take the original receiver explicitly. This lets a constructor call a helper before the shard containing it has been initialized.
+When sharding is enabled, Metro counts the additions in each class separately from binding properties. An inlined entry may have no property at all. Each helper fits within both the chunk size and `keys-per-graph-shard`. Once a class reaches its target, Metro uses space in existing shards and creates extra nested classes only as needed. Helpers on other classes are static and take the original receiver explicitly. This lets a constructor call a helper before the shard containing it has been initialized.
 
-Direct sets evaluate each `@ElementsIntoSet` collection once. Metro uses local variables for collections that fit in one chunk. When the collections alone exceed the limit, helpers store them in a list so the caller can loop over them twice. The first loop adds their sizes to the individual contribution count to compute capacity. The second appends the collections after all the individual elements.
+Direct sets evaluate each `@ElementsIntoSet` collection once. Metro uses local variables for collections that fit in one chunk. When the collections alone exceed the limit, helpers store them in a list so the caller can loop over them twice. The first loop adds their sizes to the individual element count to compute capacity. The second appends the collections after all the individual elements.
 
 ### Graph sharding
 
@@ -689,7 +689,7 @@ Use ordinary box tests for small generated shapes and IR dump tests when generat
 | `keys-per-graph-shard`            | `2000`        | Sets the target number of bindings per shard        |
 | `enable-switching-providers`      | `false`       | Keeps ordinary binding-specific provider generation |
 | `merged-supertype-chunk-size`     | `0`           | Leaves contribution supertypes unchunked            |
-| `multibinding-chunk-size`         | `64`          | Limits contributions per multibinding helper        |
+| `multibinding-chunk-size`         | `64`          | Limits entries per multibinding helper              |
 | `multibinding-getter-threshold`   | `25`          | Gives larger single-reader multibindings a getter   |
 | `generate-static-annotations`     | `true`        | Adds platform static factory entry points           |
 | `enable-provider-inlining`        | `true`        | Inlines eligible constant providers                 |

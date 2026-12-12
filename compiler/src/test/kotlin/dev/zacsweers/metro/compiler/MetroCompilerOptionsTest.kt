@@ -14,7 +14,7 @@ class MetroCompilerOptionsTest {
   private val compatContext by lazy { CompatContext.create() }
 
   @Test
-  fun `multibinding chunks default to 64 contributions`() {
+  fun `multibinding chunks default to 64 entries`() {
     assertThat(MetroOptions.buildOptions {}.multibindingChunkSize).isEqualTo(64)
     assertThat(loadOptions("2.4.20").multibindingChunkSize).isEqualTo(64)
   }

@@ -137,19 +137,19 @@ internal class MultibindingExpressionGenerator(
   }
 
   /**
-   * Adds [contributions] to [builder] in order. [emit] writes the code for one contribution.
+   * Adds [entries] to [builder] in order. [emit] writes the code for one entry.
    *
    * A chunked list goes into helper functions that the caller invokes one after another. Where an
    * ancestor graph already has a helper for a run of them, the caller invokes that helper.
    */
-  private fun IrStatementsBuilder<*>.emitContributions(
+  private fun IrStatementsBuilder<*>.emitEntries(
     builder: IrValueDeclaration,
-    contributions: List<IrBinding>,
-    chunked: Boolean = shouldChunk(contributions.size),
+    entries: List<IrBinding>,
+    chunked: Boolean = shouldChunk(entries.size),
     emit: IrStatementsBuilder<*>.(GraphExpressionGenerator, IrValueDeclaration, IrBinding) -> Unit,
   ) {
-    if (!chunked || contributions.isEmpty()) {
-      for (binding in contributions) {
+    if (!chunked || entries.isEmpty()) {
+      for (binding in entries) {
         emit(parentGenerator, builder, binding)
       }
 
@@ -166,20 +166,19 @@ internal class MultibindingExpressionGenerator(
 
     var localStart = 0
 
-    // Generates helpers for the contributions from localStart up to until.
+    // Generates helpers for the entries from localStart up to until.
     fun emitLocal(until: Int) {
       while (localStart < until) {
         val end = minOf(until, localStart + chunkSize)
-        emitChunk(builder, contributions.subList(localStart, end), emit)
+        emitChunk(builder, entries.subList(localStart, end), emit)
         localStart = end
       }
     }
 
     if (canReuseAncestorChunks()) {
       var index = 0
-      while (index < contributions.size) {
-        val inherited =
-          factory.bindingPropertyContext.reusableChunk(builder.type, contributions, index)
+      while (index < entries.size) {
+        val inherited = factory.bindingPropertyContext.reusableChunk(builder.type, entries, index)
         if (inherited == null) {
           index++
           continue
@@ -192,11 +191,11 @@ internal class MultibindingExpressionGenerator(
       }
     }
 
-    emitLocal(contributions.size)
+    emitLocal(entries.size)
   }
 
   private fun canReuseAncestorChunks(): Boolean {
-    // Traced contributions must record spans against the graph that requested the collection.
+    // Traced entries must record spans against the graph that requested the collection.
     if (factory.node.parentGraph == null || expressionDecorator.decoratesExpressions) {
       return false
     }
@@ -210,9 +209,7 @@ internal class MultibindingExpressionGenerator(
     return context.graphProperty != null
   }
 
-  /**
-   * Calls an ancestor's helper with the graph or shard instance it reads its contributions from.
-   */
+  /** Calls an ancestor's helper with the graph or shard instance it reads its entries from. */
   private fun IrBuilderWithScope.invokeAncestorChunk(
     builder: IrValueDeclaration,
     chunk: MultibindingChunk,
@@ -421,7 +418,7 @@ internal class MultibindingExpressionGenerator(
         typeArgs = typeArgs,
         capacity = capacity,
       ) { set ->
-        emitContributions(
+        emitEntries(
           set,
           individualProviders,
           chunked = shouldChunk(individualCount + collectionProviders.size),
@@ -497,7 +494,7 @@ internal class MultibindingExpressionGenerator(
       typeArgs = listOf(collectionType),
       capacity = irInt(providers.size),
     ) { list ->
-      emitContributions(list, providers) { generator, target, provider ->
+      emitEntries(list, providers) { generator, target, provider ->
         +irInvoke(
           dispatchReceiver = irGet(target),
           callee = metroSymbols.mutableListAdd,
@@ -699,7 +696,7 @@ internal class MultibindingExpressionGenerator(
 
         // Keep addProvider and addCollectionProvider calls in order across chunk boundaries.
         val providers = individualProviders + collectionProviders
-        emitContributions(builder, providers) { generator, target, provider ->
+        emitEntries(builder, providers) { generator, target, provider ->
           val add =
             if (provider.typeKey.multibindingKeyData?.isElementsIntoSet == true) {
               valueProviderSymbols.setFactoryBuilderAddCollectionProviderFunction
@@ -931,7 +928,7 @@ internal class MultibindingExpressionGenerator(
             typeArgs = listOf(keyType, originalValueType),
             capacity = irInt(sourceBindings.size),
           ) { builder ->
-            emitContributions(builder, sourceBindings) { generator, target, source ->
+            emitEntries(builder, sourceBindings) { generator, target, source ->
               +irInvoke(
                 dispatchReceiver = irGet(target),
                 callee = metroSymbols.mutableMapPut.symbol,
@@ -1022,7 +1019,7 @@ internal class MultibindingExpressionGenerator(
               )
 
             // Each source is one @IntoMap entry, even when its value type is itself a Map.
-            emitContributions(builder, sourceBindings) { generator, target, source ->
+            emitEntries(builder, sourceBindings) { generator, target, source ->
               +irInvoke(
                 dispatchReceiver = irGet(target),
                 callee = entryFunction,
@@ -1160,7 +1157,7 @@ internal class MultibindingExpressionGenerator(
     lazyTarget: IrContextualTypeKey? = null,
   ): List<IrExpression> {
     val key = generateMapKeyLiteral(source)
-    // Keep the requested value wrappers and resolve this contribution by its own key.
+    // Keep the requested value wrappers and resolve this entry by its own key.
     val contextKey = entryKey.withIrTypeKey(source.typeKey)
     val argument = generateBindingCode(source, contextKey, accessType, fieldInitKey)
     if (accessType == AccessType.INSTANCE) {

@@ -80,7 +80,7 @@ object MetroDirectives : SimpleDirectivesContainer() {
     }
   val MULTIBINDING_CHUNK_SIZE by
     valueDirective(
-      "Maximum number of contributions per multibinding helper. Values below 2 disable chunking.",
+      "Maximum number of entries per multibinding helper. Values below 2 disable chunking.",
     ) {
       it.toInt()
     }
