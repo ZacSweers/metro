@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797044874032,
+  "lastUpdate": 1797089648015,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30184,6 +30184,62 @@ window.BENCHMARK_DATA = {
             "value": 15158.835000000001,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +1.85%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "6d19cd9e~1",
+          "message": "[before] Fix factory provider defaults (#3269)",
+          "timestamp": "2026-12-12T14:32:23Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/6d19cd9e2e15ececa9ed465b1ea5dad1de228bdf"
+        },
+        "date": 1797089648015,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 21231.744,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "6d19cd9e2e15ececa9ed465b1ea5dad1de228bdf",
+          "message": "[after] Fix factory provider defaults (#3269)",
+          "timestamp": "2026-12-12T14:32:23Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/6d19cd9e2e15ececa9ed465b1ea5dad1de228bdf"
+        },
+        "date": 1797089648016,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 19682.237,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -7.30%"
           }
         ]
       }

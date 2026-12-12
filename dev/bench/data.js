@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797044873815,
+  "lastUpdate": 1797089647857,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -30184,6 +30184,62 @@ window.BENCHMARK_DATA = {
             "value": 0.1761824990217007,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: +0.04%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "6d19cd9e~1",
+          "message": "[before] Fix factory provider defaults (#3269)",
+          "timestamp": "2026-12-12T14:32:23Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/6d19cd9e2e15ececa9ed465b1ea5dad1de228bdf"
+        },
+        "date": 1797089647857,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.14830525327095972,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "6d19cd9e2e15ececa9ed465b1ea5dad1de228bdf",
+          "message": "[after] Fix factory provider defaults (#3269)",
+          "timestamp": "2026-12-12T14:32:23Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/6d19cd9e2e15ececa9ed465b1ea5dad1de228bdf"
+        },
+        "date": 1797089647858,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.1480821137946756,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: -0.15%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
