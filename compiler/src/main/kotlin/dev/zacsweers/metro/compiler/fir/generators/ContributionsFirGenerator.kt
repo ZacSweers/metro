@@ -207,10 +207,13 @@ internal class ContributionsFirGenerator(
   private val mirrorClassesToGenerate = mutableSetOf<ClassId>()
 
   /**
-   * Explicit binding types resolved in the contributing class's scope. Provider functions are
-   * generated in a different scope from the binding annotation.
+   * We resolve explicit binding types in the contributing class's scope because provider functions
+   * are generated in a different scope. We pass the resolved type as the cache context so failed
+   * lookups leave the cache empty for that annotation and can be retried.
    */
-  private val explicitBindingTypes = mutableMapOf<FirAnnotation, FirResolvedTypeRef>()
+  private val explicitBindingTypes:
+    FirCache<FirAnnotation, FirResolvedTypeRef, FirResolvedTypeRef> =
+    session.firCachesFactory.createCache { _, resolved -> resolved }
 
   /** Cache for [resolveDefaultBindingTypeKey] results to avoid redundant resolution. */
   private val defaultBindingTypeKeyCache = mutableMapOf<ClassId, FirRefTypeKey?>()
@@ -979,7 +982,7 @@ internal class ContributionsFirGenerator(
     annotation: FirAnnotation,
   ): Pair<FirTypeRef?, MetroFirAnnotation?> {
     // Try explicit binding argument (Metro's binding() API and Anvil's boundType KClass)
-    explicitBindingTypes[annotation]?.let {
+    explicitBindingTypes.getValueIfComputed(annotation)?.let {
       return it to null
     }
 
@@ -1073,10 +1076,16 @@ internal class ContributionsFirGenerator(
       // Resolve explicit binding types while Kotlin's resolver for this class is available.
       if (resolver != null && contributions != null) {
         val ownerResolver = typeResolverFactory.forOwner(classSymbol, resolver)
+
         for (binding in contributions.filterIsInstance<Contribution.BindingContribution>()) {
-          val argument = binding.annotation.resolvedBindingArgument(session, ownerResolver)
+          val annotation = binding.annotation
+          if (explicitBindingTypes.getValueIfComputed(annotation) != null) {
+            continue
+          }
+
+          val argument = annotation.resolvedBindingArgument(session, ownerResolver)
           val resolved = argument?.resolveInOwner(resolver) ?: continue
-          explicitBindingTypes[binding.annotation] = resolved
+          explicitBindingTypes.getValue(annotation, resolved)
         }
       }
 
