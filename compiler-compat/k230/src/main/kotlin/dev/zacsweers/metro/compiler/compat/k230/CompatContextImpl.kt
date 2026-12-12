@@ -3,7 +3,9 @@
 package dev.zacsweers.metro.compiler.compat.k230
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition
 import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
+import dev.zacsweers.metro.compiler.compat.toPositioningStrategy
 import kotlin.reflect.KClass
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.KtFakeSourceElementKind
@@ -21,11 +23,11 @@ import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.LanguageVersionSettings
 import org.jetbrains.kotlin.config.WarningLevel
+import org.jetbrains.kotlin.descriptors.EffectiveVisibility
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.descriptors.Visibility
 import org.jetbrains.kotlin.diagnostics.AbstractKtDiagnosticFactory
-import org.jetbrains.kotlin.diagnostics.AbstractSourceElementPositioningStrategy
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory0DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory1DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory2DelegateProvider
@@ -65,6 +67,7 @@ import org.jetbrains.kotlin.fir.declarations.FirSimpleFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
+import org.jetbrains.kotlin.fir.declarations.builder.FirRegularClassBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.FirSimpleFunctionBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.FirValueParameterBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.buildSimpleFunction
@@ -86,11 +89,13 @@ import org.jetbrains.kotlin.fir.extensions.FirExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
 import org.jetbrains.kotlin.fir.moduleData
+import org.jetbrains.kotlin.fir.plugin.ClassBuildingContext
 import org.jetbrains.kotlin.fir.plugin.SimpleFunctionBuildingContext
 import org.jetbrains.kotlin.fir.plugin.createMemberFunction as createMemberFunctionNative
 import org.jetbrains.kotlin.fir.plugin.createTopLevelFunction as createTopLevelFunctionNative
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
 import org.jetbrains.kotlin.fir.scopes.FirScope
+import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
@@ -137,26 +142,115 @@ public class CompatContextImpl : CompatContext {
   override fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol =
     type.lookupTag.typeParameterSymbol
 
+  override val FirClassLikeSymbol<*>.isInnerCompat: Boolean
+    get() = rawStatus.isInner
+
+  override val FirClassLikeSymbol<*>.modalityCompat: Modality
+    get() = resolvedStatus.modality
+
+  override val FirClassLikeSymbol<*>.effectiveVisibilityCompat: EffectiveVisibility
+    get() = resolvedStatus.effectiveVisibility
+
+  override val FirCallableSymbol<*>.isLateInitCompat: Boolean
+    get() = rawStatus.isLateInit
+
+  override val FirCallableSymbol<*>.isConstCompat: Boolean
+    get() = rawStatus.isConst
+
+  override val FirCallableSymbol<*>.isInlineCompat: Boolean
+    get() = rawStatus.isInline
+
+  override val FirCallableSymbol<*>.isOverrideCompat: Boolean
+    get() = resolvedStatus.isOverride
+
+  override val FirClassLikeSymbol<*>.rawClassStatusCompat: FirDeclarationStatus
+    get() = rawStatus
+
+  override val FirCallableSymbol<*>.rawCallableStatusCompat: FirDeclarationStatus
+    get() = rawStatus
+
+  override val FirClassLikeSymbol<*>.isCompanionCompat: Boolean
+    get() = rawStatus.isCompanion
+
+  override val FirCallableSymbol<*>.isRawOverrideCompat: Boolean
+    get() = rawStatus.isOverride
+
+  override val FirCallableSymbol<*>.isRawOperatorCompat: Boolean
+    get() = rawStatus.isOperator
+
+  override val FirCallableSymbol<*>.isRawSuspendCompat: Boolean
+    get() = rawStatus.isSuspend
+
+  override val FirCallableSymbol<*>.resolvedStatusCompat: FirDeclarationStatus
+    get() = resolvedStatus
+
+  override fun SimpleFunctionBuildingContext.setFunctionFlagsCompat(
+    override: Boolean,
+    operator: Boolean,
+    suspend: Boolean,
+  ) {
+    status {
+      isOverride = override
+      isOperator = operator
+      isSuspend = suspend
+    }
+  }
+
+  override fun ClassBuildingContext.markFunInterfaceCompat() {
+    status { isFun = true }
+  }
+
+  override fun FirRegularClassBuilder.setResolvedStatusCompat(
+    visibility: Visibility,
+    modality: Modality,
+    effectiveVisibility: EffectiveVisibility,
+  ) {
+    status = FirResolvedDeclarationStatusImpl(visibility, modality, effectiveVisibility)
+  }
+
+  override fun FirFunction.replaceResolvedStatusCompat(
+    visibility: Visibility,
+    modality: Modality,
+    effectiveVisibility: EffectiveVisibility,
+  ) {
+    replaceStatus(FirResolvedDeclarationStatusImpl(visibility, modality, effectiveVisibility))
+  }
+
   override fun KtDiagnosticsContainer.diagnosticFactory0Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory0DelegateProvider =
-    DiagnosticFactory0DelegateProvider(severity, positioningStrategy, psiType, this)
+    DiagnosticFactory0DelegateProvider(
+      severity,
+      positioningStrategy.toPositioningStrategy(),
+      psiType,
+      this,
+    )
 
   override fun <A> KtDiagnosticsContainer.diagnosticFactory1Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory1DelegateProvider<A> =
-    DiagnosticFactory1DelegateProvider(severity, positioningStrategy, psiType, this)
+    DiagnosticFactory1DelegateProvider(
+      severity,
+      positioningStrategy.toPositioningStrategy(),
+      psiType,
+      this,
+    )
 
   override fun <A, B> KtDiagnosticsContainer.diagnosticFactory2Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory2DelegateProvider<A, B> =
-    DiagnosticFactory2DelegateProvider(severity, positioningStrategy, psiType, this)
+    DiagnosticFactory2DelegateProvider(
+      severity,
+      positioningStrategy.toPositioningStrategy(),
+      psiType,
+      this,
+    )
 
   override fun createTypeResolutionConfigurationCompat(
     scopes: Iterable<FirScope>,

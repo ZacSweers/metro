@@ -7,6 +7,8 @@ import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompa
 import dev.zacsweers.metro.compiler.compat.k250_dev_6460.CompatContextImpl as DelegateType
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
+import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.declarations.impl.FirDeclarationStatusImpl
 import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.at
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
@@ -41,11 +43,22 @@ public class CompatContextImpl(private val delegate: CompatContext = DelegateTyp
   override fun createIrGeneratedDeclarationsRegistrar(
     pluginContext: IrPluginContext,
   ): IrGeneratedDeclarationsRegistrarCompat {
+    return createRegistrar(pluginContext) { function, isOperator ->
+      val status = function.status as FirDeclarationStatusImpl
+      status.isStatic = true
+      status.isOperator = isOperator
+    }
+  }
+
+  public fun createRegistrar(
+    pluginContext: IrPluginContext,
+    setStatic: (FirFunction, Boolean) -> Unit,
+  ): IrGeneratedDeclarationsRegistrarCompat {
     val registrar = delegate.createIrGeneratedDeclarationsRegistrar(pluginContext)
     if (!pluginContext.languageVersionSettings.companionBlocksEnabledCompat()) {
       return registrar
     }
-    return CompanionBlockMetadataRegistrar(registrar)
+    return CompanionBlockMetadataRegistrar(registrar, setStatic)
   }
 
   public class Factory : CompatContext.Factory {

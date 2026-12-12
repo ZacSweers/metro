@@ -24,7 +24,6 @@ import org.jetbrains.kotlin.fir.declarations.FirProperty
 import org.jetbrains.kotlin.fir.declarations.FirPropertyAccessor
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
 import org.jetbrains.kotlin.fir.declarations.utils.hasBody
-import org.jetbrains.kotlin.fir.declarations.utils.isAbstract
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirStatusTransformerExtension
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
@@ -68,7 +67,7 @@ internal class FirAccessorOverrideStatusTransformer(
     }
 
     // If it's already an override, nothing needed here
-    if (declaration.symbol.rawStatus.isOverride) return false
+    if (declaration.symbol.rawOverride) return false
 
     // Only abstract callables
     if (

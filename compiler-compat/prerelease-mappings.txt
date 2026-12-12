@@ -9,4 +9,4 @@
 # That's a best guess. Test each prerelease in CI once it's published to confirm it.
 
 # build-2.5.20-Beta1-32 branched at 2.5.20-dev-7625
-2.5.20-Beta1=2.5.20-dev-6103
+2.5.20-Beta1=2.5.20-dev-7612

@@ -14,10 +14,10 @@ import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.LanguageVersionSettings
+import org.jetbrains.kotlin.descriptors.EffectiveVisibility
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.descriptors.Visibility
 import org.jetbrains.kotlin.diagnostics.AbstractKtDiagnosticFactory
-import org.jetbrains.kotlin.diagnostics.AbstractSourceElementPositioningStrategy
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory0DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory1DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory2DelegateProvider
@@ -38,6 +38,7 @@ import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
+import org.jetbrains.kotlin.fir.declarations.builder.FirRegularClassBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.FirValueParameterBuilder
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirExpression
@@ -46,6 +47,7 @@ import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGener
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
+import org.jetbrains.kotlin.fir.plugin.ClassBuildingContext
 import org.jetbrains.kotlin.fir.plugin.SimpleFunctionBuildingContext
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
 import org.jetbrains.kotlin.fir.scopes.FirScope
@@ -86,21 +88,58 @@ public interface CompatContext {
   /** Reads the FIR type parameter across lookup tag ABI changes. */
   public fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol
 
+  // Kotlin 2.5.20 split FIR statuses by declaration kind and changed the symbol getter signatures.
+  public val FirClassLikeSymbol<*>.rawClassStatusCompat: FirDeclarationStatus
+  public val FirClassLikeSymbol<*>.isCompanionCompat: Boolean
+  public val FirClassLikeSymbol<*>.isInnerCompat: Boolean
+  public val FirClassLikeSymbol<*>.modalityCompat: Modality
+  public val FirClassLikeSymbol<*>.effectiveVisibilityCompat: EffectiveVisibility
+
+  public val FirCallableSymbol<*>.rawCallableStatusCompat: FirDeclarationStatus
+  public val FirCallableSymbol<*>.resolvedStatusCompat: FirDeclarationStatus
+  public val FirCallableSymbol<*>.isLateInitCompat: Boolean
+  public val FirCallableSymbol<*>.isConstCompat: Boolean
+  public val FirCallableSymbol<*>.isInlineCompat: Boolean
+  public val FirCallableSymbol<*>.isOverrideCompat: Boolean
+  public val FirCallableSymbol<*>.isRawOverrideCompat: Boolean
+  public val FirCallableSymbol<*>.isRawOperatorCompat: Boolean
+  public val FirCallableSymbol<*>.isRawSuspendCompat: Boolean
+
+  public fun SimpleFunctionBuildingContext.setFunctionFlagsCompat(
+    override: Boolean = false,
+    operator: Boolean = false,
+    suspend: Boolean = false,
+  )
+
+  public fun ClassBuildingContext.markFunInterfaceCompat()
+
+  public fun FirRegularClassBuilder.setResolvedStatusCompat(
+    visibility: Visibility,
+    modality: Modality,
+    effectiveVisibility: EffectiveVisibility,
+  )
+
+  public fun FirFunction.replaceResolvedStatusCompat(
+    visibility: Visibility,
+    modality: Modality,
+    effectiveVisibility: EffectiveVisibility,
+  )
+
   public fun KtDiagnosticsContainer.diagnosticFactory0Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory0DelegateProvider
 
   public fun <A> KtDiagnosticsContainer.diagnosticFactory1Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory1DelegateProvider<A>
 
   public fun <A, B> KtDiagnosticsContainer.diagnosticFactory2Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory2DelegateProvider<A, B>
 

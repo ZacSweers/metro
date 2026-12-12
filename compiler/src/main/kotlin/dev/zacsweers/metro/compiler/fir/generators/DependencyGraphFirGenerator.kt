@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.fir.copyTypeParametersFrom
 import dev.zacsweers.metro.compiler.fir.expandedClassId
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.implements
+import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.isDependencyGraph
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
 import dev.zacsweers.metro.compiler.fir.joinToRender
@@ -42,7 +43,6 @@ import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.declarations.utils.isInterface
 import org.jetbrains.kotlin.fir.declarations.utils.isLocal
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
@@ -876,11 +876,11 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
             returnType = function.resolvedReturnType,
           ) {
             // These modifiers are syntactic, so the raw status is reliable before resolution.
-            status {
-              isOverride = !owner.isCompanion && !isBlockCreator
-              isOperator = function.rawStatus.isOperator
-              isSuspend = function.rawStatus.isSuspend
-            }
+            setFunctionFlagsCompat(
+              override = !owner.isCompanion && !isBlockCreator,
+              operator = function.isRawOperatorCompat,
+              suspend = function.isRawSuspendCompat,
+            )
             for ((index, parameter) in function.valueParameterSymbols.withIndex()) {
               valueParameter(
                 name = parameter.name,
@@ -922,7 +922,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
             },
           ) {
             copyTypeParametersFrom(graphClass, session, includeBounds = true)
-            status { isOperator = true }
+            setFunctionFlagsCompat(operator = true)
           }
         finishCreator(generatedFunction, marksGraphCreator = true)
       } else if (sam != null) {

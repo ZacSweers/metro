@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
 import org.jetbrains.kotlin.fir.declarations.builder.buildRegularClass
-import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
@@ -177,12 +176,11 @@ internal class GenerateGraphExtensionExtension(
       scopeProvider = session.kotlinScopeProvider
       this.name = nestedClassId.shortClassName
       symbol = classSymbol
-      status =
-        FirResolvedDeclarationStatusImpl(
-          Visibilities.Public,
-          Modality.ABSTRACT,
-          Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-        )
+      setResolvedStatusCompat(
+        Visibilities.Public,
+        Modality.ABSTRACT,
+        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
+      )
       superTypeRefs += session.builtinTypes.anyType
       annotations += buildGraphExtensionAnnotation(StandardClassIds.Unit)
     }
@@ -207,12 +205,11 @@ internal class GenerateGraphExtensionExtension(
       scopeProvider = session.kotlinScopeProvider
       this.name = nestedClassId.shortClassName
       symbol = classSymbol
-      status =
-        FirResolvedDeclarationStatusImpl(
-          Visibilities.Public,
-          Modality.ABSTRACT,
-          Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-        )
+      setResolvedStatusCompat(
+        Visibilities.Public,
+        Modality.ABSTRACT,
+        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
+      )
       superTypeRefs += session.builtinTypes.anyType
       annotations += buildContributesToAnnotation(APP_SCOPE_CLASS_ID)
       annotations += buildGraphExtensionFactoryAnnotation()
@@ -260,12 +257,10 @@ internal class GenerateGraphExtensionExtension(
       }
 
     // Set ABSTRACT modality (createMemberFunction may default to a different modality)
-    createFunction.replaceStatus(
-      FirResolvedDeclarationStatusImpl(
-        Visibilities.Public,
-        Modality.ABSTRACT,
-        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-      ),
+    createFunction.replaceResolvedStatusCompat(
+      Visibilities.Public,
+      Modality.ABSTRACT,
+      Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
     )
 
     // Add @Provides annotation to the text parameter

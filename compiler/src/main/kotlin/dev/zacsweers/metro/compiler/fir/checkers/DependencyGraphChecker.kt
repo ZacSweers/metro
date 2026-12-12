@@ -20,12 +20,17 @@ import dev.zacsweers.metro.compiler.fir.generators.findSamFunction
 import dev.zacsweers.metro.compiler.fir.generators.graphCreatorName
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.implements
+import dev.zacsweers.metro.compiler.fir.isAbstract
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.isEffectivelyOpen
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
+import dev.zacsweers.metro.compiler.fir.isOverride
+import dev.zacsweers.metro.compiler.fir.isSuspend
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
+import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.fir.requireContainingClassSymbol
 import dev.zacsweers.metro.compiler.fir.resolvedAdditionalScopesClassIds
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
@@ -59,11 +64,7 @@ import org.jetbrains.kotlin.fir.declarations.getAnnotationByClassId
 import org.jetbrains.kotlin.fir.declarations.processAllDeclarations
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
-import org.jetbrains.kotlin.fir.declarations.utils.isAbstract
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.declarations.utils.isInterface
-import org.jetbrains.kotlin.fir.declarations.utils.isOverride
-import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
 import org.jetbrains.kotlin.fir.dispatchReceiverClassLookupTagOrNull
 import org.jetbrains.kotlin.fir.dispatchReceiverClassTypeOrNull
 import org.jetbrains.kotlin.fir.expectActualMatchingContextFactory
@@ -355,7 +356,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
           isGraphExtension &&
             callable is FirNamedFunctionSymbol &&
             callable.valueParameterSymbols.isNotEmpty() &&
-            callable.rawStatus.modality == Modality.ABSTRACT
+            callable.rawStatusCompat.modality == Modality.ABSTRACT
         ) {
           // Check that it's not from a @GraphExtension.Factory-annotated class.
           val isFromFactory =

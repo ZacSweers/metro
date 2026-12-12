@@ -72,7 +72,7 @@ Requires `python3` and `gh` (GitHub CLI).
 
 Beta and RC releases are cut from a dev build, but they rank above every dev build of the same base version. Without a mapping, `2.5.0-Beta1` would pick the newest `2.5.0-dev-*` factory, even one that uses APIs its release branch doesn't have.
 
-`prerelease-mappings.txt` maps each Beta and RC to a dev compat module version. The script finds the dev build at the prerelease's merge-base with master in `JetBrains/kotlin`. It picks the lowest dev module at or above that build and records the branch point in a comment. That's a best guess, so test each prerelease in CI once it's published. The file is regenerated daily by the `update-ide-mappings` workflow. You can also run it locally:
+`prerelease-mappings.txt` maps each Beta and RC to a dev compat module version. The script finds the dev build at the prerelease's merge-base with master in `JetBrains/kotlin`. It normally picks the lowest dev module at or above that build and records the branch point in a comment. Kotlin 2.5.20-Beta1 branched before shared companions were added, so the script pins that release and its numbered previews to 2.5.20-dev-7612. That's a best guess, so test each prerelease in CI once it's published. The file is regenerated daily by the `update-ide-mappings` workflow. You can also run it locally:
 
 ```bash
 ./fetch-prerelease-kotlin-versions.py

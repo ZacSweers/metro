@@ -1,0 +1,212 @@
+// Copyright (C) 2026 Zac Sweers
+// SPDX-License-Identifier: Apache-2.0
+package dev.zacsweers.metro.compiler.compat.k2520_dev_7612
+
+import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition
+import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
+import dev.zacsweers.metro.compiler.compat.k2320.buildMemberFunctionWithStatus
+import dev.zacsweers.metro.compiler.compat.k250_dev_7307.CompatContextImpl as CompanionBlockCompat
+import dev.zacsweers.metro.compiler.compat.k2520_dev_6103.CompatContextImpl as DelegateType
+import kotlin.reflect.KClass
+import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+import org.jetbrains.kotlin.descriptors.EffectiveVisibility
+import org.jetbrains.kotlin.descriptors.Modality
+import org.jetbrains.kotlin.descriptors.Visibilities
+import org.jetbrains.kotlin.descriptors.Visibility
+import org.jetbrains.kotlin.diagnostics.DiagnosticFactory0DelegateProvider
+import org.jetbrains.kotlin.diagnostics.DiagnosticFactory1DelegateProvider
+import org.jetbrains.kotlin.diagnostics.DiagnosticFactory2DelegateProvider
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
+import org.jetbrains.kotlin.diagnostics.PositioningStrategyKinds
+import org.jetbrains.kotlin.diagnostics.Severity
+import org.jetbrains.kotlin.fir.containingClassForStaticMemberAttr
+import org.jetbrains.kotlin.fir.copy
+import org.jetbrains.kotlin.fir.declarations.FirCallableDeclarationStatus
+import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
+import org.jetbrains.kotlin.fir.declarations.FirDeclarationStatus
+import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
+import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
+import org.jetbrains.kotlin.fir.declarations.builder.FirRegularClassBuilder
+import org.jetbrains.kotlin.fir.declarations.builder.buildNamedFunctionCopy
+import org.jetbrains.kotlin.fir.declarations.impl.FirCallableDeclarationStatusImpl
+import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedCallableDeclarationStatusImpl
+import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedClassLikeDeclarationStatusImpl
+import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
+import org.jetbrains.kotlin.fir.plugin.ClassBuildingContext
+import org.jetbrains.kotlin.fir.plugin.SimpleFunctionBuildingContext
+import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
+import org.jetbrains.kotlin.fir.toEffectiveVisibility
+import org.jetbrains.kotlin.fir.types.ConeKotlinType
+import org.jetbrains.kotlin.name.CallableId
+
+public class CompatContextImpl : CompatContext by DelegateType() {
+  override val FirClassLikeSymbol<*>.isInnerCompat: Boolean
+    get() = rawStatus.isInner
+
+  override val FirClassLikeSymbol<*>.modalityCompat: Modality
+    get() = resolvedStatus.modality
+
+  override val FirClassLikeSymbol<*>.effectiveVisibilityCompat: EffectiveVisibility
+    get() = resolvedStatus.effectiveVisibility
+
+  override val FirCallableSymbol<*>.isLateInitCompat: Boolean
+    get() = rawStatus.isLateInit
+
+  override val FirCallableSymbol<*>.isConstCompat: Boolean
+    get() = rawStatus.isConst
+
+  override val FirCallableSymbol<*>.isInlineCompat: Boolean
+    get() = rawStatus.isInline
+
+  override val FirCallableSymbol<*>.isOverrideCompat: Boolean
+    get() = resolvedStatus.isOverride
+
+  override val FirClassLikeSymbol<*>.rawClassStatusCompat: FirDeclarationStatus
+    get() = rawStatus
+
+  override val FirCallableSymbol<*>.rawCallableStatusCompat: FirDeclarationStatus
+    get() = rawStatus
+
+  override val FirClassLikeSymbol<*>.isCompanionCompat: Boolean
+    get() = rawStatus.isCompanion
+
+  override val FirCallableSymbol<*>.isRawOverrideCompat: Boolean
+    get() = rawStatus.isOverride
+
+  override val FirCallableSymbol<*>.isRawOperatorCompat: Boolean
+    get() = rawStatus.isOperator
+
+  override val FirCallableSymbol<*>.isRawSuspendCompat: Boolean
+    get() = rawStatus.isSuspend
+
+  override val FirCallableSymbol<*>.resolvedStatusCompat: FirDeclarationStatus
+    get() = resolvedStatus
+
+  override fun SimpleFunctionBuildingContext.setFunctionFlagsCompat(
+    override: Boolean,
+    operator: Boolean,
+    suspend: Boolean,
+  ) {
+    status {
+      isOverride = override
+      isOperator = operator
+      isSuspend = suspend
+    }
+  }
+
+  override fun ClassBuildingContext.markFunInterfaceCompat() {
+    status { isFun = true }
+  }
+
+  override fun FirRegularClassBuilder.setResolvedStatusCompat(
+    visibility: Visibility,
+    modality: Modality,
+    effectiveVisibility: EffectiveVisibility,
+  ) {
+    status = FirResolvedClassLikeDeclarationStatusImpl(visibility, modality, effectiveVisibility)
+  }
+
+  override fun FirFunction.replaceResolvedStatusCompat(
+    visibility: Visibility,
+    modality: Modality,
+    effectiveVisibility: EffectiveVisibility,
+  ) {
+    replaceStatus(
+      FirResolvedCallableDeclarationStatusImpl(visibility, modality, effectiveVisibility),
+    )
+  }
+
+  override fun KtDiagnosticsContainer.diagnosticFactory0Compat(
+    severity: Severity,
+    positioningStrategy: DiagnosticPosition,
+    psiType: KClass<*>,
+  ): DiagnosticFactory0DelegateProvider =
+    DiagnosticFactory0DelegateProvider(severity, positioningStrategy.toKind(), this)
+
+  override fun <A> KtDiagnosticsContainer.diagnosticFactory1Compat(
+    severity: Severity,
+    positioningStrategy: DiagnosticPosition,
+    psiType: KClass<*>,
+  ): DiagnosticFactory1DelegateProvider<A> =
+    DiagnosticFactory1DelegateProvider(severity, positioningStrategy.toKind(), this)
+
+  override fun <A, B> KtDiagnosticsContainer.diagnosticFactory2Compat(
+    severity: Severity,
+    positioningStrategy: DiagnosticPosition,
+    psiType: KClass<*>,
+  ): DiagnosticFactory2DelegateProvider<A, B> =
+    DiagnosticFactory2DelegateProvider(severity, positioningStrategy.toKind(), this)
+
+  override fun FirDeclarationStatus.copyWithOverrideCompat(
+    isOverride: Boolean,
+  ): FirDeclarationStatus {
+    require(this is FirCallableDeclarationStatus)
+    return copy(isOverride = isOverride)
+  }
+
+  override fun FirDeclarationGenerationExtension.buildMemberFunction(
+    owner: FirClassLikeSymbol<*>,
+    returnTypeProvider: (List<FirTypeParameterRef>) -> ConeKotlinType,
+    callableId: CallableId,
+    origin: FirDeclarationOrigin,
+    visibility: Visibility,
+    modality: Modality,
+    body: CompatContext.FunctionBuilderScope.() -> Unit,
+  ): FirFunction {
+    return buildMemberFunctionWithStatus(owner, returnTypeProvider, callableId, origin, body) {
+      status =
+        FirResolvedCallableDeclarationStatusImpl(
+          visibility,
+          modality,
+          Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
+        )
+    }
+  }
+
+  override fun FirFunction.markAsCompanionBlockMemberCompat(owner: FirClassSymbol<*>): FirFunction {
+    val function = this as FirNamedFunction
+    return buildNamedFunctionCopy(function) {
+        symbol = function.symbol
+        dispatchReceiverType = null
+        (status as FirCallableDeclarationStatusImpl).isStatic = true
+      }
+      .also { it.containingClassForStaticMemberAttr = owner.toLookupTag() }
+  }
+
+  override fun createIrGeneratedDeclarationsRegistrar(
+    pluginContext: IrPluginContext,
+  ): IrGeneratedDeclarationsRegistrarCompat {
+    return CompanionBlockCompat().createRegistrar(pluginContext) { function, isOperator ->
+      val status = function.status as FirCallableDeclarationStatusImpl
+      status.isStatic = true
+      status.isOperator = isOperator
+    }
+  }
+
+  public class Factory : CompatContext.Factory {
+    override val minVersion: String = "2.5.20-dev-7612"
+
+    override fun create(): CompatContext = CompatContextImpl()
+  }
+}
+
+private fun DiagnosticPosition.toKind() =
+  when (this) {
+    DiagnosticPosition.ABSTRACT_MODIFIER -> PositioningStrategyKinds.ABSTRACT_MODIFIER
+    DiagnosticPosition.DECLARATION_RETURN_TYPE -> PositioningStrategyKinds.DECLARATION_RETURN_TYPE
+    DiagnosticPosition.DEFAULT -> PositioningStrategyKinds.DEFAULT
+    DiagnosticPosition.INLINE_FUN_MODIFIER -> PositioningStrategyKinds.INLINE_FUN_MODIFIER
+    DiagnosticPosition.INNER_MODIFIER -> PositioningStrategyKinds.INNER_MODIFIER
+    DiagnosticPosition.MODALITY_MODIFIER -> PositioningStrategyKinds.MODALITY_MODIFIER
+    DiagnosticPosition.NAME_IDENTIFIER -> PositioningStrategyKinds.NAME_IDENTIFIER
+    DiagnosticPosition.OVERRIDE_MODIFIER -> PositioningStrategyKinds.OVERRIDE_MODIFIER
+    DiagnosticPosition.PARAMETER_VARARG_MODIFIER ->
+      PositioningStrategyKinds.PARAMETER_VARARG_MODIFIER
+    DiagnosticPosition.TYPE_PARAMETERS_LIST -> PositioningStrategyKinds.TYPE_PARAMETERS_LIST
+    DiagnosticPosition.VAL_OR_VAR_NODE -> PositioningStrategyKinds.VAL_OR_VAR_NODE
+    DiagnosticPosition.VISIBILITY_MODIFIER -> PositioningStrategyKinds.VISIBILITY_MODIFIER
+  }

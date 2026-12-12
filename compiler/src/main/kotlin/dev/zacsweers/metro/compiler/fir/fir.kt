@@ -50,14 +50,7 @@ import org.jetbrains.kotlin.fir.declarations.toAnnotationClassId
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassLikeSymbol
 import org.jetbrains.kotlin.fir.declarations.utils.classId
-import org.jetbrains.kotlin.fir.declarations.utils.isAbstract
-import org.jetbrains.kotlin.fir.declarations.utils.isFinal
-import org.jetbrains.kotlin.fir.declarations.utils.isInner
-import org.jetbrains.kotlin.fir.declarations.utils.isLateInit
 import org.jetbrains.kotlin.fir.declarations.utils.isLocal
-import org.jetbrains.kotlin.fir.declarations.utils.isOpen
-import org.jetbrains.kotlin.fir.declarations.utils.modality
-import org.jetbrains.kotlin.fir.declarations.utils.visibility
 import org.jetbrains.kotlin.fir.deserialization.toQualifiedPropertyAccessExpression
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationCall
@@ -196,7 +189,7 @@ internal fun FirBasedSymbol<*>.usesContributionProviderPath(session: FirSession)
   // Can't generate a contribution provider if the inject constructor is private
   if (this is FirClassSymbol<*>) {
     val injectCtor = findInjectLikeConstructors(session).firstOrNull()
-    if (injectCtor?.constructor?.rawStatus?.visibility == Visibilities.Private) {
+    if (injectCtor?.constructor?.rawStatusCompat?.visibility == Visibilities.Private) {
       return false
     }
   }
@@ -514,7 +507,9 @@ internal fun FirClassSymbol<*>.findInjectConstructorsImpl(
   checkClass: Boolean,
 ): List<FirInjectConstructor> {
   if (classKind != ClassKind.CLASS) return emptyList()
-  rawStatus.modality?.let { if (it != Modality.FINAL && it != Modality.OPEN) return emptyList() }
+  rawStatusCompat.modality?.let {
+    if (it != Modality.FINAL && it != Modality.OPEN) return emptyList()
+  }
 
   // Look at raw declarations, otherwise we infinite loop
   @OptIn(DirectDeclarationsAccess::class)

@@ -15,7 +15,6 @@ import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
 import org.jetbrains.kotlin.fir.declarations.builder.buildRegularClass
-import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
@@ -156,12 +155,11 @@ internal class GenerateProvidesInGraphExtension(
       scopeProvider = session.kotlinScopeProvider
       this.name = nestedClassId.shortClassName
       symbol = classSymbol
-      status =
-        FirResolvedDeclarationStatusImpl(
-          Visibilities.Public,
-          Modality.ABSTRACT,
-          Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-        )
+      setResolvedStatusCompat(
+        Visibilities.Public,
+        Modality.ABSTRACT,
+        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
+      )
       superTypeRefs += session.builtinTypes.anyType
       annotations += buildIROnlyFactoriesAnnotation()
       annotations += buildDependencyGraphAnnotation(APP_SCOPE_CLASS_ID)

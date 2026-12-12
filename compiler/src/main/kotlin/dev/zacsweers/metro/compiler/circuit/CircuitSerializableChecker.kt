@@ -12,7 +12,10 @@ import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.allSessions
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classArgument
+import dev.zacsweers.metro.compiler.fir.effectiveVisibility
 import dev.zacsweers.metro.compiler.fir.implements
+import dev.zacsweers.metro.compiler.fir.isInner
+import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.descriptors.Visibilities
@@ -23,8 +26,6 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
-import org.jetbrains.kotlin.fir.declarations.utils.effectiveVisibility
-import org.jetbrains.kotlin.fir.declarations.utils.isInner
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 
 /** Validates classes and objects annotated with `@CircuitSerializable`. */
@@ -39,7 +40,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
 
     // Platform FIR sessions contain both declarations. The expect declaration owns validation and
     // generation, while Kotlin validates expect/actual annotation agreement.
-    if (declaration.symbol.rawStatus.isActual) return
+    if (declaration.symbol.rawStatusCompat.isActual) return
 
     val annotationSource = annotation.source ?: declaration.source ?: return
     val declarationSource = declaration.source ?: annotationSource
@@ -72,8 +73,8 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     }
 
     if (
-      declaration.symbol.rawStatus.modality == Modality.ABSTRACT &&
-        !declaration.symbol.rawStatus.isExpect
+      declaration.symbol.rawStatusCompat.modality == Modality.ABSTRACT &&
+        !declaration.symbol.rawStatusCompat.isExpect
     ) {
       reporter.reportOn(
         declarationSource,

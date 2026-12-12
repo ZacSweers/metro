@@ -21,7 +21,6 @@ import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
 import org.jetbrains.kotlin.fir.declarations.builder.buildRegularClass
-import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationCall
@@ -138,12 +137,11 @@ internal class GenerateProvidesContributionExtension(
       scopeProvider = session.kotlinScopeProvider
       this.name = nestedClassId.shortClassName
       symbol = classSymbol
-      status =
-        FirResolvedDeclarationStatusImpl(
-          Visibilities.Public,
-          Modality.ABSTRACT,
-          Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-        )
+      setResolvedStatusCompat(
+        Visibilities.Public,
+        Modality.ABSTRACT,
+        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
+      )
       superTypeRefs += session.builtinTypes.anyType
       annotations += buildContributesToAnnotation(APP_SCOPE_CLASS_ID)
     }
@@ -155,12 +153,10 @@ internal class GenerateProvidesContributionExtension(
 
     val providesFunction = createMemberFunction(classSymbol, Key, functionName, outerClassType)
     // Override modality to OPEN since this @Provides function needs a body (added in IR)
-    providesFunction.replaceStatus(
-      FirResolvedDeclarationStatusImpl(
-        Visibilities.Public,
-        Modality.OPEN,
-        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-      ),
+    providesFunction.replaceResolvedStatusCompat(
+      Visibilities.Public,
+      Modality.OPEN,
+      Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
     )
     providesFunction.replaceAnnotations(
       listOf(buildProvidesAnnotationCall(providesFunction.symbol)),

@@ -2,6 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.DECLARATION_RETURN_TYPE
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.INLINE_FUN_MODIFIER
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.MODALITY_MODIFIER
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.NAME_IDENTIFIER
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.OVERRIDE_MODIFIER
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.PARAMETER_VARARG_MODIFIER
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.TYPE_PARAMETERS_LIST
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.VAL_OR_VAR_NODE
+import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.VISIBILITY_MODIFIER
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.ADHOC_GRAPH_EXTENSION_FACTORY
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.AGGREGATION_ERROR
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.AMBIGUOUS_DERIVED_BINDING
@@ -132,15 +141,6 @@ import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactoryToRendererMap
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticRenderers.TO_STRING
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
 import org.jetbrains.kotlin.diagnostics.KtSourcelessDiagnosticFactory
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.DECLARATION_RETURN_TYPE
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.INLINE_FUN_MODIFIER
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.MODALITY_MODIFIER
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.NAME_IDENTIFIER
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.OVERRIDE_MODIFIER
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.PARAMETER_VARARG_MODIFIER
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.TYPE_PARAMETERS_LIST
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.VAL_OR_VAR_NODE
-import org.jetbrains.kotlin.diagnostics.SourceElementPositioningStrategies.VISIBILITY_MODIFIER
 import org.jetbrains.kotlin.diagnostics.errorWithoutSource
 import org.jetbrains.kotlin.diagnostics.rendering.BaseDiagnosticRendererFactory
 import org.jetbrains.kotlin.diagnostics.rendering.CommonRenderers.STRING

@@ -19,7 +19,6 @@ import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
 import org.jetbrains.kotlin.fir.declarations.builder.buildRegularClass
-import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
@@ -156,12 +155,11 @@ internal class GenerateBindsContributionExtension(
       scopeProvider = session.kotlinScopeProvider
       this.name = nestedClassId.shortClassName
       symbol = classSymbol
-      status =
-        FirResolvedDeclarationStatusImpl(
-          Visibilities.Public,
-          Modality.ABSTRACT,
-          Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
-        )
+      setResolvedStatusCompat(
+        Visibilities.Public,
+        Modality.ABSTRACT,
+        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
+      )
       superTypeRefs += session.builtinTypes.anyType
       annotations += buildContributesToAnnotation(APP_SCOPE_CLASS_ID)
     }
