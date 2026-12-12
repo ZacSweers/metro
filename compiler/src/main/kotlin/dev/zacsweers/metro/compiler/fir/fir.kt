@@ -903,8 +903,13 @@ internal fun FirBasedSymbol<*>.hasOrigin(o: FirDeclarationOrigin): Boolean {
     return thisOrigin.key == o.key
   }
 
+  // A shared companion's origin carries the key of every plugin that requested it.
   return with(firCompatContext) { o.key in thisOrigin.sharedCompanionKeys }
 }
+
+/** True if Kotlin created this class as a companion that compiler plugins share. */
+internal val FirClassSymbol<*>.isSharedCompanion: Boolean
+  get() = with(firCompatContext) { origin.sharedCompanionKeys.isNotEmpty() }
 
 /** Properties can store annotations in SO many places */
 internal fun FirCallableSymbol<*>.findAnnotation(
