@@ -346,7 +346,7 @@ metro {
 
 ### Custom function injection annotations
 
-Before Kotlin `2.5.20-dev-6103`, the default lookup includes every use of `@Inject`. Newer compilers limit the lookup to top-level functions. To use a dedicated annotation such as `com.example.InjectFunction`, set this free compiler option.
+Before Kotlin `2.5.20-dev-8102`, the default lookup includes every use of `@Inject`. Newer compilers limit the lookup to top-level functions. To use a dedicated annotation such as `com.example.InjectFunction`, set this free compiler option.
 
 ```kotlin
 metro.compilerOptions {
