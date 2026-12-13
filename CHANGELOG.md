@@ -10,6 +10,7 @@ Changelog
 
 - **[FIR]** Starting with Kotlin `2.5.20-dev-6103`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
+- **[IR]** Add `function-chunking-factor` to control when Metro splits generated functions and getters into helpers. Metro defaults to `0.8` with runtime tracing to leave room for instrumentation and `1.0` otherwise.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-6103`.
 - **[compat]** Use Kotlin's `PluginTypeResolver` to resolve types in the declaring class's scope starting with Kotlin `2.5.20-dev-6103`.
 
@@ -17,7 +18,7 @@ Changelog
 
 - **[FIR]** Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like `kotlin.Result`, when a declaration or explicit import in the file has the same name.
 - **[IR]** Fix a `ClassCastException` when a generated factory uses a default value for a `Provider<T>` or `Lazy<T>` constructor parameter.
-- **[IR]** Split map and set builders with more than 64 entries into helper methods to avoid JVM method size errors. Set `multibinding-chunk-size` to `0` to disable chunking.
+- **[IR]** Split large map and set builders into helper methods to avoid JVM method size errors. The default limit is 64 entries, or 51 with runtime tracing. Set `multibinding-chunk-size` to `0` to disable chunking.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.

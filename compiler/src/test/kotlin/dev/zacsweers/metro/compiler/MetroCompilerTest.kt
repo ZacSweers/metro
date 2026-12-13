@@ -149,6 +149,11 @@ abstract class MetroCompilerTest {
             ENABLE_PRIVATE_PROVIDER_PROPERTIES ->
               processor.option(entry.raw.cliOption, enablePrivateProviderProperties)
             SHRINK_UNUSED_BINDINGS -> processor.option(entry.raw.cliOption, shrinkUnusedBindings)
+            FUNCTION_CHUNKING_FACTOR -> {
+              val factor = functionChunkingFactor ?: continue
+              processor.option(entry.raw.cliOption, factor)
+            }
+
             STATEMENTS_PER_INIT_FUN -> processor.option(entry.raw.cliOption, statementsPerInitFun)
             ENABLE_GRAPH_SHARDING -> processor.option(entry.raw.cliOption, enableGraphSharding)
             KEYS_PER_GRAPH_SHARD -> processor.option(entry.raw.cliOption, keysPerGraphShard)

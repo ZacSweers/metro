@@ -1,5 +1,6 @@
+// FUNCTION_CHUNKING_FACTOR: 0.5
 // MULTIBINDING_CHUNK_SIZE: 2
-// MULTIBINDING_GETTER_THRESHOLD: 2
+// MULTIBINDING_GETTER_THRESHOLD: 4
 @DependencyGraph
 interface AppGraph {
   val values: Provider<Set<Int>>

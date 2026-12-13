@@ -317,9 +317,32 @@ metro {
 
 Default `0` disables chunking. Each chunk holds up to N contributions plus their promoted parent interfaces, so the chunk count tracks the contribution count rather than the raw supertype count. Most useful paired with `@MergeContributionsInIr` for the largest graphs.
 
+### `function-chunking-factor`
+
+If a generated graph hits the JVM method size limit, use a smaller `function-chunking-factor` to split large functions into helpers sooner. For example, this halves the limits Metro uses for generated functions and getters.
+
+```kotlin
+metro {
+  compilerOptions.put("function-chunking-factor", "0.5")
+}
+```
+
+With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:function-chunking-factor=0.5`.
+
+The factor defaults to `1.0`. [Runtime tracing](#runtime-tracing) adds code to generated functions, so Metro uses `0.8` by default when it emits tracing code. An explicit value overrides either default. Set it to `1.0` to keep the usual limits while tracing.
+
+| What Metro limits | Default | With runtime tracing |
+|---|---:|---:|
+| Field initializers per function and switching provider branches per helper (`statements-per-init-fun`) | 25 | 20 |
+| Entries per multibinding helper ([`multibinding-chunk-size`](#multibinding-chunk-size)) | 64 | 51 |
+| Contributions before a multibinding gets its own getter ([`multibinding-getter-threshold`](#multibinding-getter-threshold)) | 25 | 20 |
+| Binding chain depth at which Metro inserts a helper getter | 64 | 51 |
+
+The factor must be a finite number greater than zero. Metro multiplies each limit by the factor and rounds down, including when you set a limit yourself. Positive limits stay at least `1`. Enabled multibinding chunks stay at least `2`, and disabled chunking stays disabled. The factor leaves graph shard sizes and merged supertypes unchanged.
+
 ### `multibinding-chunk-size`
 
-On all targets, Metro splits map and set builders into helper methods when the number of entries exceeds `multibinding-chunk-size`. The default is `64`. For a map with 65 entries, one method adds the first 64 entries and a second adds the last entry to the same builder. Each `@ElementsIntoSet` collection counts as one entry.
+On all targets, Metro splits map and set builders into helper methods when the number of entries exceeds the effective `multibinding-chunk-size`. The default is `64`, or `51` with runtime tracing. At the usual limit of 64, one method adds the first 64 entries of a 65-entry map and a second adds the last entry to the same builder. Each `@ElementsIntoSet` collection counts as one entry.
 
 Chunking keeps generated methods small even when [`multibinding-getter-threshold`](#multibinding-getter-threshold) gives the multibinding its own getter.
 
@@ -345,7 +368,7 @@ metro {
 }
 ```
 
-Default is `25`.
+The default is `25`, or `20` with runtime tracing.
 
 ### Shortening generated member names
 
@@ -416,6 +439,8 @@ metro {
 ```
 
 When automatic runtime dependencies are enabled, Metro adds the JVM-only `metro-trace` helper artifact to JVM/Android JVM compilations.
+
+Metro uses a [`function-chunking-factor`](#function-chunking-factor) of `0.8` by default to leave room for tracing code in generated functions.
 
 Each root graph should take an AndroidX `Tracer` as a graph input. Metro uses this input while initializing the graph's trace context, before ordinary binding traces can be emitted:
 

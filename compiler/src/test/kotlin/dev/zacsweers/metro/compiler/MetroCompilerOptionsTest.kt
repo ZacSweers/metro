@@ -5,6 +5,8 @@ package dev.zacsweers.metro.compiler
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
+import kotlinx.serialization.json.Json
+import org.jetbrains.kotlin.compiler.plugin.CliOptionProcessingException
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.name.ClassId
 import org.junit.Test
@@ -12,6 +14,65 @@ import org.junit.Test
 class MetroCompilerOptionsTest {
 
   private val compatContext by lazy { CompatContext.create() }
+
+  @Test
+  fun `function chunking factor stays unset until explicitly configured`() {
+    assertThat(MetroOptions.buildOptions {}.functionChunkingFactor).isNull()
+    assertThat(loadOptions("2.4.20").functionChunkingFactor).isNull()
+  }
+
+  @Test
+  fun `raw and CLI options preserve positive finite function chunking factors`() {
+    for (factor in listOf(Float.MIN_VALUE, 0.5f, 1f, 1.5f, Float.MAX_VALUE)) {
+      val options = MetroOptions.buildOptions {
+        applyRawOption("function-chunking-factor", factor.toString())
+      }
+      assertThat(options.functionChunkingFactor).isEqualTo(factor)
+
+      val loaded =
+        loadOptions("2.4.20") {
+          MetroOption.FUNCTION_CHUNKING_FACTOR.raw.put(this, factor.toString())
+        }
+      assertThat(loaded.functionChunkingFactor).isEqualTo(factor)
+    }
+  }
+
+  @Test
+  fun `serialization and tracing changes preserve function chunking overrides`() {
+    for (factor in listOf(null, 0.5f, 1f, 1.5f)) {
+      val options = MetroOptions.buildOptions { functionChunkingFactor = factor }
+      val encoded = Json.encodeToString(MetroOptions.serializer(), options)
+      val restored = Json.decodeFromString(MetroOptions.serializer(), encoded)
+      val builder = restored.toBuilder()
+
+      for (tracing in listOf(true, false)) {
+        builder.enableRuntimeTracing = tracing
+        assertThat(builder.build().functionChunkingFactor).isEqualTo(factor)
+      }
+    }
+  }
+
+  @Test
+  fun `function chunking factor rejects invalid values`() {
+    for (input in listOf("", "abc", "0", "-0.5", "NaN", "Infinity", "-Infinity", "1e40", "1e-50")) {
+      assertThrows<IllegalArgumentException> {
+          MetroOptions.buildOptions { applyRawOption("function-chunking-factor", input) }
+        }
+        .hasMessageThat()
+        .contains("function-chunking-factor must be a positive finite float")
+    }
+  }
+
+  @Test
+  fun `the CLI reports an invalid factor as an option error`() {
+    val processor = MetroCommandLineProcessor()
+    val option = MetroOption.FUNCTION_CHUNKING_FACTOR.raw.cliOption
+    assertThrows<CliOptionProcessingException> {
+        processor.processOption(option, "NaN", createCompilerConfiguration())
+      }
+      .hasMessageThat()
+      .contains("function-chunking-factor must be a positive finite float")
+  }
 
   @Test
   fun `multibinding chunks default to 64 entries`() {

@@ -1518,7 +1518,8 @@ internal class IrGraphGenerator(
         shardExprContext
       }
     val fieldPropertyCount = shard.properties.values.count { it.property.backingField != null }
-    val fieldInitsRunInConstructor = fieldPropertyCount <= options.statementsPerInitFun
+    val fieldInitsRunInConstructor =
+      fieldPropertyCount <= functionChunkingLimits.statementsPerInitFun
     val fieldInitExprContext =
       if (fieldInitsRunInConstructor) {
         constructorExprContext
@@ -1775,7 +1776,7 @@ internal class IrGraphGenerator(
 
         val isLargeMultibinding =
           binding is IrBinding.Multibinding &&
-            binding.sourceBindings.size > options.multibindingGetterThreshold
+            binding.sourceBindings.size > functionChunkingLimits.multibindingGetterThreshold
         if (isLargeMultibinding) {
           val initializerProperty =
             shard.shardClass.createBindingProperty(
@@ -1818,7 +1819,8 @@ internal class IrGraphGenerator(
     thisReceiverParameter: IrValueParameter,
     constructorStatements: MutableList<InitStatement>,
   ) {
-    val mustChunkInits = shardPropertyInitializers.size > options.statementsPerInitFun
+    val mustChunkInits =
+      shardPropertyInitializers.size > functionChunkingLimits.statementsPerInitFun
 
     // Helper to generate setDelegate calls for deferred properties in this shard
     fun IrBuilderWithScope.generateDeferredSetDelegateCalls(
@@ -1907,7 +1909,7 @@ internal class IrGraphGenerator(
             }
           }
         }
-        .chunked(options.statementsPerInitFun)
+        .chunked(functionChunkingLimits.statementsPerInitFun)
 
     val targetThisReceiver = shard.shardClass.thisReceiverOrFail
 

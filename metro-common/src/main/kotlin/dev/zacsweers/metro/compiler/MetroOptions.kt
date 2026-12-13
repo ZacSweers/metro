@@ -298,6 +298,24 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       allowMultipleOccurrences = false,
     ),
   ),
+  FUNCTION_CHUNKING_FACTOR(
+    RawMetroOption(
+      name = "function-chunking-factor",
+      defaultValue = 1f,
+      valueDescription = "<positive finite float>",
+      description =
+        "Scale chunking limits for generated functions. Defaults to 0.8 when runtime tracing is " +
+          "active and 1.0 otherwise.",
+      required = false,
+      allowMultipleOccurrences = false,
+      valueMapper = { input ->
+        val factor = input.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
+        requireNotNull(factor) {
+          "function-chunking-factor must be a positive finite float. Got '$input'."
+        }
+      },
+    ),
+  ),
   STATEMENTS_PER_INIT_FUN(
     RawMetroOption(
       name = "statements-per-init-fun",
@@ -1260,6 +1278,8 @@ public class MetroOptions(
     MetroOption.ENABLE_PRIVATE_PROVIDER_PROPERTIES.raw.defaultValue.expectAs(),
   public val shrinkUnusedBindings: Boolean =
     MetroOption.SHRINK_UNUSED_BINDINGS.raw.defaultValue.expectAs(),
+  /** An explicit override. When absent, IR chooses the factor based on runtime tracing. */
+  public val functionChunkingFactor: Float? = null,
   public val statementsPerInitFun: Int =
     MetroOption.STATEMENTS_PER_INIT_FUN.raw.defaultValue.expectAs(),
   public val enableGraphSharding: Boolean =
@@ -1692,6 +1712,7 @@ public class MetroOptions(
     public var generateClassesInIr: Boolean = base.generateClassesInIr
     public var enablePrivateProviderProperties: Boolean = base.enablePrivateProviderProperties
     public var shrinkUnusedBindings: Boolean = base.shrinkUnusedBindings
+    public var functionChunkingFactor: Float? = base.functionChunkingFactor
     public var statementsPerInitFun: Int = base.statementsPerInitFun
     public var enableGraphSharding: Boolean = base.enableGraphSharding
     public var keysPerGraphShard: Int = base.keysPerGraphShard
@@ -2056,6 +2077,7 @@ public class MetroOptions(
         MetroOption.ENABLE_PRIVATE_PROVIDER_PROPERTIES ->
           enablePrivateProviderProperties = value.expectAs()
         MetroOption.SHRINK_UNUSED_BINDINGS -> shrinkUnusedBindings = value.expectAs()
+        MetroOption.FUNCTION_CHUNKING_FACTOR -> functionChunkingFactor = value.expectAs()
         MetroOption.STATEMENTS_PER_INIT_FUN -> statementsPerInitFun = value.expectAs()
         MetroOption.ENABLE_GRAPH_SHARDING -> enableGraphSharding = value.expectAs()
         MetroOption.KEYS_PER_GRAPH_SHARD -> keysPerGraphShard = value.expectAs()
@@ -2202,6 +2224,7 @@ public class MetroOptions(
         generateClassesInIr = generateClassesInIr,
         enablePrivateProviderProperties = enablePrivateProviderProperties,
         shrinkUnusedBindings = shrinkUnusedBindings,
+        functionChunkingFactor = functionChunkingFactor,
         statementsPerInitFun = statementsPerInitFun,
         enableGraphSharding = enableGraphSharding,
         keysPerGraphShard = keysPerGraphShard,
