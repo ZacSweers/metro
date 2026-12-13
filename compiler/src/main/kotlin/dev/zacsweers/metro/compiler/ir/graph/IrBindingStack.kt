@@ -475,7 +475,7 @@ internal class IrBindingStackImpl(override val graph: IrClass, private val logge
         }
       val contextHint =
         if (entry.typeKey != entry.displayTypeKey) {
-          "(${entry.typeKey.renderWithOptions(short = true)}) "
+          "(${entry.typeKey.renderDeclaredKey(short = true, omitDefaultedArguments = false)}) "
         } else {
           ""
         }
@@ -541,9 +541,15 @@ internal class IrBindingStackImpl(override val graph: IrClass, private val logge
             row {
               cellStyle { alignment = TextAlignment.MiddleCenter }
               cell("${stack.lastIndex - i}")
-              cell(entry.displayTypeKey.renderWithOptions(short = true))
+              cell(
+                entry.displayTypeKey.renderDeclaredKey(
+                  short = true,
+                  omitDefaultedArguments = false,
+                ),
+              )
               cell("${entry.usage}...")
-              val key = entry.typeKey.renderWithOptions(short = true)
+              val key =
+                entry.typeKey.renderDeclaredKey(short = true, omitDefaultedArguments = false)
               cell(key)
               val contextKey = entry.contextKey.render(short = true)
               cell(if (contextKey == key) "--" else contextKey)

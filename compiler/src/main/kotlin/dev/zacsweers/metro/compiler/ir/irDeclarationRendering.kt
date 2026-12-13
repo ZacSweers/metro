@@ -282,14 +282,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
         }
       }
       parameters.contextParameters.joinTo(this, ", ", prefix = "context(", postfix = ")\n") {
-        it.name.asString() +
-          ": " +
-          it.typeKey.renderWithOptions(
-            short = short,
-            includeQualifier = true,
-            useOriginalQualifier = true,
-            omitDefaultedArguments = true,
-          )
+        it.name.asString() + ": " + it.typeKey.renderDeclaredKey(short)
       }
     }
 
@@ -331,14 +324,8 @@ private fun StringBuilder.renderForDiagnosticImpl(
       append(qualifier.renderForDiagnostic(short = short, useSiteTarget = "receiver"))
       append(' ')
     }
-    append(
-      it.typeKey.renderWithOptions(
-        short = short,
-        includeQualifier = true,
-        useOriginalQualifier = true,
-        omitDefaultedArguments = true,
-      ),
-    )
+    append(it.typeKey.render(short, includeQualifier = false))
+
     if (format.isCall) {
       // Put the receiver in parens for context
       append(')')
@@ -361,14 +348,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
     }
   if (paramsToDisplay.isNotEmpty()) {
     paramsToDisplay.joinTo(this, ", ", prefix = "(", postfix = ")") {
-      it.name.asString() +
-        ": " +
-        it.typeKey.renderWithOptions(
-          short = short,
-          includeQualifier = true,
-          useOriginalQualifier = true,
-          omitDefaultedArguments = true,
-        )
+      it.name.asString() + ": " + it.typeKey.renderDeclaredKey(short)
     }
   } else if (!isProperty) {
     append("()")
@@ -376,12 +356,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
 
   if (typeKey != null && !(declaration is IrFunction && type.isUnit())) {
     append(": ")
-    val returnTypeString =
-      typeKey.renderWithOptions(
-        short = short,
-        includeQualifier = false,
-        useOriginalQualifier = true,
-      )
+    val returnTypeString = typeKey.render(short = short, includeQualifier = false)
     if (underlineTypeKey) {
       appendLineWithUnderlinedContent(returnTypeString)
     } else {

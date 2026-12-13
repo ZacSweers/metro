@@ -74,15 +74,14 @@ internal class IrContextualTypeKey(
     useRelativeClassNames: Boolean,
     omitDefaultedArguments: Boolean,
   ): String = buildString {
-    val qualifierToRender = typeKey.qualifier.takeIf { includeQualifier }
     val qualifier =
-      if (qualifierToRender == null) {
-        null
-      } else if (omitDefaultedArguments) {
-        qualifierToRender.renderForDiagnostic(short, useRelativeClassNames = useRelativeClassNames)
-      } else {
-        qualifierToRender.render(short, useRelativeClassNames = useRelativeClassNames)
-      }
+      typeKey.qualifier
+        .takeIf { includeQualifier }
+        ?.render(
+          short,
+          useRelativeClassNames = useRelativeClassNames,
+          omitDefaultedArguments = omitDefaultedArguments,
+        )
 
     append(
       wrappedType.render(qualifier) { type ->
