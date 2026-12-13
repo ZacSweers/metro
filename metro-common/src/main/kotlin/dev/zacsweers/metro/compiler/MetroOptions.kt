@@ -10,6 +10,7 @@ import java.nio.file.Paths
 import java.util.Locale
 import kotlin.io.path.createDirectories
 import kotlinx.serialization.KSerializer
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 import kotlinx.serialization.UseSerializers
@@ -30,6 +31,9 @@ public const val DEFAULT_STATEMENTS_PER_INIT_FUN: Int = 25
 // Matches the default statements per init function, which is about the size where inlining a
 // builder starts to crowd its reader's method.
 public const val DEFAULT_MULTIBINDING_GETTER_THRESHOLD: Int = 25
+
+// Maximum number of consecutive bindings to inline before inserting a getter.
+private const val DEFAULT_MAX_INLINE_BINDING_DEPTH = 64
 
 // Default is lower than Dagger's 3500 to be more aggressive with sharding since Kotlin classes
 // reach JVM limits earlier than Java ones.
@@ -305,7 +309,7 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       valueDescription = "<positive finite float>",
       description =
         "Scale chunking limits for generated functions. Defaults to 0.8 when runtime tracing is " +
-          "active and 1.0 otherwise.",
+          "enabled and 1.0 otherwise.",
       required = false,
       allowMultipleOccurrences = false,
       valueMapper = { input ->
@@ -1278,18 +1282,21 @@ public class MetroOptions(
     MetroOption.ENABLE_PRIVATE_PROVIDER_PROPERTIES.raw.defaultValue.expectAs(),
   public val shrinkUnusedBindings: Boolean =
     MetroOption.SHRINK_UNUSED_BINDINGS.raw.defaultValue.expectAs(),
-  /** An explicit override. When absent, IR chooses the factor based on runtime tracing. */
+  /** An explicit override. The default depends on [enableRuntimeTracing]. */
   public val functionChunkingFactor: Float? = null,
-  public val statementsPerInitFun: Int =
+  @SerialName("statementsPerInitFun")
+  private val rawStatementsPerInitFun: Int =
     MetroOption.STATEMENTS_PER_INIT_FUN.raw.defaultValue.expectAs(),
   public val enableGraphSharding: Boolean =
     MetroOption.ENABLE_GRAPH_SHARDING.raw.defaultValue.expectAs(),
   public val keysPerGraphShard: Int = MetroOption.KEYS_PER_GRAPH_SHARD.raw.defaultValue.expectAs(),
   public val mergedSupertypeChunkSize: Int =
     MetroOption.MERGED_SUPERTYPE_CHUNK_SIZE.raw.defaultValue.expectAs(),
-  public val multibindingChunkSize: Int =
+  @SerialName("multibindingChunkSize")
+  private val rawMultibindingChunkSize: Int =
     MetroOption.MULTIBINDING_CHUNK_SIZE.raw.defaultValue.expectAs(),
-  public val multibindingGetterThreshold: Int =
+  @SerialName("multibindingGetterThreshold")
+  private val rawMultibindingGetterThreshold: Int =
     MetroOption.MULTIBINDING_GETTER_THRESHOLD.raw.defaultValue.expectAs(),
   public val forceProviderGetters: Boolean =
     MetroOption.FORCE_PROVIDER_GETTERS.raw.defaultValue.expectAs(),
@@ -1461,6 +1468,36 @@ public class MetroOptions(
   public val companionMode: CompanionMode =
     CompanionMode.parse(MetroOption.COMPANION_MODE.raw.defaultValue.expectAs()),
 ) {
+  // Keep the original limits for serialization and toBuilder() so we only apply the factor once.
+  @Transient
+  private val effectiveFunctionChunkingFactor: Float =
+    functionChunkingFactor
+      ?: if (enableRuntimeTracing) {
+        0.8f
+      } else {
+        1f
+      }
+
+  @Transient public val statementsPerInitFun: Int = scaleFunctionLimit(rawStatementsPerInitFun)
+
+  // Sizes below two disable chunking.
+  @Transient
+  public val multibindingChunkSize: Int = scaleFunctionLimit(rawMultibindingChunkSize, minimum = 2)
+
+  @Transient
+  public val multibindingGetterThreshold: Int = scaleFunctionLimit(rawMultibindingGetterThreshold)
+
+  @Transient
+  public val maxInlineBindingDepth: Int = scaleFunctionLimit(DEFAULT_MAX_INLINE_BINDING_DEPTH)
+
+  private fun scaleFunctionLimit(value: Int, minimum: Int = 1): Int {
+    if (value < minimum || effectiveFunctionChunkingFactor == 1f) {
+      return value
+    }
+
+    return (value * effectiveFunctionChunkingFactor).toInt().coerceAtLeast(minimum)
+  }
+
   @Transient
   public val providerTypes: Set<ClassId> = buildSet {
     add(MetroClassIds.provider)
@@ -1713,12 +1750,12 @@ public class MetroOptions(
     public var enablePrivateProviderProperties: Boolean = base.enablePrivateProviderProperties
     public var shrinkUnusedBindings: Boolean = base.shrinkUnusedBindings
     public var functionChunkingFactor: Float? = base.functionChunkingFactor
-    public var statementsPerInitFun: Int = base.statementsPerInitFun
+    public var statementsPerInitFun: Int = base.rawStatementsPerInitFun
     public var enableGraphSharding: Boolean = base.enableGraphSharding
     public var keysPerGraphShard: Int = base.keysPerGraphShard
     public var mergedSupertypeChunkSize: Int = base.mergedSupertypeChunkSize
-    public var multibindingChunkSize: Int = base.multibindingChunkSize
-    public var multibindingGetterThreshold: Int = base.multibindingGetterThreshold
+    public var multibindingChunkSize: Int = base.rawMultibindingChunkSize
+    public var multibindingGetterThreshold: Int = base.rawMultibindingGetterThreshold
     public var forceProviderGetters: Boolean = base.forceProviderGetters
     public var enableSwitchingProviders: Boolean = base.enableSwitchingProviders
     public var publicScopedProviderSeverity: DiagnosticSeverity = base.publicScopedProviderSeverity
@@ -2225,12 +2262,12 @@ public class MetroOptions(
         enablePrivateProviderProperties = enablePrivateProviderProperties,
         shrinkUnusedBindings = shrinkUnusedBindings,
         functionChunkingFactor = functionChunkingFactor,
-        statementsPerInitFun = statementsPerInitFun,
+        rawStatementsPerInitFun = statementsPerInitFun,
         enableGraphSharding = enableGraphSharding,
         keysPerGraphShard = keysPerGraphShard,
         mergedSupertypeChunkSize = mergedSupertypeChunkSize,
-        multibindingChunkSize = multibindingChunkSize,
-        multibindingGetterThreshold = multibindingGetterThreshold,
+        rawMultibindingChunkSize = multibindingChunkSize,
+        rawMultibindingGetterThreshold = multibindingGetterThreshold,
         forceProviderGetters = forceProviderGetters,
         enableSwitchingProviders = enableSwitchingProviders,
         publicScopedProviderSeverity = publicScopedProviderSeverity,

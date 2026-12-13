@@ -7,16 +7,11 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyCollector.CollectedProperty
 
 /**
- * Default depth of an inline binding chain. [BindingExpressionDepthLimiter] walks the graph without
- * recursion to insert getters at the effective depth limit.
- */
-internal const val MAX_INLINE_BINDING_DEPTH = 64
-
-/**
  * Limits binding expression depth by inserting graph getter properties.
  *
- * Getter properties keep unscoped bindings unscoped while limiting both expression-generation
- * recursion and the depth of generated Kotlin IR.
+ * Walks the graph without recursion to insert getters at the effective depth limit. Getter
+ * properties keep unscoped bindings unscoped while limiting both expression-generation recursion
+ * and the depth of generated Kotlin IR.
  *
  * Before
  *

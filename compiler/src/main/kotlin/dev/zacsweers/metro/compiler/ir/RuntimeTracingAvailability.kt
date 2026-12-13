@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.compiler.symbols.Symbols
 
 /**
  * Caches runtime-tracing availability for this IR compilation.
@@ -14,29 +13,24 @@ import dev.zacsweers.metro.compiler.symbols.Symbols
  */
 @Inject
 @SingleIn(IrScope::class)
-internal class RuntimeTracingAvailability(symbols: Symbols) {
+internal class RuntimeTracingAvailability(context: IrMetroContext) {
   val unavailableReason: String? by irLazy {
     when {
-      !symbols.options.enableRuntimeTracing -> "Runtime tracing is not enabled."
-      !symbols.pluginContext.platform.supportsTracing() ->
-        "Runtime tracing is not supported on the given platform (${symbols.pluginContext.platform})."
-      symbols.tracer == null -> "androidx.tracing.Tracer is missing from the classpath."
-      !symbols.hasTracingRuntime() -> "Metro tracing infra is missing from the classpath."
+      !context.options.enableRuntimeTracing -> "Runtime tracing is not enabled."
+      !context.platform.supportsTracing() ->
+        "Runtime tracing is not supported on the given platform (${context.platform})."
+      context.metroSymbols.tracer == null ->
+        "androidx.tracing.Tracer is missing from the classpath."
+      context.metroSymbols.metroTraceContext == null ||
+        context.metroSymbols.metroTraceContextTrace == null ||
+        context.metroSymbols.metroTraceContextInstant == null ||
+        context.metroSymbols.metroTraceContextChild == null ||
+        context.metroSymbols.tracedMembersInjector == null ||
+        context.metroSymbols.tracedProvider == null ->
+        "Metro tracing infra is missing from the classpath."
       else -> null
     }
   }
 
   fun isAvailable(): Boolean = unavailableReason == null
-
-  private fun Symbols.hasTracingRuntime(): Boolean {
-    if (metroTraceContext == null || metroTraceContextTrace == null) {
-      return false
-    }
-
-    if (metroTraceContextInstant == null || metroTraceContextChild == null) {
-      return false
-    }
-
-    return tracedMembersInjector != null && tracedProvider != null
-  }
 }

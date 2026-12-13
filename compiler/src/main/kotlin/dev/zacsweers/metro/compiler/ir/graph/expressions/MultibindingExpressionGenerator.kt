@@ -132,7 +132,7 @@ internal class MultibindingExpressionGenerator(
   }
 
   private fun shouldChunk(count: Int): Boolean {
-    val size = functionChunkingLimits.multibindingChunkSize
+    val size = options.multibindingChunkSize
     return size >= 2 && count > size
   }
 
@@ -159,9 +159,9 @@ internal class MultibindingExpressionGenerator(
     // A helper also has to fit in one shard when sharding is on.
     val chunkSize =
       if (options.enableGraphSharding) {
-        minOf(functionChunkingLimits.multibindingChunkSize, options.keysPerGraphShard)
+        minOf(options.multibindingChunkSize, options.keysPerGraphShard)
       } else {
-        functionChunkingLimits.multibindingChunkSize
+        options.multibindingChunkSize
       }
 
     var localStart = 0

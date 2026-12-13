@@ -114,6 +114,9 @@ abstract class MetroCompilerTest {
   }
 
   private fun MetroOptions.toPluginOptions(processor: CommandLineProcessor): List<PluginOption> {
+    // The compiler applies the factor when it reads these limits.
+    val rawOptions = toBuilder()
+
     return sequence {
       for (entry in MetroOption.entries) {
         val option =
@@ -154,14 +157,16 @@ abstract class MetroCompilerTest {
               processor.option(entry.raw.cliOption, factor)
             }
 
-            STATEMENTS_PER_INIT_FUN -> processor.option(entry.raw.cliOption, statementsPerInitFun)
+            STATEMENTS_PER_INIT_FUN ->
+              processor.option(entry.raw.cliOption, rawOptions.statementsPerInitFun)
             ENABLE_GRAPH_SHARDING -> processor.option(entry.raw.cliOption, enableGraphSharding)
             KEYS_PER_GRAPH_SHARD -> processor.option(entry.raw.cliOption, keysPerGraphShard)
             MERGED_SUPERTYPE_CHUNK_SIZE ->
               processor.option(entry.raw.cliOption, mergedSupertypeChunkSize)
-            MULTIBINDING_CHUNK_SIZE -> processor.option(entry.raw.cliOption, multibindingChunkSize)
+            MULTIBINDING_CHUNK_SIZE ->
+              processor.option(entry.raw.cliOption, rawOptions.multibindingChunkSize)
             MULTIBINDING_GETTER_THRESHOLD ->
-              processor.option(entry.raw.cliOption, multibindingGetterThreshold)
+              processor.option(entry.raw.cliOption, rawOptions.multibindingGetterThreshold)
             FORCE_PROVIDER_GETTERS -> processor.option(entry.raw.cliOption, forceProviderGetters)
             PUBLIC_SCOPED_PROVIDER_SEVERITY ->
               processor.option(entry.raw.cliOption, publicScopedProviderSeverity)

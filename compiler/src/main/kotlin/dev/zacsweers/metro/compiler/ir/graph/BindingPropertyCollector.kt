@@ -338,7 +338,7 @@ internal class BindingPropertyCollector(
     // factory access.
     visitKeys(sortedKeys.asReversed())
 
-    val maxInlineBindingDepth = metroContext.functionChunkingLimits.maxInlineBindingDepth
+    val maxInlineBindingDepth = metroContext.options.maxInlineBindingDepth
     if (reachableKeys.size >= maxInlineBindingDepth) {
       BindingExpressionDepthLimiter(
           graph = graph,
@@ -664,9 +664,7 @@ internal class BindingPropertyCollector(
         // A large collection gets its own getter even with one reader. Inlining it could push a
         // reader like an init chunk or switching branch past method size limits. A lone accessor
         // reader already holds the code in its own method.
-        val isLarge =
-          binding.sourceBindings.size >
-            metroContext.functionChunkingLimits.multibindingGetterThreshold
+        val isLarge = binding.sourceBindings.size > metroContext.options.multibindingGetterThreshold
         val keepsGetterForSize = isLarge && !node.isHostedByAccessor
         val isReservedByChild = graph.hasReservedKey(key)
         if (isShared || keepsGetterForSize || isReservedByChild) {

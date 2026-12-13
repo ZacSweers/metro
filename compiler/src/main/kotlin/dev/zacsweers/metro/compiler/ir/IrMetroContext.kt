@@ -48,7 +48,6 @@ internal interface IrMetroContext : IrPluginContext, CompatContext {
   /** Metro-owned because Kotlin 2.5 no longer exposes a collector through [IrPluginContext]. */
   val metroMessageCollector: MessageCollector
   val options: MetroOptions
-  val functionChunkingLimits: FunctionChunkingLimits
   val icCapabilities: IcCapabilities
   val coroutinesRuntimeAvailability: CoroutinesRuntimeAvailability
 
@@ -155,7 +154,6 @@ internal class IrMetroContextImpl(
   override val pluginContext: IrPluginContext,
   override val metroMessageCollector: MessageCollector,
   symbols: Symbols,
-  tracingAvailability: RuntimeTracingAvailability,
   override val coroutinesRuntimeAvailability: CoroutinesRuntimeAvailability,
   override val options: MetroOptions,
   override val icCapabilities: IcCapabilities,
@@ -171,10 +169,6 @@ internal class IrMetroContextImpl(
   @ReportFile("expectActualReports.csv") expectActualFile: Lazy<Path?>,
 ) : IrMetroContext, IrPluginContext by pluginContext, CompatContext by compatContext {
   override val metroSymbols: Symbols = symbols
-
-  override val functionChunkingLimits by irLazy {
-    FunctionChunkingLimits(options, runtimeTracingEnabled = tracingAvailability.isAvailable())
-  }
 
   override val logFile: Path? by logFile
   override val lookupFile: Path? by lookupFile

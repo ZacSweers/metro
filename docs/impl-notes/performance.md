@@ -414,7 +414,7 @@ Keep provider-valued maps distinct from instance-valued maps. They have differen
 
 ### Function chunking
 
-`IrMetroContext` computes `FunctionChunkingLimits` once per compilation. It uses [`function-chunking-factor`](../performance.md#function-chunking-factor) when supplied and consults `RuntimeTracingAvailability` for the default. The original limits in `MetroOptions` stay unchanged.
+`MetroOptions` applies [`function-chunking-factor`](../performance.md#function-chunking-factor) when it computes the limits that generators read. Serialization and `toBuilder()` use the original inputs so rebuilding the options applies the factor only once.
 
 ### Binding expression depth
 

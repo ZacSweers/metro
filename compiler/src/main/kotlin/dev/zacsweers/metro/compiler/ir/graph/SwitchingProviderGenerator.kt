@@ -3,9 +3,9 @@
 package dev.zacsweers.metro.compiler.ir.graph
 
 import androidx.collection.emptyIntObjectMap
+import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.ir.FunctionChunkingLimits
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.canonicalize
@@ -262,16 +262,16 @@ internal class SwitchingProviderGenerator(
   /**
    * Adds the `invoke(): T` function that implements Provider<T> or SuspendProvider<T>.
    *
-   * We split dispatch into helpers when the binding count exceeds
-   * [FunctionChunkingLimits.statementsPerInitFun]. Dividing the binding ID by that limit selects a
-   * helper directly. This avoids both JVM method size limits and a linear chain of helper calls.
+   * If there are more bindings than [MetroOptions.statementsPerInitFun], bindings are grouped by
+   * their ID divided by that limit. The main function selects one private helper directly to avoid
+   * both JVM method size limits and a linear chain of helper calls.
    */
   private fun IrClass.addInvokeFunction(
     typeParam: IrTypeParameter,
     graphProperty: IrProperty,
     idProperty: IrProperty,
   ) {
-    val chunkSize = functionChunkingLimits.statementsPerInitFun
+    val chunkSize = options.statementsPerInitFun
 
     if (localBindings.size <= chunkSize) {
       addMainInvokeFunction(

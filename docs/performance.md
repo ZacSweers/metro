@@ -319,7 +319,7 @@ Default `0` disables chunking. Each chunk holds up to N contributions plus their
 
 ### `function-chunking-factor`
 
-Lower `function-chunking-factor` to split large generated functions and getters into helpers sooner. The default is `1.0`. Metro uses `0.8` with [runtime tracing](#runtime-tracing) to leave room for instrumentation. An explicit value overrides either default.
+Lower `function-chunking-factor` to split large generated functions and getters into helpers sooner. The default is `1.0`. Enabling [runtime tracing](#runtime-tracing) changes the default to `0.8` on all targets to leave room for instrumentation. An explicit value overrides either default.
 
 ```kotlin
 metro {
