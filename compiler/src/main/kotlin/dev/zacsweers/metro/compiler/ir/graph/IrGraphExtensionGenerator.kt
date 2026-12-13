@@ -16,13 +16,13 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
-import dev.zacsweers.metro.compiler.ir.linkDeclarationsInCompilation
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
 import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
+import dev.zacsweers.metro.compiler.ir.trackClassMemberChanges
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.safeNestedSimpleName
@@ -66,7 +66,7 @@ internal class IrGraphExtensionGenerator(
   ): IrClass {
     return generatedClassesCache.getOrPut(CacheKey(typeKey, parentGraph.classIdOrFail)) {
       val sourceGraph = typeKey.type.rawType()
-      linkDeclarationsInCompilation(parentGraph, sourceGraph)
+      trackClassMemberChanges(parentGraph, sourceGraph)
 
       val sourceSamFunction =
         contributedAccessor.ir

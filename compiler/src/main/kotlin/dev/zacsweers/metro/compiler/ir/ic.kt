@@ -19,6 +19,7 @@ import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.util.classId
+import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
@@ -26,6 +27,27 @@ import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.doNotAnalyze
+import org.jetbrains.kotlin.resolve.sam.SAM_LOOKUP_NAME
+
+/**
+ * Recompile [callingDeclaration] when [calleeClass] gains or loses members.
+ *
+ * We can link source files in the same compilation. Classes on the classpath have no source file to
+ * link. Kotlin invalidates [SAM_LOOKUP_NAME] when their members change, even for interfaces that
+ * aren't SAMs. This lets us track new members before we know their names.
+ *
+ * See https://github.com/ZacSweers/metro/issues/3252
+ */
+context(context: IrMetroContext)
+internal fun trackClassMemberChanges(callingDeclaration: IrDeclaration, calleeClass: IrClass) {
+  if (calleeClass.fileOrNull != null) {
+    linkDeclarationsInCompilation(callingDeclaration, calleeClass)
+    return
+  }
+
+  val members = CallableId(calleeClass.classIdOrFail, SAM_LOOKUP_NAME)
+  trackCallableLookup(callingDeclaration, members)
+}
 
 /**
  * This is a hack for IC using the [IrMetroContext.expectActualTracker] to link the
