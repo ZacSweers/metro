@@ -54,7 +54,7 @@ class AnvilInteropTest : MetroCompilerTest() {
           .trimIndent(),
       ),
       previousCompilationResult = libCompilation,
-      options = optionsBuilder.withAnvilInterop(),
+      optionsBuilder = optionsBuilder.withAnvilInterop(),
     ) {
       val graph = ExampleGraph.generatedImpl().createGraphWithNoArgs()
       val contributedInterface = graph.callProperty<Any>("contributedInterface")
@@ -81,7 +81,7 @@ class AnvilInteropTest : MetroCompilerTest() {
           """
             .trimIndent(),
         ),
-        options = optionsBuilder.withAnvilInterop(),
+        optionsBuilder = optionsBuilder.withAnvilInterop(),
       )
 
     compile(
@@ -107,7 +107,7 @@ class AnvilInteropTest : MetroCompilerTest() {
           .trimIndent(),
       ),
       previousCompilationResult = previousCompilation,
-      options =
+      optionsBuilder =
         optionsBuilder
           .withAnvilInterop()
           .customQualifierAnnotations(setOf(ClassId.fromString("test/ThirdPartyQualifier"))),

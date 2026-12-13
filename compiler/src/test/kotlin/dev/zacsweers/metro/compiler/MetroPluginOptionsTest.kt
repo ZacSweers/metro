@@ -18,9 +18,9 @@ class MetroPluginOptionsTest : MetroCompilerTest() {
 
   @Test
   fun `a debug override only affects the current compilation`() {
-    val options = optionsBuilder.debug(false)
-    val first = prepareCompilation(options = options, debug = true)
-    val second = prepareCompilation(options = options)
+    val builder = optionsBuilder.debug(false)
+    val first = builder.prepareCompilation(debug = true)
+    val second = builder.prepareCompilation()
 
     assertThat(first.pluginOptions.single { it.optionName == "debug" }.optionValue)
       .isEqualTo("true")
@@ -30,13 +30,13 @@ class MetroPluginOptionsTest : MetroCompilerTest() {
 
   @Test
   fun `custom annotations share one argument and stay local to their builder`() {
-    val options =
+    val builder =
       optionsBuilder.customQualifierAnnotations(
         setOf(ClassId.fromString("test/First"), ClassId.fromString("test/Second")),
       )
 
-    val configured = prepareCompilation(options = options)
-    val defaults = prepareCompilation()
+    val configured = builder.prepareCompilation()
+    val defaults = optionsBuilder.prepareCompilation()
 
     assertThat(configured.pluginOptions.single { it.optionName == "custom-qualifier" }.optionValue)
       .isEqualTo("test/First:test/Second")
@@ -45,8 +45,8 @@ class MetroPluginOptionsTest : MetroCompilerTest() {
 
   @Test
   fun `an explicit empty function injection override sends an empty argument`() {
-    val options = optionsBuilder.apply { functionInjectAnnotationsOverride = emptySet() }
-    val arguments = prepareCompilation(options = options).pluginOptions
+    val builder = optionsBuilder.apply { functionInjectAnnotationsOverride = emptySet() }
+    val arguments = builder.prepareCompilation().pluginOptions
 
     assertThat(
         arguments.single { it.optionName == "function-inject-annotations-override" }.optionValue,
@@ -56,13 +56,14 @@ class MetroPluginOptionsTest : MetroCompilerTest() {
 
   @Test
   fun `each diagnostic level gets its own argument`() {
-    val options = optionsBuilder.apply {
+    val builder = optionsBuilder.apply {
       diagnosticLevels["SUGGEST_CLASS_INJECTION"] = MetroOptions.DiagnosticSeverity.ERROR
       diagnosticLevels["MAP_KEY_WITHOUT_INTO_MAP"] = MetroOptions.DiagnosticSeverity.WARN
     }
 
     val levels =
-      prepareCompilation(options = options)
+      builder
+        .prepareCompilation()
         .pluginOptions
         .filter { it.optionName == "diagnostic-level" }
         .map { it.optionValue }
@@ -73,7 +74,7 @@ class MetroPluginOptionsTest : MetroCompilerTest() {
 
   @Test
   fun `the compiler receives the original limits and explicit factor`() {
-    val options = optionsBuilder.apply {
+    val builder = optionsBuilder.apply {
       functionChunkingFactor = 0.5f
       statementsPerInitFun = 10
       multibindingChunkSize = 12
@@ -81,7 +82,7 @@ class MetroPluginOptionsTest : MetroCompilerTest() {
     }
 
     val arguments =
-      prepareCompilation(options = options).pluginOptions.associate {
+      builder.prepareCompilation().pluginOptions.associate {
         it.optionName to it.optionValue
       }
 
@@ -93,8 +94,8 @@ class MetroPluginOptionsTest : MetroCompilerTest() {
 
   @Test
   fun `the compiler chooses the default factor when tracing is enabled`() {
-    val options = optionsBuilder.apply { enableRuntimeTracing = true }
-    val arguments = prepareCompilation(options = options).pluginOptions.map { it.optionName }
+    val builder = optionsBuilder.apply { enableRuntimeTracing = true }
+    val arguments = builder.prepareCompilation().pluginOptions.map { it.optionName }
 
     assertThat(arguments).doesNotContain("function-chunking-factor")
   }

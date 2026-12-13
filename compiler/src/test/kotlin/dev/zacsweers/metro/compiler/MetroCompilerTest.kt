@@ -66,9 +66,8 @@ abstract class MetroCompilerTest {
 
   private var compilationCount = 0
 
-  protected fun prepareCompilation(
+  protected fun MetroOptions.Builder.prepareCompilation(
     vararg sourceFiles: SourceFile,
-    options: MetroOptions.Builder = optionsBuilder,
     debug: Boolean = MetroOption.DEBUG.raw.defaultValue.expectAs(),
     previousCompilationResult: JvmCompilationResult? = null,
     compilationName: String = "compilation${compilationCount++}",
@@ -78,7 +77,7 @@ abstract class MetroCompilerTest {
       compilerPluginRegistrars = listOf(MetroCompilerPluginRegistrar())
       val processor = MetroCommandLineProcessor()
       commandLineProcessors = listOf(processor)
-      pluginOptions = options.toPluginOptions(processor, forceDebug = debug)
+      pluginOptions = toPluginOptions(processor, forceDebug = debug)
       val fixtureClasspath = System.getProperty("metro.compilerFixtureClasspath")
       classpaths = fixtureClasspath.split(File.pathSeparator).map(::File)
       kotlinStdLibJar = null
@@ -294,7 +293,7 @@ abstract class MetroCompilerTest {
   @IgnorableReturnValue
   protected fun compile(
     vararg sourceFiles: SourceFile,
-    options: MetroOptions.Builder = optionsBuilder,
+    optionsBuilder: MetroOptions.Builder = this.optionsBuilder,
     debug: Boolean = MetroOption.DEBUG.raw.defaultValue.expectAs(),
     expectedExitCode: KotlinCompilation.ExitCode = KotlinCompilation.ExitCode.OK,
     compilationBlock: KotlinCompilation.() -> Unit = {},
@@ -304,9 +303,9 @@ abstract class MetroCompilerTest {
   ): JvmCompilationResult {
     val cleaningOutput = Buffer()
     val compilation =
-      prepareCompilation(
+      optionsBuilder
+        .prepareCompilation(
           sourceFiles = sourceFiles,
-          options = options,
           debug = debug,
           previousCompilationResult = previousCompilationResult,
           compilationName = compilationName,
