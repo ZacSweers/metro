@@ -738,7 +738,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
   class GraphDependency(
     val ownerKey: IrTypeKey,
     @Poko.Skip val graph: IrClass,
-    @Poko.Skip val getter: IrSimpleFunction? = null,
+    val getter: IrSimpleFunction? = null,
     override val typeKey: IrTypeKey,
     /**
      * Token for accessing a parent graph's property. This is set during validation and resolved to
