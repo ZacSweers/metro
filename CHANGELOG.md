@@ -20,10 +20,17 @@ Graph metadata reports now include each graph's `sourceFile` and each binding's 
 
 - **[IDEA]** Add the **Convert graph extension to standalone graph** intention. After the task generates an extension's `Dependencies` interface, the intention changes the extension to a `@DependencyGraph` that includes the interface and updates the parent graphs that created it.
 
-See the [graph analysis docs](https://zacsweers.github.io/metro/latest/graph-analysis#generating-graph-dependencies-interfaces) and [#1911](https://github.com/ZacSweers/metro/issues/1911).
+See the [graph analysis docs](https://zacsweers.github.io/metro/latest/graph-analysis#generating-graph-dependencies-interfaces).
+
+### Enhancements
+
+- **[FIR]** Starting with Kotlin `2.5.20-dev-6103`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
+- **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-6103`.
 
 ### Fixes
 
+- **[IR]** Fix a `ClassCastException` when a generated factory uses a default value for a `Provider<T>` or `Lazy<T>` constructor parameter.
+- **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
 
 1.6.1

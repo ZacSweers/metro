@@ -93,7 +93,7 @@ import org.jetbrains.kotlin.name.Name
 /** Generates Circuit factory declarations before Metro's IR pipeline consumes them. */
 public class CircuitIrDeclarationGenerationExtension
 private constructor(
-  private val function0Types: Set<ClassId>,
+  private val wrapperTypes: Set<ClassId>,
   private val assistedFactoryAnnotations: Set<ClassId>,
   private val injectAnnotations: Set<ClassId>,
   private val qualifierAnnotations: Set<ClassId>,
@@ -105,7 +105,7 @@ private constructor(
       compatContext: CompatContext,
     ): CircuitIrDeclarationGenerationExtension {
       return CircuitIrDeclarationGenerationExtension(
-        function0Types = classIds.function0Types,
+        wrapperTypes = classIds.circuitWrapperTypes,
         assistedFactoryAnnotations = classIds.assistedFactoryAnnotations,
         injectAnnotations = classIds.allInjectAnnotations,
         qualifierAnnotations = classIds.qualifierAnnotations,
@@ -118,7 +118,7 @@ private constructor(
     val targetResolver =
       CircuitIrFactoryTargetResolver(
         pluginContext = pluginContext,
-        function0Types = function0Types,
+        wrapperTypes = wrapperTypes,
         assistedFactoryAnnotations = assistedFactoryAnnotations,
         injectAnnotations = injectAnnotations,
         qualifierAnnotations = qualifierAnnotations,
@@ -144,7 +144,7 @@ private constructor(
  */
 public class CircuitIrExtension(
   private val generateClassesInIr: Boolean,
-  private val function0Types: Set<ClassId>,
+  private val wrapperTypes: Set<ClassId>,
   private val assistedFactoryAnnotations: Set<ClassId>,
   private val injectAnnotations: Set<ClassId>,
   private val qualifierAnnotations: Set<ClassId>,
@@ -158,7 +158,7 @@ public class CircuitIrExtension(
     ): CircuitIrExtension {
       return CircuitIrExtension(
         generateClassesInIr = generateClassesInIr,
-        function0Types = classIds.function0Types,
+        wrapperTypes = classIds.circuitWrapperTypes,
         assistedFactoryAnnotations = classIds.assistedFactoryAnnotations,
         injectAnnotations = classIds.allInjectAnnotations,
         qualifierAnnotations = classIds.qualifierAnnotations,
@@ -175,7 +175,7 @@ public class CircuitIrExtension(
     val targetResolver =
       CircuitIrFactoryTargetResolver(
         pluginContext = pluginContext,
-        function0Types = function0Types,
+        wrapperTypes = wrapperTypes,
         assistedFactoryAnnotations = assistedFactoryAnnotations,
         injectAnnotations = injectAnnotations,
         qualifierAnnotations = qualifierAnnotations,
@@ -186,7 +186,7 @@ public class CircuitIrExtension(
         pluginContext = pluginContext,
         symbols = symbols,
         generateClassesInIr = generateClassesInIr,
-        function0Types = function0Types,
+        wrapperTypes = wrapperTypes,
         targetResolver = targetResolver,
         compatContext = compatContext,
       )
@@ -196,7 +196,7 @@ public class CircuitIrExtension(
 
 private class CircuitIrFactoryTargetResolver(
   private val pluginContext: IrPluginContext,
-  private val function0Types: Set<ClassId>,
+  private val wrapperTypes: Set<ClassId>,
   private val assistedFactoryAnnotations: Set<ClassId>,
   private val injectAnnotations: Set<ClassId>,
   private val qualifierAnnotations: Set<ClassId>,
@@ -402,7 +402,7 @@ private class CircuitIrFactoryTargetResolver(
 
   private fun injectableParamType(paramType: IrType): IrType {
     val paramClassId = paramType.classOrNull?.owner?.classId
-    val isAlreadyWrapped = paramClassId.isCircuitProviderParameterType(function0Types)
+    val isAlreadyWrapped = paramClassId in wrapperTypes
     return if (isAlreadyWrapped) {
       paramType
     } else {
@@ -571,7 +571,7 @@ private class CircuitIrFactoryTransformer(
   private val pluginContext: IrPluginContext,
   private val symbols: CircuitSymbols.Ir,
   private val generateClassesInIr: Boolean,
-  private val function0Types: Set<ClassId>,
+  private val wrapperTypes: Set<ClassId>,
   private val targetResolver: CircuitIrFactoryTargetResolver,
   private val compatContext: CompatContext,
 ) : IrElementTransformerVoid(), CompatContext by compatContext {
@@ -823,7 +823,7 @@ private class CircuitIrFactoryTransformer(
           val field = fieldsByName[ctorParam.name] ?: continue
           val fieldGet = irGetField(irGet(thisReceiver), field)
           val paramClassId = ctorParam.type.classOrNull?.owner?.classId
-          val isAlreadyWrapped = paramClassId.isCircuitProviderParameterType(function0Types)
+          val isAlreadyWrapped = paramClassId in wrapperTypes
           arguments[ctorParam.indexInParameters] =
             if (isAlreadyWrapped) {
               fieldGet
@@ -985,7 +985,7 @@ private class CircuitIrFactoryTransformer(
         // If so, the field type matches and we pass it through without invoking.
         val paramType = param.type
         val paramClassId = paramType.classOrNull?.owner?.classId
-        val isAlreadyWrapped = paramClassId.isCircuitProviderParameterType(function0Types)
+        val isAlreadyWrapped = paramClassId in wrapperTypes
 
         val localVar =
           if (isAlreadyWrapped) {
@@ -1263,13 +1263,15 @@ private class CircuitIrFactoryTransformer(
   }
 }
 
-private fun ClassId?.isCircuitProviderParameterType(function0Types: Set<ClassId>): Boolean {
-  val classId = this ?: return false
-  if (classId in Symbols.ClassIds.commonMetroProviders) return true
-  if (classId == Symbols.ClassIds.Lazy) return true
-  if (classId == Symbols.ClassIds.metroSuspendProvider) return true
-  return classId in function0Types
-}
+// Keep factory declarations and create() bodies in sync with the wrappers recognized by FIR.
+private val ClassIds.circuitWrapperTypes: Set<ClassId>
+  get() = buildSet {
+    addAll(Symbols.ClassIds.commonMetroProviders)
+    addAll(providerTypes)
+    addAll(lazyTypes)
+    addAll(suspendProviderModelingTypes)
+    addAll(suspendLazyTypes)
+  }
 
 private data class CircuitIrConstructorParam(
   val name: Name,

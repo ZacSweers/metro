@@ -86,6 +86,7 @@ internal class ReportFixture(
     isProperty: Boolean = true,
     wrapperType: String? = null,
     isInherited: Boolean = false,
+    isSuspend: Boolean = false,
   ) {
     accessors +=
       AccessorMetadata(
@@ -94,6 +95,7 @@ internal class ReportFixture(
         wrapperType = wrapperType,
         name = name,
         isProperty = isProperty,
+        isSuspend = isSuspend,
         isInherited = isInherited,
         declaringGraph =
           if (isInherited) {

@@ -12,11 +12,26 @@ import org.jetbrains.kotlin.diagnostics.DiagnosticFactory2DelegateProvider
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
 import org.jetbrains.kotlin.diagnostics.Severity
 import org.jetbrains.kotlin.fir.declarations.FirFile
+import org.jetbrains.kotlin.fir.extensions.predicate.DeclarationType
+import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
+import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.matching
+import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.or
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
 import org.jetbrains.kotlin.fir.scopes.FirScope
 
-/** Adapts diagnostics and type-resolution configuration to Kotlin 2.5.20-dev-6103. */
+/**
+ * Adapts FIR predicates, diagnostics and type-resolution configuration to Kotlin 2.5.20-dev-6103.
+ */
 public class CompatContextImpl : CompatContext by DelegateType() {
+  override fun matchingClasses(predicate: LookupPredicate): LookupPredicate =
+    predicate.matching(DeclarationType.CLASS)
+
+  override fun matchingTopLevelFunctions(predicate: LookupPredicate): LookupPredicate =
+    predicate.matching(DeclarationType.TOP_LEVEL_FUNCTION)
+
+  override fun matchingClassesOrTopLevelFunctions(predicate: LookupPredicate): LookupPredicate =
+    matchingClasses(predicate) or matchingTopLevelFunctions(predicate)
+
   override fun KtDiagnosticsContainer.diagnosticFactory0Compat(
     severity: Severity,
     positioningStrategy: AbstractSourceElementPositioningStrategy,

@@ -250,6 +250,37 @@ class GenerateGraphDependenciesTest {
   }
 
   @Test
+  fun `the task leaves source files outside the project directory alone`() {
+    val fixture =
+      object : MetroProject(multiplatform = false) {
+        override fun buildGradleProject() = multiModuleProject {
+          root {
+            sources(source("@GraphExtension interface SharedGraph", "SharedGraph"))
+          }
+          subproject("app") {
+            sources(
+              source("@DependencyGraph interface Parent { val shared: SharedGraph }", "Parent"),
+            )
+            buildScript {
+              withKotlin(
+                buildMetroBlock() +
+                  """kotlin.sourceSets.named("main") { kotlin.srcDir("../src/main/kotlin") }""",
+              )
+            }
+          }
+        }
+      }
+    val project = fixture.gradleProject
+
+    build(project.rootDir, ":app:$TASK", "--graph=SharedGraph")
+
+    val file = "SharedGraphDependencies.kt"
+    assertThat(project.path("$SOURCE_DIR/$file").exists()).isFalse()
+    assertThat(project.path("app/build/generated/metro/graphDependencies/main/test/$file").exists())
+      .isTrue()
+  }
+
+  @Test
   fun `output options change where and how the file is written`() {
     val project = ChainProject(explicitApiWarning = true).gradleProject
     val outputDir = project.path("generated")

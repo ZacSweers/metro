@@ -37,7 +37,6 @@ private const val MULTIBINDING_ELEMENT_CLASS_ID = "dev/zacsweers/metro/internal/
  */
 @ExperimentalMetroGraphApi
 public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
-  private val contexts: List<ReportContext>
   private val reportsByExtension: Map<GraphExtensionType, List<ReportContext>>
 
   /** Problems with the reports themselves, like a `graphType` that doesn't decode. */
@@ -48,7 +47,7 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
 
   init {
     val problems = mutableListOf<String>()
-    contexts =
+    val contexts =
       graphs
         .sortedBy { it.graph }
         .map { report -> ReportContext(report, decodeExtensionType(report, problems)) }
@@ -83,9 +82,9 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
   public fun findExtension(name: String): GraphExtensionLookup {
     val query = name.trim()
 
-    val exact = extensionTypes.filter { it.fqName == query }
-    if (exact.size == 1) {
-      return GraphExtensionLookup.Found(exact.single())
+    val exact = extensionTypes.singleOrNull { it.fqName == query }
+    if (exact != null) {
+      return GraphExtensionLookup.Found(exact)
     }
 
     val bySuffix = extensionTypes.filter { it.fqName.endsWith(".$query") }
@@ -206,10 +205,11 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
 
       val matches =
         reusable[candidate.encodedKey].orEmpty().filter { accessor ->
-          when {
-            accessor.isProperty -> canUseProperty
-            candidate.requiresSuspend -> allowsFunction && accessor.isSuspend
-            else -> allowsFunction
+          if (accessor.isProperty) {
+            canUseProperty
+          } else {
+            // A suspend function would force synchronous callers in the new graph to suspend.
+            allowsFunction && accessor.isSuspend == candidate.requiresSuspend
           }
         }
       val match = matches.firstOrNull()
@@ -229,7 +229,7 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
         qualifierParameters = candidate.qualifierParameters,
         name = name,
         isProperty = isProperty,
-        isSuspend = match?.isSuspend ?: candidate.requiresSuspend,
+        isSuspend = candidate.requiresSuspend,
         qualifierOnGetter = isProperty && !allowsProperty,
         overridesParentAccessor = match != null,
         ownerGraphs = candidate.sortedOwners(targetReports),
@@ -525,9 +525,7 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
       for (sourceKey in sourceKeys) {
         val source = context.bindings[sourceKey] ?: continue
         val owner = scope.ownerOf(source)
-        if (owner == null) {
-          ownSources += source
-        } else if (scope.isAbove(owner)) {
+        if (owner != null && scope.isAbove(owner)) {
           ancestorSources += source to owner
         } else {
           ownSources += source
@@ -611,7 +609,6 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
 
         when (dependencyOwnership(context, dependency)) {
           Ownership.Ancestor -> {}
-          Ownership.AncestorProvider,
           Ownership.Transparent -> pending.addAll(dependency.dependencyKeys())
           Ownership.Extension -> return dependency
         }
@@ -632,7 +629,7 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
           // A scoped ancestor instance resolves entirely on the ancestor side.
           isGraphDependency -> Ownership.Ancestor
           // The ancestor's copy would resolve these dependencies itself, so they must match too.
-          else -> Ownership.AncestorProvider
+          else -> Ownership.Transparent
         }
       }
 
@@ -688,10 +685,7 @@ public class GraphDependenciesResolver(graphs: List<GraphMetadata>) {
     /** An ancestor owns the instance. Its dependencies don't matter. */
     Ancestor,
 
-    /** An inherited provider. Its dependencies must also be ancestor-owned. */
-    AncestorProvider,
-
-    /** Builds the same way on either side when its dependencies do. */
+    /** An inherited provider or other binding that resolves the same way if its dependencies do. */
     Transparent,
 
     /** The target or a descendant owns it. */

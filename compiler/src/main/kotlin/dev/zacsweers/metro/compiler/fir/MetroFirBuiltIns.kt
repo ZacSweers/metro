@@ -235,7 +235,7 @@ internal class MetroFirBuiltIns(
       MetroFirBuiltIns(
         session,
         classIds,
-        ExtensionPredicates(classIds),
+        ExtensionPredicates(classIds, compatContext),
         options,
         compatContext,
         traceContext,

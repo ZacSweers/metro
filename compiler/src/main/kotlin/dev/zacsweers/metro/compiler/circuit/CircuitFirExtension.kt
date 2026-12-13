@@ -145,7 +145,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
   private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session).caching() }
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    register(CircuitSymbols.circuitInjectPredicate)
+    register(session.predicates.circuitInjectPredicate)
     register(session.predicates.assistedAnnotationPredicate)
     register(session.predicates.assistedFactoryAnnotationPredicate)
     register(session.predicates.qualifiersPredicate)
@@ -530,7 +530,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
   internal companion object {
     fun findCircuitInjectSymbols(session: FirSession): List<FirBasedSymbol<*>> {
       return session.predicateBasedProvider.getSymbolsByPredicate(
-        CircuitSymbols.circuitInjectPredicate,
+        session.predicates.circuitInjectPredicate,
       )
     }
 

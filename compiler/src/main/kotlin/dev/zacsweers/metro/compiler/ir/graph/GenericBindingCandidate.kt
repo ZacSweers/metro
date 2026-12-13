@@ -40,7 +40,8 @@ internal sealed class GenericBindingCandidate {
   abstract val patternKey: IrTypeKey
 
   /** True if the graph declares this candidate itself. Inherited candidates are false. */
-  abstract val isLocallyDeclared: Boolean
+  val isLocallyDeclared: Boolean
+    get() = declaringGraph == null
 
   /**
    * The source graph of the ancestor this candidate was inherited from. It's null when the graph
@@ -370,9 +371,8 @@ internal sealed class GenericBindingCandidate {
 
   class Provider(
     val providerFactory: ProviderFactory.Metro,
-    override val isLocallyDeclared: Boolean,
+    override val declaringGraph: IrClass?,
     override val isDynamic: Boolean,
-    override val declaringGraph: IrClass? = null,
   ) : GenericBindingCandidate() {
     override val patternKey: IrTypeKey
       get() = providerFactory.rawTypeKey
@@ -393,9 +393,8 @@ internal sealed class GenericBindingCandidate {
 
   class Binds(
     val bindsCallable: BindsCallable,
-    override val isLocallyDeclared: Boolean,
+    override val declaringGraph: IrClass?,
     override val isDynamic: Boolean,
-    override val declaringGraph: IrClass? = null,
   ) : GenericBindingCandidate() {
     override val patternKey: IrTypeKey
       get() = bindsCallable.rawTarget

@@ -6,6 +6,7 @@ import dev.zacsweers.metro.gradle.analysis.AnalyzeGraphTask
 import dev.zacsweers.metro.gradle.analysis.GenerateGraphHtmlTask
 import dev.zacsweers.metro.gradle.artifacts.GenerateGraphMetadataTask
 import dev.zacsweers.metro.gradle.artifacts.MetroArtifactCopyTask
+import dev.zacsweers.metro.gradle.artifacts.graphMetadataDir
 import dev.zacsweers.metro.gradle.migration.GenerateGraphDependenciesTask
 import dev.zacsweers.metro.gradle.validation.registerHiddenDependencyTasks
 import javax.inject.Inject
@@ -378,12 +379,15 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
     val reportsEnabled = extension.reportsDestination.isPresent
 
     // Disabled reporting keeps the tasks discoverable without scheduling a compilation.
-    val artifactsTask =
+    val graphJsonFiles =
       if (reportsEnabled) {
         MetroArtifactCopyTask.register(project, reportsDir, compilation)
+          .flatMap { it.graphMetadataDir }
+          .map { it.asFileTree.matching { it.include("*.json") } }
       } else {
         null
       }
+
     val metadataTask =
       project.tasks.register(
         "generate${taskQualifier}MetroGraphMetadata",
@@ -394,12 +398,8 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
         task.projectPath.convention(project.path)
         task.compilationName.convention(compilation.name)
         task.outputFile.convention(outputDir.map { it.file("graphMetadata.json") })
-        if (artifactsTask != null) {
-          task.graphJsonFiles.from(
-            artifactsTask
-              .flatMap { it.reportsDir.dir("graph-metadata") }
-              .map { it.asFileTree.matching { it.include("*.json") } },
-          )
+        if (graphJsonFiles != null) {
+          task.graphJsonFiles.from(graphJsonFiles)
         }
       }
     val analyzeTask =
@@ -431,25 +431,20 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
     ) { task ->
       task.description =
         "Generates Dependencies interfaces for Metro graph extensions in $compilationPath"
-      task.projectPath.set(project.path)
       task.compileTaskName.set(compilation.compileKotlinTaskName)
       task.projectDirectory.set(project.layout.projectDirectory)
       task.fallbackOutputDirectory.set(
         project.layout.buildDirectory.dir("generated/metro/graphDependencies/$compilationPath"),
       )
       // Read lazily so an explicitApi() call later in the build script still counts.
-      task.projectExplicitApi.set(
+      task.explicitApi.convention(
         project.provider {
           val mode = kotlinExtension.explicitApi
           mode != null && mode != ExplicitApiMode.Disabled
         },
       )
-      if (artifactsTask != null) {
-        task.graphMetadataFiles.from(
-          artifactsTask
-            .flatMap { it.reportsDir.dir("graph-metadata") }
-            .map { it.asFileTree.matching { it.include("*.json") } },
-        )
+      if (graphJsonFiles != null) {
+        task.graphMetadataFiles.from(graphJsonFiles)
       }
     }
   }

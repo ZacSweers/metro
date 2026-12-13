@@ -17,10 +17,7 @@ class DefaultConsumer {
       @HiddenFromObjC
       @JvmStatic
       @JsStatic
-      fun create(foo: Provider<Foo> = provider<Provider<Foo>>(provider = local fun <anonymous>(): Provider<Foo> {
-        return error(message = "The graph should supply Foo")
-      }
-)): MetroFactory {
+      fun create(foo: Provider<Foo> = asMetroProvider<Foo>(/* <this> = error(message = "The graph should supply Foo") */)): MetroFactory {
         return MetroFactory(foo = foo)
       }
 
