@@ -7,29 +7,22 @@ import dev.zacsweers.metro.compiler.symbols.Symbols
 import kotlin.test.Test
 
 class ClassIdsTest {
+  private fun providerOptions(functionProviders: Boolean, suspendProviders: Boolean): MetroOptions =
+    MetroOptions.builder()
+      .enableFunctionProviders(functionProviders)
+      .enableSuspendProviders(suspendProviders)
+      .build()
+
   @Test
   fun `suspend function providers require both provider options`() {
     val functionProvidersOnly =
-      ClassIds(
-        MetroOptions()
-          .toBuilder()
-          .enableFunctionProviders(true)
-          .enableSuspendProviders(false)
-          .build(),
-      )
+      ClassIds(providerOptions(functionProviders = true, suspendProviders = false))
     assertThat(functionProvidersOnly.function0Types)
       .doesNotContain(Symbols.ClassIds.suspendFunction0)
     assertThat(functionProvidersOnly.suspendProviderTypes)
       .doesNotContain(Symbols.ClassIds.suspendFunction0)
 
-    val bothEnabled =
-      ClassIds(
-        MetroOptions()
-          .toBuilder()
-          .enableFunctionProviders(true)
-          .enableSuspendProviders(true)
-          .build(),
-      )
+    val bothEnabled = ClassIds(providerOptions(functionProviders = true, suspendProviders = true))
     assertThat(bothEnabled.function0Types).contains(Symbols.ClassIds.suspendFunction0)
     assertThat(bothEnabled.suspendProviderTypes).contains(Symbols.ClassIds.suspendFunction0)
   }
@@ -38,12 +31,7 @@ class ClassIdsTest {
   fun `provider type sets reuse shared options for every provider configuration`() {
     for (enableFunctionProviders in listOf(false, true)) {
       for (enableSuspendProviders in listOf(false, true)) {
-        val options =
-          MetroOptions()
-            .toBuilder()
-            .enableFunctionProviders(enableFunctionProviders)
-            .enableSuspendProviders(enableSuspendProviders)
-            .build()
+        val options = providerOptions(enableFunctionProviders, enableSuspendProviders)
         val classIds = ClassIds(options)
 
         assertThat(classIds.suspendProviderModelingTypes)

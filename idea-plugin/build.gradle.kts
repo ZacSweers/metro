@@ -11,15 +11,7 @@ import org.jetbrains.intellij.platform.gradle.tasks.VerifyPluginTask
 import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinJvmCompile
 
-buildscript {
-  project.apply(from = "../gradle/repositories.gradle.kts")
-  @Suppress("UNCHECKED_CAST")
-  val metroMavenCentralRepositories =
-    project.extra["metroMavenCentralRepositories"] as Action<RepositoryHandler>
-  repositories(metroMavenCentralRepositories)
-
-  dependencies { classpath(libs.commonmark) }
-}
+buildscript { dependencies { classpath(libs.commonmark) } }
 
 plugins {
   alias(libs.plugins.kotlin.jvm)
@@ -214,6 +206,8 @@ listOf("compileKotlin", "compileTestKotlin").forEach { taskName ->
 
 java { toolchain { languageVersion.set(libs.versions.ideaJvmTarget.map(JavaLanguageVersion::of)) } }
 
+apply(from = "../gradle/repositories.gradle.kts")
+
 @Suppress("UNCHECKED_CAST")
 val metroMavenCentralRepositories =
   extra["metroMavenCentralRepositories"] as Action<RepositoryHandler>
@@ -223,8 +217,8 @@ val metroGoogleRepository = extra["metroGoogleRepository"] as Action<RepositoryH
 repositories {
   // IntelliJ Platform artifacts resolve without asking Maven Central first.
   intellijPlatform { defaultRepositories() }
-  metroMavenCentralRepositories.execute(this)
   metroGoogleRepository.execute(this)
+  metroMavenCentralRepositories.execute(this)
 }
 
 buildConfig {

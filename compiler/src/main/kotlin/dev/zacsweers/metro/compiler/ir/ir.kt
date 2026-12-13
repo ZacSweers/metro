@@ -130,6 +130,7 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrTypeOperatorCallImpl
 import org.jetbrains.kotlin.ir.overrides.isEffectivelyPrivate
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
+import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
 import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrScriptSymbol
@@ -3201,18 +3202,14 @@ internal fun IrElement.replaceValueReads(
   )
 }
 
-/** Returns true if anything inside this element reads [field]. */
-internal fun IrElement.readsField(field: IrField): Boolean {
-  var found = false
+/** Visits every field read inside this element, including reads in nested classes. */
+internal fun IrElement.forEachFieldRead(action: (IrFieldSymbol) -> Unit) {
   transformChildrenVoid(
     object : IrElementTransformerVoid() {
       override fun visitGetField(expression: IrGetField): IrExpression {
-        if (expression.symbol == field.symbol) {
-          found = true
-        }
+        action(expression.symbol)
         return super.visitGetField(expression)
       }
     },
   )
-  return found
 }

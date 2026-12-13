@@ -1,0 +1,60 @@
+@DependencyGraph(bindingContainers = [Bindings::class])
+interface AppGraph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : AppGraph {
+    private val mapOfIntToStringProvider: Provider<Map<Int, String>>
+      field = <this>.<get-mapOfIntToStringProviderInitializer>()
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    private fun addMultibindingChunk(builder: MapFactory.Builder<Int, String>) {
+      builder.put(key = 3, providerOfValue = providerOf<String>(value = "c"))
+      builder.put(key = 2, providerOfValue = providerOf<String>(value = "b"))
+    }
+
+    private fun addMultibindingChunk2(builder: MapFactory.Builder<Int, String>) {
+      builder.put(key = 1, providerOfValue = providerOf<String>(value = "a"))
+    }
+
+    override val entries: Provider<Map<Int, String>>
+      override get(): Provider<Map<Int, String>> {
+        return <this>.#mapOfIntToStringProvider
+      }
+
+    private val mapOfIntToStringProviderInitializer: Provider<Map<Int, String>>
+      private get(): Provider<Map<Int, String>> {
+        return { // BLOCK
+          val tmp0_builder: MapFactory.Builder<Int, String> = builder<Int, String>(size = 3)
+          <this>.addMultibindingChunk(builder = tmp0_builder)
+          <this>.addMultibindingChunk2(builder = tmp0_builder)
+          tmp0_builder.build()
+        }
+      }
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): AppGraph {
+      return Impl()
+    }
+
+  }
+
+  abstract val entries: Provider<Map<Int, String>>
+    abstract get
+
+}

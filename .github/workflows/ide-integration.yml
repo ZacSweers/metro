@@ -141,19 +141,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
+      # The downloads run one at a time. The runner rewrites the event file before each action
+      # step, and download-artifact fails if it reads that file during a rewrite.
+      - name: Download Metro artifacts
+        uses: actions/download-artifact@v8
+        with:
+          name: metro-repo
+          path: build/functionalTestRepo
+
+      - name: Download IDEA plugin
+        uses: actions/download-artifact@v8
+        with:
+          name: metro-idea-plugin
+          path: idea-plugin/build/distributions
+
       - parallel:
-          - name: Download Metro artifacts
-            uses: actions/download-artifact@v8
-            with:
-              name: metro-repo
-              path: build/functionalTestRepo
-
-          - name: Download IDEA plugin
-            uses: actions/download-artifact@v8
-            with:
-              name: metro-idea-plugin
-              path: idea-plugin/build/distributions
-
           - name: Setup Gradle
             uses: ./.github/actions/setup-gradle
             with:

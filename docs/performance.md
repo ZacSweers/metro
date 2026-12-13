@@ -257,15 +257,15 @@ Below are some results from real-world projects, shared with the developers' per
 
 On Kotlin 2.3.20 and later, Metro generates contribution hints as top-level declarations in FIR. Kotlin can't tell which source file a generated top-level declaration came from. To keep them up to date, it regenerates them on every incremental build. That means recompiling every file the plugin found them through ([KT-75864](https://youtrack.jetbrains.com/issue/KT-75864)).
 
-For Metro, every file with a `@Contributes*`-annotated class recompiles on every incremental build of its module. This happens even when you only edit an unrelated file. Files with `@GraphExtension`-annotated classes recompile too. By default, enabling `enableTopLevelFunctionInjection` also makes every file with an `@Inject`-annotated declaration recompile. When an edit changes a public API, Kotlin runs a second compile pass and recompiles these files again.
+For Metro, every file with a `@Contributes*`-annotated class recompiles on every incremental build of its module. This happens even when you only edit an unrelated file. Files with `@GraphExtension`-annotated classes recompile too. When an edit changes a public API, Kotlin runs a second compile pass and recompiles these files again.
+
+When `enableTopLevelFunctionInjection` is on, files containing injected top-level functions also recompile. Starting with Kotlin `2.5.20-dev-6103`, Metro [limits this lookup to top-level functions](https://youtrack.jetbrains.com/issue/KT-89706). An `@Inject` annotation on a class, constructor, or member doesn't cause that file to recompile for function injection. On older compilers, the default lookup includes every file containing an `@Inject` declaration.
 
 The cost grows with the number of contributing files in the module you edit. You can keep it down in a few ways.
 
 - Split large modules. Contributions only add to the incremental builds of their own module.
 - Leave `enableTopLevelFunctionInjection` off unless you use it.
-- If you use top-level function injection, [give it a dedicated annotation](injection-types.md#custom-function-injection-annotations) to narrow its annotation lookups.
-
-[KT-89706](https://youtrack.jetbrains.com/issue/KT-89706) proposes letting compiler plugins narrow these lookups by declaration kind. With it, Metro could look up only top-level functions for top-level function injection and the dedicated annotation wouldn't be needed. Follow that issue for updates.
+- On older compilers, [give top-level function injection a dedicated annotation](injection-types.md#custom-function-injection-annotations) to narrow its annotation lookups.
 
 Disabling `generateContributionHints` in a module doesn't help if that module also has a graph. Graphs find contributions in their own compilation the same way.
 
@@ -293,7 +293,7 @@ kotlin.internal.jvm.enableKmpClasspathMetadataForIncrementalCompilation=true
 
 ## Scaling to Very Large Graphs
 
-For graphs aggregating thousands of contributions, two opt-in knobs help work around JVM and Kotlin metadata size limits. Both are power-user features and unnecessary for typical graphs.
+Large graphs can hit JVM limits on method size or class signatures. Metro splits large multibinding builders automatically. For graphs with thousands of contributed supertypes, you can also move merging to IR and group supertypes into intermediate interfaces.
 
 ### `@MergeContributionsInIr`
 
@@ -316,6 +316,40 @@ metro {
 ```
 
 Default `0` disables chunking. Each chunk holds up to N contributions plus their promoted parent interfaces, so the chunk count tracks the contribution count rather than the raw supertype count. Most useful paired with `@MergeContributionsInIr` for the largest graphs.
+
+### `function-chunking-factor`
+
+Set `function-chunking-factor` to a positive, finite float. Metro uses it as a unitless multiplier for generated function and getter limits. Lower the factor for more aggressive chunking. For example, `"0.5"` reduces a limit of 64 entries per helper to 32.
+
+The default is `1.0`, which leaves the limits unchanged. Enabling [runtime tracing](#runtime-tracing) changes the default to `0.8` on all targets to leave room for instrumentation. An explicit value overrides either default.
+
+```kotlin
+metro {
+  compilerOptions.put("function-chunking-factor", "0.5")
+}
+```
+
+With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:function-chunking-factor=0.5`.
+
+Metro multiplies `statements-per-init-fun`, [`multibinding-chunk-size`](#multibinding-chunk-size), [`multibinding-getter-threshold`](#multibinding-getter-threshold) and the inline binding depth limit by this factor and rounds down. Disabled chunking stays disabled.
+
+### `multibinding-chunk-size`
+
+On all targets, Metro splits map and set builders into helper methods when the number of entries exceeds `multibinding-chunk-size`. The default is `64`. For a map with 65 entries, one method adds the first 64 entries and a second adds the last entry to the same builder. Each `@ElementsIntoSet` collection counts as one entry.
+
+Chunking keeps generated methods small even when [`multibinding-getter-threshold`](#multibinding-getter-threshold) gives the multibinding its own getter.
+
+Graph extensions can reuse a parent's helpers for entries that stay together in the same order and resolve to the same bindings. When graph sharding is enabled, Metro also distributes helpers across classes using `keys-per-graph-shard`.
+
+Values below `2` disable chunking. In Gradle, use the raw compiler option.
+
+```kotlin
+metro {
+  compilerOptions.put("multibinding-chunk-size", "0")
+}
+```
+
+With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:multibinding-chunk-size=0`.
 
 ### `multibinding-getter-threshold`
 

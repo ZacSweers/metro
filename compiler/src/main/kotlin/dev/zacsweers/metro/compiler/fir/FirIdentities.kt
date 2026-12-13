@@ -31,7 +31,6 @@ import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
 import org.jetbrains.kotlin.fir.expressions.FirSpreadArgumentExpression
 import org.jetbrains.kotlin.fir.expressions.FirVarargArgumentsExpression
 import org.jetbrains.kotlin.fir.expressions.arguments
-import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension.TypeResolveService
 import org.jetbrains.kotlin.fir.moduleData
 import org.jetbrains.kotlin.fir.references.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.render
@@ -131,7 +130,7 @@ internal fun ConeKotlinType.typeIdentity(): TypeIdentity = FirTypeReader.typeIde
  */
 private class FirAnnotationReader(
   private val session: FirSession,
-  private val typeResolver: TypeResolveService?,
+  private val typeResolver: MetroFirTypeResolver?,
 ) : AnnotationReader<FirAnnotation, FirExpression, ConeKotlinType> {
   override val typeReader = FirTypeReader
   override val isJvm: Boolean = session.moduleData.platform.isJvm()
@@ -276,5 +275,5 @@ private fun FirElement?.isDirectValue(): Boolean =
 
 internal fun FirAnnotation.annotationIdentity(
   session: FirSession,
-  typeResolver: TypeResolveService?,
+  typeResolver: MetroFirTypeResolver?,
 ): AnnotationIdentity = FirAnnotationReader(session, typeResolver).annotationIdentity(this)

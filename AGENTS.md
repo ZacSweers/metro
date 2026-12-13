@@ -116,6 +116,8 @@ For Compose-heavy JS tests that exhaust the default 2g heap, use `-Pmetro.compil
 
 ## Testing New Features
 
+Add a separate test for each new behavior or option. Keep existing tests and their fixtures exercising the original behavior independently. Don't repurpose a test by changing its inputs, directives, or expected output to cover a new case. Reuse test helpers where practical.
+
 1. Add compiler tests in `compiler-tests/src/test/data/` using the appropriate test type
 2. Run a focused selection with `./gradlew :compiler-tests:test --tests '*MyTest*'`.
 3. Test integration with samples in `samples/` directory
@@ -140,6 +142,8 @@ For Compose-heavy JS tests that exhaust the default 2g heap, use `-Pmetro.compil
 ## Working Style
 
 - Don't hard-wrap prose. This covers commit messages, PR descriptions, Markdown docs, and the changelog. Write each paragraph as one line.
+- Don't link to issues in changelog entries.
+- Preserve existing documentation, KDoc, explanatory comments, diagrams, and examples when refactoring. Update them alongside the implementation so they stay accurate.
 - Within each changelog section, order entries by component from core → Compiler → FIR → FIR/IR → IR → Gradle → Runtime → IDEA. Put other components afterward.
 - Tag changes shared by the compiler and the IDEA plugin with `**[core]**`. Use `**[IDEA]**` for plugin-specific changes. Plugin release notes include only entries with these exact tags and the Contributors section. EAP snapshots use Unreleased.
 - NEVER explore Gradle caches, .gradle directories, or external library internals to understand dependencies. If you need to understand an external API, ask me or check official docs via WebFetch. Do not spelunk.

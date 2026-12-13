@@ -54,7 +54,7 @@ class AnvilInteropTest : MetroCompilerTest() {
           .trimIndent(),
       ),
       previousCompilationResult = libCompilation,
-      options = metroOptions.withAnvilInterop(),
+      optionsBuilder = optionsBuilder.withAnvilInterop(),
     ) {
       val graph = ExampleGraph.generatedImpl().createGraphWithNoArgs()
       val contributedInterface = graph.callProperty<Any>("contributedInterface")
@@ -81,7 +81,7 @@ class AnvilInteropTest : MetroCompilerTest() {
           """
             .trimIndent(),
         ),
-        options = metroOptions.withAnvilInterop(),
+        optionsBuilder = optionsBuilder.withAnvilInterop(),
       )
 
     compile(
@@ -107,12 +107,10 @@ class AnvilInteropTest : MetroCompilerTest() {
           .trimIndent(),
       ),
       previousCompilationResult = previousCompilation,
-      options =
-        metroOptions
+      optionsBuilder =
+        optionsBuilder
           .withAnvilInterop()
-          .toBuilder()
-          .customQualifierAnnotations(setOf(ClassId.fromString("test/ThirdPartyQualifier")))
-          .build(),
+          .customQualifierAnnotations(setOf(ClassId.fromString("test/ThirdPartyQualifier"))),
     ) {
       val graph = ExampleGraph.generatedImpl().createGraphWithNoArgs()
       val contributedInterface = graph.callProperty<Any>("contributedInterface")
@@ -125,15 +123,12 @@ class AnvilInteropTest : MetroCompilerTest() {
     }
   }
 
-  private fun MetroOptions.withAnvilInterop(): MetroOptions {
-    return toBuilder()
-      .customContributesBindingAnnotations(
+  private fun MetroOptions.Builder.withAnvilInterop(): MetroOptions.Builder =
+    customContributesBindingAnnotations(
         setOf(ClassId.fromString("com/squareup/anvil/annotations/ContributesBinding")),
       )
       .customGraphExtensionAnnotations(
         setOf(ClassId.fromString("com/squareup/anvil/annotations/ContributesSubcomponent")),
       )
       .enableDaggerAnvilInterop(true)
-      .build()
-  }
 }

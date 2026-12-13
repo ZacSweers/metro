@@ -1,0 +1,119 @@
+@DependencyGraph(scope = AppScope::class)
+interface AppGraph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : AppGraph {
+    private class SwitchingProvider<T : Any?> : Provider<T> {
+      private val graph: Impl
+        field = graph
+
+      private val id: Int
+        field = id
+
+      constructor(graph: Impl, id: Int) /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      override fun invoke(): T {
+        return { // BLOCK
+          val tmp0_id: Int = <this>.#id
+          val tmp1_selector: Int = tmp0_id.div(other = 2)
+          when {
+            EQEQ(arg0 = tmp1_selector, arg1 = 0) -> <this>.invoke2()
+            EQEQ(arg0 = tmp1_selector, arg1 = 1) -> <this>.invoke3()
+            else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
+          }
+        }
+      }
+
+      private fun invoke2(): T {
+        return { // BLOCK
+          val tmp0_id: Int = <this>.#id
+          when {
+            EQEQ(arg0 = tmp0_id, arg1 = 0) -> C() /*as T */
+            EQEQ(arg0 = tmp0_id, arg1 = 1) -> B() /*as T */
+            else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
+          }
+        }
+      }
+
+      private fun invoke3(): T {
+        return { // BLOCK
+          val tmp0_id: Int = <this>.#id
+          when {
+            EQEQ(arg0 = tmp0_id, arg1 = 2) -> A() /*as T */
+            else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
+          }
+        }
+      }
+
+    }
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+      <this>.init()
+      <this>.init2()
+    }
+
+    private fun init() {
+      <this>.#aProvider = provider<Provider<A>, A>(delegate = SwitchingProvider<A>(graph = <this>, id = 2))
+      <this>.#bProvider = provider<Provider<B>, B>(delegate = SwitchingProvider<B>(graph = <this>, id = 1))
+    }
+
+    private fun init2() {
+      <this>.#cProvider = provider<Provider<C>, C>(delegate = SwitchingProvider<C>(graph = <this>, id = 0))
+    }
+
+    override val a: A
+      override get(): A {
+        return <this>.#aProvider.invoke()
+      }
+
+    private val aProvider: Provider<A>
+
+    override val b: B
+      override get(): B {
+        return <this>.#bProvider.invoke()
+      }
+
+    private val bProvider: Provider<B>
+
+    override val c: C
+      override get(): C {
+        return <this>.#cProvider.invoke()
+      }
+
+    private val cProvider: Provider<C>
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): AppGraph {
+      return Impl()
+    }
+
+  }
+
+  abstract val a: A
+    abstract get
+
+  abstract val b: B
+    abstract get
+
+  abstract val c: C
+    abstract get
+
+}
