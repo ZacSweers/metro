@@ -7,7 +7,6 @@ import dev.zacsweers.metro.compiler.graph.identity.AnnotationIdentity
 import dev.zacsweers.metro.compiler.graph.identity.ConstantKind
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.ir.IrElement
-import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.expressions.IrConst
 import org.jetbrains.kotlin.ir.expressions.IrConstKind
@@ -60,7 +59,9 @@ private constructor(val ir: IrConstructorCall, context: IrMetroContext) : Compar
     short: Boolean = true,
     useSiteTarget: String? = null,
     useRelativeClassNames: Boolean = false,
-  ): String = ir.renderAnnotation(short, useSiteTarget, useRelativeClassNames)
+    omitDefaultedArguments: Boolean = false,
+  ): String =
+    ir.renderAnnotation(short, useSiteTarget, useRelativeClassNames, omitDefaultedArguments)
 
   /**
    * Renders this annotation the way its use site wrote it. Arguments left at their defaults are
@@ -70,8 +71,7 @@ private constructor(val ir: IrConstructorCall, context: IrMetroContext) : Compar
     short: Boolean,
     useSiteTarget: String? = null,
     useRelativeClassNames: Boolean = false,
-  ): String =
-    ir.renderAnnotation(short, useSiteTarget, useRelativeClassNames, omitDefaultedArguments = true)
+  ): String = render(short, useSiteTarget, useRelativeClassNames, omitDefaultedArguments = true)
 
   companion object {
     /** Array class literals retain component types and dimensions on the JVM. */
@@ -93,7 +93,7 @@ internal fun IrMetroContext.createIrAnnotation(ir: IrConstructorCall): IrAnnotat
  * Renders annotations without constructing their platform-specific identity.
  *
  * IR has no expression for an argument that the use site leaves at its default. That argument
- * renders as `<null>`. Set [omitDefaultedArguments] to leave it out. See [renderWrittenArguments].
+ * renders as `<null>`. Set [omitDefaultedArguments] to leave it out.
  */
 internal fun IrConstructorCall.renderAnnotation(
   short: Boolean = true,
@@ -142,83 +142,47 @@ private fun StringBuilder.renderAsAnnotation(
     }
   }
 
-  if (irAnnotation.arguments.isEmpty()) return
+  // Only a bound constructor can supply names for arguments after an omitted default.
+  val parameters = constructor?.parameters
+  val omitDefaults = omitDefaultedArguments && parameters != null
+  var needsName = false
+  var hasArguments = false
 
-  // An unbound constructor has no parameter names, so it keeps every argument slot.
-  val boundParameters = constructor?.parameters
-  if (omitDefaultedArguments && boundParameters != null) {
-    renderWrittenArguments(irAnnotation, boundParameters, short, useRelativeClassNames)
-    return
-  }
+  for ((index, argument) in irAnnotation.arguments.withIndex()) {
+    if (omitDefaults && argument == null) {
+      needsName = true
+      continue
+    }
 
-  // Unsigned constants hold signed bits, so their parameter says how to print them.
-  val parameters = boundParameters.orEmpty()
-
-  appendIterableWith(
-    0 until irAnnotation.arguments.size,
-    separator = ", ",
-    prefix = "(",
-    postfix = ")",
-  ) { index ->
-    val unsignedKind = parameters.getOrNull(index)?.type?.unsignedKindOrNull()
-    renderAsAnnotationArgument(
-      irAnnotation.arguments[index],
-      short,
-      useRelativeClassNames,
-      omitDefaultedArguments,
-      unsignedKind,
+    append(
+      if (hasArguments) {
+        ", "
+      } else {
+        "("
+      },
     )
-  }
-}
+    hasArguments = true
+    val parameter = parameters?.getOrNull(index)
 
-/**
- * Renders the arguments that the use site wrote. It leaves out the ones left at their defaults,
- * which IR stores as null.
- *
- * An argument after a defaulted one renders with its parameter name, because source needs the name
- * there too. `@Key(id = 1)` stays `@Key(id = 1)` when an earlier parameter is defaulted. The
- * parentheses are left out when every argument is defaulted, so bare `@ClassKey` renders as
- * `@ClassKey`.
- *
- * [parameters] are the annotation constructor's parameters. They line up with
- * [IrConstructorCall.arguments] by index.
- */
-private fun StringBuilder.renderWrittenArguments(
-  irAnnotation: IrConstructorCall,
-  parameters: List<IrValueParameter>,
-  short: Boolean,
-  useRelativeClassNames: Boolean,
-) {
-  val arguments = irAnnotation.arguments
-  val writtenIndices = arguments.indices.filter { arguments[it] != null }
-  if (writtenIndices.isEmpty()) {
-    return
-  }
-
-  appendIterableWith(
-    writtenIndices.withIndex(),
-    separator = ", ",
-    prefix = "(",
-    postfix = ")",
-  ) { written ->
-    val argumentIndex = written.value
-    val parameter = parameters[argumentIndex]
-
-    // The index runs ahead of the rendered position once a defaulted argument is left out.
-    val followsDefaultedArgument = argumentIndex != written.index
-    if (followsDefaultedArgument) {
+    // If the first argument is defaulted, @Key(id = 1) needs to keep the name.
+    if (needsName && parameter != null) {
       append(parameter.name.asString())
       append(" = ")
     }
 
+    // Unsigned constants hold signed bits, so their parameter says how to print them.
     renderAsAnnotationArgument(
-      arguments[argumentIndex],
+      argument,
       short,
       useRelativeClassNames,
-      omitDefaultedArguments = true,
-      // The kind comes from the argument's own parameter, wherever the argument renders.
-      unsignedKind = parameter.type.unsignedKindOrNull(),
+      omitDefaultedArguments,
+      parameter?.type?.unsignedKindOrNull(),
     )
+  }
+
+  // A bare @ClassKey has no written arguments.
+  if (hasArguments) {
+    append(')')
   }
 }
 

@@ -1316,7 +1316,7 @@ internal class IrBindingGraph(
       if (key in bindingLookup.getParentGraphPrivateKeys()) {
         add(
           Note.note(
-            "a binding for '${key.renderWithOptions(short = true, omitDefaultedArguments = true)}' exists in a parent graph but is marked " +
+            "a binding for '${key.renderDeclaredKey(short = true)}' exists in a parent graph but is marked " +
               "@GraphPrivate and cannot be accessed from this graph",
           ),
         )
@@ -1553,29 +1553,12 @@ internal class IrBindingGraph(
   }
 
   /**
-   * Returns true for a map entry that this graph inherits from an ancestor without copying its
-   * declaration. Scoped parent entries arrive this way.
-   *
-   * An entry is left out when [declaredMapKey] can't read its key. A null key would group unrelated
-   * entries as duplicates.
-   */
-  private fun isInheritedMapContribution(binding: IrBinding): Boolean {
-    if (binding !is IrBinding.GraphDependency) {
-      return false
-    }
-
-    return declaredMapKey(binding) != null
-  }
-
-  /**
    * Matches the unwrapping and implicit class resolution used when generating map keys. An
    * inherited entry computes its key from its owner's binding, like the owner's own graph does.
    */
   private fun effectiveMapKey(binding: IrBinding): EffectiveMapKey? {
-    val annotation = declaredMapKey(binding) ?: return null
-
-    // Without the owner's binding, declaredMapKey only returns a key that needs no class lookup.
     val source = mapKeySourceOf(binding) ?: binding
+    val annotation = declaredMapKey(source) ?: return null
 
     val emittedAnnotation = source.typeKey.multibindingKeyData?.mapKey ?: annotation
     val mapKey = emittedAnnotation.ir
@@ -1694,10 +1677,8 @@ internal class IrBindingGraph(
         },
         multibindingAllowsEmpty = { (it as IrBinding.Multibinding).allowEmpty },
         multibindingSourceKeys = { (it as IrBinding.Multibinding).sourceBindings },
-        isMapContribution = { binding ->
-          val isAnnotatedBinding = binding is IrBinding.BindingWithAnnotations
-          isAnnotatedBinding || isInheritedMapContribution(binding)
-        },
+        // Don't group entries with unreadable keys as duplicates.
+        isMapContribution = { declaredMapKey(it) != null },
         mapKeyOf = ::effectiveMapKey,
         rootKeys = rootsByTypeKey.keys,
         reverseAdjacency = adjacency.reverse,
@@ -2185,12 +2166,12 @@ internal class IrBindingGraph(
    * for an implicit class key, since only the owner's declaration names the class.
    */
   private fun declaredMapKey(contribution: IrBinding): IrAnnotation? {
-    val source = mapKeySourceOf(contribution)
-    if (source is IrBinding.BindingWithAnnotations) {
-      return source.annotations.mapKey
+    if (contribution is IrBinding.BindingWithAnnotations) {
+      return contribution.annotations.mapKey
     }
 
-    return inheritedElementMapKey(contribution.typeKey)
+    val source = mapKeySourceOf(contribution) as? IrBinding.BindingWithAnnotations
+    return source?.annotations?.mapKey ?: inheritedElementMapKey(contribution.typeKey)
   }
 
   /**
@@ -2328,20 +2309,24 @@ internal class IrBindingGraph(
   }
 
   private fun Appendable.appendBinding(binding: IrBinding, short: Boolean, isNested: Boolean) {
-    appendLine("Type: ${binding.typeKey.renderWithOptions(short)}")
+    appendLine("Type: ${binding.typeKey.renderDeclaredKey(short, omitDefaultedArguments = false)}")
     appendLine("├─ Binding: ${binding::class.simpleName}")
     appendLine("├─ Contextual Type: ${binding.contextualTypeKey.render(short)}")
 
     binding.scope?.let { scope -> appendLine("├─ Scope: $scope") }
 
     if (binding is IrBinding.Alias) {
-      appendLine("├─ Aliased type: ${binding.aliasedType.renderWithOptions(short)}")
+      appendLine(
+        "├─ Aliased type: ${binding.aliasedType.renderDeclaredKey(short, omitDefaultedArguments = false)}",
+      )
     }
 
     if (binding.parameters.allParameters.isNotEmpty()) {
       appendLine("├─ Dependencies:")
       binding.parameters.allParameters.forEach { param ->
-        appendLine("│  ├─ ${param.typeKey.renderWithOptions(short)}")
+        appendLine(
+          "│  ├─ ${param.typeKey.renderDeclaredKey(short, omitDefaultedArguments = false)}",
+        )
         appendLine("│  │  └─ Parameter: ${param.name} (${param.contextualTypeKey.render(short)})")
       }
     }

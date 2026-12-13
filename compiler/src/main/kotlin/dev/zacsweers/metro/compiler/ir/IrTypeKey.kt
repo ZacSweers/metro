@@ -79,67 +79,63 @@ private constructor(
     includeQualifier: Boolean,
     useRelativeClassNames: Boolean,
   ): String =
-    renderWithOptions(
-      short = short,
-      includeQualifier = includeQualifier,
-      useOriginalQualifier = false,
-      useRelativeClassNames = useRelativeClassNames,
+    renderKey(
+      short,
+      qualifier.takeIf { includeQualifier },
+      useRelativeClassNames,
+      omitDefaultedArguments = false,
     )
 
   /**
-   * Renders the same key as [render] for an error report. The qualifier leaves out the arguments
-   * its use site didn't write, so `@Tagged Int` doesn't print as `@Tagged(<null>) Int`.
-   *
-   * A multibinding element keeps its synthetic qualifier here, as it does in [render]. Call
-   * [renderWithOptions] to print the multibinding's own qualifier.
+   * Diagnostics omit defaulted qualifier arguments. Report files and graph metadata use [render] to
+   * keep their output stable. Both keep a multibinding element's synthetic qualifier.
    */
   override fun renderDiagnostic(
     short: Boolean,
     includeQualifier: Boolean,
     useRelativeClassNames: Boolean,
   ): String =
-    renderWithOptions(
-      short = short,
-      includeQualifier = includeQualifier,
-      useOriginalQualifier = false,
-      useRelativeClassNames = useRelativeClassNames,
+    renderKey(
+      short,
+      qualifier.takeIf { includeQualifier },
+      useRelativeClassNames,
       omitDefaultedArguments = true,
     )
 
-  /**
-   * Renders this key with each option set by the caller. [render] and [renderDiagnostic] call it
-   * with fixed options.
-   *
-   * [omitDefaultedArguments] renders the qualifier with [IrAnnotation.renderForDiagnostic]. That
-   * leaves out the arguments its use site didn't write. It's off by default because [render] and
-   * [toString] share this function. Report files and graph metadata print their text. Set it for
-   * text that goes in an error report.
-   */
-  fun renderWithOptions(
+  /** Shows a multibinding declaration's original qualifier, which can be absent. */
+  fun renderDeclaredKey(short: Boolean, omitDefaultedArguments: Boolean = true): String {
+    val multibinding = multibindingKeyData?.multibindingTypeKey
+    val declaredQualifier =
+      if (multibinding == null) {
+        qualifier
+      } else {
+        multibinding.qualifier
+      }
+    return renderKey(
+      short,
+      declaredQualifier,
+      useRelativeClassNames = false,
+      omitDefaultedArguments,
+    )
+  }
+
+  private fun renderKey(
     short: Boolean,
-    includeQualifier: Boolean = true,
-    useOriginalQualifier: Boolean = includeQualifier,
-    useRelativeClassNames: Boolean = false,
-    omitDefaultedArguments: Boolean = false,
+    qualifier: IrAnnotation?,
+    useRelativeClassNames: Boolean,
+    omitDefaultedArguments: Boolean,
   ): String = buildString {
-    if (includeQualifier) {
-      var qualifierToRender = qualifier
-      if (useOriginalQualifier) {
-        // When rendering qualifiers, render the original qualifier rather than the synthetic
-        // MultibindingElement qualifier if one is present
-        multibindingKeyData?.multibindingTypeKey?.let { qualifierToRender = it.qualifier }
-      }
-      qualifierToRender?.let {
-        val renderedQualifier =
-          if (omitDefaultedArguments) {
-            it.renderForDiagnostic(short, useRelativeClassNames = useRelativeClassNames)
-          } else {
-            it.render(short, useRelativeClassNames = useRelativeClassNames)
-          }
-        append(renderedQualifier)
-        append(" ")
-      }
+    if (qualifier != null) {
+      append(
+        qualifier.render(
+          short,
+          useRelativeClassNames = useRelativeClassNames,
+          omitDefaultedArguments = omitDefaultedArguments,
+        ),
+      )
+      append(' ')
     }
+
     type.renderTo(this, short, useRelativeClassNames = useRelativeClassNames)
   }
 
