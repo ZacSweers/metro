@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797121407714,
+  "lastUpdate": 1797121965236,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30408,6 +30408,62 @@ window.BENCHMARK_DATA = {
             "value": 20878.145,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +2.47%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "0a0b26d2~1",
+          "message": "[before] Use Kotlin\u2019s PluginTypeResolver for FIR declaratio",
+          "timestamp": "2026-12-12T23:31:39Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/0a0b26d2be37c5c70463f62724aac1dd31a8a7b7"
+        },
+        "date": 1797121965236,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 19673.707000000002,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "0a0b26d2be37c5c70463f62724aac1dd31a8a7b7",
+          "message": "[after] Use Kotlin\u2019s PluginTypeResolver for FIR declaratio",
+          "timestamp": "2026-12-12T23:31:39Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/0a0b26d2be37c5c70463f62724aac1dd31a8a7b7"
+        },
+        "date": 1797121965237,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 21535.506,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +9.46%"
           }
         ]
       }

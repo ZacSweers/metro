@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797121407546,
+  "lastUpdate": 1797121965065,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -30408,6 +30408,62 @@ window.BENCHMARK_DATA = {
             "value": 0.09861667240470154,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: -58.15%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "0a0b26d2~1",
+          "message": "[before] Use Kotlin\u2019s PluginTypeResolver for FIR declaratio",
+          "timestamp": "2026-12-12T23:31:39Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/0a0b26d2be37c5c70463f62724aac1dd31a8a7b7"
+        },
+        "date": 1797121965065,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.10494523308522744,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "0a0b26d2be37c5c70463f62724aac1dd31a8a7b7",
+          "message": "[after] Use Kotlin\u2019s PluginTypeResolver for FIR declaratio",
+          "timestamp": "2026-12-12T23:31:39Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/0a0b26d2be37c5c70463f62724aac1dd31a8a7b7"
+        },
+        "date": 1797121965066,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.1086542752186079,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +3.53%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
