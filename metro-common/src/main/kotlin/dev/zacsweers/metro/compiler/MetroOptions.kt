@@ -308,8 +308,8 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       defaultValue = 1f,
       valueDescription = "<positive finite float>",
       description =
-        "Scale chunking limits for generated functions. Defaults to 0.8 when runtime tracing is " +
-          "enabled and 1.0 otherwise.",
+        "Unitless multiplier for generated function and getter limits. Lower it for more " +
+          "aggressive chunking. Defaults to 0.8 when runtime tracing is enabled and 1.0 otherwise.",
       required = false,
       allowMultipleOccurrences = false,
       valueMapper = { input ->

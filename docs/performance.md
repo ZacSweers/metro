@@ -319,7 +319,9 @@ Default `0` disables chunking. Each chunk holds up to N contributions plus their
 
 ### `function-chunking-factor`
 
-Lower `function-chunking-factor` to split large generated functions and getters into helpers sooner. The default is `1.0`. Enabling [runtime tracing](#runtime-tracing) changes the default to `0.8` on all targets to leave room for instrumentation. An explicit value overrides either default.
+Set `function-chunking-factor` to a positive, finite float. Metro uses it as a unitless multiplier for generated function and getter limits. Lower the factor for more aggressive chunking. For example, `"0.5"` reduces a limit of 64 entries per helper to 32.
+
+The default is `1.0`, which leaves the limits unchanged. Enabling [runtime tracing](#runtime-tracing) changes the default to `0.8` on all targets to leave room for instrumentation. An explicit value overrides either default.
 
 ```kotlin
 metro {
@@ -329,7 +331,7 @@ metro {
 
 With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:function-chunking-factor=0.5`.
 
-The factor must be a positive finite number. Metro multiplies `statements-per-init-fun`, [`multibinding-chunk-size`](#multibinding-chunk-size), [`multibinding-getter-threshold`](#multibinding-getter-threshold) and the inline binding depth limit by this factor and rounds down. Disabled chunking stays disabled.
+Metro multiplies `statements-per-init-fun`, [`multibinding-chunk-size`](#multibinding-chunk-size), [`multibinding-getter-threshold`](#multibinding-getter-threshold) and the inline binding depth limit by this factor and rounds down. Disabled chunking stays disabled.
 
 ### `multibinding-chunk-size`
 
