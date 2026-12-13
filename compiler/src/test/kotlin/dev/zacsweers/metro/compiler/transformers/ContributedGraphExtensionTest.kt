@@ -57,11 +57,8 @@ class ContributedGraphExtensionTest : MetroCompilerTest() {
           .trimIndent(),
       ),
       previousCompilationResult = firstCompilation,
-      options =
-        metroOptions
-          .toBuilder()
-          .unusedGraphInputsSeverity(MetroOptions.DiagnosticSeverity.WARN)
-          .build(),
+      optionsBuilder =
+        optionsBuilder.unusedGraphInputsSeverity(MetroOptions.DiagnosticSeverity.WARN),
     ) {
       assertContains("No source location available - graph input declared at")
       assertContains("test.LoggedInGraph.Factory.createLoggedInGraph(…, Int, …)")

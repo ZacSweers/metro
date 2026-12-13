@@ -78,6 +78,8 @@ object MetroDirectives : SimpleDirectivesContainer() {
     ) {
       it.toInt()
     }
+  val FUNCTION_CHUNKING_FACTOR by
+    stringDirective("Scale the limits Metro uses to split generated functions.")
   val MULTIBINDING_CHUNK_SIZE by
     valueDirective(
       "Maximum number of entries per multibinding helper. Values below 2 disable chunking.",

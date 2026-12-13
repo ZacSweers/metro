@@ -19,8 +19,8 @@ import java.nio.file.Paths
 import kotlin.io.path.absolutePathString
 import okio.Buffer
 import org.intellij.lang.annotations.Language
-import org.jetbrains.kotlin.compiler.plugin.AbstractCliOption
 import org.jetbrains.kotlin.compiler.plugin.CommandLineProcessor
+import org.jetbrains.kotlin.name.ClassId
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
 
@@ -42,19 +42,20 @@ abstract class MetroCompilerTest {
   protected open val extraImports: List<String>
     get() = emptyList()
 
-  protected val supportsFirContributionHints =
-    kotlinVersionSupportsTopLevelFirGen(CompatContext.Factory.loadCompilerVersion())
+  protected val kotlinVersion = CompatContext.Factory.loadCompilerVersion()
+  private val testOmitRedundantMirrors =
+    System.getProperty("metro.testOmitRedundantMirrors")?.toBooleanStrict()
 
-  protected open val metroOptions: MetroOptions
+  /**
+   * Each access returns a fresh builder so compilations can configure their options independently.
+   */
+  protected val optionsBuilder: MetroOptions.Builder
     get() =
-      MetroOptions(
-        generateContributionHintsInFir = supportsFirContributionHints,
+      MetroOptions.builder().apply {
+        generateContributionHintsInFir = kotlinVersionSupportsTopLevelFirGen(kotlinVersion)
         omitRedundantMirrors =
-          testOmitRedundantMirrors
-            ?: kotlinVersionSupportsOmittingRedundantMirrors(
-              CompatContext.Factory.loadCompilerVersion(),
-            ),
-      )
+          testOmitRedundantMirrors ?: kotlinVersionSupportsOmittingRedundantMirrors(kotlinVersion)
+      }
 
   protected val debugOutputDir: Path
     get() =
@@ -65,37 +66,18 @@ abstract class MetroCompilerTest {
 
   private var compilationCount = 0
 
-  protected fun prepareCompilation(
+  protected fun MetroOptions.Builder.prepareCompilation(
     vararg sourceFiles: SourceFile,
     debug: Boolean = MetroOption.DEBUG.raw.defaultValue.expectAs(),
-    generateAssistedFactories: Boolean =
-      MetroOption.GENERATE_ASSISTED_FACTORIES.raw.defaultValue.expectAs(),
-    options: MetroOptions =
-      metroOptions
-        .toBuilder()
-        .debug(debug)
-        .generateAssistedFactories(generateAssistedFactories)
-        .build(),
     previousCompilationResult: JvmCompilationResult? = null,
     compilationName: String = "compilation${compilationCount++}",
   ): KotlinCompilation {
-    val omitRedundantMirrorsOverride = testOmitRedundantMirrors
-    val finalOptions =
-      options
-        .toBuilder()
-        .debug(debug || options.debug)
-        .apply {
-          if (omitRedundantMirrorsOverride != null) {
-            omitRedundantMirrors = omitRedundantMirrorsOverride
-          }
-        }
-        .build()
     return KotlinCompilation().apply {
       workingDir = temporaryFolder.newFolder(compilationName)
       compilerPluginRegistrars = listOf(MetroCompilerPluginRegistrar())
       val processor = MetroCommandLineProcessor()
       commandLineProcessors = listOf(processor)
-      pluginOptions = finalOptions.toPluginOptions(processor)
+      pluginOptions = toPluginOptions(processor, forceDebug = debug)
       val fixtureClasspath = System.getProperty("metro.compilerFixtureClasspath")
       classpaths = fixtureClasspath.split(File.pathSeparator).map(::File)
       kotlinStdLibJar = null
@@ -113,353 +95,133 @@ abstract class MetroCompilerTest {
     }
   }
 
-  private fun MetroOptions.toPluginOptions(processor: CommandLineProcessor): List<PluginOption> {
-    return sequence {
-      for (entry in MetroOption.entries) {
-        val option =
-          when (entry) {
-            DEBUG -> processor.option(entry.raw.cliOption, debug)
-            ENABLED -> processor.option(entry.raw.cliOption, enabled)
-            REPORTS_DESTINATION ->
-              processor.option(
-                entry.raw.cliOption,
-                reportsDir.value?.absolutePathString().orEmpty(),
-              )
-            TRACE_DESTINATION ->
-              processor.option(
-                entry.raw.cliOption,
-                traceDir.value?.absolutePathString().orEmpty(),
-              )
-            GENERATE_ASSISTED_FACTORIES ->
-              processor.option(entry.raw.cliOption, generateAssistedFactories)
-            ENABLE_TOP_LEVEL_FUNCTION_INJECTION ->
-              processor.option(entry.raw.cliOption, enableTopLevelFunctionInjection)
-            FUNCTION_INJECT_ANNOTATIONS_OVERRIDE -> {
-              val annotations = functionInjectAnnotationsOverride ?: continue
-              processor.option(entry.raw.cliOption, annotations.joinToString(":"))
-            }
-            GENERATE_CONTRIBUTION_HINTS ->
-              processor.option(entry.raw.cliOption, generateContributionHints)
-            GENERATE_CONTRIBUTION_HINTS_IN_FIR ->
-              processor.option(
-                entry.raw.cliOption,
-                this@toPluginOptions.generateContributionHintsInFir,
-              )
-            GENERATE_CLASSES_IN_IR -> processor.option(entry.raw.cliOption, generateClassesInIr)
-            ENABLE_PRIVATE_PROVIDER_PROPERTIES ->
-              processor.option(entry.raw.cliOption, enablePrivateProviderProperties)
-            SHRINK_UNUSED_BINDINGS -> processor.option(entry.raw.cliOption, shrinkUnusedBindings)
-            STATEMENTS_PER_INIT_FUN -> processor.option(entry.raw.cliOption, statementsPerInitFun)
-            ENABLE_GRAPH_SHARDING -> processor.option(entry.raw.cliOption, enableGraphSharding)
-            KEYS_PER_GRAPH_SHARD -> processor.option(entry.raw.cliOption, keysPerGraphShard)
-            MERGED_SUPERTYPE_CHUNK_SIZE ->
-              processor.option(entry.raw.cliOption, mergedSupertypeChunkSize)
-            MULTIBINDING_CHUNK_SIZE -> processor.option(entry.raw.cliOption, multibindingChunkSize)
-            MULTIBINDING_GETTER_THRESHOLD ->
-              processor.option(entry.raw.cliOption, multibindingGetterThreshold)
-            FORCE_PROVIDER_GETTERS -> processor.option(entry.raw.cliOption, forceProviderGetters)
-            PUBLIC_SCOPED_PROVIDER_SEVERITY ->
-              processor.option(entry.raw.cliOption, publicScopedProviderSeverity)
-            NON_PUBLIC_CONTRIBUTION_SEVERITY ->
-              processor.option(entry.raw.cliOption, nonPublicContributionSeverity)
-            WARN_ON_INJECT_ANNOTATION_PLACEMENT ->
-              processor.option(entry.raw.cliOption, warnOnInjectAnnotationPlacement)
-            INTEROP_ANNOTATIONS_NAMED_ARG_SEVERITY ->
-              processor.option(entry.raw.cliOption, interopAnnotationsNamedArgSeverity)
-            UNUSED_GRAPH_INPUTS_SEVERITY ->
-              processor.option(entry.raw.cliOption, unusedGraphInputsSeverity)
-            DERIVED_BINDING_OVERLAP_SEVERITY ->
-              processor.option(entry.raw.cliOption, derivedBindingOverlapSeverity)
-            ENABLE_SWITCHING_PROVIDERS ->
-              processor.option(entry.raw.cliOption, this@toPluginOptions.enableSwitchingProviders)
-            LOGGING -> {
-              if (enabledLoggers.isEmpty()) continue
-              processor.option(entry.raw.cliOption, enabledLoggers.joinToString("|") { it.name })
-            }
-            ENABLE_DAGGER_RUNTIME_INTEROP ->
-              processor.option(entry.raw.cliOption, enableDaggerRuntimeInterop)
-            MAX_IR_ERRORS_COUNT -> processor.option(entry.raw.cliOption, maxIrErrorsCount)
-            CUSTOM_PROVIDER -> {
-              if (customProviderTypes.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customProviderTypes.joinToString(":"))
-            }
-            CUSTOM_LAZY -> {
-              if (customLazyTypes.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customLazyTypes.joinToString(":"))
-            }
-            CUSTOM_ASSISTED -> {
-              if (customAssistedAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customAssistedAnnotations.joinToString(":"))
-            }
-            CUSTOM_ASSISTED_FACTORY -> {
-              if (customAssistedFactoryAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customAssistedFactoryAnnotations.joinToString(":"),
-              )
-            }
-            CUSTOM_ASSISTED_INJECT -> {
-              if (customAssistedInjectAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customAssistedInjectAnnotations.joinToString(":"),
-              )
-            }
-            CUSTOM_BINDS -> {
-              if (customBindsAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customBindsAnnotations.joinToString(":"))
-            }
-            CUSTOM_CONTRIBUTES_TO -> {
-              if (customContributesToAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customContributesToAnnotations.joinToString(":"),
-              )
-            }
-            CUSTOM_CONTRIBUTES_BINDING -> {
-              if (customContributesBindingAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customContributesBindingAnnotations.joinToString(":"),
-              )
-            }
-            CUSTOM_ELEMENTS_INTO_SET -> {
-              if (customElementsIntoSetAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customElementsIntoSetAnnotations.joinToString(":"),
-              )
-            }
-            CUSTOM_DEPENDENCY_GRAPH -> {
-              if (customGraphAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customGraphAnnotations.joinToString(":"))
-            }
-            CUSTOM_DEPENDENCY_GRAPH_FACTORY -> {
-              if (customGraphFactoryAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customGraphFactoryAnnotations.joinToString(":"),
-              )
-            }
-            CUSTOM_INJECT -> {
-              if (customInjectAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customInjectAnnotations.joinToString(":"))
-            }
-            CUSTOM_INTO_MAP -> {
-              if (customIntoMapAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customIntoMapAnnotations.joinToString(":"))
-            }
-            CUSTOM_INTO_SET -> {
-              if (customIntoSetAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customIntoSetAnnotations.joinToString(":"))
-            }
-            CUSTOM_MAP_KEY -> {
-              if (customMapKeyAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customMapKeyAnnotations.joinToString(":"))
-            }
-            CUSTOM_MULTIBINDS -> {
-              if (customMultibindsAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customMultibindsAnnotations.joinToString(":"))
-            }
-            CUSTOM_PROVIDES -> {
-              if (customProvidesAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customProvidesAnnotations.joinToString(":"))
-            }
-            CUSTOM_QUALIFIER -> {
-              if (customQualifierAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customQualifierAnnotations.joinToString(":"))
-            }
-            CUSTOM_SCOPE -> {
-              if (customScopeAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customScopeAnnotations.joinToString(":"))
-            }
-            CUSTOM_BINDING_CONTAINER -> {
-              if (customBindingContainerAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customBindingContainerAnnotations.joinToString(":"),
-              )
-            }
-            CUSTOM_CONTRIBUTES_INTO_SET -> {
-              if (customContributesIntoSetAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customContributesIntoSetAnnotations.joinToString(":"),
-              )
-            }
-            CUSTOM_GRAPH_EXTENSION -> {
-              if (customGraphExtensionAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customGraphExtensionAnnotations.joinToString(":"),
-              )
-            }
-            CUSTOM_GRAPH_EXTENSION_FACTORY -> {
-              if (customGraphExtensionFactoryAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customGraphExtensionFactoryAnnotations.joinToString(":"),
-              )
-            }
-            CUSTOM_ORIGIN -> {
-              if (customOriginAnnotations.isEmpty()) continue
-              processor.option(entry.raw.cliOption, customOriginAnnotations.joinToString(":"))
-            }
-            CUSTOM_OPTIONAL_BINDING -> {
-              if (customOptionalBindingAnnotations.isEmpty()) continue
-              processor.option(
-                entry.raw.cliOption,
-                customOptionalBindingAnnotations.joinToString(":"),
-              )
-            }
-            ENABLE_DAGGER_ANVIL_INTEROP -> {
-              processor.option(entry.raw.cliOption, enableDaggerAnvilInterop)
-            }
-            ENABLE_FULL_BINDING_GRAPH_VALIDATION -> {
-              processor.option(entry.raw.cliOption, enableFullBindingGraphValidation)
-            }
-            ENABLE_GRAPH_IMPL_CLASS_AS_RETURN_TYPE -> {
-              processor.option(entry.raw.cliOption, enableGraphImplClassAsReturnType)
-            }
-            OPTIONAL_BINDING_BEHAVIOR -> {
-              processor.option(entry.raw.cliOption, optionalBindingBehavior)
-            }
-            CONTRIBUTES_AS_INJECT -> {
-              processor.option(entry.raw.cliOption, contributesAsInject)
-            }
-            ENABLE_KLIB_PARAMS_CHECK -> {
-              processor.option(entry.raw.cliOption, enableKlibParamsCheck)
-            }
-            PATCH_KLIB_PARAMS -> {
-              processor.option(entry.raw.cliOption, patchKlibParams)
-            }
-            INTEROP_INCLUDE_JAVAX_ANNOTATIONS -> {
-              processor.option(entry.raw.cliOption, false)
-            }
-            INTEROP_INCLUDE_JAKARTA_ANNOTATIONS -> {
-              processor.option(entry.raw.cliOption, false)
-            }
-            INTEROP_INCLUDE_DAGGER_ANNOTATIONS -> {
-              processor.option(entry.raw.cliOption, false)
-            }
-            INTEROP_INCLUDE_KOTLIN_INJECT_ANNOTATIONS -> {
-              processor.option(entry.raw.cliOption, false)
-            }
-            INTEROP_INCLUDE_ANVIL_ANNOTATIONS -> {
-              processor.option(entry.raw.cliOption, false)
-            }
-            INTEROP_INCLUDE_KOTLIN_INJECT_ANVIL_ANNOTATIONS -> {
-              processor.option(entry.raw.cliOption, false)
-            }
-            ENABLE_GUICE_RUNTIME_INTEROP -> {
-              processor.option(entry.raw.cliOption, enableGuiceRuntimeInterop)
-            }
-            INTEROP_INCLUDE_GUICE_ANNOTATIONS -> {
-              processor.option(entry.raw.cliOption, false)
-            }
-            FORCE_ENABLE_FIR_IN_IDE -> {
-              processor.option(entry.raw.cliOption, forceEnableFirInIde)
-            }
-            PLUGIN_ORDER_SET -> {
-              processor.option(entry.raw.cliOption, pluginOrderSet?.toString().orEmpty())
-            }
-            COMPILER_VERSION -> {
-              processor.option(
-                entry.raw.cliOption,
-                this@toPluginOptions.compilerVersion.orEmpty(),
-              )
-            }
-            COMPILER_VERSION_ALIASES -> {
-              processor.option(
-                entry.raw.cliOption,
-                this@toPluginOptions.compilerVersionAliases
-                  .map { (k, v) -> "$k=$v" }
-                  .joinToString(":"),
-              )
-            }
-            PARALLEL_THREADS -> {
-              processor.option(entry.raw.cliOption, this@toPluginOptions.parallelThreads)
-            }
-            BUFFERED_IC_TRACKING -> {
-              processor.option(entry.raw.cliOption, this@toPluginOptions.bufferedIcTracking)
-            }
-            OMIT_REDUNDANT_MIRRORS -> {
-              processor.option(entry.raw.cliOption, this@toPluginOptions.omitRedundantMirrors)
-            }
-            FIX_EMPTY_SMAP_RANGES -> {
-              processor.option(entry.raw.cliOption, this@toPluginOptions.fixEmptySmapRanges)
-            }
-            ENABLE_PROVIDER_INLINING -> {
-              processor.option(entry.raw.cliOption, this@toPluginOptions.enableProviderInlining)
-            }
-            ENABLE_FUNCTION_PROVIDERS -> {
-              processor.option(entry.raw.cliOption, enableFunctionProviders)
-            }
-            ENABLE_SUSPEND_PROVIDERS -> {
-              processor.option(entry.raw.cliOption, enableSuspendProviders)
-            }
-            ENABLE_DERIVED_BINDINGS -> {
-              processor.option(entry.raw.cliOption, enableDerivedBindings)
-            }
-            DESUGARED_PROVIDER_SEVERITY -> {
-              processor.option(entry.raw.cliOption, desugaredProviderSeverity)
-            }
-            ENABLE_KCLASS_TO_CLASS_INTEROP -> {
-              processor.option(
-                entry.raw.cliOption,
-                this@toPluginOptions.enableKClassToClassInterop,
-              )
-            }
-            GENERATE_CONTRIBUTION_PROVIDERS -> {
-              processor.option(
-                entry.raw.cliOption,
-                this@toPluginOptions.generateContributionProviders,
-              )
-            }
-            ENABLE_CIRCUIT_CODEGEN -> {
-              processor.option(entry.raw.cliOption, enableCircuitCodegen)
-            }
-            INTEROP_INCLUDE_HILT_ANNOTATIONS -> {
-              processor.option(entry.raw.cliOption, enableHiltInterop)
-            }
-            DIAGNOSTICS_RENDER_MODE -> {
-              processor.option(entry.raw.cliOption, diagnosticsRenderMode)
-            }
-            ENABLE_RUNTIME_TRACING -> {
-              processor.option(entry.raw.cliOption, enableRuntimeTracing)
-            }
-            GENERATE_STATIC_ANNOTATIONS -> {
-              processor.option(
-                entry.raw.cliOption,
-                this@toPluginOptions.generateStaticAnnotations,
-              )
-            }
-            COMPANION_MODE -> {
-              processor.option(entry.raw.cliOption, this@toPluginOptions.companionMode)
-            }
-            MEMBER_NAMING_STRATEGY -> {
-              processor.option(entry.raw.cliOption, this@toPluginOptions.memberNamingStrategy)
-            }
-            MAX_GENERATED_CLASS_NAME_LENGTH ->
-              processor.option(entry.raw.cliOption, maxGeneratedClassNameLength)
-            DIAGNOSTIC_LEVEL -> {
-              for ((name, severity) in diagnosticLevels) {
-                yield(processor.option(entry.raw.cliOption, "$name:${severity.levelName}"))
-              }
-              continue
-            }
+  // Pass the original inputs so the compiler applies the chunking factor only once.
+  private fun MetroOptions.Builder.toPluginOptions(
+    processor: CommandLineProcessor,
+    forceDebug: Boolean,
+  ): List<PluginOption> = buildList {
+    for (entry in MetroOption.entries) {
+      val name = entry.raw.name
+      val value: Any? =
+        when (entry) {
+          DEBUG -> debug || forceDebug
+          ENABLED -> enabled
+          REPORTS_DESTINATION -> reportsDestination?.absolutePathString().orEmpty()
+          TRACE_DESTINATION -> traceDestination?.absolutePathString().orEmpty()
+          GENERATE_ASSISTED_FACTORIES -> generateAssistedFactories
+          ENABLE_TOP_LEVEL_FUNCTION_INJECTION -> enableTopLevelFunctionInjection
+          FUNCTION_INJECT_ANNOTATIONS_OVERRIDE ->
+            functionInjectAnnotationsOverride?.joinToString(":")
+          GENERATE_CONTRIBUTION_HINTS -> generateContributionHints
+          GENERATE_CONTRIBUTION_HINTS_IN_FIR -> generateContributionHintsInFir
+          GENERATE_CLASSES_IN_IR -> generateClassesInIr
+          ENABLE_PRIVATE_PROVIDER_PROPERTIES -> enablePrivateProviderProperties
+          SHRINK_UNUSED_BINDINGS -> shrinkUnusedBindings
+          FUNCTION_CHUNKING_FACTOR -> functionChunkingFactor
+          STATEMENTS_PER_INIT_FUN -> statementsPerInitFun
+          ENABLE_GRAPH_SHARDING -> enableGraphSharding
+          KEYS_PER_GRAPH_SHARD -> keysPerGraphShard
+          MERGED_SUPERTYPE_CHUNK_SIZE -> mergedSupertypeChunkSize
+          MULTIBINDING_CHUNK_SIZE -> multibindingChunkSize
+          MULTIBINDING_GETTER_THRESHOLD -> multibindingGetterThreshold
+          FORCE_PROVIDER_GETTERS -> forceProviderGetters
+          PUBLIC_SCOPED_PROVIDER_SEVERITY -> publicScopedProviderSeverity
+          NON_PUBLIC_CONTRIBUTION_SEVERITY -> nonPublicContributionSeverity
+          WARN_ON_INJECT_ANNOTATION_PLACEMENT -> warnOnInjectAnnotationPlacement
+          INTEROP_ANNOTATIONS_NAMED_ARG_SEVERITY -> interopAnnotationsNamedArgSeverity
+          UNUSED_GRAPH_INPUTS_SEVERITY -> unusedGraphInputsSeverity
+          DERIVED_BINDING_OVERLAP_SEVERITY -> derivedBindingOverlapSeverity
+          ENABLE_SWITCHING_PROVIDERS -> enableSwitchingProviders
+          LOGGING -> enabledLoggers.takeIf { it.isNotEmpty() }?.joinToString("|") { it.name }
+          ENABLE_DAGGER_RUNTIME_INTEROP -> enableDaggerRuntimeInterop
+          MAX_IR_ERRORS_COUNT -> maxIrErrorsCount
+          CUSTOM_PROVIDER -> customProviderTypes.asClassIdOption()
+          CUSTOM_LAZY -> customLazyTypes.asClassIdOption()
+          CUSTOM_ASSISTED -> customAssistedAnnotations.asClassIdOption()
+          CUSTOM_ASSISTED_FACTORY -> customAssistedFactoryAnnotations.asClassIdOption()
+          CUSTOM_ASSISTED_INJECT -> customAssistedInjectAnnotations.asClassIdOption()
+          CUSTOM_BINDS -> customBindsAnnotations.asClassIdOption()
+          CUSTOM_CONTRIBUTES_TO -> customContributesToAnnotations.asClassIdOption()
+          CUSTOM_CONTRIBUTES_BINDING -> customContributesBindingAnnotations.asClassIdOption()
+          CUSTOM_ELEMENTS_INTO_SET -> customElementsIntoSetAnnotations.asClassIdOption()
+          CUSTOM_DEPENDENCY_GRAPH -> customGraphAnnotations.asClassIdOption()
+          CUSTOM_DEPENDENCY_GRAPH_FACTORY -> customGraphFactoryAnnotations.asClassIdOption()
+          CUSTOM_INJECT -> customInjectAnnotations.asClassIdOption()
+          CUSTOM_INTO_MAP -> customIntoMapAnnotations.asClassIdOption()
+          CUSTOM_INTO_SET -> customIntoSetAnnotations.asClassIdOption()
+          CUSTOM_MAP_KEY -> customMapKeyAnnotations.asClassIdOption()
+          CUSTOM_MULTIBINDS -> customMultibindsAnnotations.asClassIdOption()
+          CUSTOM_PROVIDES -> customProvidesAnnotations.asClassIdOption()
+          CUSTOM_QUALIFIER -> customQualifierAnnotations.asClassIdOption()
+          CUSTOM_SCOPE -> customScopeAnnotations.asClassIdOption()
+          CUSTOM_BINDING_CONTAINER -> customBindingContainerAnnotations.asClassIdOption()
+          CUSTOM_CONTRIBUTES_INTO_SET -> customContributesIntoSetAnnotations.asClassIdOption()
+          CUSTOM_GRAPH_EXTENSION -> customGraphExtensionAnnotations.asClassIdOption()
+          CUSTOM_GRAPH_EXTENSION_FACTORY -> customGraphExtensionFactoryAnnotations.asClassIdOption()
+          CUSTOM_ORIGIN -> customOriginAnnotations.asClassIdOption()
+          CUSTOM_OPTIONAL_BINDING -> customOptionalBindingAnnotations.asClassIdOption()
+          ENABLE_DAGGER_ANVIL_INTEROP -> enableDaggerAnvilInterop
+          ENABLE_FULL_BINDING_GRAPH_VALIDATION -> enableFullBindingGraphValidation
+          ENABLE_GRAPH_IMPL_CLASS_AS_RETURN_TYPE -> enableGraphImplClassAsReturnType
+          OPTIONAL_BINDING_BEHAVIOR -> optionalBindingBehavior
+          CONTRIBUTES_AS_INJECT -> contributesAsInject
+          ENABLE_KLIB_PARAMS_CHECK -> enableKlibParamsCheck
+          PATCH_KLIB_PARAMS -> patchKlibParams
+          INTEROP_INCLUDE_JAVAX_ANNOTATIONS,
+          INTEROP_INCLUDE_JAKARTA_ANNOTATIONS,
+          INTEROP_INCLUDE_DAGGER_ANNOTATIONS,
+          INTEROP_INCLUDE_KOTLIN_INJECT_ANNOTATIONS,
+          INTEROP_INCLUDE_ANVIL_ANNOTATIONS,
+          INTEROP_INCLUDE_KOTLIN_INJECT_ANVIL_ANNOTATIONS,
+          INTEROP_INCLUDE_GUICE_ANNOTATIONS -> false
+          ENABLE_GUICE_RUNTIME_INTEROP -> enableGuiceRuntimeInterop
+          FORCE_ENABLE_FIR_IN_IDE -> forceEnableFirInIde
+          PLUGIN_ORDER_SET -> pluginOrderSet?.toString().orEmpty()
+          COMPILER_VERSION -> compilerVersion.orEmpty()
+          COMPILER_VERSION_ALIASES ->
+            compilerVersionAliases.entries.joinToString(":") { (alias, version) ->
+              "$alias=$version"
+            }
+          PARALLEL_THREADS -> parallelThreads
+          BUFFERED_IC_TRACKING -> bufferedIcTracking
+          OMIT_REDUNDANT_MIRRORS -> testOmitRedundantMirrors ?: omitRedundantMirrors
+          FIX_EMPTY_SMAP_RANGES -> fixEmptySmapRanges
+          ENABLE_PROVIDER_INLINING -> enableProviderInlining
+          ENABLE_FUNCTION_PROVIDERS -> enableFunctionProviders
+          ENABLE_SUSPEND_PROVIDERS -> enableSuspendProviders
+          ENABLE_DERIVED_BINDINGS -> enableDerivedBindings
+          DESUGARED_PROVIDER_SEVERITY -> desugaredProviderSeverity
+          ENABLE_KCLASS_TO_CLASS_INTEROP -> enableKClassToClassInterop
+          GENERATE_CONTRIBUTION_PROVIDERS -> generateContributionProviders
+          ENABLE_CIRCUIT_CODEGEN -> enableCircuitCodegen
+          INTEROP_INCLUDE_HILT_ANNOTATIONS -> enableHiltInterop
+          DIAGNOSTICS_RENDER_MODE -> diagnosticsRenderMode
+          ENABLE_RUNTIME_TRACING -> enableRuntimeTracing
+          GENERATE_STATIC_ANNOTATIONS -> generateStaticAnnotations
+          COMPANION_MODE -> companionMode
+          MEMBER_NAMING_STRATEGY -> memberNamingStrategy
+          MAX_GENERATED_CLASS_NAME_LENGTH -> maxGeneratedClassNameLength
+          DIAGNOSTIC_LEVEL -> {
+            for ((diagnostic, severity) in diagnosticLevels) {
+              add(PluginOption(processor.pluginId, name, "$diagnostic:${severity.levelName}"))
+            }
+
+            continue
           }
-        yield(option)
+        }
+
+      if (value != null) {
+        add(PluginOption(processor.pluginId, name, value.toString()))
       }
     }
-      .toList()
   }
 
-  private val testOmitRedundantMirrors: Boolean?
-    get() = System.getProperty("metro.testOmitRedundantMirrors")?.toBooleanStrict()
+  private fun Set<ClassId>.asClassIdOption(): String? {
+    if (isEmpty()) {
+      return null
+    }
 
-  protected fun CommandLineProcessor.option(key: AbstractCliOption, value: Any?): PluginOption {
-    return PluginOption(pluginId, key.optionName, value.toString())
+    return joinToString(":")
   }
 
   /**
@@ -531,17 +293,8 @@ abstract class MetroCompilerTest {
   @IgnorableReturnValue
   protected fun compile(
     vararg sourceFiles: SourceFile,
-    metroEnabled: Boolean = true,
+    optionsBuilder: MetroOptions.Builder = this.optionsBuilder,
     debug: Boolean = MetroOption.DEBUG.raw.defaultValue.expectAs(),
-    generateAssistedFactories: Boolean =
-      MetroOption.GENERATE_ASSISTED_FACTORIES.raw.defaultValue.expectAs(),
-    options: MetroOptions =
-      metroOptions
-        .toBuilder()
-        .enabled(metroEnabled)
-        .debug(debug)
-        .generateAssistedFactories(generateAssistedFactories)
-        .build(),
     expectedExitCode: KotlinCompilation.ExitCode = KotlinCompilation.ExitCode.OK,
     compilationBlock: KotlinCompilation.() -> Unit = {},
     previousCompilationResult: JvmCompilationResult? = null,
@@ -550,10 +303,10 @@ abstract class MetroCompilerTest {
   ): JvmCompilationResult {
     val cleaningOutput = Buffer()
     val compilation =
-      prepareCompilation(
+      optionsBuilder
+        .prepareCompilation(
           sourceFiles = sourceFiles,
           debug = debug,
-          options = options,
           previousCompilationResult = previousCompilationResult,
           compilationName = compilationName,
         )

@@ -412,9 +412,13 @@ Provider-backed collections use matching empty and singleton factory paths. Coll
 
 Keep provider-valued maps distinct from instance-valued maps. They have different laziness and wrapper requirements.
 
+### Function chunking
+
+`MetroOptions` applies [`function-chunking-factor`](../performance.md#function-chunking-factor) when it computes the limits that generators read. Serialization and `toBuilder()` use the original inputs so rebuilding the options applies the factor only once.
+
 ### Binding expression depth
 
-`BindingExpressionDepthLimiter` inserts uncached helper getters when an eligible binding chain reaches 64 bindings. Graphs with fewer than 64 reachable bindings skip the analysis before allocating any limiter state. The threshold is internal and has no compiler option.
+`BindingExpressionDepthLimiter` inserts uncached helper getters when an eligible binding chain reaches the depth limit. The default is 64 bindings. Graphs with fewer reachable bindings than the effective limit skip the analysis before allocating any limiter state.
 
 Only ordinary constructor bindings and provided bindings can receive these helper getters. Assisted bindings and other special binding shapes are excluded.
 
@@ -683,6 +687,7 @@ Use ordinary box tests for small generated shapes and IR dump tests when generat
 | Setting                           | Default       | Effect                                              |
 |-----------------------------------|---------------|-----------------------------------------------------|
 | `shrink-unused-bindings`          | `true`        | Removes unreachable bindings                        |
+| `function-chunking-factor`        | `1.0`         | Scales function limits by `0.8` with runtime tracing |
 | Binding expression depth          | `64`          | Splits deep generated expressions with getters      |
 | `statements-per-init-fun`         | `25`          | Splits large initialization methods                 |
 | `enable-graph-sharding`           | `true`        | Allows large graphs to use nested shards            |

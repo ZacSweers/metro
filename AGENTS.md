@@ -116,6 +116,8 @@ For Compose-heavy JS tests that exhaust the default 2g heap, use `-Pmetro.compil
 
 ## Testing New Features
 
+Add a separate test for each new behavior or option. Keep existing tests and their fixtures exercising the original behavior independently. Don't repurpose a test by changing its inputs, directives, or expected output to cover a new case. Reuse test helpers where practical.
+
 1. Add compiler tests in `compiler-tests/src/test/data/` using the appropriate test type
 2. Run a focused selection with `./gradlew :compiler-tests:test --tests '*MyTest*'`.
 3. Test integration with samples in `samples/` directory

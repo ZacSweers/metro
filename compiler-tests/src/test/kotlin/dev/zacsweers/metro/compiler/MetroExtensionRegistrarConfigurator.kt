@@ -152,6 +152,9 @@ class MetroExtensionRegistrarConfigurator(
       module.directives.singleOrZeroValue(MetroDirectives.MERGED_SUPERTYPE_CHUNK_SIZE)?.let {
         mergedSupertypeChunkSize = it
       }
+      module.directives.singleOrZeroValue(MetroDirectives.FUNCTION_CHUNKING_FACTOR)?.let {
+        applyRawOption("function-chunking-factor", it)
+      }
       module.directives.singleOrZeroValue(MetroDirectives.MULTIBINDING_CHUNK_SIZE)?.let {
         multibindingChunkSize = it
       }

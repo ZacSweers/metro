@@ -25,16 +25,16 @@ class DependencyGraphTransformerTest : MetroCompilerTest() {
   @Test
   fun `a new compilation clears only compiler reports`() {
     val destination = temporaryFolder.newFolder()
-    val options = metroOptions.toBuilder().reportsDestination(destination.toPath()).build()
+    val builder = optionsBuilder.reportsDestination(destination.toPath())
     val notes = destination.resolve("notes.txt").apply { writeText("keep") }
 
-    compile(source("@DependencyGraph interface OldGraph"), options = options)
+    compile(source("@DependencyGraph interface OldGraph"), optionsBuilder = builder)
     val metadata = destination.resolve("graph-metadata")
     val oldGraph = metadata.resolve("graph-test-OldGraph.json")
     assertThat(oldGraph.isFile).isTrue()
 
     val unrelated = metadata.resolve("other.json").apply { writeText("{}") }
-    compile(source("@DependencyGraph interface NewGraph"), options = options)
+    compile(source("@DependencyGraph interface NewGraph"), optionsBuilder = builder)
     assertThat(oldGraph.exists()).isFalse()
     assertThat(metadata.resolve("graph-test-NewGraph.json").isFile).isTrue()
     assertThat(unrelated.readText()).isEqualTo("{}")
@@ -97,7 +97,7 @@ class DependencyGraphTransformerTest : MetroCompilerTest() {
         """
           .trimIndent(),
       ),
-      metroEnabled = false,
+      optionsBuilder = optionsBuilder.enabled(false),
       previousCompilationResult = firstResult,
     ) {
       val graph = invokeMain<Any>(3)
