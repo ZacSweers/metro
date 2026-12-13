@@ -18,7 +18,7 @@ class ShardingOptionsValidationTest : MetroCompilerTest() {
         interface TestGraph
         """,
       ),
-      options = MetroOptions.builder().keysPerGraphShard(0).build(),
+      options = MetroOptions.builder().keysPerGraphShard(0),
       expectedExitCode = KotlinCompilation.ExitCode.COMPILATION_ERROR,
     ) {
       assertContains("keysPerGraphShard must be greater than zero but was 0")
@@ -34,7 +34,7 @@ class ShardingOptionsValidationTest : MetroCompilerTest() {
         interface TestGraph
         """,
       ),
-      options = MetroOptions.builder().keysPerGraphShard(-1).build(),
+      options = MetroOptions.builder().keysPerGraphShard(-1),
       expectedExitCode = KotlinCompilation.ExitCode.COMPILATION_ERROR,
     ) {
       assertContains("keysPerGraphShard must be greater than zero but was -1")

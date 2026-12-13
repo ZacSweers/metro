@@ -110,9 +110,7 @@ class AnvilInteropTest : MetroCompilerTest() {
       options =
         metroOptions
           .withAnvilInterop()
-          .toBuilder()
-          .customQualifierAnnotations(setOf(ClassId.fromString("test/ThirdPartyQualifier")))
-          .build(),
+          .customQualifierAnnotations(setOf(ClassId.fromString("test/ThirdPartyQualifier"))),
     ) {
       val graph = ExampleGraph.generatedImpl().createGraphWithNoArgs()
       val contributedInterface = graph.callProperty<Any>("contributedInterface")
@@ -125,7 +123,7 @@ class AnvilInteropTest : MetroCompilerTest() {
     }
   }
 
-  private fun MetroOptions.withAnvilInterop(): MetroOptions {
+  private fun MetroOptions.withAnvilInterop(): MetroOptions.Builder {
     return toBuilder()
       .customContributesBindingAnnotations(
         setOf(ClassId.fromString("com/squareup/anvil/annotations/ContributesBinding")),
@@ -134,6 +132,5 @@ class AnvilInteropTest : MetroCompilerTest() {
         setOf(ClassId.fromString("com/squareup/anvil/annotations/ContributesSubcomponent")),
       )
       .enableDaggerAnvilInterop(true)
-      .build()
   }
 }

@@ -67,33 +67,17 @@ abstract class MetroCompilerTest {
 
   protected fun prepareCompilation(
     vararg sourceFiles: SourceFile,
-    metroEnabled: Boolean = true,
+    options: MetroOptions.Builder = metroOptions.toBuilder(),
     debug: Boolean = MetroOption.DEBUG.raw.defaultValue.expectAs(),
-    generateAssistedFactories: Boolean =
-      MetroOption.GENERATE_ASSISTED_FACTORIES.raw.defaultValue.expectAs(),
-    options: MetroOptions? = null,
     previousCompilationResult: JvmCompilationResult? = null,
     compilationName: String = "compilation${compilationCount++}",
   ): KotlinCompilation {
-    val builder =
-      if (options == null) {
-        metroOptions
-          .toBuilder()
-          .enabled(metroEnabled)
-          .debug(debug)
-          .generateAssistedFactories(generateAssistedFactories)
-      } else {
-        options.toBuilder().debug(debug || options.debug)
-      }
-
-    testOmitRedundantMirrors?.let { builder.omitRedundantMirrors = it }
-
     return KotlinCompilation().apply {
       workingDir = temporaryFolder.newFolder(compilationName)
       compilerPluginRegistrars = listOf(MetroCompilerPluginRegistrar())
       val processor = MetroCommandLineProcessor()
       commandLineProcessors = listOf(processor)
-      pluginOptions = builder.toPluginOptions(processor)
+      pluginOptions = options.toPluginOptions(processor, forceDebug = debug)
       val fixtureClasspath = System.getProperty("metro.compilerFixtureClasspath")
       classpaths = fixtureClasspath.split(File.pathSeparator).map(::File)
       kotlinStdLibJar = null
@@ -114,12 +98,13 @@ abstract class MetroCompilerTest {
   // Pass the original inputs so the compiler applies the chunking factor only once.
   private fun MetroOptions.Builder.toPluginOptions(
     processor: CommandLineProcessor,
+    forceDebug: Boolean,
   ): List<PluginOption> {
     return sequence {
       for (entry in MetroOption.entries) {
         val option =
           when (entry) {
-            DEBUG -> processor.option(entry.raw.cliOption, debug)
+            DEBUG -> processor.option(entry.raw.cliOption, debug || forceDebug)
             ENABLED -> processor.option(entry.raw.cliOption, enabled)
             REPORTS_DESTINATION ->
               processor.option(
@@ -390,7 +375,10 @@ abstract class MetroCompilerTest {
               processor.option(entry.raw.cliOption, this@toPluginOptions.bufferedIcTracking)
             }
             OMIT_REDUNDANT_MIRRORS -> {
-              processor.option(entry.raw.cliOption, this@toPluginOptions.omitRedundantMirrors)
+              processor.option(
+                entry.raw.cliOption,
+                testOmitRedundantMirrors ?: omitRedundantMirrors,
+              )
             }
             FIX_EMPTY_SMAP_RANGES -> {
               processor.option(entry.raw.cliOption, this@toPluginOptions.fixEmptySmapRanges)
@@ -541,7 +529,11 @@ abstract class MetroCompilerTest {
     debug: Boolean = MetroOption.DEBUG.raw.defaultValue.expectAs(),
     generateAssistedFactories: Boolean =
       MetroOption.GENERATE_ASSISTED_FACTORIES.raw.defaultValue.expectAs(),
-    options: MetroOptions? = null,
+    options: MetroOptions.Builder =
+      metroOptions
+        .toBuilder()
+        .enabled(metroEnabled)
+        .generateAssistedFactories(generateAssistedFactories),
     expectedExitCode: KotlinCompilation.ExitCode = KotlinCompilation.ExitCode.OK,
     compilationBlock: KotlinCompilation.() -> Unit = {},
     previousCompilationResult: JvmCompilationResult? = null,
@@ -552,10 +544,8 @@ abstract class MetroCompilerTest {
     val compilation =
       prepareCompilation(
           sourceFiles = sourceFiles,
-          metroEnabled = metroEnabled,
-          debug = debug,
-          generateAssistedFactories = generateAssistedFactories,
           options = options,
+          debug = debug,
           previousCompilationResult = previousCompilationResult,
           compilationName = compilationName,
         )
