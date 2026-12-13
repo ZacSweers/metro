@@ -23,6 +23,14 @@ Changelog
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
 
+### Contributors
+
+Special thanks to the following contributors for contributing to this release!
+
+- [@dimka-sark](https://github.com/dimka-sark)
+
+### [Consider sponsoring Metro's development](https://www.zacsweers.dev/sponsoring-metro/)
+
 1.6.1
 -----
 
