@@ -13,6 +13,7 @@ import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.idea.hasAnyAnnotation
 import dev.zacsweers.metro.idea.index.MetroResolutionService
+import dev.zacsweers.metro.idea.index.bindingContextParameters
 import dev.zacsweers.metro.idea.index.nonAccessorCallableAnnotations
 import dev.zacsweers.metro.idea.intentions.injection.isInjectionSourceFile
 import dev.zacsweers.metro.idea.metroIdeState
@@ -33,6 +34,7 @@ import org.jetbrains.kotlin.idea.references.mainReference
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.render
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClass
@@ -42,118 +44,69 @@ import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtNameReferenceExpression
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
-import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPsiFactory
 import org.jetbrains.kotlin.psi.KtSuperTypeListEntry
 import org.jetbrains.kotlin.psi.psiUtil.collectDescendantsOfType
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 
-private const val DEPENDENCY_GRAPH = "dev.zacsweers.metro.DependencyGraph"
-private const val DEPENDENCY_GRAPH_FACTORY = "dev.zacsweers.metro.DependencyGraph.Factory"
-private const val INCLUDES = "dev.zacsweers.metro.Includes"
+private val DEPENDENCY_GRAPH = MetroClassIds.dependencyGraph.asFqNameString()
+private val DEPENDENCY_GRAPH_FACTORY = MetroClassIds.dependencyGraphFactory.asFqNameString()
+private val INCLUDES = MetroClassIds.includes.asFqNameString()
 private const val FACTORY_NAME = "Factory"
 private const val PARAMETER_NAME = "dependencies"
 
-/** The extension annotation to rewrite and the generated interface the conversion includes. */
-internal class GraphExtensionConversionTarget(
+/** The declarations needed for the conversion, collected in one analysis of the extension. */
+private class ConversionTarget(
   val annotation: KtAnnotationEntry,
-  val dependenciesId: ClassId,
+  val factory: ExistingFactory?,
+  val dependencies: DependenciesInterface,
 )
-
-/**
- * Returns the conversion target when [klass] is a source `@GraphExtension` and its generated
- * dependencies interface resolves from the class's module.
- *
- * Only Metro's own annotation qualifies. Custom extension annotations can take other arguments than
- * `@DependencyGraph` does.
- */
-internal fun graphExtensionConversionTarget(klass: KtClass): GraphExtensionConversionTarget? {
-  if (!klass.isValid) {
-    return null
-  }
-
-  if (!isInjectionSourceFile(klass.containingKtFile)) {
-    return null
-  }
-
-  val state = klass.metroIdeState()
-  if (!state.isEnabled) {
-    return null
-  }
-
-  val classId = klass.getClassId()
-  if (classId == null) {
-    return null
-  }
-
-  val dependenciesId = dependenciesInterfaceId(classId)
-  val options = state.options
-  return analyze(klass) {
-    val symbol = klass.symbol as? KaNamedClassSymbol
-    if (symbol == null) {
-      return@analyze null
-    }
-
-    if (symbol.hasAnyAnnotation(options.dependencyGraphAnnotations)) {
-      return@analyze null
-    }
-
-    val annotation = symbol.annotations.firstOrNull { it.classId == MetroClassIds.graphExtension }
-    val entry = annotation?.psi as? KtAnnotationEntry
-    if (entry == null) {
-      return@analyze null
-    }
-
-    val dependencies = findClass(dependenciesId) as? KaNamedClassSymbol
-    if (dependencies?.classKind != KaClassKind.INTERFACE) {
-      return@analyze null
-    }
-
-    GraphExtensionConversionTarget(entry, dependenciesId)
-  }
-}
-
-/**
- * Names the interface the way the graph dependencies Gradle task does. The extension's simple names
- * are joined, so `AppGraph.ChildGraph` gets `AppGraphChildGraphDependencies` in the same package.
- */
-internal fun dependenciesInterfaceId(extensionId: ClassId): ClassId {
-  val joinedNames = extensionId.relativeClassName.pathSegments().joinToString("") { it.asString() }
-  return ClassId(extensionId.packageFqName, Name.identifier(joinedNames + "Dependencies"))
-}
 
 /**
  * Collects every edit from the original PSI. The returned plan only rewrites PSI, so it's safe to
  * apply inside a ModCommand update.
  */
 internal fun graphExtensionConversionPlan(extension: KtClass): GraphExtensionConversionPlan? {
-  val target = graphExtensionConversionTarget(extension)
-  if (target == null) {
+  if (!extension.isValid || !isInjectionSourceFile(extension.containingKtFile)) {
     return null
   }
 
-  val extensionId = extension.getClassId()
-  if (extensionId == null) {
+  val state = extension.metroIdeState()
+  if (!state.isEnabled) {
     return null
   }
 
-  val options = extension.metroIdeState().options
-  val factory = analyze(extension) { existingFactory(extension, options) }
-  val dependencies = analyze(extension) { dependenciesShape(target.dependenciesId, options) }
-  if (dependencies == null) {
-    return null
-  }
+  val extensionId = extension.getClassId() ?: return null
+  val options = state.options
+  val target =
+    analyze(extension) {
+      val symbol = extension.symbol as? KaNamedClassSymbol ?: return@analyze null
+      if (symbol.hasAnyAnnotation(options.dependencyGraphAnnotations)) {
+        return@analyze null
+      }
 
-  // Changing an inherited signature would also require changing its base interface.
-  if (factory != null && factory.creator == null) {
-    return null
-  }
+      // Custom extension annotations can take arguments that @DependencyGraph doesn't accept.
+      val annotation = symbol.annotations.firstOrNull { it.classId == MetroClassIds.graphExtension }
+      val entry = annotation?.psi as? KtAnnotationEntry ?: return@analyze null
+      val dependencies = dependenciesInterface(extensionId, options) ?: return@analyze null
+      val factory = existingFactory(extension, options)
+      if (factory != null) {
+        // We can't change an inherited signature or move custom arguments to
+        // @DependencyGraph.Factory.
+        if (factory.creator == null || factory.annotation.valueArguments.isNotEmpty()) {
+          return@analyze null
+        }
+      }
 
-  val search = ParentSearch(extension, extensionId, factory, target.dependenciesId, options)
-  val parents = search.parentEdits(dependencies) ?: return null
+      ConversionTarget(entry, factory, dependencies)
+    } ?: return null
+
+  val search = ParentSearch(extension, extensionId, target, options)
+  val parents = search.parentEdits() ?: return null
+  val dependenciesName = target.dependencies.id.sourceName()
   val newFactory =
-    if (factory == null) {
-      newFactorySource(extension, extensionId, target.dependenciesId, parents) ?: return null
+    if (target.factory == null) {
+      newFactorySource(extension, extensionId, dependenciesName, parents) ?: return null
     } else {
       null
     }
@@ -161,16 +114,20 @@ internal fun graphExtensionConversionPlan(extension: KtClass): GraphExtensionCon
   return GraphExtensionConversionPlan(
     extension = extension,
     extensionAnnotation = target.annotation,
-    dependenciesFqName = target.dependenciesId.asSingleFqName().asString(),
-    factory = factory,
+    dependenciesFqName = dependenciesName,
+    factory = target.factory,
     newFactory = newFactory,
     parents = parents,
   )
 }
 
+private fun ClassId.sourceName(): String {
+  return asSingleFqName().pathSegments().joinToString(".") { it.render() }
+}
+
 /** A nested `@GraphExtension.Factory` and the parts of it the conversion edits. */
 internal class ExistingFactory(
-  val declaration: KtClassOrObject,
+  val classId: ClassId?,
   val annotation: KtAnnotationEntry,
   /** `@ContributesTo` annotations. The parent no longer implements a standalone graph's factory. */
   val contributions: List<KtAnnotationEntry>,
@@ -180,10 +137,33 @@ internal class ExistingFactory(
 )
 
 /** The generated interface's abstract members and whether it's contributed to a scope. */
-private class DependenciesShape(val members: Set<MemberSignature>, val isContributed: Boolean)
+private class DependenciesInterface(
+  val id: ClassId,
+  val members: Set<MemberSignature>,
+  val isContributed: Boolean,
+)
 
-/** An accessor's name and whether it's a property. Parents match members by both. */
-private data class MemberSignature(val name: String, val isProperty: Boolean)
+/** Match only accessors that can override the generated member. */
+private data class MemberSignature(val name: Name, val isProperty: Boolean, val isSuspend: Boolean)
+
+private fun KaCallableSymbol.memberSignature(): MemberSignature? {
+  if (receiverParameter != null || bindingContextParameters().isNotEmpty()) {
+    return null
+  }
+
+  return when (this) {
+    is KaPropertySymbol -> MemberSignature(name, isProperty = true, isSuspend = false)
+    is KaNamedFunctionSymbol -> {
+      if (valueParameters.isNotEmpty() || typeParameters.isNotEmpty()) {
+        return null
+      }
+
+      MemberSignature(name, isProperty = false, isSuspend = isSuspend)
+    }
+
+    else -> null
+  }
+}
 
 private fun KaSession.existingFactory(extension: KtClass, options: MetroOptions): ExistingFactory? {
   for (nested in extension.declarations) {
@@ -215,7 +195,7 @@ private fun KaSession.existingFactory(extension: KtClass, options: MetroOptions)
     val usedNames = creator?.valueParameters?.mapNotNull { it.name }.orEmpty().toSet()
 
     return ExistingFactory(
-      declaration = nested,
+      classId = symbol.classId,
       annotation = entry,
       contributions = contributions.mapNotNull { it.psi as? KtAnnotationEntry },
       creator = creator,
@@ -226,34 +206,30 @@ private fun KaSession.existingFactory(extension: KtClass, options: MetroOptions)
   return null
 }
 
-private fun KaSession.dependenciesShape(
-  dependenciesId: ClassId,
+private fun KaSession.dependenciesInterface(
+  extensionId: ClassId,
   options: MetroOptions,
-): DependenciesShape? {
-  val symbol = findClass(dependenciesId) as? KaNamedClassSymbol
-  if (symbol == null) {
+): DependenciesInterface? {
+  // The Gradle task joins nested names, so AppGraph.Child gets AppGraphChildDependencies.
+  val names = extensionId.relativeClassName.pathSegments().joinToString("") { it.asString() }
+  val id = ClassId(extensionId.packageFqName, Name.identifier(names + "Dependencies"))
+  val symbol = findClass(id) as? KaNamedClassSymbol
+  if (symbol?.classKind != KaClassKind.INTERFACE) {
     return null
   }
 
   val members = mutableSetOf<MemberSignature>()
   for (callable in symbol.declaredMemberScope.callables) {
-    if (callable.modality != KaSymbolModality.ABSTRACT) {
-      continue
-    }
-
-    when (callable) {
-      is KaPropertySymbol -> members += MemberSignature(callable.name.asString(), isProperty = true)
-      is KaNamedFunctionSymbol -> {
-        if (callable.valueParameters.isEmpty()) {
-          members += MemberSignature(callable.name.asString(), isProperty = false)
-        }
-      }
-      else -> {}
+    if (callable.modality == KaSymbolModality.ABSTRACT) {
+      callable.memberSignature()?.let(members::add)
     }
   }
 
-  val isContributed = symbol.hasAnyAnnotation(options.contributesToAnnotations)
-  return DependenciesShape(members, isContributed)
+  return DependenciesInterface(
+    id,
+    members,
+    symbol.hasAnyAnnotation(options.contributesToAnnotations),
+  )
 }
 
 private fun uniqueName(base: String, usedNames: Set<String>): String {
@@ -283,15 +259,15 @@ internal class ParentGraphEdit(
 private class ParentSearch(
   private val extension: KtClass,
   extensionId: ClassId,
-  factory: ExistingFactory?,
-  private val dependenciesId: ClassId,
+  target: ConversionTarget,
   options: MetroOptions,
 ) {
-  private val factoryId = factory?.declaration?.getClassId()
+  private val dependencies = target.dependencies
+  private val factoryId = target.factory?.classId
   private val targets = setOfNotNull(extensionId, factoryId)
   private val otherRoles = nonAccessorCallableAnnotations(options)
 
-  fun parentEdits(dependencies: DependenciesShape): List<ParentGraphEdit>? {
+  fun parentEdits(): List<ParentGraphEdit>? {
     val index = extension.project.service<MetroResolutionService>().currentIndex(extension)
     val child = index.graphEntryAt(extension) ?: return null
     val session = index.createResolutionSession()
@@ -314,7 +290,7 @@ private class ParentSearch(
     }
 
     return parents.map { (graph, merged) ->
-      analyze(graph) { parentEdit(graph, merged, dependencies) } ?: return null
+      analyze(graph) { parentEdit(graph, merged) } ?: return null
     }
   }
 
@@ -334,7 +310,6 @@ private class ParentSearch(
   private fun KaSession.parentEdit(
     graph: KtClassOrObject,
     merged: Set<ClassId>,
-    dependencies: DependenciesShape,
   ): ParentGraphEdit? {
     val removals = mutableSetOf<KtElement>()
     var alreadyImplements = false
@@ -342,7 +317,7 @@ private class ParentSearch(
       val type = entry.typeReference?.type?.fullyExpandedType as? KaClassType ?: continue
       when {
         type.classId == factoryId -> removals += entry
-        type.classId == dependenciesId -> alreadyImplements = true
+        type.classId == dependencies.id -> alreadyImplements = true
         hasCreator(type) -> return null
       }
     }
@@ -363,7 +338,7 @@ private class ParentSearch(
       }
 
       val result = declaration.typeReference?.type?.fullyExpandedType as? KaClassType
-      val symbol = declaration.symbol
+      val symbol = declaration.symbol as? KaCallableSymbol ?: continue
       val returnsTarget = result?.classId in targets && symbol.modality == KaSymbolModality.ABSTRACT
       if (returnsTarget && !symbol.hasAnyAnnotation(otherRoles)) {
         removals += declaration
@@ -375,7 +350,7 @@ private class ParentSearch(
         continue
       }
 
-      val signature = memberSignature(declaration)
+      val signature = symbol.memberSignature()
       if (signature in dependencies.members) {
         overrides += declaration
       }
@@ -384,32 +359,13 @@ private class ParentSearch(
     val addsSupertype = !dependencies.isContributed && !alreadyImplements
     return ParentGraphEdit(graph, removals, addsSupertype, overrides)
   }
-
-  private fun memberSignature(declaration: KtCallableDeclaration): MemberSignature? {
-    val name = declaration.name
-    if (name == null || declaration.receiverTypeReference != null) {
-      return null
-    }
-
-    return when (declaration) {
-      is KtProperty -> MemberSignature(name, isProperty = true)
-      is KtNamedFunction -> {
-        if (declaration.valueParameters.isEmpty()) {
-          MemberSignature(name, isProperty = false)
-        } else {
-          null
-        }
-      }
-      else -> null
-    }
-  }
 }
 
 /** All parents must agree on the inputs the standalone factory will accept. */
 private fun newFactorySource(
   extension: KtClass,
   extensionId: ClassId,
-  dependenciesId: ClassId,
+  dependenciesName: String,
   parents: List<ParentGraphEdit>,
 ): String? {
   val signatures = mutableSetOf<String>()
@@ -419,7 +375,7 @@ private fun newFactorySource(
       val function = member as? KtNamedFunction
       val parameters = function?.valueParameters.orEmpty()
       val parameterName = uniqueName(PARAMETER_NAME, parameters.mapNotNull { it.name }.toSet())
-      val arguments = mutableListOf("@$INCLUDES $parameterName: ${dependenciesId.asSingleFqName()}")
+      val arguments = mutableListOf("@$INCLUDES $parameterName: $dependenciesName")
       // Render in the parent's context before moving the parameters to the extension's file.
       if (function != null) {
         arguments +=
@@ -458,13 +414,12 @@ private fun newFactorySource(
   }
 
   val signature =
-    signatures.singleOrNull()
-      ?: "fun create(@$INCLUDES $PARAMETER_NAME: ${dependenciesId.asSingleFqName()})"
+    signatures.singleOrNull() ?: "fun create(@$INCLUDES $PARAMETER_NAME: $dependenciesName)"
   val name = uniqueName(FACTORY_NAME, extension.declarations.mapNotNull { it.name }.toSet())
   return """
     @$DEPENDENCY_GRAPH_FACTORY
     fun interface $name {
-      $signature: ${extensionId.asSingleFqName()}
+      $signature: ${extensionId.sourceName()}
     }
     """
     .trimIndent()
@@ -574,7 +529,7 @@ internal class GraphExtensionConversionPlan(
 
 private fun ExistingFactory.writable(updater: ModPsiUpdater): ExistingFactory {
   return ExistingFactory(
-    declaration = updater.getWritable(declaration),
+    classId = classId,
     annotation = updater.getWritable(annotation),
     contributions = contributions.map { updater.getWritable(it) },
     creator = creator?.let { updater.getWritable(it) },

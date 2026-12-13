@@ -444,6 +444,49 @@ class ConvertGraphExtensionIntentionTest : BasePlatformTestCase() {
     assertTrue(text, text.contains("@DependencyGraph\ninterface ChildGraph {"))
   }
 
+  fun testGenericOverloadDoesNotOverrideADependency() {
+    addDependencies(members = "fun logger(): Logger")
+    val file =
+      configureGraphFile(
+        """
+        @DependencyGraph interface AppGraph {
+          val child: ChildGraph
+          fun <T> logger(): T
+        }
+
+        @GraphExtension interface <caret>ChildGraph
+        """,
+      )
+    myFixture.checkPreviewAndLaunchAction(intention())
+    assertTrue(file.text, "fun <T> logger(): T" in file.text)
+    assertFalse(file.text, "override fun <T> logger()" in file.text)
+  }
+
+  fun testNewFactoryEscapesKotlinKeywords() {
+    addDependencies(name = "objectDependencies")
+    val file = configureGraphFile("@GraphExtension interface <caret>`object`")
+    myFixture.checkPreviewAndLaunchAction(intention())
+    assertTrue(
+      file.text,
+      "fun create(@Includes dependencies: objectDependencies): `object`" in file.text,
+    )
+  }
+
+  fun testNotOfferedForCustomFactoryWithArguments() {
+    project.setMetroOptions("custom-graph-extension-factory" to "test/CustomFactory")
+    addDependencies()
+    configureGraphFile(
+      """
+      annotation class CustomFactory(val name: String)
+
+      @GraphExtension interface <caret>ChildGraph {
+        @CustomFactory("Child") fun interface Factory { fun create(): ChildGraph }
+      }
+      """,
+    )
+    assertUnavailable()
+  }
+
   fun testNewFactoryPreservesImplicitCreatorInputs() {
     addDependencies()
     myFixture.addFileToProject(
