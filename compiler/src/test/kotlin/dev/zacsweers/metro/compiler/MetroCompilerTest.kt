@@ -153,7 +153,7 @@ abstract class MetroCompilerTest {
               processor.option(entry.raw.cliOption, enablePrivateProviderProperties)
             SHRINK_UNUSED_BINDINGS -> processor.option(entry.raw.cliOption, shrinkUnusedBindings)
             FUNCTION_CHUNKING_FACTOR -> {
-              val factor = functionChunkingFactor ?: continue
+              val factor = rawOptions.functionChunkingFactor ?: continue
               processor.option(entry.raw.cliOption, factor)
             }
 

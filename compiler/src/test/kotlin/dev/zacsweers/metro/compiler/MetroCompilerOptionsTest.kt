@@ -18,9 +18,28 @@ class MetroCompilerOptionsTest {
   private val compatContext by lazy { CompatContext.create() }
 
   @Test
-  fun `function chunking factor stays unset until explicitly configured`() {
-    assertThat(MetroOptions.buildOptions {}.functionChunkingFactor).isNull()
-    assertThat(loadOptions("2.4.20").functionChunkingFactor).isNull()
+  fun `function chunking override stays unset until explicitly configured`() {
+    assertThat(MetroOptions.buildOptions {}.toBuilder().functionChunkingFactor).isNull()
+    assertThat(loadOptions("2.4.20").toBuilder().functionChunkingFactor).isNull()
+  }
+
+  @Test
+  fun `function chunking factor follows tracing when the override is absent`() {
+    val options = loadOptions("2.4.20")
+    assertThat(options.functionChunkingFactor).isEqualTo(1f)
+
+    val traced = options.toBuilder().apply { enableRuntimeTracing = true }.build()
+    assertThat(traced.functionChunkingFactor).isEqualTo(0.8f)
+
+    val untraced = traced.toBuilder().apply { enableRuntimeTracing = false }.build()
+    assertThat(untraced.functionChunkingFactor).isEqualTo(1f)
+  }
+
+  @Test
+  fun `an explicit factor matching the default survives a tracing change`() {
+    val options = MetroOptions.buildOptions { functionChunkingFactor = 1f }
+    val traced = options.toBuilder().apply { enableRuntimeTracing = true }.build()
+    assertThat(traced.functionChunkingFactor).isEqualTo(1f)
   }
 
   @Test
@@ -49,7 +68,7 @@ class MetroCompilerOptionsTest {
 
       for (tracing in listOf(true, false)) {
         builder.enableRuntimeTracing = tracing
-        assertThat(builder.build().functionChunkingFactor).isEqualTo(factor)
+        assertThat(builder.build().toBuilder().functionChunkingFactor).isEqualTo(factor)
       }
     }
   }
@@ -64,6 +83,7 @@ class MetroCompilerOptionsTest {
     }
 
     val encoded = Json.encodeToJsonElement(MetroOptions.serializer(), options).jsonObject
+    assertThat(encoded["functionChunkingFactor"]).isEqualTo(JsonPrimitive(0.5f))
     assertThat(encoded["statementsPerInitFun"]).isEqualTo(JsonPrimitive(9))
     assertThat(encoded["multibindingChunkSize"]).isEqualTo(JsonPrimitive(11))
     assertThat(encoded["multibindingGetterThreshold"]).isEqualTo(JsonPrimitive(15))
@@ -127,7 +147,11 @@ class MetroCompilerOptionsTest {
 
   @Test
   fun `changing and clearing the factor uses the original chunking limits`() {
-    val options = MetroOptions(enableRuntimeTracing = true, functionChunkingFactor = 0.5f)
+    val options = MetroOptions.buildOptions {
+      enableRuntimeTracing = true
+      functionChunkingFactor = 0.5f
+    }
+
     val changed = options.toBuilder().apply { functionChunkingFactor = 2f }.build()
     assertThat(changed.statementsPerInitFun).isEqualTo(50)
     assertThat(changed.multibindingChunkSize).isEqualTo(128)
@@ -143,7 +167,7 @@ class MetroCompilerOptionsTest {
 
   @Test
   fun `small factors keep enabled limits usable`() {
-    val options = MetroOptions(functionChunkingFactor = 0.01f)
+    val options = MetroOptions.buildOptions { functionChunkingFactor = 0.01f }
 
     assertThat(options.statementsPerInitFun).isEqualTo(1)
     assertThat(options.multibindingChunkSize).isEqualTo(2)

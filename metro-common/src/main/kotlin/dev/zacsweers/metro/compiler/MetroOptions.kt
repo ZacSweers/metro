@@ -1282,8 +1282,7 @@ public class MetroOptions(
     MetroOption.ENABLE_PRIVATE_PROVIDER_PROPERTIES.raw.defaultValue.expectAs(),
   public val shrinkUnusedBindings: Boolean =
     MetroOption.SHRINK_UNUSED_BINDINGS.raw.defaultValue.expectAs(),
-  /** An explicit override. The default depends on [enableRuntimeTracing]. */
-  public val functionChunkingFactor: Float? = null,
+  @SerialName("functionChunkingFactor") private val rawFunctionChunkingFactor: Float? = null,
   @SerialName("statementsPerInitFun")
   private val rawStatementsPerInitFun: Int =
     MetroOption.STATEMENTS_PER_INIT_FUN.raw.defaultValue.expectAs(),
@@ -1468,16 +1467,17 @@ public class MetroOptions(
   public val companionMode: CompanionMode =
     CompanionMode.parse(MetroOption.COMPANION_MODE.raw.defaultValue.expectAs()),
 ) {
-  // Keep the original limits for serialization and toBuilder() so we only apply the factor once.
+  /** An explicit factor overrides the default chosen by [enableRuntimeTracing]. */
   @Transient
-  private val effectiveFunctionChunkingFactor: Float =
-    functionChunkingFactor
+  public val functionChunkingFactor: Float =
+    rawFunctionChunkingFactor
       ?: if (enableRuntimeTracing) {
         0.8f
       } else {
         1f
       }
 
+  // Keep the original limits for serialization and toBuilder() so we only apply the factor once.
   @Transient public val statementsPerInitFun: Int = scaleFunctionLimit(rawStatementsPerInitFun)
 
   // Sizes below two disable chunking.
@@ -1491,11 +1491,11 @@ public class MetroOptions(
   public val maxInlineBindingDepth: Int = scaleFunctionLimit(DEFAULT_MAX_INLINE_BINDING_DEPTH)
 
   private fun scaleFunctionLimit(value: Int, minimum: Int = 1): Int {
-    if (value < minimum || effectiveFunctionChunkingFactor == 1f) {
+    if (value < minimum || functionChunkingFactor == 1f) {
       return value
     }
 
-    return (value * effectiveFunctionChunkingFactor).toInt().coerceAtLeast(minimum)
+    return (value * functionChunkingFactor).toInt().coerceAtLeast(minimum)
   }
 
   @Transient
@@ -1749,7 +1749,7 @@ public class MetroOptions(
     public var generateClassesInIr: Boolean = base.generateClassesInIr
     public var enablePrivateProviderProperties: Boolean = base.enablePrivateProviderProperties
     public var shrinkUnusedBindings: Boolean = base.shrinkUnusedBindings
-    public var functionChunkingFactor: Float? = base.functionChunkingFactor
+    public var functionChunkingFactor: Float? = base.rawFunctionChunkingFactor
     public var statementsPerInitFun: Int = base.rawStatementsPerInitFun
     public var enableGraphSharding: Boolean = base.enableGraphSharding
     public var keysPerGraphShard: Int = base.keysPerGraphShard
@@ -2261,7 +2261,7 @@ public class MetroOptions(
         generateClassesInIr = generateClassesInIr,
         enablePrivateProviderProperties = enablePrivateProviderProperties,
         shrinkUnusedBindings = shrinkUnusedBindings,
-        functionChunkingFactor = functionChunkingFactor,
+        rawFunctionChunkingFactor = functionChunkingFactor,
         rawStatementsPerInitFun = statementsPerInitFun,
         enableGraphSharding = enableGraphSharding,
         keysPerGraphShard = keysPerGraphShard,
