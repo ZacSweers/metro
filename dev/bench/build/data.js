@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797127926082,
+  "lastUpdate": 1797197098926,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30520,6 +30520,62 @@ window.BENCHMARK_DATA = {
             "value": 17520.244,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +1.29%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Dmitriy",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Dmitriy",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "55ab9697~1",
+          "message": "[before] Fix IrGenerationExtensionException on duplicates i",
+          "timestamp": "2026-12-13T20:24:35Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/55ab969782148285a3b82d258fb1c46dede3aa16"
+        },
+        "date": 1797197098926,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 19702.544,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Dmitriy",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Dmitriy",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "55ab969782148285a3b82d258fb1c46dede3aa16",
+          "message": "[after] Fix IrGenerationExtensionException on duplicates i",
+          "timestamp": "2026-12-13T20:24:35Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/55ab969782148285a3b82d258fb1c46dede3aa16"
+        },
+        "date": 1797197098927,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 19918.223,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +1.09%"
           }
         ]
       }
