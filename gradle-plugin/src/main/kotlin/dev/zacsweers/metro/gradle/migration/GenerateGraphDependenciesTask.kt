@@ -56,14 +56,8 @@ public abstract class GenerateGraphDependenciesTask : DefaultTask() {
   @get:PathSensitive(PathSensitivity.RELATIVE)
   public abstract val graphMetadataFiles: ConfigurableFileCollection
 
-  /** Whether the project uses explicit API mode. It's the default for [explicitApi]. */
-  @get:Input public abstract val projectExplicitApi: Property<Boolean>
-
   /** The compilation's Kotlin compile task name, for guidance messages. */
   @get:Internal public abstract val compileTaskName: Property<String>
-
-  /** The Gradle project path, for guidance messages. */
-  @get:Internal public abstract val projectPath: Property<String>
 
   /** Relative `--output-dir` values resolve against this directory. */
   @get:Internal public abstract val projectDirectory: DirectoryProperty
@@ -175,16 +169,10 @@ public abstract class GenerateGraphDependenciesTask : DefaultTask() {
     }
 
     val options = renderOptions()
-    val failures = mutableListOf<String>()
     val specs = targets.map(resolver::resolve)
     checkInterfaceNames(specs)
-    for (spec in specs) {
-      val failure = generateFor(spec, options)
-      if (failure != null) {
-        failures += failure
-      }
-    }
 
+    val failures = specs.mapNotNull { generateFor(it, options) }
     if (failures.isNotEmpty()) {
       throw GradleException(
         failures.joinToString(separator = "\n", prefix = "Metro couldn't generate every file:\n") {
@@ -295,14 +283,16 @@ public abstract class GenerateGraphDependenciesTask : DefaultTask() {
     spec: GraphDependenciesSpec,
     rendered: RenderedGraphDependencies,
   ): Destination {
+    val projectDir = projectDirectory.get().asFile.toPath()
     val outputDirOption = outputDir.orNull
     if (outputDirOption != null) {
-      val root = projectDirectory.get().asFile.toPath().resolve(outputDirOption)
+      val root = projectDir.resolve(outputDirOption)
       return Destination(root.resolve(rendered.relativePath), isFallback = false)
     }
 
-    val sourceFile = spec.sourceFile?.let(::Path)
-    if (sourceFile != null && sourceFile.isRegularFile()) {
+    // Shared source directories and reports from another checkout can point outside the project.
+    val sourceFile = spec.sourceFile?.let(::Path)?.takeIf { it.isRegularFile() }?.toRealPath()
+    if (sourceFile != null && sourceFile.startsWith(projectDir.toRealPath())) {
       val sibling = sourceFile.resolveSibling("${spec.interfaceName}.kt")
       return Destination(sibling, isFallback = false)
     }
@@ -325,8 +315,10 @@ public abstract class GenerateGraphDependenciesTask : DefaultTask() {
         }
       }
 
-    val useExplicitApi = explicitApi.orElse(projectExplicitApi).getOrElse(false)
-    return GraphDependenciesRenderOptions(parsedVisibility, explicitApi = useExplicitApi)
+    return GraphDependenciesRenderOptions(
+      parsedVisibility,
+      explicitApi = explicitApi.getOrElse(false),
+    )
   }
 
   /**
@@ -395,8 +387,8 @@ public abstract class GenerateGraphDependenciesTask : DefaultTask() {
     return buildString {
       appendLine("Pass exactly one of --graph=<name> or --all.")
       appendLine()
-      appendLine("Usage: ./gradlew ${taskPath()} --graph=<name> [--graph=<name>...]")
-      appendLine("       ./gradlew ${taskPath()} --all")
+      appendLine("Usage: ./gradlew $path --graph=<name> [--graph=<name>...]")
+      appendLine("       ./gradlew $path --all")
       if (reports.isNotEmpty()) {
         appendLine()
         append(availableExtensions(GraphDependenciesResolver(reports).extensionTypes))
@@ -411,7 +403,7 @@ public abstract class GenerateGraphDependenciesTask : DefaultTask() {
       } else {
         graphNames.joinToString(" ") { "--graph=$it" }
       }
-    val compileTaskPath = taskPath(compileTaskName.get())
+    val compileTaskPath = path.removeSuffix(name) + compileTaskName.get()
     return buildString {
       appendLine("No Metro graph reports found for ${compileTaskName.get()}.")
       appendLine(
@@ -421,7 +413,7 @@ public abstract class GenerateGraphDependenciesTask : DefaultTask() {
       )
       appendLine()
       append(
-        "  ./gradlew $compileTaskPath --rerun ${taskPath()} $selection " +
+        "  ./gradlew $compileTaskPath --rerun $path $selection " +
           "-Pmetro.reportsDestination=metro",
       )
     }
@@ -432,15 +424,6 @@ public abstract class GenerateGraphDependenciesTask : DefaultTask() {
       return "The reports contain no graph extensions."
     }
     return "Available graph extensions:\n" + extensions.joinToString("\n") { "  ${it.fqName}" }
-  }
-
-  private fun taskPath(taskName: String = name): String {
-    val path = projectPath.get()
-    return if (path == ":") {
-      ":$taskName"
-    } else {
-      "$path:$taskName"
-    }
   }
 
   private class Destination(val path: Path, val isFallback: Boolean)

@@ -194,6 +194,15 @@ class GraphDependenciesRendererTest {
   }
 
   @Test
+  fun `minimum long qualifier argument uses the Kotlin constant`() {
+    val key = """@com/example/Keyed(Long"-9223372036854775808") kotlin/Int"""
+    val member = accessor(key, "keyedInt", listOf("id"))
+    val rendered = GraphDependenciesRenderer.render(spec(accessors = listOf(member)))
+
+    assertThat(rendered.source).contains("@Keyed(id = Long.MIN_VALUE)")
+  }
+
+  @Test
   fun `qualifiers without parameter names fall back to positional arguments`() {
     val key = """@com/example/Tags("main",["a"]) kotlin/Int"""
     val rendered =

@@ -473,6 +473,24 @@ class GraphDependenciesResolverTest {
   }
 
   @Test
+  fun `a suspend parent accessor cannot supply a synchronous dependency`() {
+    val root =
+      rootGraph("Root") {
+        accessor("Cache", "cache", isProperty = false, isSuspend = true)
+      }
+    val child =
+      extensionGraph("Child", root) {
+        fromParent("Cache", root)
+        accessor("Cache", "cache")
+      }
+
+    val accessor = resolve(listOf(root, child), "Child").accessors.single()
+    assertThat(accessor.name).isEqualTo("cache2")
+    assertThat(accessor.isProperty).isTrue()
+    assertThat(accessor.isSuspend).isFalse()
+  }
+
+  @Test
   fun `a name used for different keys across parents cannot be reused`() {
     val parents =
       listOf(

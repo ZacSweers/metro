@@ -18,7 +18,7 @@ Moving a graph extension to a standalone `@DependencyGraph` lets its module comp
 
 Graph metadata reports now include each graph's `sourceFile` and each binding's `inheritedFrom` graph and `qualifierParameters`.
 
-See the [graph analysis docs](https://zacsweers.github.io/metro/latest/graph-analysis#generating-graph-dependencies-interfaces) and [#1911](https://github.com/ZacSweers/metro/issues/1911).
+See the [graph analysis docs](https://zacsweers.github.io/metro/latest/graph-analysis#generating-graph-dependencies-interfaces).
 
 ### Enhancements
 

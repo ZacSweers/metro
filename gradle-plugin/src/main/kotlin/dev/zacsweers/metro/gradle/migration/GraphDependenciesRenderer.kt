@@ -65,7 +65,8 @@ internal object GraphDependenciesRenderer {
   fun origin(extension: String): String = "Bindings that `$extension` takes from its parent graphs."
 
   private val CONTRIBUTES_TO = ClassName("dev.zacsweers.metro", "ContributesTo")
-  private val PUBLIC_PREFIX = Regex("^(\\s*)public ")
+  // Strip KotlinPoet's default public modifier only on declaration lines.
+  private val PUBLIC_PREFIX = Regex("^( *)public ", RegexOption.MULTILINE)
 
   fun render(
     spec: GraphDependenciesSpec,
@@ -118,7 +119,7 @@ internal object GraphDependenciesRenderer {
       if (keepsPublic) {
         file.toString()
       } else {
-        stripPublicModifiers(file.toString())
+        PUBLIC_PREFIX.replace(file.toString(), "$1")
       }
 
     val packagePath = packageName.replace('.', '/')
@@ -129,22 +130,6 @@ internal object GraphDependenciesRenderer {
         "$packagePath/${spec.interfaceName}.kt"
       }
     return RenderedGraphDependencies(relativePath, source, notes)
-  }
-
-  /**
-   * KotlinPoet always writes `public`. This drops it from declaration lines. Comment and KDoc lines
-   * start with `/` or `*`, so they're left alone.
-   */
-  private fun stripPublicModifiers(source: String): String {
-    return source.lineSequence().joinToString("\n") { line ->
-      val trimmed = line.trimStart()
-      val isComment = trimmed.startsWith("/") || trimmed.startsWith("*")
-      if (isComment) {
-        line
-      } else {
-        PUBLIC_PREFIX.replaceFirst(line, "$1")
-      }
-    }
   }
 
   /** Adds [accessor] as an abstract property or function. */
@@ -276,7 +261,15 @@ internal object GraphDependenciesRenderer {
         ConstantKind.Short,
         ConstantKind.Int -> value
         ConstantKind.Char -> charLiteral(value)
-        ConstantKind.Long -> "${value}L"
+        ConstantKind.Long -> {
+          // The positive literal before unary minus would overflow Long.
+          if (value == Long.MIN_VALUE.toString()) {
+            "Long.MIN_VALUE"
+          } else {
+            "${value}L"
+          }
+        }
+
         ConstantKind.Float -> floatingLiteral(value, "Float", suffix = "f")
         ConstantKind.Double -> floatingLiteral(value, "Double", suffix = "")
         // Keys hold unsigned values as unsigned decimals.
