@@ -1,12 +1,12 @@
 // ENABLE_SWITCHING_PROVIDERS: true
-// STATEMENTS_PER_INIT_FUN: 5
-// FUNCTION_CHUNKING_FACTOR: 0.5
+// STATEMENTS_PER_INIT_FUN: 2
 
 /**
- * The factor lowers the limit from five to two for both init and switching provider helpers.
+ * Tests that SwitchingProvider routes directly to chunked when branches when the number of
+ * bindings exceeds STATEMENTS_PER_INIT_FUN.
  *
- * SwitchingProvider.invoke() selects a helper directly using id / 2. The helpers handle IDs
- * 0-1, 2-3, and 4 respectively. Each helper throws for an unexpected ID.
+ * With STATEMENTS_PER_INIT_FUN=2, invoke() selects a helper using id / 2. The helpers handle IDs
+ * 0-1, 2-3, and 4 respectively, and each helper throws for an unexpected ID.
  */
 @DependencyGraph(AppScope::class)
 interface AppGraph {

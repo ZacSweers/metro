@@ -142,7 +142,7 @@ interface AppGraph {
   }
 
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
-  @CallableMetadata(callableName = "firstLong", propertyName = "", startOffset = 620, endOffset = 665, newInstanceName = "firstLong")
+  @CallableMetadata(callableName = "firstLong", propertyName = "", startOffset = 587, endOffset = 632, newInstanceName = "firstLong")
   class FirstLongMetroFactory : Factory<Long> {
     private /* final field */ val instance: AppGraph = instance
     companion object Companion {
@@ -190,7 +190,7 @@ interface AppGraph {
   }
 
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
-  @CallableMetadata(callableName = "first", propertyName = "", startOffset = 444, endOffset = 499, newInstanceName = "first")
+  @CallableMetadata(callableName = "first", propertyName = "", startOffset = 411, endOffset = 466, newInstanceName = "first")
   class FirstMetroFactory : Factory<String> {
     private /* final field */ val instance: AppGraph = instance
     companion object Companion {
@@ -239,7 +239,7 @@ interface AppGraph {
   }
 
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
-  @CallableMetadata(callableName = "one", propertyName = "", startOffset = 321, endOffset = 358, newInstanceName = "one")
+  @CallableMetadata(callableName = "one", propertyName = "", startOffset = 288, endOffset = 325, newInstanceName = "one")
   class OneMetroFactory : Factory<Int> {
     private /* final field */ val instance: AppGraph = instance
     companion object Companion {
@@ -287,7 +287,7 @@ interface AppGraph {
   }
 
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
-  @CallableMetadata(callableName = "secondLong", propertyName = "", startOffset = 668, endOffset = 714, newInstanceName = "secondLong")
+  @CallableMetadata(callableName = "secondLong", propertyName = "", startOffset = 635, endOffset = 681, newInstanceName = "secondLong")
   class SecondLongMetroFactory : Factory<Long> {
     private /* final field */ val instance: AppGraph = instance
     companion object Companion {
@@ -335,7 +335,7 @@ interface AppGraph {
   }
 
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
-  @CallableMetadata(callableName = "second", propertyName = "", startOffset = 502, endOffset = 558, newInstanceName = "second")
+  @CallableMetadata(callableName = "second", propertyName = "", startOffset = 469, endOffset = 525, newInstanceName = "second")
   class SecondMetroFactory : Factory<String> {
     private /* final field */ val instance: AppGraph = instance
     companion object Companion {
@@ -384,7 +384,7 @@ interface AppGraph {
   }
 
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
-  @CallableMetadata(callableName = "third", propertyName = "", startOffset = 561, endOffset = 616, newInstanceName = "third")
+  @CallableMetadata(callableName = "third", propertyName = "", startOffset = 528, endOffset = 583, newInstanceName = "third")
   class ThirdMetroFactory : Factory<String> {
     private /* final field */ val instance: AppGraph = instance
     companion object Companion {
@@ -433,7 +433,7 @@ interface AppGraph {
   }
 
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
-  @CallableMetadata(callableName = "three", propertyName = "", startOffset = 401, endOffset = 440, newInstanceName = "three")
+  @CallableMetadata(callableName = "three", propertyName = "", startOffset = 368, endOffset = 407, newInstanceName = "three")
   class ThreeMetroFactory : Factory<Int> {
     private /* final field */ val instance: AppGraph = instance
     companion object Companion {
@@ -481,7 +481,7 @@ interface AppGraph {
   }
 
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
-  @CallableMetadata(callableName = "two", propertyName = "", startOffset = 361, endOffset = 398, newInstanceName = "two")
+  @CallableMetadata(callableName = "two", propertyName = "", startOffset = 328, endOffset = 365, newInstanceName = "two")
   class TwoMetroFactory : Factory<Int> {
     private /* final field */ val instance: AppGraph = instance
     companion object Companion {
