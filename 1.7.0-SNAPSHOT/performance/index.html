@@ -1563,6 +1563,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#function-chunking-factor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>function-chunking-factor</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#multibinding-chunk-size" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2408,6 +2419,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#function-chunking-factor" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>function-chunking-factor</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#multibinding-chunk-size" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3023,6 +3045,15 @@
 <span class="p">}</span>
 </code></pre></div>
 <p>Default <code>0</code> disables chunking. Each chunk holds up to N contributions plus their promoted parent interfaces, so the chunk count tracks the contribution count rather than the raw supertype count. Most useful paired with <code>@MergeContributionsInIr</code> for the largest graphs.</p>
+<h3 id="function-chunking-factor"><code>function-chunking-factor</code><a class="headerlink" href="#function-chunking-factor" title="Permanent link">&para;</a></h3>
+<p>Set <code>function-chunking-factor</code> to a positive, finite float. Metro uses it as a unitless multiplier for generated function and getter limits. Lower the factor for more aggressive chunking. For example, <code>"0.5"</code> reduces a limit of 64 entries per helper to 32.</p>
+<p>The default is <code>1.0</code>, which leaves the limits unchanged. Enabling <a href="#runtime-tracing">runtime tracing</a> changes the default to <code>0.8</code> on all targets to leave room for instrumentation. An explicit value overrides either default.</p>
+<div class="highlight"><pre><span></span><code><span class="n">metro</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">compilerOptions</span><span class="p">.</span><span class="na">put</span><span class="p">(</span><span class="s">"function-chunking-factor"</span><span class="p">,</span><span class="w"> </span><span class="s">"0.5"</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>With the Kotlin CLI, pass <code>-P plugin:dev.zacsweers.metro.compiler:function-chunking-factor=0.5</code>.</p>
+<p>Metro multiplies <code>statements-per-init-fun</code>, <a href="#multibinding-chunk-size"><code>multibinding-chunk-size</code></a>, <a href="#multibinding-getter-threshold"><code>multibinding-getter-threshold</code></a> and the inline binding depth limit by this factor and rounds down. Disabled chunking stays disabled.</p>
 <h3 id="multibinding-chunk-size"><code>multibinding-chunk-size</code><a class="headerlink" href="#multibinding-chunk-size" title="Permanent link">&para;</a></h3>
 <p>On all targets, Metro splits map and set builders into helper methods when the number of entries exceeds <code>multibinding-chunk-size</code>. The default is <code>64</code>. For a map with 65 entries, one method adds the first 64 entries and a second adds the last entry to the same builder. Each <code>@ElementsIntoSet</code> collection counts as one entry.</p>
 <p>Chunking keeps generated methods small even when <a href="#multibinding-getter-threshold"><code>multibinding-getter-threshold</code></a> gives the multibinding its own getter.</p>
@@ -3189,7 +3220,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 23:17:03 UTC">December 12, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 13, 2026 21:17:14 UTC">December 13, 2026</span>
   </span>
 
     

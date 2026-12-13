@@ -2125,6 +2125,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#function-chunking" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Function chunking
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#binding-expression-depth" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2598,8 +2609,10 @@ Stored order:           A -&gt; B, C
 <li>Map iteration order remains deterministic.</li>
 </ul>
 <p>Keep provider-valued maps distinct from instance-valued maps. They have different laziness and wrapper requirements.</p>
+<h3 id="function-chunking">Function chunking<a class="headerlink" href="#function-chunking" title="Permanent link">&para;</a></h3>
+<p><code>MetroOptions</code> applies <a href="../../performance/#function-chunking-factor"><code>function-chunking-factor</code></a> when it computes the limits that generators read. Serialization and <code>toBuilder()</code> use the original inputs so rebuilding the options applies the factor only once.</p>
 <h3 id="binding-expression-depth">Binding expression depth<a class="headerlink" href="#binding-expression-depth" title="Permanent link">&para;</a></h3>
-<p><code>BindingExpressionDepthLimiter</code> inserts uncached helper getters when an eligible binding chain reaches 64 bindings. Graphs with fewer than 64 reachable bindings skip the analysis before allocating any limiter state. The threshold is internal and has no compiler option.</p>
+<p><code>BindingExpressionDepthLimiter</code> inserts uncached helper getters when an eligible binding chain reaches the depth limit. The default is 64 bindings. Graphs with fewer reachable bindings than the effective limit skip the analysis before allocating any limiter state.</p>
 <p>Only ordinary constructor bindings and provided bindings can receive these helper getters. Assisted bindings and other special binding shapes are excluded.</p>
 <div class="highlight"><pre><span></span><code><span class="c1">// Before</span>
 <span class="kd">val</span><span class="w"> </span><span class="nv">root</span><span class="p">:</span><span class="w"> </span><span class="n">A</span>
@@ -2798,6 +2811,11 @@ Stored order:           A -&gt; B, C
 <td>Removes unreachable bindings</td>
 </tr>
 <tr>
+<td><code>function-chunking-factor</code></td>
+<td><code>1.0</code></td>
+<td>Scales function limits by <code>0.8</code> with runtime tracing</td>
+</tr>
+<tr>
 <td>Binding expression depth</td>
 <td><code>64</code></td>
 <td>Splits deep generated expressions with getters</td>
@@ -2908,7 +2926,7 @@ Stored order:           A -&gt; B, C
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 12, 2026 23:17:03 UTC">December 12, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 13, 2026 21:17:14 UTC">December 13, 2026</span>
   </span>
 
     
