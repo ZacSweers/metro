@@ -24,7 +24,6 @@ internal object HiltSymbols {
   val JavaxScope = ClassId(javaxInjectPackage, "Scope".asName())
 
   // Hilt/Dagger predicates
-  val installInPredicate = annotated(InstallIn.asSingleFqName())
   val modulePredicate = annotated(Module.asSingleFqName())
   val entryPointPredicate = annotated(EntryPoint.asSingleFqName())
 }
