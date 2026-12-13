@@ -13,13 +13,14 @@ import org.junit.Test
 
 class IrTest {
 
-  private val metroOptions = MetroOptions()
+  private fun klibOptions(enabled: Boolean): MetroOptions =
+    MetroOptions.builder().enableKlibParamsCheck(enabled).build()
 
   // region shouldCheckSignatureCarrierParamMismatches tests
 
   @Test
   fun `signature carrier mismatch check returns false when enableKlibParamsCheck is false`() {
-    val options = metroOptions.toBuilder().enableKlibParamsCheck(false).build()
+    val options = klibOptions(enabled = false)
 
     // Should return false regardless of platform when the option is disabled
     assertThat(
@@ -48,7 +49,7 @@ class IrTest {
 
   @Test
   fun `signature carrier mismatch check returns true for Native platform when enabled`() {
-    val options = metroOptions.toBuilder().enableKlibParamsCheck(true).build()
+    val options = klibOptions(enabled = true)
 
     assertThat(
         shouldCheckSignatureCarrierParamMismatches(
@@ -63,7 +64,7 @@ class IrTest {
 
   @Test
   fun `signature carrier mismatch check returns true for JS platform when enabled`() {
-    val options = metroOptions.toBuilder().enableKlibParamsCheck(true).build()
+    val options = klibOptions(enabled = true)
 
     assertThat(
         shouldCheckSignatureCarrierParamMismatches(options, JsPlatforms.defaultJsPlatform) {
@@ -75,7 +76,7 @@ class IrTest {
 
   @Test
   fun `signature carrier mismatch check returns true for Wasm platform when enabled`() {
-    val options = metroOptions.toBuilder().enableKlibParamsCheck(true).build()
+    val options = klibOptions(enabled = true)
 
     assertThat(shouldCheckSignatureCarrierParamMismatches(options, WasmPlatforms.Default) { false })
       .isTrue()
@@ -83,7 +84,7 @@ class IrTest {
 
   @Test
   fun `signature carrier mismatch check returns true for JVM metadata annotations`() {
-    val options = metroOptions.toBuilder().enableKlibParamsCheck(true).build()
+    val options = klibOptions(enabled = true)
 
     assertThat(
         shouldCheckSignatureCarrierParamMismatches(options, JvmPlatforms.defaultJvmPlatform) {
@@ -95,7 +96,7 @@ class IrTest {
 
   @Test
   fun `signature carrier mismatch check returns false without JVM metadata annotations`() {
-    val options = metroOptions.toBuilder().enableKlibParamsCheck(true).build()
+    val options = klibOptions(enabled = true)
 
     assertThat(
         shouldCheckSignatureCarrierParamMismatches(options, JvmPlatforms.defaultJvmPlatform) {
@@ -107,7 +108,7 @@ class IrTest {
 
   @Test
   fun `signature carrier mismatch check returns false for null platform`() {
-    val options = metroOptions.toBuilder().enableKlibParamsCheck(true).build()
+    val options = klibOptions(enabled = true)
 
     assertThat(shouldCheckSignatureCarrierParamMismatches(options, null) { true }).isFalse()
   }
@@ -115,7 +116,8 @@ class IrTest {
   @Suppress("RETURN_VALUE_NOT_USED")
   @Test
   fun `signature carrier mismatch check lambda is only called for JVM platform`() {
-    val options = metroOptions.toBuilder().enableKlibParamsCheck(true).build()
+    val options = klibOptions(enabled = true)
+
     // Native
     shouldCheckSignatureCarrierParamMismatches(
       options,

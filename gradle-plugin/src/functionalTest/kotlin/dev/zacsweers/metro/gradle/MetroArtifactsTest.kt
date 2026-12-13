@@ -471,6 +471,7 @@ class MetroArtifactsTest {
                 "enableGraphSharding": true,
                 "keysPerGraphShard": 2000,
                 "mergedSupertypeChunkSize": 0,
+                "multibindingChunkSize": 64,
                 "multibindingGetterThreshold": 25,
                 "forceProviderGetters": false,
                 "enableSwitchingProviders": false,

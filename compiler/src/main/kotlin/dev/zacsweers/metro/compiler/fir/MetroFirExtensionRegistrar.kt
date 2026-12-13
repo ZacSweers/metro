@@ -9,14 +9,13 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.circuit.CircuitDiagnostics
-import dev.zacsweers.metro.compiler.circuit.CircuitFactorySupertypeGenerator
 import dev.zacsweers.metro.compiler.circuit.CircuitFirCheckers
 import dev.zacsweers.metro.compiler.circuit.CircuitSerializableFirCheckers
 import dev.zacsweers.metro.compiler.circuit.CircuitSerializableFirExtension
 import dev.zacsweers.metro.compiler.circuit.CircuitSymbols
-import dev.zacsweers.metro.compiler.circuit.generateCircuitFactoriesInFir
 import dev.zacsweers.metro.compiler.circuit.generateCircuitSerializerRegistrationsInFir
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.fir.generators.AssistedFactoryFirGenerator
 import dev.zacsweers.metro.compiler.fir.generators.BindingMirrorClassFirGenerator
@@ -59,31 +58,24 @@ public class MetroFirExtensionRegistrar(
     ::loadExternalContributionExtensions,
 ) : FirExtensionRegistrar() {
   override fun ExtensionRegistrarContext.configurePlugin() {
-    +MetroFirBuiltIns.getFactory(classIds, options, compatContext, traceContext)
+    +MetroFirBuiltIns.getFactory(
+      classIds,
+      options,
+      compatContext,
+      traceContext,
+      loadExternalContributionExtensions,
+    )
     +{ session: FirSession -> MetroFirCheckers(session, options, compatContext) }
     +supertypeGenerator("Supertypes - graph factory", ::GraphFactoryFirSupertypeGenerator, false)
     +supertypeGenerator(
       "Supertypes - contributed interfaces",
-      { session, compatContext ->
-        ContributedInterfaceSupertypeGenerator(
-          session,
-          compatContext,
-          loadExternalContributionExtensions,
-        )
-      },
+      ::ContributedInterfaceSupertypeGenerator,
       true,
     )
 
     // These are types
     if (!isIde) {
       +{ session: FirSession -> FirAccessorOverrideStatusTransformer(session, compatContext) }
-      if (options.enableCircuitCodegen && options.generateCircuitFactoriesInFir) {
-        +supertypeGenerator(
-          "Supertypes - circuit factories",
-          { session, compatContext -> CircuitFactorySupertypeGenerator(session, compatContext) },
-          false,
-        )
-      }
     }
 
     if (options.enableCircuitCodegen) {
@@ -276,7 +268,7 @@ public class MetroFirExtensionRegistrar(
 
   private fun supertypeGenerator(
     tag: String,
-    delegate: ((FirSession, CompatContext) -> FirSupertypeGenerationExtension),
+    delegate: (FirSession) -> FirSupertypeGenerator,
     enableLogging: Boolean = false,
   ): FirSupertypeGenerationExtension.Factory {
     return FirSupertypeGenerationExtension.Factory { session ->
@@ -288,12 +280,13 @@ public class MetroFirExtensionRegistrar(
         }
       val withLogging =
         if (logger == MetroLogger.NONE) {
-          delegate(session, compatContext)
+          delegate(session)
         } else {
-          LoggingFirSupertypeGenerationExtension(session, logger, delegate(session, compatContext))
+          LoggingFirSupertypeGenerationExtension(logger, delegate(session))
         }
       // Tracing wrapper is no-op when tracing is disabled, so always wrap.
-      TracingFirSupertypeGenerationExtension(session, tag, withLogging).kotlinOnly()
+      val traced = TracingFirSupertypeGenerationExtension(session, tag, withLogging)
+      compatContext.createSupertypeGenerationExtension(session, traced.kotlinOnly())
     }
   }
 }

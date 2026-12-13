@@ -7,16 +7,11 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyCollector.CollectedProperty
 
 /**
- * Maximum number of consecutive bindings generated without a property boundary. If we exceed this,
- * we use a stack-less approach to process via [BindingExpressionDepthLimiter].
- */
-internal const val MAX_INLINE_BINDING_DEPTH = 64
-
-/**
  * Limits binding expression depth by inserting graph getter properties.
  *
- * Getter properties keep unscoped bindings unscoped while limiting both expression-generation
- * recursion and the depth of generated Kotlin IR.
+ * Walks the graph without recursion to insert getters at the effective depth limit. Getter
+ * properties keep unscoped bindings unscoped while limiting both expression-generation recursion
+ * and the depth of generated Kotlin IR.
  *
  * Before
  *
@@ -36,6 +31,7 @@ internal class BindingExpressionDepthLimiter(
   private val sortedKeys: List<IrTypeKey>,
   private val reachableKeys: Set<IrTypeKey>,
   private val properties: MutableMap<IrContextualTypeKey, CollectedProperty>,
+  private val maxInlineBindingDepth: Int,
   private val requiresProviderGetter: (IrContextualTypeKey) -> Boolean,
 ) {
   /** Inserts getter properties wherever an eager binding chain reaches the maximum depth. */
@@ -58,7 +54,7 @@ internal class BindingExpressionDepthLimiter(
         inlineDepth = maxOf(inlineDepth, (inlineDepths[dependency.typeKey] ?: 0) + 1)
       }
 
-      if (inlineDepth < MAX_INLINE_BINDING_DEPTH || !binding.canUseDepthLimitingGetter()) {
+      if (inlineDepth < maxInlineBindingDepth || !binding.canUseDepthLimitingGetter()) {
         inlineDepths[key] = inlineDepth
         continue
       }

@@ -271,7 +271,7 @@ abstract class MetroProject(
         add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/kt/bootstrap"))
         add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/kt/dev/"))
         add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies/"))
-        addAll(fallbacks)
+        addAll(fallbacks.sortedBy { it == Repository.MAVEN_CENTRAL })
       },
     )
 

@@ -13,6 +13,27 @@ class BindingExpressionDepthLimiterTest : DynamicJvmBoxTest() {
   }
 
   @Test
+  fun chainBelowDefaultDepthStaysInline() {
+    runDepthLimitingTest(
+      testName = "InlineBindingChain",
+      providerRoot = false,
+      bindingCount = 40,
+      expectIntermediateGetter = false,
+    )
+  }
+
+  @Test
+  fun explicitFactorAddsGetterBelowDefaultDepth() {
+    runDepthLimitingTest(
+      testName = "ScaledDepthLimitingGetter",
+      providerRoot = false,
+      bindingCount = 40,
+      factor = 0.5f,
+      expectIntermediateGetter = true,
+    )
+  }
+
+  @Test
   fun providerGettersPreserveLazinessAndUnscopedBindings() {
     runDepthLimitingTest(testName = "ProviderDepthLimitingGetter", providerRoot = true)
   }
@@ -31,18 +52,26 @@ class BindingExpressionDepthLimiterTest : DynamicJvmBoxTest() {
     testName: String,
     providerRoot: Boolean,
     usesSuspendBindings: Boolean = false,
+    bindingCount: Int = 80,
+    factor: Float? = null,
+    expectIntermediateGetter: Boolean = true,
   ) {
     runDynamicBoxTest(testName) {
+      if (factor != null) {
+        appendLine("// FUNCTION_CHUNKING_FACTOR: $factor")
+      }
+
       if (usesSuspendBindings) {
         appendLine("// ENABLE_SUSPEND_PROVIDERS")
         appendLine("// WITH_COROUTINES")
       }
+
       appendLine("private var created = 0")
       appendLine()
 
-      // This graph exceeds the inline depth limit without slowing normal tests.
+      // The default chain exceeds the inline depth limit without slowing normal tests.
       appendInjectedBindingChain(
-        bindingCount = 80,
+        bindingCount = bindingCount,
         leafDependency = if (usesSuspendBindings) "String" else null,
         rootBody = "{ init { created++ } }",
       )
@@ -62,6 +91,15 @@ class BindingExpressionDepthLimiterTest : DynamicJvmBoxTest() {
       appendLine()
       appendLine("fun box(): String {")
       appendLine("  val graph = createGraph<DepthLimitedGraph>()")
+
+      if (!providerRoot && !usesSuspendBindings) {
+        appendLine("  val hasIntermediateGetter = graph.javaClass.declaredMethods.any {")
+        appendLine("    val type = it.returnType")
+        appendLine("    type != Node0000::class.java && type.simpleName.startsWith(\"Node\")")
+        appendLine("  }")
+        appendLine("  assertEquals($expectIntermediateGetter, hasIntermediateGetter)")
+      }
+
       appendLine("  check(created == 0)")
       if (usesSuspendBindings) {
         appendLine("  val first = runBlocking { graph.root() }")

@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.fir.markAsExtensionGenerated
+import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
@@ -88,7 +89,6 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
     return result
   }
 
-  @OptIn(SymbolInternals::class)
   @ExperimentalTopLevelDeclarationsGenerationApi
   override fun generateTopLevelClassLikeDeclaration(classId: ClassId): FirClassLikeSymbol<*>? {
     val owners = topLevelClassOwners[TopLevelClassKey(classId)] ?: return null
@@ -96,10 +96,7 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
       val isExternal = extension in externalExtensions
       extension.generateTopLevelClassLikeDeclaration(classId)?.let { symbol ->
         if (isExternal) {
-          // Tag extension-generated top-level classes so Metro knows not to generate
-          // contribution providers for them (FIR can't generate top-level classes from
-          // other generated top-level classes).
-          (symbol.fir as? FirClass)?.markAsExtensionGenerated()
+          prepareExternalClass(symbol)
         }
         return symbol
       }
@@ -137,7 +134,6 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
     return result
   }
 
-  @OptIn(SymbolInternals::class)
   override fun generateNestedClassLikeDeclaration(
     owner: FirClassSymbol<*>,
     name: Name,
@@ -148,15 +144,29 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
       val isExternal = extension in externalExtensions
       extension.generateNestedClassLikeDeclaration(owner, name, context)?.let { symbol ->
         if (isExternal) {
-          // Tag extension-generated nested classes so Metro knows not to use the
-          // contribution provider path for them (predicates can't see FIR-generated classes,
-          // so contribution provider holders would never be created).
-          (symbol.fir as? FirClass)?.markAsExtensionGenerated()
+          prepareExternalClass(symbol)
         }
         return symbol
       }
     }
     return null
+  }
+
+  /**
+   * Tags a class from an external extension and adds contributed supertypes if it's a graph.
+   *
+   * The tag tells Metro not to use the contribution provider path for the class. FIR can't generate
+   * top-level classes from other generated top-level classes. Predicates can't see FIR-generated
+   * nested classes, so contribution provider holders would never be created.
+   */
+  @OptIn(SymbolInternals::class)
+  private fun prepareExternalClass(symbol: FirClassLikeSymbol<*>) {
+    val klass = symbol.fir as? FirClass ?: return
+
+    klass.markAsExtensionGenerated()
+
+    // Kotlin doesn't call computeAdditionalSupertypes for generated classes.
+    session.metroFirBuiltIns.contributionSupertypes.mergeIntoGeneratedGraph(klass)
   }
 
   override fun getCallableNamesForClass(

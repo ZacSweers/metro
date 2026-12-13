@@ -42,10 +42,12 @@ import org.jetbrains.kotlin.fir.declarations.builder.FirValueParameterBuilder
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirResolvedQualifier
+import org.jetbrains.kotlin.fir.extensions.DeclarationGenerationContext
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
+import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.plugin.SimpleFunctionBuildingContext
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
@@ -121,6 +123,18 @@ public interface CompatContext {
     positioningStrategy: AbstractSourceElementPositioningStrategy,
     psiType: KClass<*>,
   ): DiagnosticFactory2DelegateProvider<A, B>
+
+  /**
+   * Returns Kotlin's type resolver for this generation callback's owner. Returns null if Kotlin
+   * doesn't supply one.
+   */
+  public fun DeclarationGenerationContext<*>.typeResolverCompat(): CompatTypeResolver?
+
+  /** Adapts [generator] to this Kotlin version's [FirSupertypeGenerationExtension] callbacks. */
+  public fun createSupertypeGenerationExtension(
+    session: FirSession,
+    generator: FirSupertypeGenerator,
+  ): FirSupertypeGenerationExtension
 
   /** Creates a file type-resolution configuration across Kotlin constructor signature changes. */
   public fun createTypeResolutionConfigurationCompat(

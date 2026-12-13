@@ -412,9 +412,13 @@ Provider-backed collections use matching empty and singleton factory paths. Coll
 
 Keep provider-valued maps distinct from instance-valued maps. They have different laziness and wrapper requirements.
 
+### Function chunking
+
+`MetroOptions` applies [`function-chunking-factor`](../performance.md#function-chunking-factor) when it computes the limits that generators read. Serialization and `toBuilder()` use the original inputs so rebuilding the options applies the factor only once.
+
 ### Binding expression depth
 
-`BindingExpressionDepthLimiter` inserts uncached helper getters when an eligible binding chain reaches 64 bindings. Graphs with fewer than 64 reachable bindings skip the analysis before allocating any limiter state. The threshold is internal and has no compiler option.
+`BindingExpressionDepthLimiter` inserts uncached helper getters when an eligible binding chain reaches the depth limit. The default is 64 bindings. Graphs with fewer reachable bindings than the effective limit skip the analysis before allocating any limiter state.
 
 Only ordinary constructor bindings and provided bindings can receive these helper getters. Assisted bindings and other special binding shapes are excluded.
 
@@ -482,6 +486,18 @@ private fun init2() {
 The short example represents the real 25-initializer limit. Other constructor setup and delegate connections are not included in that count. Cycle delegates are connected only after their required provider fields exist.
 
 `statements-per-init-fun` controls this limit. The same limit also bounds switching-provider dispatch helpers.
+
+### Multibinding builders
+
+Metro applies [`multibinding-chunk-size`](../performance.md#multibinding-chunk-size) after choosing where to build a map or set. Shared getters and stored providers still own their builders. The limit is independent of `statements-per-init-fun`.
+
+The caller invokes the helpers in entry order and passes the same builder to each. Direct requests pass the mutable receiver of `buildMap` or `buildSet`. Provider requests and runtime tracing pass the factory builder. If a shard constructor or switching provider holds the graph in a local variable, it also passes that reference to each helper.
+
+An extension with unchanged entries can call the parent's getter or read its stored provider. When the extension adds an entry, Metro looks for whole parent chunks in the new order. An insertion between two chunks preserves both. An insertion inside a chunk splits that run, so the child generates those additions locally. The builder type and every entry's binding fingerprint must match. Tracing keeps helpers local to the requesting graph so spans have the right owner.
+
+When sharding is enabled, Metro counts the additions in each class separately from binding properties. An inlined entry may have no property at all. Each helper fits within both the chunk size and `keys-per-graph-shard`. Once a class reaches its target, Metro uses space in existing shards and creates extra nested classes only as needed. Helpers on other classes are static and take the original receiver explicitly. This lets a constructor call a helper before the shard containing it has been initialized.
+
+Direct sets evaluate each `@ElementsIntoSet` collection once. Metro uses local variables for collections that fit in one chunk. When the collections alone exceed the limit, helpers store them in a list so the caller can loop over them twice. The first loop adds their sizes to the individual element count to compute capacity. The second appends the collections after all the individual elements.
 
 ### Graph sharding
 
@@ -671,12 +687,14 @@ Use ordinary box tests for small generated shapes and IR dump tests when generat
 | Setting                           | Default       | Effect                                              |
 |-----------------------------------|---------------|-----------------------------------------------------|
 | `shrink-unused-bindings`          | `true`        | Removes unreachable bindings                        |
+| `function-chunking-factor`        | `1.0`         | Scales function limits by `0.8` with runtime tracing |
 | Binding expression depth          | `64`          | Splits deep generated expressions with getters      |
 | `statements-per-init-fun`         | `25`          | Splits large initialization methods                 |
 | `enable-graph-sharding`           | `true`        | Allows large graphs to use nested shards            |
 | `keys-per-graph-shard`            | `2000`        | Sets the target number of bindings per shard        |
 | `enable-switching-providers`      | `false`       | Keeps ordinary binding-specific provider generation |
 | `merged-supertype-chunk-size`     | `0`           | Leaves contribution supertypes unchunked            |
+| `multibinding-chunk-size`         | `64`          | Limits entries per multibinding helper              |
 | `multibinding-getter-threshold`   | `25`          | Gives larger single-reader multibindings a getter   |
 | `generate-static-annotations`     | `true`        | Adds platform static factory entry points           |
 | `enable-provider-inlining`        | `true`        | Inlines eligible constant providers                 |

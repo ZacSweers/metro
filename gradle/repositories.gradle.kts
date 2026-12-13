@@ -67,6 +67,7 @@ extra["metroSettingsRepositories"] =
       options["metro.repositories.$name"] as Boolean? ?: default
 
     val buildLogic = repositoryOption("buildLogic")
+    val includeIdeStarter = repositoryOption("ideStarter")
     val includeMavenLocal = repositoryOption("mavenLocal")
     val includePluginMavenCentral = repositoryOption("pluginMavenCentral", default = true)
     val includeKotlinIntellijDependencies =
@@ -137,6 +138,16 @@ extra["metroSettingsRepositories"] =
         }
       }
 
+      if (usePluginPortal) {
+        gradlePluginPortal().content(pluginPortalContent)
+      }
+
+      if (!forPlugins && includeIdeStarter) {
+        maven("https://www.jetbrains.com/intellij-repository/releases")
+        maven("https://www.jetbrains.com/intellij-repository/snapshots")
+        maven("https://cache-redirector.jetbrains.com/intellij-dependencies")
+      }
+
       if (!forPlugins || includePluginMavenCentral) {
         mavenCentral {
           content(excludeIntellijPlatform)
@@ -145,9 +156,6 @@ extra["metroSettingsRepositories"] =
             content { excludeGroup("org.jetbrains.kotlin") }
           }
         }
-      }
-      if (usePluginPortal) {
-        gradlePluginPortal().content(pluginPortalContent)
       }
     }
 

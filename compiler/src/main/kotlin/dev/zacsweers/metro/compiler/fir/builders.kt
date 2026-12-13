@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
 import org.jetbrains.kotlin.descriptors.Modality
@@ -34,10 +35,12 @@ import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.coneType
+import org.jetbrains.kotlin.fir.types.coneTypeOrNull
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.types.ConstantValueKind
@@ -214,19 +217,38 @@ internal fun DeclarationBuildingContext<*>.copyTypeParametersFrom(
   // usually not resolved at the time we look. We can revisit in the future if there's a way added
   // to call resolvedBounds without it throwing (such as an "isResolved" or something first)
   includeBounds: Boolean = false,
+  // Resolves bounds in the owner's scope when Kotlin hasn't resolved them yet.
+  ownerResolver: CompatTypeResolver? = null,
 ) {
   for (parameter in classSymbol.typeParameterSymbols) {
     typeParameter(name = parameter.name, variance = parameter.variance) {
       if (includeBounds) {
-        for (bound in parameter.resolvedBounds) {
+        for (bound in parameter.boundsForGeneration(ownerResolver)) {
           bound { typeParameters ->
             val arguments = typeParameters.map { it.toConeType() }
             val substitutor = substitutor(classSymbol, arguments, session)
-            substitutor.substituteOrSelf(bound.coneType)
+            substitutor.substituteOrSelf(bound)
           }
         }
       }
     }
+  }
+}
+
+/**
+ * Returns this type parameter's bounds. [resolver] resolves unresolved bounds in the owner's scope.
+ * All bounds come from `resolvedBounds` if any bound fails to resolve there.
+ */
+@OptIn(SymbolInternals::class)
+private fun FirTypeParameterSymbol.boundsForGeneration(
+  resolver: CompatTypeResolver?,
+): List<ConeKotlinType> {
+  if (resolver == null) {
+    return resolvedBounds.map { it.coneType }
+  }
+
+  return fir.bounds.map { bound ->
+    bound.resolveInOwner(resolver)?.coneType ?: return resolvedBounds.map { it.coneType }
   }
 }
 

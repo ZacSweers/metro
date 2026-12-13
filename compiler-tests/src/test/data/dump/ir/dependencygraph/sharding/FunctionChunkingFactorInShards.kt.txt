@@ -1,0 +1,78 @@
+@DependencyGraph(scope = AppScope::class)
+interface AppGraph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : AppGraph {
+    private class Shard1 {
+      constructor() /* primary */ {
+        super/*Any*/()
+        <this>.init()
+        <this>.init2()
+      }
+
+      private fun init() {
+        <this>.#aProvider = provider<Provider<A>, A>(delegate = create())
+        <this>.#bProvider = provider<Provider<B>, B>(delegate = create(a = <this>.#aProvider))
+      }
+
+      private fun init2() {
+        <this>.#cProvider = provider<Provider<C>, C>(delegate = create(b = <this>.#bProvider))
+      }
+
+      internal val aProvider: Provider<A>
+
+      internal val bProvider: Provider<B>
+
+      internal val cProvider: Provider<C>
+
+    }
+
+    private class Shard2 {
+      constructor(graph: Impl) /* primary */ {
+        super/*Any*/()
+        <this>.#dProvider = provider<Provider<D>, D>(delegate = create(c = graph.#shard1.#cProvider))
+      }
+
+      internal val dProvider: Provider<D>
+
+    }
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+      <this>.#shard1 = Shard1()
+      <this>.#shard2 = Shard2(graph = <this>)
+    }
+
+    override val d: D
+      override get(): D {
+        return <this>.#shard2.#dProvider.invoke()
+      }
+
+    internal val shard1: Shard1
+
+    internal val shard2: Shard2
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): AppGraph {
+      return Impl()
+    }
+
+  }
+
+  abstract val d: D
+    abstract get
+
+}

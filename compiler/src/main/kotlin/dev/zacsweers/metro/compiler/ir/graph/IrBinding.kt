@@ -746,13 +746,10 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
      */
     @Poko.Skip val token: ParentContext.Token? = null,
     @Poko.Skip override val contextualTypeKey: IrContextualTypeKey = IrContextualTypeKey(typeKey),
+    // Two accessors on the same input can supply the same unwrapped type key.
+    // Parent property access gets its callable ID during generation.
+    val callableId: CallableId? = getter?.callableId,
   ) : IrBinding {
-    // callableId is only used when getter is present (local graph dependency)
-    // For parent property access (propertyAccessToken), the callableId is determined during
-    // generation
-    val callableId: CallableId?
-      get() = getter?.callableId
-
     /** Whether resolving this graph dependency requires a suspend context. */
     override val isSuspend: Boolean
       get() =
