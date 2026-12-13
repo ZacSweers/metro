@@ -88,7 +88,7 @@ internal fun graphExtensionConversionPlan(extension: KtClass): GraphExtensionCon
       // Custom extension annotations can take arguments that @DependencyGraph doesn't accept.
       val annotation = symbol.annotations.firstOrNull { it.classId == MetroClassIds.graphExtension }
       val entry = annotation?.psi as? KtAnnotationEntry ?: return@analyze null
-      val dependencies = dependenciesInterface(extensionId, options) ?: return@analyze null
+      val dependencies = dependenciesInterface(extensionId) ?: return@analyze null
       val factory = existingFactory(extension, options)
       if (factory != null) {
         // We can't change an inherited signature or move custom arguments to
@@ -136,11 +136,10 @@ internal class ExistingFactory(
   val parameterName: String,
 )
 
-/** The generated interface's abstract members and whether it's contributed to a scope. */
+/** The generated interface and its abstract members. */
 private class DependenciesInterface(
   val id: ClassId,
   val members: Set<MemberSignature>,
-  val isContributed: Boolean,
 )
 
 /** Match only accessors that can override the generated member. */
@@ -206,10 +205,7 @@ private fun KaSession.existingFactory(extension: KtClass, options: MetroOptions)
   return null
 }
 
-private fun KaSession.dependenciesInterface(
-  extensionId: ClassId,
-  options: MetroOptions,
-): DependenciesInterface? {
+private fun KaSession.dependenciesInterface(extensionId: ClassId): DependenciesInterface? {
   // The Gradle task joins nested names, so AppGraph.Child gets AppGraphChildDependencies.
   val names = extensionId.relativeClassName.pathSegments().joinToString("") { it.asString() }
   val id = ClassId(extensionId.packageFqName, Name.identifier(names + "Dependencies"))
@@ -225,11 +221,7 @@ private fun KaSession.dependenciesInterface(
     }
   }
 
-  return DependenciesInterface(
-    id,
-    members,
-    symbol.hasAnyAnnotation(options.contributesToAnnotations),
-  )
+  return DependenciesInterface(id, members)
 }
 
 private fun uniqueName(base: String, usedNames: Set<String>): String {
@@ -312,7 +304,8 @@ private class ParentSearch(
     merged: Set<ClassId>,
   ): ParentGraphEdit? {
     val removals = mutableSetOf<KtElement>()
-    var alreadyImplements = false
+    var alreadyImplements = dependencies.id in merged
+
     for (entry in graph.superTypeListEntries) {
       val type = entry.typeReference?.type?.fullyExpandedType as? KaClassType ?: continue
       when {
@@ -356,8 +349,12 @@ private class ParentSearch(
       }
     }
 
-    val addsSupertype = !dependencies.isContributed && !alreadyImplements
-    return ParentGraphEdit(graph, removals, addsSupertype, overrides)
+    return ParentGraphEdit(
+      graph,
+      removals,
+      addsSupertype = !alreadyImplements,
+      overrides = overrides,
+    )
   }
 }
 

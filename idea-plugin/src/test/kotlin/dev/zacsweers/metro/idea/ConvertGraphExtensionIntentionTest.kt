@@ -294,6 +294,22 @@ class ConvertGraphExtensionIntentionTest : BasePlatformTestCase() {
     assertTrue(text, text.contains("interface AppGraph {\n  override val logger: Logger\n}"))
   }
 
+  fun testOnlyParentsInTheContributionScopeCanOmitTheSupertype() {
+    addDependencies(annotation = "@ContributesTo(AppScope::class)")
+    val file =
+      configureGraphFile(
+        """
+        @DependencyGraph(AppScope::class) interface AppGraph { val child: ChildGraph }
+        @DependencyGraph interface OtherGraph { val child: ChildGraph }
+        @GraphExtension interface <caret>ChildGraph
+        """,
+      )
+
+    myFixture.checkPreviewAndLaunchAction(intention())
+    assertTrue(file.text, "interface OtherGraph : ChildGraphDependencies" in file.text)
+    assertFalse(file.text, "interface AppGraph : ChildGraphDependencies" in file.text)
+  }
+
   fun testMatchingParentMembersGetOverride() {
     addDependencies(members = "val logger: Logger\n  fun clock(): Clock")
     val file =
