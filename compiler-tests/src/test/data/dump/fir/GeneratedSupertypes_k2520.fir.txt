@@ -1,4 +1,4 @@
-FILE: GeneratedSupertypes.kt
+FILE: GeneratedSupertypes_k2520.kt
     package test
 
     @R|kotlin/annotation/Target|(allowedTargets = vararg(Q|kotlin/annotation/AnnotationTarget|.R|kotlin/annotation/AnnotationTarget.CLASS|) [evaluated = vararg(Q|kotlin/annotation/AnnotationTarget|.R|kotlin/annotation/AnnotationTarget.CLASS|)]) public final annotation class GenerateGraphFactory : R|kotlin/Annotation| {
@@ -69,17 +69,17 @@ FILE: GeneratedSupertypes.kt
 
         }
 
-        @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) @R|dev/zacsweers/metro/internal/MetroImplMarker|() public final class Impl : R|test/Graph| {
-            private constructor(): R|test/Graph.Impl| {
+        public final companion object Companion : R|kotlin/Any|, R|test/Graph.Factory| {
+            @R|dev/zacsweers/metro/internal/GraphFactoryInvokeFunctionMarker|() @R|kotlin/jvm/JvmStatic|() @R|kotlin/js/JsStatic|() public final fun create(): R|test/Graph|
+
+            private constructor(): R|test/Graph.Companion| {
                 super<R|kotlin/Any|>()
             }
 
         }
 
-        public final companion object Companion : R|test/Graph.Factory| {
-            @R|dev/zacsweers/metro/internal/GraphFactoryInvokeFunctionMarker|() @R|kotlin/jvm/JvmStatic|() @R|kotlin/js/JsStatic|() public final fun create(): R|test/Graph|
-
-            private constructor(): R|test/Graph.Companion| {
+        @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) @R|dev/zacsweers/metro/internal/MetroImplMarker|() public final class Impl : R|test/Graph| {
+            private constructor(): R|test/Graph.Impl| {
                 super<R|kotlin/Any|>()
             }
 
