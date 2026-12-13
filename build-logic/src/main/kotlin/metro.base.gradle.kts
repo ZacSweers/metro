@@ -241,9 +241,11 @@ pluginManager.withPlugin("org.jetbrains.dokka") {
           } else {
             rootProject.projectDir
           }
-        val relPath = repositoryDir.toPath().relativize(projectDir.toPath())
+        val relPath = projectDir.relativeTo(repositoryDir).invariantSeparatorsPath
         remoteUrl(
-          providers.gradleProperty("POM_SCM_URL").map { scmUrl -> "$scmUrl/tree/main/$relPath" },
+          providers.gradleProperty("POM_SCM_URL").map { scmUrl ->
+            "${scmUrl.trimEnd('/')}/tree/main/$relPath"
+          },
         )
         remoteLineSuffix.convention("#L")
       }
