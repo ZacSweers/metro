@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797115745866,
+  "lastUpdate": 1797121407714,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30352,6 +30352,62 @@ window.BENCHMARK_DATA = {
             "value": 13307.756,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -2.51%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "a443a935~1",
+          "message": "[before] Chunk large multibinding builders (#3277)",
+          "timestamp": "2026-12-12T23:17:03Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/a443a9359dbbd456ab27274bb4da4f5153386ed1"
+        },
+        "date": 1797121407714,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20374.023999999998,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "a443a9359dbbd456ab27274bb4da4f5153386ed1",
+          "message": "[after] Chunk large multibinding builders (#3277)",
+          "timestamp": "2026-12-12T23:17:03Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/a443a9359dbbd456ab27274bb4da4f5153386ed1"
+        },
+        "date": 1797121407715,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20878.145,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +2.47%"
           }
         ]
       }
