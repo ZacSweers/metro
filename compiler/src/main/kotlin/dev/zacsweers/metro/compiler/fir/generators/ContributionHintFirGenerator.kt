@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
-import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.constructType
@@ -80,16 +79,14 @@ internal class ContributionHintFirGenerator(
       .distinct()
   }
 
-  private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session) }
-
   private val contributedClassesByScope:
     FirCache<Unit, Map<CallableId, Set<FirClassSymbol<*>>>, Unit> =
     session.firCachesFactory.createCache { _, _ ->
       val callableIds = mutableMapOf<CallableId, MutableSet<FirClassSymbol<*>>>()
 
-      val generateContributionProviders =
-        session.metroFirBuiltIns.options.generateContributionProviders
-      val generateClassesInIr = session.metroFirBuiltIns.options.generateClassesInIr
+      val builtIns = session.metroFirBuiltIns
+      val generateContributionProviders = builtIns.options.generateContributionProviders
+      val generateClassesInIr = builtIns.options.generateClassesInIr
 
       val contributingClasses = contributedClassSymbols()
       for (contributingClass in contributingClasses) {
@@ -98,9 +95,12 @@ internal class ContributionHintFirGenerator(
             .annotationsIn(session, session.classIds.allContributesAnnotations)
             .toList()
 
-        if (contributions.isEmpty()) continue
+        if (contributions.isEmpty()) {
+          continue
+        }
 
-        val typeResolver = typeResolverFactory.create(contributingClass) ?: continue
+        val typeResolver =
+          builtIns.contributionResolverFactory.create(contributingClass) ?: continue
 
         val contributionScopes: Set<ClassId> = contributions.mapNotNullToSet { annotation ->
           annotation.resolvedScopeClassId(session, typeResolver)

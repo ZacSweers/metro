@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
 import dev.zacsweers.metro.compiler.capitalizeUS
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
@@ -19,6 +20,7 @@ import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.constructType
 import dev.zacsweers.metro.compiler.fir.copyTypeParametersFrom
 import dev.zacsweers.metro.compiler.fir.findInjectLikeConstructors
+import dev.zacsweers.metro.compiler.fir.forOwner
 import dev.zacsweers.metro.compiler.fir.hasMetroDefault
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.isAnnotatedInject
@@ -56,7 +58,6 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildLiteralExpression
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
-import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension.TypeResolveService
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
@@ -101,7 +102,7 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
     register(session.predicates.exposeImplBindingPredicate)
   }
 
-  private val symbols: FirCache<Unit, Map<ClassId, FirNamedFunctionSymbol>, TypeResolveService?> =
+  private val symbols: FirCache<Unit, Map<ClassId, FirNamedFunctionSymbol>, Nothing?> =
     session.firCachesFactory.createCache { _, _ ->
       val predicate =
         session.predicates.topLevelFunctionInjectPredicate ?: return@createCache emptyMap()
@@ -259,11 +260,15 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
     }
 
     @OptIn(SymbolInternals::class)
-    fun parentClassHasMemberInjections(session: FirSession): Boolean {
+    fun parentClassHasMemberInjections(
+      session: FirSession,
+      typeResolver: CompatTypeResolver?,
+    ): Boolean {
       parentHasMemberInjections?.let {
         return it
       }
-      val resolver = MetroFirTypeResolver.Factory(session).create(classSymbol) ?: return false
+      val resolver =
+        MetroFirTypeResolver.Factory(session).forOwner(classSymbol, typeResolver) ?: return false
 
       return classSymbol.fir.superTypeRefs
         .any {
@@ -510,7 +515,8 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
 
         // Supertypes are not yet resolved in this phase, so we
         // need to separately check them here
-        val parentHasInjections = injectedClass.parentClassHasMemberInjections(session)
+        val parentHasInjections =
+          injectedClass.parentClassHasMemberInjections(session, context.typeResolverCompat())
 
         @OptIn(SymbolInternals::class)
         val classKind =

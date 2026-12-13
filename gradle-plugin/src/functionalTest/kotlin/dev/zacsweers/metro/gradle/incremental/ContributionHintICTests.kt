@@ -5,6 +5,7 @@ package dev.zacsweers.metro.gradle.incremental
 import com.autonomousapps.kit.gradle.Dependency
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.gradle.KmpTarget
+import dev.zacsweers.metro.gradle.KotlinToolingVersion
 import dev.zacsweers.metro.gradle.MetroProject
 import dev.zacsweers.metro.gradle.classLoader
 import dev.zacsweers.metro.gradle.getTestCompilerToolingVersion
@@ -371,6 +372,103 @@ class ContributionHintICTests :
     val secondBuild = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
     assertThat(secondBuild.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
     assertThat(project.invokeMain<String>(target = null)).isEqualTo("after")
+  }
+
+  // https://youtrack.jetbrains.com/issue/KT-89706
+  @Test
+  fun topLevelFunctionLookupSkipsFilesWithOnlyNonFunctionInjection() {
+    assumeFirHintsSupported()
+    assumeTrue(getTestCompilerToolingVersion() >= KotlinToolingVersion("2.5.20-dev-6103"))
+
+    val fixture =
+      object :
+        MetroProject(
+          multiplatform = false,
+          additionalGradleProperties = listOf("kotlin.build.report.output=file"),
+        ) {
+        override fun StringBuilder.onBuildScript() {
+          appendLine(
+            """
+            @OptIn(dev.zacsweers.metro.gradle.DelicateMetroGradleApi::class)
+            metro { enableTopLevelFunctionInjection.set(true) }
+            """
+              .trimIndent(),
+          )
+        }
+
+        override fun sources() =
+          listOf(
+            source("@Inject class ClassInjected", "ClassInjected"),
+            source("class ConstructorInjected @Inject constructor()", "ConstructorInjected"),
+            source("class MemberInjected { @Inject lateinit var value: String }", "MemberInjected"),
+            source("private fun unrelated() = 1", "Unrelated"),
+            source("@Inject fun message(): String = \"before\"", "Message"),
+            source(
+              """
+              interface Value {
+                val text: String
+              }
+
+              @Inject
+              @ContributesBinding(AppScope::class)
+              class ContributedValue : Value {
+                override val text = "contributed"
+              }
+              """,
+              "ContributedValue",
+            ),
+            source(
+              """
+              @DependencyGraph(AppScope::class)
+              interface AppGraph {
+                val message: Message
+                val value: Value
+              }
+
+              fun main(): String {
+                val graph = createGraph<AppGraph>()
+                return graph.message() + ":" + graph.value.text
+              }
+              """,
+              "Main",
+            ),
+          )
+      }
+
+    val project = fixture.gradleProject
+    fun compileAndAssertMain(expected: String) {
+      val build = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
+      assertThat(build.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+      assertThat(project.invokeMain<String>(target = null)).isEqualTo(expected)
+    }
+
+    compileAndAssertMain("before:contributed")
+    val reportsDir = project.rootDir.resolve("build/reports/kotlin-build")
+    val initialReports = reportsDir.listFiles().orEmpty().toSet()
+    assertThat(initialReports).isNotEmpty()
+
+    val sources = project.rootDir.resolve("src/main/kotlin/test")
+    sources.resolve("Unrelated.kt").writeText("package test\nprivate fun unrelated() = 2\n")
+    compileAndAssertMain("before:contributed")
+
+    val report = reportsDir.listFiles().orEmpty().single { it !in initialReports }
+    val compiled = compiledMainSources(report)
+    assertThat(compiled).contains("Unrelated.kt")
+    assertThat(compiled)
+      .containsNoneOf("ClassInjected.kt", "ConstructorInjected.kt", "MemberInjected.kt")
+
+    // Adding a dependency forces Metro to update the generated wrapper's constructor.
+    sources
+      .resolve("Message.kt")
+      .writeText(
+        """
+        package test
+        import dev.zacsweers.metro.Inject
+        @Inject fun message(value: Value): String = value.text
+        """
+          .trimIndent(),
+      )
+    compileAndAssertMain("contributed:contributed")
   }
 
   // https://github.com/ZacSweers/metro/issues/3098

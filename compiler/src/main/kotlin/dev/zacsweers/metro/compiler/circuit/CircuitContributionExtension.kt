@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.allSessions
 import dev.zacsweers.metro.compiler.fir.annotationsIn
+import dev.zacsweers.metro.compiler.fir.predicates
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
@@ -28,7 +29,7 @@ public class CircuitContributionExtension(
 
   private val circuitInjectAnnotatedSymbols by lazy {
     session.allSessions.flatMap {
-      it.predicateBasedProvider.getSymbolsByPredicate(CircuitSymbols.circuitInjectPredicate)
+      it.predicateBasedProvider.getSymbolsByPredicate(it.predicates.circuitInjectPredicate)
     }
   }
 
@@ -44,7 +45,7 @@ public class CircuitContributionExtension(
   }
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    register(CircuitSymbols.circuitInjectPredicate)
+    register(session.predicates.circuitInjectPredicate)
   }
 
   override fun getContributions(

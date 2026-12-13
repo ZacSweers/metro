@@ -16,6 +16,10 @@
 //      delegate to classNameTransformer instead of using simple names.
 //   5. Removed VariableNameData/normalizedName (internal APIs) — replaced with simple name access.
 //   6. Shared copy of stable dump ordering (internal API).
+//   7. Static functions and properties print `companion`, like upstream since Kotlin 2.4.20.
+//   8. Dropped the willPrintElement, didPrintElement, and transformModifiersForDeclaration strategy
+//      hooks. Kotlin removed them before 2.4.20, and this fork runs on every compiler before
+// 2.4.20.
 //
 // NOTE: visitClass is intentionally NOT changed — class declarations keep simple names.
 // Only references to classes in expressions go through classNameTransformer.
@@ -247,7 +251,7 @@ private class BetterKotlinLikeDumper(
     }
 
   private inline fun wrap(element: IrElement, container: IrDeclaration?, block: () -> Unit) {
-    if (!options.customDumpStrategy.willPrintElement(element, container, p, options)) return
+    // METRO CHANGE: no willPrintElement or didPrintElement calls, which newer compilers lack.
     // METRO CHANGE: track current container for transformClassName context
     val previousContainer = currentContainer
     if (element is IrDeclaration) {
@@ -257,7 +261,6 @@ private class BetterKotlinLikeDumper(
       block()
     } finally {
       currentContainer = previousContainer
-      options.customDumpStrategy.didPrintElement(element, container, p)
     }
   }
 
@@ -384,7 +387,8 @@ private class BetterKotlinLikeDumper(
   data
    */
   private fun printModifiersWithNoIndent(declaration: IrDeclaration, modifiers: Modifiers) =
-    options.customDumpStrategy.transformModifiersForDeclaration(declaration, modifiers).run {
+    // METRO CHANGE: no transformModifiersForDeclaration call, which newer compilers lack.
+    modifiers.run {
       val isInterfaceMember =
         declaration is IrOverridableMember && (declaration.parent as? IrClass)?.isInterface == true
       printVisibility(visibility)
@@ -644,13 +648,8 @@ private class BetterKotlinLikeDumper(
 
   override fun visitSimpleFunction(declaration: IrSimpleFunction, data: IrDeclaration?) {
     if (declaration.isExpect && !options.printExpectDeclarations) return
-    val keyword = buildString {
-      if (declaration.isStatic) {
-        append(customModifier("static"))
-        append(' ')
-      }
-      append("fun ")
-    }
+    // METRO CHANGE: a static function gets the `companion` modifier in printSimpleFunction.
+    val keyword = buildString { append("fun ") }
     declaration.printSimpleFunction(
       data,
       keyword,
@@ -747,6 +746,8 @@ private class BetterKotlinLikeDumper(
           isInline = isInline,
           isInfix = isInfix,
           isOperator = isOperator,
+          // METRO CHANGE: print static functions as `companion`, like upstream since 2.4.20.
+          isCompanion = isStatic,
         ),
       )
 
@@ -889,6 +890,8 @@ private class BetterKotlinLikeDumper(
             // could be used on property if all accessors have same state, otherwise must be defined
             // on each accessor
             isInline = false,
+            // METRO CHANGE: print static properties as `companion`, like upstream since 2.4.20.
+            isCompanion = getter?.isStatic == true,
           ),
         )
       }
@@ -898,7 +901,6 @@ private class BetterKotlinLikeDumper(
       // TODO we can omit type for set parameter
 
       p(declaration.isConst, "const")
-      p(declaration.getter?.isStatic == true, customModifier("static"))
       p.printWithNoIndent(if (declaration.isVar) "var" else "val")
       p.printWithNoIndent(" ")
 
