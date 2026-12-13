@@ -317,56 +317,26 @@ class MetroGraphValidationParityTest : BasePlatformTestCase() {
   }
 
   fun testParentBindingOverridesMatchCompiler() {
-    val options = mapOf(PARENT_BINDING_OVERRIDE_OPTION to "ERROR")
-
     // Every kind of child declaration, against every kind of inherited declaration.
     val fixture = "ParentBindingOverride"
     val graphPackage = "parity.failures.parentoverride"
-    assertParity(
-      ParityCase(
-        fixtureName = fixture,
-        graphPath = listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
-        populatedReport =
-          "$fixture/keys-populated/parity/failures/parentoverride/AppGraph/Impl/ChildGraphImpl.txt",
-        diagnosticReport = "$fixture.ir.diag.txt",
-        metroOptions = options,
-      ),
-    )
-    assertParity(
-      ParityCase(
-        fixtureName = fixture,
-        graphPath = listOf("$graphPackage.AppGraph"),
-        metroOptions = options,
-      ),
+    assertOverrideParity(
+      fixture,
+      listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
+      populatedReport =
+        "$fixture/keys-populated/parity/failures/parentoverride/AppGraph/Impl/ChildGraphImpl.txt",
     )
 
     // Only the grandchild reports. Each override names the nearest ancestor that declares the key.
-    val chainFixture = "ParentBindingOverrideChain"
     val chainPackage = "parity.failures.parentoverridechain"
-    val chain =
-      listOf("$chainPackage.GrandchildGraph", "$chainPackage.ChildGraph", "$chainPackage.AppGraph")
-    assertParity(
-      ParityCase(
-        fixtureName = chainFixture,
-        graphPath = chain,
-        diagnosticReport = "$chainFixture.ir.diag.txt",
-        metroOptions = options,
-      ),
+    assertOverrideParity(
+      "ParentBindingOverrideChain",
+      listOf("$chainPackage.GrandchildGraph", "$chainPackage.ChildGraph", "$chainPackage.AppGraph"),
     )
-    for (depth in 1..2) {
-      assertParity(
-        ParityCase(
-          fixtureName = chainFixture,
-          graphPath = chain.drop(depth),
-          metroOptions = options,
-        ),
-      )
-    }
   }
 
   /** The compiler reports nothing for these graphs, so the IDE must not either. */
   fun testParentBindingOverrideExclusionsMatchCompiler() {
-    val options = mapOf(PARENT_BINDING_OVERRIDE_OPTION to "ERROR")
     val graphPackage = "parity.extension.overrideexclusions"
     val parentNames =
       listOf(
@@ -378,44 +348,21 @@ class MetroGraphValidationParityTest : BasePlatformTestCase() {
         "PrivateInput",
       )
     for (name in parentNames) {
-      val parent = "$graphPackage.${name}Graph"
-      val child = "$graphPackage.${name}ChildGraph"
-      for (graphPath in listOf(listOf(child, parent), listOf(parent))) {
-        assertParity(
-          ParityCase(
-            fixtureName = "ParentBindingOverrideExclusions",
-            graphPath = graphPath,
-            metroOptions = options,
-          ),
-        )
-      }
+      assertOverrideParity(
+        "ParentBindingOverrideExclusions",
+        listOf("$graphPackage.${name}ChildGraph", "$graphPackage.${name}Graph"),
+        diagnosticReport = null,
+      )
     }
   }
 
   /** A scoped `@Inject` class is inherited from the ancestor that owns its scope. */
   fun testScopedInjectClassOverridesMatchCompiler() {
-    val options = mapOf(PARENT_BINDING_OVERRIDE_OPTION to "ERROR")
-    val fixture = "ParentBindingOverrideScopedInject"
     val graphPackage = "parity.failures.parentoverridescopedinject"
-    val chain =
-      listOf("$graphPackage.GrandchildGraph", "$graphPackage.ChildGraph", "$graphPackage.AppGraph")
-    assertParity(
-      ParityCase(
-        fixtureName = fixture,
-        graphPath = chain,
-        diagnosticReport = "$fixture.ir.diag.txt",
-        metroOptions = options,
-      ),
+    assertOverrideParity(
+      "ParentBindingOverrideScopedInject",
+      listOf("$graphPackage.GrandchildGraph", "$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
     )
-    for (depth in 1..2) {
-      assertParity(
-        ParityCase(
-          fixtureName = fixture,
-          graphPath = chain.drop(depth),
-          metroOptions = options,
-        ),
-      )
-    }
   }
 
   /**
@@ -423,43 +370,49 @@ class MetroGraphValidationParityTest : BasePlatformTestCase() {
    * with no declaration isn't an override.
    */
   fun testQualifiedScopedInjectClassOverridesMatchCompiler() {
-    val options = mapOf(PARENT_BINDING_OVERRIDE_OPTION to "ERROR")
-    val fixture = "ParentBindingOverrideQualifiedScopedInject"
     val graphPackage = "parity.failures.parentoverridequalifiedscopedinject"
-    val chain = listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph")
-    assertParity(
-      ParityCase(
-        fixtureName = fixture,
-        graphPath = chain,
-        diagnosticReport = "$fixture.ir.diag.txt",
-        metroOptions = options,
-      ),
-    )
-    assertParity(
-      ParityCase(fixtureName = fixture, graphPath = chain.drop(1), metroOptions = options),
+    assertOverrideParity(
+      "ParentBindingOverrideQualifiedScopedInject",
+      listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
     )
   }
 
   /** A map entry with an inherited key is a duplicate map key, next to a regular override. */
   fun testParentMapEntryConflictMatchesCompiler() {
-    val options = mapOf(PARENT_BINDING_OVERRIDE_OPTION to "ERROR")
-    val fixture = "ParentMapEntryConflict"
     val graphPackage = "parity.failures.parentmapentry"
+    assertOverrideParity(
+      "ParentMapEntryConflict",
+      listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
+    )
+  }
+
+  /** Check the extension's report and verify each ancestor separately has no diagnostics. */
+  private fun assertOverrideParity(
+    fixtureName: String,
+    graphPath: List<String>,
+    populatedReport: String? = null,
+    diagnosticReport: String? = "$fixtureName.ir.diag.txt",
+  ) {
+    val options = mapOf("parent-binding-override-severity" to "ERROR")
     assertParity(
       ParityCase(
-        fixtureName = fixture,
-        graphPath = listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
-        diagnosticReport = "$fixture.ir.diag.txt",
+        fixtureName = fixtureName,
+        graphPath = graphPath,
+        populatedReport = populatedReport,
+        diagnosticReport = diagnosticReport,
         metroOptions = options,
       ),
     )
-    assertParity(
-      ParityCase(
-        fixtureName = fixture,
-        graphPath = listOf("$graphPackage.AppGraph"),
-        metroOptions = options,
-      ),
-    )
+
+    for (depth in 1 until graphPath.size) {
+      assertParity(
+        ParityCase(
+          fixtureName = fixtureName,
+          graphPath = graphPath.drop(depth),
+          metroOptions = options,
+        ),
+      )
+    }
   }
 
   private fun failureCase(
@@ -512,9 +465,5 @@ class MetroGraphValidationParityTest : BasePlatformTestCase() {
     } else {
       runComparison()
     }
-  }
-
-  private companion object {
-    const val PARENT_BINDING_OVERRIDE_OPTION = "parent-binding-override-severity"
   }
 }

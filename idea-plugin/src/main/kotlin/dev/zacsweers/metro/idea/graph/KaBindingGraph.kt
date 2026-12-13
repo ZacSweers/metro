@@ -296,12 +296,19 @@ internal class KaBindingGraph(
     )
   }
 
-  // The bindings the in-flight report is about, attached to the next reported diagnostic. The
-  // shared core builds the diagnostic itself, so this is the only seam to carry them through.
+  // The shared graph reports diagnostics through a callback that doesn't carry source bindings.
   private var pendingRelated: List<KaBinding> = emptyList()
 
   override fun report(diagnostic: MetroDiagnostic, stack: KaBindingStack) {
-    diagnostics += KaGraphDiagnostic(diagnostic, stack.entries.toList(), pendingRelated)
+    reportWithRelatedBindings(diagnostic, stack, pendingRelated)
+  }
+
+  private fun reportWithRelatedBindings(
+    diagnostic: MetroDiagnostic,
+    stack: KaBindingStack,
+    related: List<KaBinding>,
+  ) {
+    diagnostics += KaGraphDiagnostic(diagnostic, stack.entries.toList(), related)
   }
 
   override fun reportFatal(diagnostic: MetroDiagnostic, stack: KaBindingStack): Nothing {
@@ -374,12 +381,11 @@ internal class KaBindingGraph(
   private fun reportEmptyMultibindings() {
     for (multibinding in pendingEmptyMultibindings) {
       ProgressManager.checkCanceled()
-      pendingRelated = listOf(multibinding)
-      try {
-        report(emptyMultibindingDiagnostic(multibinding.typeKey), KaBindingStack(graph))
-      } finally {
-        pendingRelated = emptyList()
-      }
+      reportWithRelatedBindings(
+        emptyMultibindingDiagnostic(multibinding.typeKey),
+        KaBindingStack(graph),
+        listOf(multibinding),
+      )
     }
   }
 
@@ -524,13 +530,11 @@ internal class KaBindingGraph(
     related: List<KaBinding>,
   ) {
     val diagnostic = MetroDiagnostic(id = id, severity = MetroSeverity.ERROR, title = textOf(text))
-    pendingRelated = related.map { it.declarationBinding() }
-
-    try {
-      report(diagnostic, KaBindingStack(graph))
-    } finally {
-      pendingRelated = emptyList()
-    }
+    reportWithRelatedBindings(
+      diagnostic,
+      KaBindingStack(graph),
+      related.map { it.declarationBinding() },
+    )
   }
 
   /**
@@ -573,13 +577,7 @@ internal class KaBindingGraph(
         )
 
       // The editor highlights every related declaration, so only this graph's own go here.
-      pendingRelated = override.declarations
-
-      try {
-        report(diagnostic, KaBindingStack(graph))
-      } finally {
-        pendingRelated = emptyList()
-      }
+      reportWithRelatedBindings(diagnostic, KaBindingStack(graph), override.declarations)
     }
   }
 
@@ -636,19 +634,6 @@ internal class KaBindingGraph(
       else -> null
     }
 
-  private fun reportWithRelatedBindings(
-    diagnostic: MetroDiagnostic,
-    stack: KaBindingStack,
-    related: List<KaBinding>,
-  ) {
-    pendingRelated = related
-    try {
-      report(diagnostic, stack)
-    } finally {
-      pendingRelated = emptyList()
-    }
-  }
-
   private fun reportDuplicateMapKey(
     binding: KaBinding.Multibinding,
     contributions: List<KaBinding>,
@@ -661,27 +646,23 @@ internal class KaBindingGraph(
     val diagnosticStack = buildStackToRoot(binding.typeKey, diagnosticRoutes, stack)
     val locationDiagnostics = contributions.map(sources::locationDiagnostic)
     val locations = locationDiagnostics.map { it.toLocatedItem() }
-    pendingRelated = contributions
-    try {
-      report(
-        duplicateMapKeysDiagnostic(
-          typeKey = binding.typeKey,
-          mapKeyRender = representative.annotationRender,
-          locations = locations,
-          trace = diagnosticStack.toTraceSection(),
-          extraNotes =
-            buildList {
-              addAll(locationDiagnostics.flatMap { it.notes }.distinct())
-              if (mapKeys.all { it.unwrapValue }) {
-                add(unwrappedMapKeysNote(mapKeys.map { it.annotationRender }.distinct()))
-              }
-            },
-        ),
-        diagnosticStack,
-      )
-    } finally {
-      pendingRelated = emptyList()
-    }
+    reportWithRelatedBindings(
+      duplicateMapKeysDiagnostic(
+        typeKey = binding.typeKey,
+        mapKeyRender = representative.annotationRender,
+        locations = locations,
+        trace = diagnosticStack.toTraceSection(),
+        extraNotes =
+          buildList {
+            addAll(locationDiagnostics.flatMap { it.notes }.distinct())
+            if (mapKeys.all { it.unwrapValue }) {
+              add(unwrappedMapKeysNote(mapKeys.map { it.annotationRender }.distinct()))
+            }
+          },
+      ),
+      diagnosticStack,
+      contributions,
+    )
   }
 
   private fun reportIncompatibleScope(
@@ -728,19 +709,15 @@ internal class KaBindingGraph(
         ?: roots[binding.typeKey]?.graphContext?.let { textOf(it, Style.EMPHASIS) }
     val assistedFactory = index.assistedFactoriesForTarget(binding.typeKey).firstOrNull()
     val related = listOfNotNull(binding, requestingBinding, assistedFactory)
-    pendingRelated = related
-    try {
-      report(
-        invalidAssistedBindingDiagnostic(
-          assistedType = binding.typeKey.toText(),
-          injectionSite = injectionSite,
-          assistedFactory = assistedFactory?.typeKey?.toText(),
-        ),
-        diagnosticStack,
-      )
-    } finally {
-      pendingRelated = emptyList()
-    }
+    reportWithRelatedBindings(
+      invalidAssistedBindingDiagnostic(
+        assistedType = binding.typeKey.toText(),
+        injectionSite = injectionSite,
+        assistedFactory = assistedFactory?.typeKey?.toText(),
+      ),
+      diagnosticStack,
+      related,
+    )
   }
 
   /** Inspect original assisted-target dependencies before their synthetic Provider wrapping. */
@@ -877,12 +854,11 @@ internal class KaBindingGraph(
       diagnosticStack.pop()
       diagnosticStack.push(firstEntry.withPointer(sourcePointer))
     }
-    pendingRelated = listOfNotNull(factory, requestingBinding)
-    try {
-      report(diagnostic, diagnosticStack)
-    } finally {
-      pendingRelated = emptyList()
-    }
+    reportWithRelatedBindings(
+      diagnostic,
+      diagnosticStack,
+      listOfNotNull(factory, requestingBinding),
+    )
   }
 
   private data class LazyFactorySite(

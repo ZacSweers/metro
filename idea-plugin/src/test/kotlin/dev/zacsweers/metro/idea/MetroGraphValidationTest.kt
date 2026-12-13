@@ -1754,6 +1754,57 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     )
   }
 
+  fun testStarProjectedClassIsNotAnInheritedConstructorBinding() {
+    val result =
+      validateOverrides(
+        DiagnosticSeverity.ERROR,
+        """
+        @SingleIn(AppScope::class) @Inject class Box<T>
+
+        @GraphExtension interface ChildGraph {
+          @Provides fun box(): Box<*> = Box<String>()
+        }
+
+        @DependencyGraph(AppScope::class) interface AppGraph { val child: ChildGraph }
+        """,
+      )
+
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
+  fun testParentOverrideOnlyListsTheWinningContribution() {
+    myFixture.addFileToProject(
+      "test/Preferred.kt",
+      """
+      package test
+      import dev.zacsweers.metro.*
+      @ContributesBinding(AppScope::class, priority = 100) @Inject class Preferred : Service
+      """
+        .trimIndent(),
+    )
+
+    val result =
+      validateOverrides(
+        DiagnosticSeverity.ERROR,
+        """
+        interface Service
+        @ContributesBinding(AppScope::class) @Inject class Fallback : Service
+
+        @GraphExtension interface ChildGraph {
+          @Provides fun service(): Service = object : Service {}
+        }
+
+        @DependencyGraph(AppScope::class) interface AppGraph { val child: ChildGraph }
+        """,
+      )
+
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.PARENT_BINDING_OVERRIDE, diagnostic.id)
+    val rendered = diagnostic.render()
+    assertTrue(rendered, "Preferred.kt" in rendered)
+    assertEquals(1, rendered.lines().count { "(contributed binding)" in it })
+  }
+
   /** Foo is scoped to AppGraph, two levels up. No ancestor requests it. */
   fun testOverrideOfScopedInjectClassNamesTheScopeOwner() {
     val result =

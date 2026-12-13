@@ -255,7 +255,7 @@ private fun BindingIndex.nearestExplicitBindings(
 
   for ((graphIndex, graph) in chain.withIndex()) {
     checkCanceledEvery(graphIndex)
-    val owned = candidates.filter { isDeclaredByGraph(it, graph, plan) }
+    val owned = candidates.filter { isBindingOwnedByGraph(it, graph, plan) }
     if (owned.isEmpty()) {
       continue
     }

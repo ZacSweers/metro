@@ -48,8 +48,7 @@ internal class KaParentBindingOverrideResolver(
 
   /** Returns the overrides sorted by key. Keys that aren't overrides are left out. */
   fun resolve(): List<KaParentBindingOverride> {
-    val inheritsBindings = chain.size > 1
-    if (!inheritsBindings) {
+    if (chain.size < 2) {
       return emptyList()
     }
 
@@ -65,15 +64,9 @@ internal class KaParentBindingOverrideResolver(
     declarations: List<KaBinding>,
   ): KaParentBindingOverride? {
     ProgressManager.checkCanceled()
-    val declared = nearestInheritedDeclarations(key)
 
-    // A key that an ancestor declares keeps that declaration. The class only counts without one.
-    val inherited =
-      if (declared != null) {
-        declared
-      } else {
-        scopedInjectedClass(key)
-      }
+    // An explicit ancestor declaration wins over an injected class.
+    val inherited = nearestInheritedDeclarations(key) ?: scopedInjectedClass(key)
     if (inherited == null) {
       return null
     }
@@ -104,17 +97,14 @@ internal class KaParentBindingOverrideResolver(
    * dynamic graph replaces. An ancestor's `@Includes` accessor counts as a declaration here.
    */
   private fun nearestInheritedDeclarations(key: KaTypeKey): InheritedDeclarations? {
-    val candidates =
-      index.bindingsForKey(key, plan).filter { candidate ->
-        candidate.isAncestorDeclaration()
-      }
+    val candidates = index.bindingsForKey(key, plan).filter { it.isAncestorDeclaration() }
     if (candidates.isEmpty()) {
       return null
     }
 
     for (depth in 1 until chain.size) {
       val ancestor = chain[depth]
-      val declarations = candidates.filter { index.isDeclaredByGraph(it, ancestor, plan) }
+      val declarations = candidates.filter { index.isBindingOwnedByGraph(it, ancestor, plan) }
       if (declarations.isNotEmpty()) {
         return InheritedDeclarations(ancestor, declarations)
       }

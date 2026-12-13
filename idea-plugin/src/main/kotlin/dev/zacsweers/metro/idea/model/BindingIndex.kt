@@ -213,7 +213,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     key: KaTypeKey,
     plan: GraphQueryPlan,
   ): KaBinding.ConstructorInjected? {
-    if (key.type.isMarkedNullable) {
+    if (key.type.isMarkedNullable || key.type.hasStarArgument) {
       return null
     }
 
@@ -1279,6 +1279,11 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     graph: KaGraphDeclaration,
     structure: GraphQueryStructure,
   ): Boolean {
+    // An included accessor belongs to the graph whose factory includes the dependency.
+    if (binding is KaBinding.GraphDependency) {
+      return binding.ownerKey in graph.includedDependencies
+    }
+
     val queryContext = structure.queryContext
     val context = queryContext.graphContext
     val ownerGraphId = binding.ownerGraphId
@@ -1314,24 +1319,6 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   }
 
   /**
-   * Returns true when [graph] declares or wires [binding] itself.
-   *
-   * An included graph's accessor has no container or contribution scope. It belongs to the graph
-   * whose factory includes that graph.
-   */
-  internal fun isDeclaredByGraph(
-    binding: KaBinding,
-    graph: KaGraphDeclaration,
-    plan: GraphQueryPlan,
-  ): Boolean {
-    if (binding is KaBinding.GraphDependency) {
-      return binding.ownerKey in graph.includedDependencies
-    }
-
-    return isBindingOwnedByGraph(binding, graph, plan.structure)
-  }
-
-  /**
    * Returns true when a hidden declaration blocks lookup of the scoped class for [key]. A private
    * declaration can only replace the inherited instance at its scope owner.
    *
@@ -1357,7 +1344,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       val isPrivate = ownsScope && rejection == BindingRejection.PRIVATE_TO_GRAPH
       val isReplaced = rejection == BindingRejection.DYNAMIC_REPLACEMENT
       val isUninherited = isPrivate || isReplaced
-      if (isUninherited && isDeclaredByGraph(binding, graph, plan)) {
+      if (isUninherited && isBindingOwnedByGraph(binding, graph, plan)) {
         return true
       }
     }
