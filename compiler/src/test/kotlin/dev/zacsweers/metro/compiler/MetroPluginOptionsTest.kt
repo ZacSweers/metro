@@ -7,8 +7,17 @@ import org.junit.Test
 
 class MetroPluginOptionsTest : MetroCompilerTest() {
   @Test
+  fun `configuring one builder leaves the next builder at its defaults`() {
+    val configured = metroOptions.enabled(false)
+    val defaults = metroOptions
+
+    assertThat(configured.enabled).isFalse()
+    assertThat(defaults.enabled).isTrue()
+  }
+
+  @Test
   fun `a debug override only affects the current compilation`() {
-    val options = metroOptions.toBuilder().debug(false)
+    val options = metroOptions.debug(false)
     val first = prepareCompilation(options = options, debug = true)
     val second = prepareCompilation(options = options)
 
@@ -20,13 +29,12 @@ class MetroPluginOptionsTest : MetroCompilerTest() {
 
   @Test
   fun `the compiler receives the original limits and explicit factor`() {
-    val options =
-      MetroOptions.builder().apply {
-        functionChunkingFactor = 0.5f
-        statementsPerInitFun = 10
-        multibindingChunkSize = 12
-        multibindingGetterThreshold = 14
-      }
+    val options = metroOptions.apply {
+      functionChunkingFactor = 0.5f
+      statementsPerInitFun = 10
+      multibindingChunkSize = 12
+      multibindingGetterThreshold = 14
+    }
 
     val arguments =
       prepareCompilation(options = options).pluginOptions.associate {
@@ -41,7 +49,7 @@ class MetroPluginOptionsTest : MetroCompilerTest() {
 
   @Test
   fun `the compiler chooses the default factor when tracing is enabled`() {
-    val options = MetroOptions.builder().apply { enableRuntimeTracing = true }
+    val options = metroOptions.apply { enableRuntimeTracing = true }
     val arguments = prepareCompilation(options = options).pluginOptions.map { it.optionName }
 
     assertThat(arguments).doesNotContain("function-chunking-factor")

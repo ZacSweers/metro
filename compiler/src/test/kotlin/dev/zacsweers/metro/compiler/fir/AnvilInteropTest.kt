@@ -123,14 +123,12 @@ class AnvilInteropTest : MetroCompilerTest() {
     }
   }
 
-  private fun MetroOptions.withAnvilInterop(): MetroOptions.Builder {
-    return toBuilder()
-      .customContributesBindingAnnotations(
+  private fun MetroOptions.Builder.withAnvilInterop(): MetroOptions.Builder =
+    customContributesBindingAnnotations(
         setOf(ClassId.fromString("com/squareup/anvil/annotations/ContributesBinding")),
       )
       .customGraphExtensionAnnotations(
         setOf(ClassId.fromString("com/squareup/anvil/annotations/ContributesSubcomponent")),
       )
       .enableDaggerAnvilInterop(true)
-  }
 }

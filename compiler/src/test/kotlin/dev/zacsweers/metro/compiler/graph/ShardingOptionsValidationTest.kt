@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.graph
 
 import com.tschuchort.compiletesting.KotlinCompilation
 import dev.zacsweers.metro.compiler.MetroCompilerTest
-import dev.zacsweers.metro.compiler.MetroOptions
 import org.junit.Test
 
 class ShardingOptionsValidationTest : MetroCompilerTest() {
@@ -18,7 +17,7 @@ class ShardingOptionsValidationTest : MetroCompilerTest() {
         interface TestGraph
         """,
       ),
-      options = MetroOptions.builder().keysPerGraphShard(0),
+      options = metroOptions.keysPerGraphShard(0),
       expectedExitCode = KotlinCompilation.ExitCode.COMPILATION_ERROR,
     ) {
       assertContains("keysPerGraphShard must be greater than zero but was 0")
@@ -34,7 +33,7 @@ class ShardingOptionsValidationTest : MetroCompilerTest() {
         interface TestGraph
         """,
       ),
-      options = MetroOptions.builder().keysPerGraphShard(-1),
+      options = metroOptions.keysPerGraphShard(-1),
       expectedExitCode = KotlinCompilation.ExitCode.COMPILATION_ERROR,
     ) {
       assertContains("keysPerGraphShard must be greater than zero but was -1")

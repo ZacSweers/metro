@@ -330,10 +330,7 @@ class BindingContainerTransformerTest : MetroCompilerTest() {
     assertThat(providedValue).isEqualTo(5)
   }
 
-  private fun MetroOptions.withDaggerInterop(): MetroOptions {
-    return toBuilder()
-      .enableDaggerRuntimeInterop(true)
+  private fun MetroOptions.Builder.withDaggerInterop(): MetroOptions.Builder =
+    enableDaggerRuntimeInterop(true)
       .customBindingContainerAnnotations(setOf(ClassId.fromString("dagger/Module")))
-      .build()
-  }
 }

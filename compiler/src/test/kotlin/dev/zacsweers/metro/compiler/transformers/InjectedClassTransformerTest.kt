@@ -38,7 +38,7 @@ class InjectedClassTransformerTest : MetroCompilerTest() {
           .trimIndent(),
       ),
       expectedExitCode = ExitCode.COMPILATION_ERROR,
-      options = metroOptions.toBuilder().enableDaggerRuntimeInterop(true),
+      options = metroOptions.enableDaggerRuntimeInterop(true),
       previousCompilationResult = previousResult,
     ) {
       assertDiagnostics(

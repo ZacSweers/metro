@@ -25,7 +25,7 @@ class DependencyGraphTransformerTest : MetroCompilerTest() {
   @Test
   fun `a new compilation clears only compiler reports`() {
     val destination = temporaryFolder.newFolder()
-    val options = metroOptions.toBuilder().reportsDestination(destination.toPath())
+    val options = metroOptions.reportsDestination(destination.toPath())
     val notes = destination.resolve("notes.txt").apply { writeText("keep") }
 
     compile(source("@DependencyGraph interface OldGraph"), options = options)

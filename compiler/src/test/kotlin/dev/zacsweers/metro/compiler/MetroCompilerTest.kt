@@ -45,16 +45,19 @@ abstract class MetroCompilerTest {
   protected val supportsFirContributionHints =
     kotlinVersionSupportsTopLevelFirGen(CompatContext.Factory.loadCompilerVersion())
 
-  protected open val metroOptions: MetroOptions
+  /**
+   * Each access returns a fresh builder so compilations can configure their options independently.
+   */
+  protected open val metroOptions: MetroOptions.Builder
     get() =
-      MetroOptions(
-        generateContributionHintsInFir = supportsFirContributionHints,
+      MetroOptions.builder().apply {
+        generateContributionHintsInFir = supportsFirContributionHints
         omitRedundantMirrors =
           testOmitRedundantMirrors
             ?: kotlinVersionSupportsOmittingRedundantMirrors(
               CompatContext.Factory.loadCompilerVersion(),
-            ),
-      )
+            )
+      }
 
   protected val debugOutputDir: Path
     get() =
@@ -67,7 +70,7 @@ abstract class MetroCompilerTest {
 
   protected fun prepareCompilation(
     vararg sourceFiles: SourceFile,
-    options: MetroOptions.Builder = metroOptions.toBuilder(),
+    options: MetroOptions.Builder = metroOptions,
     debug: Boolean = MetroOption.DEBUG.raw.defaultValue.expectAs(),
     previousCompilationResult: JvmCompilationResult? = null,
     compilationName: String = "compilation${compilationCount++}",
@@ -530,10 +533,7 @@ abstract class MetroCompilerTest {
     generateAssistedFactories: Boolean =
       MetroOption.GENERATE_ASSISTED_FACTORIES.raw.defaultValue.expectAs(),
     options: MetroOptions.Builder =
-      metroOptions
-        .toBuilder()
-        .enabled(metroEnabled)
-        .generateAssistedFactories(generateAssistedFactories),
+      metroOptions.enabled(metroEnabled).generateAssistedFactories(generateAssistedFactories),
     expectedExitCode: KotlinCompilation.ExitCode = KotlinCompilation.ExitCode.OK,
     compilationBlock: KotlinCompilation.() -> Unit = {},
     previousCompilationResult: JvmCompilationResult? = null,
