@@ -11,7 +11,7 @@ import kotlin.test.assertNull
 class TraceContextTest {
   @Test
   fun `trace files share a version 7 UUID`() {
-    TraceContext(MetroOptions.buildOptions {}).use { context ->
+    TraceContext(MetroOptions()).use { context ->
       val id = context.id
       assertEquals(7, UUID.fromString(id).version())
       assertEquals(id, context.id)
@@ -20,7 +20,7 @@ class TraceContextTest {
 
   @Test
   fun `disabled tracing lets FIR skip event names`() {
-    TraceContext(MetroOptions.buildOptions {}).use { context ->
+    TraceContext(MetroOptions()).use { context ->
       assertNull(context.newFirDriverOrNull("main"))
     }
   }

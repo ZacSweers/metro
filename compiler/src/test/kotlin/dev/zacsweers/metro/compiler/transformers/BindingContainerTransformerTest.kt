@@ -5,7 +5,6 @@ package dev.zacsweers.metro.compiler.transformers
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.compiler.ExampleGraph
 import dev.zacsweers.metro.compiler.MetroCompilerTest
-import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.companionObjectClass
 import dev.zacsweers.metro.compiler.createGraphWithNoArgs
 import dev.zacsweers.metro.compiler.generatedImpl
@@ -14,7 +13,6 @@ import dev.zacsweers.metro.compiler.provideValueAs
 import dev.zacsweers.metro.compiler.providesFactoryClass
 import dev.zacsweers.metro.internal.Factory
 import dev.zacsweers.metro.provider
-import org.jetbrains.kotlin.name.ClassId
 import org.junit.Test
 
 class BindingContainerTransformerTest : MetroCompilerTest() {
@@ -329,8 +327,4 @@ class BindingContainerTransformerTest : MetroCompilerTest() {
     val providedValue = providesFactoryClass.provideValueAs<Int>("provideValue", graph, "Hello")
     assertThat(providedValue).isEqualTo(5)
   }
-
-  private fun MetroOptions.Builder.withDaggerInterop(): MetroOptions.Builder =
-    enableDaggerRuntimeInterop(true)
-      .customBindingContainerAnnotations(setOf(ClassId.fromString("dagger/Module")))
 }
