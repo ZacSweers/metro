@@ -258,14 +258,6 @@ internal class IrBindingGraph(
 
   private val pendingDiagnostics = mutableListOf<PendingDiagnostic>()
 
-  /** Overrides of inherited bindings that [BindingGraphGenerator] found for this graph. */
-  private val parentBindingOverrides = mutableListOf<ParentBindingOverride>()
-
-  /** Records overrides to report during validation. */
-  internal fun addParentBindingOverrides(overrides: List<ParentBindingOverride>) {
-    parentBindingOverrides += overrides
-  }
-
   private fun collectDiagnostic(diagnostic: MetroDiagnostic, declaration: IrDeclaration) {
     hasErrors = true
     pendingDiagnostics +=
@@ -665,17 +657,14 @@ internal class IrBindingGraph(
    *
    * That's [binding] itself for an entry this graph declares or copies. A scoped parent entry stays
    * on its owner and is only a [IrBinding.GraphDependency] here. This returns the owner's binding
-   * for it, or null when the owner has no `@Provides` declaration for it.
+   * for it, or null when the owner's declaration can't be found.
    */
   private fun mapKeySourceOf(binding: IrBinding): IrBinding? {
     if (binding !is IrBinding.GraphDependency) {
       return binding
     }
 
-    val owner = node.allParentGraphs[binding.ownerKey] ?: return null
-
-    // Every factory in a list shares the element key, so the first one stands for all of them.
-    return owner.providerFactories[binding.typeKey]?.firstOrNull()?.providedBinding
+    return inheritedElementDeclaration(node, binding.ownerKey, binding.typeKey)
   }
 
   /** Defaulted requests can't use [BindingPropertyContext.reusableBinding]. */
@@ -1579,15 +1568,7 @@ internal class IrBindingGraph(
 
   /** Matches the unwrapping and implicit class resolution used when generating map keys. */
   private fun effectiveMapKey(binding: IrBinding): EffectiveMapKey? {
-    val annotation =
-      if (isInheritedMapContribution(binding)) {
-        inheritedElementMapKey(binding.typeKey)
-      } else {
-        (binding as IrBinding.BindingWithAnnotations).annotations.mapKey
-      }
-    if (annotation == null) {
-      return null
-    }
+    val annotation = declaredMapKey(binding) ?: return null
 
     val emittedAnnotation = binding.typeKey.multibindingKeyData?.mapKey ?: annotation
     val mapKey = emittedAnnotation.ir
@@ -1726,7 +1707,6 @@ internal class IrBindingGraph(
     reportAmbiguousDerivedBindings()
     reportDerivedBindingOverlaps()
     reportDivergentDerivedBindings()
-    reportParentBindingOverrides()
 
     val suspendProvidersEnabled = metroContext.options.enableSuspendProviders
     var hasDirectSuspendBinding = false
@@ -1937,26 +1917,25 @@ internal class IrBindingGraph(
    * Reports each override of an inherited binding on the child's declaration. Errors stop code
    * generation like other graph validation errors.
    */
-  private fun reportParentBindingOverrides() {
-    if (parentBindingOverrides.isEmpty()) {
+  fun reportParentBindingOverrides(
+    severity: MetroOptions.DiagnosticSeverity,
+    graphs: Map<IrTypeKey, IrBindingGraph>,
+  ) {
+    val overrides =
+      ParentBindingOverrideResolver(metroContext, node, bindingLookup) { ancestor ->
+          graphs.getValue(ancestor.typeKey).bindingLookup
+        }
+        .resolve()
+    if (overrides.isEmpty()) {
       return
     }
 
-    // IR runs in CLI-only contexts, so IDE-only severities resolve to NONE here.
-    val severity = metroContext.options.parentBindingOverrideSeverity.resolve(isIde = false)
     val isError = severity == MetroOptions.DiagnosticSeverity.ERROR
-
-    val factory =
+    val (factory, diagnosticSeverity) =
       if (isError) {
-        MetroDiagnostics.PARENT_BINDING_OVERRIDE_ERROR
+        MetroDiagnostics.PARENT_BINDING_OVERRIDE_ERROR to MetroSeverity.ERROR
       } else {
-        MetroDiagnostics.PARENT_BINDING_OVERRIDE_WARNING
-      }
-    val diagnosticSeverity =
-      if (isError) {
-        MetroSeverity.ERROR
-      } else {
-        MetroSeverity.WARNING
+        MetroDiagnostics.PARENT_BINDING_OVERRIDE_WARNING to MetroSeverity.WARNING
       }
 
     if (isError) {
@@ -1970,10 +1949,10 @@ internal class IrBindingGraph(
     // Overrides from declarations without a source all fall back to the graph. The batcher joins
     // their messages so each one is still reported.
     val batcher = DiagnosticBatcher()
-    for (override in parentBindingOverrides) {
+    for (override in overrides) {
       val targets =
         sequenceOf(
-          override.declarations.first().reportTarget,
+          override.reportTarget,
           graphDeclaration,
           node.reportableSourceGraphDeclaration as? IrDeclaration,
           node.sourceGraph,
@@ -2208,17 +2187,8 @@ internal class IrBindingGraph(
    * declaration. It falls back to its own rendering when that declaration can't be found.
    */
   private fun renderMapContributionLocation(contribution: IrBinding): LocationDiagnostic {
-    val inheritedDeclaration =
-      if (contribution is IrBinding.GraphDependency) {
-        inheritedElementDeclaration(node, contribution.ownerKey, contribution.typeKey)
-      } else {
-        null
-      }
-    if (inheritedDeclaration != null) {
-      return inheritedDeclaration.renderLocation()
-    }
-
-    return contribution.renderLocationDiagnostic(
+    val source = mapKeySourceOf(contribution) ?: contribution
+    return source.renderLocationDiagnostic(
       shortLocation = MetroOptions.SystemProperties.SHORTEN_LOCATIONS,
       underlineTypeKey = false,
     )

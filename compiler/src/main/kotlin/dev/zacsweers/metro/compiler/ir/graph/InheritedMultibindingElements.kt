@@ -23,17 +23,21 @@ internal fun inheritedElementDeclaration(
   node: GraphNode,
   ownerKey: IrTypeKey,
   elementKey: IrTypeKey,
-): GraphBindingDeclaration? {
+): IrBinding.StaticBinding? {
   val owner = node.allParentGraphs[ownerKey] ?: return null
 
   // Every entry in a list shares the element key. The first one is enough for a location.
   val factory = owner.providerFactories[elementKey]?.firstOrNull()
   if (factory != null) {
-    return GraphBindingDeclaration.Provider(factory)
+    return factory.providedBinding
   }
 
   val callable = owner.bindsCallables[elementKey]?.firstOrNull() ?: return null
-  return GraphBindingDeclaration.Binds(callable)
+  if (callable.source == null) {
+    return null
+  }
+
+  return callable.aliasBinding
 }
 
 /**

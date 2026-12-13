@@ -442,6 +442,15 @@ internal class BindingLookup(
   /** Keys explicitly declared in this graph (used for unused key reporting). */
   fun getDeclaredKeys(): Set<IrTypeKey> = locallyDeclaredKeys
 
+  /** Returns this graph's declarations after priority selection, including any duplicates. */
+  fun declarationsFor(key: IrTypeKey): List<IrBinding> {
+    if (key !in locallyDeclaredKeys) {
+      return emptyList()
+    }
+
+    return duplicateBindings[key]?.toList() ?: listOfNotNull(bindingsCache[key])
+  }
+
   /** Returns the set of graph-private keys from parent graphs, for missing binding hints. */
   fun getParentGraphPrivateKeys(): Set<IrTypeKey> = parentContext?.graphPrivateKeys() ?: emptySet()
 
