@@ -36,6 +36,7 @@ Changelog
 - **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
 - **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.
 - **[IR]** Report duplicate map keys when a graph extension's `@IntoMap` entry uses the same key as a scoped entry from a parent graph, or as a parent `@Binds` entry with a `@GraphPrivate` source. Previously a conflict with a scoped parent entry compiled, and the child's map silently kept the parent's value.
+- **[IR]** Make an `@Includes` input available to the graph and its extensions even when the input declares no accessors.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
