@@ -67,35 +67,33 @@ abstract class MetroCompilerTest {
 
   protected fun prepareCompilation(
     vararg sourceFiles: SourceFile,
+    metroEnabled: Boolean = true,
     debug: Boolean = MetroOption.DEBUG.raw.defaultValue.expectAs(),
     generateAssistedFactories: Boolean =
       MetroOption.GENERATE_ASSISTED_FACTORIES.raw.defaultValue.expectAs(),
-    options: MetroOptions =
-      metroOptions
-        .toBuilder()
-        .debug(debug)
-        .generateAssistedFactories(generateAssistedFactories)
-        .build(),
+    options: MetroOptions? = null,
     previousCompilationResult: JvmCompilationResult? = null,
     compilationName: String = "compilation${compilationCount++}",
   ): KotlinCompilation {
-    val omitRedundantMirrorsOverride = testOmitRedundantMirrors
-    val finalOptions =
-      options
-        .toBuilder()
-        .debug(debug || options.debug)
-        .apply {
-          if (omitRedundantMirrorsOverride != null) {
-            omitRedundantMirrors = omitRedundantMirrorsOverride
-          }
-        }
-        .build()
+    val builder =
+      if (options == null) {
+        metroOptions
+          .toBuilder()
+          .enabled(metroEnabled)
+          .debug(debug)
+          .generateAssistedFactories(generateAssistedFactories)
+      } else {
+        options.toBuilder().debug(debug || options.debug)
+      }
+
+    testOmitRedundantMirrors?.let { builder.omitRedundantMirrors = it }
+
     return KotlinCompilation().apply {
       workingDir = temporaryFolder.newFolder(compilationName)
       compilerPluginRegistrars = listOf(MetroCompilerPluginRegistrar())
       val processor = MetroCommandLineProcessor()
       commandLineProcessors = listOf(processor)
-      pluginOptions = finalOptions.toPluginOptions(processor)
+      pluginOptions = builder.toPluginOptions(processor)
       val fixtureClasspath = System.getProperty("metro.compilerFixtureClasspath")
       classpaths = fixtureClasspath.split(File.pathSeparator).map(::File)
       kotlinStdLibJar = null
@@ -113,10 +111,10 @@ abstract class MetroCompilerTest {
     }
   }
 
-  private fun MetroOptions.toPluginOptions(processor: CommandLineProcessor): List<PluginOption> {
-    // The compiler applies the factor when it reads these limits.
-    val rawOptions = toBuilder()
-
+  // Pass the original inputs so the compiler applies the chunking factor only once.
+  private fun MetroOptions.Builder.toPluginOptions(
+    processor: CommandLineProcessor,
+  ): List<PluginOption> {
     return sequence {
       for (entry in MetroOption.entries) {
         val option =
@@ -126,12 +124,12 @@ abstract class MetroCompilerTest {
             REPORTS_DESTINATION ->
               processor.option(
                 entry.raw.cliOption,
-                reportsDir.value?.absolutePathString().orEmpty(),
+                reportsDestination?.absolutePathString().orEmpty(),
               )
             TRACE_DESTINATION ->
               processor.option(
                 entry.raw.cliOption,
-                traceDir.value?.absolutePathString().orEmpty(),
+                traceDestination?.absolutePathString().orEmpty(),
               )
             GENERATE_ASSISTED_FACTORIES ->
               processor.option(entry.raw.cliOption, generateAssistedFactories)
@@ -153,20 +151,18 @@ abstract class MetroCompilerTest {
               processor.option(entry.raw.cliOption, enablePrivateProviderProperties)
             SHRINK_UNUSED_BINDINGS -> processor.option(entry.raw.cliOption, shrinkUnusedBindings)
             FUNCTION_CHUNKING_FACTOR -> {
-              val factor = rawOptions.functionChunkingFactor ?: continue
+              val factor = functionChunkingFactor ?: continue
               processor.option(entry.raw.cliOption, factor)
             }
 
-            STATEMENTS_PER_INIT_FUN ->
-              processor.option(entry.raw.cliOption, rawOptions.statementsPerInitFun)
+            STATEMENTS_PER_INIT_FUN -> processor.option(entry.raw.cliOption, statementsPerInitFun)
             ENABLE_GRAPH_SHARDING -> processor.option(entry.raw.cliOption, enableGraphSharding)
             KEYS_PER_GRAPH_SHARD -> processor.option(entry.raw.cliOption, keysPerGraphShard)
             MERGED_SUPERTYPE_CHUNK_SIZE ->
               processor.option(entry.raw.cliOption, mergedSupertypeChunkSize)
-            MULTIBINDING_CHUNK_SIZE ->
-              processor.option(entry.raw.cliOption, rawOptions.multibindingChunkSize)
+            MULTIBINDING_CHUNK_SIZE -> processor.option(entry.raw.cliOption, multibindingChunkSize)
             MULTIBINDING_GETTER_THRESHOLD ->
-              processor.option(entry.raw.cliOption, rawOptions.multibindingGetterThreshold)
+              processor.option(entry.raw.cliOption, multibindingGetterThreshold)
             FORCE_PROVIDER_GETTERS -> processor.option(entry.raw.cliOption, forceProviderGetters)
             PUBLIC_SCOPED_PROVIDER_SEVERITY ->
               processor.option(entry.raw.cliOption, publicScopedProviderSeverity)
@@ -545,13 +541,7 @@ abstract class MetroCompilerTest {
     debug: Boolean = MetroOption.DEBUG.raw.defaultValue.expectAs(),
     generateAssistedFactories: Boolean =
       MetroOption.GENERATE_ASSISTED_FACTORIES.raw.defaultValue.expectAs(),
-    options: MetroOptions =
-      metroOptions
-        .toBuilder()
-        .enabled(metroEnabled)
-        .debug(debug)
-        .generateAssistedFactories(generateAssistedFactories)
-        .build(),
+    options: MetroOptions? = null,
     expectedExitCode: KotlinCompilation.ExitCode = KotlinCompilation.ExitCode.OK,
     compilationBlock: KotlinCompilation.() -> Unit = {},
     previousCompilationResult: JvmCompilationResult? = null,
@@ -562,7 +552,9 @@ abstract class MetroCompilerTest {
     val compilation =
       prepareCompilation(
           sourceFiles = sourceFiles,
+          metroEnabled = metroEnabled,
           debug = debug,
+          generateAssistedFactories = generateAssistedFactories,
           options = options,
           previousCompilationResult = previousCompilationResult,
           compilationName = compilationName,
