@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.ClassIds
-import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
@@ -22,7 +21,6 @@ import dev.zacsweers.metro.compiler.fir.generators.findSamFunction
 import dev.zacsweers.metro.compiler.fir.generators.graphCreatorName
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.implements
-import dev.zacsweers.metro.compiler.fir.implementsAny
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isEffectivelyOpen
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
@@ -108,7 +106,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
 
   context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
   private fun checkImpl(declaration: FirClass) {
-    val graphSource = declaration.source ?: return
+    declaration.source ?: return
     val session = context.session
     val classIds = session.classIds
 
@@ -470,7 +468,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
               callable = callable,
               returnTypeClassSymbol = returnTypeClassSymbol,
               isOptionalBinding = annotations.isOptionalBinding,
-              graphSource = graphSource,
+              graph = declaration,
             )
         if (isImplicitAssistedFactory) {
           continue
@@ -733,19 +731,6 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
       )
     }
 
-    // Suspend creators of closeable graphs await suspend init callbacks, which needs suspend
-    // support.
-    val createsCloseableGraph = graphExtension.implementsAny(session, MetroClassIds.lifecycleGraphs)
-    val suspendCreatesCloseableGraph = function.isSuspend && createsCloseableGraph
-    val suspendProvidersDisabled = !session.metroFirBuiltIns.options.enableSuspendProviders
-    if (suspendCreatesCloseableGraph && suspendProvidersDisabled) {
-      reporter.reportOn(
-        source,
-        MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
-        SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
-      )
-    }
-
     validateGraphExtension(
       session = session,
       classIds = classIds,
@@ -756,22 +741,11 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
       parentAggregationScopes = parentAggregationScopes,
     )
 
-    val functionLabel =
-      if (isInherited) {
-        "Inherited graph extension factory function '${function.name}'"
-      } else {
-        "Graph extension factory function"
-      }
-    DependencyGraphCreatorChecker.checkCreatorParameters(
-      parameters = function.valueParameterSymbols,
-      targetGraphClassId = graphExtension.classId,
-      wording =
-        DependencyGraphCreatorChecker.CreatorParameterWording(
-          function = functionLabel,
-          declarations = "Graph extension factory functions",
-        ),
+    DependencyGraphCreatorChecker.checkCreatorFunction(
+      function = function,
+      targetGraph = graphExtension,
       containerSource = parentGraph.source,
-      isDeclaredInContainer = !isInherited,
+      isInherited = isInherited,
     )
 
     return true
@@ -833,7 +807,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     callable: FirCallableSymbol<*>,
     returnTypeClassSymbol: FirClassSymbol<*>?,
     isOptionalBinding: Boolean,
-    graphSource: KtSourceElement,
+    graph: FirClass,
   ): Boolean {
     if (returnTypeClassSymbol == null) {
       return false
@@ -928,19 +902,10 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     }
 
     AssistedInjectChecker.checkAssistedParametersMatch(
-      session = session,
-      targetClass = returnTypeClassSymbol,
-      injectConstructor = injectConstructor,
-      returnType = returnType,
-      parameters = parameters,
-      memberName = callable.name.asString(),
-      memberSource = callable.source,
-      containerSource = graphSource,
-      isDeclaredInContainer = true,
-      wording =
-        AssistedInjectChecker.AssistedParameterMatchWording.GraphMember(
-          isProperty = callable is FirPropertySymbol,
-        ),
+      graph,
+      callable,
+      returnTypeClassSymbol,
+      injectConstructor,
     )
 
     return true

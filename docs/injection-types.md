@@ -80,7 +80,7 @@ interface AppGraph {
 }
 ```
 
-If the type has no `@Assisted` parameters, a property or a no-arg function also works. If the graph supplies a binding for the type, the accessor returns it. Otherwise, each access creates a new instance. Injected code still needs an `@AssistedFactory`.
+If the type has no `@Assisted` parameters, a property or a no-arg function also works. If the graph supplies a binding for the type, the accessor returns it. Otherwise, each access creates a new instance. Use an `@AssistedFactory` when you need to inject the factory or declare a `suspend` creation function.
 
 ### Automatic Assisted Factory Generation
 

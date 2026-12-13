@@ -30,7 +30,6 @@ import dev.zacsweers.metro.compiler.graph.LifecycleDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.toTraceSection
 import dev.zacsweers.metro.compiler.graph.withEntry
-import dev.zacsweers.metro.compiler.ir.AssistedFactoryFunction.Companion.toAssistedFactoryFunction
 import dev.zacsweers.metro.compiler.ir.BindingContainer
 import dev.zacsweers.metro.compiler.ir.BindsCallable
 import dev.zacsweers.metro.compiler.ir.BindsOptionalOfCallable
@@ -645,17 +644,25 @@ internal class GraphNodes(
         exitProcessing()
       }
 
+      val inputKeys = mutableSetOf<IrTypeKey>()
       for (parameter in function.parameters().regularParameters) {
-        val hasOneBindingAnnotation = parameter.isBindsInstance != parameter.isIncludes
-        if (!hasOneBindingAnnotation) {
-          reportCompat(
-            reportCandidates,
-            MetroDiagnostics.GRAPH_CREATORS_ERROR,
-            "Graph extension factory function '$memberName' parameter '${parameter.name}' must " +
-              "be annotated with exactly one @Includes or @Provides.",
-          )
-          exitProcessing()
-        }
+        val error =
+          when {
+            parameter.isBindsInstance == parameter.isIncludes ->
+              "must be annotated with exactly one @Includes or @Provides"
+            parameter.asValueParameter.varargElementType != null -> "cannot be vararg"
+            parameter.typeKey.classId == extensionClass.classId -> "cannot be the target graph"
+            !inputKeys.add(parameter.typeKey) ->
+              "duplicates another input of type ${parameter.typeKey}"
+            else -> continue
+          }
+
+        reportCompat(
+          reportCandidates,
+          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          "Graph extension factory function '$memberName' parameter '${parameter.name}' $error.",
+        )
+        exitProcessing()
       }
     }
 
@@ -873,7 +880,7 @@ internal class GraphNodes(
 
       // Match the member's parameters to the constructor's @Assisted parameters by assisted key.
       // The member's parameter and return types are already substituted for this graph.
-      val memberKeys = function.toAssistedFactoryFunction(function).parameterKeys
+      val memberKeys = function.assistedParameterKeys()
       val constructorKeys =
         injectConstructor.assistedParameterKeys(targetClass.deepRemapperFor(returnType))
       val (memberKeySet, duplicateMemberKeys) = memberKeys.mapToSetWithDupes { it }
@@ -1214,11 +1221,9 @@ internal class GraphNodes(
 
       val declaredScopes = trace("Compute declared scopes") { computeDeclaredScopes() }
       scopes += declaredScopes
-      val graphExtensionSupertypes = mutableSetOf<ClassId>()
 
       trace("Collect supertypes") {
         trace("Walk supertype annotations") {
-          val graphExtensionFactoryClassIds = metroSymbols.classIds.graphExtensionFactoryAnnotations
           val scopeAnnotationClassIds = metroSymbols.scopeAnnotations
           // Cache meta-annotation checks per annotation class. The same annotation classes (e.g.
           // @Singleton, user scope annotations) tend to appear across many supertypes; without
@@ -1231,23 +1236,13 @@ internal class GraphNodes(
             if (i == 0) return@forEachIndexed
             val clazz = type.classOrFail.owner
 
-            // Platform supertypes (kotlin.*, java.*, android.*, etc.) can't carry Metro scope
-            // annotations or `@GraphExtension.Factory` markers — skip them before walking their
-            // annotation list.
-            if (clazz.classId?.isPlatformType() == true) return@forEachIndexed
+            // Platform supertypes can't carry Metro scope annotations.
+            if (clazz.classId?.isPlatformType() == true) {
+              return@forEachIndexed
+            }
 
-            // Single pass over the class's annotations: collect scope annotations AND detect
-            // @GraphExtension.Factory marker annotations in one walk (was previously two walks,
-            // scopeAnnotations() + isAnnotatedWithAny()).
-            var isExtensionFactory = false
             for (anno in clazz.annotationsCompat()) {
               val annoClass = anno.type.classOrNull?.owner ?: continue
-              if (!isExtensionFactory) {
-                val annoClassId = annoClass.classId
-                if (annoClassId != null && annoClassId in graphExtensionFactoryClassIds) {
-                  isExtensionFactory = true
-                }
-              }
               val isScopeMarker =
                 scopeMarkerCache.getOrPut(annoClass) {
                   annoClass.isAnnotatedWithAny(scopeAnnotationClassIds)
@@ -1255,9 +1250,6 @@ internal class GraphNodes(
               if (isScopeMarker) {
                 scopes += IrAnnotation(anno)
               }
-            }
-            if (isExtensionFactory) {
-              graphExtensionSupertypes += clazz.classIdOrFail
             }
           }
         }
@@ -1338,6 +1330,7 @@ internal class GraphNodes(
             is IrSimpleFunction -> {
               // Could be an injector, accessor, or graph extension
               var isGraphExtension = false
+              var isFactorySAM = false
               var isOptionalBinding = annotations.isOptionalBinding
               var hasDefaultImplementation = false
               var qualifierMismatchData: Triple<IrAnnotation?, IrAnnotation?, IrSimpleFunction>? =
@@ -1371,6 +1364,7 @@ internal class GraphNodes(
 
                   if (isGraphExtensionFactory) {
                     isGraphExtension = true
+                    isFactorySAM = true
                     // Only continue because we may ignore this if it has a default body in a parent
                     continue
                   }
@@ -1498,19 +1492,8 @@ internal class GraphNodes(
                   }
                 } else {
                   // Regular graph extension
-                  val isSamFunction =
-                    metroFunction.ir.overriddenSymbolsSequence().any {
-                      it.owner.parentClassOrNull?.classId in graphExtensionSupertypes
-                    }
-                  val overridesFactoryFunction =
-                    metroFunction.ir.overriddenSymbolsSequence().any {
-                      it.owner.parentClassOrNull?.isAnnotatedWithAny(
-                        metroSymbols.classIds.graphExtensionFactoryAnnotations,
-                      ) == true
-                    }
-                  val isFactoryFunction = isSamFunction || overridesFactoryFunction
                   val hasParameters = declaration.regularParameters.isNotEmpty()
-                  val isImplicitFactory = !isFactoryFunction && hasParameters
+                  val isImplicitFactory = !isFactorySAM && hasParameters
                   if (isImplicitFactory) {
                     validateImplicitExtensionFactory(declaration, rawType)
                   }
@@ -1534,7 +1517,7 @@ internal class GraphNodes(
                       metroFunction,
                       key = contextKey,
                       isFactory = false,
-                      isFactorySAM = isSamFunction,
+                      isFactorySAM = isFactorySAM,
                       isImplicitFactory = isImplicitFactory,
                     ),
                   )
@@ -1714,10 +1697,6 @@ internal class GraphNodes(
                   }
                 } else {
                   // Regular graph extension
-                  val isSamFunction =
-                    metroFunction.ir.overriddenSymbolsSequence().any {
-                      it.owner.parentClassOrNull?.classId in graphExtensionSupertypes
-                    }
                   val functionParent = rawType?.parentClassOrNull
                   val finalContextKey =
                     if (
@@ -1739,7 +1718,7 @@ internal class GraphNodes(
                       metroFunction,
                       key = finalContextKey,
                       isFactory = false,
-                      isFactorySAM = isSamFunction,
+                      isFactorySAM = false,
                     ),
                   )
                 }

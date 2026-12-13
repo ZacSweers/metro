@@ -11,7 +11,6 @@ import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedClass
-import dev.zacsweers.metro.compiler.ir.AssistedFactoryFunction.Companion.toAssistedFactoryFunction
 import dev.zacsweers.metro.compiler.ir.AssistedFactoryImpl
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
@@ -404,7 +403,7 @@ internal class AssistedFactoryTransformer(
 
     val remapper = typeRemapperFor(typeSubstitutions)
 
-    val creatorFunction = samFunction.toAssistedFactoryFunction(implSamFunction, remapper)
+    val memberKeys = samFunction.assistedParameterKeys(implSamFunction, remapper)
 
     val generatedFactory =
       injectedClassTransformer.getOrGenerateFactory(
@@ -430,7 +429,7 @@ internal class AssistedFactoryTransformer(
     implSamFunction.apply {
       finalizeFakeOverride(implClass.thisReceiverOrFail)
       val functionParams =
-        regularParameters.zip(creatorFunction.parameterKeys).associate { (valueParam, paramKey) ->
+        regularParameters.zip(memberKeys).associate { (valueParam, paramKey) ->
           paramKey to valueParam
         }
       body =

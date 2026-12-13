@@ -7,52 +7,24 @@ import dev.zacsweers.metro.compiler.ir.parameters.Parameter.AssistedParameterKey
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.TypeRemapper
-import org.jetbrains.kotlin.ir.util.kotlinFqName
 
 /**
- * A function that creates an `@AssistedInject` class. Its parameters supply the target
- * constructor's `@Assisted` parameters, matched by [Parameter.AssistedParameterKey].
- *
- * `@AssistedFactory` functions and graph members that return an `@AssistedInject` class both use
- * this.
+ * Reads a factory function's parameter types from this declaration and its annotations from
+ * [originalDeclaration]. The [remapper] substitutes type parameters before keys are built.
  */
-internal data class AssistedFactoryFunction(
-  val simpleName: String,
-  val qualifiedName: String,
-  val returnType: IrType,
-  val originalFunction: IrSimpleFunction,
-  val parameterKeys: List<Parameter.AssistedParameterKey>,
-) {
-
-  companion object {
-    /**
-     * Reads parameter types from this function and annotations from [originalDeclaration]. The
-     * [remapper] substitutes type parameters in those types before keys are built.
-     */
-    context(context: IrMetroContext)
-    fun IrSimpleFunction.toAssistedFactoryFunction(
-      originalDeclaration: IrSimpleFunction,
-      remapper: TypeRemapper? = null,
-    ): AssistedFactoryFunction {
-      val params = regularParameters
-      return AssistedFactoryFunction(
-        simpleName = originalDeclaration.name.asString(),
-        qualifiedName = originalDeclaration.kotlinFqName.asString(),
-        returnType = returnType,
-        originalFunction = originalDeclaration,
-        parameterKeys =
-          originalDeclaration.regularParameters.mapIndexed { index, param ->
-            val type = params[index].type
-            val substitutedType = remapper?.remapType(type) ?: type
-            param.toAssistedParameterKey(
-              context.metroSymbols,
-              IrTypeKey(substitutedType, param.qualifierAnnotation()),
-            )
-          },
-      )
-    }
+context(context: IrMetroContext)
+internal fun IrSimpleFunction.assistedParameterKeys(
+  originalDeclaration: IrSimpleFunction = this,
+  remapper: TypeRemapper = NOOP_TYPE_REMAPPER,
+): List<Parameter.AssistedParameterKey> {
+  val parameters = regularParameters
+  return originalDeclaration.regularParameters.mapIndexed { index, parameter ->
+    val type = remapper.remapType(parameters[index].type)
+    parameter.toAssistedParameterKey(
+      context.metroSymbols,
+      IrTypeKey(type, parameter.qualifierAnnotation()),
+    )
   }
 }
 

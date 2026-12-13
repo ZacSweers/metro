@@ -1,0 +1,1 @@
+/ImplicitExtensionFactoryGenericInput.kt:8:14: error: Graph extension factory function parameters must be annotated with exactly one @Includes or @Provides.

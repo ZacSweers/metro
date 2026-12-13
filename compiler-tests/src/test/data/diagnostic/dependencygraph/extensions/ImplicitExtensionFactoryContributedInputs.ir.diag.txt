@@ -1,0 +1,5 @@
+/ImplicitExtensionFactoryContributedInputs.kt:19:11: error: Graph extension factory function 'DuplicateCreator.create' parameter 'second' duplicates another input of type kotlin.String.
+
+/ImplicitExtensionFactoryContributedInputs.kt:39:11: error: Graph extension factory function 'VarargCreator.create' parameter 'values' cannot be vararg.
+
+/ImplicitExtensionFactoryContributedInputs.kt:56:11: error: Graph extension factory function 'SelfCreator.create' parameter 'child' cannot be the target graph.

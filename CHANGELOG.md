@@ -30,7 +30,7 @@ interface AppGraph {
 }
 ```
 
-A class with no `@Assisted` parameters can also be exposed as a property or a no-arg function. With Dagger interop, the second form supports component methods with `@BindsInstance` parameters that return a `@Subcomponent`. ([#171](https://github.com/ZacSweers/metro/issues/171), [#1892](https://github.com/ZacSweers/metro/issues/1892))
+A class with no `@Assisted` parameters can also be exposed as a property or a no-arg function. Dagger interop also supports component methods that take `@BindsInstance` parameters and return a `@Subcomponent`.
 
 See the [assisted injection](docs/injection-types.md#assisted-injection) and [graph extension](docs/dependency-graphs.md#creating-graph-extensions) docs for more info.
 

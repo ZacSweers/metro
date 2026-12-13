@@ -45,8 +45,8 @@ import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.name.ClassId
 
@@ -114,19 +114,6 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       }
 
     val targetGraph = createFunction.resolvedReturnType.toClassSymbolCompat(session)
-    // Suspend creators of closeable graphs await suspend init callbacks, which needs suspend
-    // support.
-    val createsCloseableGraph =
-      targetGraph?.implementsAny(session, MetroClassIds.lifecycleGraphs) == true
-    val suspendCreatesCloseableGraph = createFunction.isSuspend && createsCloseableGraph
-    val suspendProvidersDisabled = !session.metroFirBuiltIns.options.enableSuspendProviders
-    if (suspendCreatesCloseableGraph && suspendProvidersDisabled) {
-      reporter.reportOn(
-        createFunction.source,
-        MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
-        SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
-      )
-    }
     val targetGraphAnnotation =
       targetGraph
         ?.resolvedCompilerAnnotationsWithClassIds
@@ -224,163 +211,147 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       }
     }
 
-    val annotationName = annotationClassId.relativeClassName.asString()
-    checkCreatorParameters(
-      parameters = createFunction.valueParameterSymbols,
-      targetGraphClassId = targetGraph?.classId,
-      wording =
-        CreatorParameterWording(
-          function = "$annotationName abstract function",
-          declarations = "$annotationName declarations",
-        ),
+    checkCreatorFunction(
+      function = createFunction,
+      targetGraph = targetGraph,
       containerSource = declaration.source,
-      isDeclaredInContainer = true,
+      annotationName = annotationClassId.relativeClassName.asString(),
     )
   }
 
   /**
-   * Names the creator in [checkCreatorParameters] messages.
-   *
-   * [function] starts messages about one parameter, like "GraphExtension.Factory abstract
-   * function". [declarations] starts messages about the creator as a whole.
-   */
-  internal class CreatorParameterWording(val function: String, val declarations: String)
-
-  /**
-   * Checks the value parameters of a function that creates a graph.
-   *
-   * Graph factory SAM functions and implicit graph extension factory functions share these rules.
-   * Each parameter needs exactly one `@Provides` or `@Includes`. Types must be unique, and the
-   * target graph can't be an input. When [isDeclaredInContainer] is false, the function is
-   * inherited and its parameters may live in another file. Errors then go on [containerSource].
+   * Checks a factory's abstract function or an implicit extension creator on a graph. Each input
+   * needs exactly one `@Provides` or `@Includes`. Types must be unique, and the target graph can't
+   * be an input. Inherited functions can live in another file, so report on [containerSource].
    */
   context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
-  internal fun checkCreatorParameters(
-    parameters: List<FirValueParameterSymbol>,
-    targetGraphClassId: ClassId?,
-    wording: CreatorParameterWording,
+  internal fun checkCreatorFunction(
+    function: FirNamedFunctionSymbol,
+    targetGraph: FirClassSymbol<*>?,
     containerSource: KtSourceElement?,
-    isDeclaredInContainer: Boolean,
-  ) {
-    val paramTypes = mutableSetOf<FirTypeKey>()
-    for (param in parameters) {
-      checkCreatorParameter(
-        param = param,
-        paramTypes = paramTypes,
-        targetGraphClassId = targetGraphClassId,
-        wording = wording,
-        containerSource = containerSource,
-        isDeclaredInContainer = isDeclaredInContainer,
-      )
-    }
-  }
-
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
-  private fun checkCreatorParameter(
-    param: FirValueParameterSymbol,
-    paramTypes: MutableSet<FirTypeKey>,
-    targetGraphClassId: ClassId?,
-    wording: CreatorParameterWording,
-    containerSource: KtSourceElement?,
-    isDeclaredInContainer: Boolean,
+    annotationName: String? = null,
+    isInherited: Boolean = false,
   ) {
     val session = context.session
     val classIds = session.classIds
+    val functionLabel =
+      when {
+        annotationName != null -> "$annotationName abstract function"
+        isInherited -> "Inherited graph extension factory function '${function.name}'"
+        else -> "Graph extension factory function"
+      }
 
-    // Inherited parameters may be in another file, so their errors go on the container.
     fun sourceOf(element: KtSourceElement?): KtSourceElement? {
-      if (isDeclaredInContainer) {
-        return element ?: containerSource
-      }
-      return containerSource
-    }
-
-    val typeKey = FirTypeKey.from(session, param)
-    if (!paramTypes.add(typeKey)) {
-      reporter.reportOn(
-        sourceOf(param.source),
-        MetroDiagnostics.GRAPH_CREATORS_ERROR,
-        "${wording.function} parameters must be unique.",
-      )
-    }
-
-    if (param.isVararg) {
-      // The vararg positioning needs the parameter itself.
-      val varargFactory =
-        if (isDeclaredInContainer) {
-          MetroDiagnostics.GRAPH_CREATORS_VARARG_ERROR
-        } else {
-          MetroDiagnostics.GRAPH_CREATORS_ERROR
-        }
-      reporter.reportOn(
-        sourceOf(param.source),
-        varargFactory,
-        "${wording.function} parameters may not be vararg.",
-      )
-    }
-
-    var isIncludes = false
-    var providesAnnotationClassId: ClassId? = null
-    var isProvides = false
-    var isGraphPrivate = false
-
-    for (annotation in param.resolvedCompilerAnnotationsWithClassIds) {
-      if (!annotation.isResolved) continue
-      val annotationClassId = annotation.toAnnotationClassIdSafe(session) ?: continue
-      when (annotationClassId) {
-        in classIds.includes -> {
-          isIncludes = true
-        }
-
-        in classIds.providesAnnotations -> {
-          providesAnnotationClassId = annotationClassId
-          isProvides = true
-        }
-
-        classIds.graphPrivateAnnotation -> {
-          isGraphPrivate = true
-        }
+      return if (isInherited) {
+        containerSource
+      } else {
+        element ?: containerSource
       }
     }
 
-    for (scopeAnnotation in
-      param.resolvedCompilerAnnotationsWithClassIds.scopeAnnotations(session)) {
-      reporter.reportOn(
-        sourceOf(scopeAnnotation.fir.source),
-        MetroDiagnostics.SCOPED_GRAPH_FACTORY_PARAMETER,
-      )
+    // Suspend creators of closeable graphs await suspend init callbacks.
+    if (function.isSuspend && !session.metroFirBuiltIns.options.enableSuspendProviders) {
+      if (targetGraph?.implementsAny(session, MetroClassIds.lifecycleGraphs) == true) {
+        reporter.reportOn(
+          sourceOf(function.source),
+          MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+          SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
+        )
+      }
     }
 
-    // @GraphPrivate on a factory parameter requires @Provides
-    if (isGraphPrivate) {
-      reportInvalidGraphPrivate(sourceOf(param.source), hasValidBindingAnnotation = isProvides)
-    }
+    val paramTypes = mutableSetOf<FirTypeKey>()
+    for (param in function.valueParameterSymbols) {
+      val typeKey = FirTypeKey.from(session, param)
+      if (!paramTypes.add(typeKey)) {
+        reporter.reportOn(
+          sourceOf(param.source),
+          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          "$functionLabel parameters must be unique.",
+        )
+      }
 
-    val reportAnnotationCountError = {
-      reporter.reportOn(
-        sourceOf(param.source),
-        MetroDiagnostics.GRAPH_CREATORS_ERROR,
-        "${wording.function} parameters must be annotated with exactly one @Includes or @Provides.",
-      )
-    }
-    if (isIncludes && isProvides) {
-      reportAnnotationCountError()
-      return
-    }
+      if (param.isVararg) {
+        // The vararg positioning needs the parameter itself.
+        val varargFactory =
+          if (!isInherited) {
+            MetroDiagnostics.GRAPH_CREATORS_VARARG_ERROR
+          } else {
+            MetroDiagnostics.GRAPH_CREATORS_ERROR
+          }
+        reporter.reportOn(
+          sourceOf(param.source),
+          varargFactory,
+          "$functionLabel parameters may not be vararg.",
+        )
+      }
 
-    val type = param.resolvedReturnTypeRef.toClassLikeSymbol(session) ?: return
+      var isIncludes = false
+      var providesAnnotationClassId: ClassId? = null
+      var isGraphPrivate = false
 
-    // Don't allow the target graph as a param
-    if (type.classId == targetGraphClassId) {
-      reporter.reportOn(
-        sourceOf(param.resolvedReturnTypeRef.source ?: param.source),
-        MetroDiagnostics.GRAPH_CREATORS_ERROR,
-        "${wording.declarations} cannot have their target graph type as parameters.",
-      )
-    }
+      for (annotation in param.resolvedCompilerAnnotationsWithClassIds) {
+        if (!annotation.isResolved) {
+          continue
+        }
 
-    when {
-      isIncludes -> {
+        val annotationClassId = annotation.toAnnotationClassIdSafe(session) ?: continue
+        when (annotationClassId) {
+          in classIds.includes -> {
+            isIncludes = true
+          }
+
+          in classIds.providesAnnotations -> {
+            providesAnnotationClassId = annotationClassId
+          }
+
+          classIds.graphPrivateAnnotation -> {
+            isGraphPrivate = true
+          }
+        }
+      }
+
+      for (scopeAnnotation in
+        param.resolvedCompilerAnnotationsWithClassIds.scopeAnnotations(session)) {
+        reporter.reportOn(
+          sourceOf(scopeAnnotation.fir.source),
+          MetroDiagnostics.SCOPED_GRAPH_FACTORY_PARAMETER,
+        )
+      }
+
+      // @GraphPrivate on a factory parameter requires @Provides
+      val isProvides = providesAnnotationClassId != null
+      if (isGraphPrivate) {
+        reportInvalidGraphPrivate(sourceOf(param.source), hasValidBindingAnnotation = isProvides)
+      }
+
+      if (isIncludes == isProvides) {
+        reporter.reportOn(
+          sourceOf(param.source),
+          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          "$functionLabel parameters must be annotated with exactly one @Includes or @Provides.",
+        )
+        continue
+      }
+
+      val type = param.resolvedReturnTypeRef.toClassLikeSymbol(session) ?: continue
+
+      // Don't allow the target graph as a param
+      if (type.classId == targetGraph?.classId) {
+        val declarations =
+          if (annotationName == null) {
+            "Graph extension factory functions"
+          } else {
+            "$annotationName declarations"
+          }
+        reporter.reportOn(
+          sourceOf(param.resolvedReturnTypeRef.source ?: param.source),
+          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          "$declarations cannot have their target graph type as parameters.",
+        )
+      }
+
+      if (isIncludes) {
         val isBindingContainer = type.isBindingContainer(session)
         if (isBindingContainer) {
           type.bindingContainerErrorMessage(session, alreadyCheckedAnnotation = true)?.let {
@@ -400,9 +371,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
             )
           }
         }
-      }
-
-      isProvides -> {
+      } else {
         // Reject intrinsic parameter types (Provider, Lazy, MembersInjector, and Function0
         // when `enableFunctionProviders` is on). Metro generates the provider wrapper for the
         // bound instance itself, so a pre-wrapped parameter would silently double-wrap.
@@ -428,10 +397,6 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
             message,
           )
         }
-      }
-
-      else -> {
-        reportAnnotationCountError()
       }
     }
   }
