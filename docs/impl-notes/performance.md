@@ -414,11 +414,11 @@ Keep provider-valued maps distinct from instance-valued maps. They have differen
 
 ### Function chunking
 
-`IrMetroContext` computes `FunctionChunkingLimits` once per compilation. It applies [`function-chunking-factor`](../performance.md#function-chunking-factor) to the configured limits for initializers, switching providers and multibindings, and to the internal binding depth limit. The original values in `MetroOptions` stay unchanged. An explicit factor wins. Otherwise `RuntimeTracingAvailability` determines whether Metro uses `0.8` for traced functions or `1.0` for untraced functions.
+`IrMetroContext` computes `FunctionChunkingLimits` once per compilation. It uses [`function-chunking-factor`](../performance.md#function-chunking-factor) when supplied and consults `RuntimeTracingAvailability` for the default. The original limits in `MetroOptions` stay unchanged.
 
 ### Binding expression depth
 
-`BindingExpressionDepthLimiter` inserts uncached helper getters when an eligible binding chain reaches the depth limit. The default is 64 bindings, or 51 with runtime tracing. Graphs with fewer reachable bindings than the effective limit skip the analysis before allocating any limiter state.
+`BindingExpressionDepthLimiter` inserts uncached helper getters when an eligible binding chain reaches the depth limit. The default is 64 bindings. Graphs with fewer reachable bindings than the effective limit skip the analysis before allocating any limiter state.
 
 Only ordinary constructor bindings and provided bindings can receive these helper getters. Assisted bindings and other special binding shapes are excluded.
 
@@ -455,7 +455,7 @@ The provider is invoked later from the existing suspend context. The getter itse
 
 ### Initializer chunking
 
-Large graph constructors can exceed JVM method limits when every provider field is initialized in one body. Metro splits initialization into private helper methods when a graph or shard exceeds the initializer limit. The default is 25 provider-property initializers, or 20 with runtime tracing.
+Large graph constructors can exceed JVM method limits when every provider field is initialized in one body. Metro splits initialization into private helper methods when a graph or shard has more than 25 provider-property initializers.
 
 ```kotlin
 // Before
@@ -483,7 +483,7 @@ private fun init2() {
 }
 ```
 
-The short example uses a smaller initializer limit for clarity. Other constructor setup and delegate connections are not included in that count. Cycle delegates are connected only after their required provider fields exist.
+The short example represents the real 25-initializer limit. Other constructor setup and delegate connections are not included in that count. Cycle delegates are connected only after their required provider fields exist.
 
 `statements-per-init-fun` controls this limit. The same limit also bounds switching-provider dispatch helpers.
 
