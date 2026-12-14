@@ -338,12 +338,14 @@ internal class BindingPropertyCollector(
     // factory access.
     visitKeys(sortedKeys.asReversed())
 
-    if (reachableKeys.size >= MAX_INLINE_BINDING_DEPTH) {
+    val maxInlineBindingDepth = metroContext.options.maxInlineBindingDepth
+    if (reachableKeys.size >= maxInlineBindingDepth) {
       BindingExpressionDepthLimiter(
           graph = graph,
           sortedKeys = sortedKeys,
           reachableKeys = reachableKeys,
           properties = keysWithBackingProperties,
+          maxInlineBindingDepth = maxInlineBindingDepth,
           requiresProviderGetter = { contextKey ->
             val node = nodes[contextKey]
             node != null && node.factoryRefCount > 0 && node.scalarRefCount == 0

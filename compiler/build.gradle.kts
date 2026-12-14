@@ -10,12 +10,6 @@ import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 // which avoids the circular task dependency (compileKotlin → shadowJar → compileKotlin) that
 // occurs when Gradle substitutes dev.zacsweers.metro:compiler with project(:compiler).
 buildscript {
-  project.apply(from = "../gradle/repositories.gradle.kts")
-  @Suppress("UNCHECKED_CAST")
-  val metroMavenCentralRepositories =
-    project.extra["metroMavenCentralRepositories"] as Action<RepositoryHandler>
-  repositories(metroMavenCentralRepositories)
-
   val bootstrapVersion =
     extra.properties["METRO_BOOTSTRAP_VERSION"]?.toString()
       ?: error("METRO_BOOTSTRAP_VERSION not set in gradle.properties")

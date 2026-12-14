@@ -25,13 +25,43 @@ See the [graph analysis docs](https://zacsweers.github.io/metro/latest/graph-ana
 ### Enhancements
 
 - **[FIR]** Starting with Kotlin `2.5.20-dev-6103`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
+- **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-6103`.
+- **[compat]** Use Kotlin's `PluginTypeResolver` to resolve types in the declaring class's scope starting with Kotlin `2.5.20-dev-6103`.
 
 ### Fixes
 
-- **[IR]** Fix a `ClassCastException` when a generated factory uses a default value for a `Provider<T>` or `Lazy<T>` constructor parameter.
+- **[core]** Fix a bug where classes using Anvil's `@ContributesMultibinding` or a custom `@ContributesIntoSet` annotation still required `@Inject` even with `contributesAsInject` enabled.
+- **[core]** `contributesAsInject` no longer treats Dagger's `@ElementsIntoSet` or `@IntoMap` as `@Inject`.
+- **[core]** Report a `Metro/MultibindingConflict` error when `@Multibinds` declarations for the same set or map disagree on `allowEmpty`. Omitting `allowEmpty` is equivalent to setting it to `false`.
+- **[FIR]** Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like `kotlin.Result`, when a declaration or explicit import in the file has the same name.
+- **[FIR]** Metro incorrectly marked the generated `invoke()` method for injected composable functions with `@Stable`. It now uses `@NonRestartableComposable`.
+- **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
+- **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
+- **[IR]** Report duplicate bindings instead of crashing when two accessors on the same `@Includes` input supply the same binding, such as `Lazy<T>` and `T`.
+- **[IR]** Fix a `ClassCastException` when a generated factory uses a default value for a `Provider<T>`, `Lazy<T>` or `Provider<Lazy<T>>` constructor parameter.
+- **[IR]** Default arguments in `@Inject` constructors can now refer to earlier `Provider` and `Lazy` parameters.
+- **[IR]** Fix default arguments on suspending `@Provides` functions.
+- **[IR]** Fix duplicate text in the error message for a factory with multiple abstract methods.
+- **[IR]** Warn when Metro corrects a parameter qualifier that Kotlin recorded incorrectly in a KLIB.
+- **[IR]** Split map and set builders with more than 64 entries into helper methods to avoid JVM method size errors. Set `multibinding-chunk-size` to `0` to disable chunking.
+- **[IR]** Fix a compiler crash when a graph exposes a generic `@GraphExtension.Factory` such as `ChildGraph.Factory<String>`.
+- **[IR]** Fix a compiler crash when runtime tracing is enabled on a sharded graph.
+- **[IR]** Fix a false `SuspiciousUnusedMultibinding` warning for collections declared with `@Multibinds`.
+- **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
+- **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.
+- **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
+- **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
+
+### Contributors
+
+Special thanks to the following contributors for contributing to this release!
+
+- [@dimka-sark](https://github.com/dimka-sark)
+
+### [Consider sponsoring Metro's development](https://www.zacsweers.dev/sponsoring-metro/)
 
 1.6.1
 -----

@@ -45,28 +45,26 @@ import org.jetbrains.kotlin.name.ClassId
 @ContributesIntoSet(IrScope::class, binding<Lockable>())
 internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
   IrMetroContext by context, Lockable by Lockable(), DefaultBindingLookup {
-  private val cache = mutableMapOf<ClassId, Optional<IrTypeKey>>()
+  private val cache = mutableMapOf<ClassId, Optional<Pair<IrSimpleFunction, IrTypeKey>>>()
 
-  /**
-   * For a given class, returns the default binding type if it has a `@DefaultBinding` annotation
-   * and a corresponding `DefaultBindingMirror` nested class.
-   */
+  /** Generates the mirror for a `@DefaultBinding` class so downstream compilations can read it. */
   fun visitClass(declaration: IrClass) {
-    val _ = getOrComputeDefaultBindingType(null, declaration)
+    val _ = getOrComputeDefaultBinding(declaration)
   }
 
   override fun lookupBinding(declaration: IrDeclarationWithName, clazz: IrClass): IrTypeKey? {
-    return getOrComputeDefaultBindingType(declaration, clazz)
+    val (function, key) = getOrComputeDefaultBinding(clazz) ?: return null
+    with(metroContext) { trackFunctionCall(declaration, function) }
+    return key
   }
 
   /**
-   * For a given class, returns the default binding type if it has a `@DefaultBinding` annotation
-   * and a corresponding `DefaultBindingMirror` nested class.
+   * Resolves the mirror function and its binding type for a class with a `@DefaultBinding`
+   * annotation.
    */
-  fun getOrComputeDefaultBindingType(
-    caller: IrDeclarationWithName?,
+  private fun getOrComputeDefaultBinding(
     declaration: IrClass,
-  ): IrTypeKey? {
+  ): Pair<IrSimpleFunction, IrTypeKey>? {
     return cache
       .getOrPut(declaration.classIdOrFail) {
         val defaultBindingAnnotation =
@@ -87,22 +85,9 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
               return@getOrPut Optional.empty()
             }
 
-        val defaultBindingType =
-          resolveDefaultBindingType(caller, mirrorClass, defaultBindingAnnotation)
-        Optional.ofNullable(defaultBindingType)
+        Optional.of(resolveDefaultBindingFunction(mirrorClass, defaultBindingAnnotation))
       }
       .getOrNull()
-  }
-
-  private fun resolveDefaultBindingType(
-    caller: IrDeclarationWithName?,
-    mirrorClass: IrClass,
-    defaultBindingAnnotation: IrConstructorCall,
-  ): IrTypeKey {
-    val (function, key) = resolveDefaultBindingFunction(mirrorClass, defaultBindingAnnotation)
-    // IC for changes
-    caller?.let { with(metroContext) { trackFunctionCall(caller, function) } }
-    return key
   }
 
   private fun resolveDefaultBindingFunction(

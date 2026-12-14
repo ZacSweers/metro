@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
 import org.jetbrains.kotlin.fir.expressions.FirNamedArgumentExpression
 import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
 import org.jetbrains.kotlin.fir.expressions.arguments
-import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension.TypeResolveService
 import org.jetbrains.kotlin.fir.references.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.types.renderReadable
 import org.jetbrains.kotlin.fir.types.renderReadableWithFqNames
@@ -27,7 +26,7 @@ import org.jetbrains.kotlin.types.ConstantValueKind
 internal class MetroFirAnnotation(
   val fir: FirAnnotation,
   private val session: FirSession,
-  private val typeResolver: TypeResolveService? = null,
+  private val typeResolver: MetroFirTypeResolver? = null,
 ) {
   val identity: AnnotationIdentity by memoize { fir.annotationIdentity(session, typeResolver) }
   private val cachedHashKey by memoize { identity.hashCode() }
@@ -55,7 +54,7 @@ internal class MetroFirAnnotation(
 private fun StringBuilder.renderAsAnnotation(
   firAnnotation: FirAnnotation,
   session: FirSession,
-  typeResolver: TypeResolveService?,
+  typeResolver: MetroFirTypeResolver?,
   simple: Boolean,
 ) {
   append('@')
@@ -104,7 +103,7 @@ private fun StringBuilder.renderAsAnnotation(
 private fun StringBuilder.renderAsAnnotationArgument(
   argument: FirExpression,
   session: FirSession,
-  typeResolver: TypeResolveService?,
+  typeResolver: MetroFirTypeResolver?,
   simple: Boolean,
 ) {
   when (argument) {

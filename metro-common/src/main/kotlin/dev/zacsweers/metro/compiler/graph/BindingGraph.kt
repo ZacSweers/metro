@@ -682,7 +682,7 @@ public open class MutableBindingGraph<
       val existing = bindings.getValue(key)
       reportDuplicateBindings(key, listOf(existing, binding), bindingStack)
     } else {
-      bindings[binding.typeKey] = binding
+      bindings[key] = binding
     }
   }
 

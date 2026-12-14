@@ -1,0 +1,27 @@
+/DuplicateBindingsAreReportedForIncludedAccessors.kt:20:11: error: [Metro/DuplicateBinding] Multiple bindings found for Cache
+
+      DuplicateBindingsAreReportedForIncludedAccessors.kt:12:3
+        val lazyCache: Cache
+                       ~~~~~
+
+      DuplicateBindingsAreReportedForIncludedAccessors.kt:15:3
+        val cache: Cache
+                   ~~~~~
+
+  help: remove or disambiguate the duplicate bindings (e.g. with distinct qualifiers), or use
+        @IntoSet/@IntoMap if you intended a multibinding
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#duplicatebinding
+
+[Metro/DuplicateBinding] Multiple bindings found for Request
+
+      DuplicateBindingsAreReportedForIncludedAccessors.kt:13:3
+        val requestProvider: Request
+                             ~~~~~~~
+
+      DuplicateBindingsAreReportedForIncludedAccessors.kt:16:3
+        val request: Request
+                     ~~~~~~~
+
+  help: remove or disambiguate the duplicate bindings (e.g. with distinct qualifiers), or use
+        @IntoSet/@IntoMap if you intended a multibinding
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#duplicatebinding

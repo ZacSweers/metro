@@ -3,18 +3,19 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.OptionalBindingBehavior
+import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.IrStatement
+import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irReturn
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationBase
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetValue
-import org.jetbrains.kotlin.ir.expressions.impl.IrCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetValueImpl
-import org.jetbrains.kotlin.ir.expressions.impl.fromSymbolOwner
+import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
 import org.jetbrains.kotlin.ir.util.classId
@@ -80,20 +81,21 @@ internal fun copyParameterDefaultValues(
         }
         val index = sourceParameters.indexOfFirst { it.symbol == expression.symbol }
         if (index != -1) {
-          val newGet =
-            IrGetValueImpl(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, targetParameters[index].symbol)
-          return if (wrapInProvider) {
-            // Need to call invoke on the get
-            IrCallImpl.fromSymbolOwner(
-                SYNTHETIC_OFFSET,
-                SYNTHETIC_OFFSET,
-                // Unpack the provider type
-                newGet.type.requireSimpleType().arguments[0].typeOrFail,
-                context.metroSymbols.providerInvoke,
-              )
-              .apply { this.dispatchReceiver = newGet }
-          } else {
-            newGet
+          val source = sourceParameters[index]
+          val target = targetParameters[index]
+          val newGet = IrGetValueImpl(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, target.symbol)
+          if (!wrapInProvider) {
+            return newGet
+          }
+
+          // Reconstruct the declared wrapper stack before using the reference in the default.
+          return context.createIrBuilder(target.symbol).run {
+            typeAsProviderArgument(
+              source.defaultValueTypeKey(),
+              newGet,
+              isAssisted = false,
+              isGraphInstance = false,
+            )
           }
         }
         return super.visitGetValue(expression)
@@ -130,16 +132,24 @@ internal fun copyParameterDefaultValues(
   }
 }
 
+context(context: IrMetroContext)
+private fun IrValueParameter.defaultValueTypeKey(): IrContextualTypeKey =
+  type.asContextualTypeKey(
+    qualifierAnnotation = null,
+    hasDefault = false,
+    patchMutableCollections = false,
+    declaration = this,
+  )
+
 /**
- * The factory's create function expects a `Provider<T>`. A default of type `Provider<T>` already
- * matches that parameter. Interop providers need an adapter to Metro's provider type.
+ * Normalizes a default to the factory's `Provider<T>` or `SuspendProvider<T>` storage type. A Metro
+ * provider already matches when it wraps the stored value directly. Interop providers need an
+ * adapter.
  *
- * When `enableFunctionProviders` is on, Metro treats `Function0` as a provider intrinsic. Its
- * default is already a `() -> T` that we can pass directly to `provider(fn)`. Wrapping it in
- * another lambda would produce a `Provider<() -> T>`.
- *
- * For ordinary values we generate `provider { default }`. For `Lazy<T>` we generate `provider {
- * default.value }` so the provider returns `T` and defers evaluation until first use.
+ * A recognized function provider already has the function type we pass to the provider helper. For
+ * ordinary values we generate `provider { default }`. For wrapped values the lambda unwraps each
+ * layer so that the factory can reconstruct the requested wrappers when it uses the value. Map
+ * entries keep their own wrappers.
  */
 context(context: IrMetroContext)
 private fun factoryDefault(
@@ -147,34 +157,43 @@ private fun factoryDefault(
   target: IrValueParameter,
   expression: IrExpression,
 ): IrExpression {
-  val classId = source.type.rawTypeOrNull()?.classId
-  if (classId == Symbols.ClassIds.metroProvider) {
+  val symbols = context.metroSymbols
+  val wrappedType = source.defaultValueTypeKey().wrappedType
+  val sourceClassId = source.type.rawTypeOrNull()?.classId
+  val targetClassId = target.type.rawTypeOrNull()?.classId
+  val wrapsScalar = wrappedType.immediateInnerType()?.isScalarLeaf() == true
+  if (wrapsScalar && sourceClassId == targetClassId) {
     return expression
   }
 
   val builder = context.createIrBuilder(target.symbol)
-  if (classId in context.metroSymbols.classIds.nonFunctionProviderTypes) {
-    val targetKey =
-      target.type.asContextualTypeKey(
-        qualifierAnnotation = null,
-        hasDefault = true,
-        patchMutableCollections = false,
-        declaration = target,
-      )
-
+  val isInteropProvider = sourceClassId in symbols.classIds.nonFunctionProviderTypes
+  if (wrapsScalar && isInteropProvider) {
     // Use the declared provider type because a default like error("missing") has type Nothing.
     return with(builder) {
-      with(context.metroSymbols.providerTypeConverter) {
-        expression.convertTo(targetKey, providerType = source.type)
+      with(symbols.providerTypeConverter) {
+        expression.convertTo(target.defaultValueTypeKey(), providerType = source.type)
       }
     }
   }
 
-  val valueType = target.type.requireSimpleType(target).arguments[0].typeOrFail
-  val isFunctionProvider =
-    context.options.enableFunctionProviders && classId == Symbols.ClassIds.function0
+  val valueType = target.type.requireSimpleType(target).arguments.single().typeOrFail
+  val usesSuspendProvider = targetClassId == Symbols.ClassIds.metroSuspendProvider
+  val factoryFunction =
+    if (usesSuspendProvider) {
+      symbols.metroSuspendProviderFunction
+    } else {
+      symbols.metroProviderFunction
+    }
+  val canUseDefaultLambda =
+    when (wrappedType) {
+      is WrappedType.Provider -> wrappedType.providerType == Symbols.ClassIds.function0
+      is WrappedType.SuspendProvider ->
+        wrappedType.providerType == Symbols.ClassIds.suspendFunction0
+      else -> false
+    }
   val providerFunction =
-    if (isFunctionProvider) {
+    if (canUseDefaultLambda && wrapsScalar) {
       expression
     } else {
       irLambda(
@@ -182,27 +201,54 @@ private fun factoryDefault(
         valueParameters = emptyList(),
         returnType = valueType,
         receiverParameter = null,
+        suspend = usesSuspendProvider,
       ) {
-        // The factory wraps the provider in a Lazy when it calls the constructor.
-        val value =
-          if (source.type.implementsLazyType()) {
-            irInvoke(
-              dispatchReceiver = expression,
-              callee = context.metroSymbols.lazyValue(source.type),
-              typeHint = valueType,
-            )
-          } else {
-            expression
-          }
-
-        +irReturn(value)
+        +irReturn(unwrapFactoryDefault(expression, source.type, wrappedType, valueType))
       }
     }
 
   return builder.irInvoke(
-    callee = context.metroSymbols.metroProviderFunction,
+    callee = factoryFunction,
     typeHint = target.type,
     typeArgs = listOf(valueType),
     args = listOf(providerFunction),
   )
+}
+
+context(context: IrMetroContext)
+private fun IrBuilderWithScope.unwrapFactoryDefault(
+  expression: IrExpression,
+  declaredType: IrType,
+  wrappedType: WrappedType<IrType>,
+  valueType: IrType,
+): IrExpression {
+  val innerType = wrappedType.immediateInnerType() ?: return expression
+  val symbols = context.metroSymbols
+  val accessor =
+    when (wrappedType) {
+      is WrappedType.Provider -> symbols.providerValue(declaredType)
+      is WrappedType.Lazy -> symbols.lazyValue(declaredType)
+      is WrappedType.SuspendProvider -> {
+        if (wrappedType.providerType == Symbols.ClassIds.suspendFunction0) {
+          context.irBuiltIns.suspendFunctionN(0).requireSimpleFunction(Symbols.StringNames.INVOKE)
+        } else {
+          symbols.suspendProviderInvoke
+        }
+      }
+      is WrappedType.SuspendLazy -> symbols.suspendLazyAwait
+      is WrappedType.Canonical,
+      is WrappedType.Map -> return expression
+    }
+
+  val declaredInnerType = declaredType.requireSimpleType().arguments.single().typeOrFail
+  val accessorResultType =
+    if (innerType.isScalarLeaf()) {
+      valueType
+    } else {
+      declaredInnerType
+    }
+  val unwrapped =
+    irInvoke(dispatchReceiver = expression, callee = accessor, typeHint = accessorResultType)
+
+  return unwrapFactoryDefault(unwrapped, declaredInnerType, innerType, valueType)
 }

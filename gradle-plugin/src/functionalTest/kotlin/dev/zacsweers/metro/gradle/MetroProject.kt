@@ -268,10 +268,17 @@ abstract class MetroProject(
         }
 
         addAll(repositories)
-        add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/kt/bootstrap"))
-        add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/kt/dev/"))
-        add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies/"))
-        addAll(fallbacks)
+
+        // Kotlin's development repositories can have release metadata without the matching JAR.
+        if (getTestCompilerToolingVersion().isPreRelease) {
+          add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/kt/bootstrap"))
+          add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/kt/dev/"))
+          add(
+            Repository.ofMaven("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies/"),
+          )
+        }
+
+        addAll(fallbacks.sortedBy { it == Repository.MAVEN_CENTRAL })
       },
     )
 

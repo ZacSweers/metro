@@ -16,13 +16,13 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
-import dev.zacsweers.metro.compiler.ir.linkDeclarationsInCompilation
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
 import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
+import dev.zacsweers.metro.compiler.ir.trackClassMemberChanges
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.safeNestedSimpleName
@@ -36,7 +36,9 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationContainer
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.irAttribute
+import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.classIdOrFail
+import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.kotlinFqName
@@ -66,7 +68,7 @@ internal class IrGraphExtensionGenerator(
   ): IrClass {
     return generatedClassesCache.getOrPut(CacheKey(typeKey, parentGraph.classIdOrFail)) {
       val sourceGraph = typeKey.type.rawType()
-      linkDeclarationsInCompilation(parentGraph, sourceGraph)
+      trackClassMemberChanges(parentGraph, sourceGraph)
 
       val sourceSamFunction =
         contributedAccessor.ir
@@ -90,11 +92,17 @@ internal class IrGraphExtensionGenerator(
         val returnIsGraphExtension =
           returnType.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionAnnotations)
         if (returnIsGraphExtensionFactory) {
-          val samFunction =
-            returnType.singleAbstractFunction().apply {
-              remapTypes(sourceSamFunction.typeRemapperFor(contributedAccessor.ir.returnType))
-            }
-          generateImplFromFactory(samFunction, typeKey)
+          val sourceSam = returnType.singleAbstractFunction()
+          if (returnType.typeParameters.isEmpty()) {
+            generateImplFromFactory(sourceSam, typeKey)
+          } else {
+            val factorySupertype = contributedAccessor.ir.returnType
+            val samFunction =
+              sourceSam.deepCopyWithSymbols(returnType).apply {
+                remapTypes(returnType.typeRemapperFor(factorySupertype))
+              }
+            generateImplFromFactory(samFunction, typeKey, factorySupertype)
+          }
         } else if (returnIsGraphExtension) {
           // Simple case with no creator
           generateImpl(returnType, creatorFunction = null, typeKey)
@@ -109,11 +117,17 @@ internal class IrGraphExtensionGenerator(
   private fun generateImplFromFactory(
     factoryFunction: IrSimpleFunction,
     typeKey: IrTypeKey,
+    factorySupertype: IrType? = null,
   ): IrClass {
     val sourceFactory = factoryFunction.parentAsClass
     val sourceGraph = sourceFactory.parentAsClass
     return trace("Generate graph extension ${sourceGraph.name}") {
-      generateImpl(sourceGraph = sourceGraph, creatorFunction = factoryFunction, typeKey = typeKey)
+      generateImpl(
+        sourceGraph = sourceGraph,
+        creatorFunction = factoryFunction,
+        typeKey = typeKey,
+        factorySupertype = factorySupertype,
+      )
     }
   }
 
@@ -122,6 +136,7 @@ internal class IrGraphExtensionGenerator(
     sourceGraph: IrClass,
     creatorFunction: IrSimpleFunction?,
     typeKey: IrTypeKey,
+    factorySupertype: IrType? = null,
   ): IrClass {
     val graphExtensionAnno =
       sourceGraph.annotationsIn(metroSymbols.classIds.graphExtensionAnnotations).firstOrNull()
@@ -163,6 +178,7 @@ internal class IrGraphExtensionGenerator(
         origin = Origins.GeneratedGraphExtension,
         supertype = sourceGraph.defaultType,
         creatorFunction = creatorFunction,
+        factorySupertype = factorySupertype,
       )
 
     graphImpl.generatedGraphExtensionData =

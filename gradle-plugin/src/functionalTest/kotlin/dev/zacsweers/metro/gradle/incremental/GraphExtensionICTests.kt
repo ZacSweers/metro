@@ -633,6 +633,76 @@ class GraphExtensionICTests(target: KmpTarget) : BaseIncrementalCompilationTest(
     ifJvmTarget { assertThat(project.invokeMain<String>()).isEqualTo("App") }
   }
 
+  // https://github.com/ZacSweers/metro/issues/3252
+  @Test
+  fun `adding an accessor to a main graph extension invalidates the test graph`() {
+    assumeTrue(target == KmpTarget.JVM)
+
+    fun graphs(accessor: String, expression: String) =
+      source(
+        """
+        @GraphExtension
+        interface ChildGraph {
+          val name: String
+          $accessor
+
+          @GraphExtension.Factory
+          fun interface Factory {
+            fun create(): ChildGraph
+          }
+        }
+
+        interface AppGraphApi {
+          val childFactory: ChildGraph.Factory
+        }
+
+        fun readChild(api: AppGraphApi): String = api.childFactory.create().let { $expression }
+        """,
+        "Graphs",
+      )
+
+    val fixture =
+      object : MetroProject(multiplatform = false) {
+        override fun sources() =
+          listOf(
+            graphs("", "it.name"),
+            dev.zacsweers.metro.gradle.source(
+              """
+              @DependencyGraph
+              interface TestGraph : AppGraphApi {
+                @Provides fun name(): String = "test"
+                @Provides fun number(): Int = 2
+              }
+
+              fun main(): String = readChild(createGraph<TestGraph>())
+              """,
+              "TestGraph",
+              sourceSet = "test",
+            ),
+          )
+      }
+
+    val project = fixture.gradleProject
+
+    fun compileAndReadChild(): String {
+      val result = project.compileKotlin(":compileTestKotlin", false, "--no-build-cache")
+      assertThat(result.task(":compileTestKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+
+      val testClasses = project.rootDir.resolve("build/classes/kotlin/test")
+      val urls = arrayOf(testClasses.toURI().toURL())
+      return URLClassLoader(urls, project.classLoader(target = null)).use {
+        it.loadClass("test.TestGraphKt").getMethod("main").invoke(null) as String
+      }
+    }
+
+    assertThat(compileAndReadChild()).isEqualTo("test")
+
+    val updated = graphs("val number: Int", "it.name + it.number")
+    project.rootDir.resolve("src/main/kotlin/test/Graphs.kt").writeText(updated.source)
+
+    assertThat(compileAndReadChild()).isEqualTo("test2")
+  }
+
   @Test
   fun `adding a member to a graph extension invalidates the parent graph on JVM`() {
     assumeTrue(target == KmpTarget.JVM)

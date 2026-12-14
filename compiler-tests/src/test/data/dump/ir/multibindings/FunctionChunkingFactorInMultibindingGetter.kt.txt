@@ -1,0 +1,58 @@
+@DependencyGraph(bindingContainers = [Bindings::class])
+interface AppGraph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : AppGraph {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    private fun addMultibindingChunk(builder: MutableSet<Int>) {
+      builder.add(element = 3)
+      builder.add(element = 1)
+    }
+
+    private fun addMultibindingChunk2(builder: MutableSet<Int>) {
+      builder.add(element = 2)
+    }
+
+    override val consumer: Consumer
+      override get(): Consumer {
+        return Consumer(values = <this>.<get-setOfInt>())
+      }
+
+    private val setOfInt: Set<Int>
+      private get(): Set<Int> {
+        return { // BLOCK
+          buildSet<Int>(capacity = 3, builderAction = local fun MutableSet<Int>.<anonymous>() {
+            <this>.addMultibindingChunk(builder = $receiver)
+            <this>.addMultibindingChunk2(builder = $receiver)
+          }
+)
+        }
+      }
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): AppGraph {
+      return Impl()
+    }
+
+  }
+
+  abstract val consumer: Consumer
+    abstract get
+
+}

@@ -19,9 +19,15 @@ public class MetroCommandLineProcessor : CommandLineProcessor {
     value: String,
     configuration: CompilerConfiguration,
   ) {
-    when (val metroOption = MetroOption.entriesByOptionName[option.optionName]) {
-      null -> throw CliOptionProcessingException("Unknown plugin option: ${option.optionName}")
-      else -> metroOption.raw.put(configuration, value)
+    val metroOption = MetroOption.entriesByOptionName[option.optionName]
+    if (metroOption == null) {
+      throw CliOptionProcessingException("Unknown plugin option: ${option.optionName}")
+    }
+
+    try {
+      metroOption.raw.put(configuration, value)
+    } catch (e: IllegalArgumentException) {
+      throw CliOptionProcessingException(e.message ?: "Invalid value for ${option.optionName}", e)
     }
   }
 }

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 pluginManagement {
   includeBuild("../build-logic")
+  extra["metro.repositories.ideStarter"] = true
   apply(from = "../gradle/repositories.gradle.kts")
   @Suppress("UNCHECKED_CAST")
   val metroSettingsRepositories = extra["metroSettingsRepositories"] as Action<Settings>
@@ -10,12 +11,6 @@ pluginManagement {
 
 dependencyResolutionManagement {
   versionCatalogs { maybeCreate("libs").apply { from(files("../gradle/libs.versions.toml")) } }
-  repositories {
-    // IDE Starter artifacts
-    maven("https://www.jetbrains.com/intellij-repository/releases")
-    maven("https://www.jetbrains.com/intellij-repository/snapshots")
-    maven("https://cache-redirector.jetbrains.com/intellij-dependencies")
-  }
 }
 
 plugins { id("com.gradle.develocity") version "4.6.1" }

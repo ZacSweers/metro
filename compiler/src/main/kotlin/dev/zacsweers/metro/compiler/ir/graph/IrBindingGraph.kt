@@ -1654,6 +1654,13 @@ internal class IrBindingGraph(
     roots: Map<IrContextualTypeKey, IrBindingStack.Entry>,
     adjacency: GraphAdjacency<IrTypeKey>,
   ) {
+    val validateAll = metroContext.options.enableFullBindingGraphValidation
+    for ((key, diagnostic) in bindingLookup.conflictingMultibinds) {
+      if (validateAll || bindings[key] is IrBinding.Multibinding) {
+        report(diagnostic, newBindingStack())
+      }
+    }
+
     val rootsByTypeKey = roots.mapKeys { it.key.typeKey }
     val diagnosticRoutes = DiagnosticRoutes(roots, adjacency.forward)
     val structuralValidator =

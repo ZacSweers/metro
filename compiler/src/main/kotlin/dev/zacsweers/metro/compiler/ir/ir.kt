@@ -130,6 +130,7 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrTypeOperatorCallImpl
 import org.jetbrains.kotlin.ir.overrides.isEffectivelyPrivate
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
+import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
 import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrScriptSymbol
@@ -1473,14 +1474,12 @@ internal fun IrClass.singleAbstractFunction(): IrSimpleFunction {
         appendLine(" but found none.")
       } else {
         appendLine(" but found multiple:")
-        append(
-          this@singleOrError.joinTo(this, "\n") { function ->
-            "- " +
-              function.kotlinFqName.asString() +
-              "\n  - " +
-              function.computeJvmDescriptorIsh(includeReturnType = false)
-          },
-        )
+        this@singleOrError.joinTo(this, "\n") { function ->
+          "- " +
+            function.kotlinFqName.asString() +
+            "\n  - " +
+            function.computeJvmDescriptorIsh(includeReturnType = false)
+        }
       }
     }
   }
@@ -1950,7 +1949,7 @@ internal fun IrOverridableDeclaration<*>.finalizeFakeOverride(
 // TODO is there a faster way to do this use case?
 internal fun <S> IrOverridableDeclaration<S>.overriddenSymbolsSequence(): Sequence<S>
   where S : IrSymbol {
-  return overriddenSymbolsSequence(mutableSetOf())
+  return sequence { yieldAll(overriddenSymbolsSequence(mutableSetOf())) }
 }
 
 private fun <S> IrOverridableDeclaration<S>.overriddenSymbolsSequence(
@@ -1958,13 +1957,15 @@ private fun <S> IrOverridableDeclaration<S>.overriddenSymbolsSequence(
 ): Sequence<S> where S : IrSymbol {
   return sequence {
     for (overridden in overriddenSymbols) {
-      if (overridden in visited) continue
+      if (!visited.add(overridden)) {
+        continue
+      }
+
       yield(overridden)
-      visited += overridden
       val owner = overridden.owner
       if (owner is IrOverridableDeclaration<*>) {
         @Suppress("UNCHECKED_CAST")
-        yieldAll((owner as IrOverridableDeclaration<S>).overriddenSymbolsSequence())
+        yieldAll((owner as IrOverridableDeclaration<S>).overriddenSymbolsSequence(visited))
       }
     }
   }
@@ -2572,10 +2573,6 @@ private fun reportSignatureCarrierParamMismatch(
   createParameter: Parameter,
 ): Unit =
   with(context) {
-    if (options.patchKlibParams) {
-      // We'll patch it
-      return
-    }
     val diagnostic =
       if (options.patchKlibParams) {
         MetroDiagnostics.KNOWN_KOTLINC_BUG_WARNING
@@ -3201,18 +3198,14 @@ internal fun IrElement.replaceValueReads(
   )
 }
 
-/** Returns true if anything inside this element reads [field]. */
-internal fun IrElement.readsField(field: IrField): Boolean {
-  var found = false
+/** Visits every field read inside this element, including reads in nested classes. */
+internal fun IrElement.forEachFieldRead(action: (IrFieldSymbol) -> Unit) {
   transformChildrenVoid(
     object : IrElementTransformerVoid() {
       override fun visitGetField(expression: IrGetField): IrExpression {
-        if (expression.symbol == field.symbol) {
-          found = true
-        }
+        action(expression.symbol)
         return super.visitGetField(expression)
       }
     },
   )
-  return found
 }

@@ -293,7 +293,7 @@ kotlin.internal.jvm.enableKmpClasspathMetadataForIncrementalCompilation=true
 
 ## Scaling to Very Large Graphs
 
-For graphs aggregating thousands of contributions, two opt-in knobs help work around JVM and Kotlin metadata size limits. Both are power-user features and unnecessary for typical graphs.
+Large graphs can hit JVM limits on method size or class signatures. Metro splits large multibinding builders automatically. For graphs with thousands of contributed supertypes, you can also move merging to IR and group supertypes into intermediate interfaces.
 
 ### `@MergeContributionsInIr`
 
@@ -316,6 +316,40 @@ metro {
 ```
 
 Default `0` disables chunking. Each chunk holds up to N contributions plus their promoted parent interfaces, so the chunk count tracks the contribution count rather than the raw supertype count. Most useful paired with `@MergeContributionsInIr` for the largest graphs.
+
+### `function-chunking-factor`
+
+Set `function-chunking-factor` to a positive, finite float. Metro uses it as a unitless multiplier for generated function and getter limits. Lower the factor for more aggressive chunking. For example, `"0.5"` reduces a limit of 64 entries per helper to 32.
+
+The default is `1.0`, which leaves the limits unchanged. Enabling [runtime tracing](#runtime-tracing) changes the default to `0.8` on all targets to leave room for instrumentation. An explicit value overrides either default.
+
+```kotlin
+metro {
+  compilerOptions.put("function-chunking-factor", "0.5")
+}
+```
+
+With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:function-chunking-factor=0.5`.
+
+Metro multiplies `statements-per-init-fun`, [`multibinding-chunk-size`](#multibinding-chunk-size), [`multibinding-getter-threshold`](#multibinding-getter-threshold) and the inline binding depth limit by this factor and rounds down. Disabled chunking stays disabled.
+
+### `multibinding-chunk-size`
+
+On all targets, Metro splits map and set builders into helper methods when the number of entries exceeds `multibinding-chunk-size`. The default is `64`. For a map with 65 entries, one method adds the first 64 entries and a second adds the last entry to the same builder. Each `@ElementsIntoSet` collection counts as one entry.
+
+Chunking keeps generated methods small even when [`multibinding-getter-threshold`](#multibinding-getter-threshold) gives the multibinding its own getter.
+
+Graph extensions can reuse a parent's helpers for entries that stay together in the same order and resolve to the same bindings. When graph sharding is enabled, Metro also distributes helpers across classes using `keys-per-graph-shard`.
+
+Values below `2` disable chunking. In Gradle, use the raw compiler option.
+
+```kotlin
+metro {
+  compilerOptions.put("multibinding-chunk-size", "0")
+}
+```
+
+With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:multibinding-chunk-size=0`.
 
 ### `multibinding-getter-threshold`
 

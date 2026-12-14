@@ -203,6 +203,10 @@ internal class GraphTraceContextAccessor(
       val traceContextProperty = traceContextProperty ?: return null
 
       fun graphAccess(): IrExpression {
+        shardContext?.graphValue?.let {
+          return irGet(it)
+        }
+
         val graphProperty =
           shardContext?.graphProperty
             ?: reportCompilerBug(
