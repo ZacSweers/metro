@@ -224,7 +224,7 @@ internal class IrGraphGenerator(
   private val graphMetadataReporter =
     trace("Init graphMetadataReporter") { GraphMetadataReporter(this@IrGraphGenerator) }
 
-  private val codegenStats = if (reportsDir != null) GraphMetadataReporter.CodegenStats() else null
+  private val codegenStats = if (reports != null) GraphMetadataReporter.CodegenStats() else null
 
   @IgnorableReturnValue
   fun IrProperty.initFinal(body: IrBuilderWithScope.() -> IrExpression): IrProperty = apply {

@@ -464,7 +464,7 @@ internal class IrBindingStackImpl(override val graph: IrClass, private val logge
   }
 
   override fun push(entry: Entry) {
-    logger.log {
+    logger.log(indent = stack.size) {
       val logPrefix =
         if (stack.size == 1) {
           "\uD83C\uDF32"
@@ -481,11 +481,9 @@ internal class IrBindingStackImpl(override val graph: IrClass, private val logge
     }
     stack.addFirst(entry)
     entrySet.add(entry.typeKey)
-    logger.indent()
   }
 
   override fun pop() {
-    logger.unindent()
     val removed = stack.removeFirstOrNull() ?: reportCompilerBug("Binding stack is empty!")
     entrySet.remove(removed.typeKey)
   }

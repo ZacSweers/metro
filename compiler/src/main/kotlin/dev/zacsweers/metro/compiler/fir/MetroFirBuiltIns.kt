@@ -3,17 +3,16 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.CompilerReportWriter
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.createDiagnosticReportPath
 import dev.zacsweers.metro.compiler.fir.generators.ContributionSupertypes
 import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.compiler.tracing.TraceScope
-import kotlin.io.path.writeText
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.moduleData
@@ -29,6 +28,7 @@ internal class MetroFirBuiltIns(
   val options: MetroOptions,
   val compatContext: CompatContext,
   private val traceContext: TraceContext,
+  private val reports: CompilerReportWriter?,
   private val loadExternalContributionExtensions:
     (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
 ) : FirExtensionSessionComponent(session) {
@@ -49,8 +49,12 @@ internal class MetroFirBuiltIns(
     MetroFirTypeResolver.Factory(session).caching()
   }
 
-  private val firDriver by memoize {
-    if (!session.isCli()) null else traceContext.newFirDriverOrNull(rawModuleName)
+  private val firDriver by lazy {
+    if (session.isCli()) {
+      traceContext.newFirDriverOrNull(rawModuleName)
+    } else {
+      null
+    }
   }
 
   private val rawModuleName: String
@@ -233,10 +237,8 @@ internal class MetroFirBuiltIns(
     fileName: () -> String,
     text: () -> String,
   ) {
-    if (session.isCli() && options.reportsEnabled) {
-      options.reportsDir.value
-        ?.createCompilerReport(createDiagnosticReportPath(diagnosticKey, fileName()))
-        ?.writeText(text())
+    if (session.isCli()) {
+      reports?.write(createDiagnosticReportPath(diagnosticKey, fileName()), text())
     }
   }
 
@@ -246,6 +248,7 @@ internal class MetroFirBuiltIns(
       options: MetroOptions,
       compatContext: CompatContext,
       traceContext: TraceContext,
+      reports: CompilerReportWriter?,
       loadExternalContributionExtensions:
         (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
     ) = Factory { session ->
@@ -256,6 +259,7 @@ internal class MetroFirBuiltIns(
         options,
         compatContext,
         traceContext,
+        reports,
         loadExternalContributionExtensions,
       )
     }

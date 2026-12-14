@@ -23,10 +23,9 @@ import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
  * produced by one compilation shares a common [id] prefix.
  *
  * Each [FirSession][org.jetbrains.kotlin.fir.FirSession] gets its own driver/file, as does each
- * [IrGenerationExtension.generate] call. We don't try to unify FIR and IR into a single timeline;
- * KMP source sets and platform targets often produce multiple of each, and parallel compilations
- * would clobber a shared file anyway. Filenames look like `<id>-fir-<moduleName>.perfetto-trace` /
- * `<id>-ir-<moduleName>.perfetto-trace`.
+ * [IrGenerationExtension.generate] call. KMP source sets and platform targets can produce several
+ * sessions or fragments with the same module name. The index in
+ * `<id>-<phase>-<moduleName>-<index>.perfetto-trace` keeps their timelines separate.
  *
  * IR drivers are owned by the per-fragment DI graph and finalized by [MetroIrPipeline]'s
  * `traceDriver.use { ... }`. FIR has no equivalent close hook, so the IR pipeline calls [close] at
@@ -39,8 +38,10 @@ public class TraceContext(private val options: MetroOptions) : Closeable {
 
   private val firDrivers = mutableListOf<AbstractTraceDriver>()
   private var firClosed = false
+  private var nextIndex = 0
 
   /** Creates a new FIR driver for the given session/module. Null when tracing is disabled. */
+  @Synchronized
   public fun newFirDriverOrNull(moduleName: String): AbstractTraceDriver? {
     if (firClosed || !options.traceEnabled) {
       return null
@@ -52,24 +53,30 @@ public class TraceContext(private val options: MetroOptions) : Closeable {
   }
 
   /** Creates a new IR driver for the given module fragment. */
+  @Synchronized
   public fun newIrDriver(moduleName: String): AbstractTraceDriver =
     newDriver(phase = "ir", moduleName)
 
-  /** Closes all open FIR drivers. Idempotent; safe to call from each IR fragment. */
+  /** Closes all open FIR drivers. Each IR fragment can safely call this. */
+  @Synchronized
   override fun close() {
-    if (firClosed) return
+    if (firClosed) {
+      return
+    }
+
     firClosed = true
     firDrivers.forEach { it.close() }
     firDrivers.clear()
   }
 
   private fun newDriver(phase: String, moduleName: String): AbstractTraceDriver {
-    if (!options.traceEnabled) return TraceDriver.getStubTraceDriver()
     val tracePath = options.traceDir.value ?: return TraceDriver.getStubTraceDriver()
-    // Dir is already ensured to exist by MetroOptions.traceDir; don't
-    // delete here — that would clobber prior-iteration traces inside a
-    // single Gradle daemon (and throws on a non-empty directory anyway).
-    val file = tracePath.resolve("$id-$phase-${moduleName.sanitize()}.perfetto-trace").toFile()
+
+    // MetroOptions.traceDir preserves traces from earlier runs in this Gradle daemon.
+    val file =
+      tracePath
+        .resolve("$id-$phase-${moduleName.sanitize()}-${nextIndex++}.perfetto-trace")
+        .toFile()
     return TraceDriver(TraceSink(sequenceId = 1, file.sink().buffer(), EmptyCoroutineContext))
   }
 

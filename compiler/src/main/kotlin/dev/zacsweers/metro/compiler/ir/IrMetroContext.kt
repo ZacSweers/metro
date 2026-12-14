@@ -7,12 +7,12 @@ import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import dev.zacsweers.metro.compiler.CompilerReportWriter
 import dev.zacsweers.metro.compiler.LOG_PREFIX
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
-import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.createDiagnosticReportPath
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticBatch
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
@@ -21,9 +21,6 @@ import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.io.File
-import java.nio.file.Path
-import kotlin.io.path.appendText
-import kotlin.io.path.writeText
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
@@ -74,15 +71,11 @@ internal interface IrMetroContext : IrPluginContext, CompatContext {
 
   val irTypeSystemContext: IrTypeSystemContext
 
-  val reportsDir: Path?
+  val reports: CompilerReportWriter?
 
   val traceDriver: AbstractTraceDriver
 
   fun loggerFor(type: MetroLogger.Type): MetroLogger
-
-  val logFile: Path?
-  val lookupFile: Path?
-  val expectActualFile: Path?
 
   /** Backs [IrClass.supertypes] and [IrClass.supertypeClassIds]. */
   val classSupertypeCache: ClassSupertypeCache
@@ -92,20 +85,18 @@ internal interface IrMetroContext : IrPluginContext, CompatContext {
   fun log(message: String) {
     @Suppress("DEPRECATION")
     metroMessageCollector.report(CompilerMessageSeverity.LOGGING, "$LOG_PREFIX $message")
-    logFile?.appendText("$message\n")
+    reports?.append("log.txt", "$message\n")
   }
 
   /**
-   * Deferred-evaluation log. The message is only built when [logFile] is set. Prefer this over
+   * Deferred-evaluation log. The message is only built when [reports] is set. Prefer this over
    * [log] for hot paths (e.g. per-class transformer work) where building the message is non-trivial
    * (FQ-name traversals, `buildString`, etc.).
    */
   fun log(message: () -> String) {
-    val file = logFile ?: return
-    val rendered = message()
-    @Suppress("DEPRECATION")
-    metroMessageCollector.report(CompilerMessageSeverity.LOGGING, "$LOG_PREFIX $rendered")
-    file.appendText("$rendered\n")
+    if (reports != null) {
+      log(message())
+    }
   }
 
   fun logLookup(
@@ -115,13 +106,19 @@ internal interface IrMetroContext : IrPluginContext, CompatContext {
     scopeKind: ScopeKind,
     name: String,
   ) {
-    lookupFile?.appendText(
+    reports?.append(
+      "lookups.csv",
       "\n${filePath.substringAfterLast(File.separatorChar)},${position.line}:${position.column},$scopeFqName,$scopeKind,$name",
+      header = "file,position,scopeFqName,scopeKind,name",
     )
   }
 
   fun logExpectActualReport(expectedFile: File, actualFile: File?) {
-    expectActualFile?.appendText("\n${expectedFile.name},${actualFile?.name}")
+    reports?.append(
+      "expectActualReports.csv",
+      "\n${expectedFile.name},${actualFile?.name}",
+      header = "expected,actual",
+    )
   }
 
   fun IrClass.dumpToMetroLog() {
@@ -164,15 +161,9 @@ internal class IrMetroContextImpl(
   override val diagnosticRenderer: DiagnosticRenderer,
   override val irTypeSystemContext: IrTypeSystemContext,
   override val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat,
-  @ReportFile("log.txt") logFile: Lazy<Path?>,
-  @ReportFile("lookups.csv") lookupFile: Lazy<Path?>,
-  @ReportFile("expectActualReports.csv") expectActualFile: Lazy<Path?>,
+  override val reports: CompilerReportWriter?,
 ) : IrMetroContext, IrPluginContext by pluginContext, CompatContext by compatContext {
   override val metroSymbols: Symbols = symbols
-
-  override val logFile: Path? by logFile
-  override val lookupFile: Path? by lookupFile
-  override val expectActualFile: Path? by expectActualFile
 
   private var reportedErrors = 0
 
@@ -211,9 +202,6 @@ internal class IrMetroContextImpl(
     lookupTracker?.expectAsOrNull<BufferingLookupTracker>()?.flush()
     expectActualTracker.expectAsOrNull<BufferingExpectActualTracker>()?.flush()
   }
-
-  override val reportsDir: Path?
-    get() = options.reportsDir.value
 
   private val loggerCache = mutableMapOf<MetroLogger.Type, MetroLogger>()
 
@@ -259,7 +247,5 @@ internal fun writeDiagnostic(diagnosticKey: String, fileName: String, text: () -
  */
 context(context: IrMetroContext)
 internal fun writeDiagnostic(diagnosticKey: String, fileName: () -> String, text: () -> String) {
-  context.reportsDir
-    ?.createCompilerReport(createDiagnosticReportPath(diagnosticKey, fileName()))
-    ?.writeText(text())
+  context.reports?.write(createDiagnosticReportPath(diagnosticKey, fileName()), text())
 }
