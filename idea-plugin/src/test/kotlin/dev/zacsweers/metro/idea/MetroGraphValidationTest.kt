@@ -1632,7 +1632,7 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
   }
 
-  fun testAnyMultibindsDeclarationCanAllowEmpty() {
+  fun testConflictingMultibindsAllowEmpty() {
     val result =
       validate(
         """
@@ -1657,7 +1657,56 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
         }
         """,
       )
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.MULTIBINDING_CONFLICT, diagnostic.id)
+    assertTrue(diagnostic.render().contains("allowEmpty"))
+    assertEquals(2, diagnostic.related.filterIsInstance<KaBinding.Multibinding>().size)
+  }
+
+  fun testMatchingMultibindsDeclarationsAllowEmpty() {
+    val result =
+      validate(
+        """
+        @BindingContainer
+        interface Defaults {
+          @Multibinds(allowEmpty = true) fun counts(): Map<String, Int>
+        }
+
+        @DependencyGraph(bindingContainers = [Defaults::class])
+        interface AppGraph {
+          @Multibinds(allowEmpty = true) val counts: Map<String, Int>
+        }
+        """,
+      )
+
     assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
+  fun testDaggerMultibindsConflictsWithRequiredMetroMultibinds() {
+    project.setMetroOptions(
+      "enable-dagger-runtime-interop" to "true",
+      "custom-multibinds" to "dagger.multibindings/Multibinds",
+    )
+    myFixture.addFileToProject(
+      "dagger/multibindings/Multibinds.kt",
+      "package dagger.multibindings\nannotation class Multibinds",
+    )
+    val result =
+      validate(
+        """
+        @BindingContainer
+        interface Defaults {
+          @dagger.multibindings.Multibinds fun counts(): Map<String, Int>
+        }
+
+        @DependencyGraph(bindingContainers = [Defaults::class])
+        interface AppGraph {
+          @Multibinds val counts: Map<String, Int>
+        }
+        """,
+      )
+
+    assertEquals(MetroDiagnosticId.MULTIBINDING_CONFLICT, result.diagnostics.single().id)
   }
 
   fun testOptionalBindingTraversesPresentDependencyAndAllowsAbsentDependency() {

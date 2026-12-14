@@ -29,7 +29,7 @@ Diagnostics rendering is controlled by the `diagnosticsRenderMode` Gradle option
 | [`Metro/MemberInjectionOverSuspendBinding`](#memberinjectionoversuspendbinding) | Member injection depends on a suspend binding. |
 | [`Metro/MissingBinding`](#missingbinding) | No binding satisfies a requested type. |
 | [`Metro/MissingRuntimeCoroutines`](#missingruntimecoroutines) | Suspend codegen needs the optional runtime-coroutines artifact. |
-| [`Metro/MultibindingConflict`](#multibindingconflict) | A Set or Map has both a direct binding and multibinding contributions. |
+| [`Metro/MultibindingConflict`](#multibindingconflict) | A Set or Map has conflicting bindings or declarations. |
 | [`Metro/MultibindingOverSuspendBindings`](#multibindingoversuspendbindings) | A multibinding aggregates suspend bindings. |
 | [`Metro/QualifierOverrideMismatch`](#qualifieroverridemismatch) | An override changes the qualifiers on a declaration. |
 | [`Metro/SuspendBindingFromNonSuspendAccessor`](#suspendbindingfromnonsuspendaccessor) | A non-suspend accessor requests a binding that needs a suspend context. |
@@ -193,9 +193,11 @@ A binding or request needs runtime support from the optional `runtime-coroutines
 
 **Diagnostic:** `Metro/MultibindingConflict`
 
-**Summary:** A Set or Map has both a direct binding and multibinding contributions.
+**Summary:** A Set or Map has conflicting bindings or declarations.
 
 A `Set` or `Map` key has a binding for the whole collection, like an `@Provides` function. The same key also has multibinding contributions or a `@Multibinds` declaration. Metro would drop the contributions. Give one of them a qualifier, contribute a whole set with `@ElementsIntoSet`, or contribute map entries with `@IntoMap`. A graph extension's whole collection still replaces a parent graph's contributions.
+
+If multiple `@Multibinds` declarations refer to the same collection, they must agree on `allowEmpty`. Metro's `@Multibinds` defaults to `allowEmpty = false`.
 
 ## MultibindingOverSuspendBindings
 
