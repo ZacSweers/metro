@@ -58,6 +58,7 @@ public class MetroFirExtensionRegistrar(
     ::loadExternalContributionExtensions,
 ) : FirExtensionRegistrar() {
   override fun ExtensionRegistrarContext.configurePlugin() {
+    +::MetroFirCaches
     +MetroFirBuiltIns.getFactory(
       classIds,
       options,

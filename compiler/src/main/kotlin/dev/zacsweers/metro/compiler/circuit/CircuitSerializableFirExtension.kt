@@ -11,16 +11,19 @@ import dev.zacsweers.metro.compiler.api.fir.MetroOriginData
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
-import dev.zacsweers.metro.compiler.fir.caching
+import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.compatContext
+import dev.zacsweers.metro.compiler.fir.firValues
+import dev.zacsweers.metro.compiler.fir.getOrCompute
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
+import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
@@ -50,16 +53,24 @@ public class CircuitSerializableFirExtension(
   MetroContributionHintExtension,
   CompatContext by compatContext {
 
-  private val annotatedSerializableClasses: List<FirRegularClassSymbol> by lazy {
-    session.findCircuitSerializableClasses().filter {
-      !expectDeclarationsOnly || it.rawStatus.isExpect
+  private val serializerRegistrationClassIds by session.cliCached {
+    buildMap {
+      for (serializedType in session.findCircuitSerializableClasses()) {
+        if (expectDeclarationsOnly && !serializedType.rawStatus.isExpect) {
+          continue
+        }
+
+        val registrationClassId = serializedType.classId.circuitSerializerRegistrationClassId()
+        // The checker reports collisions. Keep the first declaration so generation is
+        // deterministic.
+        putIfAbsent(registrationClassId, serializedType)
+      }
     }
   }
 
-  private val serializerRegistrationClassIds = mutableMapOf<ClassId, FirRegularClassSymbol>()
-  private val generatedClassIds = mutableSetOf<ClassId>()
-  private val computedTargets = mutableMapOf<ClassId, CircuitSerializerRegistrationTarget?>()
-  private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session).caching() }
+  private val computedTargets = session.firValues<ClassId, CircuitSerializerRegistrationTarget>()
+  private val typeResolverFactory
+    get() = session.metroFirCaches.typeResolverFactory
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.circuitSerializablePredicate)
@@ -67,7 +78,7 @@ public class CircuitSerializableFirExtension(
 
   @ExperimentalTopLevelDeclarationsGenerationApi
   override fun getTopLevelClassIds(): Set<ClassId> {
-    return registerSerializerRegistrationClassIds()
+    return serializerRegistrationClassIds.keys
   }
 
   @ExperimentalTopLevelDeclarationsGenerationApi
@@ -80,12 +91,19 @@ public class CircuitSerializableFirExtension(
     classSymbol: FirClassSymbol<*>,
     context: MemberGenerationContext,
   ): Set<Name> {
-    if (classSymbol.classId !in generatedClassIds) return emptySet()
+    val origin = classSymbol.origin as? FirDeclarationOrigin.Plugin
+    if (origin?.key !is CircuitOrigins.SerializerRegistrationClass) {
+      return emptySet()
+    }
+
     return setOf(SpecialNames.INIT)
   }
 
   override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
-    if (computedTargets[context.owner.classId] == null) return emptyList()
+    if (computedTargets.getValueIfComputed(context.owner.classId) == null) {
+      return emptyList()
+    }
+
     return listOf(
       createConstructor(
           context.owner,
@@ -100,7 +118,7 @@ public class CircuitSerializableFirExtension(
   }
 
   override fun getContributionHints(): List<ContributionHint> {
-    return registerSerializerRegistrationClassIds().mapNotNull { registrationClassId ->
+    return serializerRegistrationClassIds.keys.mapNotNull { registrationClassId ->
       val target = getOrComputeTarget(registrationClassId) ?: return@mapNotNull null
       ContributionHint(
         contributingClassId = target.registrationClassId,
@@ -135,35 +153,24 @@ public class CircuitSerializableFirExtension(
       )
     }
     registrationClass.markAsDeprecatedHidden(session)
-    generatedClassIds.add(registrationClass.symbol.classId)
 
     return registrationClass.symbol
-  }
-
-  private fun registerSerializerRegistrationClassIds(): Set<ClassId> {
-    for (serializedType in annotatedSerializableClasses) {
-      val registrationClassId = serializedType.classId.circuitSerializerRegistrationClassId()
-      // Collisions are reported by CircuitSerializableClassChecker. Keep generation deterministic
-      // so an invalid source program does not fail inside declaration generation first.
-      serializerRegistrationClassIds.putIfAbsent(registrationClassId, serializedType)
-    }
-    return serializerRegistrationClassIds.keys
   }
 
   private fun getOrComputeTarget(
     registrationClassId: ClassId,
   ): CircuitSerializerRegistrationTarget? {
-    return computedTargets.getOrPut(registrationClassId) {
+    return computedTargets.getOrCompute(registrationClassId) {
       val serializedType =
-        serializerRegistrationClassIds[registrationClassId] ?: return@getOrPut null
-      val typeResolver = typeResolverFactory.create(serializedType) ?: return@getOrPut null
+        serializerRegistrationClassIds[registrationClassId] ?: return@getOrCompute null
+      val typeResolver = typeResolverFactory.create(serializedType) ?: return@getOrCompute null
       val annotation =
         serializedType
           .annotationsIn(session, setOf(CircuitClassIds.CircuitSerializable))
-          .firstOrNull() ?: return@getOrPut null
+          .firstOrNull() ?: return@getOrCompute null
       val scopeClassId =
         annotation.extractCircuitScopeClassId(session, typeResolver, argumentIndex = 0)
-          ?: return@getOrPut null
+          ?: return@getOrCompute null
       CircuitSerializerRegistrationTarget(
         serializedType = serializedType,
         registrationClassId = registrationClassId,

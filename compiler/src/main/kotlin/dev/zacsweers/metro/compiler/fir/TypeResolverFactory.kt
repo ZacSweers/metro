@@ -57,7 +57,7 @@ public sealed interface MetroFirTypeResolver {
 
     public companion object {
       /** Use the cached factory provided by the API if possible. */
-      operator fun invoke(session: FirSession): Factory = FactoryImpl(session)
+      operator fun invoke(session: FirSession): Factory = session.metroFirCaches.typeResolverFactory
     }
   }
 
@@ -65,8 +65,7 @@ public sealed interface MetroFirTypeResolver {
     private val session: FirSession,
     private val enclosingScopes: FirSupertypeLookup? = null,
   ) : Factory {
-    private val scopeSession = ScopeSession()
-    private val resolversByFile = mutableMapOf<FirFile, LocalMetroFirTypeResolver>()
+    private val typeResolverCache = session.firValues<FirClassLikeSymbol<*>, MetroFirTypeResolver>()
     private val externalResolver by lazy { ExternalMetroFirTypeResolver(session) }
     private val allSessions: List<FirSession> by lazy { session.allSessions }
 
@@ -75,9 +74,11 @@ public sealed interface MetroFirTypeResolver {
         return externalResolver
       }
 
-      // Look up through all firProviders as we may be a KMP compilation
-      // The implementation of getFirClassifierContainerFileIfAny is an O(1) lookup in its impl in
-      // FirProviderImpl
+      return typeResolverCache.getOrCompute(classSymbol) { resolveClass(classSymbol) }
+    }
+
+    private fun resolveClass(classSymbol: FirClassLikeSymbol<*>): MetroFirTypeResolver? {
+      // Each FirProviderImpl can look up a file in O(1). KMP can have several providers.
       val file: FirFile =
         allSessions.firstNotNullOfOrNull {
           it.firProvider.getFirClassifierContainerFileIfAny(classSymbol)
@@ -112,15 +113,8 @@ public sealed interface MetroFirTypeResolver {
       return create(file)
     }
 
-    private fun create(file: FirFile): MetroFirTypeResolver {
-      return resolversByFile.getOrPut(file) {
-        // Kotlin builds importing scopes from lowest to highest priority.
-        val scopes = createImportingScopes(file, session, scopeSession).asReversed()
-        val configuration =
-          session.compatContext.createTypeResolutionConfigurationCompat(scopes, useSiteFile = file)
-        LocalMetroFirTypeResolver(session, configuration)
-      }
-    }
+    private fun create(file: FirFile): MetroFirTypeResolver =
+      session.metroFirCaches.resolversByFile.getValue(file, null)
   }
 
   /**
@@ -217,9 +211,18 @@ public sealed interface MetroFirTypeResolver {
   }
 
   public companion object {
-    /** Creates a factory whose resolvers also search a nested class's enclosing classes. */
-    internal fun forContributions(session: FirSession): Factory =
-      FactoryImpl(session, session.metroFirBuiltIns.supertypeLookup)
+    internal fun createFactory(
+      session: FirSession,
+      enclosingScopes: FirSupertypeLookup? = null,
+    ): Factory = FactoryImpl(session, enclosingScopes)
+
+    internal fun forFile(session: FirSession, file: FirFile): MetroFirTypeResolver {
+      // Kotlin builds importing scopes from lowest to highest priority.
+      val scopes = createImportingScopes(file, session, ScopeSession()).asReversed()
+      val configuration =
+        session.compatContext.createTypeResolutionConfigurationCompat(scopes, useSiteFile = file)
+      return LocalMetroFirTypeResolver(session, configuration)
+    }
 
     // For cases where we use this in IR, types are already resolved so just read coneType
     internal fun forIrUse(): MetroFirTypeResolver = IrMetroFirTypeResolver
@@ -233,25 +236,9 @@ public sealed interface MetroFirTypeResolver {
   }
 }
 
-public fun MetroFirTypeResolver.Factory.caching(): MetroFirTypeResolver.Factory {
-  return object : MetroFirTypeResolver.Factory by this {
-    private val delegate = this@caching
-    private val typeResolverCache = mutableMapOf<FirClassLikeSymbol<*>, Any>()
-
-    override fun create(classSymbol: FirClassLikeSymbol<*>): MetroFirTypeResolver? {
-      val cached = typeResolverCache[classSymbol]
-      if (cached != null) {
-        @Suppress("UNCHECKED_CAST")
-        return if (cached === NULL_SENTINEL) null else cached as MetroFirTypeResolver
-      }
-      val computed = delegate.create(classSymbol)
-      typeResolverCache[classSymbol] = computed ?: NULL_SENTINEL
-      return computed
-    }
-  }
-}
-
-private val NULL_SENTINEL = Any()
+/** Kept for compiler extensions that previously wrapped Metro's resolver factory. */
+@Deprecated("Metro caches successful lookups in the FIR session.", ReplaceWith("this"))
+public fun MetroFirTypeResolver.Factory.caching(): MetroFirTypeResolver.Factory = this
 
 /**
  * Returns a resolver that tries Kotlin's [resolver] for [owner] first. It falls back to this

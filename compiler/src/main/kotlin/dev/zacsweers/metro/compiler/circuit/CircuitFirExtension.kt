@@ -15,14 +15,17 @@ import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
-import dev.zacsweers.metro.compiler.fir.caching
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.findInjectLikeConstructors
+import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.forOwner
+import dev.zacsweers.metro.compiler.fir.getOrCompute
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
+import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
@@ -36,6 +39,7 @@ import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataRegistry
+import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
@@ -96,11 +100,11 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
   private val wrapperTypes by lazy { session.classIds.circuitWrapperTypes }
 
   // Caches for discovered Circuit-family annotated elements.
-  private val annotatedSymbols: List<FirBasedSymbol<*>> by lazy {
+  private val annotatedSymbols by session.cliCached {
     findCircuitInjectSymbols(session)
   }
 
-  private val annotatedClasses: Set<AnnotatedCircuitClass> by lazy {
+  private val annotatedClasses: Set<AnnotatedCircuitClass> by session.cliCached {
     annotatedSymbols
       .filterIsInstance<FirRegularClassSymbol>()
       // Only read actual declarations to avoid duplicate, plus that's what IR sees
@@ -114,7 +118,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
       }
   }
 
-  private val annotatedFunctions: List<AnnotatedCircuitFunction> by lazy {
+  private val annotatedFunctions: List<AnnotatedCircuitFunction> by session.cliCached {
     annotatedSymbols
       .filterIsInstance<FirNamedFunctionSymbol>()
       .filter { it.callableId.classId == null } // Only top-level functions
@@ -129,24 +133,22 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
   }
 
   // Map from factory ClassId -> annotated function (for top-level function factories).
-  private val functionFactoriesByClassId: Map<ClassId, AnnotatedCircuitFunction> by lazy {
-    annotatedFunctions.associateBy { annotatedFunction ->
-      val function = annotatedFunction.symbol
-      ClassId(
-        function.callableId.packageName,
-        annotatedFunction.target.functionFactoryName(function.name.asString()),
-      )
+  private val functionFactoriesByClassId: Map<ClassId, AnnotatedCircuitFunction> by session
+    .cliCached {
+      annotatedFunctions.associateBy { annotatedFunction ->
+        val function = annotatedFunction.symbol
+        ClassId(
+          function.callableId.packageName,
+          annotatedFunction.target.functionFactoryName(function.name.asString()),
+        )
+      }
     }
-  }
 
-  // Track generated Circuit ClassIds for constructor generation.
-  private val generatedClassIds = mutableSetOf<ClassId>()
+  // Hint discovery can run before the owner is resolved. Only publish a complete lookup.
+  private val computedTargets = session.firValues<ClassId, CircuitFactoryTarget>()
 
-  // Cache computed targets during class generation. Nullable values cache failed lookups to avoid
-  // recomputation.
-  private val computedTargets = mutableMapOf<ClassId, CircuitFactoryTarget?>()
-
-  private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session).caching() }
+  private val typeResolverFactory
+    get() = session.metroFirCaches.typeResolverFactory
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.circuitInjectPredicate)
@@ -261,14 +263,19 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     classSymbol: FirClassSymbol<*>,
     context: MemberGenerationContext,
   ): Set<Name> {
-    if (classSymbol.classId !in generatedClassIds) return emptySet()
+    val origin = classSymbol.origin as? FirDeclarationOrigin.Plugin
+    if (origin?.key !is CircuitOrigins.FactoryClass) {
+      return emptySet()
+    }
+
     // Other interface functions are materialized as fake overrides and finalized in IR.
     return setOf(SpecialNames.INIT)
   }
 
+  @OptIn(SymbolInternals::class)
   override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
-    val target = findTargetForFactory(context.owner.classId) ?: return emptyList()
-    target.populate(session, ::isClassProvidedType)
+    val factory = context.owner.fir.circuitFactoryTargetData ?: return emptyList()
+    val target = factory.withConstructorParameters(session, ::isClassProvidedType)
 
     val constructor =
       createConstructor(
@@ -391,7 +398,6 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
   ): FirClassLikeSymbol<*> {
     val classKind = if (hasConstructorParams) ClassKind.CLASS else ClassKind.OBJECT
 
-    target.factoryType = factoryType
     val key = CircuitOrigins.FactoryClass(target.codegenTarget, factoryType)
     val supertype = factoryType?.let {
       target.codegenTarget.factoryClassId(it).constructClassLikeType()
@@ -419,7 +425,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     factoryClass.metroGeneratedInjectClassData =
       GeneratedInjectClassData(hasConstructorParams = hasConstructorParams)
 
-    factoryClass.circuitFactoryTargetData = target
+    factoryClass.circuitFactoryTargetData = target.copy(factoryType = factoryType)
     target.originClassId?.let { originClassId ->
       factoryClass.metroOriginData = MetroOriginData(originClassId)
     }
@@ -441,8 +447,6 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
 
     factoryClass.markAsDeprecatedHidden(session)
 
-    generatedClassIds.add(factoryClass.symbol.classId)
-
     return factoryClass.symbol
   }
 
@@ -452,7 +456,6 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     typeResolver: MetroFirTypeResolver,
     codegenTarget: CircuitCodegenTarget,
     factoryType: FactoryType,
-    returnType: ConeKotlinType,
   ): CircuitFactoryTarget? {
     val annotation =
       function.annotationsIn(session, setOf(codegenTarget.injectAnnotation)).firstOrNull()
@@ -461,22 +464,21 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     val (screenType, scopeType) = extractCircuitInjectArgs(annotation, typeResolver) ?: return null
 
     return CircuitFactoryTarget(
-        originClassId = null, // For functions, there is no origin to point at statically
-        codegenTarget = codegenTarget,
-        factoryClassId = factoryClassId,
-        screenType = screenType,
-        scopeClassId = scopeType,
-        classSymbol = null,
-        originalFunctionSymbol = function,
-      )
-      .apply { populateForFunction(returnType, factoryType) }
+      originClassId = null, // For functions, there is no origin to point at statically
+      codegenTarget = codegenTarget,
+      factoryClassId = factoryClassId,
+      screenType = screenType,
+      scopeClassId = scopeType,
+      classSymbol = null,
+      originalFunctionSymbol = function,
+      factoryType = factoryType,
+    )
   }
 
   /**
    * Computes the early factory target for a class. Only extracts annotation args. Contribution
-   * hints also need the screen and scope before the factory class exists. Deferred fields like
-   * `isAssisted` and `injectableParamNames` are populated later via [CircuitFactoryTarget.populate]
-   * during constructor generation.
+   * hints also need the screen and scope before the factory class exists. Constructor generation
+   * resolves the parameters later via [CircuitFactoryTarget.withConstructorParameters].
    */
   private fun computeFactoryTarget(
     classSymbol: FirClassSymbol<*>,
@@ -609,10 +611,6 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     }
   }
 
-  private fun findTargetForFactory(factoryClassId: ClassId): CircuitFactoryTarget? {
-    return computedTargets[factoryClassId]
-  }
-
   /** Gets or lazily computes and caches the factory target for a class-based factory. */
   private fun getOrComputeClassTarget(
     annotatedClass: AnnotatedCircuitClass,
@@ -621,18 +619,19 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     val classSymbol = annotatedClass.symbol
     val codegenTarget = annotatedClass.target
     val factoryClassId = classSymbol.classId.createNestedClassId(codegenTarget.nestedFactoryName)
-    return computedTargets.getOrPut(factoryClassId) {
-      val typeResolver = typeResolverFactory.forOwner(classSymbol, resolver) ?: return@getOrPut null
+    return computedTargets.getOrCompute(factoryClassId) {
+      val typeResolver =
+        typeResolverFactory.forOwner(classSymbol, resolver) ?: return@getOrCompute null
       computeFactoryTarget(classSymbol, typeResolver, codegenTarget)
     }
   }
 
   /** Gets or lazily computes and caches the factory target for a function-based factory. */
   private fun getOrComputeFunctionTarget(factoryClassId: ClassId): CircuitFactoryTarget? {
-    return computedTargets.getOrPut(factoryClassId) {
-      val annotatedFunction = functionFactoriesByClassId[factoryClassId] ?: return@getOrPut null
+    return computedTargets.getOrCompute(factoryClassId) {
+      val annotatedFunction = functionFactoriesByClassId[factoryClassId] ?: return@getOrCompute null
       val function = annotatedFunction.symbol
-      val typeResolver = typeResolverFactory.create(function) ?: return@getOrPut null
+      val typeResolver = typeResolverFactory.create(function) ?: return@getOrCompute null
       @OptIn(SymbolInternals::class) val returnTypeRef = function.fir.returnTypeRef
       val returnType =
         if (returnTypeRef is FirImplicitTypeRef) {
@@ -648,7 +647,6 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
         typeResolver,
         annotatedFunction.target,
         factoryType,
-        returnType,
       )
     }
   }
@@ -696,13 +694,11 @@ private data class AnnotatedCircuitFunction(
 /**
  * Holds all information needed to generate a Circuit factory.
  *
- * Early fields ([originClassId], [factoryClassId], [screenType], [scopeClassId]) are set at
- * construction. Class targets can supply contribution hints from them before nested class
- * generation determines [factoryType]. Deferred fields ([targetType], [isAssisted],
- * [assistedFactoryType], [injectableParamNames]) are populated lazily via [populate] during
- * constructor generation, when the parameter types are available.
+ * Contribution hints can use the screen and scope as soon as the annotation resolves. Each
+ * generated class gets its own copy with the factory type. Constructor generation resolves the
+ * remaining parameters without changing the metadata attached to the class.
  */
-internal class CircuitFactoryTarget(
+internal data class CircuitFactoryTarget(
   /** The original class that the factory is for (used for @Origin annotation). */
   val originClassId: ClassId?,
   /** The Circuit runtime family this factory targets. */
@@ -717,61 +713,27 @@ internal class CircuitFactoryTarget(
   internal val classSymbol: FirClassSymbol<*>?,
   /** The original function symbol. Only set for function-based factories. */
   val originalFunctionSymbol: FirFunctionSymbol<*>? = null,
+  /** A class target can supply hints before FIR knows whether it implements Presenter or Ui. */
+  val factoryType: FactoryType? = null,
+  val isAssisted: Boolean = false,
+  val assistedFactoryType: ConeKotlinType? = null,
+  /** The factory takes a Provider for each injectable parameter. */
+  val injectableParamNames: Set<Name> = emptySet(),
 ) {
-  /** The target type (class type for CLASS instantiation, return type for FUNCTION). */
-  var targetType: ConeKotlinType? = null
-    private set
+  val instantiationType: InstantiationType
+    get() =
+      if (originalFunctionSymbol == null) {
+        InstantiationType.CLASS
+      } else {
+        InstantiationType.FUNCTION
+      }
 
-  /** How the target is instantiated. */
-  var instantiationType: InstantiationType = InstantiationType.CLASS
-    private set
-
-  /** Whether this uses assisted injection. */
-  var isAssisted: Boolean = false
-    private set
-
-  /** The assisted factory type if isAssisted is true. */
-  var assistedFactoryType: ConeKotlinType? = null
-    private set
-
-  /**
-   * Whether this is a Presenter or Ui factory. Function targets set this in [populateForFunction].
-   * `CircuitFirExtension` sets it for class targets when it generates the factory class. It stays
-   * null for a class target that's neither.
-   */
-  var factoryType: FactoryType? = null
-
-  /**
-   * Names of constructor params that need DI (not circuit-provided). For CLASS targets, the
-   * generated factory constructor will have `Provider<T>` params for each of these.
-   */
-  var injectableParamNames: Set<Name> = emptySet()
-    private set
-
-  private var populated = false
-
-  /** Eagerly populate all fields for function-based targets where everything is known upfront. */
-  fun populateForFunction(targetType: ConeKotlinType, factoryType: FactoryType) {
-    this.targetType = targetType
-    this.instantiationType = InstantiationType.FUNCTION
-    this.factoryType = factoryType
-    this.populated = true
-  }
-
-  /**
-   * Lazily populate deferred fields for class-based targets. Called during member generation
-   * (constructor/function generation) when type information (e.g., SAM functions) is available.
-   */
-  fun populate(
+  /** Resolves the constructor after Kotlin has made its parameter types available. */
+  fun withConstructorParameters(
     session: FirSession,
-    isCircuitProvidedType: (ClassId, CircuitCodegenTarget, FactoryType) -> Boolean = { _, _, _ ->
-      false
-    },
-  ) {
-    if (populated) return
-    populated = true
-    val classSymbol = classSymbol ?: return
-
+    isCircuitProvidedType: (ClassId, CircuitCodegenTarget, FactoryType) -> Boolean,
+  ): CircuitFactoryTarget {
+    val classSymbol = classSymbol ?: return this
     val isAssistedFactory =
       classSymbol.isAnnotatedWithAny(session, session.classIds.assistedFactoryAnnotations)
 
@@ -780,33 +742,28 @@ internal class CircuitFactoryTarget(
       // function return type and its supertypes isn't safe during member generation due to FIR
       // lifecycle constraints. Set the minimum fields needed for constructor generation. The
       // enclosing class already supplied factoryType when we created this nested factory.
-      isAssisted = true
-      assistedFactoryType = classSymbol.defaultType()
-      instantiationType = InstantiationType.CLASS
-      return
+      return copy(isAssisted = true, assistedFactoryType = classSymbol.defaultType())
     }
-
-    val targetTypeLocal: ConeKotlinType = classSymbol.defaultType()
-    targetType = targetTypeLocal
-    instantiationType = InstantiationType.CLASS
 
     // Classify constructor params into circuit-provided vs injectable.
     // Circuit-provided params (Screen, Navigator, etc.) come from the factory's create() method.
     // Injectable params need Provider<T> wrappers in the factory constructor.
-    val resolvedFactoryType = factoryType ?: return
+    val resolvedFactoryType = factoryType ?: return this
     val (constructorParams, _) = resolveConstructorParams(session)
 
-    isAssisted = constructorParams.any {
+    val isAssisted = constructorParams.any {
       it.isAnnotatedWithAny(session, session.classIds.assistedAnnotations)
     }
 
-    injectableParamNames =
+    val injectableParamNames =
       constructorParams
         .filterNot { param ->
           val classId = param.resolvedReturnTypeRef.coneType.classId ?: return@filterNot false
           isCircuitProvidedType(classId, codegenTarget, resolvedFactoryType)
         }
         .mapToSet { it.name }
+
+    return copy(isAssisted = isAssisted, injectableParamNames = injectableParamNames)
   }
 
   /**
