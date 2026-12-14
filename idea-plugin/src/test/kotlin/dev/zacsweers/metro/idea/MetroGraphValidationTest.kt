@@ -1166,6 +1166,47 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     assertTrue(diagnostic.stack.isNotEmpty())
   }
 
+  fun testDuplicateMapKeysFollowSourceOrderAcrossFiles() {
+    myFixture.addFileToProject(
+      "ZProviders.kt",
+      """
+      package test
+      import dev.zacsweers.metro.*
+
+      @BindingContainer interface Providers {
+        @Provides @IntoMap @StringKey("same") fun fromContainer(): Int = 2
+      }
+      """
+        .trimIndent(),
+    )
+    val result =
+      validate(
+        """
+        @MapKey annotation class RouteKey(val path: String)
+
+        @DependencyGraph(bindingContainers = [Providers::class])
+        interface AppGraph {
+          val values: Map<String, Int>
+          @Provides @IntoMap @RouteKey("same") fun fromGraph(): Int = 1
+        }
+        """,
+      )
+
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.DUPLICATE_MAP_KEYS, diagnostic.id)
+    val locations =
+      diagnostic.diagnostic.sections.filterIsInstance<DiagnosticSection.Locations>().single()
+    assertEquals(
+      listOf("Test.kt", "ZProviders.kt"),
+      locations.items.map { it.location?.substringBefore(':') },
+    )
+    assertTrue(locations.header.toString(), "RouteKey" in locations.header.toString())
+    assertEquals(
+      listOf("fromGraph", "fromContainer"),
+      diagnostic.related.map { (it.pointer.element as? KtDeclaration)?.name },
+    )
+  }
+
   fun testDifferentMapKeyAnnotationsWithEqualUnwrappedValuesAreDuplicates() {
     val result =
       validate(

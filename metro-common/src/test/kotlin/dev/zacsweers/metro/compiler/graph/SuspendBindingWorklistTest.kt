@@ -153,7 +153,7 @@ class SuspendBindingWorklistTest {
     assertThat(fixture.analysis.isSuspend(key("Consumer"))).isTrue()
 
     assertThat(initial.suspendKeys).isEmpty()
-    assertThat(initial.pathFrom(key("Consumer")) { it.typeKey }).isNull()
+    assertThat(initial.pathFrom(key("Consumer"))).isNull()
   }
 
   @Test
@@ -167,9 +167,8 @@ class SuspendBindingWorklistTest {
       .containsExactlyElementsIn(keys("First", "FirstSource", "Second", "SecondSource"))
 
     assertThat(initial.suspendKeys).containsExactlyElementsIn(keys("First", "FirstSource"))
-    assertThat(initial.pathFrom(key("Second")) { it.typeKey }).isNull()
-    assertThat(initial.pathFrom(key("First")) { it.typeKey }!!.sourceKey)
-      .isEqualTo(key("FirstSource"))
+    assertThat(initial.pathFrom(key("Second"))).isNull()
+    assertThat(initial.pathFrom(key("First"))!!.sourceKey).isEqualTo(key("FirstSource"))
   }
 
   @Test
@@ -181,10 +180,8 @@ class SuspendBindingWorklistTest {
     fixture.put(binding("Preferred", isSuspend = true))
     val updated = fixture.analysis.analyzeWithPaths(keys("Consumer"))
 
-    assertThat(initial.pathFrom(key("Consumer")) { it.typeKey }!!.sourceKey)
-      .isEqualTo(key("Existing"))
-    assertThat(updated.pathFrom(key("Consumer")) { it.typeKey }!!.sourceKey)
-      .isEqualTo(key("Preferred"))
+    assertThat(initial.pathFrom(key("Consumer"))!!.sourceKey).isEqualTo(key("Existing"))
+    assertThat(updated.pathFrom(key("Consumer"))!!.sourceKey).isEqualTo(key("Preferred"))
   }
 
   @Test
@@ -198,9 +195,9 @@ class SuspendBindingWorklistTest {
     )
     val result = fixture.analysis.analyzeWithPaths(keys("First", "Second"))
 
-    assertThat(result.pathFrom(key("First")) { it.typeKey }!!.sourceKey).isEqualTo(key("Source"))
+    assertThat(result.pathFrom(key("First"))!!.sourceKey).isEqualTo(key("Source"))
     val checksAfterFirstWitness = fixture.suspendCheckCount
-    assertThat(result.pathFrom(key("Second")) { it.typeKey }!!.sourceKey).isEqualTo(key("Source"))
+    assertThat(result.pathFrom(key("Second"))!!.sourceKey).isEqualTo(key("Source"))
 
     // The second witness checks its own start and final source without indexing the graph again.
     assertThat(fixture.suspendCheckCount - checksAfterFirstWitness).isEqualTo(2)
@@ -216,7 +213,7 @@ class SuspendBindingWorklistTest {
 
     val failure =
       assertFailsWith<IllegalStateException> {
-        result.pathFrom(key("Consumer")) { it.typeKey }
+        result.pathFrom(key("Consumer"))
       }
 
     assertThat(failure).hasMessageThat().isEqualTo("canceled")
@@ -327,7 +324,7 @@ class SuspendBindingWorklistTest {
     assertThat(result.suspendKeys).containsExactlyElementsIn(keys("A", "B", "Source"))
 
     // B's first dependency leads back into the cycle, but Source is directly suspend and wins.
-    val path = checkNotNull(result.pathFrom(key("A")) { it.typeKey })
+    val path = checkNotNull(result.pathFrom(key("A")))
     assertThat(path.sourceIsSuspend).isTrue()
     assertThat(path.sourceKey).isEqualTo(key("Source"))
     assertThat(path.edges.map { it.consumerKey }).containsExactly(key("A"), key("B")).inOrder()
@@ -344,7 +341,7 @@ class SuspendBindingWorklistTest {
     )
     val result = fixture.analysis.analyzeWithPaths(keys("A"))
 
-    val path = checkNotNull(result.pathFrom(key("A")) { it.typeKey })
+    val path = checkNotNull(result.pathFrom(key("A")))
 
     assertThat(path.sourceIsSuspend).isTrue()
     assertThat(path.sourceKey).isEqualTo(key("D"))
@@ -364,7 +361,7 @@ class SuspendBindingWorklistTest {
     )
     val result = fixture.analysis.analyzeWithPaths(keys("A"))
 
-    val path = checkNotNull(result.pathFrom(key("A")) { it.typeKey })
+    val path = checkNotNull(result.pathFrom(key("A")))
 
     assertThat(path.sourceIsSuspend).isTrue()
     assertThat(path.sourceKey).isEqualTo(key("NearSource"))
@@ -381,7 +378,7 @@ class SuspendBindingWorklistTest {
       fixture.put(binding("Consumer", "First", "Second"))
 
       val result = fixture.analysis.analyzeWithPaths(sourceOrder.map(::key) + key("Consumer"))
-      val path = checkNotNull(result.pathFrom(key("Consumer")) { it.typeKey })
+      val path = checkNotNull(result.pathFrom(key("Consumer")))
 
       assertThat(path.sourceKey).isEqualTo(key("First"))
       assertThat(path.edges.single().dependency.typeKey).isEqualTo(key("First"))
@@ -405,13 +402,13 @@ class SuspendBindingWorklistTest {
         keys("SecondSource", "FirstSource", "SecondRoot", "FirstRoot"),
       )
 
-    val firstPath = checkNotNull(result.pathFrom(key("FirstRoot")) { it.typeKey })
+    val firstPath = checkNotNull(result.pathFrom(key("FirstRoot")))
     assertThat(firstPath.sourceKey).isEqualTo(key("FirstSource"))
     assertThat(firstPath.edges.map { it.consumerKey })
       .containsExactly(key("FirstRoot"), key("First"))
       .inOrder()
 
-    val secondPath = checkNotNull(result.pathFrom(key("SecondRoot")) { it.typeKey })
+    val secondPath = checkNotNull(result.pathFrom(key("SecondRoot")))
     assertThat(secondPath.sourceKey).isEqualTo(key("SecondSource"))
     assertThat(secondPath.edges.map { it.consumerKey })
       .containsExactly(key("SecondRoot"), key("Second"))

@@ -126,7 +126,7 @@ public class SuspendBindingWorklist<
         analyzedSuspendKeys
       }
     var witnessEdges: Map<TypeKey, SuspendBindingPathEdge<TypeKey, ContextualTypeKey>>? = null
-    return SuspendBindingAnalysisResult(snapshot) { start, dependencyTypeKey ->
+    return SuspendBindingAnalysisResult(snapshot) { start ->
       if (start !in snapshot) {
         null
       } else {
@@ -136,10 +136,10 @@ public class SuspendBindingWorklist<
         } else {
           var currentWitnessEdges = witnessEdges
           if (currentWitnessEdges == null) {
-            currentWitnessEdges = buildWitnessEdges(snapshot, dependencyTypeKey)
+            currentWitnessEdges = buildWitnessEdges(snapshot)
             witnessEdges = currentWitnessEdges
           }
-          pathFrom(start, currentWitnessEdges, dependencyTypeKey)
+          pathFrom(start, currentWitnessEdges)
         }
       }
     }
@@ -249,7 +249,6 @@ public class SuspendBindingWorklist<
 
   private fun buildWitnessEdges(
     snapshot: Set<TypeKey>,
-    dependencyTypeKey: (ContextualTypeKey) -> TypeKey,
   ): Map<TypeKey, SuspendBindingPathEdge<TypeKey, ContextualTypeKey>> {
     val pending = ArrayDeque<TypeKey>()
     val distances = mutableMapOf<TypeKey, Int>()
@@ -284,7 +283,7 @@ public class SuspendBindingWorklist<
       val consumer = discoveredBindings[consumerKey] ?: continue
       for (dependency in consumer.dependencies) {
         checkCanceled()
-        val dependencyKey = dependencyTypeKey(dependency)
+        val dependencyKey = dependency.typeKey
         if (distances[dependencyKey] != distance - 1) continue
         if (rules.stopsPropagation(dependency)) continue
         witnessEdges[consumerKey] = SuspendBindingPathEdge(consumerKey, dependency)
@@ -297,7 +296,6 @@ public class SuspendBindingWorklist<
   private fun pathFrom(
     start: TypeKey,
     witnessEdges: Map<TypeKey, SuspendBindingPathEdge<TypeKey, ContextualTypeKey>>,
-    dependencyTypeKey: (ContextualTypeKey) -> TypeKey,
   ): SuspendBindingPath<TypeKey, ContextualTypeKey> {
     val path = mutableListOf<SuspendBindingPathEdge<TypeKey, ContextualTypeKey>>()
     var current = start
@@ -305,7 +303,7 @@ public class SuspendBindingWorklist<
       checkCanceled()
       val edge = witnessEdges[current] ?: break
       path += edge
-      current = dependencyTypeKey(edge.dependency)
+      current = edge.dependency.typeKey
     }
     val source = discoveredBindings[current]
     val sourceIsSuspend = source != null && bindingIsSuspend(source)
@@ -323,8 +321,7 @@ public data class SuspendBindingPathEdge<TypeKey, ContextualTypeKey>(
 public class SuspendBindingAnalysisResult<TypeKey, ContextualTypeKey>
 internal constructor(
   public val suspendKeys: Set<TypeKey>,
-  private val findPath:
-    (TypeKey, (ContextualTypeKey) -> TypeKey) -> SuspendBindingPath<TypeKey, ContextualTypeKey>?,
+  private val findPath: (TypeKey) -> SuspendBindingPath<TypeKey, ContextualTypeKey>?,
 ) {
   /**
    * Returns a witness path from [start] toward a directly suspend binding. Its edge list is empty
@@ -332,12 +329,8 @@ internal constructor(
    * whose walk could not reach a direct suspend source is returned partial with
    * [SuspendBindingPath.sourceIsSuspend] false.
    */
-  public fun pathFrom(
-    start: TypeKey,
-    dependencyTypeKey: (ContextualTypeKey) -> TypeKey,
-  ): SuspendBindingPath<TypeKey, ContextualTypeKey>? {
-    return findPath(start, dependencyTypeKey)
-  }
+  public fun pathFrom(start: TypeKey): SuspendBindingPath<TypeKey, ContextualTypeKey>? =
+    findPath(start)
 }
 
 /**

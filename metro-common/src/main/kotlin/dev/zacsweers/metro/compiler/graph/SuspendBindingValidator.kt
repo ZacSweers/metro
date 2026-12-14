@@ -23,8 +23,7 @@ public class SuspendBindingValidator<
   private val metadata: (Binding) -> SuspendBindingMetadata<ContextualTypeKey>,
   private val bindingKind: (Binding) -> SuspendBindingKind,
   private val bindingIsScoped: (Binding) -> Boolean,
-  private val multibindingIsSet: (Binding) -> Boolean,
-  private val bindingIsReachable: (Binding) -> Boolean = { true },
+  private val bindingIsReachable: (Binding) -> Boolean,
   private val analyze:
     (Iterable<TypeKey>) -> SuspendBindingAnalysisResult<TypeKey, ContextualTypeKey>,
   private val rules: SuspendBindingRules<Type, TypeKey, ContextualTypeKey, Binding>,
@@ -179,19 +178,29 @@ public class SuspendBindingValidator<
       checkCanceled()
       if (bindingKind(binding) != SuspendBindingKind.MULTIBINDING) return@forEachValue
       if (binding.typeKey !in analysis.suspendKeys) return@forEachValue
-      val isSet = multibindingIsSet(binding)
       val firstSuspendElement =
         binding.dependencies.firstOrNull { it.typeKey in analysis.suspendKeys }
           ?: return@forEachValue
+      val multibinding =
+        checkNotNull(bindingMetadata(binding).multibinding) {
+          "Only multibindings can produce suspend multibinding issues"
+        }
       suspendMultibindings += binding.typeKey
 
       // Check graph roots consuming this multibinding.
       for (request in requests) {
         if (request.contextKey.typeKey != binding.typeKey) continue
-        if (rules.supportsSuspendMultibindingConsumption(isSet, request.contextKey)) {
+        if (rules.supportsSuspendMultibindingConsumption(multibinding.isSet, request.contextKey)) {
           continue
         }
-        issues += multibindingIssue(binding, request, firstSuspendElement, analysis)
+        issues +=
+          multibindingIssue(
+            binding,
+            multibinding,
+            SuspendValidationSite.GraphRequest(request),
+            firstSuspendElement,
+            analysis,
+          )
       }
 
       // Most graphs have no suspend multibindings, so avoid indexing every dependency edge.
@@ -202,14 +211,14 @@ public class SuspendBindingValidator<
       }
       // Check dependency edges consuming this multibinding.
       for ((consumer, dependency) in consumers[binding.typeKey].orEmpty()) {
-        if (rules.supportsSuspendMultibindingConsumption(isSet, dependency)) {
+        if (rules.supportsSuspendMultibindingConsumption(multibinding.isSet, dependency)) {
           continue
         }
         issues +=
           multibindingIssue(
             binding,
-            consumer,
-            dependency,
+            multibinding,
+            SuspendValidationSite.BindingDependency(consumer, dependency),
             firstSuspendElement,
             analysis,
           )
@@ -220,40 +229,24 @@ public class SuspendBindingValidator<
 
   private fun multibindingIssue(
     binding: Binding,
-    request: SuspendGraphRequest<ContextualTypeKey, Request>,
+    multibinding: SuspendMultibindingMetadata,
+    site: SuspendValidationSite<ContextualTypeKey, Binding, Request>,
     firstSuspendElement: ContextualTypeKey,
     analysis: SuspendBindingAnalysisResult<TypeKey, ContextualTypeKey>,
   ): SuspendValidationIssue<TypeKey, ContextualTypeKey, Binding, Request> =
     issue(
       kind = SuspendValidationIssueKind.MULTIBINDING,
       id = MetroDiagnosticId.MULTIBINDING_OVER_SUSPEND_BINDINGS,
-      title = multibindingTitle(binding),
-      site = SuspendValidationSite.GraphRequest(request),
-      path = analysis.pathFrom(firstSuspendElement.typeKey) { it.typeKey },
+      title = multibindingTitle(binding, multibinding),
+      site = site,
+      path = analysis.pathFrom(firstSuspendElement.typeKey),
       relatedBindings = listOf(binding),
     )
 
-  private fun multibindingIssue(
+  private fun multibindingTitle(
     binding: Binding,
-    consumer: Binding,
-    dependency: ContextualTypeKey,
-    firstSuspendElement: ContextualTypeKey,
-    analysis: SuspendBindingAnalysisResult<TypeKey, ContextualTypeKey>,
-  ): SuspendValidationIssue<TypeKey, ContextualTypeKey, Binding, Request> =
-    issue(
-      kind = SuspendValidationIssueKind.MULTIBINDING,
-      id = MetroDiagnosticId.MULTIBINDING_OVER_SUSPEND_BINDINGS,
-      title = multibindingTitle(binding),
-      site = SuspendValidationSite.BindingDependency(consumer, dependency),
-      path = analysis.pathFrom(firstSuspendElement.typeKey) { it.typeKey },
-      relatedBindings = listOf(binding),
-    )
-
-  private fun multibindingTitle(binding: Binding): String {
-    val multibinding =
-      checkNotNull(bindingMetadata(binding).multibinding) {
-        "Only multibindings can produce suspend multibinding issues"
-      }
+    multibinding: SuspendMultibindingMetadata,
+  ): String {
     val typeRender = binding.typeKey.render(short = true)
     return if (multibinding.isSet) {
       "$typeRender aggregates suspend bindings, which is unsupported. Provider-valued set " +
@@ -295,6 +288,8 @@ public class SuspendBindingValidator<
       if (request.isSuspend || contextKey.isSuspendCapableBoundary) continue
 
       val typeRender = contextKey.typeKey.render(short = true)
+      val deferredForm = suspendProviderRender(typeRender)
+
       issues +=
         issue(
           kind = SuspendValidationIssueKind.NON_SUSPEND_ACCESSOR,
@@ -304,11 +299,12 @@ public class SuspendBindingValidator<
               "$typeRender depends on a suspend binding, so this callback must be suspend to receive it."
             } else {
               "$typeRender bindings must be a suspend function or " +
-                "${suspendProviderRender(typeRender)} because it depends on suspend bindings and " +
+                "$deferredForm because it depends on suspend bindings and " +
                 "requires a suspend context."
             },
           site = SuspendValidationSite.GraphRequest(request),
-          path = analysis.pathFrom(contextKey.typeKey) { it.typeKey },
+          path = analysis.pathFrom(contextKey.typeKey),
+          help = SuspendDiagnosticMessages.nonSuspendRequestHelp(lifecycle, deferredForm),
         )
     }
   }
@@ -356,7 +352,7 @@ public class SuspendBindingValidator<
       id = MetroDiagnosticId.MEMBER_INJECTION_OVER_SUSPEND_BINDING,
       title = memberInjectionTitle(subject, dependency),
       site = SuspendValidationSite.GraphRequest(request),
-      path = analysis.pathFrom(dependency.typeKey) { it.typeKey },
+      path = analysis.pathFrom(dependency.typeKey),
     )
 
   private fun memberInjectionIssue(
@@ -370,7 +366,7 @@ public class SuspendBindingValidator<
       id = MetroDiagnosticId.MEMBER_INJECTION_OVER_SUSPEND_BINDING,
       title = memberInjectionTitle(subject, dependency),
       site = SuspendValidationSite.BindingDependency(binding, dependency),
-      path = analysis.pathFrom(dependency.typeKey) { it.typeKey },
+      path = analysis.pathFrom(dependency.typeKey),
       relatedBindings = listOf(binding),
     )
 
@@ -436,7 +432,7 @@ public class SuspendBindingValidator<
             "'${assisted.factoryName}' creates '${assisted.targetName}', which depends on suspend " +
               "bindings. Declare '${assisted.functionName}' as a suspend function so it can await them.",
           site = SuspendValidationSite.BindingDependency(binding, dependency),
-          path = analysis.pathFrom(dependency.typeKey) { it.typeKey },
+          path = analysis.pathFrom(dependency.typeKey),
           relatedBindings = listOf(binding),
         )
     }
@@ -454,7 +450,7 @@ public class SuspendBindingValidator<
       id = MetroDiagnosticId.suspendBindingWrappedIn(wrapper),
       title = blockingWrapperTitle(dependency, wrapper, action),
       site = SuspendValidationSite.GraphRequest(request),
-      path = analysis.pathFrom(dependency.typeKey) { it.typeKey },
+      path = analysis.pathFrom(dependency.typeKey),
     )
 
   private fun blockingWrapperIssue(
@@ -469,7 +465,7 @@ public class SuspendBindingValidator<
       id = MetroDiagnosticId.suspendBindingWrappedIn(wrapper),
       title = blockingWrapperTitle(dependency, wrapper, action),
       site = SuspendValidationSite.BindingDependency(binding, dependency),
-      path = analysis.pathFrom(dependency.typeKey) { it.typeKey },
+      path = analysis.pathFrom(dependency.typeKey),
       relatedBindings = listOf(binding),
     )
 
@@ -550,6 +546,10 @@ public class SuspendBindingValidator<
     return RuntimeRequirement(runtimeCoroutinesAlreadyRequired, trigger = null)
   }
 
+  /**
+   * Function providers are enabled by default. Recommend `SuspendProvider<T>` when a graph disables
+   * the `suspend () -> T` form.
+   */
   private fun suspendProviderRender(typeRender: String): String {
     return if (functionProvidersEnabled) {
       "suspend () -> $typeRender"
@@ -565,8 +565,9 @@ public class SuspendBindingValidator<
     site: SuspendValidationSite<ContextualTypeKey, Binding, Request>,
     path: SuspendBindingPath<TypeKey, ContextualTypeKey>? = null,
     relatedBindings: List<Binding> = emptyList(),
+    help: String? = null,
   ): SuspendValidationIssue<TypeKey, ContextualTypeKey, Binding, Request> =
-    SuspendValidationIssue(kind, id, title, site, path, relatedBindings)
+    SuspendValidationIssue(kind, id, title, site, path, relatedBindings, help)
 
   private data class BindingDependency<Binding, ContextualTypeKey>(
     val binding: Binding,
