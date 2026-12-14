@@ -8,6 +8,8 @@ annotation class Composable
 
 annotation class Stable
 
+annotation class NonRestartableComposable
+
 // FILE: main.kt
 import androidx.compose.runtime.Composable
 

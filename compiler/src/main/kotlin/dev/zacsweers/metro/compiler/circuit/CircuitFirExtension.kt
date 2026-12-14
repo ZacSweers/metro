@@ -12,7 +12,6 @@ import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
-import dev.zacsweers.metro.compiler.fir.FirContextualTypeKey
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
@@ -59,6 +58,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
+import org.jetbrains.kotlin.fir.types.ConeStarProjection
 import org.jetbrains.kotlin.fir.types.FirImplicitTypeRef
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
@@ -93,6 +93,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
   CompatContext by compatContext {
 
   private val symbols by lazy { session.circuitFirSymbols }
+  private val wrapperTypes by lazy { session.classIds.circuitWrapperTypes }
 
   // Caches for discovered Circuit-family annotated elements.
   private val annotatedSymbols: List<FirBasedSymbol<*>> by lazy {
@@ -341,8 +342,8 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
 
   /**
    * Resolves the factory constructor parameter type for an injectable (non-circuit-provided) param.
-   * Plain types are wrapped in `Provider<T>`. Types already wrapped in Provider/Lazy/Function are
-   * returned as-is.
+   * The factory stores plain values and maps in `Provider<T>`. It passes recognized wrappers
+   * through directly unless a star projection requires an exact binding for the whole type.
    */
   private fun resolveInjectableParamType(
     param: FirValueParameterSymbol,
@@ -352,8 +353,12 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
       typeResolverFactory.create(paramOwner)?.resolveType(param.resolvedReturnTypeRef)
         ?: return null
 
-    val paramContextKey = FirContextualTypeKey.from(session, param, paramType)
-    val isAlreadyWrapped = !paramContextKey.isCanonical
+    val isAlreadyWrapped =
+      wrapperTypes.isCircuitWrapper(
+        paramType.classId,
+        hasStarArgument = ConeStarProjection in paramType.typeArguments,
+      )
+
     return if (isAlreadyWrapped) {
       paramType
     } else {

@@ -239,7 +239,7 @@ internal class MetroAnnotations<T>(
         isComposable = false,
         isGraphPrivate = false,
         multibinds = null,
-        assisted = false,
+        assisted = null,
         scope = null,
         qualifier = null,
         mapKey = null,

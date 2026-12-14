@@ -102,9 +102,8 @@ internal class CoreTransformers(
     // Populate DefaultBindingMirror for classes with @DefaultBinding (for cross-module use)
     trace("DefaultBindingMirror") { defaultBindingMirrorTransformer.visitClass(declaration) }
 
-    // ContributionIrTransformer opens its own trace span internally ("Visit X"), so don't wrap
-    // again here — that would produce same-named nested spans and confuse the profile.
-    contributionTransformer.visitClass(declaration, data.contributionData)
+    // The contribution transformer opens its own "Visit" span for the class.
+    contributionTransformer.processClass(declaration, data.contributionData)
 
     // TODO need to better divvy these
     // TODO can we eagerly check for known metro types and skip?

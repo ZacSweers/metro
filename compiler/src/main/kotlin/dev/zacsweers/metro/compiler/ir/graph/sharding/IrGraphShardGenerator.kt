@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
 import dev.zacsweers.metro.compiler.ir.graph.ensureInitialized
 import dev.zacsweers.metro.compiler.ir.graph.graphPropertyData
+import dev.zacsweers.metro.compiler.ir.graph.runtimeTraceContextProperty
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.symbols.Symbols
@@ -360,6 +361,9 @@ internal class IrGraphShardGenerator(
   private fun computeShardDependencies(shards: List<Shard>, shardLookup: ShardLookup) {
     for (shard in shards) {
       val currentShardIndex = shard.index
+      if (graphClass.runtimeTraceContextProperty != null) {
+        shardLookup.markNeedsGraphAccess(currentShardIndex)
+      }
 
       for ((contextKey, shardProperty) in shard.properties) {
         // If the binding isn't found on the graph, it's likely an assisted inject target

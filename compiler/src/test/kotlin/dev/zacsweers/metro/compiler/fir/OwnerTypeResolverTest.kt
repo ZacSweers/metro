@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -15,6 +16,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeErrorType
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
+import org.jetbrains.kotlin.fir.types.impl.FirImplicitTypeRefImplWithoutSource
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.junit.Test
 
@@ -37,6 +39,14 @@ class OwnerTypeResolverTest {
     val resolver = assertNotNull(files.forOwner(owner) { error("Already resolved") })
 
     assertSame(type, resolver.resolveType(type.toFirResolvedTypeRef()))
+    assertEquals(1, files.lookups)
+  }
+
+  @Test
+  fun missingFileReturnsAnErrorForAnImplicitType() {
+    val resolver = assertNotNull(files.forOwner(owner) { error("Expected an implicit type") })
+
+    assertIs<ConeErrorType>(resolver.resolveType(FirImplicitTypeRefImplWithoutSource))
     assertEquals(1, files.lookups)
   }
 

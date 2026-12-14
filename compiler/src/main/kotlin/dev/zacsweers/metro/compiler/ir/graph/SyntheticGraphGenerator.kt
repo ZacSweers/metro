@@ -137,6 +137,7 @@ internal class SyntheticGraphGenerator(
     graphImpl: IrClass,
     graphCtor: IrConstructor,
     factoryInterface: IrClass,
+    factorySupertype: IrType?,
     storedParams: List<SyntheticGraphParameter>,
   ): IrClass {
     // Extension graphs are static nested classes with an explicit parent graph parameter
@@ -155,8 +156,14 @@ internal class SyntheticGraphGenerator(
           origin = Origins.Default
         }
         .apply {
-          superTypes = listOf(factoryInterface.symbol.defaultType)
-          typeParameters = copyTypeParametersFrom(factoryInterface)
+          // An accessor returning Factory<String> fixes the type of the generated override.
+          if (factorySupertype != null) {
+            superTypes = listOf(factorySupertype)
+          } else {
+            superTypes = listOf(factoryInterface.symbol.defaultType)
+            typeParameters = copyTypeParametersFrom(factoryInterface)
+          }
+
           createThisReceiverParameter()
           graphImpl.addChild(this)
           addFakeOverrides(metroContext.irTypeSystemContext)
@@ -267,6 +274,7 @@ internal class SyntheticGraphGenerator(
     supertype: IrType,
     creatorFunction: IrSimpleFunction?,
     storedParams: List<SyntheticGraphParameter> = emptyList(),
+    factorySupertype: IrType? = null,
   ): CreatedGraphImpl {
     val graphImpl = irFactory.buildClass {
       this.name = name
@@ -350,6 +358,7 @@ internal class SyntheticGraphGenerator(
         graphImpl = graphImpl,
         graphCtor = ctor,
         factoryInterface = factory.parentAsClass,
+        factorySupertype = factorySupertype,
         storedParams = storedParams,
       )
     }

@@ -84,6 +84,43 @@ public fun BaseBindingStack<*, *, *, *, *>.toChainSection(): DiagnosticSection.C
   return if (items.size < 2) null else DiagnosticSection.Chain(items)
 }
 
+/** Shows the two declarations that disagree about whether a collection may be empty. */
+public fun conflictingMultibindsDiagnostic(
+  typeKey: BaseTypeKey<*, *, *>,
+  allowsEmpty: LocationDiagnostic,
+  requiresEntries: LocationDiagnostic,
+): MetroDiagnostic {
+  return MetroDiagnostic(
+    id = MetroDiagnosticId.MULTIBINDING_CONFLICT,
+    severity = MetroSeverity.ERROR,
+    title =
+      buildText {
+        appendCode("@Multibinds")
+        append(" declarations for ")
+        append(typeKey.toText())
+        append(" disagree on ")
+        appendCode("allowEmpty")
+      },
+    sections =
+      listOf(
+        DiagnosticSection.Locations(
+          textOf("Allows an empty collection:"),
+          listOf(allowsEmpty.toLocatedItem()),
+        ),
+        DiagnosticSection.Locations(
+          textOf("Requires at least one entry:"),
+          listOf(requiresEntries.toLocatedItem()),
+        ),
+      ),
+    notes =
+      listOf(
+        Note.help(
+          "Use the same value for `allowEmpty` on both declarations. It defaults to `false`.",
+        ),
+      ),
+  )
+}
+
 /** The diagnostic for a multibinding with no contributions that does not allow empty. */
 public fun emptyMultibindingDiagnostic(
   typeKey: BaseTypeKey<*, *, *>,
