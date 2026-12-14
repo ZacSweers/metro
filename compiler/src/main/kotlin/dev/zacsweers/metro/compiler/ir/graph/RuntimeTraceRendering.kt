@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
-import dev.zacsweers.metro.compiler.symbols.Symbols
 
 /** Rendering rules shared by runtime trace events for bindings and generated graph entry points. */
 internal fun IrContextualTypeKey.runtimeTraceQualifier(): String? {
@@ -35,5 +35,5 @@ internal fun IrContextualTypeKey.runtimeTraceContextualType(): String? {
 internal val IrContextualTypeKey.isRuntimeTracingInfra: Boolean
   get() {
     val classId = typeKey.classId
-    return classId == Symbols.ClassIds.tracer || classId == Symbols.ClassIds.metroTraceContext
+    return classId == MetroIds.ClassIds.tracer || classId == MetroIds.ClassIds.metroTraceContext
   }

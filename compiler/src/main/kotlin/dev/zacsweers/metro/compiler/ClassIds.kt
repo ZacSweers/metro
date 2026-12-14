@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.name.ClassId
 
 public class ClassIds(private val options: MetroOptions = MetroOptions()) {
@@ -95,7 +94,7 @@ public class ClassIds(private val options: MetroOptions = MetroOptions()) {
     contributesBindingLikeAnnotations + contributesBindingLikeAnnotations.toContainerAnnotations()
 
   private fun Set<ClassId>.toContainerAnnotations() = mapToSet {
-    it.createNestedClassId(Symbols.Names.Container)
+    it.createNestedClassId(MetroIds.Names.Container)
   }
 
   internal val graphLikeAnnotations = dependencyGraphAnnotations + graphExtensionAnnotations

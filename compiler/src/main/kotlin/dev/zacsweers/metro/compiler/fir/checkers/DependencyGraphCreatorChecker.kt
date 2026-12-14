@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroClassIds
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.FirTypeKey
 import dev.zacsweers.metro.compiler.fir.allScopeClassIds
 import dev.zacsweers.metro.compiler.fir.annotationsIn
@@ -24,7 +25,6 @@ import dev.zacsweers.metro.compiler.fir.validateApiDeclaration
 import dev.zacsweers.metro.compiler.flatMapToSet
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.isPlatformType
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
@@ -365,7 +365,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
   private fun FirNamedFunctionSymbol.hasRuntimeTracerGraphInput(session: FirSession): Boolean {
     return valueParameterSymbols.any { parameter ->
       val parameterClassId = parameter.resolvedReturnTypeRef.coneType.fullyExpandedClassId(session)
-      val isTracer = parameterClassId == Symbols.ClassIds.tracer
+      val isTracer = parameterClassId == MetroIds.ClassIds.tracer
       val isGraphInput =
         parameter.resolvedCompilerAnnotationsWithClassIds
           .annotationsIn(session, session.classIds.providesAnnotations)

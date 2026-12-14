@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.allAnnotations
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.directCallableSymbols
@@ -13,7 +14,6 @@ import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
@@ -132,7 +132,7 @@ internal object ContributesToBindingContainerChecker : FirClassChecker(MppChecke
         in classIds.providesAnnotations,
         in classIds.bindsAnnotations,
         in classIds.multibindsAnnotations -> true
-        DaggerSymbols.ClassIds.DAGGER_BINDS_OPTIONAL_OF ->
+        MetroIds.ClassIds.daggerBindsOptionalOf ->
           session.metroFirBuiltIns.options.enableDaggerRuntimeInterop
         else -> false
       }

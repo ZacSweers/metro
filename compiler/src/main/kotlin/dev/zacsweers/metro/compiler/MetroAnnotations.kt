@@ -18,8 +18,6 @@ import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.reportCompat
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.util.EnumSet
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
@@ -354,11 +352,11 @@ private fun IrAnnotationContainer.metroAnnotations(
             multibinds = expectNullAndSet("multibindings", multibinds, annotation.asIrAnnotation())
             continue
           }
-          Symbols.ClassIds.Composable if (Kind.Composable in kinds) -> {
+          MetroIds.ClassIds.Composable if (Kind.Composable in kinds) -> {
             isComposable = true
             continue
           }
-          DaggerSymbols.ClassIds.DAGGER_BINDS_OPTIONAL_OF if (Kind.BindsOptionalOf in kinds) -> {
+          MetroIds.ClassIds.daggerBindsOptionalOf if (Kind.BindsOptionalOf in kinds) -> {
             isBindsOptionalOf = true
             continue
           }
@@ -640,11 +638,11 @@ private fun FirBasedSymbol<*>.metroAnnotations(
               expectNullAndSet("multibinds", multibinds, MetroFirAnnotation(annotation, session))
             continue
           }
-          Symbols.ClassIds.Composable if (Kind.Composable in kinds) -> {
+          MetroIds.ClassIds.Composable if (Kind.Composable in kinds) -> {
             isComposable = true
             continue
           }
-          DaggerSymbols.ClassIds.DAGGER_BINDS_OPTIONAL_OF if
+          MetroIds.ClassIds.daggerBindsOptionalOf if
             (session.metroFirBuiltIns.options.enableDaggerRuntimeInterop &&
               Kind.BindsOptionalOf in kinds)
            -> {
@@ -659,7 +657,7 @@ private fun FirBasedSymbol<*>.metroAnnotations(
             isGraphPrivate = true
             continue
           }
-          DaggerSymbols.ClassIds.DAGGER_LAZY_CLASS_KEY -> {
+          MetroIds.ClassIds.daggerLazyClassKey -> {
             lazyClassKey = MetroFirAnnotation(annotation, session)
             continue
           }

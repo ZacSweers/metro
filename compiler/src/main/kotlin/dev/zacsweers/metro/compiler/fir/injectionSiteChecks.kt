@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions.DiagnosticSeverity.ERROR
 import dev.zacsweers.metro.compiler.MetroOptions.DiagnosticSeverity.NONE
 import dev.zacsweers.metro.compiler.MetroOptions.DiagnosticSeverity.WARN
@@ -17,7 +18,6 @@ import dev.zacsweers.metro.compiler.diagnostics.textOf
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.isObject
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
@@ -345,10 +345,10 @@ private fun checkProviderOfLazy(
   val invalidPair =
     providerLazyPairs.firstOrNull { (providerType, lazyType) ->
       val providerIsMetroOrFunction =
-        providerType.providerType == Symbols.ClassIds.metroProvider ||
+        providerType.providerType == MetroIds.ClassIds.metroProvider ||
           (session.metroFirBuiltIns.options.enableFunctionProviders &&
-            providerType.providerType == Symbols.ClassIds.function0)
-      val lazyIsStdLib = lazyType.lazyType == Symbols.ClassIds.Lazy
+            providerType.providerType == MetroIds.ClassIds.function0)
+      val lazyIsStdLib = lazyType.lazyType == MetroIds.ClassIds.Lazy
       !providerIsMetroOrFunction || !lazyIsStdLib
     } ?: return
   val (providerType, lazyType) = invalidPair
@@ -373,10 +373,10 @@ private fun checkDesugaredProviderUse(
   val desugaredProvider =
     contextKey.wrappedType.innerTypesSequence.firstOrNull { wrapped ->
       val isDesugaredProvider =
-        wrapped is WrappedType.Provider && wrapped.providerType == Symbols.ClassIds.metroProvider
+        wrapped is WrappedType.Provider && wrapped.providerType == MetroIds.ClassIds.metroProvider
       val isDesugaredSuspendProvider =
         wrapped is WrappedType.SuspendProvider &&
-          wrapped.providerType == Symbols.ClassIds.metroSuspendProvider
+          wrapped.providerType == MetroIds.ClassIds.metroSuspendProvider
       isDesugaredProvider || isDesugaredSuspendProvider
     } ?: return
   val (desugaredForm, functionForm) =

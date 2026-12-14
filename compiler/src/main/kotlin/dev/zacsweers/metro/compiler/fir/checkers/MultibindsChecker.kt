@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -16,7 +17,6 @@ import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.isAnnotationClass
@@ -182,7 +182,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
               keyTypeArg.type?.let { keyType ->
                 val isJavaClassType =
                   session.metroFirBuiltIns.options.enableKClassToClassInterop &&
-                    keyType.classLikeLookupTagIfAny?.classId == Symbols.ClassIds.JavaLangClass
+                    keyType.classLikeLookupTagIfAny?.classId == MetroIds.ClassIds.JavaLangClass
                 if (
                   keyType.isPrimitive ||
                     keyType.isString ||
@@ -214,7 +214,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
                         )
                       } else if (
                         with(session.compatContext) {
-                          mapKey.getBooleanArgumentCompat(Symbols.Names.unwrapValue, session)
+                          mapKey.getBooleanArgumentCompat(MetroIds.Names.unwrapValue, session)
                         } != false
                       ) {
                         reporter.reportOn(

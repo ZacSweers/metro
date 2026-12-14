@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -21,7 +22,6 @@ import dev.zacsweers.metro.compiler.ir.hasStarArgument
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.regularParameters
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.wasm.ir2wasm.allSuperInterfaces
@@ -415,7 +415,7 @@ private class CircuitIrFactoryTargetResolver(
     return if (isAlreadyWrapped(paramType)) {
       paramType
     } else {
-      builtinsFinder.findClass(Symbols.ClassIds.metroProvider)!!.typeWith(paramType)
+      builtinsFinder.findClass(MetroIds.ClassIds.metroProvider)!!.typeWith(paramType)
     }
   }
 
@@ -589,12 +589,12 @@ private class CircuitIrFactoryTransformer(
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
 
   private val composableAnnotationCtor by lazy {
-    builtinsFinder.findClass(Symbols.ClassIds.Composable)!!.constructors.first()
+    builtinsFinder.findClass(MetroIds.ClassIds.Composable)!!.constructors.first()
   }
 
   /** Cached invoke() symbol for metro's Provider type. */
   private val providerInvokeFunction: IrSimpleFunctionSymbol by lazy {
-    builtinsFinder.findClass(Symbols.ClassIds.metroProvider)!!.functions.first {
+    builtinsFinder.findClass(MetroIds.ClassIds.metroProvider)!!.functions.first {
       it.owner.name.asString() == "invoke"
     }
   }
@@ -1132,7 +1132,7 @@ private class CircuitIrFactoryTransformer(
     val constructor = context(pluginContext) { implementation.addDefaultConstructor() }
     val content = implementation.abstractFunctions().single()
     content.finalizeFakeOverride(implementation.thisReceiver!!)
-    if (!content.isAnnotatedWithAny(setOf(Symbols.ClassIds.Composable))) {
+    if (!content.isAnnotatedWithAny(setOf(MetroIds.ClassIds.Composable))) {
       content.addAnnotationCompat(
         pluginContext.createIrBuilder(content.symbol).run {
           with(compatContext) {
@@ -1274,7 +1274,7 @@ private class CircuitIrFactoryTransformer(
 // Keep factory declarations and create() bodies in sync with the wrappers recognized by FIR.
 internal val ClassIds.circuitWrapperTypes: Set<ClassId>
   get() = buildSet {
-    addAll(Symbols.ClassIds.commonMetroProviders)
+    addAll(MetroIds.ClassIds.commonMetroProviders)
     addAll(providerTypes)
     addAll(lazyTypes)
     addAll(suspendProviderModelingTypes)

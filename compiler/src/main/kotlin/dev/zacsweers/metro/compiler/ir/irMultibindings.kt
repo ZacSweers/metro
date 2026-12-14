@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.Origins
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.graph.computeMultibindingId
 import dev.zacsweers.metro.compiler.graph.createMapBindingId
@@ -13,7 +14,6 @@ import dev.zacsweers.metro.compiler.graph.identity.ConstantKind
 import dev.zacsweers.metro.compiler.graph.multibindingElementId
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.ir.UNDEFINED_OFFSET
 import org.jetbrains.kotlin.ir.builders.irString
@@ -118,7 +118,7 @@ internal fun IrTypeKey.transformIfIntoMultibinding(
 context(context: IrMetroContext)
 private fun IrOverridableDeclaration<*>.generatedElementId(mapKey: IrAnnotation?): String? {
   val holder = parentClassOrNull ?: return null
-  val marker = holder.getAnnotation(Symbols.FqNames.MetroContribution) ?: return null
+  val marker = holder.getAnnotation(MetroIds.FqNames.MetroContribution) ?: return null
   val scope = marker.scopeOrNull() ?: return null
   val origin = holder.originClassId() ?: return null
 
@@ -182,7 +182,7 @@ internal fun shouldUnwrapMapKeyValues(mapKey: IrConstructorCall): Boolean {
 context(context: IrMetroContext)
 internal fun hasImplicitClassKey(mapKey: IrConstructorCall): Boolean {
   val mapKeyMapKeyAnnotation = mapKey.annotationClass.explicitMapKeyAnnotation()?.ir ?: return false
-  return mapKeyMapKeyAnnotation.getConstBooleanArgumentOrNull(Symbols.Names.implicitClassKey) ==
+  return mapKeyMapKeyAnnotation.getConstBooleanArgumentOrNull(MetroIds.Names.implicitClassKey) ==
     true
 }
 

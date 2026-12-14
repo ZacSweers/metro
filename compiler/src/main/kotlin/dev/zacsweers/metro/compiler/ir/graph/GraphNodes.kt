@@ -6,6 +6,7 @@ import androidx.collection.MutableScatterMap
 import dev.zacsweers.metro.compiler.BitFieldBuilder
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.MetroClassIds
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticHeadlines
@@ -90,7 +91,6 @@ import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import java.util.EnumSet
@@ -280,7 +280,7 @@ internal class GraphNodes(
         val sourceGraph = graphDeclaration.sourceGraphIfMetroGraph
         val mergesContributionsInIr =
           options.generateClassesInIr ||
-            sourceGraph.hasAnnotation(Symbols.ClassIds.mergeContributionsInIr)
+            sourceGraph.hasAnnotation(MetroIds.ClassIds.mergeContributionsInIr)
         return graphDeclaration.origin.isSyntheticGeneratedGraph || mergesContributionsInIr
       }
 
@@ -400,7 +400,7 @@ internal class GraphNodes(
       return buildSet {
         val implicitScope =
           dependencyGraphAnno
-            ?.classReferenceArgument(Symbols.Names.scope, fallbackIndex = 0)
+            ?.classReferenceArgument(MetroIds.Names.scope, fallbackIndex = 0)
             ?.let { scopeArg ->
               scopeArg.classType.rawTypeOrNull()?.let {
                 aggregationScopes += it.classIdOrFail
@@ -415,7 +415,7 @@ internal class GraphNodes(
           add(IrAnnotation(implicitScope))
           val additionalScopeArgs =
             dependencyGraphAnno.classReferenceArrayArgument(
-              Symbols.Names.additionalScopes,
+              MetroIds.Names.additionalScopes,
               fallbackIndex = 1,
             )
           for (scopeArg in additionalScopeArgs) {

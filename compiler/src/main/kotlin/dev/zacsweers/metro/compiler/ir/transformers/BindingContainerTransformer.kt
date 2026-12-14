@@ -8,6 +8,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
@@ -97,8 +98,6 @@ import dev.zacsweers.metro.compiler.proto.ProviderFactoryProto
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.providerFactoryClassId
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import java.util.EnumSet
@@ -206,7 +205,7 @@ internal class BindingContainerTransformer(
 
     if (declaration.isExternalParent) {
       return loadExternalBindingContainer(declaration, declarationFqName, graphProto)
-    } else if (declaration.name == Symbols.Names.BindsMirrorClass) {
+    } else if (declaration.name == MetroIds.Names.BindsMirrorClass) {
       cache.putIfAbsent(declarationFqName, Optional.empty())
       return null
     }
@@ -428,7 +427,7 @@ internal class BindingContainerTransformer(
         // the invoke override directly later
         factoryCls
           .addFunction(
-            Symbols.StringNames.INVOKE,
+            MetroIds.StringNames.INVOKE,
             factoryTargetType,
             isFakeOverride = true,
             isSuspend = reference.isSuspend,
@@ -441,7 +440,7 @@ internal class BindingContainerTransformer(
             addHiddenFromObjCAnnotation(it)
             if (
               options.generateClassesInIr ||
-                !reference.parent.owner.hasAnnotation(Symbols.ClassIds.irOnlyFactories)
+                !reference.parent.owner.hasAnnotation(MetroIds.ClassIds.irOnlyFactories)
             ) {
               metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(it)
             }
@@ -460,7 +459,7 @@ internal class BindingContainerTransformer(
                     kind = IrParameterKind.Regular,
                     ir =
                       it.asValueParameter.deepCopyWithSymbols(reference.parameters.ir).apply {
-                        this.name = Symbols.Names.instance
+                        this.name = MetroIds.Names.instance
                         this.origin = Origins.InstanceParameter
                       },
                   ),
@@ -593,7 +592,7 @@ internal class BindingContainerTransformer(
             annotations = reference.annotations,
             registerAsMetadataVisible =
               options.generateClassesInIr ||
-                !reference.parent.owner.hasAnnotation(Symbols.ClassIds.irOnlyFactories),
+                !reference.parent.owner.hasAnnotation(MetroIds.ClassIds.irOnlyFactories),
           )
         }
       }
@@ -738,7 +737,7 @@ internal class BindingContainerTransformer(
 
       // Check if property has @JvmField - if so, we use backing field instead of getter
       val backingField = property.backingField
-      val hasJvmField = backingField?.hasAnnotation(Symbols.ClassIds.JvmField) == true
+      val hasJvmField = backingField?.hasAnnotation(MetroIds.ClassIds.JvmField) == true
 
       // Prefer getter if available, otherwise use backing field
       val getter = property.getter
@@ -1106,8 +1105,7 @@ internal class BindingContainerTransformer(
 
     if (graphProto == null) {
       if (options.enableDaggerRuntimeInterop) {
-        val moduleAnno =
-          declaration.findAnnotations(DaggerSymbols.ClassIds.DAGGER_MODULE).firstOrNull()
+        val moduleAnno = declaration.findAnnotations(MetroIds.ClassIds.daggerModule).firstOrNull()
 
         if (moduleAnno != null) {
           // It's a dagger module! Iterate over its Provides and Binds
@@ -1474,7 +1472,7 @@ internal class BindingContainerTransformer(
 
     val factoryClass = providerFactory.factoryClass
     // TODO the if check here is if/when we move factory gen totally to IR
-    if (!factoryClass.hasAnnotation(Symbols.ClassIds.ComptimeOnly)) {
+    if (!factoryClass.hasAnnotation(MetroIds.ClassIds.ComptimeOnly)) {
       factoryClass.addAnnotationCompat(
         buildAnnotation(factoryClass.symbol, metroSymbols.comptimeOnlyAnnotationConstructor),
       )
@@ -1597,7 +1595,7 @@ internal class BindingContainerTransformer(
   }
 
   private fun IrClass.shouldGenerateProviderFactoryInIr(): Boolean {
-    return options.generateClassesInIr || hasAnnotation(Symbols.ClassIds.irOnlyFactories)
+    return options.generateClassesInIr || hasAnnotation(MetroIds.ClassIds.irOnlyFactories)
   }
 
   /**
@@ -1649,7 +1647,8 @@ private fun daggerProviderFunctionNameOf(
 private fun IrClass.daggerProviderNewInstanceNameOrNull(): Name? {
   val newInstanceFunction =
     simpleFunctions().singleOrNull { function ->
-      function.name != Symbols.Names.create && function.name != Symbols.Names.createFactoryProvider
+      function.name != MetroIds.Names.create &&
+        function.name != MetroIds.Names.createFactoryProvider
     }
   return newInstanceFunction?.name
 }

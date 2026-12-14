@@ -5,21 +5,20 @@ package dev.zacsweers.metro.compiler.symbols
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.MetroClassIds
-import dev.zacsweers.metro.compiler.MetroHints
+import dev.zacsweers.metro.compiler.MetroIds.ClassIds
+import dev.zacsweers.metro.compiler.MetroIds.FqNames
+import dev.zacsweers.metro.compiler.MetroIds.Names
+import dev.zacsweers.metro.compiler.MetroIds.StringNames
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols.FqNames.kotlinCollectionsPackageFqn
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
-import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
-import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
@@ -34,272 +33,22 @@ import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.getPropertyGetter
 import org.jetbrains.kotlin.ir.util.hasShape
-import org.jetbrains.kotlin.ir.util.kotlinPackageFqn
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
-import org.jetbrains.kotlin.name.FqName
-import org.jetbrains.kotlin.name.JsStandardClassIds
-import org.jetbrains.kotlin.name.JvmStandardClassIds
 import org.jetbrains.kotlin.name.StandardClassIds
 
 @SingleIn(IrScope::class)
 @Inject
 internal class Symbols(
-  private val moduleFragment: IrModuleFragment,
   val pluginContext: IrPluginContext,
-  private val compatContext: CompatContext,
   private val builtinsFinder: CompatContext.DeclarationFinderCompat,
   val classIds: dev.zacsweers.metro.compiler.ClassIds,
   val options: MetroOptions,
 ) {
-  object StringNames {
-    const val ADDITIONAL_SCOPES = "additionalScopes"
-    const val ASSISTED = "Assisted"
-    const val AS_DAGGER_INTERNAL_PROVIDER = "asDaggerInternalProvider"
-    const val AS_DAGGER_MEMBERS_INJECTOR = "asDaggerMembersInjector"
-    const val AS_GUICE_MEMBERS_INJECTOR = "asGuiceMembersInjector"
-    const val AS_GUICE_PROVIDER = "asGuiceProvider"
-    const val AS_JAKARTA_PROVIDER = "asJakartaProvider"
-    const val AS_JAVAX_PROVIDER = "asJavaxProvider"
-    const val AS_METRO_MEMBERS_INJECTOR = "asMetroMembersInjector"
-    const val AS_METRO_PROVIDER = "asMetroProvider"
-    const val BINDING = "binding"
-    const val BOUND_TYPE = "boundType"
-    const val COMPOSABLE = "Composable"
-    const val CONTEXT = "context"
-    const val CONTRIBUTED = "contributed"
-    const val CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT = "contribution_provider"
-    const val CREATE = "create"
-    const val CREATE_FACTORY_PROVIDER = "createFactoryProvider"
-    const val CREATE_GRAPH = "createGraph"
-    const val CREATE_GRAPH_FACTORY = "createGraphFactory"
-    const val CREATE_DYNAMIC_GRAPH = "createDynamicGraph"
-    const val CREATE_DYNAMIC_GRAPH_FACTORY = "createDynamicGraphFactory"
-    const val ELEMENTS_INTO_SET = "ElementsIntoSet"
-    const val ERROR = "error"
-    const val EXCLUDE = "exclude" // Anvil
-    const val EXCLUDES = "excludes"
-    const val EXTENDS = "Extends"
-    const val FACTORY = "factory"
-    const val GET = "get"
-    const val GRAPH = "graph"
-    const val IGNORE_QUALIFIER = "ignoreQualifier"
-    const val INCLUDES = "Includes"
-    const val INJECT = "Inject"
-    const val INJECTED_FUNCTION_CLASS = "InjectedFunctionClass"
-    const val INJECT_MEMBERS = "injectMembers"
-    const val INTO_MAP = "IntoMap"
-    const val INTO_SET = "IntoSet"
-    const val IMPL = "Impl"
-    const val INVOKE = "invoke"
-    const val MULTIBINDING = "multibinding"
-    const val METRO_CONTRIBUTION_NAME_PREFIX = "MetroContribution"
-    const val METRO_FACTORY = "MetroFactory"
-    const val METRO_HINTS_PACKAGE = MetroHints.PACKAGE_NAME
-    // Weird but here to defeat shadow jar
-    val METRO_RUNTIME_PACKAGE = listOf("dev", "zacsweers", "metro").joinToString(".")
-    val METRO_RUNTIME_INTERNAL_PACKAGE = "${METRO_RUNTIME_PACKAGE}.internal"
-    const val DECLARATION_MIRROR = "declarationMirror"
-    const val NEW_INSTANCE = "newInstance"
-    const val NON_RESTARTABLE_COMPOSABLE = "NonRestartableComposable"
-    const val PRIORITY = "priority"
-    const val PROVIDER = "provider"
-    const val PROVIDES = "Provides"
-    const val CALLABLE_METADATA = "CallableMetadata"
-    const val RANK = "rank"
-    const val REPLACES = "replaces"
-    const val SCOPE = "scope"
-    const val SINGLE_IN = "SingleIn"
-    const val STABLE = "Stable"
-  }
-
-  object FqNames {
-    // Weird but here to defeat shadow jar
-    val androidxTracing = FqName(listOf("androidx", "tracing").joinToString("."))
-    val composeRuntime = FqName("androidx.compose.runtime")
-    val javaUtil = FqName("java.util")
-    val kotlinCollectionsPackageFqn = StandardClassIds.BASE_COLLECTIONS_PACKAGE
-    val metroHintsPackage = MetroHints.packageFqName
-    val metroRuntimeInternalPackage = FqName(StringNames.METRO_RUNTIME_INTERNAL_PACKAGE)
-    val metroRuntimePackage = FqName(StringNames.METRO_RUNTIME_PACKAGE)
-    val metroTraceInternalPackage = FqName("dev.zacsweers.metro.trace.internal")
-    val GraphFactoryInvokeFunctionMarkerClass =
-      metroRuntimeInternalPackage.child("GraphFactoryInvokeFunctionMarker".asName())
-    val CallableMetadataClass =
-      metroRuntimeInternalPackage.child(StringNames.CALLABLE_METADATA.asName())
-    val MetroContribution = MetroClassIds.metroContribution.asSingleFqName()
-
-    fun scopeHint(scopeClassId: ClassId): FqName {
-      return CallableIds.scopeHint(scopeClassId).asSingleFqName()
-    }
-  }
-
-  object CallableIds {
-    fun scopeHint(scopeClassId: ClassId): CallableId {
-      return MetroHints.hintCallableId(scopeClassId)
-    }
-
-    fun scopedInjectClassHint(scopeAnnotation: IrAnnotation): CallableId {
-      return CallableId(
-        FqNames.metroHintsPackage,
-        ("scopedInjectClassHintFor" + scopeAnnotation.hashCode()).asName(),
-      )
-    }
-  }
-
-  object ClassIds {
-    val Composable = ClassId(FqNames.composeRuntime, StringNames.COMPOSABLE.asName())
-    val ExposeImplBinding = MetroClassIds.exposeImplBinding
-    val HiddenFromObjC = ClassId(FqName("kotlin.native"), "HiddenFromObjC".asName())
-    val GraphFactoryInvokeFunctionMarkerClass =
-      ClassId(FqNames.metroRuntimeInternalPackage, "GraphFactoryInvokeFunctionMarker".asName())
-    val HasMemberInjections = MetroClassIds.hasMemberInjections
-    val JavaOptional = ClassId(FqNames.javaUtil, Names.Optional)
-    val JavaLangClass = ClassId(FqName("java.lang"), "Class".asName())
-    val JvmField = JvmStandardClassIds.Annotations.JvmField
-    val JvmStatic = JvmStandardClassIds.Annotations.JvmStatic
-    val JsStatic = JsStandardClassIds.Annotations.JsStatic
-    val Lazy = MetroClassIds.lazy
-    val MembersInjector = ClassId(FqNames.metroRuntimePackage, Names.membersInjector)
-    val MultibindingElement = MetroClassIds.multibindingElement
-    val NonRestartableComposable =
-      ClassId(FqNames.composeRuntime, StringNames.NON_RESTARTABLE_COMPOSABLE.asName())
-    val CallableMetadata =
-      ClassId(FqNames.metroRuntimeInternalPackage, StringNames.CALLABLE_METADATA.asName())
-    val ComptimeOnly = ClassId(FqNames.metroRuntimeInternalPackage, "ComptimeOnly".asName())
-    val ByteFactory = ClassId(FqNames.metroRuntimeInternalPackage, "ByteFactory".asName())
-    val ShortFactory = ClassId(FqNames.metroRuntimeInternalPackage, "ShortFactory".asName())
-    val IntFactory = ClassId(FqNames.metroRuntimeInternalPackage, "IntFactory".asName())
-    val LongFactory = ClassId(FqNames.metroRuntimeInternalPackage, "LongFactory".asName())
-    val BooleanFactory = ClassId(FqNames.metroRuntimeInternalPackage, "BooleanFactory".asName())
-    val CharFactory = ClassId(FqNames.metroRuntimeInternalPackage, "CharFactory".asName())
-    val FloatFactory = ClassId(FqNames.metroRuntimeInternalPackage, "FloatFactory".asName())
-    val DoubleFactory = ClassId(FqNames.metroRuntimeInternalPackage, "DoubleFactory".asName())
-    val Stable = ClassId(FqNames.composeRuntime, StringNames.STABLE.asName())
-    val Throws = ClassId(StandardClassIds.BASE_KOTLIN_PACKAGE, "Throws".asName())
-    val IllegalStateException =
-      ClassId(StandardClassIds.BASE_KOTLIN_PACKAGE, "IllegalStateException".asName())
-    val graphExtension = MetroClassIds.graphExtension
-    val graphExtensionFactory = MetroClassIds.graphExtensionFactory
-    val metroAssisted = MetroClassIds.assisted
-    val metroAssistedMarker =
-      ClassId(FqNames.metroRuntimeInternalPackage, "AssistedMarker".asName())
-    val metroBinds = MetroClassIds.binds
-    val metroContribution = MetroClassIds.metroContribution
-    val metroFactory = ClassId(FqNames.metroRuntimeInternalPackage, Names.FactoryClass)
-    val metroSuspendFactory =
-      ClassId(FqNames.metroRuntimeInternalPackage, Names.SuspendFactoryClass)
-    val metroIncludes = MetroClassIds.includes
-    val metroInject = MetroClassIds.inject
-    val metroInjectedFunctionClass =
-      ClassId(FqNames.metroRuntimeInternalPackage, StringNames.INJECTED_FUNCTION_CLASS.asName())
-    val metroIntoMap = MetroClassIds.intoMap
-    val metroIntoSet = MetroClassIds.intoSet
-    val metroImplMarker = ClassId(FqNames.metroRuntimeInternalPackage, "MetroImplMarker".asName())
-    val mergeContributionsInIr =
-      ClassId(FqNames.metroRuntimePackage, "MergeContributionsInIr".asName())
-    val irOnlyFactories = ClassId(FqNames.metroRuntimeInternalPackage, "IROnlyFactories".asName())
-    val metroOrigin = MetroClassIds.origin
-    val metroProvider = MetroClassIds.provider
-    val metroSuspendProvider = MetroClassIds.suspendProvider
-    val metroSuspendLazy = MetroClassIds.suspendLazy
-    val metroSyncSuspendProvider =
-      ClassId(FqNames.metroRuntimeInternalPackage, "SyncSuspendProvider".asName())
-    val metroProvides = MetroClassIds.provides
-    val metroSingleIn = MetroClassIds.singleIn
-    val metroInstanceFactory =
-      ClassId(FqNames.metroRuntimeInternalPackage, "InstanceFactory".asName())
-    val metroTraceContext = ClassId(FqNames.metroTraceInternalPackage, "MetroTraceContext".asName())
-    val tracer = ClassId(FqNames.androidxTracing, "Tracer".asName())
-    val tracedMembersInjector =
-      ClassId(FqNames.metroTraceInternalPackage, "TracedMembersInjector".asName())
-    val tracedProvider = ClassId(FqNames.metroTraceInternalPackage, "TracedProvider".asName())
-    val tracedSuspendProvider =
-      ClassId(FqNames.metroTraceInternalPackage, "TracedSuspendProvider".asName())
-
-    val function0 = MetroClassIds.function0
-    val suspendFunction0 = MetroClassIds.suspendFunction0
-
-    val commonMetroProviders =
-      setOf(metroProvider, metroFactory, metroSuspendFactory, metroInstanceFactory)
-  }
-
-  object Names {
-    val Assisted = StringNames.ASSISTED.asName()
-    val Binds = "Binds".asName()
-    val BindsMirrorClass = "BindsMirror".asName()
-    val DefaultBinding = "DefaultBinding".asName()
-    val DefaultBindingMirrorClass = "DefaultBindingMirror".asName()
-    val Container = "Container".asName()
-    val FactoryClass = "Factory".asName()
-    val SuspendFactoryClass = "SuspendFactory".asName()
-    val MetroContributionNamePrefix = StringNames.METRO_CONTRIBUTION_NAME_PREFIX.asName()
-    val MetroFactory = StringNames.METRO_FACTORY.asName()
-    val Impl = StringNames.IMPL.asName()
-    val MetroMembersInjector = "MetroMembersInjector".asName()
-    val Optional = "Optional".asName()
-    val ProviderClass = "Provider".asName()
-    val SuspendProviderClass = "SuspendProvider".asName()
-    val Provides = StringNames.PROVIDES.asName()
-    val additionalScopes = StringNames.ADDITIONAL_SCOPES.asName()
-    val asContribution = "asContribution".asName()
-    val binding = StringNames.BINDING.asName()
-    val bindingContainers = "bindingContainers".asName()
-    val builder = "builder".asName()
-    val boundType = StringNames.BOUND_TYPE.asName()
-    val context = StringNames.CONTEXT.asName()
-    val contributed = StringNames.CONTRIBUTED.asName()
-    val create = StringNames.CREATE.asName()
-    val createFactoryProvider = StringNames.CREATE_FACTORY_PROVIDER.asName()
-    val createGraph = StringNames.CREATE_GRAPH.asName()
-    val createGraphFactory = StringNames.CREATE_GRAPH_FACTORY.asName()
-    val createDynamicGraph = StringNames.CREATE_DYNAMIC_GRAPH.asName()
-    val createDynamicGraphFactory = StringNames.CREATE_DYNAMIC_GRAPH_FACTORY.asName()
-    val defaultBindingFunction = "defaultBinding".asName()
-    val delegateFactory = "delegateFactory".asName()
-    val error = StringNames.ERROR.asName()
-    val exclude = StringNames.EXCLUDE.asName()
-    val excludes = StringNames.EXCLUDES.asName()
-    val factory = StringNames.FACTORY.asName()
-    val graph = StringNames.GRAPH.asName()
-    val ignoreQualifier = StringNames.IGNORE_QUALIFIER.asName()
-    val includes = "includes".asName()
-    val injectMembers = StringNames.INJECT_MEMBERS.asName()
-    val instance = "instance".asName()
-    val invoke = StringNames.INVOKE.asName()
-    val membersInjector = "MembersInjector".asName()
-    val declarationMirror = StringNames.DECLARATION_MIRROR.asName()
-    val multibinding = StringNames.MULTIBINDING.asName()
-    val modules = "modules".asName()
-    val newInstance = StringNames.NEW_INSTANCE.asName()
-    val priority = StringNames.PRIORITY.asName()
-    val provider = StringNames.PROVIDER.asName()
-    val rank = StringNames.RANK.asName()
-    val receiver = "receiver".asName()
-    val replaces = StringNames.REPLACES.asName()
-    val subcomponents = "subcomponents".asName()
-    val scope = StringNames.SCOPE.asName()
-    val unwrapValue = "unwrapValue".asName()
-    val implicitClassKey = "implicitClassKey".asName()
-  }
-
-  private val metroRuntime: IrPackageFragment by irLazy {
-    moduleFragment.createPackage(StringNames.METRO_RUNTIME_PACKAGE, compatContext)
-  }
-  private val metroRuntimeInternal: IrPackageFragment by irLazy {
-    moduleFragment.createPackage(StringNames.METRO_RUNTIME_INTERNAL_PACKAGE, compatContext)
-  }
-  private val stdlib: IrPackageFragment by irLazy {
-    moduleFragment.createPackage(kotlinPackageFqn.asString(), compatContext)
-  }
-  private val stdlibCollections: IrPackageFragment by irLazy {
-    moduleFragment.createPackage(kotlinCollectionsPackageFqn.asString(), compatContext)
-  }
-
   /** Getter for the `kotlin.jvm.java` extension property on `KClass<T>` -> `Class<T>`. */
   val kClassJavaPropertyGetter: IrSimpleFunctionSymbol? by irLazy {
     builtinsFinder
-      .findProperties(CallableId(FqName("kotlin.jvm"), "java".asName()))
+      .findProperties(CallableId(FqNames.kotlinJvm, "java".asName()))
       .firstOrNull()
       ?.owner
       ?.getter
@@ -313,7 +62,7 @@ internal class Symbols(
   /** `kotlin.collections.mapKeys` extension function for Map. */
   val mapKeysFunction: IrSimpleFunctionSymbol by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(kotlinCollectionsPackageFqn, "mapKeys".asName()))
+      .findFunctions(CallableId(FqNames.kotlinCollectionsPackageFqn, "mapKeys".asName()))
       .first()
   }
 
@@ -328,88 +77,81 @@ internal class Symbols(
       .symbol
   }
 
-  val metroFrameworkSymbols = MetroFrameworkSymbols(metroRuntimeInternal, builtinsFinder)
+  val metroFrameworkSymbols = MetroFrameworkSymbols(builtinsFinder)
 
-  private val daggerSymbols: DaggerSymbols?
+  private val daggerSymbols =
+    if (options.enableDaggerRuntimeInterop) {
+      DaggerSymbols(builtinsFinder, metroFrameworkSymbols)
+    } else {
+      null
+    }
 
   fun requireDaggerSymbols(): DaggerSymbols =
     daggerSymbols ?: reportCompilerBug("Dagger symbols are not available!")
 
-  var guiceSymbols: GuiceSymbols? = null
-    private set
+  private val guiceSymbols =
+    if (options.enableGuiceRuntimeInterop) {
+      GuiceSymbols(builtinsFinder, metroFrameworkSymbols)
+    } else {
+      null
+    }
 
-  fun requireGuiceSymbols(): GuiceSymbols =
-    guiceSymbols ?: reportCompilerBug("Guice symbols are not available!")
-
-  val providerTypeConverter: ProviderTypeConverter
-
-  init {
-    val frameworks = mutableListOf<ProviderFramework>()
-    val metroProviderFramework =
-      MetroProviderFramework(metroFrameworkSymbols, options.enableFunctionProviders)
-    // Metro is always first (canonical representation)
-    frameworks.add(metroProviderFramework)
-
-    var jakartaSymbolsAdded = false
-
-    daggerSymbols =
-      if (options.enableDaggerRuntimeInterop) {
-        DaggerSymbols(moduleFragment, compatContext, builtinsFinder).also { daggerSymbols ->
-          val javaxSymbols =
-            JavaxSymbols(moduleFragment, compatContext, builtinsFinder, daggerSymbols)
-          val jakartaSymbols =
-            JakartaSymbols(moduleFragment, compatContext, builtinsFinder, daggerSymbols)
-          val javaxFramework = JavaxProviderFramework(javaxSymbols).also { frameworks += it }
-          val jakartaFramework = JakartaProviderFramework(jakartaSymbols).also { frameworks += it }
-          frameworks +=
-            DaggerProviderFramework(daggerSymbols, listOf(javaxFramework, jakartaFramework))
-          jakartaSymbolsAdded = true
-          daggerSymbols.jakartaSymbols = jakartaSymbols
+  val providerTypeConverter =
+    ProviderTypeConverter(
+      MetroProviderFramework(metroFrameworkSymbols, options.enableFunctionProviders),
+      buildMap {
+        if (daggerSymbols == null && guiceSymbols == null) {
+          return@buildMap
         }
-      } else {
-        null
-      }
 
-    guiceSymbols =
-      if (options.enableGuiceRuntimeInterop) {
-        GuiceSymbols(moduleFragment, compatContext, builtinsFinder, metroFrameworkSymbols).also {
-          guiceSymbols ->
-          // Guice dropped javax in 7.x, so we only need jakarta
-          val jakartaFramework =
-            if (!jakartaSymbolsAdded) {
-              val jakartaSymbols =
-                JakartaSymbols(moduleFragment, compatContext, builtinsFinder, guiceSymbols)
-              JakartaProviderFramework(jakartaSymbols).also { frameworks += it }
-            } else {
-              // Reuse the already-added jakarta framework (from Dagger)
-              frameworks.filterIsInstance<JakartaProviderFramework>().first()
-            }
-          frameworks += GuiceProviderFramework(guiceSymbols, listOf(jakartaFramework))
+        // Guice 7 and Dagger share the Jakarta provider adapter.
+        val jakarta =
+          InteropProviderFramework(
+            builtinsFinder,
+            FqNames.jakartaInterop,
+            StringNames.AS_JAKARTA_PROVIDER,
+          )
+        put(ClassIds.jakartaProvider, jakarta)
+
+        if (daggerSymbols != null) {
+          put(
+            ClassIds.javaxProvider,
+            InteropProviderFramework(
+              builtinsFinder,
+              FqNames.javaxInterop,
+              StringNames.AS_JAVAX_PROVIDER,
+            ),
+          )
+          val dagger = DaggerProviderFramework(daggerSymbols, jakarta)
+
+          for (type in ClassIds.daggerPrimitives) {
+            put(type, dagger)
+          }
         }
-      } else {
-        null
-      }
 
-    providerTypeConverter = ProviderTypeConverter(metroProviderFramework, frameworks)
-  }
+        if (guiceSymbols != null) {
+          put(
+            ClassIds.guiceProvider,
+            InteropProviderFramework(
+              builtinsFinder,
+              FqNames.guiceInterop,
+              StringNames.AS_GUICE_PROVIDER,
+            ),
+          )
+        }
+      },
+    )
 
   fun providerSymbolsFor(type: IrType?): FrameworkSymbols {
     val classId = type?.classOrNull?.owner?.classId ?: return metroFrameworkSymbols
 
-    // Check Dagger interop
-    if (options.enableDaggerRuntimeInterop) {
-      val daggerSymbols = requireDaggerSymbols()
-      if (classId in daggerSymbols.primitives) {
-        return daggerSymbols
-      }
+    // Dagger owns Jakarta multibindings when both integrations are enabled.
+    if (daggerSymbols != null && classId in daggerSymbols.primitives) {
+      return daggerSymbols
     }
 
-    // Check Guice interop
-    if (options.enableGuiceRuntimeInterop) {
-      val guiceSymbols = requireGuiceSymbols()
-      if (classId in guiceSymbols.primitives) {
-        return guiceSymbols
-      }
+    if (guiceSymbols != null && classId in guiceSymbols.primitives) {
+      return guiceSymbols
     }
 
     return metroFrameworkSymbols
@@ -457,31 +199,31 @@ internal class Symbols(
 
   val asContribution: IrSimpleFunctionSymbol by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(metroRuntime.packageFqName, Names.asContribution))
+      .findFunctions(CallableId(FqNames.metroRuntimePackage, Names.asContribution))
       .single()
   }
 
   val metroCreateGraph: IrSimpleFunctionSymbol by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(metroRuntime.packageFqName, "createGraph".asName()))
+      .findFunctions(CallableId(FqNames.metroRuntimePackage, "createGraph".asName()))
       .first()
   }
 
   val metroCreateGraphFactory: IrSimpleFunctionSymbol by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(metroRuntime.packageFqName, "createGraphFactory".asName()))
+      .findFunctions(CallableId(FqNames.metroRuntimePackage, "createGraphFactory".asName()))
       .first()
   }
 
   val metroCreateDynamicGraph: IrSimpleFunctionSymbol by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(metroRuntime.packageFqName, "createDynamicGraph".asName()))
+      .findFunctions(CallableId(FqNames.metroRuntimePackage, "createDynamicGraph".asName()))
       .first()
   }
 
   val metroCreateDynamicGraphFactory: IrSimpleFunctionSymbol by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(metroRuntime.packageFqName, "createDynamicGraphFactory".asName()))
+      .findFunctions(CallableId(FqNames.metroRuntimePackage, "createDynamicGraphFactory".asName()))
       .first()
   }
 
@@ -528,30 +270,6 @@ internal class Symbols(
       .single()
   }
 
-  private val doubleCheck: IrClassSymbol by irLazy {
-    builtinsFinder.findClass(ClassId(metroRuntimeInternal.packageFqName, "DoubleCheck".asName()))!!
-  }
-  val doubleCheckCompanionObject by irLazy { doubleCheck.owner.companionObject()!!.symbol }
-  val doubleCheckProvider by irLazy { doubleCheckCompanionObject.requireSimpleFunction("provider") }
-
-  private val providerOfLazy: IrClassSymbol by irLazy {
-    builtinsFinder.findClass(
-      ClassId(metroRuntimeInternal.packageFqName, "ProviderOfLazy".asName()),
-    )!!
-  }
-  val providerOfLazyCompanionObject by irLazy { providerOfLazy.owner.companionObject()!!.symbol }
-  val providerOfLazyCreate: IrFunctionSymbol by irLazy {
-    providerOfLazyCompanionObject.requireSimpleFunction(StringNames.CREATE)
-  }
-
-  private val instanceFactory: IrClassSymbol by irLazy {
-    builtinsFinder.findClass(ClassIds.metroInstanceFactory)!!
-  }
-  val instanceFactoryCompanionObject by irLazy { instanceFactory.owner.companionObject()!!.symbol }
-  val instanceFactoryInvoke: IrFunctionSymbol by irLazy {
-    instanceFactoryCompanionObject.requireSimpleFunction(StringNames.INVOKE)
-  }
-
   val multibindingElement: IrConstructorSymbol by irLazy {
     builtinsFinder.findClass(ClassIds.MultibindingElement)!!.constructors.first()
   }
@@ -581,17 +299,11 @@ internal class Symbols(
   }
 
   val bindingContainerConstructor: IrConstructorSymbol by irLazy {
-    builtinsFinder
-      .findClass(ClassId(metroRuntime.packageFqName, "BindingContainer".asName()))!!
-      .constructors
-      .first()
+    builtinsFinder.findClass(MetroClassIds.bindingContainer)!!.constructors.first()
   }
 
   val contributesToConstructor: IrConstructorSymbol by irLazy {
-    builtinsFinder
-      .findClass(ClassId(metroRuntime.packageFqName, "ContributesTo".asName()))!!
-      .constructors
-      .first()
+    builtinsFinder.findClass(MetroClassIds.contributesTo)!!.constructors.first()
   }
 
   val originConstructor: IrConstructorSymbol by irLazy {
@@ -606,29 +318,19 @@ internal class Symbols(
     builtinsFinder.findClass(ClassIds.JsStatic)?.constructors?.first()
   }
 
-  val throwsAnnotationConstructor: IrConstructorSymbol? by irLazy {
-    // For some reason this isn't visible until 2.3.0?
-    builtinsFinder.findClass(ClassIds.Throws)?.constructors?.first()
-  }
-
-  val illegalStateExceptionClassSymbol: IrClassSymbol by irLazy {
-    builtinsFinder.findClass(ClassIds.IllegalStateException)!!
-  }
-
-  val metroProvider: IrClassSymbol by irLazy {
-    builtinsFinder.findClass(ClassId(metroRuntime.packageFqName, "Provider".asName()))!!
-  }
+  val metroProvider: IrClassSymbol
+    get() = metroFrameworkSymbols.canonicalProviderType
 
   val metroProviderFunction: IrSimpleFunctionSymbol by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(metroRuntime.packageFqName, "provider".asName()))
+      .findFunctions(CallableId(FqNames.metroRuntimePackage, "provider".asName()))
       .single()
   }
 
   /** `providerOf(value)`, which returns an already-boxed `InstanceFactory` as a `Provider`. */
   val metroProviderOfFunction: IrSimpleFunctionSymbol by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(metroRuntime.packageFqName, "providerOf".asName()))
+      .findFunctions(CallableId(FqNames.metroRuntimePackage, "providerOf".asName()))
       .single()
   }
 
@@ -650,7 +352,7 @@ internal class Symbols(
 
   val metroSuspendProviderFunction: IrSimpleFunctionSymbol by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(metroRuntime.packageFqName, "suspendProvider".asName()))
+      .findFunctions(CallableId(FqNames.metroRuntimePackage, "suspendProvider".asName()))
       .single()
   }
 
@@ -668,7 +370,7 @@ internal class Symbols(
 
   private val suspendDoubleCheck: IrClassSymbol? by irLazy {
     builtinsFinder.findClass(
-      ClassId(metroRuntimeInternal.packageFqName, "SuspendDoubleCheck".asName()),
+      MetroClassIds.suspendDoubleCheck,
     )
   }
   val suspendDoubleCheckCompanionObject by irLazy {
@@ -684,7 +386,7 @@ internal class Symbols(
 
   private val metroDelegateFactory: IrClassSymbol by irLazy {
     builtinsFinder.findClass(
-      ClassId(metroRuntimeInternal.packageFqName, "DelegateFactory".asName()),
+      ClassId(FqNames.metroRuntimeInternalPackage, "DelegateFactory".asName()),
     )!!
   }
 
@@ -702,7 +404,7 @@ internal class Symbols(
 
   private val metroSuspendDelegateFactory: IrClassSymbol by irLazy {
     builtinsFinder.findClass(
-      ClassId(metroRuntimeInternal.packageFqName, "SuspendDelegateFactory".asName()),
+      ClassId(FqNames.metroRuntimeInternalPackage, "SuspendDelegateFactory".asName()),
     )!!
   }
 
@@ -719,12 +421,12 @@ internal class Symbols(
   }
 
   val metroMembersInjector: IrClassSymbol by irLazy {
-    builtinsFinder.findClass(ClassId(metroRuntime.packageFqName, "MembersInjector".asName()))!!
+    builtinsFinder.findClass(ClassIds.MembersInjector)!!
   }
 
   val metroMembersInjectors: IrClassSymbol by irLazy {
     builtinsFinder.findClass(
-      ClassId(metroRuntimeInternal.packageFqName, "MembersInjectors".asName()),
+      ClassId(FqNames.metroRuntimeInternalPackage, "MembersInjectors".asName()),
     )!!
   }
 
@@ -733,33 +435,23 @@ internal class Symbols(
   }
 
   val metroFactory: IrClassSymbol by irLazy {
-    builtinsFinder.findClass(ClassId(metroRuntimeInternal.packageFqName, "Factory".asName()))!!
+    builtinsFinder.findClass(ClassIds.metroFactory)!!
   }
 
   val metroSuspendFactory: IrClassSymbol by irLazy {
     builtinsFinder.findClass(
-      ClassId(metroRuntimeInternal.packageFqName, "SuspendFactory".asName()),
+      ClassIds.metroSuspendFactory,
     )!!
   }
 
   val metroSingleIn: IrClassSymbol by irLazy {
-    builtinsFinder.findClass(ClassId(metroRuntime.packageFqName, "SingleIn".asName()))!!
+    builtinsFinder.findClass(ClassIds.metroSingleIn)!!
   }
 
   val metroSingleInConstructor: IrConstructorSymbol by irLazy { metroSingleIn.constructors.first() }
 
-  val graphFactoryInvokeFunctionMarkerClass: IrClassSymbol by irLazy {
-    builtinsFinder.findClass(
-      ClassId(metroRuntime.packageFqName, "GraphFactoryInvokeFunctionMarker".asName()),
-    )!!
-  }
-
-  val graphFactoryInvokeFunctionMarkerConstructor: IrConstructorSymbol by irLazy {
-    graphFactoryInvokeFunctionMarkerClass.constructors.first()
-  }
-
   val stdlibLazy: IrClassSymbol by irLazy {
-    builtinsFinder.findClass(ClassId(stdlib.packageFqName, "Lazy".asName()))!!
+    builtinsFinder.findClass(ClassIds.Lazy)!!
   }
 
   private val kotlinLazyValue: IrFunctionSymbol by irLazy {
@@ -770,7 +462,13 @@ internal class Symbols(
     val providerType = type.classOrNull ?: reportCompilerBug("No provider class found for $type")
     val classId = providerType.owner.classId
     val usesInvoke = classId == ClassIds.metroProvider || classId == ClassIds.function0
-    val functionName = if (usesInvoke) StringNames.INVOKE else StringNames.GET
+    val functionName =
+      if (usesInvoke) {
+        StringNames.INVOKE
+      } else {
+        StringNames.GET
+      }
+
     return providerType.requireSimpleFunction(functionName)
   }
 
@@ -784,13 +482,7 @@ internal class Symbols(
   }
 
   val stdlibErrorFunction: IrFunctionSymbol by irLazy {
-    builtinsFinder.findFunctions(CallableId(stdlib.packageFqName, "error".asName())).first()
-  }
-
-  val stdlibCheckNotNull: IrFunctionSymbol by irLazy {
-    builtinsFinder.findFunctions(CallableId(stdlib.packageFqName, "checkNotNull".asName())).single {
-      it.owner.parameters.size == 2
-    }
+    builtinsFinder.findFunctions(CallableId(FqNames.kotlinPackage, "error".asName())).first()
   }
 
   /** `providerAsFunction(provider)`. Only exists in the JS runtime. */
@@ -829,19 +521,19 @@ internal class Symbols(
 
   val emptySet by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(stdlibCollections.packageFqName, "emptySet".asName()))
+      .findFunctions(CallableId(FqNames.kotlinCollectionsPackageFqn, "emptySet".asName()))
       .first()
   }
 
   val emptyMap by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(stdlibCollections.packageFqName, "emptyMap".asName()))
+      .findFunctions(CallableId(FqNames.kotlinCollectionsPackageFqn, "emptyMap".asName()))
       .first()
   }
 
   val setOfSingleton by irLazy {
     builtinsFinder
-      .findFunctions(CallableId(stdlibCollections.packageFqName, "setOf".asName()))
+      .findFunctions(CallableId(FqNames.kotlinCollectionsPackageFqn, "setOf".asName()))
       .first {
         it.owner.hasShape(regularParameters = 1) && it.owner.parameters[0].varargElementType == null
       }
@@ -852,9 +544,11 @@ internal class Symbols(
   val buildMapWithCapacity by irLazy { collectionBuilder("buildMap") }
 
   private fun collectionBuilder(name: String): IrSimpleFunctionSymbol =
-    builtinsFinder.findFunctions(CallableId(stdlibCollections.packageFqName, name.asName())).first {
-      it.owner.hasShape(regularParameters = 2)
-    }
+    builtinsFinder
+      .findFunctions(CallableId(FqNames.kotlinCollectionsPackageFqn, name.asName()))
+      .first {
+        it.owner.hasShape(regularParameters = 2)
+      }
 
   val mutableListAdd by irLazy {
     pluginContext.irBuiltIns.mutableListClass.owner.functions
@@ -869,7 +563,7 @@ internal class Symbols(
 
   private fun iterableFunction(name: String): IrSimpleFunctionSymbol =
     builtinsFinder
-      .findFunctions(CallableId(stdlibCollections.packageFqName, name.asName()))
+      .findFunctions(CallableId(FqNames.kotlinCollectionsPackageFqn, name.asName()))
       .single {
         it.owner.extensionReceiverParameterCompat?.type?.classOrNull ==
           pluginContext.irBuiltIns.iterableClass
@@ -930,49 +624,27 @@ internal class Symbols(
   }
 
   val intoMapConstructor by irLazy {
-    builtinsFinder
-      .findClass(ClassId(metroRuntime.packageFqName, StringNames.INTO_MAP.asName()))!!
-      .constructors
-      .single()
+    builtinsFinder.findClass(ClassIds.metroIntoMap)!!.constructors.single()
   }
 
   val intoSetConstructor by irLazy {
-    builtinsFinder
-      .findClass(ClassId(metroRuntime.packageFqName, StringNames.INTO_SET.asName()))!!
-      .constructors
-      .single()
+    builtinsFinder.findClass(ClassIds.metroIntoSet)!!.constructors.single()
   }
 
   val elementsIntoSetConstructor by irLazy {
-    builtinsFinder
-      .findClass(ClassId(metroRuntime.packageFqName, StringNames.ELEMENTS_INTO_SET.asName()))!!
-      .constructors
-      .single()
+    builtinsFinder.findClass(MetroClassIds.elementsIntoSet)!!.constructors.single()
   }
 
   val bindsConstructor by irLazy {
-    builtinsFinder
-      .findClass(ClassId(metroRuntime.packageFqName, Names.Binds))!!
-      .constructors
-      .single()
+    builtinsFinder.findClass(ClassIds.metroBinds)!!.constructors.single()
   }
 
   val providesConstructor by irLazy {
-    builtinsFinder
-      .findClass(ClassId(metroRuntime.packageFqName, Names.Provides))!!
-      .constructors
-      .single()
+    builtinsFinder.findClass(ClassIds.metroProvides)!!.constructors.single()
   }
 
   val graphPrivateConstructor by irLazy {
     builtinsFinder.findClass(classIds.graphPrivateAnnotation)!!.constructors.single()
-  }
-
-  val assistedConstructor by irLazy {
-    builtinsFinder
-      .findClass(ClassId(metroRuntime.packageFqName, StringNames.ASSISTED.asName()))!!
-      .constructors
-      .single()
   }
 
   val assistedMarkerConstructor by irLazy {
@@ -980,10 +652,7 @@ internal class Symbols(
   }
 
   val bindsOptionalConstructor by irLazy {
-    builtinsFinder
-      .findClass(DaggerSymbols.ClassIds.DAGGER_BINDS_OPTIONAL_OF)!!
-      .constructors
-      .single()
+    builtinsFinder.findClass(ClassIds.daggerBindsOptionalOf)!!.constructors.single()
   }
 
   val deprecatedAnnotationConstructor: IrConstructorSymbol by irLazy {
@@ -1052,11 +721,3 @@ internal class Symbols(
   val lazyTypes
     get() = classIds.lazyTypes
 }
-
-internal fun IrModuleFragment.createPackage(
-  packageName: String,
-  compatContext: CompatContext,
-): IrPackageFragment = with(compatContext) { createEmptyExternalPackageFragmentCompat(packageName) }
-
-internal val FqName.classId
-  get() = ClassId.topLevel(this)

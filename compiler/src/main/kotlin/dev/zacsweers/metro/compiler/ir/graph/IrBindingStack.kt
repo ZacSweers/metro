@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.ir.graph
 import com.jakewharton.picnic.TextAlignment
 import com.jakewharton.picnic.renderText
 import com.jakewharton.picnic.table
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
@@ -21,7 +22,6 @@ import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.resolveOverriddenTypeIfAny
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
 import dev.zacsweers.metro.compiler.withoutLineBreaks
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
@@ -627,7 +627,7 @@ internal fun bindingStackEntryForDependency(
               injectFunction.parentAsClass
                 // Find the MembersInjector supertype
                 .superTypes
-                .find { it.rawType().classId == DaggerSymbols.ClassIds.DAGGER_MEMBERS_INJECTOR }
+                .find { it.rawType().classId == MetroIds.ClassIds.daggerMembersInjector }
                 ?.let { membersInjectorSupertype ->
                   // Read the target type from its type args
                   membersInjectorSupertype.type

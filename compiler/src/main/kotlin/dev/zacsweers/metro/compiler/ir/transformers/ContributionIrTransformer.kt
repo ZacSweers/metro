@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir.transformers
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
@@ -66,7 +67,6 @@ import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.joinSimpleNames
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.reserveName
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import java.util.Objects
@@ -165,7 +165,7 @@ internal class ContributionIrTransformer(
         if (declaration.origin == Origins.MetroContributionClassDeclaration) {
           trace("Transform and collect contribution") {
             val metroContributionAnno =
-              declaration.findAnnotations(Symbols.ClassIds.metroContribution).firstOrNull()
+              declaration.findAnnotations(MetroIds.ClassIds.metroContribution).firstOrNull()
             if (metroContributionAnno != null) {
               val scope = metroContributionAnno.requireScope()
 
@@ -444,7 +444,7 @@ internal class ContributionIrTransformer(
         annotation.arguments[1] =
           pluginContext
             .createIrBuilder(symbol)
-            .irString(Symbols.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT)
+            .irString(MetroIds.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT)
       },
     )
   }
@@ -462,7 +462,7 @@ internal class ContributionIrTransformer(
     // generated contribution-provider containers in IR-only mode.
     val useSyntheticScopedProvider = originClass.scopeAnnotations().any() && contributions.size > 1
     val scopeClassId =
-      container.findAnnotations(Symbols.ClassIds.metroContribution).single().requireScope()
+      container.findAnnotations(MetroIds.ClassIds.metroContribution).single().requireScope()
     val scopedFunctionName =
       syntheticScopedFunctionName(originClass, container.classIdOrFail, scopeClassId)
     val syntheticQualifierName =
@@ -573,7 +573,7 @@ internal class ContributionIrTransformer(
           setDispatchReceiver(container.thisReceiverOrFail.copyTo(this))
 
           if (useSyntheticScopedProvider) {
-            addValueParameter(Symbols.Names.instance, scopedInstanceType).apply {
+            addValueParameter(MetroIds.Names.instance, scopedInstanceType).apply {
               addAnnotationCompat(buildNamedAnnotation(syntheticQualifierName!!))
             }
             body =
@@ -730,7 +730,7 @@ internal class ContributionIrTransformer(
     )
 
   private fun IrFunction.buildNamedAnnotation(name: String): IrConstructorCall {
-    val namedClassId = ClassId.topLevel(FqName("${Symbols.FqNames.metroRuntimePackage}.Named"))
+    val namedClassId = ClassId.topLevel(FqName("${MetroIds.FqNames.metroRuntimePackage}.Named"))
     val constructor =
       lookupClass(namedClassId)?.owner?.primaryConstructor?.symbol
         ?: reportCompilerBug("No constructor found for @Named")
@@ -963,7 +963,7 @@ internal class ContributionIrTransformer(
       .mapNotNull { it.rawTypeOrNull() }
       .forEach {
         val contributionMarker =
-          it.findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull() ?: return@forEach
+          it.findAnnotations(MetroIds.ClassIds.metroContribution).singleOrNull() ?: return@forEach
         val scope = contributionMarker.requireScope()
         transformContributionClass(it, scope)
       }
@@ -1059,7 +1059,7 @@ internal class ContributionIrTransformer(
               }
 
               setDispatchReceiver(parentAsClass.thisReceiver?.copyTo(this))
-              addValueParameter(Symbols.Names.instance, annotatedType.defaultType).apply {
+              addValueParameter(MetroIds.Names.instance, annotatedType.defaultType).apply {
                 // TODO any qualifiers? What if we want to qualify the instance type but not the
                 //  bound type?
               }

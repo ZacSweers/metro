@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir.graph
 
 import androidx.collection.MutableScatterMap
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NESTED_CLASS_BINARY_NAME_LIMIT
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
@@ -25,7 +26,6 @@ import dev.zacsweers.metro.compiler.ir.trackClassMemberChanges
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.safeNestedSimpleName
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.toSafeIdentifier
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -196,7 +196,7 @@ internal class IrGraphExtensionGenerator(
     typeKey: IrTypeKey,
   ): Pair<IrDeclarationContainer, Name> {
     val parentId = parentGraph.classIdOrFail
-    val preferred = "${sourceGraph.name.asString().capitalizeUS()}${Symbols.StringNames.IMPL}"
+    val preferred = "${sourceGraph.name.asString().capitalizeUS()}${MetroIds.StringNames.IMPL}"
     val hint = parentId.safeNestedSimpleName(preferred, sourceGraph.classIdOrFail)
     val name = parentGraph.availableNestedName(toSafeIdentifier(hint).asName())
     if (name != null) {

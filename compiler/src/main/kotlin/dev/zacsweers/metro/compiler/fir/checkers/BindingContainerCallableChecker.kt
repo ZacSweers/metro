@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.FirContextualTypeKey
 import dev.zacsweers.metro.compiler.fir.FirTypeKey
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
@@ -29,8 +30,6 @@ import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.KtFakeSourceElementKind
 import org.jetbrains.kotlin.KtSourceElement
@@ -223,7 +222,7 @@ internal object BindingContainerCallableChecker :
         } else {
           // If it's wrapped in Optional, report a warning because it's probably not what they mean
           val isOptional =
-            declaration.returnTypeRef.coneTypeOrNull?.classId == Symbols.ClassIds.JavaOptional
+            declaration.returnTypeRef.coneTypeOrNull?.classId == MetroIds.ClassIds.JavaOptional
           if (isOptional) {
             val genericType =
               declaration.returnTypeRef.coneType.typeArguments
@@ -273,12 +272,10 @@ internal object BindingContainerCallableChecker :
         }
       }
 
-      declaration
-        .getAnnotationByClassId(DaggerSymbols.ClassIds.DAGGER_REUSABLE_CLASS_ID, session)
-        ?.let {
-          reporter.reportOn(it.source ?: source, metroDiagnostics.DAGGER_REUSABLE_ERROR)
-          return
-        }
+      declaration.getAnnotationByClassId(MetroIds.ClassIds.daggerReusable, session)?.let {
+        reporter.reportOn(it.source ?: source, metroDiagnostics.DAGGER_REUSABLE_ERROR)
+        return
+      }
 
       // After the reusable check because reusable is technically a scope and we don't want to
       // double-report

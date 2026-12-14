@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir.graph
 
 import androidx.collection.emptyIntObjectMap
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
@@ -25,7 +26,6 @@ import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.withIrBuilder
 import dev.zacsweers.metro.compiler.newName
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.backend.common.lower.irThrow
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
@@ -220,7 +220,7 @@ internal class SwitchingProviderGenerator(
    */
   private fun IrClass.addConstructorAndFields(): Triple<IrConstructor, IrProperty, IrProperty> {
     val graphProperty = addProperty {
-      name = Name.identifier(Symbols.StringNames.GRAPH)
+      name = Name.identifier(MetroIds.StringNames.GRAPH)
       visibility = DescriptorVisibilities.PRIVATE
     }
       .apply {
@@ -239,7 +239,7 @@ internal class SwitchingProviderGenerator(
     }
       .apply {
         val graphParam = addValueParameter {
-          name = Name.identifier(Symbols.StringNames.GRAPH)
+          name = Name.identifier(MetroIds.StringNames.GRAPH)
           type = graphOrShardClass.defaultType
         }
         val idParam = addValueParameter {
@@ -294,7 +294,7 @@ internal class SwitchingProviderGenerator(
     val invokeNameAllocator =
       NameAllocator(mode = NameAllocator.Mode.COUNT).apply {
         // reserve the initial invoke() function name that we'll override
-        reserveName(Symbols.StringNames.INVOKE)
+        reserveName(MetroIds.StringNames.INVOKE)
       }
     val groupFunctions = ArrayList<Pair<Int, IrSimpleFunction>>(bindingGroups.size)
 
@@ -326,7 +326,7 @@ internal class SwitchingProviderGenerator(
     idProperty: IrProperty,
   ) {
     addFunction {
-      name = Symbols.Names.invoke
+      name = MetroIds.Names.invoke
       returnType = typeParam.defaultType
       isSuspend = this@SwitchingProviderGenerator.isSuspend
     }
@@ -369,7 +369,7 @@ internal class SwitchingProviderGenerator(
     idProperty: IrProperty,
   ) {
     addFunction {
-      name = Symbols.Names.invoke
+      name = MetroIds.Names.invoke
       returnType = typeParam.defaultType
       isSuspend = this@SwitchingProviderGenerator.isSuspend
     }
@@ -412,7 +412,7 @@ internal class SwitchingProviderGenerator(
     nameAllocator: NameAllocator,
   ): IrSimpleFunction {
     return addFunction {
-      name = nameAllocator.newName(Symbols.Names.invoke)
+      name = nameAllocator.newName(MetroIds.Names.invoke)
       returnType = typeParam.defaultType
       visibility = DescriptorVisibilities.PRIVATE
       isSuspend = this@SwitchingProviderGenerator.isSuspend
@@ -532,7 +532,7 @@ internal class SwitchingProviderGenerator(
         val graphLocal =
           irTemporaryVariable(
             value = irGetProperty(irGet(switchingProviderThisReceiver), graphProperty),
-            nameHint = Symbols.StringNames.GRAPH,
+            nameHint = MetroIds.StringNames.GRAPH,
           )
         val branchContext = switchingProviderContext.withGraphValue(graphLocal)
 

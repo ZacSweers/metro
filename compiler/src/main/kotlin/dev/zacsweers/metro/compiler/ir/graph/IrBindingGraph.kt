@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir.graph
 
 import androidx.collection.ScatterMap
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticBatch
@@ -90,7 +91,6 @@ import dev.zacsweers.metro.compiler.ir.toDiagnosticSpan
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.safePathString
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
@@ -1274,8 +1274,10 @@ internal class IrBindingGraph(
   private fun functionProviderMigrationHint(type: IrType): String? {
     if (!metroContext.options.enableFunctionProviders) return null
     val rawClassId = type.rawTypeOrNull()?.classId
-    val isSuspend = rawClassId == Symbols.ClassIds.suspendFunction0
-    if (rawClassId != Symbols.ClassIds.function0 && !isSuspend) return null
+    val isSuspend = rawClassId == MetroIds.ClassIds.suspendFunction0
+    if (rawClassId != MetroIds.ClassIds.function0 && !isSuspend) {
+      return null
+    }
     val targetType =
       type.requireSimpleType().arguments[0].typeOrNull?.render(short = true) ?: return null
     val suspendPrefix = if (isSuspend) "suspend " else ""
@@ -2330,10 +2332,11 @@ private fun IrBinding.Provided.isFromGeneratedContributionImpl(): ClassId? =
     // with `context = "contribution_provider"`. Detecting via the annotation context (rather
     // than an IR `origin` marker) means this also works for precompiled library sources.
     val nestedContribClass = providerFactory.function.parentClassOrNull ?: return null
-    val originAnno = nestedContribClass.getAnnotation(Symbols.ClassIds.metroOrigin.asSingleFqName())
+    val originAnno =
+      nestedContribClass.getAnnotation(MetroIds.ClassIds.metroOrigin.asSingleFqName())
     val originContext = originAnno?.originContextOrNull()
     val isContribProvider =
-      originContext == Symbols.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
+      originContext == MetroIds.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
     return if (isContribProvider) {
       originAnno.originOrNull()
     } else {

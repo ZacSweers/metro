@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.ExitProcessingException
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
@@ -98,7 +99,6 @@ import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.parallelMap
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.diagnosticTag
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -280,7 +280,7 @@ internal class DependencyGraphTransformer(
   ) {
     if (
       !options.generateClassesInIr &&
-        !graphDeclaration.hasAnnotation(Symbols.ClassIds.mergeContributionsInIr)
+        !graphDeclaration.hasAnnotation(MetroIds.ClassIds.mergeContributionsInIr)
     ) {
       return
     }
@@ -1477,14 +1477,14 @@ internal class DependencyGraphTransformer(
   }
 
   private fun IrClass.graphFactoryImplClass(): IrClass {
-    nestedClassOrNull(Symbols.Names.Impl)?.let {
+    nestedClassOrNull(MetroIds.Names.Impl)?.let {
       return it
     }
 
     return if (options.generateClassesInIr) {
       getOrCreateGraphFactoryImplClassShell()
     } else {
-      requireNestedClass(Symbols.Names.Impl)
+      requireNestedClass(MetroIds.Names.Impl)
     }
   }
 }

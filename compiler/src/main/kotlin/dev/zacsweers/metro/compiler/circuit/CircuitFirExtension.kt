@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.GeneratedInjectClassData
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
@@ -31,7 +32,6 @@ import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.mapToSet
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
@@ -368,7 +368,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     return if (isAlreadyWrapped) {
       paramType
     } else {
-      Symbols.ClassIds.metroProvider.constructClassLikeType(arrayOf(paramType))
+      MetroIds.ClassIds.metroProvider.constructClassLikeType(arrayOf(paramType))
     }
   }
 

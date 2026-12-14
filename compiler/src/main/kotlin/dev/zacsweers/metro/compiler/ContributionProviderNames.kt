@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import okio.utf8Size
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
@@ -73,7 +72,7 @@ internal fun contributionProviderFunctionName(
   mapKeyIdentity: (() -> String)?,
   maxBytes: Int,
 ): Name {
-  val factorySuffix = Symbols.StringNames.METRO_FACTORY
+  val factorySuffix = MetroIds.StringNames.METRO_FACTORY
   val legacyFactoryName = legacyName.capitalizeUS() + factorySuffix
   val prefix =
     when (kind) {

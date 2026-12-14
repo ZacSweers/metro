@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.coneTypeIfResolved
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
@@ -11,7 +12,6 @@ import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.render
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.hilt.HiltSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.KtRealSourceElementKind
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.builtins.StandardNames
@@ -144,8 +144,8 @@ private enum class KeyParameters {
   fun includes(name: Name): Boolean =
     when (this) {
       ALL -> true
-      SCOPE -> name == Symbols.Names.scope
-      GRAPH_SCOPES -> name == Symbols.Names.scope || name == Symbols.Names.additionalScopes
+      SCOPE -> name == MetroIds.Names.scope
+      GRAPH_SCOPES -> name == MetroIds.Names.scope || name == MetroIds.Names.additionalScopes
       HILT_COMPONENTS -> name == StandardNames.DEFAULT_VALUE_PARAMETER
       NONE -> false
     }

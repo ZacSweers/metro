@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.allScopeClassIds
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
@@ -65,7 +65,7 @@ internal object MergedContributionChecker : FirClassChecker(MppCheckerKind.Commo
       if (
         !supertypeClass.symbol.name
           .asString()
-          .startsWith(Symbols.StringNames.METRO_CONTRIBUTION_NAME_PREFIX)
+          .startsWith(MetroIds.StringNames.METRO_CONTRIBUTION_NAME_PREFIX)
       )
         continue
       val contributedType = supertypeClass.getContainingDeclaration(session) ?: continue

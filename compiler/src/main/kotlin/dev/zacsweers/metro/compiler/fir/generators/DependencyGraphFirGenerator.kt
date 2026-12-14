@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.CompanionMode
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.fir.Keys
@@ -31,7 +32,6 @@ import dev.zacsweers.metro.compiler.mapToArray
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.reserveName
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
@@ -268,7 +268,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
 
       if (!session.metroFirBuiltIns.options.generateClassesInIr) {
         val classId =
-          classSymbol.classId.createNestedClassId(nameAllocator.newName(Symbols.Names.Impl))
+          classSymbol.classId.createNestedClassId(nameAllocator.newName(MetroIds.Names.Impl))
         generatedImpls.getValue(classId, Keys.GraphImplClassDeclaration)
         names += classId.shortClassName
       }
@@ -288,7 +288,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
           resolveFactoryReturnType(classSymbol, context)
         }
 
-        val classId = classSymbol.classId.createNestedClassId(Symbols.Names.Impl)
+        val classId = classSymbol.classId.createNestedClassId(MetroIds.Names.Impl)
         generatedImpls.getValue(classId, Keys.GraphFactoryImplClassDeclaration)
         // Always generate this impl though we may not use it. It's just easier to do it this way in
         // FIR unfortunately due to lifecycles
@@ -513,8 +513,8 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
         names += SpecialNames.INIT
       }
       names += PLACEHOLDER_SAM_FUNCTION
-      names += Symbols.Names.invoke
-      names += Symbols.Names.factory
+      names += MetroIds.Names.invoke
+      names += MetroIds.Names.factory
       if (isBlockCreator) {
         // FIR resolves a call like `AppGraph.create()` by name before it generates members.
         names += graphFactoryFunctionNames(classSymbol)
@@ -816,7 +816,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
             createMemberFunction(
               owner,
               Keys.MetroGraphCreatorsObjectInvokeDeclaration,
-              Symbols.Names.invoke,
+              MetroIds.Names.invoke,
               returnTypeProvider = {
                 graphClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
               },
@@ -857,7 +857,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
             createMemberFunction(
               owner,
               Keys.MetroGraphFactoryCompanionGetter,
-              Symbols.Names.factory,
+              MetroIds.Names.factory,
               returnTypeProvider = {
                 creatorClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
               },

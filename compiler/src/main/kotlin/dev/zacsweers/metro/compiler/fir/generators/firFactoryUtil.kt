@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.generators
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
 import dev.zacsweers.metro.compiler.fir.buildFullSubstitutionMap
@@ -15,7 +16,6 @@ import dev.zacsweers.metro.compiler.fir.generateMemberFunction
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import dev.zacsweers.metro.compiler.fir.wrapInProviderIfNecessary
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.descriptors.Visibilities
@@ -93,12 +93,12 @@ internal fun FirDeclarationGenerationExtension.buildFactoryConstructor(
       ) {
         visibility = Visibilities.Private
         instanceReceiver?.let {
-          valueParameter(Symbols.Names.instance, it, key = Keys.InstanceParameter)
+          valueParameter(MetroIds.Names.instance, it, key = Keys.InstanceParameter)
         }
         extensionReceiver?.let {
           valueParameter(
-            Symbols.Names.receiver,
-            it.wrapInProviderIfNecessary(session, Symbols.ClassIds.metroProvider),
+            MetroIds.Names.receiver,
+            it.wrapInProviderIfNecessary(session, MetroIds.ClassIds.metroProvider),
             key = Keys.ReceiverParameter,
           )
         }
@@ -136,7 +136,7 @@ internal fun FirDeclarationGenerationExtension.buildFactoryCreateFunction(
     return generateMemberFunction(
         owner = context.owner,
         returnTypeProvider = returnTypeProvider,
-        callableId = CallableId(context.owner.classId, Symbols.Names.create),
+        callableId = CallableId(context.owner.classId, MetroIds.Names.create),
         origin = Keys.FactoryCreateFunction.origin,
       ) {
         val thisFunctionSymbol = symbol
@@ -171,7 +171,7 @@ internal fun FirDeclarationGenerationExtension.buildFactoryCreateFunction(
         instanceReceiver?.let {
           this.valueParameters +=
             buildSimpleValueParameter(
-              name = Symbols.Names.instance,
+              name = MetroIds.Names.instance,
               type = it.toFirResolvedTypeRef(),
               containingFunctionSymbol = thisFunctionSymbol,
               origin = Keys.InstanceParameter.origin,
@@ -180,10 +180,10 @@ internal fun FirDeclarationGenerationExtension.buildFactoryCreateFunction(
         extensionReceiver?.let {
           this.valueParameters +=
             buildSimpleValueParameter(
-              name = Symbols.Names.receiver,
+              name = MetroIds.Names.receiver,
               type =
                 it
-                  .wrapInProviderIfNecessary(session, Symbols.ClassIds.metroProvider)
+                  .wrapInProviderIfNecessary(session, MetroIds.ClassIds.metroProvider)
                   .toFirResolvedTypeRef(),
               containingFunctionSymbol = thisFunctionSymbol,
               origin = Keys.ReceiverParameter.origin,
@@ -227,9 +227,9 @@ internal fun MetroFirValueParameter.factoryProviderType(
   }
   val providerClassId =
     if (wrappedType.usesSuspendProvider(defaultUsesSuspendProvider)) {
-      Symbols.ClassIds.metroSuspendProvider
+      MetroIds.ClassIds.metroSuspendProvider
     } else {
-      Symbols.ClassIds.metroProvider
+      MetroIds.ClassIds.metroProvider
     }
   return contextKey.typeKey.type.wrapInProviderIfNecessary(session, providerClassId)
 }
@@ -240,9 +240,9 @@ internal fun MetroFirValueParameter.factoryProviderType(
  */
 internal fun graphCreatorName(factory: FirClassSymbol<*>?, sam: FirNamedFunctionSymbol?): Name =
   when {
-    factory == null -> Symbols.Names.invoke
+    factory == null -> MetroIds.Names.invoke
     sam != null -> sam.name
-    else -> Symbols.Names.factory
+    else -> MetroIds.Names.factory
   }
 
 internal fun FirClassSymbol<*>.findSamFunction(session: FirSession): FirNamedFunctionSymbol? {

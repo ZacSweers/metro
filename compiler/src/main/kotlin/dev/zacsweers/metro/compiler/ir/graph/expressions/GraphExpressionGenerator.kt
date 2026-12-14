@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph.expressions
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -43,7 +44,6 @@ import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irBlock
@@ -377,7 +377,7 @@ private constructor(
           val directExpr =
             classFactory.invokeNewInstanceExpression(
               binding.typeKey,
-              Symbols.Names.newInstance,
+              MetroIds.Names.newInstance,
             ) { newInstanceFunction, parameters ->
               generateBindingArguments(
                 targetParams = parameters,
@@ -825,7 +825,7 @@ private constructor(
       // until we hit the first injector that does work and use that
       val injectorHelperOwner =
         generateSequence(injectedClass) { clazz ->
-            clazz.superClass?.takeIf { it.hasAnnotation(Symbols.ClassIds.HasMemberInjections) }
+            clazz.superClass?.takeIf { it.hasAnnotation(MetroIds.ClassIds.HasMemberInjections) }
           }
           .firstNotNullOfOrNull { clazz ->
             metroDeclarations.findInjector(clazz)?.helperOwner
@@ -850,7 +850,7 @@ private constructor(
             bindingKind = bindingKind,
           )
       } else {
-        val createFunction = injectorHelperOwner.requireSimpleFunction(Symbols.StringNames.CREATE)
+        val createFunction = injectorHelperOwner.requireSimpleFunction(MetroIds.StringNames.CREATE)
         val args =
           generateBindingArguments(
             targetParams = binding.parameters,
@@ -1221,10 +1221,12 @@ private constructor(
           val innerIrType = innerContextKey.toIrType()
           val innerExpression =
             when (wrappedType) {
-              is WrappedType.Provider if wrappedType.providerType == Symbols.ClassIds.function0 -> {
+              is WrappedType.Provider if
+                wrappedType.providerType == MetroIds.ClassIds.function0
+               -> {
                 // A plain function needs no conversion before it's called.
                 val function0Invoke =
-                  irBuiltIns.functionN(0).functions.single { it.name == Symbols.Names.invoke }
+                  irBuiltIns.functionN(0).functions.single { it.name == MetroIds.Names.invoke }
                 irInvoke(
                   dispatchReceiver = expression,
                   callee = function0Invoke.symbol,
@@ -1235,7 +1237,7 @@ private constructor(
                 val metroProviderKey =
                   IrContextualTypeKey(
                     typeKey = contextKey.typeKey,
-                    wrappedType = WrappedType.Provider(innerType, Symbols.ClassIds.metroProvider),
+                    wrappedType = WrappedType.Provider(innerType, MetroIds.ClassIds.metroProvider),
                     hasDefault = contextKey.hasDefault,
                   )
                 val metroProvider =
@@ -1255,7 +1257,7 @@ private constructor(
                     wrappedType =
                       WrappedType.SuspendProvider(
                         innerType,
-                        Symbols.ClassIds.metroSuspendProvider,
+                        MetroIds.ClassIds.metroSuspendProvider,
                       ),
                     hasDefault = contextKey.hasDefault,
                   )
@@ -1293,7 +1295,7 @@ private constructor(
   ): IrExpression {
     if (
       sourceWrapper is WrappedType.SuspendProvider &&
-        sourceWrapper.providerType == Symbols.ClassIds.suspendFunction0
+        sourceWrapper.providerType == MetroIds.ClassIds.suspendFunction0
     ) {
       return scope.irInvoke(
         callee = metroSymbols.metroSuspendProviderFunction,
@@ -1339,7 +1341,7 @@ private constructor(
         buildTargetCall = { resolved ->
           classFactory.invokeNewInstanceExpression(
             targetBinding.typeKey,
-            Symbols.Names.newInstance,
+            MetroIds.Names.newInstance,
           ) { _, _ ->
             resolved
           }
@@ -1455,7 +1457,7 @@ private constructor(
             buildSourceCall = { resolved ->
               classFactory.invokeNewInstanceExpression(
                 binding.typeKey,
-                Symbols.Names.newInstance,
+                MetroIds.Names.newInstance,
               ) { _, _ ->
                 resolved
               }

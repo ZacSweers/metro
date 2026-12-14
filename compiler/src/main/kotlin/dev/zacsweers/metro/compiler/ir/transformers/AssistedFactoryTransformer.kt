@@ -7,6 +7,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metro.compiler.CompanionMode
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.generatedClass
@@ -44,7 +45,6 @@ import dev.zacsweers.metro.compiler.ir.transformers.AssistedFactoryTransformer.A
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.proto.AssistedFactoryImplProto
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
@@ -166,7 +166,7 @@ internal class AssistedFactoryTransformer(
     val samFunction = declaration.singleAbstractFunction()
 
     // Generate impl class header (same for both external and in-compilation)
-    val implClass = generateImplClassHeader(declaration, name = Symbols.Names.Impl, isExternal)
+    val implClass = generateImplClassHeader(declaration, name = MetroIds.Names.Impl, isExternal)
 
     val returnType = samFunction.returnType
     val targetType = returnType.rawType()
@@ -201,7 +201,7 @@ internal class AssistedFactoryTransformer(
                 remapper = declaration.typeParameterRemapperTo(implClass),
               )
             val factoryParamType = targetType.metroFactoryType(factoryTypeArguments)
-            addValueParameter(Symbols.Names.delegateFactory, factoryParamType)
+            addValueParameter(MetroIds.Names.delegateFactory, factoryParamType)
             body = generateDefaultConstructorBody()
           }
 
@@ -273,7 +273,7 @@ internal class AssistedFactoryTransformer(
     val createFunction =
       helperOwner
         .addFunction {
-          name = Symbols.StringNames.CREATE.asName()
+          name = MetroIds.StringNames.CREATE.asName()
           visibility = DescriptorVisibilities.PUBLIC
           modality = Modality.FINAL
           origin = Origins.Default
@@ -300,7 +300,7 @@ internal class AssistedFactoryTransformer(
               doNotErrorOnMissing = false,
             )
               ?: reportCompilerBug(
-                "Could not find generated Metro factory ${targetType.classIdOrFail.createNestedClassId(Symbols.Names.MetroFactory)}",
+                "Could not find generated Metro factory ${targetType.classIdOrFail.createNestedClassId(MetroIds.Names.MetroFactory)}",
               )
 
           val factoryTypeArguments =
@@ -309,7 +309,7 @@ internal class AssistedFactoryTransformer(
           val factoryParamType =
             targetFactory.factoryClass.typeWith(*factoryTypeArguments.toTypedArray())
 
-          addValueParameter(Symbols.Names.delegateFactory, factoryParamType)
+          addValueParameter(MetroIds.Names.delegateFactory, factoryParamType)
 
           addStaticAnnotations(this)
           // Body will be implemented in implementImplClass
@@ -346,9 +346,9 @@ internal class AssistedFactoryTransformer(
   }
 
   private fun IrClass.metroFactoryType(typeArguments: List<IrType>): IrType {
-    val factoryClassId = classIdOrFail.createNestedClassId(Symbols.Names.MetroFactory)
+    val factoryClassId = classIdOrFail.createNestedClassId(MetroIds.Names.MetroFactory)
     val factoryClass =
-      nestedClasses.singleOrNull { it.name == Symbols.Names.MetroFactory }
+      nestedClasses.singleOrNull { it.name == MetroIds.Names.MetroFactory }
         ?: lookupClass(factoryClassId)?.owner
         ?: reportCompilerBug("Could not find generated Metro factory $factoryClassId")
     return factoryClass.typeWith(*typeArguments.toTypedArray())
