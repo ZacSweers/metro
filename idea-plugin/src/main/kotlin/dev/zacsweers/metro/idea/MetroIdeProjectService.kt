@@ -247,18 +247,15 @@ private fun Module.metroPluginOptionStrings(): List<String> {
 }
 
 private fun parseMetroOptions(optionStrings: List<String>): MetroOptions {
-  return optionStrings
-    .asSequence()
-    .map { it.removePrefix(METRO_PLUGIN_OPTION_PREFIX) }
-    .mapNotNull { option ->
-      val key = option.substringBefore('=', missingDelimiterValue = "")
-      val value = option.substringAfter('=', missingDelimiterValue = "")
-      if (key.isEmpty()) null else key to value
+  val arguments = optionStrings.mapNotNull { argument ->
+    val option = argument.removePrefix(METRO_PLUGIN_OPTION_PREFIX)
+    val key = option.substringBefore('=', missingDelimiterValue = "")
+    if (key.isEmpty()) {
+      return@mapNotNull null
     }
-    .toMap()
-    .let { optionsByName ->
-      MetroOptions.buildOptions {
-        applyRawOptions(optionsByName)
-      }
-    }
+
+    key to option.substringAfter('=')
+  }
+
+  return MetroOptions.buildOptions { applyRawOptions(arguments) }
 }

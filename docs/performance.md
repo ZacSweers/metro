@@ -407,7 +407,7 @@ metro {
 
 This will output one or more Perfetto trace files after the compilation that you can then load into https://ui.perfetto.dev.
 
-Filenames follow the pattern `<id>-<phase>-<moduleName>.perfetto-trace`, where `<id>` is a `yyMMdd-HHmmss` timestamp shared across every file produced by the same compilation, `<phase>` is `fir` or `ir`, and `<moduleName>` identifies the FIR session or IR module fragment. KMP source-set hierarchies and multi-fragment IR each produce their own files. Load whichever file corresponds to the phase you want to inspect.
+Filenames follow the pattern `<id>-<phase>-<moduleName>-<index>.perfetto-trace`. Every file from the same compilation shares a UUID. The phase is `fir` or `ir`. Each FIR session and IR module fragment gets a separate file, including KMP source sets that share a module name. The index increases as Metro opens each file. Load the file for the phase and module you want to inspect.
 
 Interpreting these traces requires familiarity with Metro compiler internals.
 

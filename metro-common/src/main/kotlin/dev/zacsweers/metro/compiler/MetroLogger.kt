@@ -5,15 +5,11 @@ package dev.zacsweers.metro.compiler
 public interface MetroLogger {
   public val type: Type
 
-  @IgnorableReturnValue public fun indent(): MetroLogger
-
-  @IgnorableReturnValue public fun unindent(): MetroLogger
-
   public fun log(message: String) {
     log { message }
   }
 
-  public fun log(message: () -> String)
+  public fun log(indent: Int = 0, message: () -> String)
 
   public enum class Type {
     None,
@@ -44,11 +40,7 @@ public interface MetroLogger {
 private object NoOpMetroLogger : MetroLogger {
   override val type: MetroLogger.Type = MetroLogger.Type.None
 
-  override fun indent() = this
-
-  override fun unindent() = this
-
-  override fun log(message: () -> String) {
+  override fun log(indent: Int, message: () -> String) {
     // Do nothing
   }
 }
@@ -58,16 +50,7 @@ internal class MetroLoggerImpl(
   val output: (String) -> Unit,
   private val tag: String? = null,
 ) : MetroLogger {
-  private var indent = 0
-
-  override fun indent() = apply { indent++ }
-
-  override fun unindent() = apply {
-    indent--
-    check(indent >= 0) { "Unindented too much!" }
-  }
-
-  override fun log(message: () -> String) {
+  override fun log(indent: Int, message: () -> String) {
     val fullMessage = buildString {
       tag?.let {
         append('[')

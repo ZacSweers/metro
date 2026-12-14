@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.CompilerReportWriter
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.tracing.TraceContext
@@ -26,6 +27,7 @@ public class MetroIrGenerationExtension(
   private val expectActualTracker: ExpectActualTracker,
   private val compatContext: CompatContext,
   private val traceContext: TraceContext,
+  private val reports: CompilerReportWriter?,
 ) : IrGenerationExtension {
 
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
@@ -41,6 +43,7 @@ public class MetroIrGenerationExtension(
           moduleFragment,
           pluginContext,
           traceContext,
+          reports,
         )
     graph.pipeline.run()
 
