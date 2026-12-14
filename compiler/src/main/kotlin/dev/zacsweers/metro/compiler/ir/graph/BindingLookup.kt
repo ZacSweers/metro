@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.diagnostics.MetroSeverity
 import dev.zacsweers.metro.compiler.diagnostics.buildText
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.getAndAdd
 import dev.zacsweers.metro.compiler.getOrInit
 import dev.zacsweers.metro.compiler.graph.DerivedCandidateSelection
@@ -1810,7 +1809,7 @@ internal class BindingLookup(
             )
           context.reportCompat(
             irClass,
-            MetroDiagnostics.METRO_ERROR,
+            context.metroDiagnostics.METRO_ERROR,
             context.render(diagnostic).padForConsole(),
           )
           return@getOrPut emptySet()
@@ -1859,7 +1858,7 @@ internal class BindingLookup(
               val message =
                 "AssistedFactory ${irClass.classId} targets ${targetClass.classId} but no " +
                   "@AssistedInject constructor was found"
-              context.reportCompat(irClass, MetroDiagnostics.METRO_ERROR, message)
+              context.reportCompat(irClass, context.metroDiagnostics.METRO_ERROR, message)
               return@getOrPut emptySet()
             }
 

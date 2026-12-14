@@ -32,6 +32,7 @@ import dev.zacsweers.metro.compiler.fir.generators.ProvidesFactoryFirGenerator
 import dev.zacsweers.metro.compiler.fir.generators.TracingFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.fir.generators.TracingFirSupertypeGenerationExtension
 import dev.zacsweers.metro.compiler.fir.generators.kotlinOnly
+import dev.zacsweers.metro.compiler.fir.generators.shouldUseDirectBindingDeclarations
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import java.util.ServiceLoader
@@ -57,12 +58,15 @@ public class MetroFirExtensionRegistrar(
     (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension> =
     ::loadExternalContributionExtensions,
 ) : FirExtensionRegistrar() {
+  internal val diagnostics = MetroDiagnostics(compatContext)
+
   override fun ExtensionRegistrarContext.configurePlugin() {
     +::MetroFirCaches
     +MetroFirBuiltIns.getFactory(
       classIds,
       options,
       compatContext,
+      diagnostics,
       traceContext,
       reports,
       loadExternalContributionExtensions,
@@ -77,20 +81,21 @@ public class MetroFirExtensionRegistrar(
 
     // These are types
     if (!isIde) {
-      +{ session: FirSession -> FirAccessorOverrideStatusTransformer(session, compatContext) }
+      +{ session: FirSession -> FirAccessorOverrideStatusTransformer(session) }
     }
 
     if (options.enableCircuitCodegen) {
-      +CircuitSymbols.Fir.getFactory()
+      val circuitDiagnostics = CircuitDiagnostics(compatContext)
+      +CircuitSymbols.Fir.getFactory(circuitDiagnostics)
       +::CircuitFirCheckers
       +::CircuitSerializableFirCheckers
-      registerDiagnosticContainers(CircuitDiagnostics)
+      registerDiagnosticContainers(circuitDiagnostics)
     }
 
     // Register the composite declaration generator that includes external extensions
     +compositeDeclarationGenerator()
 
-    registerDiagnosticContainers(MetroDiagnostics)
+    registerDiagnosticContainers(diagnostics)
   }
 
   /**
@@ -127,6 +132,11 @@ public class MetroFirExtensionRegistrar(
             emptyList()
           }
 
+      // Session components are registered after these generators are created.
+      val useDirectBindingDeclarations =
+        !options.generateClassesInIr &&
+          session.shouldUseDirectBindingDeclarations(options.omitRedundantMirrors, compatContext)
+
       // Build list of native Metro generators
       val nativeExtensions = buildList {
         if (
@@ -162,11 +172,10 @@ public class MetroFirExtensionRegistrar(
         if (!options.generateClassesInIr) {
           // These need to run in the IDE for supertype merging inlays to be visible
           add(
-            wrapNativeGenerator("FirGen - ContributionsGenerator", true) { session, compatContext ->
+            wrapNativeGenerator("FirGen - ContributionsGenerator", true) { session ->
               ContributionsFirGenerator(
                 session,
-                compatContext,
-                options.omitRedundantMirrors,
+                useDirectBindingDeclarations,
                 externalExtensions,
               )
             }(session),
@@ -184,20 +193,16 @@ public class MetroFirExtensionRegistrar(
 
           if (!options.generateClassesInIr) {
             add(
-              wrapNativeGenerator("FirGen - BindingMirrorClass", true) { session, compatContext ->
-                BindingMirrorClassFirGenerator(
-                  session,
-                  compatContext,
-                  options.omitRedundantMirrors,
-                )
+              wrapNativeGenerator("FirGen - BindingMirrorClass", true) { session ->
+                BindingMirrorClassFirGenerator(session, useDirectBindingDeclarations)
               }(session),
             )
           }
 
           if (options.generateContributionHints && options.generateContributionHintsInFir) {
             add(
-              wrapNativeGenerator("FirGen - ContributionHints", true) { session, compatContext ->
-                ContributionHintFirGenerator(session, compatContext, externalHintExtensions)
+              wrapNativeGenerator("FirGen - ContributionHints", true) { session ->
+                ContributionHintFirGenerator(session, externalHintExtensions)
               }(session),
             )
           }
@@ -223,7 +228,7 @@ public class MetroFirExtensionRegistrar(
   private fun wrapNativeGenerator(
     tag: String,
     enableLogging: Boolean,
-    factory: (FirSession, CompatContext) -> FirDeclarationGenerationExtension,
+    factory: (FirSession) -> FirDeclarationGenerationExtension,
   ): (FirSession) -> FirDeclarationGenerationExtension {
     return { session ->
       val logger =
@@ -234,9 +239,9 @@ public class MetroFirExtensionRegistrar(
         }
       val withLogging =
         if (logger == MetroLogger.NONE) {
-          factory(session, compatContext)
+          factory(session)
         } else {
-          LoggingFirDeclarationGenerationExtension(session, logger, factory(session, compatContext))
+          LoggingFirDeclarationGenerationExtension(session, logger, factory(session))
         }
       // Tracing wrapper is no-op when tracing is disabled, so always wrap.
       TracingFirDeclarationGenerationExtension(session, tag, withLogging)

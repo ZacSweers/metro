@@ -7,7 +7,6 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.capitalizeUS
 import dev.zacsweers.metro.compiler.decapitalizeUS
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.effectiveVisibility
@@ -101,7 +100,7 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
       if (metadataSource == null) {
         reportCompat(
           metadataSourceClass,
-          MetroDiagnostics.METRO_ERROR,
+          metroDiagnostics.METRO_ERROR,
           "Class ${metadataSourceClass.classId} does not have a valid metadata source. Found ${metadataSourceClass.metadata?.javaClass?.canonicalName}.",
         )
       }

@@ -25,6 +25,7 @@ import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
 import dev.zacsweers.metro.compiler.fir.buildSimpleValueParameter
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.cliCached
+import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.copyParameters
 import dev.zacsweers.metro.compiler.fir.findInjectLikeConstructors
 import dev.zacsweers.metro.compiler.fir.firValues
@@ -126,10 +127,9 @@ import org.jetbrains.kotlin.types.Variance
  */
 internal class ContributionsFirGenerator(
   session: FirSession,
-  compatContext: CompatContext,
-  omitRedundantMirrors: Boolean,
+  private val useDirectBindingDeclarations: Boolean,
   private val externalExtensions: List<MetroFirDeclarationGenerationExtension>,
-) : FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+) : FirDeclarationGenerationExtension(session) {
 
   companion object {
     /** Suffix appended to the contributing class name for the holder class. */
@@ -142,12 +142,6 @@ internal class ContributionsFirGenerator(
 
   private val maxGeneratedClassNameLength: Int
     get() = session.metroFirBuiltIns.options.maxGeneratedClassNameLength
-
-  private val useDirectBindingDeclarations =
-    session.shouldUseDirectBindingDeclarations(
-      omitRedundantMirrors,
-      supportsAnnotationArgumentInvalidation,
-    )
 
   /** Selects the bindings for one container in declaration order. */
   private fun ContributionsHolder.bindingContributions(
@@ -355,7 +349,7 @@ internal class ContributionsFirGenerator(
         modality = Modality.ABSTRACT
       }
       .apply {
-        buildHiddenFromObjCAnnotation(session)?.let { replaceAnnotationsSafe(listOf(it)) }
+        buildHiddenFromObjCAnnotation(session)?.let { replaceAnnotationsSafe(session, listOf(it)) }
         markAsDeprecatedHidden(session)
       }
       .symbol
@@ -563,7 +557,10 @@ internal class ContributionsFirGenerator(
                   containingFunctionSymbol = this.symbol,
                 )
                 .apply {
-                  replaceAnnotationsSafe(annotations + listOf(buildNamedAnnotation(qualifierName)))
+                  replaceAnnotationsSafe(
+                    session,
+                    annotations + listOf(buildNamedAnnotation(qualifierName)),
+                  )
                 }
             valueParameters += param
           }
@@ -654,8 +651,7 @@ internal class ContributionsFirGenerator(
             if (!added) {
               add(
                 buildAnnotationCallCopy(mapKeyFirAnnotation) {
-                  source =
-                    mapKeyFirAnnotation.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+                  source = mapKeyFirAnnotation.generatedSource()
                   containingDeclarationSymbol = function.symbol
                 },
               )
@@ -675,7 +671,7 @@ internal class ContributionsFirGenerator(
           ?.let {
             add(
               buildAnnotationCallCopy(it) {
-                source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+                source = it.generatedSource()
                 containingDeclarationSymbol = function.symbol
               },
             )
@@ -693,20 +689,20 @@ internal class ContributionsFirGenerator(
           val anno =
             if (it is FirAnnotationCall) {
               buildAnnotationCallCopy(it) {
-                source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+                source = it.generatedSource()
                 containingDeclarationSymbol = function.symbol
               }
             } else {
               // External decl we're copying from
               buildAnnotationCopy(it) {
-                source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+                source = it.generatedSource()
               }
             }
           add(anno)
         }
       }
     }
-    function.replaceAnnotationsSafe(function.annotations + functionAnnotations)
+    function.replaceAnnotationsSafe(session, function.annotations + functionAnnotations)
 
     return listOf(function.symbol as FirNamedFunctionSymbol)
   }
@@ -823,7 +819,7 @@ internal class ContributionsFirGenerator(
         ?.let {
           add(
             buildAnnotationCallCopy(it) {
-              source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+              source = it.generatedSource()
               containingDeclarationSymbol = function.symbol
             },
           )
@@ -831,7 +827,7 @@ internal class ContributionsFirGenerator(
       // @Named qualifier for the synthetic binding
       add(buildNamedAnnotation(qualifierName))
     }
-    function.replaceAnnotationsSafe(function.annotations + functionAnnotations)
+    function.replaceAnnotationsSafe(session, function.annotations + functionAnnotations)
 
     return function.symbol as FirNamedFunctionSymbol
   }
@@ -882,7 +878,7 @@ internal class ContributionsFirGenerator(
           add(buildAnnotationCopy(it.fir) {})
         }
       }
-      valueParameter.replaceAnnotationsSafe(annotations)
+      valueParameter.replaceAnnotationsSafe(session, annotations)
       functionBuilder.valueParameters += valueParameter
     }
   }
@@ -1087,7 +1083,7 @@ internal class ContributionsFirGenerator(
       // Classes that don't skip factory (e.g. extension-generated top-level classes,
       // @ExposeImplBinding) fall through to the standard nested contribution path.
       val contributions = findContributions(classSymbol)
-      val resolver = context.typeResolverCompat()
+      val resolver = with(session.compatContext) { context.typeResolverCompat() }
 
       // Resolve explicit binding types while Kotlin's resolver for this class is available.
       if (resolver != null && contributions != null) {
@@ -1116,7 +1112,7 @@ internal class ContributionsFirGenerator(
 
     val nativeNames =
       contributingClassToScopedContributions
-        .getValue(classSymbol, context.typeResolverCompat())
+        .getValue(classSymbol, with(session.compatContext) { context.typeResolverCompat() })
         .keys
     val externalNames = externalScopesFor(classSymbol.classId).keys
     return if (externalNames.isEmpty()) {
@@ -1297,6 +1293,11 @@ internal class ContributionsFirGenerator(
       add(buildComptimeOnlyAnnotation())
     }
   }
+
+  private fun FirAnnotation.generatedSource() =
+    with(session.compatContext) {
+      source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+    }
 
   private fun buildBindsAnnotation(): FirAnnotation {
     return buildSimpleAnnotation { session.metroFirBuiltIns.bindsClassSymbol }

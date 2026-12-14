@@ -211,7 +211,7 @@ internal fun FirDeclarationGenerationExtension.buildFactoryCreateFunction(
           addAll(buildStaticAnnotations(session))
         }
         if (extraAnnotations.isNotEmpty()) {
-          func.replaceAnnotationsSafe(func.annotations + extraAnnotations)
+          func.replaceAnnotationsSafe(session, func.annotations + extraAnnotations)
         }
       }
       .symbol as FirNamedFunctionSymbol

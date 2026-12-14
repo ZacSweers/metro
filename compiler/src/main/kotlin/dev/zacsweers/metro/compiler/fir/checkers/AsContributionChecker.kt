@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.AS_CONTRIBUTION_ERROR
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
@@ -48,7 +48,7 @@ internal object AsContributionChecker : FirFunctionCallChecker(MppCheckerKind.Co
         if (mergedGraph == null) {
           reporter.reportOn(
             expression.extensionReceiver?.source ?: source,
-            AS_CONTRIBUTION_ERROR,
+            metroDiagnostics.AS_CONTRIBUTION_ERROR,
             "`asContribution` receiver must be annotated with a `@DependencyGraph` annotation.",
           )
           return
@@ -58,14 +58,14 @@ internal object AsContributionChecker : FirFunctionCallChecker(MppCheckerKind.Co
         if (mergedGraph == contributedType) {
           reporter.reportOn(
             typeArg.source ?: source,
-            AS_CONTRIBUTION_ERROR,
+            metroDiagnostics.AS_CONTRIBUTION_ERROR,
             "`asContribution` type argument '${contributedType.classId?.diagnosticString}' is the same as its receiver type. This is a useless cast.",
           )
           return
         } else if (!mergedGraph.isSubtypeOf(contributedType, session, false)) {
           reporter.reportOn(
             typeArg.source ?: source,
-            AS_CONTRIBUTION_ERROR,
+            metroDiagnostics.AS_CONTRIBUTION_ERROR,
             "`asContribution` type argument '${contributedType.classId?.diagnosticString}' is not a merged supertype of ${mergedGraph.classId?.asFqNameString()}.",
           )
           return

@@ -35,10 +35,7 @@ public class HiltFirDeclarationExtension(
   session: FirSession,
   private val options: MetroOptions,
   compatContext: CompatContext,
-) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+) : MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   private val componentScopes = HiltComponentScopeMapping(session)
 

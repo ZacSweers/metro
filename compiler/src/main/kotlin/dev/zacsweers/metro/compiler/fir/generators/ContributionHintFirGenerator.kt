@@ -4,10 +4,10 @@ package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.constructType
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
@@ -49,9 +49,8 @@ import org.jetbrains.kotlin.name.FqName
  */
 internal class ContributionHintFirGenerator(
   session: FirSession,
-  compatContext: CompatContext,
   private val externalHintExtensions: List<MetroContributionHintExtension>,
-) : FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+) : FirDeclarationGenerationExtension(session) {
 
   private fun contributedClassSymbols(): List<FirClassSymbol<*>> {
     val contributedClasses =
@@ -189,14 +188,16 @@ internal class ContributionHintFirGenerator(
       .map { contributingClass ->
         val containingFileName =
           HintGenerator.hintFileName(contributingClass.classId, callableId.callableName)
-        createTopLevelFunction(
-            Keys.ContributionHint,
-            callableId,
-            session.builtinTypes.unitType.coneType,
-            containingFileName = containingFileName,
-          ) {
-            visibility = contributingClass.visibility
-            valueParameter(Symbols.Names.contributed, { contributingClass.constructType(it) })
+        with(session.compatContext) {
+            createTopLevelFunction(
+              Keys.ContributionHint,
+              callableId,
+              session.builtinTypes.unitType.coneType,
+              containingFileName = containingFileName,
+            ) {
+              visibility = contributingClass.visibility
+              valueParameter(Symbols.Names.contributed, { contributingClass.constructType(it) })
+            }
           }
           .apply { markAsDeprecatedHidden(session) }
           .symbol as FirNamedFunctionSymbol

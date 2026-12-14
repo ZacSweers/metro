@@ -77,7 +77,8 @@ internal fun linkDeclarationsInCompilation(callingFile: IrFile?, calleeDeclarati
     // Does it have an origin?
     val origin = calleeDeclaration.originClassId()
     if (origin != null) {
-      val finder = with(context) { context.pluginContext.finderForSourceCompat(callingFile) }
+      val finder =
+        with(context.compatContext) { context.pluginContext.finderForSourceCompat(callingFile) }
       val originClass = finder.findClass(origin)?.owner
       if (originClass != null) {
         linkDeclarationsInCompilation(callingFile = callingFile, calleeDeclaration = originClass)

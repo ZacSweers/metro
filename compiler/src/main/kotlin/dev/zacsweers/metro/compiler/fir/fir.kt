@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.computeMetroDefault
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -388,7 +387,7 @@ internal inline fun FirClass.singleAbstractFunction(
   if (abstractFunctions == null) {
     reporter.reportOn(
       source,
-      MetroDiagnostics.METRO_DECLARATION_ERROR,
+      metroDiagnostics.METRO_DECLARATION_ERROR,
       "$type cannot have abstract properties.",
     )
     onError()
@@ -398,7 +397,7 @@ internal inline fun FirClass.singleAbstractFunction(
     if (abstractFunctions.isEmpty()) {
       reporter.reportOn(
         source,
-        MetroDiagnostics.FACTORY_MUST_HAVE_ONE_ABSTRACT_FUNCTION,
+        metroDiagnostics.FACTORY_MUST_HAVE_ONE_ABSTRACT_FUNCTION,
         type,
         "none",
       )
@@ -407,7 +406,7 @@ internal inline fun FirClass.singleAbstractFunction(
       for (abstractFunction in abstractFunctions) {
         reporter.reportOn(
           abstractFunction.source,
-          MetroDiagnostics.FACTORY_MUST_HAVE_ONE_ABSTRACT_FUNCTION,
+          metroDiagnostics.FACTORY_MUST_HAVE_ONE_ABSTRACT_FUNCTION,
           type,
           abstractFunctions.size.toString(),
         )
@@ -420,7 +419,7 @@ internal inline fun FirClass.singleAbstractFunction(
   function.checkVisibility(allowProtected) { source, allowedVisibilities ->
     reporter.reportOn(
       source,
-      MetroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
+      metroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
       "$type classes' single abstract functions",
       allowedVisibilities,
     )
@@ -451,7 +450,7 @@ internal inline fun FirClassSymbol<*>.findInjectConstructor(
             session.metroFirBuiltIns.options.warnOnInjectAnnotationPlacement
           if (warnOnInjectAnnotationPlacement && ctorCount == 1) {
             if (KotlinTarget.CLASS in injectAnno.getAllowedAnnotationTargets(session)) {
-              reporter.reportOn(injectAnno.source, MetroDiagnostics.SUGGEST_CLASS_INJECTION)
+              reporter.reportOn(injectAnno.source, metroDiagnostics.SUGGEST_CLASS_INJECTION)
             }
           }
         }
@@ -462,7 +461,7 @@ internal inline fun FirClassSymbol<*>.findInjectConstructor(
       for (constructorInjection in constructorInjections) {
         reporter.reportOn(
           constructorInjection.annotation.source,
-          MetroDiagnostics.CANNOT_HAVE_MULTIPLE_INJECTED_CONSTRUCTORS,
+          metroDiagnostics.CANNOT_HAVE_MULTIPLE_INJECTED_CONSTRUCTORS,
         )
       }
       onError()
@@ -548,14 +547,12 @@ internal data class FirInjectConstructor(
   val ctorCount: Int,
 )
 
-context(compatContext: CompatContext)
+context(context: CheckerContext, reporter: DiagnosticReporter)
 internal fun FirClass.validateInjectedClass(
-  context: CheckerContext,
-  reporter: DiagnosticReporter,
   classInjectAnnotations: List<FirAnnotation>,
 ) {
   if (isLocal) {
-    reporter.reportOn(source, MetroDiagnostics.LOCAL_CLASSES_CANNOT_BE_INJECTED, context)
+    reporter.reportOn(source, metroDiagnostics.LOCAL_CLASSES_CANNOT_BE_INJECTED, context)
     return
   }
 
@@ -571,7 +568,7 @@ internal fun FirClass.validateInjectedClass(
           // sealed/abstract
           reporter.reportOn(
             source,
-            MetroDiagnostics.ONLY_FINAL_AND_OPEN_CLASSES_CAN_BE_INJECTED,
+            metroDiagnostics.ONLY_FINAL_AND_OPEN_CLASSES_CAN_BE_INJECTED,
             context,
           )
         }
@@ -584,14 +581,14 @@ internal fun FirClass.validateInjectedClass(
     }
 
     else -> {
-      reporter.reportOn(source, MetroDiagnostics.ONLY_CLASSES_CAN_BE_INJECTED, context)
+      reporter.reportOn(source, metroDiagnostics.ONLY_CLASSES_CAN_BE_INJECTED, context)
     }
   }
 
   checkVisibility { source, allowedVisibilities ->
     reporter.reportOn(
       source,
-      MetroDiagnostics.INJECTED_CLASSES_MUST_BE_VISIBLE,
+      metroDiagnostics.INJECTED_CLASSES_MUST_BE_VISIBLE,
       allowedVisibilities,
       context,
     )
@@ -609,7 +606,7 @@ internal fun FirCallableSymbol<*>.allAnnotations(): Sequence<FirAnnotation> {
   }
 }
 
-context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+context(context: CheckerContext, reporter: DiagnosticReporter)
 internal inline fun FirClass.validateApiDeclaration(
   type: String,
   checkConstructor: Boolean,
@@ -618,7 +615,7 @@ internal inline fun FirClass.validateApiDeclaration(
   if (isLocal) {
     reporter.reportOn(
       source,
-      MetroDiagnostics.METRO_DECLARATION_ERROR,
+      metroDiagnostics.METRO_DECLARATION_ERROR,
       "$type cannot be local classes.",
     )
     onError()
@@ -631,7 +628,7 @@ internal inline fun FirClass.validateApiDeclaration(
         SEALED -> {
           reporter.reportOn(
             source,
-            MetroDiagnostics.METRO_DECLARATION_ERROR,
+            metroDiagnostics.METRO_DECLARATION_ERROR,
             "$type should be non-sealed abstract classes or interfaces.",
           )
           onError()
@@ -653,7 +650,7 @@ internal inline fun FirClass.validateApiDeclaration(
           // final/open/sealed
           reporter.reportOn(
             source,
-            MetroDiagnostics.METRO_DECLARATION_ERROR,
+            metroDiagnostics.METRO_DECLARATION_ERROR,
             "$type should be non-sealed abstract classes or interfaces.",
           )
           onError()
@@ -664,7 +661,7 @@ internal inline fun FirClass.validateApiDeclaration(
     else -> {
       reporter.reportOn(
         source,
-        MetroDiagnostics.METRO_DECLARATION_ERROR,
+        metroDiagnostics.METRO_DECLARATION_ERROR,
         "$type should be non-sealed abstract classes or interfaces.",
       )
       onError()
@@ -674,7 +671,7 @@ internal inline fun FirClass.validateApiDeclaration(
   checkVisibility { source, allowedVisibilities ->
     reporter.reportOn(
       source,
-      MetroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
+      metroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
       type,
       allowedVisibilities,
     )
@@ -692,7 +689,7 @@ internal inline fun FirConstructorSymbol.validateVisibility(type: String, onErro
   checkVisibility { source, allowedVisibilities ->
     reporter.reportOn(
       source,
-      MetroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
+      metroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
       type,
       allowedVisibilities,
     )
@@ -829,17 +826,15 @@ internal fun FirClassLikeDeclaration.markImpl(session: FirSession) {
   )
 }
 
-context(compatContext: CompatContext)
 internal fun FirClassLikeDeclaration.markAsDeprecatedHidden(session: FirSession) {
-  with(compatContext) {
+  with(session.compatContext) {
     replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
     getDeprecationsProviderCompat(session)?.let(::replaceDeprecationsProvider)
   }
 }
 
-context(compatContext: CompatContext)
 internal fun FirCallableDeclaration.markAsDeprecatedHidden(session: FirSession) {
-  with(compatContext) {
+  with(session.compatContext) {
     replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
     getDeprecationsProviderCompat(session)?.let(::replaceDeprecationsProvider)
   }
@@ -1674,30 +1669,29 @@ internal inline fun FirSession.isIde(): Boolean {
   return this !is FirCliSession
 }
 
-context(compatContext: CompatContext)
-internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean =
-  with(compatContext) {
-    if (visibility == Visibilities.Private) return false
-
-    // If it's in an interface - not private
-    // If it's in an abstract class - open
-    val containingClass = getContainingClassSymbol() ?: return false
-    val containingClassKind = containingClass.classKind ?: return false
-    return when (containingClassKind) {
-      INTERFACE -> true
-      CLASS -> !containingClass.isFinal && (isOpen || isAbstract)
-      ENUM_CLASS,
-      ENUM_ENTRY,
-      ANNOTATION_CLASS,
-      OBJECT -> false
-    }
+internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean {
+  if (visibility == Visibilities.Private) {
+    return false
   }
+
+  // If it's in an interface - not private
+  // If it's in an abstract class - open
+  val containingClass = getContainingClassSymbol() ?: return false
+  val containingClassKind = containingClass.classKind ?: return false
+  return when (containingClassKind) {
+    INTERFACE -> true
+    CLASS -> !containingClass.isFinal && (isOpen || isAbstract)
+    ENUM_CLASS,
+    ENUM_ENTRY,
+    ANNOTATION_CLASS,
+    OBJECT -> false
+  }
+}
 
 /**
  * If this returns null, it's a valid container type. If this returns non-null, the string is the
  * error message.
  */
-context(compatContext: CompatContext)
 internal fun FirClassLikeSymbol<*>.bindingContainerErrorMessage(
   session: FirSession,
   alreadyCheckedAnnotation: Boolean = false,
@@ -1736,34 +1730,30 @@ internal fun ConeClassLikeLookupTag.toSymbolCompat(s: FirSession): FirClassLikeS
   return toSymbol(s)
 }
 
-private val typeParameterCompatContext by lazy { CompatContext.create() }
-
-internal fun ConeTypeParameterType.typeParameterSymbolCompat(): FirTypeParameterSymbol =
-  typeParameterCompatContext.typeParameterSymbol(this)
-
 /** Adds every type parameter that appears anywhere in this type to [into]. */
 internal fun ConeKotlinType.collectTypeParameterSymbols(
+  session: FirSession,
   into: MutableSet<FirTypeParameterSymbol>,
 ) {
   when (this) {
-    is ConeTypeParameterType -> into += typeParameterSymbolCompat()
+    is ConeTypeParameterType -> into += session.compatContext.typeParameterSymbol(this)
 
-    is ConeDefinitelyNotNullType -> original.collectTypeParameterSymbols(into)
+    is ConeDefinitelyNotNullType -> original.collectTypeParameterSymbols(session, into)
 
     is ConeFlexibleType -> {
-      lowerBound.collectTypeParameterSymbols(into)
-      upperBound.collectTypeParameterSymbols(into)
+      lowerBound.collectTypeParameterSymbols(session, into)
+      upperBound.collectTypeParameterSymbols(session, into)
     }
 
     is ConeIntersectionType -> {
       for (type in intersectedTypes) {
-        type.collectTypeParameterSymbols(into)
+        type.collectTypeParameterSymbols(session, into)
       }
     }
 
     is ConeClassLikeType -> {
       for (argument in typeArguments) {
-        argument.type?.collectTypeParameterSymbols(into)
+        argument.type?.collectTypeParameterSymbols(session, into)
       }
     }
 

@@ -32,8 +32,10 @@ import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.isUnit
+import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
@@ -67,6 +69,14 @@ internal fun IrDeclaration.humanReadableDiagnosticMetadata(): DiagnosticMetadata
       }
     }
   val metadata = mutableListOf<String>()
+
+  // MetroContribution has one required argument. Reading it by position also works when rendering
+  // a binding outside the IR generation context.
+  fun IrClass.contributionScope(): Name {
+    val marker = getAnnotation(Symbols.FqNames.MetroContribution)!!
+    val scope = marker.arguments.single() as IrClassReference
+    return scope.classType.rawType().classIdOrFail.shortClassName
+  }
 
   fun addCallableMetadata(declaration: IrDeclaration, originalContainer: IrClass) {
     val callableMetadata = declaration.getAnnotation(Symbols.FqNames.CallableMetadataClass)!!
@@ -103,7 +113,7 @@ internal fun IrDeclaration.humanReadableDiagnosticMetadata(): DiagnosticMetadata
         // If it's a `@MetroContribution`, get the original contributing class
         val origin = originalContainer.parentAsClass
         metadata +=
-          "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${originalContainer.getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())!!.scopeOrNull()!!.shortClassName}."
+          "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${originalContainer.contributionScope()}."
       } else {
         // If it's not a `@MetroContribution`, just mention it's binding code from the original
         // binding container
@@ -113,7 +123,7 @@ internal fun IrDeclaration.humanReadableDiagnosticMetadata(): DiagnosticMetadata
       // If this is just a generic contribution (i.e. `@ContributesTo`)
       val origin = parent
       metadata +=
-        "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${parentClass.getAnnotation(Symbols.ClassIds.metroContribution.asSingleFqName())!!.scopeOrNull()!!.shortClassName}."
+        "This is Metro-generated code that contributes '${origin.kotlinFqName}' (where the problem is) to ${parentClass.contributionScope()}."
     } else if (parentClass.hasAnnotation(Symbols.ClassIds.CallableMetadata)) {
       // It's a provider factory. ParentClass is a provider mirror
       addCallableMetadata(parentClass, parent)

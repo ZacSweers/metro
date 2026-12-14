@@ -41,10 +41,13 @@ import org.jetbrains.kotlin.name.ClassId
 
 internal sealed interface CircuitSymbols {
 
-  class Fir(session: FirSession) : FirExtensionSessionComponent(session) {
+  class Fir(session: FirSession, val diagnostics: CircuitDiagnostics) :
+    FirExtensionSessionComponent(session) {
 
     companion object {
-      fun getFactory(): Factory = Factory { session -> Fir(session) }
+      fun getFactory(diagnostics: CircuitDiagnostics): Factory = Factory { session ->
+        Fir(session, diagnostics)
+      }
     }
 
     fun isUiType(clazz: FirClass, target: CircuitCodegenTarget): Boolean {

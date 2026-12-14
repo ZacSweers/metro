@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
@@ -31,7 +32,8 @@ import org.jetbrains.kotlin.ir.util.properties
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.Name
 
-internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallable {
+internal sealed class ProviderFactory(override val compatContext: CompatContext) :
+  IrMetroFactory, IrBindingContainerCallable, IrAnnotationContext {
   /**
    * The canonical typeKey for this provider. For `@IntoSet`/`@IntoMap` bindings, this includes the
    * unique `@MultibindingElement` qualifier. For non-multibinding providers, this equals
@@ -117,6 +119,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
   }
 
   class Metro(
+    compatContext: CompatContext,
     override val factoryClass: IrClass,
     override val typeKey: IrTypeKey,
     override val rawTypeKey: IrTypeKey,
@@ -140,7 +143,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
      * container substitution happened.
      */
     val containerTypeRemapper: TypeRemapper? = null,
-  ) : ProviderFactory() {
+  ) : ProviderFactory(compatContext) {
     override val helperOwner: IrClass by irLazy {
       factoryClass.factoryHelperDeclarationContainer(companionMode)
     }
@@ -266,6 +269,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
         )
 
       return Metro(
+        compatContext = compatContext,
         factoryClass = factoryClass,
         typeKey = typeKey.remapTypes(factoryRemapper),
         rawTypeKey = rawTypeKey.remapTypes(factoryRemapper),
@@ -322,6 +326,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
         )
 
       return Metro(
+        compatContext = compatContext,
         factoryClass = factoryClass,
         typeKey = typeKey.remapTypes(functionRemapper),
         rawTypeKey = rawTypeKey.remapTypes(functionRemapper),
@@ -341,6 +346,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
   }
 
   class Dagger(
+    compatContext: CompatContext,
     override val factoryClass: IrClass,
     override val typeKey: IrTypeKey,
     override val contextualTypeKey: IrContextualTypeKey,
@@ -352,7 +358,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
     override val isPropertyAccessor: Boolean,
     override val newInstanceName: Name,
     override val realDeclaration: IrFunction,
-  ) : ProviderFactory() {
+  ) : ProviderFactory(compatContext) {
     override val isDaggerFactory: Boolean = true
 
     // Dagger and Anvil record no helper owner, so this reads the factory's shape.
@@ -362,6 +368,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
 
     fun withRemappedTypes(remapper: TypeRemapper): Dagger {
       return Dagger(
+        compatContext = compatContext,
         factoryClass = factoryClass,
         typeKey = typeKey.remapTypes(remapper),
         contextualTypeKey = contextualTypeKey.remapType(remapper),
@@ -475,6 +482,7 @@ internal sealed class ProviderFactory : IrMetroFactory, IrBindingContainerCallab
             null
           }
       return Metro(
+        compatContext = context.compatContext,
         factoryClass = clazz,
         typeKey = typeKey,
         contextualTypeKey = transformedContextKey,

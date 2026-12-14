@@ -27,18 +27,21 @@ internal class MetroFirBuiltIns(
   val predicates: ExtensionPredicates,
   val options: MetroOptions,
   val compatContext: CompatContext,
+  val diagnostics: MetroDiagnostics,
   private val traceContext: TraceContext,
   private val reports: CompilerReportWriter?,
   private val loadExternalContributionExtensions:
     (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
 ) : FirExtensionSessionComponent(session) {
 
+  val typeReader = FirTypeReader(compatContext)
+
   /** Finds supertypes that Kotlin hasn't resolved yet. */
   val supertypeLookup = FirSupertypeLookup(session)
 
   /** Shared so supertype generation and extension-generated graphs use the same caches. */
   val contributionSupertypes by lazy {
-    ContributionSupertypes(session, compatContext, loadExternalContributionExtensions)
+    ContributionSupertypes(session, loadExternalContributionExtensions)
   }
 
   private val firDriver by lazy {
@@ -239,6 +242,7 @@ internal class MetroFirBuiltIns(
       classIds: ClassIds,
       options: MetroOptions,
       compatContext: CompatContext,
+      diagnostics: MetroDiagnostics,
       traceContext: TraceContext,
       reports: CompilerReportWriter?,
       loadExternalContributionExtensions:
@@ -250,6 +254,7 @@ internal class MetroFirBuiltIns(
         ExtensionPredicates(classIds, compatContext),
         options,
         compatContext,
+        diagnostics,
         traceContext,
         reports,
         loadExternalContributionExtensions,

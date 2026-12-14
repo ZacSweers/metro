@@ -18,7 +18,6 @@ import dev.zacsweers.metro.compiler.diagnostics.buildText
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.graph.AnalysisOutput
 import dev.zacsweers.metro.compiler.graph.LifecycleDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.LocationDiagnostic
@@ -427,7 +426,7 @@ internal class DependencyGraphTransformer(
     val owner = declaration.parentClassOrNull ?: parentGraph
     reportCompat(
       sequenceOf(declaration, parentGraph),
-      MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+      metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
       LifecycleDiagnosticMessages.suspendInitNeedsFactoryCall(
         accessor = "${owner.name}.${declaration.name}",
         child = childGraph.name.asString(),
@@ -499,7 +498,7 @@ internal class DependencyGraphTransformer(
           suspendClose = childClose.isSuspend,
         )
       }
-    reportCompat(parentGraph, MetroDiagnostics.DEPENDENCY_GRAPH_ERROR, message)
+    reportCompat(parentGraph, metroDiagnostics.DEPENDENCY_GRAPH_ERROR, message)
     return false
   }
 
@@ -834,7 +833,7 @@ internal class DependencyGraphTransformer(
             accessorIr.correspondingPropertySymbol?.owner?.resolveOverriddenTypeIfAny()
               ?: accessorIr.resolveOverriddenTypeIfAny()
           privateBindingErrors.add(
-            factory = MetroDiagnostics.PRIVATE_BINDING_ERROR,
+            factory = metroDiagnostics.PRIVATE_BINDING_ERROR,
             candidates = sequenceOf(sourceDeclaration, dependencyGraphDeclaration),
             message =
               "Cannot expose @GraphPrivate binding '${accessor.contextKey.typeKey.renderForDiagnostic(short = false)}' as a graph accessor. @GraphPrivate bindings are confined to the graph they are provided in.",
@@ -992,8 +991,8 @@ internal class DependencyGraphTransformer(
 
     val (diagnosticFactory, metroSeverity) =
       when (severity) {
-        WARN -> MetroDiagnostics.UNUSED_GRAPH_INPUT_WARNING to MetroSeverity.WARNING
-        ERROR -> MetroDiagnostics.UNUSED_GRAPH_INPUT_ERROR to MetroSeverity.ERROR
+        WARN -> metroDiagnostics.UNUSED_GRAPH_INPUT_WARNING to MetroSeverity.WARNING
+        ERROR -> metroDiagnostics.UNUSED_GRAPH_INPUT_ERROR to MetroSeverity.ERROR
         // Already checked above, but for exhaustive when
         else -> return
       }
@@ -1088,12 +1087,14 @@ internal class DependencyGraphTransformer(
     // Reports without irElement need batching by declaration
     val (withElement, withoutElement) = reports.partition { it.irElement != null }
     for (report in withElement) {
-      diagnosticReporter.reportAt(
-        report.irElement!!,
-        graphDeclaration.file,
-        diagnosticFactory,
-        report.message.padForConsole(),
-      )
+      with(compatContext) {
+        diagnosticReporter.reportAt(
+          report.irElement!!,
+          graphDeclaration.file,
+          diagnosticFactory,
+          report.message.padForConsole(),
+        )
+      }
     }
 
     if (withoutElement.isNotEmpty()) {
@@ -1226,7 +1227,7 @@ internal class DependencyGraphTransformer(
       "graph-dumpKotlin",
       { "${node.sourceGraph.kotlinFqName.asString().replace(".", "-")}.kt" },
     ) {
-      metroGraph.metroDumpKotlinLike()
+      with(compatContext) { metroGraph.metroDumpKotlinLike() }
     }
   }
 
@@ -1234,7 +1235,7 @@ internal class DependencyGraphTransformer(
     val reason = runtimeTracingAvailability.unavailableReason ?: return
     if (!options.enableRuntimeTracing || !platform.supportsTracing()) return
     if (!reportedRuntimeTracingUnavailable) {
-      reportCompat(metroGraph, MetroDiagnostics.METRO_TRACE_ERROR, reason)
+      reportCompat(metroGraph, metroDiagnostics.METRO_TRACE_ERROR, reason)
       reportedRuntimeTracingUnavailable = true
     }
     exitProcessing()

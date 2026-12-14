@@ -3,8 +3,8 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroClassIds
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.graph.LifecycleDiagnosticMessages
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
@@ -45,7 +45,7 @@ internal object GraphLifecycleCallChecker :
     }
     reporter.reportOn(
       expression.calleeReference.source,
-      MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+      metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
       LifecycleDiagnosticMessages.callbackIsCalledByMetro(target.name.asString()),
     )
   }

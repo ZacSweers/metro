@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.allScopeClassIds
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.diagnosticString
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.Visibilities
@@ -87,7 +87,7 @@ internal object MergedContributionChecker : FirClassChecker(MppCheckerKind.Commo
             if (contributedType.visibility != effectiveSuperVis) " effectively" else ""
           reporter.reportOn(
             supertype.source,
-            MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+            metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
             "${dependencyGraphAnno.toAnnotationClassIdSafe(session)?.shortClassName?.asString()} declarations may not extend declarations with narrower visibility. Contributed supertype '${contributedType.classId.diagnosticString}' is$supertypeVis $effectiveSuperVis but graph declaration '${declaration.classId.diagnosticString}' is$declarationVis ${effectiveVisibility}.",
           )
         }

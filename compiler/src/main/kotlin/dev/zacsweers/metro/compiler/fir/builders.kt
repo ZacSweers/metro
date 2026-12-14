@@ -83,7 +83,6 @@ internal fun FirDeclarationGenerationExtension.generateMemberFunction(
 }
 
 @OptIn(SymbolInternals::class)
-context(compatContext: CompatContext)
 internal fun FirDeclarationGenerationExtension.copyParameters(
   functionBuilder: CompatContext.FunctionBuilderScope,
   sourceParameters: List<MetroFirValueParameter>,
@@ -118,11 +117,11 @@ internal fun FirDeclarationGenerationExtension.copyParameters(
             }
           }
             .apply {
-              context(session.compatContext) { replaceAnnotationsSafe(original.symbol.annotations) }
+              replaceAnnotationsSafe(session, original.symbol.annotations)
             }
         }
         else -> {
-          with(compatContext) {
+          with(session.compatContext) {
               buildValueParameterCopyCompat(originalFir as FirValueParameter) {
                 name = original.name
                 origin = Keys.RegularParameter.origin
@@ -145,7 +144,7 @@ internal fun FirDeclarationGenerationExtension.copyParameters(
               }
             }
             .apply {
-              context(session.compatContext) { replaceAnnotationsSafe(original.symbol.annotations) }
+              replaceAnnotationsSafe(session, original.symbol.annotations)
             }
         }
       }

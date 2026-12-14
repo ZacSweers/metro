@@ -3,11 +3,10 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.FUNCTION_INJECT_ERROR
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.FUNCTION_INJECT_TYPE_PARAMETERS_ERROR
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -56,7 +55,7 @@ internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppChec
         if (tp.symbol.isReified) {
           reporter.reportOn(
             source,
-            FUNCTION_INJECT_TYPE_PARAMETERS_ERROR,
+            metroDiagnostics.FUNCTION_INJECT_TYPE_PARAMETERS_ERROR,
             "Injected functions cannot have reified generics.",
           )
         }
@@ -66,7 +65,7 @@ internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppChec
     declaration.symbol.receiverParameterSymbol?.let { param ->
       reporter.reportOn(
         param.source ?: source,
-        FUNCTION_INJECT_ERROR,
+        metroDiagnostics.FUNCTION_INJECT_ERROR,
         "Injected functions cannot have receiver parameters.",
       )
     }
@@ -75,7 +74,7 @@ internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppChec
       if (contextParam.isAnnotatedWithAny(session, session.classIds.optionalBindingAnnotations)) {
         reporter.reportOn(
           contextParam.source ?: source,
-          FUNCTION_INJECT_ERROR,
+          metroDiagnostics.FUNCTION_INJECT_ERROR,
           "Context parameters cannot be annotated @OptionalBinding.",
         )
       }
@@ -86,7 +85,7 @@ internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppChec
       ) {
         reporter.reportOn(
           contextParam.source ?: source,
-          FUNCTION_INJECT_ERROR,
+          metroDiagnostics.FUNCTION_INJECT_ERROR,
           "`_` is not allowed for `@Assisted` parameters because assisted factories require matching parameter names.",
         )
       }
@@ -97,7 +96,7 @@ internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppChec
     if (scope != null) {
       reporter.reportOn(
         scope.fir.source ?: source,
-        FUNCTION_INJECT_ERROR,
+        metroDiagnostics.FUNCTION_INJECT_ERROR,
         "Injected functions are stateless and should not be scoped.",
       )
     }

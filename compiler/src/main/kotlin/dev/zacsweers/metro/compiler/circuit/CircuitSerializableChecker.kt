@@ -2,11 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
-import dev.zacsweers.metro.compiler.circuit.CircuitDiagnostics.CIRCUIT_SERIALIZABLE_ABSTRACT_ERROR
-import dev.zacsweers.metro.compiler.circuit.CircuitDiagnostics.CIRCUIT_SERIALIZABLE_ERROR
-import dev.zacsweers.metro.compiler.circuit.CircuitDiagnostics.CIRCUIT_SERIALIZABLE_INNER_ERROR
-import dev.zacsweers.metro.compiler.circuit.CircuitDiagnostics.CIRCUIT_SERIALIZABLE_TYPE_PARAMETERS_ERROR
-import dev.zacsweers.metro.compiler.circuit.CircuitDiagnostics.CIRCUIT_SERIALIZABLE_VISIBILITY_ERROR
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.allSessions
@@ -47,7 +42,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     if (visibility != Visibilities.Public && visibility != Visibilities.Internal) {
       reporter.reportOn(
         declarationSource,
-        CIRCUIT_SERIALIZABLE_VISIBILITY_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_VISIBILITY_ERROR,
         "@CircuitSerializable is not applicable to private, protected, or local declarations.",
       )
       return
@@ -56,7 +51,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     if (declaration.classKind == ClassKind.INTERFACE) {
       reporter.reportOn(
         annotationSource,
-        CIRCUIT_SERIALIZABLE_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_ERROR,
         "@CircuitSerializable is not applicable to interfaces.",
       )
       return
@@ -65,7 +60,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     if (declaration.classKind != ClassKind.CLASS && declaration.classKind != ClassKind.OBJECT) {
       reporter.reportOn(
         annotationSource,
-        CIRCUIT_SERIALIZABLE_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_ERROR,
         "@CircuitSerializable is only applicable to classes and objects.",
       )
       return
@@ -77,7 +72,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     ) {
       reporter.reportOn(
         declarationSource,
-        CIRCUIT_SERIALIZABLE_ABSTRACT_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_ABSTRACT_ERROR,
         "@CircuitSerializable is not applicable to abstract classes.",
       )
       return
@@ -86,7 +81,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     if (declaration.isInner) {
       reporter.reportOn(
         declarationSource,
-        CIRCUIT_SERIALIZABLE_INNER_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_INNER_ERROR,
         "@CircuitSerializable is not applicable to inner classes.",
       )
       return
@@ -95,7 +90,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     if (declaration.typeParameters.isNotEmpty()) {
       reporter.reportOn(
         declarationSource,
-        CIRCUIT_SERIALIZABLE_TYPE_PARAMETERS_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_TYPE_PARAMETERS_ERROR,
         "@CircuitSerializable is not applicable to generic classes.",
       )
       return
@@ -107,7 +102,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     if (!implementsSupportedType) {
       reporter.reportOn(
         annotationSource,
-        CIRCUIT_SERIALIZABLE_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_ERROR,
         "@CircuitSerializable is only applicable to Screen and PopResult implementations.",
       )
       return
@@ -121,7 +116,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     if (scopeClassId == null) {
       reporter.reportOn(
         scopeArgument?.source ?: annotationSource,
-        CIRCUIT_SERIALIZABLE_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_ERROR,
         "Could not resolve @CircuitSerializable's scope.",
       )
       return
@@ -136,7 +131,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     if (conflicts.size > 1) {
       reporter.reportOn(
         declarationSource,
-        CIRCUIT_SERIALIZABLE_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_ERROR,
         "@CircuitSerializable declaration ${declaration.symbol.classId.asSingleFqName()} generates " +
           "${registrationClassId.shortClassName}, which conflicts with another " +
           "@CircuitSerializable declaration. Rename one of the declarations.",
@@ -154,7 +149,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     ) {
       reporter.reportOn(
         declarationSource,
-        CIRCUIT_SERIALIZABLE_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_ERROR,
         "@CircuitSerializable declaration ${declaration.symbol.classId.asSingleFqName()} generates " +
           "${registrationClassId.shortClassName}, which conflicts with an existing declaration. " +
           "Rename one of the declarations.",
@@ -165,7 +160,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     if (session.circuitFirSymbols?.serializerFunction(declaration.symbol) == null) {
       reporter.reportOn(
         annotationSource,
-        CIRCUIT_SERIALIZABLE_ERROR,
+        circuitDiagnostics.CIRCUIT_SERIALIZABLE_ERROR,
         "Could not find serializer output for ${declaration.symbol.classId.asSingleFqName()}. " +
           "Apply the kotlinx-serialization compiler plugin.",
       )

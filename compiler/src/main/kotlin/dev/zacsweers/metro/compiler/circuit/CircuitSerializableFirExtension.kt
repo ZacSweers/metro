@@ -48,10 +48,7 @@ public class CircuitSerializableFirExtension(
   session: FirSession,
   compatContext: CompatContext,
   private val expectDeclarationsOnly: Boolean = false,
-) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+) : MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   private val serializerRegistrationClassIds by session.cliCached {
     buildMap {
@@ -144,14 +141,13 @@ public class CircuitSerializableFirExtension(
       GeneratedInjectClassData(hasConstructorParams = false)
     registrationClass.metroOriginData = MetroOriginData(target.serializedType.classId)
 
-    context(session.compatContext) {
-      registrationClass.replaceAnnotationsSafe(
-        listOf(
-          session.buildCircuitInjectAnnotation(),
-          session.buildCircuitContributesIntoSetAnnotation(target.scopeClassId),
-        ),
-      )
-    }
+    registrationClass.replaceAnnotationsSafe(
+      session,
+      listOf(
+        session.buildCircuitInjectAnnotation(),
+        session.buildCircuitContributesIntoSetAnnotation(target.scopeClassId),
+      ),
+    )
     registrationClass.markAsDeprecatedHidden(session)
 
     return registrationClass.symbol

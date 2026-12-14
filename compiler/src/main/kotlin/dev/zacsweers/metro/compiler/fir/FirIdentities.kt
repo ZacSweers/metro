@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
+import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationIdentity
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationReader
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationValueNode
@@ -58,7 +59,8 @@ import org.jetbrains.kotlin.types.ConstantValueKind
  * Reads FIR types. It doesn't expand type aliases because FIR type equality doesn't either. That
  * keeps key ordering in line with key equality.
  */
-internal object FirTypeReader : TypeReader<ConeKotlinType> {
+internal class FirTypeReader(private val compatContext: CompatContext) :
+  TypeReader<ConeKotlinType> {
   override fun read(type: ConeKotlinType): TypeNode<ConeKotlinType> =
     when (type) {
       is ConeErrorType -> TypeNode.Unresolved(type.renderReadableWithFqNames())
@@ -91,7 +93,7 @@ internal object FirTypeReader : TypeReader<ConeKotlinType> {
     type: ConeTypeParameterType,
     nullability: Nullability,
   ): TypeNode<ConeKotlinType> {
-    val symbol = type.typeParameterSymbolCompat()
+    val symbol = compatContext.typeParameterSymbol(type)
     val (ownerId, typeParameters) =
       when (val owner = symbol.containingDeclarationSymbol) {
         is FirClassLikeSymbol<*> -> owner.classId.asString() to owner.typeParameterSymbols
@@ -121,8 +123,6 @@ internal object FirTypeReader : TypeReader<ConeKotlinType> {
     }
 }
 
-internal fun ConeKotlinType.typeIdentity(): TypeIdentity = FirTypeReader.typeIdentity(this)
-
 /**
  * Reads FIR annotations. This runs in the IDE, so arguments that don't resolve become unresolved
  * values instead of throwing.
@@ -131,6 +131,8 @@ private class FirAnnotationReader(
   private val session: FirSession,
   private val typeResolver: MetroFirTypeResolver?,
 ) : AnnotationReader<FirAnnotation, FirExpression> {
+  private val typeReader = session.metroFirBuiltIns.typeReader
+
   override val isJvm: Boolean = session.moduleData.platform.isJvm()
 
   override fun classId(annotation: FirAnnotation): String =
@@ -202,7 +204,7 @@ private class FirAnnotationReader(
   private fun FirGetClassCall.classLiteralNode(): AnnotationValueNode<Nothing, Nothing> {
     val resolvedType = coneTypeIfResolved()
     if (resolvedType != null && resolvedType !is ConeErrorType) {
-      return AnnotationValueNode.ClassLiteral(resolvedType.typeIdentity())
+      return AnnotationValueNode.ClassLiteral(typeReader.typeIdentity(resolvedType))
     }
     val classId =
       resolveClassIdForAnnotationValue(session, typeResolver)

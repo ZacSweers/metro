@@ -3,10 +3,9 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.INTEROP_ANNOTATION_ARGS_ERROR
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.INTEROP_ANNOTATION_ARGS_WARNING
 import dev.zacsweers.metro.compiler.fir.isIde
 import dev.zacsweers.metro.compiler.fir.isResolved
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.symbols.Symbols
@@ -82,8 +81,8 @@ internal object InteropAnnotationChecker : FirAnnotationChecker(MppCheckerKind.C
       if (arg !is FirNamedArgumentExpression) {
         val factory =
           when (severity) {
-            ERROR -> INTEROP_ANNOTATION_ARGS_ERROR
-            WARN -> INTEROP_ANNOTATION_ARGS_WARNING
+            ERROR -> metroDiagnostics.INTEROP_ANNOTATION_ARGS_ERROR
+            WARN -> metroDiagnostics.INTEROP_ANNOTATION_ARGS_WARNING
             else -> return
           }
         reporter.reportOn(

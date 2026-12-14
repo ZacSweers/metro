@@ -3,7 +3,7 @@
 package dev.zacsweers.metro.compiler.ir.graph
 
 import androidx.collection.ScatterMap
-import dev.zacsweers.metro.compiler.diagnostics.factory
+import dev.zacsweers.metro.compiler.diagnostics.factoryFor
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.graph.GraphAdjacency
 import dev.zacsweers.metro.compiler.graph.SuspendAssistedFactoryMetadata
@@ -199,7 +199,7 @@ internal class IrSuspendBindingValidator(
         append(help)
       }
     }
-    report(reportCandidates(issue), message, issue.diagnosticId.factory)
+    report(reportCandidates(issue), message, metroDiagnostics.factoryFor(issue.diagnosticId))
   }
 
   private fun reportCandidates(

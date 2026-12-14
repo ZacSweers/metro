@@ -10,7 +10,6 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.ClassFactory
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -167,7 +166,7 @@ internal class InjectedClassTransformer(
           }
           appendLine(".")
         }
-        reportCompat(declaration, MetroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION, message)
+        reportCompat(declaration, metroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION, message)
         return null
       }
 

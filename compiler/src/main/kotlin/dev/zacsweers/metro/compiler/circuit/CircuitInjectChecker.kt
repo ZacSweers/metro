@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
-import dev.zacsweers.metro.compiler.circuit.CircuitDiagnostics.CIRCUIT_INJECT_ERROR
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classArgument
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.generators.findSamFunction
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.resolveClassId
@@ -76,7 +74,7 @@ private fun validateCircuitInjectParams(
     ) {
       reporter.reportOn(
         param.source ?: fallbackSource,
-        CIRCUIT_INJECT_ERROR,
+        circuitDiagnostics.CIRCUIT_INJECT_ERROR,
         "@$annotationName $siteLabel cannot have a CircuitContext parameter. CircuitContext is only available at the factory level.",
       )
     }
@@ -91,7 +89,7 @@ private fun validateCircuitInjectParams(
     ) {
       reporter.reportOn(
         param.source ?: fallbackSource,
-        CIRCUIT_INJECT_ERROR,
+        circuitDiagnostics.CIRCUIT_INJECT_ERROR,
         "@$annotationName UI $siteLabel cannot have a Navigator parameter. Navigator is only for presenters.",
       )
     }
@@ -101,14 +99,14 @@ private fun validateCircuitInjectParams(
       if (circuitSymbols.isModifierType(paramClassId)) {
         reporter.reportOn(
           param.source ?: fallbackSource,
-          CIRCUIT_INJECT_ERROR,
+          circuitDiagnostics.CIRCUIT_INJECT_ERROR,
           "@$annotationName ${target.presenterName} $siteLabel cannot have a Modifier parameter. Modifier is only for UI.",
         )
       }
       if (circuitSymbols.isUiStateType(paramClassId, target)) {
         reporter.reportOn(
           param.source ?: fallbackSource,
-          CIRCUIT_INJECT_ERROR,
+          circuitDiagnostics.CIRCUIT_INJECT_ERROR,
           "@$annotationName ${target.presenterName} $siteLabel cannot have a ${target.uiStateClassId.shortClassName} parameter. State parameters are only for UI.",
         )
       }
@@ -127,14 +125,14 @@ private fun validateUiFunctionParams(
   if (modifierParams.size > 1) {
     reporter.reportOn(
       modifierParams[1].source ?: fallbackSource,
-      CIRCUIT_INJECT_ERROR,
+      circuitDiagnostics.CIRCUIT_INJECT_ERROR,
       "@$annotationName ${target.uiName} functions may have only one Modifier parameter.",
     )
   }
   if (stateParams.size > 1) {
     reporter.reportOn(
       stateParams[1].source ?: fallbackSource,
-      CIRCUIT_INJECT_ERROR,
+      circuitDiagnostics.CIRCUIT_INJECT_ERROR,
       "@$annotationName ${target.uiName} functions may have only one ${target.uiStateClassId.shortClassName} parameter.",
     )
   }
@@ -142,7 +140,7 @@ private fun validateUiFunctionParams(
     if (!param.returnTypeRef.coneType.isMarkedNullable) continue
     reporter.reportOn(
       param.source ?: fallbackSource,
-      CIRCUIT_INJECT_ERROR,
+      circuitDiagnostics.CIRCUIT_INJECT_ERROR,
       "@$annotationName ${target.uiName} framework parameters must be non-null.",
     )
   }
@@ -153,11 +151,9 @@ internal object CircuitInjectClassChecker : FirClassChecker(MppCheckerKind.Commo
 
   context(context: CheckerContext, reporter: DiagnosticReporter)
   override fun check(declaration: FirClass) {
-    context(context.session.compatContext) {
-      for (target in CircuitCodegenTarget.entries) {
-        if (declaration.hasAnnotation(target.injectAnnotation, context.session)) {
-          checkImpl(declaration, target)
-        }
+    for (target in CircuitCodegenTarget.entries) {
+      if (declaration.hasAnnotation(target.injectAnnotation, context.session)) {
+        checkImpl(declaration, target)
       }
     }
   }
@@ -177,13 +173,13 @@ internal object CircuitInjectClassChecker : FirClassChecker(MppCheckerKind.Commo
       if (hasNestedFactory) {
         reporter.reportOn(
           source,
-          CIRCUIT_INJECT_ERROR,
+          circuitDiagnostics.CIRCUIT_INJECT_ERROR,
           "@$annotationName with @AssistedInject must be placed on the nested @AssistedFactory interface, not the class itself.",
         )
       } else {
         reporter.reportOn(
           source,
-          CIRCUIT_INJECT_ERROR,
+          circuitDiagnostics.CIRCUIT_INJECT_ERROR,
           "@AssistedInject class with @$annotationName must have a nested @AssistedFactory-annotated interface.",
         )
       }
@@ -205,7 +201,7 @@ internal object CircuitInjectClassChecker : FirClassChecker(MppCheckerKind.Commo
     if (siteType == null) {
       reporter.reportOn(
         source,
-        CIRCUIT_INJECT_ERROR,
+        circuitDiagnostics.CIRCUIT_INJECT_ERROR,
         "@$annotationName-annotated class must implement ${target.presenterName} or ${target.uiName}.",
       )
     }
@@ -254,7 +250,7 @@ internal object CircuitInjectClassChecker : FirClassChecker(MppCheckerKind.Commo
                 "@$annotationName-annotated class must also be annotated with @Inject."
               }
           }
-        reporter.reportOn(source, CIRCUIT_INJECT_ERROR, message)
+        reporter.reportOn(source, circuitDiagnostics.CIRCUIT_INJECT_ERROR, message)
         return
       }
     }
@@ -298,7 +294,7 @@ internal object CircuitInjectClassChecker : FirClassChecker(MppCheckerKind.Commo
     if (!parentIsPresenter && !parentIsUi) {
       reporter.reportOn(
         source,
-        CIRCUIT_INJECT_ERROR,
+        circuitDiagnostics.CIRCUIT_INJECT_ERROR,
         "@$annotationName @AssistedFactory must be nested inside the target ${target.presenterName} or ${target.uiName} class.",
       )
       return
@@ -309,7 +305,7 @@ internal object CircuitInjectClassChecker : FirClassChecker(MppCheckerKind.Commo
     if (assistedTargetClassId != containingClassId) {
       reporter.reportOn(
         assistedFunction.resolvedReturnTypeRef.source ?: assistedFunction.source ?: source,
-        CIRCUIT_INJECT_ERROR,
+        circuitDiagnostics.CIRCUIT_INJECT_ERROR,
         "@$annotationName @AssistedFactory function must return its containing ${target.presenterName} or ${target.uiName} class.",
       )
       return
@@ -334,7 +330,7 @@ internal object CircuitInjectClassChecker : FirClassChecker(MppCheckerKind.Commo
 
     reporter.reportOn(
       assistedFunction.source ?: source,
-      CIRCUIT_INJECT_ERROR,
+      circuitDiagnostics.CIRCUIT_INJECT_ERROR,
       "@$annotationName @AssistedFactory function may only have one parameter matching the annotated screen type.",
     )
   }
@@ -400,14 +396,14 @@ internal object CircuitInjectCallableChecker :
           }
         reporter.reportOn(
           declaration.source,
-          CIRCUIT_INJECT_ERROR,
+          circuitDiagnostics.CIRCUIT_INJECT_ERROR,
           "Multiple @$annotationName-annotated functions named ${declaration.symbol.name} were found. " +
             "This will create conflicts in $codegenName, please deduplicate names.",
         )
       } else {
         reporter.reportOn(
           declaration.source,
-          CIRCUIT_INJECT_ERROR,
+          circuitDiagnostics.CIRCUIT_INJECT_ERROR,
           "@$annotationName function ${declaration.symbol.name} generates ${factoryClassId.shortClassName}, " +
             "which conflicts with another Circuit codegen function. Rename one of the functions.",
         )
@@ -433,7 +429,7 @@ internal object CircuitInjectCallableChecker :
       if (!hasModifier) {
         reporter.reportOn(
           source,
-          CIRCUIT_INJECT_ERROR,
+          circuitDiagnostics.CIRCUIT_INJECT_ERROR,
           "@SubCircuitInject @Composable SubUi functions must have a Modifier parameter.",
         )
       }
@@ -454,7 +450,7 @@ internal object CircuitInjectCallableChecker :
     if (returnTypeRef.source?.kind is KtFakeSourceElementKind.ImplicitTypeRef && !hasModifier) {
       reporter.reportOn(
         source,
-        CIRCUIT_INJECT_ERROR,
+        circuitDiagnostics.CIRCUIT_INJECT_ERROR,
         "@CircuitInject presenter functions must have an explicit CircuitUiState subtype return " +
           "type and cannot be implicit.",
       )
@@ -468,7 +464,7 @@ internal object CircuitInjectCallableChecker :
       if (!hasModifier) {
         reporter.reportOn(
           source,
-          CIRCUIT_INJECT_ERROR,
+          circuitDiagnostics.CIRCUIT_INJECT_ERROR,
           "@CircuitInject @Composable functions that return Unit are treated as UI functions and must have a Modifier parameter. " +
             "If this is a presenter, add a CircuitUiState return type.",
         )
@@ -480,7 +476,7 @@ internal object CircuitInjectCallableChecker :
         if (!circuitSymbols.isUiStateType(returnClassId, target)) {
           reporter.reportOn(
             source,
-            CIRCUIT_INJECT_ERROR,
+            circuitDiagnostics.CIRCUIT_INJECT_ERROR,
             "@CircuitInject @Composable presenter functions must return a CircuitUiState subtype.",
           )
         }

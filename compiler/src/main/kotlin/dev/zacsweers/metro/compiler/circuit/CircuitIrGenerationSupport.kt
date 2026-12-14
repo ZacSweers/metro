@@ -4,6 +4,8 @@ package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
+import dev.zacsweers.metro.compiler.ir.IrAnnotationContext
+import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.kClassReference
 import dev.zacsweers.metro.compiler.symbols.Symbols
@@ -25,8 +27,8 @@ import org.jetbrains.kotlin.name.StandardClassIds
 /** Shared metadata and annotations for Circuit classes generated in IR. */
 internal class CircuitIrGenerationSupport(
   private val pluginContext: IrPluginContext,
-  private val compatContext: CompatContext,
-) : CompatContext by compatContext {
+  override val compatContext: CompatContext,
+) : IrAnnotationContext {
   private val builtinsFinder by lazy {
     with(compatContext) { pluginContext.finderForBuiltinsCompat() }
   }

@@ -14,7 +14,6 @@ import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.escapeIfNull
 import dev.zacsweers.metro.compiler.exitProcessing
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.FactoryParameterField
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
@@ -245,7 +244,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
             // If we're external with Metro metadata but no nested class, that's an error
             reportCompat(
               declaration,
-              MetroDiagnostics.METRO_ERROR,
+              metroDiagnostics.METRO_ERROR,
               "Found Metro metadata for members injector on ${declaration.kotlinFqName} but could not find the nested class '$injectorClassName'",
             )
             return null
@@ -692,7 +691,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
       append("Expected $fieldCount member-injection parameters from generated injector fields, ")
       append("but only reconstructed $parameterCount.")
     }
-    reportCompat(declaration, MetroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION, message)
+    reportCompat(declaration, metroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION, message)
     exitProcessing()
   }
 

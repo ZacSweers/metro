@@ -9,7 +9,7 @@ import dev.zacsweers.metro.compiler.MetroOptions.DiagnosticSeverity.WARN
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticBatch
 import dev.zacsweers.metro.compiler.diagnostics.Style
 import dev.zacsweers.metro.compiler.diagnostics.buildText
-import dev.zacsweers.metro.compiler.diagnostics.factory
+import dev.zacsweers.metro.compiler.diagnostics.factoryFor
 import dev.zacsweers.metro.compiler.diagnostics.invalidAssistedBindingDiagnostic
 import dev.zacsweers.metro.compiler.diagnostics.render.DiagnosticRenderer
 import dev.zacsweers.metro.compiler.diagnostics.render.RenderProfile
@@ -50,7 +50,7 @@ internal fun FirBasedSymbol<*>.validateBindingRef(
     for (key in annotations.qualifiers) {
       reporter.reportOn(
         key.fir.source ?: source,
-        MetroDiagnostics.BINDING_ERROR,
+        metroDiagnostics.BINDING_ERROR,
         "At most one @Qualifier annotation should be be used on a given declaration but found ${annotations.qualifiers.size}.",
       )
     }
@@ -76,14 +76,14 @@ internal fun FirBasedSymbol<*>.validateBindingSource(
     for (key in annotations.mapKeys) {
       reporter.reportOn(
         key.fir.source,
-        MetroDiagnostics.MULTIBINDS_ERROR,
+        metroDiagnostics.MULTIBINDS_ERROR,
         "Only one @MapKey should be be used on a given @IntoMap declaration.",
       )
     }
   } else if (annotations.isIntoMap && annotations.mapKey == null) {
     reporter.reportOn(
       source,
-      MetroDiagnostics.MULTIBINDS_ERROR,
+      metroDiagnostics.MULTIBINDS_ERROR,
       "`@IntoMap` declarations must define a @MapKey annotation.",
     )
   }
@@ -93,7 +93,7 @@ internal fun FirBasedSymbol<*>.validateBindingSource(
     for (key in annotations.scopes) {
       reporter.reportOn(
         key.fir.source ?: source,
-        MetroDiagnostics.BINDING_ERROR,
+        metroDiagnostics.BINDING_ERROR,
         "At most one @Scope annotation should be be used on a given declaration but found ${annotations.scopes.size}.",
       )
     }
@@ -130,7 +130,7 @@ internal fun validateInjectionSiteType(
   if (!options.enableSuspendProviders && usesSuspendWrapper) {
     reporter.reportOn(
       typeRef.source ?: source,
-      MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+      metroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
       SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
     )
     return true
@@ -157,7 +157,7 @@ internal fun validateInjectionSiteType(
       // Injecting a plain object doesn't really make sense when it's a singleton
       reporter.reportOn(
         typeRef.source ?: source,
-        MetroDiagnostics.SUSPICIOUS_OBJECT_INJECTION_WARNING,
+        metroDiagnostics.SUSPICIOUS_OBJECT_INJECTION_WARNING,
         "Suspicious injection of an unqualified object type '${clazz.classId.diagnosticString}'. This is probably unnecessary or unintentional.",
       )
     } else {
@@ -201,7 +201,7 @@ internal fun validateInjectionSiteType(
           if (injectionSite == null) typeRef.source ?: source else source ?: typeRef.source
         reporter.reportOn(
           reportSource,
-          diagnostic.id.factory,
+          metroDiagnostics.factoryFor(diagnostic.id),
           message,
         )
       }
@@ -221,7 +221,7 @@ internal fun validateInjectionSiteType(
     val fqName = clazz.classId.diagnosticString
     reporter.reportOn(
       typeRef.source ?: source,
-      MetroDiagnostics.NON_EXPOSED_IMPL_TYPE,
+      metroDiagnostics.NON_EXPOSED_IMPL_TYPE,
       "Directly injecting '$fqName' (which has one or more `@Contributes*` annotations) and will not be " +
         "visible since `generateContributionProviders` is enabled. This is probably a bug! " +
         "Inject the bound supertype instead, or annotate '$fqName' with `@ExposeImplBinding` " +
@@ -235,7 +235,7 @@ internal fun validateInjectionSiteType(
       return if (!hasDefault) {
         reporter.reportOn(
           typeRef.source ?: source,
-          MetroDiagnostics.OPTIONAL_BINDING_ERROR,
+          metroDiagnostics.OPTIONAL_BINDING_ERROR,
           "@OptionalBinding-annotated parameters must have a default value.",
         )
         false
@@ -251,7 +251,7 @@ internal fun validateInjectionSiteType(
       DISABLED if isOptionalBinding -> {
         reporter.reportOn(
           source,
-          MetroDiagnostics.OPTIONAL_BINDING_ERROR,
+          metroDiagnostics.OPTIONAL_BINDING_ERROR,
           "@OptionalBinding is disabled in this project.",
         )
       }
@@ -266,7 +266,7 @@ internal fun validateInjectionSiteType(
         if (hasDefault && isOptionalBinding) {
           reporter.reportOn(
             source,
-            MetroDiagnostics.OPTIONAL_BINDING_WARNING,
+            metroDiagnostics.OPTIONAL_BINDING_WARNING,
             "@OptionalBinding is redundant in this project as the presence of a default value is sufficient.",
           )
         }
@@ -320,7 +320,7 @@ private fun checkLazyAssistedFactory(
   ) {
     reporter.reportOn(
       typeRef.source ?: source,
-      MetroDiagnostics.ASSISTED_FACTORIES_CANNOT_BE_LAZY,
+      metroDiagnostics.ASSISTED_FACTORIES_CANNOT_BE_LAZY,
       canonicalClass.name.asString(),
       canonicalClass.classId.diagnosticString,
     )
@@ -354,7 +354,7 @@ private fun checkProviderOfLazy(
   val (providerType, lazyType) = invalidPair
   reporter.reportOn(
     typeRef.source ?: source,
-    MetroDiagnostics.PROVIDERS_OF_LAZY_MUST_BE_METRO_ONLY,
+    metroDiagnostics.PROVIDERS_OF_LAZY_MUST_BE_METRO_ONLY,
     providerType.providerType.asString(),
     lazyType.lazyType.asString(),
   )
@@ -386,8 +386,8 @@ private fun checkDesugaredProviderUse(
     }
   val factory =
     when (severity) {
-      ERROR -> MetroDiagnostics.DESUGARED_PROVIDER_ERROR
-      WARN -> MetroDiagnostics.DESUGARED_PROVIDER_WARNING
+      ERROR -> metroDiagnostics.DESUGARED_PROVIDER_ERROR
+      WARN -> metroDiagnostics.DESUGARED_PROVIDER_WARNING
       else -> return
     }
   reporter.reportOn(
@@ -414,7 +414,7 @@ private fun checkUnsupportedSuspendMapValue(
     FirContextualTypeKey(contextKey.typeKey, offendingValue)
       .originalType(session)
       .render(short = true)
-  reporter.reportOn(reportSource, MetroDiagnostics.UNSUPPORTED_SUSPEND_MAP_VALUE, rendered)
+  reporter.reportOn(reportSource, metroDiagnostics.UNSUPPORTED_SUSPEND_MAP_VALUE, rendered)
 }
 
 /**
