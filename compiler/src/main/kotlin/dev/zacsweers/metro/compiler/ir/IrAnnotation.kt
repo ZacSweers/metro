@@ -48,11 +48,30 @@ private constructor(val ir: IrConstructorCall, context: IrMetroContext) : Compar
     return identity.encoded.compareTo(other.identity.encoded)
   }
 
+  /**
+   * Renders every argument slot. An argument that the use site leaves at its default renders as
+   * `<null>`.
+   *
+   * [toString], report files and graph metadata print this text, so its output must stay stable.
+   * Use [renderForDiagnostic] for an annotation in an error report.
+   */
   fun render(
     short: Boolean = true,
     useSiteTarget: String? = null,
     useRelativeClassNames: Boolean = false,
-  ): String = ir.renderAnnotation(short, useSiteTarget, useRelativeClassNames)
+    omitDefaultedArguments: Boolean = false,
+  ): String =
+    ir.renderAnnotation(short, useSiteTarget, useRelativeClassNames, omitDefaultedArguments)
+
+  /**
+   * Renders this annotation the way its use site wrote it. Arguments left at their defaults are
+   * left out, so bare `@ClassKey` renders as `@ClassKey`.
+   */
+  fun renderForDiagnostic(
+    short: Boolean,
+    useSiteTarget: String? = null,
+    useRelativeClassNames: Boolean = false,
+  ): String = render(short, useSiteTarget, useRelativeClassNames, omitDefaultedArguments = true)
 
   companion object {
     /** Array class literals retain component types and dimensions on the JVM. */
@@ -70,37 +89,41 @@ internal fun IrConstructorCall.asIrAnnotation() = IrAnnotation(this)
 internal fun IrMetroContext.createIrAnnotation(ir: IrConstructorCall): IrAnnotation =
   with(this) { IrAnnotation(ir) }
 
-/** Renders annotations without constructing their platform-specific identity. */
+/**
+ * Renders annotations without constructing their platform-specific identity.
+ *
+ * IR has no expression for an argument that the use site leaves at its default. That argument
+ * renders as `<null>`. Set [omitDefaultedArguments] to leave it out.
+ */
 internal fun IrConstructorCall.renderAnnotation(
   short: Boolean = true,
   useSiteTarget: String? = null,
   useRelativeClassNames: Boolean = false,
+  omitDefaultedArguments: Boolean = false,
 ): String = buildString {
   append('@')
   useSiteTarget?.let {
     append(it)
     append(":")
   }
-  renderAsAnnotation(this@renderAnnotation, short, useRelativeClassNames)
+  renderAsAnnotation(this@renderAnnotation, short, useRelativeClassNames, omitDefaultedArguments)
 }
 
 private fun StringBuilder.renderAsAnnotation(
   irAnnotation: IrConstructorCall,
   short: Boolean,
   useRelativeClassNames: Boolean,
+  omitDefaultedArguments: Boolean,
 ) {
+  val constructor = irAnnotation.symbol.takeIf { it.isBound }?.owner
   val annotationClassName =
-    irAnnotation.symbol
-      .takeIf { it.isBound }
-      ?.owner
-      ?.parentAsClass
-      ?.let {
-        when {
-          !short -> it.kotlinFqName.asString()
-          useRelativeClassNames -> it.classId?.relativeClassName?.asString() ?: it.name.asString()
-          else -> it.name.asString()
-        }
-      } ?: "<unbound>"
+    constructor?.parentAsClass?.let {
+      when {
+        !short -> it.kotlinFqName.asString()
+        useRelativeClassNames -> it.classId?.relativeClassName?.asString() ?: it.name.asString()
+        else -> it.name.asString()
+      }
+    } ?: "<unbound>"
   append(annotationClassName)
 
   if (irAnnotation.typeArguments.isNotEmpty()) {
@@ -119,41 +142,75 @@ private fun StringBuilder.renderAsAnnotation(
     }
   }
 
-  if (irAnnotation.arguments.isEmpty()) return
+  // Only a bound constructor can supply names for arguments after an omitted default.
+  val parameters = constructor?.parameters
+  val omitDefaults = omitDefaultedArguments && parameters != null
+  var needsName = false
+  var hasArguments = false
 
-  // Unsigned constants hold signed bits, so their parameter says how to print them.
-  val parameters = irAnnotation.symbol.takeIf { it.isBound }?.owner?.parameters.orEmpty()
+  for ((index, argument) in irAnnotation.arguments.withIndex()) {
+    if (omitDefaults && argument == null) {
+      needsName = true
+      continue
+    }
 
-  appendIterableWith(
-    0 until irAnnotation.arguments.size,
-    separator = ", ",
-    prefix = "(",
-    postfix = ")",
-  ) { index ->
-    val unsignedKind = parameters.getOrNull(index)?.type?.unsignedKindOrNull()
+    append(
+      if (hasArguments) {
+        ", "
+      } else {
+        "("
+      },
+    )
+    hasArguments = true
+    val parameter = parameters?.getOrNull(index)
+
+    // If the first argument is defaulted, @Key(id = 1) needs to keep the name.
+    if (needsName && parameter != null) {
+      append(parameter.name.asString())
+      append(" = ")
+    }
+
+    // Unsigned constants hold signed bits, so their parameter says how to print them.
     renderAsAnnotationArgument(
-      irAnnotation.arguments[index],
+      argument,
       short,
       useRelativeClassNames,
-      unsignedKind,
+      omitDefaultedArguments,
+      parameter?.type?.unsignedKindOrNull(),
     )
+  }
+
+  // A bare @ClassKey has no written arguments.
+  if (hasArguments) {
+    append(')')
   }
 }
 
-/** [unsignedKind] is the kind the argument's parameter declares, if it's unsigned. */
+/**
+ * [omitDefaultedArguments] carries over to nested annotations and vararg elements. [unsignedKind]
+ * is the kind the argument's parameter declares, if it's unsigned.
+ */
 private fun StringBuilder.renderAsAnnotationArgument(
   irElement: IrElement?,
   short: Boolean,
   useRelativeClassNames: Boolean,
-  unsignedKind: ConstantKind? = null,
+  omitDefaultedArguments: Boolean,
+  unsignedKind: ConstantKind?,
 ) {
   when (irElement) {
     null -> append("<null>")
-    is IrConstructorCall -> renderAsAnnotation(irElement, short, useRelativeClassNames)
+    is IrConstructorCall ->
+      renderAsAnnotation(irElement, short, useRelativeClassNames, omitDefaultedArguments)
     is IrConst -> renderIrConstAsAnnotationArgument(irElement, unsignedKind)
     is IrVararg -> {
       appendIterableWith(irElement.elements, prefix = "[", postfix = "]", separator = ", ") {
-        renderAsAnnotationArgument(it, short, useRelativeClassNames, unsignedKind)
+        renderAsAnnotationArgument(
+          it,
+          short,
+          useRelativeClassNames,
+          omitDefaultedArguments,
+          unsignedKind,
+        )
       }
     }
     is IrClassReference -> {

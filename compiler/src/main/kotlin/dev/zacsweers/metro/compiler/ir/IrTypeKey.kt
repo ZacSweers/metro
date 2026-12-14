@@ -79,31 +79,63 @@ private constructor(
     includeQualifier: Boolean,
     useRelativeClassNames: Boolean,
   ): String =
-    renderForDiagnostic(
-      short = short,
-      includeQualifier = includeQualifier,
-      useOriginalQualifier = false,
-      useRelativeClassNames = useRelativeClassNames,
+    renderKey(
+      short,
+      qualifier.takeIf { includeQualifier },
+      useRelativeClassNames,
+      omitDefaultedArguments = false,
     )
 
-  fun renderForDiagnostic(
+  /**
+   * Diagnostics omit defaulted qualifier arguments. Report files and graph metadata use [render] to
+   * keep their output stable. Both keep a multibinding element's synthetic qualifier.
+   */
+  override fun renderDiagnostic(
     short: Boolean,
-    includeQualifier: Boolean = true,
-    useOriginalQualifier: Boolean = includeQualifier,
-    useRelativeClassNames: Boolean = false,
+    includeQualifier: Boolean,
+    useRelativeClassNames: Boolean,
+  ): String =
+    renderKey(
+      short,
+      qualifier.takeIf { includeQualifier },
+      useRelativeClassNames,
+      omitDefaultedArguments = true,
+    )
+
+  /** Shows a multibinding declaration's original qualifier, which can be absent. */
+  fun renderDeclaredKey(short: Boolean, omitDefaultedArguments: Boolean = true): String {
+    val multibinding = multibindingKeyData?.multibindingTypeKey
+    val declaredQualifier =
+      if (multibinding == null) {
+        qualifier
+      } else {
+        multibinding.qualifier
+      }
+    return renderKey(
+      short,
+      declaredQualifier,
+      useRelativeClassNames = false,
+      omitDefaultedArguments,
+    )
+  }
+
+  private fun renderKey(
+    short: Boolean,
+    qualifier: IrAnnotation?,
+    useRelativeClassNames: Boolean,
+    omitDefaultedArguments: Boolean,
   ): String = buildString {
-    if (includeQualifier) {
-      var qualifierToRender = qualifier
-      if (useOriginalQualifier) {
-        // When rendering qualifiers, render the original qualifier rather than the synthetic
-        // MultibindingElement qualifier if one is present
-        multibindingKeyData?.multibindingTypeKey?.let { qualifierToRender = it.qualifier }
-      }
-      qualifierToRender?.let {
-        append(it.render(short, useRelativeClassNames = useRelativeClassNames))
-        append(" ")
-      }
+    if (qualifier != null) {
+      append(
+        qualifier.render(
+          short,
+          useRelativeClassNames = useRelativeClassNames,
+          omitDefaultedArguments = omitDefaultedArguments,
+        ),
+      )
+      append(' ')
     }
+
     type.renderTo(this, short, useRelativeClassNames = useRelativeClassNames)
   }
 

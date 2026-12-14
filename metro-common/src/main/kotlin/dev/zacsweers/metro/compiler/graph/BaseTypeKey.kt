@@ -30,6 +30,20 @@ public interface BaseTypeKey<Type, Qualifier, Subtype : BaseTypeKey<Type, Qualif
     includeQualifier: Boolean = true,
     useRelativeClassNames: Boolean = false,
   ): String
+
+  /**
+   * Renders this key for an error report. It prints the same text as [render] unless a key type
+   * overrides it.
+   *
+   * Override it when [render] prints text that the source doesn't have. `IrTypeKey` leaves out the
+   * qualifier arguments that the use site left at their defaults. [render] has to keep them,
+   * because report files and graph metadata print its text.
+   */
+  public fun renderDiagnostic(
+    short: Boolean,
+    includeQualifier: Boolean = true,
+    useRelativeClassNames: Boolean = false,
+  ): String = render(short, includeQualifier, useRelativeClassNames)
 }
 
 /** Orders keys by [BaseTypeKey.identity]. Equal keys compare as 0. */

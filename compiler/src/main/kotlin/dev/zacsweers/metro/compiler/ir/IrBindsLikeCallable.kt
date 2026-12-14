@@ -183,12 +183,7 @@ internal class BindsCallable(
     val description = buildString {
       if (isContributed) {
         val sourceName = (sourceDeclaration as IrDeclarationParent).kotlinFqName.asString()
-        val renderedType =
-          typeKey.renderForDiagnostic(
-            short = short,
-            includeQualifier = true,
-            useOriginalQualifier = true,
-          )
+        val renderedType = typeKey.renderDeclaredKey(short)
         val content = "$sourceName contributes a binding of $renderedType"
         appendLineWithUnderlinedRanges(
           content,

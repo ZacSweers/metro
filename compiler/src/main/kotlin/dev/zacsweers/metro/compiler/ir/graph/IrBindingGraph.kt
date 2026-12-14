@@ -87,6 +87,7 @@ import dev.zacsweers.metro.compiler.ir.resolveImplicitClassKeyType
 import dev.zacsweers.metro.compiler.ir.shouldUnwrapMapKeyValues
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.toDiagnosticSpan
+import dev.zacsweers.metro.compiler.ir.withPopulatedImplicitClassKey
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.safePathString
@@ -1287,7 +1288,7 @@ internal class IrBindingGraph(
         notes =
           listOf(
             Note.note(
-              "binding '${key.render(short = false, includeQualifier = true)}' is an error type and appears to be missing from the compile classpath",
+              "binding '${key.renderDiagnostic(short = false)}' is an error type and appears to be missing from the compile classpath",
             ),
           ),
       )
@@ -1315,7 +1316,7 @@ internal class IrBindingGraph(
       if (key in bindingLookup.getParentGraphPrivateKeys()) {
         add(
           Note.note(
-            "a binding for '${key.renderForDiagnostic(short = true)}' exists in a parent graph but is marked " +
+            "a binding for '${key.renderDeclaredKey(short = true)}' exists in a parent graph but is marked " +
               "@GraphPrivate and cannot be accessed from this graph",
           ),
         )
@@ -1367,7 +1368,7 @@ internal class IrBindingGraph(
   /** Says which bound kept this generic provider from providing [key]. */
   private fun BoundRejectedCandidate.unsatisfiedBoundNoteFor(key: IrTypeKey): String {
     return DerivedBindingDiagnosticMessages.unsatisfiedBoundNote(
-      key = key.render(short = true),
+      key = key.renderDiagnostic(short = true),
       provider = candidate.function.kotlinFqName.asString(),
       typeParameter = bound.typeParameter.name.asString(),
       typeArgument = bound.argument.render(short = true),
@@ -1552,31 +1553,20 @@ internal class IrBindingGraph(
   }
 
   /**
-   * Returns true for a map entry that this graph inherits from an ancestor without copying its
-   * declaration. Scoped parent entries arrive this way.
-   *
-   * Entries whose implicit class key is still unresolved are left out. [effectiveMapKey] can't
-   * resolve their class from a [IrBinding.GraphDependency].
+   * Matches the unwrapping and implicit class resolution used when generating map keys. An
+   * inherited entry computes its key from its owner's binding, like the owner's own graph does.
    */
-  private fun isInheritedMapContribution(binding: IrBinding): Boolean {
-    if (binding !is IrBinding.GraphDependency) {
-      return false
-    }
-
-    return inheritedElementMapKey(binding.typeKey) != null
-  }
-
-  /** Matches the unwrapping and implicit class resolution used when generating map keys. */
   private fun effectiveMapKey(binding: IrBinding): EffectiveMapKey? {
-    val annotation = declaredMapKey(binding) ?: return null
+    val source = mapKeySourceOf(binding) ?: binding
+    val annotation = declaredMapKey(source) ?: return null
 
-    val emittedAnnotation = binding.typeKey.multibindingKeyData?.mapKey ?: annotation
+    val emittedAnnotation = source.typeKey.multibindingKeyData?.mapKey ?: annotation
     val mapKey = emittedAnnotation.ir
     val identity =
       if (!shouldUnwrapMapKeyValues(mapKey)) {
         emittedAnnotation
       } else if (isImplicitClassKeySentinel(mapKey)) {
-        mapClassKey(resolveImplicitClassKeyType(binding))
+        mapClassKey(resolveImplicitClassKeyType(source))
       } else {
         when (val value = mapKey.arguments[0]) {
           is IrConst -> checkNotNull(value.value)
@@ -1687,10 +1677,8 @@ internal class IrBindingGraph(
         },
         multibindingAllowsEmpty = { (it as IrBinding.Multibinding).allowEmpty },
         multibindingSourceKeys = { (it as IrBinding.Multibinding).sourceBindings },
-        isMapContribution = { binding ->
-          val isAnnotatedBinding = binding is IrBinding.BindingWithAnnotations
-          isAnnotatedBinding || isInheritedMapContribution(binding)
-        },
+        // Don't group entries with unreadable keys as duplicates.
+        isMapContribution = { declaredMapKey(it) != null },
         mapKeyOf = ::effectiveMapKey,
         rootKeys = rootsByTypeKey.keys,
         reverseAdjacency = adjacency.reverse,
@@ -1864,7 +1852,7 @@ internal class IrBindingGraph(
         .joinToString("\n\n") { (key, conflict) ->
           val text =
             DerivedBindingDiagnosticMessages.ambiguousDerivedBinding(
-              key = key.render(short = true),
+              key = key.renderDiagnostic(short = true),
               providerNames = conflict.candidates.renderedFunctionNames(),
             )
           "[${id.fullId}] $text"
@@ -1899,7 +1887,7 @@ internal class IrBindingGraph(
         .joinToString("\n\n") { (key, conflict) ->
           val text =
             DerivedBindingDiagnosticMessages.derivedBindingOverlap(
-              key = key.render(short = true),
+              key = key.renderDiagnostic(short = true),
               selectedProvider = conflict.selected.function.kotlinFqName.asString(),
               providerNames = conflict.candidates.renderedFunctionNames(),
             )
@@ -1985,12 +1973,12 @@ internal class IrBindingGraph(
               DivergentDerivedBinding.Reason.GROWING_KEY ->
                 DerivedBindingDiagnosticMessages.divergentDerivedBinding(
                   provider = rejection.candidate.function.kotlinFqName.asString(),
-                  chain = rejection.chain.map { it.render(short = true) },
+                  chain = rejection.chain.map { it.renderDiagnostic(short = true) },
                 )
 
               DivergentDerivedBinding.Reason.DEPTH_LIMIT ->
                 DerivedBindingDiagnosticMessages.derivedBindingDepthLimit(
-                  key = key.render(short = true),
+                  key = key.renderDiagnostic(short = true),
                   limit = MAX_DERIVED_BINDING_DEPTH,
                 )
             }
@@ -2071,11 +2059,11 @@ internal class IrBindingGraph(
       }
     }
     if (scopedSuspendKeys.isNotEmpty()) {
-      val key = scopedSuspendKeys.map { it.render(short = true) }.sorted().first()
+      val key = scopedSuspendKeys.map { it.renderDiagnostic(short = true) }.sorted().first()
       return SuspendDiagnosticMessages.scopedSuspendRuntimeTrigger(key)
     }
     if (suspendLazyKeys.isNotEmpty()) {
-      val key = suspendLazyKeys.map { it.render(short = true) }.sorted().first()
+      val key = suspendLazyKeys.map { it.renderDiagnostic(short = true) }.sorted().first()
       return SuspendDiagnosticMessages.suspendLazyRuntimeTrigger("`$key`")
     }
     return null
@@ -2106,13 +2094,13 @@ internal class IrBindingGraph(
     stack: IrBindingStack,
     diagnosticRoutes: IrDiagnosticRoutes,
   ) {
-    // Binding and graph scopes can share a toString, so disambiguate colliding renders.
+    // Binding and graph scopes can share a short render, so disambiguate colliding renders.
     val renders =
       disambiguateIncompatibleScopes(
         bindingScope = bindingScope,
         graphScopes = node.scopes,
-        shortRender = { "$it" },
-        fullRender = { it.render(short = false) },
+        shortRender = { it.renderForDiagnostic(short = true) },
+        fullRender = { it.renderForDiagnostic(short = false) },
       )
 
     val declarationToReport = node.sourceGraph.sourceGraphIfMetroGraph
@@ -2172,14 +2160,32 @@ internal class IrBindingGraph(
 
   /**
    * Returns the map key a map contribution declares. An inherited entry has no annotations here, so
-   * its key comes from its element key.
+   * its key comes from its owner's binding.
+   *
+   * The element key is the fallback when the owner's declaration can't be found. That returns null
+   * for an implicit class key, since only the owner's declaration names the class.
    */
   private fun declaredMapKey(contribution: IrBinding): IrAnnotation? {
     if (contribution is IrBinding.BindingWithAnnotations) {
       return contribution.annotations.mapKey
     }
 
-    return inheritedElementMapKey(contribution.typeKey)
+    val source = mapKeySourceOf(contribution) as? IrBinding.BindingWithAnnotations
+    return source?.annotations?.mapKey ?: inheritedElementMapKey(contribution.typeKey)
+  }
+
+  /**
+   * Returns [mapKey] in the form that a report shows for [contribution].
+   *
+   * A `@Provides` entry keeps the `Nothing::class` sentinel of an implicit class key, which has no
+   * value to show. This returns a copy that names the class the entry resolves to.
+   */
+  private fun reportedMapKey(mapKey: IrAnnotation, contribution: IrBinding): IrAnnotation {
+    if (!isImplicitClassKeySentinel(mapKey.ir)) {
+      return mapKey
+    }
+
+    return mapKey.withPopulatedImplicitClassKey(implicitClassKeyType(contribution))
   }
 
   /**
@@ -2215,9 +2221,10 @@ internal class IrBindingGraph(
           ),
         )
     val representative = locatedContributions.first().first
-    val mapKey =
+    val declaredKey =
       declaredMapKey(representative)
         ?: reportCompilerBug("Map key should not be null for map multibindings")
+    val mapKey = reportedMapKey(declaredKey, representative)
     val locationDiagnostics = locatedContributions.map { it.second }
     val locationItems = locationDiagnostics.map { it.toLocatedItem() }
     val extraNotes = buildList {
@@ -2230,7 +2237,7 @@ internal class IrBindingGraph(
               val emittedMapKey =
                 contribution.typeKey.multibindingKeyData?.mapKey
                   ?: checkNotNull(declaredMapKey(contribution))
-              emittedMapKey.render(short = false)
+              reportedMapKey(emittedMapKey, contribution).renderForDiagnostic(short = false)
             }
             .distinct()
         add(unwrappedMapKeysNote(mapKeys))
@@ -2240,7 +2247,7 @@ internal class IrBindingGraph(
     val diagnostic =
       duplicateMapKeysDiagnostic(
         typeKey = binding.typeKey,
-        mapKeyRender = mapKey.render(short = false),
+        mapKeyRender = mapKey.renderForDiagnostic(short = false),
         locations = locationItems,
         trace = stack.toTraceSection(),
         extraNotes = extraNotes,
@@ -2302,20 +2309,24 @@ internal class IrBindingGraph(
   }
 
   private fun Appendable.appendBinding(binding: IrBinding, short: Boolean, isNested: Boolean) {
-    appendLine("Type: ${binding.typeKey.renderForDiagnostic(short)}")
+    appendLine("Type: ${binding.typeKey.renderDeclaredKey(short, omitDefaultedArguments = false)}")
     appendLine("├─ Binding: ${binding::class.simpleName}")
     appendLine("├─ Contextual Type: ${binding.contextualTypeKey.render(short)}")
 
     binding.scope?.let { scope -> appendLine("├─ Scope: $scope") }
 
     if (binding is IrBinding.Alias) {
-      appendLine("├─ Aliased type: ${binding.aliasedType.renderForDiagnostic(short)}")
+      appendLine(
+        "├─ Aliased type: ${binding.aliasedType.renderDeclaredKey(short, omitDefaultedArguments = false)}",
+      )
     }
 
     if (binding.parameters.allParameters.isNotEmpty()) {
       appendLine("├─ Dependencies:")
       binding.parameters.allParameters.forEach { param ->
-        appendLine("│  ├─ ${param.typeKey.renderForDiagnostic(short)}")
+        appendLine(
+          "│  ├─ ${param.typeKey.renderDeclaredKey(short, omitDefaultedArguments = false)}",
+        )
         appendLine("│  │  └─ Parameter: ${param.name} (${param.contextualTypeKey.render(short)})")
       }
     }

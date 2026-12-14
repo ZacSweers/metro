@@ -1,0 +1,13 @@
+/DefaultedQualifierOnBindingReceiver.kt:8:11: error: [Metro/DuplicateBinding] Multiple bindings found for CharSequence
+
+      DefaultedQualifierOnBindingReceiver.kt:15:13
+        @Provides fun provideOtherText(): CharSequence
+                                          ~~~~~~~~~~~~
+
+      DefaultedQualifierOnBindingReceiver.kt:13:10
+        @Binds val @receiver:Tagged String.bind: CharSequence
+                                                 ~~~~~~~~~~~~
+
+  help: remove or disambiguate the duplicate bindings (e.g. with distinct qualifiers), or use
+        @IntoSet/@IntoMap if you intended a multibinding
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#duplicatebinding

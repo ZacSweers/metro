@@ -253,7 +253,7 @@ private val IrBinding.createsFreshInstances: Boolean
 /** Suggests the deferred forms that let a callback decide when to create [typeKey]. */
 context(context: IrMetroContext)
 private fun deferredRequestHelp(typeKey: IrTypeKey, graph: IrBindingGraph): String {
-  val type = typeKey.render(short = true, includeQualifier = true)
+  val type = typeKey.renderDiagnostic(short = true)
   val isSuspend = graph.isTransitivelySuspend(typeKey)
   val functionProviders = context.options.enableFunctionProviders
   val (provider, lazy) =

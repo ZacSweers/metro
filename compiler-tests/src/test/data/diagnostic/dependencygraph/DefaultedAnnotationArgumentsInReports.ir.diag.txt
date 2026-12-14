@@ -1,0 +1,56 @@
+/DefaultedAnnotationArgumentsInReports.kt:16:24: error: [Metro/MissingBinding] No binding found for @Tagged Int
+
+  MissingBindingGraph.consumer -> Consumer -> @Tagged Int
+
+  trace (in MissingBindingGraph):
+      @Tagged Int is injected at Consumer(…, seed)
+      Consumer is requested at MissingBindingGraph.consumer
+
+  similar bindings:
+      - @Labeled(index = 1) Int (Different qualifier. Type: Provided) -
+        DefaultedAnnotationArgumentsInReports.kt:23:33
+
+  help: ensure @Tagged Int has an @Inject constructor or is provided by an @Provides or @Binds
+        declaration visible to MissingBindingGraph
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#missingbinding
+
+
+/DefaultedAnnotationArgumentsInReports.kt:31:14: error: [Metro/MissingBinding] No binding found for @Tagged Int
+
+  BoundPropertyGraph.number -> Number -> @Tagged Int
+
+  trace (in BoundPropertyGraph):
+      @Tagged Int is injected at BoundPropertyGraph.bound: @Tagged kotlin.Int
+      Number is requested at BoundPropertyGraph.number
+
+  similar bindings:
+      - Number (Supertype. Type: Alias) - DefaultedAnnotationArgumentsInReports.kt:31:10
+
+  help: ensure @Tagged Int has an @Inject constructor or is provided by an @Provides or @Binds
+        declaration visible to BoundPropertyGraph
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#missingbinding
+
+
+/DefaultedAnnotationArgumentsInReports.kt:39:11: error: [Metro/IncompatiblyScopedBindings] ScopedGraph (scopes '@Cached') may not reference bindings from
+    different scopes
+
+  trace (in ScopedGraph):
+      SharedValue (scoped to '@Shared')
+      SharedValue is requested at ScopedGraph.value
+
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#incompatiblyscopedbindings
+
+
+/DefaultedAnnotationArgumentsInReports.kt:51:11: error: [Metro/DuplicateBinding] Multiple bindings found for @Tagged Service
+
+      DefaultedAnnotationArgumentsInReports.kt:45:1
+        FirstService contributes a binding of @Tagged Service
+        ~~~~~~~~~~~~                          ~~~~~~~~~~~~~~~
+
+      DefaultedAnnotationArgumentsInReports.kt:47:1
+        SecondService contributes a binding of @Tagged Service
+        ~~~~~~~~~~~~~                          ~~~~~~~~~~~~~~~
+
+  help: remove or disambiguate the duplicate bindings (e.g. with distinct qualifiers), or use
+        @IntoSet/@IntoMap if you intended a multibinding
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#duplicatebinding
