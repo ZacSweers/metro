@@ -4,9 +4,12 @@ package dev.zacsweers.metro.compiler.graph
 
 import androidx.collection.ScatterMap
 import com.google.common.truth.Truth.assertThat
+import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
+import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import org.junit.Test
 
@@ -128,7 +131,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
     graph.tryPut("Consumer".typeKey.toBinding(optional, optional))
 
     val prepared = graph.prepareSeal(shrinkUnusedBindings = false)
-    val result = prepared.finish(prepared.analyze())
+    val result = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(prepared.analyze()))
 
     assertThat(result.sortedKeys).containsExactly("Consumer".typeKey)
   }
@@ -273,6 +276,37 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
   }
 
   @Test
+  fun `duplicate insert reports both bindings and keeps the first`() {
+    val key = StringTypeKey("Service")
+    val first = StringBinding(key)
+    val second = StringBinding(key, listOf("Dependency".contextualTypeKey))
+    val stack = StringBindingStack("AppGraph")
+    val duplicates = mutableListOf<List<StringBinding>>()
+    val graph =
+      MutableBindingGraph(
+        newBindingStack = { stack },
+        newBindingStackEntry = { contextKey, _, _ -> StringBindingStack.Entry(contextKey) },
+        errorReporter =
+          object : ErrorReporter<StringBinding, StringBindingStack> {
+            override fun report(
+              diagnostic: MetroDiagnostic,
+              stack: StringBindingStack,
+              relatedBindings: List<StringBinding>,
+            ) {
+              assertThat(diagnostic.id).isEqualTo(MetroDiagnosticId.DUPLICATE_BINDING)
+              duplicates += relatedBindings
+            }
+          },
+      )
+
+    graph.tryPut(first, stack)
+    graph.tryPut(second, stack)
+
+    assertThat(duplicates.single()).containsExactly(first, second).inOrder()
+    assertThat(graph[key]).isSameInstanceAs(first)
+  }
+
+  @Test
   fun `put throws if graph is sealed`() {
     val (graph) = buildGraph { binding("key") }
 
@@ -343,7 +377,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
     assertThat(events).containsExactly("populated")
 
     allowBindingReads = true
-    val topology = prepared.finish(analysis)
+    val topology = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(analysis))
     assertThat(events).containsExactly("populated", "cycle", "validated").inOrder()
     assertThat(topology.reachableKeys).containsExactly(a.typeKey, b.typeKey, kept.typeKey)
     assertThat(topology.deferredTypes).containsExactly(b.typeKey)
@@ -501,7 +535,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
         shrinkUnusedBindings = false,
         onPopulated = { dependencies.reads = 0 },
       )
-    val result = prepared.finish(prepared.analyze())
+    val result = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(prepared.analyze()))
 
     assertThat(result.deferredTypes).containsExactlyElementsIn(targetKeys.map { it.typeKey })
     // Adjacency captures edge kinds in the same pass over the original dependencies.
@@ -526,7 +560,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
     // Wrapped sources need a second pass to remove targets with eager parallel requests.
     assertThat(dependencies.reads).isEqualTo(targets.size * 2)
     dependencies.reads = 0
-    val topology = prepared.finish(prepared.analyze())
+    val topology = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(prepared.analyze()))
 
     assertThat(topology.deferredTypes).containsExactly("Aggregate".typeKey)
     assertThat(dependencies.reads).isEqualTo(0)
@@ -557,7 +591,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
       analyzing = true
       val analysis = prepared.analyze()
       analyzing = false
-      val topology = prepared.finish(analysis)
+      val topology = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(analysis))
       assertThat(topology.deferredTypes).containsExactly("Return".typeKey)
       return checks
     }
@@ -603,7 +637,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
       )
 
       val prepared = graph.prepareSeal(shrinkUnusedBindings = false)
-      val result = prepared.finish(prepared.analyze())
+      val result = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(prepared.analyze()))
 
       assertThat(result.deferredTypes).containsExactly("A".typeKey)
     }
@@ -1118,6 +1152,6 @@ internal class StringGraphBuilder {
   context(traceScope: TraceScope)
   fun sealAndReturn(): Pair<StringGraph, GraphTopology<StringTypeKey>> {
     val prepared = graph.prepareSeal(shrinkUnusedBindings = false)
-    return graph to prepared.finish(prepared.analyze())
+    return graph to assertIs<GraphTopology<StringTypeKey>>(prepared.finish(prepared.analyze()))
   }
 }

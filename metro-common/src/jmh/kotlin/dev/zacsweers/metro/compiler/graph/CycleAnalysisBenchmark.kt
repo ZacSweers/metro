@@ -127,12 +127,12 @@ internal class CycleBenchmarkGraph(private val workload: CycleGraphWorkload) {
     return finish(freshGraph, freshAnalysis)
   }
 
-  private fun prepareGraph(): PreparedGraphSeal<StringTypeKey> =
+  private fun prepareGraph(): PreparedGraphSeal<StringTypeKey, StringBindingStack.Entry> =
     with(traceScope) { workload.newGraph().prepareSeal(roots = workload.roots) }
 
   /** Returns the expected cycle diagnostic and lets unrelated failures stop the benchmark. */
   private fun finish(
-    graph: PreparedGraphSeal<StringTypeKey>,
+    graph: PreparedGraphSeal<StringTypeKey, StringBindingStack.Entry>,
     result: GraphAnalysis<StringTypeKey>,
   ): Any {
     val topology =

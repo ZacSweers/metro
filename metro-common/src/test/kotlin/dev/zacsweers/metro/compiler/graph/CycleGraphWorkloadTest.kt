@@ -8,6 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -93,7 +94,7 @@ class CycleGraphWorkloadTest : TraceScope by TraceScope.noop() {
         assertNull(analysis.hardCycle)
         assertEquals(analysis.topology?.sortedKeys, repeated.topology?.sortedKeys)
         assertEquals(analysis.sortedCycles, repeated.sortedCycles)
-        val topology = prepared.finish(analysis)
+        val topology = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(analysis))
         assertEquals(topology, prepared.finish(analysis))
         assertEquals(workload.expectedDeferredKeys, topology.deferredTypes)
         assertEquals(workload.expectedDeferredKeys, repeated.topology?.deferredTypes)
