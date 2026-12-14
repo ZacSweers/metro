@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.ADHOC_GRAPH_EXTENSION_FACTORY
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.AGGREGATION_ERROR
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.AMBIGUOUS_DERIVED_BINDING
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.AMBIGUOUS_INJECT_CONSTRUCTOR
@@ -46,6 +45,7 @@ import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.FUNCTION_INJECT_TYPE_PA
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.GRAPH_CREATORS_ERROR
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.GRAPH_CREATORS_VARARG_ERROR
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.GRAPH_DEPENDENCY_CYCLE
+import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.GRAPH_EXTENSION_FACTORY_REQUIRED
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.INCOMPATIBLE_OVERRIDES
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.INCOMPATIBLE_RETURN_TYPES
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.INCOMPATIBLE_SCOPE
@@ -167,7 +167,7 @@ internal object MetroDiagnostics : KtDiagnosticsContainer() {
   val DEPENDENCY_GRAPH_MUTABLE_PROPERTY by error1<KtElement, String>(VAL_OR_VAR_NODE)
   val SCOPED_GRAPH_ACCESSOR by error0<KtElement>(NAME_IDENTIFIER)
   val SCOPED_GRAPH_FACTORY_PARAMETER by error0<KtElement>(NAME_IDENTIFIER)
-  val ADHOC_GRAPH_EXTENSION_FACTORY by error0<KtElement>(NAME_IDENTIFIER)
+  val GRAPH_EXTENSION_FACTORY_REQUIRED by error1<KtElement, String>(NAME_IDENTIFIER)
   val SUSPICIOUS_MEMBER_INJECT_FUNCTION by warning1<KtElement, String>(NAME_IDENTIFIER)
   val UNUSED_GRAPH_INPUT_ERROR by error1<KtElement, String>(NAME_IDENTIFIER)
   val UNUSED_GRAPH_INPUT_WARNING by warning1<KtElement, String>(NAME_IDENTIFIER)
@@ -342,10 +342,7 @@ private object MetroErrorMessages : BaseDiagnosticRendererFactory() {
           SCOPED_GRAPH_FACTORY_PARAMETER,
           "Graph factory parameters should not have scope annotations. Inputs are implicitly scoped to the graph they are passed to.",
         )
-        put(
-          ADHOC_GRAPH_EXTENSION_FACTORY,
-          "Ad-hoc graph extension factories are not supported in Metro. Use `@GraphExtension.Factory` instead.",
-        )
+        put(GRAPH_EXTENSION_FACTORY_REQUIRED, "{0}", STRING)
         put(SUSPICIOUS_MEMBER_INJECT_FUNCTION, "{0}", STRING)
         put(UNUSED_GRAPH_INPUT_ERROR, "{0}", STRING)
         put(UNUSED_GRAPH_INPUT_WARNING, "{0}", STRING)

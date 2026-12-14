@@ -121,6 +121,41 @@ internal class GraphMetadataReporter(
           }
         },
       )
+      // Implicit assisted factory members are roots for their targets' dependencies.
+      if (node.implicitAssistedFactories.isNotEmpty()) {
+        put(
+          "implicitAssistedFactories",
+          buildJsonArray {
+            for (member in node.implicitAssistedFactories) {
+              val targetBinding = bindingGraph.implicitAssistedFactoryTarget(member)
+              val function = member.metroFunction.ir
+              val property = function.correspondingPropertySymbol?.owner
+              val name = property?.name ?: function.name
+              add(
+                buildJsonObject {
+                  put("target", JsonPrimitive(targetBinding.typeKey.identity.encoded))
+                  put(
+                    "renderedTarget",
+                    JsonPrimitive(
+                      targetBinding.typeKey.render(short = false, includeQualifier = true),
+                    ),
+                  )
+                  put("name", JsonPrimitive(name.asString()))
+                  put("isProperty", JsonPrimitive(property != null))
+                  put(
+                    "dependencies",
+                    buildJsonArray {
+                      for (dependency in targetBinding.dependencies) {
+                        add(buildDependencyJson(dependency))
+                      }
+                    },
+                  )
+                },
+              )
+            }
+          },
+        )
+      }
     }
 
     // Build extensions object
@@ -272,6 +307,9 @@ internal class GraphMetadataReporter(
       put("optionalBindings", JsonPrimitive(node.optionalKeys.values.sumOf { it.size }))
       put("accessors", JsonPrimitive(node.accessors.size))
       put("injectors", JsonPrimitive(node.injectors.size))
+      if (node.implicitAssistedFactories.isNotEmpty()) {
+        put("implicitAssistedFactories", JsonPrimitive(node.implicitAssistedFactories.size))
+      }
       val graphExtensionAccessors = node.graphExtensions.values.flatten()
       put("graphExtensionAccessors", JsonPrimitive(graphExtensionAccessors.count { !it.isFactory }))
       put("graphExtensionFactories", JsonPrimitive(graphExtensionAccessors.count { it.isFactory }))

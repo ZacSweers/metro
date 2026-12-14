@@ -121,30 +121,28 @@ class MetroLineMarkerProvider : RelatedItemLineMarkerProvider() {
 
     if (CONSUMER_OPTION.isEnabled) {
       val consumerEntries = presentation.consumerEntries
+      // Injector members like `fun inject(target: Foo)` anchor one entry per injected key.
+      val injectorEntries = consumerEntries.filter {
+        it.graphRequestKind == ConsumerEntry.GraphRequestKind.MEMBERS_INJECTOR
+      }
+      // Implicit assisted factory members anchor one entry per dependency of the created class.
+      val assistedFactoryEntries = consumerEntries.filter {
+        it.graphRequestKind == ConsumerEntry.GraphRequestKind.IMPLICIT_ASSISTED_FACTORY
+      }
       when {
+        injectorEntries.isNotEmpty() -> {
+          result += injectorMarker(element, declaration, injectorEntries, presentation)
+        }
+        assistedFactoryEntries.isNotEmpty() -> {
+          result += implicitAssistedFactoryMarker(element, assistedFactoryEntries, presentation)
+        }
         consumerEntries.size == 1 -> {
           val consumer = consumerEntries.single()
-          if (consumer.graphRequestKind == ConsumerEntry.GraphRequestKind.MEMBERS_INJECTOR) {
-            result += injectorMarker(element, declaration, consumerEntries, presentation)
-          } else {
-            result +=
-              consumerMarker(
-                element,
-                consumer,
-                presentation.consumerResolutions.getValue(consumer),
-              )
-          }
+          result +=
+            consumerMarker(element, consumer, presentation.consumerResolutions.getValue(consumer))
         }
         consumerEntries.size > 1 -> {
-          // Injector members like `fun inject(target: Foo)` anchor one entry per injected key.
-          val injectorEntries = consumerEntries.filter {
-            it.graphRequestKind == ConsumerEntry.GraphRequestKind.MEMBERS_INJECTOR
-          }
-          if (injectorEntries.isNotEmpty()) {
-            result += injectorMarker(element, declaration, injectorEntries, presentation)
-          } else {
-            result += specializedConsumerMarker(element, consumerEntries, presentation, bundle)
-          }
+          result += specializedConsumerMarker(element, consumerEntries, presentation, bundle)
         }
       }
     }
@@ -279,25 +277,7 @@ class MetroLineMarkerProvider : RelatedItemLineMarkerProvider() {
     entries: List<ConsumerEntry>,
     presentation: FileDeclarationPresentation,
   ): RelatedItemLineMarkerInfo<*> {
-    val pinService = declaration.project.service<GraphContextPinService>()
-    var pinnedContext: GraphContext? = null
-    var missingInSomeContexts = 0
-    var unresolved = 0
-    for (entry in entries) {
-      if (entry.isOptional) continue
-      val resolution = presentation.consumerResolutions.getValue(entry)
-      val pinned = pinService.matchingEntry(resolution.perContext)
-      if (pinned != null) {
-        pinnedContext = pinned.key
-        if (pinned.value.isEmpty()) unresolved++
-        continue
-      }
-      when {
-        resolution.uniformBindings == null && resolution.emptyContexts.isNotEmpty() ->
-          missingInSomeContexts++
-        resolution.uniformBindings?.isEmpty() == true -> unresolved++
-      }
-    }
+    val summary = aggregateResolution(anchor, entries, presentation)
     val typeReference =
       (declaration as? KtNamedFunction)?.valueParameters?.singleOrNull()?.typeReference
     val targetName = typeReference?.text ?: "target"
@@ -307,34 +287,131 @@ class MetroLineMarkerProvider : RelatedItemLineMarkerProvider() {
       append(entries.size)
       append(" dependencies into ")
       append(targetName)
-      pinnedContext?.let {
-        append(" in ")
-        append(it.presentableName())
-      }
-      if (missingInSomeContexts > 0) {
-        append(" · ")
-        append(missingInSomeContexts)
-        append(" missing in some graph contexts")
-      }
-      if (unresolved > 0) {
-        append(" · ")
-        append(unresolved)
-        append(" unresolved")
-      }
+      appendAggregateResolution(summary)
     }
     return navMarker(
       anchor = anchor,
-      icon =
-        if (missingInSomeContexts > 0 || unresolved > 0) {
-          MetroIcons.CONSUMER_UNRESOLVED
-        } else {
-          MetroIcons.CONSUMER
-        },
+      icon = summary.icon,
       tooltip = tooltip,
       popupTitle = "Injected members of $targetName",
       emptyText = "No injected members found in $targetName",
       targets = targets,
     )
+  }
+
+  /**
+   * Members like `fun create(token: Token): LoginScreen` create an `@AssistedInject` class. They
+   * navigate to the bindings for that class's dependencies.
+   */
+  private fun implicitAssistedFactoryMarker(
+    anchor: PsiElement,
+    entries: List<ConsumerEntry>,
+    presentation: FileDeclarationPresentation,
+  ): RelatedItemLineMarkerInfo<*> {
+    val summary = aggregateResolution(anchor, entries, presentation)
+    val request = entries.firstNotNullOfOrNull { it.implicitAssistedFactoryRequest }
+    val targetName = request?.targetClassId?.shortClassName?.asString() ?: "target"
+    val targets = summary.bindings.map { it.pointer }.distinct()
+    val tooltip = buildString {
+      append("Metro assisted factory: creates ")
+      append(targetName)
+      append(" with ")
+      append(entries.size)
+      val noun =
+        if (entries.size == 1) {
+          " dependency"
+        } else {
+          " dependencies"
+        }
+      append(noun)
+      appendAggregateResolution(summary)
+    }
+    return navMarker(
+      anchor = anchor,
+      icon = summary.icon,
+      tooltip = tooltip,
+      popupTitle = "Dependencies of $targetName",
+      emptyText = "No Metro bindings found for $targetName's dependencies",
+      targets = targets,
+    )
+  }
+
+  /** Resolution counts shared by markers that anchor several graph requests on one member. */
+  private class AggregateResolution(
+    val pinnedContext: GraphContext?,
+    val missingInSomeContexts: Int,
+    val unresolved: Int,
+    /** Bindings for the pinned context, the uniform bindings, or every candidate otherwise. */
+    val bindings: List<KaBinding>,
+  ) {
+    val icon: Icon
+      get() {
+        val hasProblems = missingInSomeContexts > 0 || unresolved > 0
+        return if (hasProblems) {
+          MetroIcons.CONSUMER_UNRESOLVED
+        } else {
+          MetroIcons.CONSUMER
+        }
+      }
+  }
+
+  private fun aggregateResolution(
+    anchor: PsiElement,
+    entries: List<ConsumerEntry>,
+    presentation: FileDeclarationPresentation,
+  ): AggregateResolution {
+    val pinService = anchor.project.service<GraphContextPinService>()
+    var pinnedContext: GraphContext? = null
+    var missingInSomeContexts = 0
+    var unresolved = 0
+    val bindings = mutableListOf<KaBinding>()
+    for (entry in entries) {
+      val resolution = presentation.consumerResolutions.getValue(entry)
+      val pinned = pinService.matchingEntry(resolution.perContext)
+      val pinnedBindings = pinned?.value
+      val uniformBindings = resolution.uniformBindings
+      when {
+        pinnedBindings != null -> bindings += pinnedBindings
+        uniformBindings != null -> bindings += uniformBindings
+        else -> bindings += resolution.candidateBindings
+      }
+
+      if (entry.isOptional) {
+        continue
+      }
+
+      if (pinned != null) {
+        pinnedContext = pinned.key
+        if (pinned.value.isEmpty()) {
+          unresolved++
+        }
+        continue
+      }
+
+      when {
+        resolution.uniformBindings == null && resolution.emptyContexts.isNotEmpty() ->
+          missingInSomeContexts++
+        resolution.uniformBindings?.isEmpty() == true -> unresolved++
+      }
+    }
+    return AggregateResolution(pinnedContext, missingInSomeContexts, unresolved, bindings)
+  }
+
+  private fun StringBuilder.appendAggregateResolution(summary: AggregateResolution) {
+    summary.pinnedContext?.let {
+      append(" in ")
+      append(it.presentableName())
+    }
+    if (summary.missingInSomeContexts > 0) {
+      append(" · ")
+      append(summary.missingInSomeContexts)
+      append(" missing in some graph contexts")
+    }
+    if (summary.unresolved > 0) {
+      append(" · ")
+      append(summary.unresolved)
+      append(" unresolved")
+    }
   }
 
   private fun bindingMarker(

@@ -1,0 +1,7 @@
+/ImplicitExtensionFactoryContributedToExtension.kt:27:11: error: Graph extension 'HasFactoryGrandchildGraph' has a creator type 'HasFactoryGrandchildGraph.Factory' that must be used to create its instances. Expose an accessor for 'HasFactoryGrandchildGraph.Factory' instead of declaring 'HasFactoryGrandchildGraphProvider.createGrandchild' with parameters.
+
+/ImplicitExtensionFactoryContributedToExtension.kt:48:11: error: Graph extension factory function 'UnannotatedGrandchildGraphProvider.createGrandchild' parameter 'id' must be annotated with exactly one @Includes or @Provides.
+
+/ImplicitExtensionFactoryContributedToExtension.kt:69:11: error: 'DuplicateChildGraph' declares multiple members that create graph extension 'DuplicateGrandchildGraph': 'DuplicateChildGraph.grandchild', 'DuplicateGrandchildGraphProvider.createGrandchild'. A graph extension without a @GraphExtension.Factory can only have one creation member in a parent graph when that member has parameters. Remove all but one of them.
+
+/ImplicitExtensionFactoryContributedToExtension.kt:91:11: error: Graph extension factory functions may not have type parameters.

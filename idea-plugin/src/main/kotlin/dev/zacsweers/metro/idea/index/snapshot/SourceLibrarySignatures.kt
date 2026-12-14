@@ -17,6 +17,9 @@ import dev.zacsweers.metro.idea.model.GraphDeclarationId
 import dev.zacsweers.metro.idea.model.GraphExtensionFactoryAccessor
 import dev.zacsweers.metro.idea.model.GraphMemberOverride
 import dev.zacsweers.metro.idea.model.GraphReference
+import dev.zacsweers.metro.idea.model.ImplicitAssistedFactoryRequest
+import dev.zacsweers.metro.idea.model.ImplicitCreatorInput
+import dev.zacsweers.metro.idea.model.ImplicitGraphExtensionCreator
 import dev.zacsweers.metro.idea.model.KaAnnotationSnapshot
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaContextualTypeKey
@@ -50,6 +53,7 @@ private fun FileShard.librarySignature(): SourceLibraryShardSignature {
         graph.supertypeDeclarations,
         graph.extensionCreations,
         graph.extensionFactories.map(::extensionFactoryLibrarySignature),
+        graph.implicitExtensionCreators.map(::implicitExtensionCreatorLibrarySignature),
         graph.memberOverrides.map(::memberOverrideLibrarySignature),
         graph.injectedMemberOwnerIds,
         graph.daggerAnvilInteropEnabled,
@@ -113,6 +117,32 @@ private fun consumerLibrarySignature(consumer: ConsumerEntry): ConsumerLibrarySi
     consumer.graphRequestKind,
     consumer.isSuspend,
     consumer.isOptional,
+    consumer.implicitAssistedFactoryRequest?.let(::implicitAssistedFactoryLibrarySignature),
+    consumer.assistedAccessorKey,
+  )
+}
+
+private fun implicitAssistedFactoryLibrarySignature(
+  request: ImplicitAssistedFactoryRequest,
+): ImplicitAssistedFactoryLibrarySignature {
+  return ImplicitAssistedFactoryLibrarySignature(
+    request.memberName,
+    request.targetClassId,
+    contextKeyLibrarySignature(request.dependency),
+    request.isMemberInjection,
+  )
+}
+
+private fun implicitExtensionCreatorLibrarySignature(
+  creator: ImplicitGraphExtensionCreator,
+): ImplicitExtensionCreatorLibrarySignature {
+  return ImplicitExtensionCreatorLibrarySignature(
+    creator.extension,
+    creator.includedBindingContainers,
+    creator.includedDependencies,
+    creator.inputSources,
+    creator.pointer.virtualFile,
+    creator.pointer.element != null,
   )
 }
 
@@ -189,6 +219,7 @@ private fun graphInterfaceLibrarySignature(
     surface.consumers.map(::consumerLibrarySignature),
     surface.extensionCreations,
     surface.extensionFactories.map(::extensionFactoryLibrarySignature),
+    surface.implicitExtensionCreators.map(::implicitExtensionCreatorLibrarySignature),
     surface.memberOverrides.map(::memberOverrideLibrarySignature),
     surface.injectedMemberOwnerIds,
   )
@@ -223,6 +254,8 @@ private fun bindingLibrarySignature(binding: KaBinding): BindingLibrarySignature
     graphInput?.isGraphInput == true,
     graphInput?.isBindingContainerInput == true,
     (binding as? KaBinding.AssistedFactory)?.let(::assistedFactoryDefinitionSignature),
+    graphInput?.isImplicitExtensionInput == true,
+    (binding as? KaBinding.GraphDependency)?.assistedAccessorOwner,
   )
 }
 
@@ -279,6 +312,7 @@ private data class GraphLibrarySignature(
   val supertypeDeclarations: Set<GraphReference>,
   val extensionCreations: Set<GraphReference>,
   val extensionFactories: List<ExtensionFactoryLibrarySignature>,
+  val implicitExtensionCreators: List<ImplicitExtensionCreatorLibrarySignature>,
   val memberOverrides: List<GraphMemberOverrideLibrarySignature>,
   val injectedMemberOwnerIds: Set<ClassId>,
   val daggerAnvilInteropEnabled: Boolean,
@@ -312,6 +346,24 @@ private data class ConsumerLibrarySignature(
   val graphRequestKind: ConsumerEntry.GraphRequestKind?,
   val isSuspend: Boolean,
   val isOptional: Boolean,
+  val implicitAssistedFactory: ImplicitAssistedFactoryLibrarySignature?,
+  val assistedAccessorKey: KaTypeKey?,
+)
+
+private data class ImplicitAssistedFactoryLibrarySignature(
+  val memberName: String,
+  val targetClassId: ClassId,
+  val dependency: ContextKeyLibrarySignature,
+  val isMemberInjection: Boolean,
+)
+
+private data class ImplicitExtensionCreatorLibrarySignature(
+  val extension: GraphReference,
+  val includedContainers: Set<KaTypeKey>,
+  val includedDependencies: Set<KaTypeKey>,
+  val inputSources: Set<ImplicitCreatorInput>,
+  val file: VirtualFile?,
+  val pointerIsValid: Boolean,
 )
 
 private data class ExtensionFactoryLibrarySignature(
@@ -344,6 +396,7 @@ private data class GraphInterfaceLibrarySignature(
   val consumers: List<ConsumerLibrarySignature>,
   val extensionCreations: Set<GraphReference>,
   val extensionFactories: List<ExtensionFactoryLibrarySignature>,
+  val implicitExtensionCreators: List<ImplicitExtensionCreatorLibrarySignature>,
   val memberOverrides: List<GraphMemberOverrideLibrarySignature>,
   val injectedMemberOwnerIds: Set<ClassId>,
 )
@@ -390,6 +443,8 @@ private data class BindingLibrarySignature(
   val isGraphInput: Boolean,
   val isBindingContainerInput: Boolean,
   val factoryDefinition: AssistedFactoryDefinitionSignature?,
+  val isImplicitExtensionInput: Boolean,
+  val assistedAccessorOwner: GraphDeclarationId?,
 )
 
 private fun contextKeyLibrarySignature(key: KaContextualTypeKey): ContextKeyLibrarySignature =

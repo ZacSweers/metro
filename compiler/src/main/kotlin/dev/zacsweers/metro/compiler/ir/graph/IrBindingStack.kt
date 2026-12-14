@@ -174,6 +174,53 @@ internal interface IrBindingStack :
       }
 
       /*
+      ApiService is injected at
+            [AppGraph] LoginScreen(…, api) via AppGraph.createLoginScreen(…)
+      */
+      /**
+       * Names the target constructor [parameter] and the graph [member] that creates the target. A
+       * null [parameter] means the request comes from the target's member injection.
+       */
+      fun implicitAssistedFactoryParameterAt(
+        contextKey: IrContextualTypeKey,
+        member: ImplicitAssistedFactoryMember,
+        parameter: IrDeclarationWithName?,
+      ): Entry {
+        val function = member.metroFunction.ir
+        val memberDeclaration =
+          (function.correspondingPropertySymbol?.owner ?: function)
+            .originalDeclarationIfOverride()
+            .expectAs<IrDeclarationWithName>()
+        val memberSignature = buildString {
+          append(memberDeclaration.parentAsClass.kotlinFqName.shortName().asString())
+          append('.')
+          append(memberDeclaration.name.asString())
+          if (memberDeclaration !is IrProperty) {
+            append("(…)")
+          }
+        }
+        return Entry(
+          contextKey = contextKey,
+          usage = "is injected at",
+          graphContext = null,
+          // The member is the request site, and it's in the graph's hierarchy even when the target
+          // comes from another module.
+          declaration = memberDeclaration,
+          graphContextProvider = {
+            val targetFqName = member.targetClass.kotlinFqName
+            val targetSite =
+              if (parameter == null) {
+                "$targetFqName members"
+              } else {
+                "$targetFqName(…, ${parameter.name.asString()})"
+              }
+            "$targetSite via $memberSignature"
+          },
+          chainRoot = memberSignature,
+        )
+      }
+
+      /*
       com.slack.circuit.star.Example1
        */
       fun contributedToMultibinding(

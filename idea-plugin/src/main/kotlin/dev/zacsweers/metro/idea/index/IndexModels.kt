@@ -14,6 +14,7 @@ import dev.zacsweers.metro.idea.model.GraphExtensionFactoryAccessor
 import dev.zacsweers.metro.idea.model.GraphInterfaceContribution
 import dev.zacsweers.metro.idea.model.GraphMemberOverride
 import dev.zacsweers.metro.idea.model.GraphReference
+import dev.zacsweers.metro.idea.model.ImplicitGraphExtensionCreator
 import dev.zacsweers.metro.idea.model.KaAnnotationSnapshot
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaContextualTypeKey
@@ -143,6 +144,7 @@ internal class GraphInterfaceSurface(
   val extensionFactories: List<GraphExtensionFactoryAccessor>,
   val injectedMemberOwnerIds: Set<ClassId>,
   val memberOverrides: List<GraphMemberOverride> = emptyList(),
+  val implicitExtensionCreators: List<ImplicitGraphExtensionCreator> = emptyList(),
 ) {
   fun forGraph(graph: KaGraphDeclaration): GraphInterfaceContribution {
     val graphBindings = bindings.map { binding ->
@@ -165,6 +167,7 @@ internal class GraphInterfaceSurface(
       consumers = consumers.map { it.withGraphOwner(graph.declarationId, contribution) },
       injectedMemberOwnerIds = injectedMemberOwnerIds,
       memberOverrides = memberOverrides,
+      implicitExtensionCreators = implicitExtensionCreators,
     )
   }
 }

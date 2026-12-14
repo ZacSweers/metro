@@ -31,6 +31,63 @@ class MetroSuspendGraphValidationTest : BasePlatformTestCase() {
       .requireCompleted()
   }
 
+  fun testImplicitAssistedFactoryRejectsSuspendDependencies() {
+    module.addKotlinStdlibLibrary()
+    val result =
+      validate(
+        """
+        @AssistedInject
+        class AccountCreator(@Assisted val region: String, val database: Int)
+
+        @AssistedInject
+        class LazyAccountCreator(@Assisted val region: String, val database: Lazy<Int>)
+
+        @AssistedInject
+        class MemberInjectedAccountCreator(@Assisted val region: String) {
+          @Inject var database: Int = 0
+        }
+
+        @AssistedInject
+        class DeferredAccountCreator(@Assisted val region: String, val database: suspend () -> Int)
+
+        @DependencyGraph
+        interface AppGraph {
+          fun createAccountCreator(region: String): AccountCreator
+          fun createLazyAccountCreator(region: String): LazyAccountCreator
+          fun createMemberInjectedAccountCreator(region: String): MemberInjectedAccountCreator
+          fun createDeferredAccountCreator(region: String): DeferredAccountCreator
+
+          @Provides suspend fun provideDatabase(): Int = 7
+        }
+        """,
+      )
+
+    // The compiler also reports MEMBER_INJECTION_OVER_SUSPEND_BINDING on the target's injected
+    // member. The plugin doesn't model the target's member injector, so it reports only these.
+    assertEquals(
+      result.diagnostics.joinToString { it.render() },
+      List(3) { MetroDiagnosticId.ASSISTED_FACTORY_SUSPEND_REQUIRED },
+      result.diagnostics.map { it.id },
+    )
+    val titles = result.diagnostics.map { it.diagnostic.title.toString() }
+    assertEquals(
+      result.diagnostics.joinToString { it.render() },
+      listOf(
+        "'createAccountCreator' creates 'test.AccountCreator', which depends on suspend " +
+          "binding 'Int'. Graph members can't await suspend dependencies. Use a suspend " +
+          "function on an @AssistedFactory instead.",
+        "'createLazyAccountCreator' creates 'test.LazyAccountCreator', which depends on " +
+          "suspend binding 'Int'. Graph members can't await suspend dependencies. Use a " +
+          "suspend function on an @AssistedFactory instead.",
+        "'createMemberInjectedAccountCreator' creates 'test.MemberInjectedAccountCreator', " +
+          "which depends on suspend binding 'MembersInjector<MemberInjectedAccountCreator>'. " +
+          "Graph members can't await suspend dependencies. Use a suspend function on an " +
+          "@AssistedFactory instead.",
+      ),
+      titles,
+    )
+  }
+
   fun testSuspendCycleSuggestsSuspendDeferral() {
     val result =
       validate(

@@ -8,6 +8,7 @@ import dev.zacsweers.metro.idea.model.GraphDeclarationId
 import dev.zacsweers.metro.idea.model.GraphExtensionFactoryAccessor
 import dev.zacsweers.metro.idea.model.GraphMemberOverride
 import dev.zacsweers.metro.idea.model.GraphReference
+import dev.zacsweers.metro.idea.model.ImplicitGraphExtensionCreator
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.name.ClassId
 
@@ -22,4 +23,5 @@ internal class GraphMemberTarget(
   /** The session-local receiver preserves an inherited factory SAM's annotated subtype. */
   val factoryContext: KaClassType? = null,
   val memberOverrides: MutableList<GraphMemberOverride> = mutableListOf(),
+  val implicitExtensionCreators: MutableList<ImplicitGraphExtensionCreator> = mutableListOf(),
 )

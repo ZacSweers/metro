@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.fir.FirInjectConstructor
 import dev.zacsweers.metro.compiler.fir.FirTypeKey
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.ASSISTED_INJECTION_ERROR
 import dev.zacsweers.metro.compiler.fir.annotationsIn
@@ -33,6 +33,10 @@ import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.resolve.firClassLike
 import org.jetbrains.kotlin.fir.resolve.substitution.substitutorByMap
+import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeClassLikeType
@@ -65,13 +69,12 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
   context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
   private fun checkImpl(declaration: FirClass, source: KtSourceElement) {
     val session = context.session
-    val classIds = session.classIds
 
     // Check if this is an assisted factory
     val isAssistedFactory = declaration.symbol.metroAnnotations().isAssistedFactory
 
     if (isAssistedFactory) {
-      checkAssistedFactory(declaration, source, session, classIds)
+      checkAssistedFactory(declaration, source, session)
       return
     }
 
@@ -94,7 +97,6 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
     declaration: FirClass,
     source: KtSourceElement,
     session: FirSession,
-    classIds: ClassIds,
   ) {
     declaration.validateApiDeclaration("@AssistedFactory declarations", checkConstructor = true) {
       return
@@ -136,29 +138,59 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
     // check for scopes? Scopes not allowed, dagger ignores them
     // TODO error + test
 
-    val functionParams = function.valueParameterSymbols
+    checkAssistedParametersMatch(declaration, function, targetType.symbol, injectConstructor)
+  }
+
+  /**
+   * Matches the parameters of a graph member or `@AssistedFactory` function to the constructor's
+   * `@Assisted` parameters. IR checks inherited graph members. FIR also sees inherited factory
+   * functions, so report their errors on the factory declaration.
+   */
+  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  internal fun checkAssistedParametersMatch(
+    container: FirClass,
+    member: FirCallableSymbol<*>,
+    targetClass: FirClassSymbol<*>,
+    injectConstructor: FirInjectConstructor,
+  ) {
+    val session = context.session
+    val isFactory = container.symbol.metroAnnotations().isAssistedFactory
+    val isInherited = isFactory && member.callableId?.classId != container.classId
+    val source =
+      if (isInherited) {
+        container.source
+      } else {
+        member.source ?: container.source
+      }
+    val subject =
+      if (isFactory) {
+        "Assisted factory"
+      } else {
+        "Graph function"
+      }
+    val parameters = (member as? FirNamedFunctionSymbol)?.valueParameterSymbols.orEmpty()
+    val returnType = member.resolvedReturnTypeRef.coneType
+    val classIds = session.classIds
     val constructorAssistedParams =
       injectConstructor.constructor?.valueParameterSymbols.orEmpty().filter {
         it.isAnnotatedWithAny(session, classIds.assistedAnnotations)
       }
 
-    // Resolve constructor parameters in the factory's return type. Its arguments can nest or
-    // reorder factory type parameters.
-    val returnType = function.resolvedReturnTypeRef.coneType
+    // Resolve constructor parameters in the member's return type. Its arguments can nest or
+    // reorder the container's type parameters.
     val targetSubstitutionMap = mutableMapOf<FirTypeParameterSymbol, ConeKotlinType>()
 
     if (returnType is ConeClassLikeType && returnType.typeArguments.isNotEmpty()) {
-      targetType.typeParameters.zip(returnType.typeArguments).forEach { (param, arg) ->
+      targetClass.typeParameterSymbols.zip(returnType.typeArguments).forEach { (param, arg) ->
         if (arg is ConeKotlinTypeProjection) {
-          targetSubstitutionMap[param.symbol] = arg.type
+          targetSubstitutionMap[param] = arg.type
         }
       }
     }
 
-    // The resolved function already uses the factory's type parameters, including inherited
+    // The resolved member already uses its container's type parameters, including inherited
     // substitutions. Keep those types when matching the constructor's assisted parameters.
-    val functionDeclaredInFactory = function.callableId.classId == declaration.symbol.classId
-    val factoryParams = functionParams.map { param ->
+    val memberParams = parameters.map { param ->
       AssistedParameter(
         param,
         param.toAssistedParameterKey(
@@ -168,27 +200,33 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
       )
     }
 
-    val (factoryKeys, dupeFactoryKeys) = factoryParams.mapToSetWithDupes { it.key }
+    val (memberKeys, dupeMemberKeys) = memberParams.mapToSetWithDupes { it.key }
 
-    if (dupeFactoryKeys.isNotEmpty()) {
-      if (functionDeclaredInFactory) {
-        for (factoryParam in factoryParams) {
-          if (factoryParam.key !in dupeFactoryKeys) continue
-          reporter.reportOn(
-            factoryParam.symbol.source,
-            ASSISTED_INJECTION_ERROR,
-            "Assisted factory parameters must be unique. Found duplicate: ${factoryParam.key}",
-          )
-        }
-      } else {
-        val message =
-          "Assisted factory parameters must be unique, but inherited factory function " +
-            "'${function.name.asString()}' has duplicates: ${dupeFactoryKeys.joinToString(", ")}"
+    if (dupeMemberKeys.isNotEmpty()) {
+      if (isInherited) {
         reporter.reportOn(
           source,
           ASSISTED_INJECTION_ERROR,
-          message,
+          "Assisted factory parameters must be unique, but inherited factory function " +
+            "'${member.name}' has duplicates: ${dupeMemberKeys.joinToString()}",
         )
+      } else {
+        val description =
+          if (isFactory) {
+            "Assisted factory parameters"
+          } else {
+            "Graph function parameters for @Assisted constructor parameters"
+          }
+
+        for (param in memberParams) {
+          if (param.key in dupeMemberKeys) {
+            reporter.reportOn(
+              param.symbol.source,
+              ASSISTED_INJECTION_ERROR,
+              "$description must be unique. Found duplicate: ${param.key}",
+            )
+          }
+        }
       }
     }
 
@@ -206,89 +244,87 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
 
     if (dupeConstructorKeys.isNotEmpty()) {
       reporter.reportOn(
-        targetType.source,
+        targetClass.source,
         ASSISTED_INJECTION_ERROR,
         "Assisted constructor parameters must be unique. Found duplicates: $dupeConstructorKeys",
       )
     }
 
-    // for (parameters in listOf(factoryKeys, constructorKeys)) {
-    //   // no qualifiers on assisted params
-    //   // TODO error + test. Or just just ignore them?
-    // }
+    if (memberKeys == constructorKeys) {
+      return
+    }
 
-    // check non-matching keys
-    if (factoryKeys != constructorKeys) {
-      val missingFromFactory = constructorKeys - factoryKeys
-      val missingFromConstructor = factoryKeys - constructorKeys
-      val hasTwoSidedMismatch =
-        missingFromFactory.isNotEmpty() && missingFromConstructor.isNotEmpty()
-      val missingFromFactoryParams = constructorParams.filter { it.key in missingFromFactory }
-      val missingFromConstructorParams = factoryParams.filter { it.key in missingFromConstructor }
-
-      if (hasTwoSidedMismatch) {
-        val reportSource =
-          if (functionDeclaredInFactory) {
-            function.source ?: source
-          } else {
-            source
-          }
-        reporter.reportOn(
-          reportSource,
-          ASSISTED_INJECTION_ERROR,
-          parameterMismatchMessage(missingFromFactoryParams, missingFromConstructorParams),
-        )
-      } else if (missingFromConstructor.isNotEmpty()) {
-        if (functionDeclaredInFactory) {
-          for (factoryParam in missingFromConstructorParams) {
-            val message =
-              "Assisted factory parameter '${factoryParam.renderForDiagnostic()}' has no " +
-                "matching @Assisted constructor parameter."
-            reporter.reportOn(
-              factoryParam.symbol.source,
-              ASSISTED_INJECTION_ERROR,
-              message,
-            )
-          }
+    val missing = constructorParams.filter { it.key !in memberKeys }
+    val extra = memberParams.filter { it.key !in constructorKeys }
+    if (missing.isNotEmpty() && extra.isNotEmpty()) {
+      val label =
+        if (isFactory) {
+          "factory"
         } else {
-          val mismatchedParams = missingFromConstructorParams.joinToString {
-            it.renderForDiagnostic()
-          }
-          val message =
-            "Inherited assisted factory function '${function.name.asString()}' has parameters " +
-              "with no matching @Assisted constructor parameters: $mismatchedParams"
+          "function"
+        }
+      reporter.reportOn(
+        source,
+        ASSISTED_INJECTION_ERROR,
+        parameterMismatchMessage(subject, label, missing, extra),
+      )
+      return
+    }
+
+    if (extra.isNotEmpty()) {
+      if (isInherited) {
+        val params = extra.joinToString { it.renderForDiagnostic() }
+        reporter.reportOn(
+          source,
+          ASSISTED_INJECTION_ERROR,
+          "Inherited assisted factory function '${member.name}' has parameters with no matching " +
+            "@Assisted constructor parameters: $params",
+        )
+      } else {
+        for (param in extra) {
           reporter.reportOn(
-            source,
+            param.symbol.source,
             ASSISTED_INJECTION_ERROR,
-            message,
+            "$subject parameter '${param.renderForDiagnostic()}' has no matching @Assisted " +
+              "constructor parameter.",
           )
         }
-      } else if (missingFromFactory.isNotEmpty()) {
-        val missingParams = missingFromFactoryParams.joinToString { it.renderForDiagnostic() }
-        val message =
-          "Assisted factory function '${function.name.asString()}' is missing parameters for " +
-            "@Assisted constructor parameters: $missingParams"
-        val reportSource = if (functionDeclaredInFactory) function.source else source
-        reporter.reportOn(
-          reportSource,
-          ASSISTED_INJECTION_ERROR,
-          message,
-        )
       }
+
+      return
     }
+
+    val params = missing.joinToString { it.renderForDiagnostic() }
+    val message =
+      if (member is FirPropertySymbol) {
+        "Graph property '${member.name}' can't supply @Assisted constructor parameters: " +
+          "$params. Declare a function with matching parameters instead."
+      } else {
+        val function =
+          if (isFactory) {
+            "Assisted factory function"
+          } else {
+            "Graph function"
+          }
+        "$function '${member.name}' is missing parameters for @Assisted constructor parameters: $params"
+      }
+
+    reporter.reportOn(source, ASSISTED_INJECTION_ERROR, message)
   }
 
   private fun parameterMismatchMessage(
-    missingFromFactory: List<AssistedParameter>,
+    subject: String,
+    memberLabel: String,
+    missingFromMember: List<AssistedParameter>,
     missingFromConstructor: List<AssistedParameter>,
   ): String {
     return buildString {
       appendLine(
-        "Parameter mismatch. Assisted factory and assisted inject constructor parameters must " +
-          "match (name and type) but found differences:",
+        "Parameter mismatch. $subject and assisted inject constructor " +
+          "parameters must match (name and type) but found differences:",
       )
-      appendLine("  Missing from factory:")
-      for (param in missingFromFactory) {
+      appendLine("  Missing from $memberLabel:")
+      for (param in missingFromMember) {
         appendLine("    - ${param.renderForDiagnostic()}")
       }
       appendLine("  Missing from constructor:")
@@ -296,11 +332,10 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
         appendLine("    - ${param.renderForDiagnostic()}")
       }
 
-      val factoryIdentifiers =
-        missingFromFactory.mapTo(mutableSetOf()) { it.key.assistedIdentifier }
+      val memberIdentifiers = missingFromMember.mapTo(mutableSetOf()) { it.key.assistedIdentifier }
       val constructorIdentifiers =
         missingFromConstructor.mapTo(mutableSetOf()) { it.key.assistedIdentifier }
-      val overlappingIdentifiers = factoryIdentifiers intersect constructorIdentifiers
+      val overlappingIdentifiers = memberIdentifiers intersect constructorIdentifiers
       if (overlappingIdentifiers.isNotEmpty()) {
         appendLine()
         val renderedIdentifiers = overlappingIdentifiers.joinToString { "`$it`" }

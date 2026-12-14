@@ -1,6 +1,6 @@
 # Dependency Graphs
 
-A dependency graph is Metro’s entry point to an object graph. Declare an interface or abstract class with `@DependencyGraph`. Its accessor properties and functions expose bindings. Use a `@DependencyGraph.Factory` when the graph needs runtime inputs.
+A dependency graph is Metro’s entry point to an object graph. Declare an interface or abstract class with `@DependencyGraph`. Its accessor properties and functions expose bindings. A graph function can also create an [assisted-injected type](injection-types.md#assisted-injection). Use a `@DependencyGraph.Factory` when the graph needs runtime inputs.
 
 !!! tip
     Dagger and kotlin-inject call graphs *components*. In Dagger, `@Component` and `@Component.Factory` correspond to `@DependencyGraph` and `@DependencyGraph.Factory`.
@@ -257,7 +257,7 @@ A graph that isn't closeable can create closeable extensions too. It doesn't tra
 
 Callbacks can be `suspend` functions when [suspend provider support](coroutines.md) is enabled.
 
-A graph with a suspend init callback needs a graph factory whose creation function suspends. A non-suspend callback can't request a binding that suspends. Request `suspend () -> T` or `SuspendLazy<T>` to defer it.
+A graph with a suspend init callback needs a suspending creation function. A non-suspend callback can't request a binding that suspends. Request `suspend () -> T` or `SuspendLazy<T>` to defer it.
 
 ```kotlin
 @DependencyGraph(AppScope::class)
@@ -278,7 +278,7 @@ val factory = createGraphFactory<AppGraph.Factory>()
 val graph = factory.create(config) // Returns after initialize() finishes
 ```
 
-Obtaining the factory instance alone doesn't suspend, only invoking its `create` function does. Graph extensions and dynamic graph factories follow the same rule through their `@GraphExtension.Factory`.
+Obtaining the factory instance doesn't suspend. Calling its `create` function does. For a graph extension, mark the `@GraphExtension.Factory` function or the parent graph function that creates it as `suspend`. Dynamic graph factories follow the same rule.
 
 Suspend `@OnGraphClose` callbacks require `SuspendCloseableGraph`. Cancelling the caller of `close()` doesn't interrupt cleanup. A failure still reaches the caller after cleanup finishes.
 
@@ -298,7 +298,7 @@ With [runtime tracing](performance.md#runtime-tracing) enabled, Metro records ho
 
 A graph extension inherits its parent’s bindings and adds its own. It is similar to a Dagger subcomponent.
 
-Graph extensions must be either an interface or an abstract class and are annotated with `@GraphExtension`. They are created via `@GraphExtension.Factory` types.
+Graph extensions must be either an interface or an abstract class and are annotated with `@GraphExtension`. They are created through their parent graph.
 
 Metro's compiler plugin will build, validate, and implement this graph at compile-time _when the parent graph is generated_. This means that graph extensions are not available until the parent graph is generated.
 
@@ -306,9 +306,9 @@ Graph extensions can be chained and implicitly inherit their parents' scopes.
 
 ### Creating Graph Extensions
 
-You cannot create a graph extension independent of its parent graph, you may only access it via accessor on the parent graph. You can declare this in multiple ways:
+You always create a graph extension through its parent graph. The available options depend on whether the extension declares a `@GraphExtension.Factory`.
 
-* Declare an accessor on the parent graph directly.
+* If the extension has no factory and needs no inputs, declare an accessor on the parent graph.
 
 ```kotlin
 @GraphExtension
@@ -317,6 +317,20 @@ interface LoggedInGraph
 @DependencyGraph
 interface AppGraph {
   val loggedInGraph: LoggedInGraph
+}
+```
+
+* If the extension has no factory and needs inputs, declare a function on the parent graph. Mark each [input](#inputs) with `@Provides` or `@Includes`. This function must be the only member on that parent that creates the extension.
+
+```kotlin
+@GraphExtension
+interface LoggedInGraph {
+  val token: UserToken
+}
+
+@DependencyGraph
+interface AppGraph {
+  fun createLoggedInGraph(@Provides token: UserToken): LoggedInGraph
 }
 ```
 

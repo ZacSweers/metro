@@ -6,10 +6,39 @@ Changelog
 
 - Metro now builds with Kotlin 2.5.0.
 
+### New
+
+#### Implicit factory functions on graphs
+
+Graphs can now create `@AssistedInject` classes and graph extensions directly, without a declared factory type. The return type of the graph member decides what it does.
+
+```kotlin
+@AssistedInject class LoginScreen(api: ApiService, @Assisted token: UserToken)
+
+@GraphExtension
+interface LoggedInGraph {
+  val user: User
+}
+
+@DependencyGraph
+interface AppGraph {
+  // Creates a LoginScreen. Parameters match its @Assisted parameters by name and type.
+  fun createLoginScreen(token: UserToken): LoginScreen
+
+  // Creates a LoggedInGraph. Parameters follow the same rules as @GraphExtension.Factory.
+  fun createLoggedInGraph(@Provides user: User): LoggedInGraph
+}
+```
+
+A class with no `@Assisted` parameters can also be exposed as a property or a no-arg function. Dagger interop also supports component methods that take `@BindsInstance` parameters and return a `@Subcomponent`.
+
+See the [assisted injection](docs/injection-types.md#assisted-injection) and [graph extension](docs/dependency-graphs.md#creating-graph-extensions) docs for more info.
+
 ### Enhancements
 
 - **[FIR]** Starting with Kotlin `2.5.20-dev-6103`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
+- **[IDEA]** Graph validation, gutter icons, and Find Usages now understand graph functions that create `@AssistedInject` types and graph extensions.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-6103`.
 - **[compat]** Use Kotlin's `PluginTypeResolver` to resolve types in the declaring class's scope starting with Kotlin `2.5.20-dev-6103`.
 

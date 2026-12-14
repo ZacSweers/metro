@@ -1,0 +1,150 @@
+@Inject
+class ApiService {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  object MetroFactory : Factory<ApiService> {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @HiddenFromObjC
+    @JvmStatic
+    @JsStatic
+    fun create(): MetroFactory {
+      return MetroFactory
+    }
+
+    @HiddenFromObjC
+    @JvmStatic
+    @JsStatic
+    fun newInstance(): ApiService {
+      return ApiService()
+    }
+
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(): ApiService {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): ApiService {
+      return MetroFactory.newInstance()
+    }
+
+  }
+
+  constructor() /* primary */ {
+    super/*Any*/()
+    /* <init>() */
+
+  }
+
+}
+
+@AssistedInject
+class LoginScreen {
+  val api: ApiService
+    field = api
+    get
+
+  val token: String
+    field = token
+    get
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @AssistedMarker
+  class MetroFactory {
+    private /* final field */ val api: Provider<ApiService> = api
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(api: Provider<ApiService>): MetroFactory {
+        return MetroFactory(api = api)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun newInstance(api: ApiService, token: String): LoginScreen {
+        return LoginScreen(api = api, token = token)
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(api: Provider<ApiService>) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(api: ApiService, @Assisted token: String): LoginScreen {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    operator fun invoke(token: String): LoginScreen {
+      return MetroFactory/* companion */.newInstance(api = <this>.#api.invoke(), token = token)
+    }
+
+  }
+
+  constructor(api: ApiService, @Assisted token: String) /* primary */ {
+    super/*Any*/()
+    /* <init>() */
+
+  }
+
+}
+
+@DependencyGraph
+interface AppGraph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : AppGraph {
+    private val apiServiceProvider: Provider<ApiService>
+      field = create()
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    override fun createLoginScreen(token: String): LoginScreen {
+      return create(api = <this>.#apiServiceProvider).invoke(token = token)
+    }
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): AppGraph {
+      return Impl()
+    }
+
+  }
+
+  abstract fun createLoginScreen(token: String): LoginScreen
+
+}
+

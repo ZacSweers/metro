@@ -28,6 +28,7 @@ import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.isPlatformType
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
+import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
@@ -44,6 +45,7 @@ import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.name.ClassId
@@ -112,19 +114,6 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       }
 
     val targetGraph = createFunction.resolvedReturnType.toClassSymbolCompat(session)
-    // Suspend creators of closeable graphs await suspend init callbacks, which needs suspend
-    // support.
-    val createsCloseableGraph =
-      targetGraph?.implementsAny(session, MetroClassIds.lifecycleGraphs) == true
-    val suspendCreatesCloseableGraph = createFunction.isSuspend && createsCloseableGraph
-    val suspendProvidersDisabled = !session.metroFirBuiltIns.options.enableSuspendProviders
-    if (suspendCreatesCloseableGraph && suspendProvidersDisabled) {
-      reporter.reportOn(
-        createFunction.source,
-        MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
-        SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
-      )
-    }
     val targetGraphAnnotation =
       targetGraph
         ?.resolvedCompilerAnnotationsWithClassIds
@@ -222,33 +211,90 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       }
     }
 
-    val paramTypes = mutableSetOf<FirTypeKey>()
+    checkCreatorFunction(
+      function = createFunction,
+      targetGraph = targetGraph,
+      containerSource = declaration.source,
+      annotationName = annotationClassId.relativeClassName.asString(),
+    )
+  }
 
-    for (param in createFunction.valueParameterSymbols) {
+  /**
+   * Checks a factory's abstract function or an implicit extension creator on a graph. Each input
+   * needs exactly one `@Provides` or `@Includes`. Types must be unique, and the target graph can't
+   * be an input. Inherited functions can live in another file, so report on [containerSource].
+   */
+  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  internal fun checkCreatorFunction(
+    function: FirNamedFunctionSymbol,
+    targetGraph: FirClassSymbol<*>?,
+    containerSource: KtSourceElement?,
+    annotationName: String? = null,
+    isInherited: Boolean = false,
+  ) {
+    val session = context.session
+    val classIds = session.classIds
+    val functionLabel =
+      when {
+        annotationName != null -> "$annotationName abstract function"
+        isInherited -> "Inherited graph extension factory function '${function.name}'"
+        else -> "Graph extension factory function"
+      }
+
+    fun sourceOf(element: KtSourceElement?): KtSourceElement? {
+      return if (isInherited) {
+        containerSource
+      } else {
+        element ?: containerSource
+      }
+    }
+
+    // Suspend creators of closeable graphs await suspend init callbacks.
+    if (function.isSuspend && !session.metroFirBuiltIns.options.enableSuspendProviders) {
+      if (targetGraph?.implementsAny(session, MetroClassIds.lifecycleGraphs) == true) {
+        reporter.reportOn(
+          sourceOf(function.source),
+          MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+          SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
+        )
+      }
+    }
+
+    val paramTypes = mutableSetOf<FirTypeKey>()
+    for (param in function.valueParameterSymbols) {
       val typeKey = FirTypeKey.from(session, param)
       if (!paramTypes.add(typeKey)) {
         reporter.reportOn(
-          param.source,
+          sourceOf(param.source),
           MetroDiagnostics.GRAPH_CREATORS_ERROR,
-          "${annotationClassId.relativeClassName.asString()} abstract function parameters must be unique.",
+          "$functionLabel parameters must be unique.",
         )
       }
 
       if (param.isVararg) {
+        // The vararg positioning needs the parameter itself.
+        val varargFactory =
+          if (!isInherited) {
+            MetroDiagnostics.GRAPH_CREATORS_VARARG_ERROR
+          } else {
+            MetroDiagnostics.GRAPH_CREATORS_ERROR
+          }
         reporter.reportOn(
-          param.source,
-          MetroDiagnostics.GRAPH_CREATORS_VARARG_ERROR,
-          "${annotationClassId.relativeClassName.asString()} abstract function parameters may not be vararg.",
+          sourceOf(param.source),
+          varargFactory,
+          "$functionLabel parameters may not be vararg.",
         )
       }
 
       var isIncludes = false
       var providesAnnotationClassId: ClassId? = null
-      var isProvides = false
       var isGraphPrivate = false
 
       for (annotation in param.resolvedCompilerAnnotationsWithClassIds) {
-        if (!annotation.isResolved) continue
+        if (!annotation.isResolved) {
+          continue
+        }
+
         val annotationClassId = annotation.toAnnotationClassIdSafe(session) ?: continue
         when (annotationClassId) {
           in classIds.includes -> {
@@ -257,7 +303,6 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
 
           in classIds.providesAnnotations -> {
             providesAnnotationClassId = annotationClassId
-            isProvides = true
           }
 
           classIds.graphPrivateAnnotation -> {
@@ -269,25 +314,23 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       for (scopeAnnotation in
         param.resolvedCompilerAnnotationsWithClassIds.scopeAnnotations(session)) {
         reporter.reportOn(
-          scopeAnnotation.fir.source,
+          sourceOf(scopeAnnotation.fir.source),
           MetroDiagnostics.SCOPED_GRAPH_FACTORY_PARAMETER,
         )
       }
 
       // @GraphPrivate on a factory parameter requires @Provides
+      val isProvides = providesAnnotationClassId != null
       if (isGraphPrivate) {
-        reportInvalidGraphPrivate(param.source, hasValidBindingAnnotation = isProvides)
+        reportInvalidGraphPrivate(sourceOf(param.source), hasValidBindingAnnotation = isProvides)
       }
 
-      val reportAnnotationCountError = {
+      if (isIncludes == isProvides) {
         reporter.reportOn(
-          param.source,
+          sourceOf(param.source),
           MetroDiagnostics.GRAPH_CREATORS_ERROR,
-          "${annotationClassId.relativeClassName.asString()} abstract function parameters must be annotated with exactly one @Includes or @Provides.",
+          "$functionLabel parameters must be annotated with exactly one @Includes or @Provides.",
         )
-      }
-      if (isIncludes && isProvides) {
-        reportAnnotationCountError()
         continue
       }
 
@@ -295,66 +338,64 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
 
       // Don't allow the target graph as a param
       if (type.classId == targetGraph?.classId) {
+        val declarations =
+          if (annotationName == null) {
+            "Graph extension factory functions"
+          } else {
+            "$annotationName declarations"
+          }
         reporter.reportOn(
-          param.resolvedReturnTypeRef.source ?: param.source ?: declaration.source,
+          sourceOf(param.resolvedReturnTypeRef.source ?: param.source),
           MetroDiagnostics.GRAPH_CREATORS_ERROR,
-          "${annotationClassId.relativeClassName.asString()} declarations cannot have their target graph type as parameters.",
+          "$declarations cannot have their target graph type as parameters.",
         )
       }
 
-      when {
-        isIncludes -> {
-          val isBindingContainer = type.isBindingContainer(session)
-          if (isBindingContainer) {
-            type.bindingContainerErrorMessage(session, alreadyCheckedAnnotation = true)?.let {
-              bindingContainerErrorMessage ->
-              reporter.reportOn(
-                param.source,
-                MetroDiagnostics.GRAPH_CREATORS_ERROR,
-                "Invalid binding container argument: $bindingContainerErrorMessage",
-              )
-            }
-          } else {
-            if (type.classKind in NON_INCLUDES_KINDS || type.classId.isPlatformType()) {
-              reporter.reportOn(
-                param.source,
-                MetroDiagnostics.GRAPH_CREATORS_ERROR,
-                "@Includes cannot be applied to enums, annotations, or platform types.",
-              )
-            }
-          }
-        }
-
-        isProvides -> {
-          // Reject intrinsic parameter types (Provider, Lazy, MembersInjector, and Function0
-          // when `enableFunctionProviders` is on). Metro generates the provider wrapper for the
-          // bound instance itself, so a pre-wrapped parameter would silently double-wrap.
-          // Mirrors Dagger's BindingElementValidator.checkFrameworkType for @BindsInstance params.
-          val paramType = param.resolvedReturnTypeRef.coneType
-          val paramClassId = paramType.fullyExpandedClassId(session)
-          if (paramClassId.isIntrinsicType(session)) {
-            val rendered = paramType.render(short = true)
-            val base =
-              "`@${providesAnnotationClassId?.shortClassName}` graph factory parameters may not be intrinsic types, but " +
-                "`${param.name.asString()}` is `$rendered`. " +
-                "Remove the wrapper and let Metro handle the underlying type directly."
-            val message =
-              if (with(session.classIds) { paramClassId.isFunction0Like }) {
-                base +
-                  " Note: `enableFunctionProviders` is enabled, so parameter-less Kotlin function literal types are treated as provider types by Metro and cannot be unique bindings on the graph."
-              } else {
-                base
-              }
+      if (isIncludes) {
+        val isBindingContainer = type.isBindingContainer(session)
+        if (isBindingContainer) {
+          type.bindingContainerErrorMessage(session, alreadyCheckedAnnotation = true)?.let {
+            bindingContainerErrorMessage ->
             reporter.reportOn(
-              param.resolvedReturnTypeRef.source ?: param.source,
-              MetroDiagnostics.INTRINSIC_BINDING_ERROR,
-              message,
+              sourceOf(param.source),
+              MetroDiagnostics.GRAPH_CREATORS_ERROR,
+              "Invalid binding container argument: $bindingContainerErrorMessage",
+            )
+          }
+        } else {
+          if (type.classKind in NON_INCLUDES_KINDS || type.classId.isPlatformType()) {
+            reporter.reportOn(
+              sourceOf(param.source),
+              MetroDiagnostics.GRAPH_CREATORS_ERROR,
+              "@Includes cannot be applied to enums, annotations, or platform types.",
             )
           }
         }
-
-        else -> {
-          reportAnnotationCountError()
+      } else {
+        // Reject intrinsic parameter types (Provider, Lazy, MembersInjector, and Function0
+        // when `enableFunctionProviders` is on). Metro generates the provider wrapper for the
+        // bound instance itself, so a pre-wrapped parameter would silently double-wrap.
+        // Mirrors Dagger's BindingElementValidator.checkFrameworkType for @BindsInstance params.
+        val paramType = param.resolvedReturnTypeRef.coneType
+        val paramClassId = paramType.fullyExpandedClassId(session)
+        if (paramClassId.isIntrinsicType(session)) {
+          val rendered = paramType.render(short = true)
+          val base =
+            "`@${providesAnnotationClassId?.shortClassName}` graph factory parameters may not be intrinsic types, but " +
+              "`${param.name.asString()}` is `$rendered`. " +
+              "Remove the wrapper and let Metro handle the underlying type directly."
+          val message =
+            if (with(session.classIds) { paramClassId.isFunction0Like }) {
+              base +
+                " Note: `enableFunctionProviders` is enabled, so parameter-less Kotlin function literal types are treated as provider types by Metro and cannot be unique bindings on the graph."
+            } else {
+              base
+            }
+          reporter.reportOn(
+            sourceOf(param.resolvedReturnTypeRef.source ?: param.source),
+            MetroDiagnostics.INTRINSIC_BINDING_ERROR,
+            message,
+          )
         }
       }
     }

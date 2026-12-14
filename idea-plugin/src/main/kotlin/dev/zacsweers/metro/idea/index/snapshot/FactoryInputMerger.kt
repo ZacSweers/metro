@@ -128,6 +128,7 @@ private class CanonicalFactoryInputBindings(private val bindings: MutableList<Ka
           isGraphPrivate = binding.isGraphPrivate,
           ownerGraphId = binding.ownerGraphId,
           additionalOwnerGraphIds = Collections.unmodifiableSet(LinkedHashSet(owners)),
+          isImplicitExtensionInput = binding.isImplicitExtensionInput,
         )
     }
   }

@@ -253,6 +253,11 @@ internal fun checkGraphLifecycle(
   }
 
   val factoryFunction = graph.symbol.graphFactoryFunction()
+  // Parent graph functions with parameters can create an extension that has no factory. Those
+  // functions can suspend, so IR checks suspend init against the function that creates it.
+  val isGraphExtension =
+    graph.isAnnotatedWithAny(session, session.classIds.graphExtensionAnnotations)
+  val mayHaveImplicitFactory = isGraphExtension && factoryFunction == null
   for (callback in callbacks) {
     if (!callback.isSuspend) {
       continue
@@ -279,6 +284,9 @@ internal fun checkGraphLifecycle(
     // Suspend init runs inside a suspend creation function, so the graph needs a suspend factory.
     // createGraph() and accessors that return the graph directly can't suspend.
     if (GraphLifecyclePhase.INIT !in phases) {
+      continue
+    }
+    if (mayHaveImplicitFactory) {
       continue
     }
     if (factoryFunction?.isSuspend != true) {
