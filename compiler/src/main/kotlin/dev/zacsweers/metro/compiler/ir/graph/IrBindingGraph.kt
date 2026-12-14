@@ -1639,7 +1639,7 @@ internal class IrBindingGraph(
       val consumer = realGraph.bindings.getValue(key)
       for (request in consumer.dependencies) {
         if (rejects(request)) {
-          val stack = buildStackToRoot(key, diagnosticRoutes)
+          val stack = realGraph.buildStackToRoot(key, diagnosticRoutes)
           val entry = bindingStackEntryForDependency(consumer, request, request.typeKey)
           stack.withEntry(entry) { realGraph.reportMissingBinding(request.typeKey, stack) }
         }
@@ -2062,7 +2062,7 @@ internal class IrBindingGraph(
       )
 
     val declarationToReport = node.sourceGraph.sourceGraphIfMetroGraph
-    val stack = buildStackToRoot(binding.typeKey, diagnosticRoutes, stack)
+    val stack = realGraph.buildStackToRoot(binding.typeKey, diagnosticRoutes, stack)
     stack.push(
       IrBindingStack.Entry.simpleTypeRef(
         binding.contextualTypeKey,
@@ -2099,29 +2099,12 @@ internal class IrBindingGraph(
     collectDiagnostic(diagnostic, declarationToReport)
   }
 
-  private fun buildStackToRoot(
-    typeKey: IrTypeKey,
-    diagnosticRoutes: IrDiagnosticRoutes,
-    stack: IrBindingStack = newBindingStack(),
-  ): IrBindingStack {
-    val backTrace =
-      diagnosticRoutes.routeToRoot(typeKey) { callingKey, dependencyKey ->
-        val callingBinding = realGraph.bindings.getValue(callingKey)
-        val contextKey = callingBinding.dependencies.first { it.typeKey == dependencyKey }
-        bindingStackEntryForDependency(callingBinding, contextKey, contextKey.typeKey)
-      }
-    for (entry in backTrace) {
-      stack.push(entry)
-    }
-    return stack
-  }
-
   private fun reportDuplicateMapKey(
     binding: IrBinding.Multibinding,
     contributions: List<IrBinding>,
     diagnosticRoutes: IrDiagnosticRoutes,
   ) {
-    val stack = buildStackToRoot(binding.typeKey, diagnosticRoutes)
+    val stack = realGraph.buildStackToRoot(binding.typeKey, diagnosticRoutes)
 
     // Equal runtime keys can come from different annotations. Keep the representative annotation
     // and contribution order stable when annotation hashes or graph traversal order change.

@@ -340,6 +340,47 @@ public open class MutableBindingGraph<
     }
   }
 
+  /**
+   * Builds a separate stack for each diagnostic. An unreachable binding has no path from a root, so
+   * it keeps the caller's [fallback] request when available.
+   */
+  public fun buildStackToRoot(
+    key: TypeKey,
+    routes: DiagnosticRoutes<Type, TypeKey, ContextualTypeKey, BindingStackEntry>,
+    fallback: BindingStack? = null,
+    ensureActive: () -> Unit = {},
+  ): BindingStack {
+    val stack = newBindingStack()
+    val route = stack.entriesToRoot(key, routes, ensureActive)
+    if (route.isEmpty() && fallback != null) {
+      return fallback.copy()
+    }
+
+    route.forEach(stack::push)
+    return stack
+  }
+
+  private fun BindingStack.entriesToRoot(
+    key: TypeKey,
+    routes: DiagnosticRoutes<Type, TypeKey, ContextualTypeKey, BindingStackEntry>,
+    ensureActive: () -> Unit,
+    missingEdges: Map<TypeKey, Map<TypeKey, ContextualTypeKey>> = emptyMap(),
+  ): List<BindingStackEntry> {
+    return routes.routeToRoot(key, ensureActive) { source, target ->
+      val binding = bindings.getValue(source)
+
+      // A missing edge records the required request when another request has a default.
+      val request =
+        missingEdges[source]?.get(target)
+          ?: binding.dependencies.first {
+            ensureActive()
+            it.typeKey == target
+          }
+
+      newBindingStackEntry(request, binding, routes.roots)
+    }
+  }
+
   /** Reports the shortest route to each missing key, or its immediate request if unreachable. */
   private fun reportMissingBindings(
     roots: Map<ContextualTypeKey, BindingStackEntry>,
@@ -363,18 +404,7 @@ public open class MutableBindingGraph<
     for ((missing, fallback) in missingBindings) {
       ensureActive()
       val stack = newBindingStack()
-      val route =
-        routes.routeToRoot(missing, ensureActive) { source, target ->
-          val binding = bindings.getValue(source)
-          val request =
-            missingEdges[source]?.get(target)
-              ?: binding.dependencies.first {
-                ensureActive()
-                it.typeKey == target
-              }
-          stack.newBindingStackEntry(request, binding, roots)
-        }
-
+      val route = stack.entriesToRoot(missing, routes, ensureActive, missingEdges)
       if (route.isEmpty()) {
         stack.push(fallback)
       } else {

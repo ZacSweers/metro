@@ -102,7 +102,6 @@ internal class IrSuspendBindingValidator(
             }
           },
           bindingIsScoped = { it.isScoped() },
-          multibindingIsSet = { (it as IrBinding.Multibinding).isSet },
           bindingIsReachable = { it.typeKey in adjacency.forward },
           analyze = analysis::analyzeWithPaths,
           rules = analysis.rules,
@@ -175,7 +174,6 @@ internal class IrSuspendBindingValidator(
       }
     return SuspendBindingMetadata(
       isSuspend = isSuspend,
-      isScoped = isScoped(),
       multibinding = multibinding,
       memberInjections = memberInjections,
       assistedFactory = assistedFactory,
@@ -195,24 +193,10 @@ internal class IrSuspendBindingValidator(
         appendLine("Trace:")
         appendBindingStackEntries(node.sourceGraph.kotlinFqName, trace)
       }
-      if (issue.kind == SuspendValidationIssueKind.NON_SUSPEND_ACCESSOR) {
-        val site =
-          issue.site.expectAs<
-            SuspendValidationSite.GraphRequest<IrContextualTypeKey, IrBindingStack.Entry>,
-          >()
-        val request = site.request
-        val typeRender = request.contextKey.typeKey.render(short = true)
-        val deferredForm = suspendFunctionRender(typeRender)
+
+      issue.help?.let { help ->
         appendLine()
-        if (request.kind == SuspendGraphRequestKind.LIFECYCLE_PARAMETER) {
-          append("Mark this callback as suspend or request `$deferredForm`.")
-          return@buildString
-        }
-        appendLine("Either:")
-        appendLine(
-          "  - Mark this accessor as `suspend fun` so it can await suspend dependencies, or",
-        )
-        append("  - Make the return type `$deferredForm`.")
+        append(help)
       }
     }
     report(reportCandidates(issue), message, issue.diagnosticId.factory)
@@ -317,19 +301,6 @@ internal class IrSuspendBindingValidator(
       }
     }
     return result
-  }
-
-  /**
-   * Renders the recommended deferred-suspend wrapper for a type. Prefers `suspend () -> T` when
-   * function-providers are enabled (the default and idiomatic form), falls back to
-   * `SuspendProvider<T>` otherwise.
-   */
-  private fun suspendFunctionRender(typeRender: String): String {
-    return if (metroContext.options.enableFunctionProviders) {
-      "suspend () -> $typeRender"
-    } else {
-      "SuspendProvider<$typeRender>"
-    }
   }
 
   private companion object {

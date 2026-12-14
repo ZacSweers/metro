@@ -304,11 +304,10 @@ private class ValidationFixture(
             else -> SuspendBindingKind.ORDINARY
           }
         },
-        bindingIsScoped = { it.metadata.isScoped },
-        multibindingIsSet = { checkNotNull(it.metadata.multibinding).isSet },
+        bindingIsScoped = { it.isScoped },
         bindingIsReachable = {
           runtimeBindingCheckCount++
-          it.metadata.isReachable
+          it.isReachable
         },
         analyze = { keys ->
           analysisCallCount++
@@ -327,6 +326,8 @@ private class ValidationFixture(
 private class ValidationBinding(
   override val contextualTypeKey: StringContextualTypeKey,
   override val dependencies: List<StringContextualTypeKey>,
+  val isReachable: Boolean,
+  val isScoped: Boolean,
   val metadata: SuspendBindingMetadata<StringContextualTypeKey>,
 ) : BaseBinding<String, StringTypeKey, StringContextualTypeKey>
 
@@ -343,11 +344,11 @@ private fun binding(
   ValidationBinding(
     contextualTypeKey = contextKey(name),
     dependencies = dependencies.map(::contextKey),
+    isReachable = isReachable,
+    isScoped = isScoped,
     metadata =
       SuspendBindingMetadata(
         isSuspend = isSuspend,
-        isReachable = isReachable,
-        isScoped = isScoped,
         multibinding = multibinding,
         memberInjections = memberInjections,
         assistedFactory = assistedFactory,

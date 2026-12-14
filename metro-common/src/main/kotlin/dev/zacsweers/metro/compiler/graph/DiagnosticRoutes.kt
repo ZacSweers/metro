@@ -11,7 +11,7 @@ public class DiagnosticRoutes<
   ContextualTypeKey : BaseContextualTypeKey<Type, TypeKey, ContextualTypeKey>,
   Entry : BaseBindingStack.BaseEntry<Type, TypeKey, ContextualTypeKey>,
 >(
-  private val roots: Map<ContextualTypeKey, Entry>,
+  internal val roots: Map<ContextualTypeKey, Entry>,
   private val adjacency: Map<TypeKey, Set<TypeKey>>,
 ) {
   private var parents: Map<TypeKey, TypeKey>? = null

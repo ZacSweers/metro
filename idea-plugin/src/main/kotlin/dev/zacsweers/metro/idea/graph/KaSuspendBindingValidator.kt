@@ -7,6 +7,7 @@ import com.intellij.openapi.progress.ProgressManager
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
 import dev.zacsweers.metro.compiler.diagnostics.MetroSeverity
+import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.textOf
 import dev.zacsweers.metro.compiler.graph.SuspendAssistedFactoryMetadata
 import dev.zacsweers.metro.compiler.graph.SuspendBindingKind
@@ -34,6 +35,7 @@ internal class KaSuspendBindingValidator(
   private val sources: ValidationSourceSnapshot,
   private val graphConsumers: List<ConsumerEntry>,
   private val bindings: ScatterMap<KaTypeKey, KaBinding>,
+  private val reachableKeys: Set<KaTypeKey>,
   private val runtimeCoroutinesAvailable: Boolean,
   private val report: (MetroDiagnostic, KaBindingStack, List<KaBinding>) -> Unit,
 ) {
@@ -63,9 +65,7 @@ internal class KaSuspendBindingValidator(
           metadata = ::suspendMetadata,
           bindingKind = ::suspendBindingKind,
           bindingIsScoped = { it.scope != null },
-          multibindingIsSet = {
-            (it as KaBinding.Multibinding).typeKey.type.classId == StandardClassIds.Set
-          },
+          bindingIsReachable = { it.typeKey in reachableKeys },
           analyze = suspendBindingAnalysis::analyzeWithPaths,
           rules = suspendBindingAnalysis.rules,
           suspendProvidersEnabled = options.enableSuspendProviders,
@@ -83,6 +83,7 @@ internal class KaSuspendBindingValidator(
           severity = MetroSeverity.ERROR,
           title = textOf(issue.title),
           sections = listOfNotNull(stack.toTraceSection()),
+          notes = listOfNotNull(issue.help?.let { Note.help(it) }),
         ),
         stack,
         issue.relatedBindings,
@@ -161,7 +162,6 @@ internal class KaSuspendBindingValidator(
       }
     return SuspendBindingMetadata(
       isSuspend = binding.isSuspend,
-      isScoped = binding.scope != null,
       multibinding = multibinding,
       memberInjections = memberInjections,
       assistedFactory = assistedFactory,

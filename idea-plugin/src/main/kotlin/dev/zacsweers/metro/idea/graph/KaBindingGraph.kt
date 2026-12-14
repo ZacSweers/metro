@@ -398,6 +398,7 @@ internal class KaBindingGraph(
           sources = sources,
           graphConsumers = graphConsumers,
           bindings = bindings,
+          reachableKeys = adjacency.forward.keys,
           runtimeCoroutinesAvailable = graph.runtimeCoroutinesAvailable,
           report = ::report,
         )
@@ -546,11 +547,13 @@ internal class KaBindingGraph(
     stack: KaBindingStack,
     diagnosticRoutes: KaDiagnosticRoutes,
   ) {
-    val mapKeys = contributions.map { checkNotNull(it.mapKey) }
+    // Match the compiler's file and source order for the key, locations and navigation targets.
+    val ordered = sources.inSourceOrder(contributions)
+    val mapKeys = ordered.map { checkNotNull(it.mapKey) }
     val representative = mapKeys.first()
 
     val diagnosticStack = buildStackToRoot(binding.typeKey, diagnosticRoutes, stack)
-    val locationDiagnostics = contributions.map(sources::locationDiagnostic)
+    val locationDiagnostics = ordered.map(sources::locationDiagnostic)
     val locations = locationDiagnostics.map { it.toLocatedItem() }
     report(
       duplicateMapKeysDiagnostic(
@@ -567,7 +570,7 @@ internal class KaBindingGraph(
           },
       ),
       diagnosticStack,
-      contributions,
+      ordered,
     )
   }
 
@@ -771,31 +774,8 @@ internal class KaBindingGraph(
     key: KaTypeKey,
     diagnosticRoutes: KaDiagnosticRoutes,
     fallback: KaBindingStack,
-  ): KaBindingStack {
-    val route =
-      diagnosticRoutes.routeToRoot(
-        key,
-        createDependencyEntry = { callingKey, dependencyKey ->
-          val callingBinding = checkNotNull(realGraph.bindings[callingKey])
-          val contextKey =
-            callingBinding.dependencies.first { dependency ->
-              dependency.typeKey == dependencyKey
-            }
-          KaBindingStack.Entry.injectedAt(
-            contextKey,
-            callingBinding,
-            sources.location(callingBinding),
-          )
-        },
-        ensureActive = ProgressManager::checkCanceled,
-      )
-    if (route.isEmpty()) return fallback.copy()
-    val result = KaBindingStack(graph)
-    for (entry in route) {
-      result.push(entry)
-    }
-    return result
-  }
+  ): KaBindingStack =
+    realGraph.buildStackToRoot(key, diagnosticRoutes, fallback, ProgressManager::checkCanceled)
 
   private fun missingBindingDiagnosticDetails(typeKey: KaTypeKey): MissingBindingHints {
     val notes = mutableListOf<Note>()
