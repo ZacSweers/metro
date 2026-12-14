@@ -185,6 +185,7 @@ import org.jetbrains.kotlin.ir.util.isFromJava
 import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.isPropertyAccessor
 import org.jetbrains.kotlin.ir.util.isStatic
+import org.jetbrains.kotlin.ir.util.isSubtypeOf
 import org.jetbrains.kotlin.ir.util.isTopLevelDeclaration
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.nestedClasses
@@ -874,6 +875,27 @@ internal fun IrBuilderWithScope.parametersAsProviderArguments(
   }
 }
 
+/**
+ * Returns true if [this] is already a value for the canonical [contextKey] rather than a provider
+ * of it.
+ *
+ * A class can implement a provider interface from another framework and still be an ordinary value,
+ * e.g. `class Thing : IThing, javax.inject.Provider<Thing>`. A `Thing` expression requested as
+ * `IThing` (such as through an alias) is the value itself and must not be invoked.
+ *
+ * Providers that Metro stores or creates are either exactly one of the known provider types or
+ * implement Metro's own `Provider`. Those are still providers even if they're assignable to the
+ * requested type, like a `Provider<Any>` field for an `Any` request.
+ */
+context(context: IrMetroContext)
+private fun IrExpression.isValueFor(contextKey: IrContextualTypeKey): Boolean {
+  if (contextKey.wrappedType !is WrappedType.Canonical) return false
+  val rawClass = type.rawTypeOrNull() ?: return false
+  if (rawClass.classId in context.metroSymbols.providerTypes) return false
+  if (rawClass.implements(Symbols.ClassIds.metroProvider)) return false
+  return type.isSubtypeOf(contextKey.toIrType(), context.irTypeSystemContext)
+}
+
 context(context: IrMetroContext)
 internal fun IrBuilderWithScope.typeAsProviderArgument(
   contextKey: IrContextualTypeKey,
@@ -916,7 +938,7 @@ internal fun IrBuilderWithScope.typeAsProviderArgument(
     actualIsSuspendProvider
       ?: when {
         isSuspendProvider -> true
-        bindingType.implementsProviderType() -> false
+        bindingType.implementsProviderType() && !bindingCode.isValueFor(contextKey) -> false
         else -> {
           // Not a stored provider. This includes direct values and assisted lazy values.
           return bindingCode
