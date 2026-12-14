@@ -30,6 +30,7 @@ import dev.zacsweers.metro.compiler.graph.BindingGraphValidator
 import dev.zacsweers.metro.compiler.graph.DerivedBindingDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.DiagnosticRoutes
 import dev.zacsweers.metro.compiler.graph.ErrorReporter
+import dev.zacsweers.metro.compiler.graph.FinishResult
 import dev.zacsweers.metro.compiler.graph.GraphAdjacency
 import dev.zacsweers.metro.compiler.graph.GraphLifecyclePhase
 import dev.zacsweers.metro.compiler.graph.GraphTopology
@@ -165,7 +166,7 @@ internal class IrBindingGraph(
   private val boundTypeResolver: IrBoundTypeResolver,
   /** Report data outlives the lookup caches released after sealing. */
   internal val decisionCapture: BindingDecisionCapture? = null,
-) : IrMetroContext by metroContext, ErrorReporter<IrBindingStack> {
+) : IrMetroContext by metroContext, ErrorReporter<IrBinding, IrBindingStack> {
   private var hasErrors = false
 
   /**
@@ -266,8 +267,18 @@ internal class IrBindingGraph(
       PendingDiagnostic.Structured(diagnostic.id.factory, declaration, diagnostic)
   }
 
-  override fun report(diagnostic: MetroDiagnostic, stack: IrBindingStack) {
-    val element = stack.lastEntryOrGraph ?: node.reportableSourceGraphDeclaration
+  override fun report(
+    diagnostic: MetroDiagnostic,
+    stack: IrBindingStack,
+    relatedBindings: List<IrBinding>,
+  ) {
+    // A cycle belongs to the graph even when its trace includes navigable injection sites.
+    val element =
+      if (diagnostic.id == MetroDiagnosticId.DEPENDENCY_CYCLE) {
+        node.reportableSourceGraphDeclaration
+      } else {
+        stack.lastEntryOrGraph ?: node.reportableSourceGraphDeclaration
+      }
     hasErrors = true
     if (element is IrDeclaration) {
       // For missing bindings the anchor is the interesting injection/request site — carry its
@@ -294,12 +305,6 @@ internal class IrBindingGraph(
     }
   }
 
-  override fun reportFatal(diagnostic: MetroDiagnostic, stack: IrBindingStack): Nothing {
-    report(diagnostic, stack)
-    flush()
-    exitProcessing()
-  }
-
   /**
    * Flushes collected diagnostics through a [DiagnosticBatcher], one report per factory and
    * declaration.
@@ -307,7 +312,7 @@ internal class IrBindingGraph(
    * Structured diagnostics first run through [DiagnosticBatch] passes (type-name disambiguation,
    * trace dedup) before rendering with the context's configured console mode.
    */
-  override fun flush() {
+  private fun flush() {
     if (pendingDiagnostics.isEmpty()) return
     val structured = pendingDiagnostics.filterIsInstance<PendingDiagnostic.Structured>()
     val prepared = DiagnosticBatch.prepare(structured.map { it.diagnostic })
@@ -822,8 +827,8 @@ internal class IrBindingGraph(
 
   /** A prepared graph. Workers receive only [analysisInput]. Finish runs on the main thread. */
   class PreparedSeal(
-    private val graph: PreparedGraphSeal<IrTypeKey>,
-    private val finishGraph: (GraphTopology<IrTypeKey>) -> BindingGraphResult,
+    private val graph: PreparedGraphSeal<IrTypeKey, IrBindingStack.Entry>,
+    private val finishGraph: (FinishResult<IrTypeKey, IrBindingStack.Entry>) -> BindingGraphResult,
   ) {
     /** Primitive graph data with no compiler objects. Analyze it with [analyzePreparedGraph]. */
     val analysisInput: AnalysisInput
@@ -894,8 +899,15 @@ internal class IrBindingGraph(
         )
       }
 
-    return PreparedSeal(prepared) { topologyResult ->
-      finishSeal(topologyResult, onError)
+    return PreparedSeal(prepared) { result ->
+      when (result) {
+        is GraphTopology -> finishSeal(result, onError)
+        is FinishResult.HardCycle -> {
+          flush()
+          _bindingLookup = null
+          exitProcessing()
+        }
+      }
     }
   }
 

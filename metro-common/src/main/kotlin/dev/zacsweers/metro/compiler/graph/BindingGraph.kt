@@ -82,7 +82,7 @@ public open class MutableBindingGraph<
     { _, _, _ ->
       emptySet()
     },
-  private val errorReporter: ErrorReporter<BindingStack> = ErrorReporter.throwing(),
+  private val errorReporter: ErrorReporter<Binding, BindingStack> = ErrorReporter.throwing(),
   private val missingBindingDiagnosticDetails:
     (key: TypeKey, requester: TypeKey?) -> MissingBindingHints =
     { _, _ ->
@@ -171,7 +171,7 @@ public open class MutableBindingGraph<
       { _, _, _, _ ->
         /* noop */
       },
-  ): PreparedGraphSeal<TypeKey> {
+  ): PreparedGraphSeal<TypeKey, BindingStackEntry> {
     val stack = newBindingStack()
 
     // Roots take precedence over matching keeps because their entries have more information.
@@ -288,7 +288,7 @@ public open class MutableBindingGraph<
       indexed.topologyOf(output, ensureActive)
     }
 
-    return object : PreparedGraphSeal<TypeKey>() {
+    return object : PreparedGraphSeal<TypeKey, BindingStackEntry>() {
       override val analysisInput: AnalysisInput = input
 
       context(traceScope: TraceScope)
@@ -296,19 +296,23 @@ public open class MutableBindingGraph<
         GraphAnalysis(analyzePreparedGraph(input, ensureActive), keysOf, topologyOf)
 
       context(traceScope: TraceScope)
-      override fun finish(output: AnalysisOutput): GraphTopology<TypeKey> =
+      override fun finish(output: AnalysisOutput): FinishResult<TypeKey, BindingStackEntry> =
         finish(GraphAnalysis(output, keysOf, topologyOf))
 
       context(traceScope: TraceScope)
-      override fun finish(analysis: GraphAnalysis<TypeKey>): GraphTopology<TypeKey> {
+      override fun finish(
+        analysis: GraphAnalysis<TypeKey>,
+      ): FinishResult<TypeKey, BindingStackEntry> {
         for (cycle in analysis.sortedCycles) {
           ensureActive()
           onSortedCycle(cycle)
         }
+
         val hardCycle = analysis.hardCycle
         if (hardCycle != null) {
-          reportHardCycle(hardCycle, stack, roots, ensureActive)
+          return reportHardCycle(hardCycle, roots, ensureActive)
         }
+
         val topo = checkNotNull(analysis.topology)
 
         // Validate bindings using the reachable adjacency from analysis.
@@ -555,54 +559,32 @@ public open class MutableBindingGraph<
   /** Rebuilds diagnostic entries after worker analysis has found a strict cycle. */
   private fun reportHardCycle(
     cyclePath: List<TypeKey>,
-    stack: BindingStack,
     roots: Map<ContextualTypeKey, BindingStackEntry>,
     ensureActive: () -> Unit,
-  ): Nothing {
-    val entriesInCycle = buildList {
-      val size = cyclePath.size
-      for (i in 0..size) {
-        ensureActive()
-        val currentDep = cyclePath[i % size]
-        val prevReq =
-          if (i == 0) {
-            cyclePath.last()
-          } else {
-            cyclePath[i - 1]
-          }
-        val callingBinding = bindings.getValue(prevReq)
-        val contextKey =
-          callingBinding.dependencies.firstOrNull {
-            it.typeKey == currentDep && !it.isDeferrable
-          }
-            ?: reportCompilerBug(
-              "Found a hard cycle, but no scalar dependency exists from " +
-                "${prevReq.render(short = true)} to ${currentDep.render(short = true)}.",
-            )
-        add(stack.newBindingStackEntry(contextKey, callingBinding, roots))
-      }
+  ): FinishResult.HardCycle<BindingStackEntry> {
+    val stack = newBindingStack()
+    val nodeEntries = cyclePath.mapIndexed { index, currentDep ->
+      ensureActive()
+      val prevReq =
+        if (index == 0) {
+          cyclePath.last()
+        } else {
+          cyclePath[index - 1]
+        }
+      val callingBinding = bindings.getValue(prevReq)
+      val contextKey =
+        callingBinding.dependencies.firstOrNull {
+          it.typeKey == currentDep && !it.isDeferrable
+        }
+          ?: reportCompilerBug(
+            "Found a hard cycle, but no scalar dependency exists from " +
+              "${prevReq.render(short = true)} to ${currentDep.render(short = true)}.",
+          )
+
+      stack.newBindingStackEntry(contextKey, callingBinding, roots)
     }
 
     val suspendCycleKey = findSuspendCycleKey(cyclePath, bindings)
-    reportCycle(entriesInCycle, stack, suspendCycleKey)
-  }
-
-  private fun reportCycle(
-    fullCycle: List<BindingStackEntry>,
-    stack: BindingStack,
-    suspendCycleKey: TypeKey?,
-  ): Nothing {
-    // The cycle list closes back on its first key; the loop drawing makes that explicit, so drop
-    // the repeated final node.
-    val isSelfCycle = fullCycle.size == 2
-    val nodeEntries =
-      when {
-        isSelfCycle -> fullCycle.take(1)
-        fullCycle.size > 1 && fullCycle.last().typeKey == fullCycle.first().typeKey ->
-          fullCycle.dropLast(1)
-        else -> fullCycle
-      }
-
     val nodes = nodeEntries.map { entry ->
       CycleNode(
         name = entry.contextKey.toText(),
@@ -610,7 +592,17 @@ public open class MutableBindingGraph<
       )
     }
 
-    val entriesToReport = if (isSelfCycle) fullCycle.take(1) else fullCycle
+    // Close the trace on the first key. The cycle drawing already shows the loop.
+    val entriesToReport =
+      if (nodeEntries.size == 1) {
+        nodeEntries
+      } else {
+        nodeEntries + nodeEntries.first()
+      }
+
+    // Stacks put the latest request first. Match the trace order for navigation.
+    entriesToReport.asReversed().forEach(stack::push)
+
     val trace =
       DiagnosticSection.BindingTrace(
         graphName = stack.graphFqName.asString(),
@@ -663,7 +655,10 @@ public open class MutableBindingGraph<
             )
           },
       )
-    errorReporter.reportFatal(diagnostic, stack)
+
+    errorReporter.report(diagnostic, stack, cyclePath.map { bindings.getValue(it) })
+
+    return FinishResult.HardCycle(entriesToReport, diagnostic)
   }
 
   public fun replace(binding: Binding) {
@@ -693,6 +688,10 @@ public open class MutableBindingGraph<
     bindings: List<Binding>,
     bindingStack: BindingStack,
   ) {
+    if (bindings.size < 2) {
+      reportCompilerBug("Must have at least two locations to report duplicate bindings")
+    }
+
     val locations = bindings.map(bindingLocationDiagnostic)
     val notes = buildList {
       addAll(bindings.flatMap { it.diagnosticNotes }.distinct())
@@ -703,23 +702,7 @@ public open class MutableBindingGraph<
         add(Note.note("the duplicate bindings are all equal"))
       }
     }
-    reportDuplicateBindings(
-      key,
-      locations,
-      bindingStack,
-      notes,
-    )
-  }
 
-  public fun reportDuplicateBindings(
-    key: TypeKey,
-    locations: List<LocationDiagnostic>,
-    bindingStack: BindingStack,
-    extraNotes: List<Note> = emptyList(),
-  ) {
-    if (locations.size < 2) {
-      reportCompilerBug("Must have at least two locations to report duplicate bindings")
-    }
     val diagnostic =
       MetroDiagnostic(
         id = MetroDiagnosticId.DUPLICATE_BINDING,
@@ -740,13 +723,13 @@ public open class MutableBindingGraph<
             bindingStack.toTraceSection()?.let(::add)
           },
         notes =
-          extraNotes +
+          notes +
             Note.help(
               "remove or disambiguate the duplicate bindings (e.g. with distinct qualifiers), " +
                 "or use @IntoSet/@IntoMap if you intended a multibinding",
             ),
       )
-    errorReporter.report(diagnostic, bindingStack)
+    errorReporter.report(diagnostic, bindingStack, bindings)
   }
 
   /**
@@ -817,7 +800,7 @@ public open class MutableBindingGraph<
               },
             ),
       )
-    errorReporter.report(diagnostic, bindingStack)
+    errorReporter.report(diagnostic, bindingStack, directBindings + contributions)
   }
 
   override operator fun get(key: TypeKey): Binding? = bindings[key]
