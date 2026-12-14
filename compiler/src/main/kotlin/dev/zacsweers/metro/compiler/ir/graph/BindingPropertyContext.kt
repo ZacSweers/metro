@@ -132,7 +132,7 @@ internal class BindingPropertyContext(
    * Fingerprints of this graph's bindings, keyed by type key. Bindings that can't be compared with
    * another graph's are left out.
    */
-  private val fingerprints: Map<IrTypeKey, BindingFingerprint> by lazy {
+  private val fingerprints: Map<IrTypeKey, BindingFingerprint> by irLazy {
     buildMap {
       // Dependencies come before their consumers, so their fingerprints already exist.
       for (key in sortedKeys) {
@@ -261,7 +261,7 @@ internal class BindingPropertyContext(
   }
 
   /** Lazily computed map of ancestor graph keys to their contexts. */
-  private val ancestorContextCache: Map<IrTypeKey, BindingPropertyContext> by lazy {
+  private val ancestorContextCache: Map<IrTypeKey, BindingPropertyContext> by irLazy {
     buildMap {
       var current: BindingPropertyContext? = parent
       while (current != null) {

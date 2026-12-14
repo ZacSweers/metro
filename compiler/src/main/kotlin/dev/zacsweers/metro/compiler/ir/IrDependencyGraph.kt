@@ -23,7 +23,6 @@ import dev.zacsweers.metro.compiler.ir.graph.expressions.RuntimeTracingBindingEx
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import java.util.ServiceLoader
-import java.util.concurrent.ForkJoinPool
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
@@ -40,16 +39,6 @@ internal abstract class IrScope private constructor()
 internal interface IrDependencyGraph {
 
   val pipeline: MetroIrPipeline
-
-  @Provides
-  @SingleIn(IrScope::class)
-  fun provideForkJoinPool(options: MetroOptions): ForkJoinPool? {
-    return if (options.parallelThreads > 0) {
-      ForkJoinPool(options.parallelThreads)
-    } else {
-      null
-    }
-  }
 
   @Provides
   @SyntheticGraphs

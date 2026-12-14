@@ -36,7 +36,9 @@ Changelog
 - **[IR]** Fix missing bindings when Java graph accessors or Java constructors injected by Dagger request a multibound `Set` or `Map`. Previously these could get interpreted as `MutableSet` or `MutableMap`.
 - **[IR]** Fix a `ClassCastException` when a class implements `javax.inject.Provider` of itself and is bound to another interface. For example, given `class SystemClock : Clock, javax.inject.Provider<SystemClock>`, requesting `Clock` caused Metro to cast the `SystemClock` instance to `dev.zacsweers.metro.Provider` and invoke it. The graph now returns the clock directly.
 - **[IR]** Fix a compiler crash when a graph exposes a generic `@GraphExtension.Factory` such as `ChildGraph.Factory<String>`.
+- **[IR]** Honor `parallel-threads` when the Kotlin compiler runs inside another `ForkJoinPool`.
 - **[IR]** Fix a compiler crash when runtime tracing is enabled on a sharded graph.
+- **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR]** Fix a false `SuspiciousUnusedMultibinding` warning for collections declared with `@Multibinds`.
 - **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
 - **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.

@@ -167,6 +167,19 @@ class NameAllocatorTest {
   }
 
   @Test
+  fun copiesCountReservedKeywordsIndependently() {
+    val names = NameAllocator(mode = Mode.COUNT)
+    names.reserveName("when2")
+    assertThat(names.newName("when", 1)).isEqualTo("when3")
+
+    val copy = names.copy()
+    assertThat(copy[1]).isEqualTo("when3")
+    assertThat(copy.newName("when", 2)).isEqualTo("when4")
+    assertThat(names.newName("when", 2)).isEqualTo("when4")
+    assertThat(copy.newName("class")).isEqualTo("class2")
+  }
+
+  @Test
   fun reserveNameDoesNothingIfPresent() {
     val nameAllocator = NameAllocator(mode = Mode.COUNT)
     nameAllocator.reserveName("foo", 1)
