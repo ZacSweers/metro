@@ -118,7 +118,7 @@ internal class CycleBenchmarkGraph(private val workload: CycleGraphWorkload) {
 
   fun analyze(): GraphAnalysis<StringTypeKey> = with(traceScope) { prepared.analyze() }
 
-  /** Repeated valid finishes reuse the graph's binding-index storage. */
+  /** Reuses the same prepared graph and analysis for each measurement. */
   fun finish(): Any = finish(prepared, analysis)
 
   fun seal(): Any {

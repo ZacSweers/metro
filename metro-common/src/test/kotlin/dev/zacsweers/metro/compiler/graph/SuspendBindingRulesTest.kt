@@ -52,16 +52,6 @@ private class RuleBinding(
   val passThroughRequest: String? = null,
 ) : BaseBinding<String, StringTypeKey, StringContextualTypeKey> {
   override val dependencies: List<StringContextualTypeKey> = emptyList()
-
-  override fun renderLocationDiagnostic(
-    short: Boolean,
-    shortLocation: Boolean,
-    underlineTypeKey: Boolean,
-  ): LocationDiagnostic = LocationDiagnostic(typeKey.type, null)
-
-  override fun renderDescriptionDiagnostic(short: Boolean, underlineTypeKey: Boolean): String {
-    return typeKey.type
-  }
 }
 
 private fun contextKey(type: String): StringContextualTypeKey {

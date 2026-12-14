@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.graph.identity
 
+import dev.zacsweers.metro.compiler.memoize
+
 /**
  * What makes two binding keys the same key. Key equality, ordering, and generated IDs all use it.
  *
@@ -142,7 +144,9 @@ public sealed class TypeIdentity {
 public sealed class TypeArgumentIdentity {
   internal abstract fun encodeTo(builder: StringBuilder)
 
-  final override fun hashCode(): Int = buildString { encodeTo(this) }.hashCode()
+  private val cachedHashCode by memoize { buildString { encodeTo(this) }.hashCode() }
+
+  final override fun hashCode(): Int = cachedHashCode
 
   public data object Star : TypeArgumentIdentity() {
     override fun encodeTo(builder: StringBuilder) {
@@ -234,7 +238,9 @@ public enum class ConstantKind {
 public sealed class AnnotationValueIdentity {
   internal abstract fun encodeTo(builder: StringBuilder)
 
-  final override fun hashCode(): Int = buildString { encodeTo(this) }.hashCode()
+  private val cachedHashCode by memoize { buildString { encodeTo(this) }.hashCode() }
+
+  final override fun hashCode(): Int = cachedHashCode
 
   /** No explicit value and no available default. */
   public data object Absent : AnnotationValueIdentity() {

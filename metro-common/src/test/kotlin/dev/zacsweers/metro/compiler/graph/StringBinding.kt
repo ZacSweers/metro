@@ -18,25 +18,15 @@ internal class StringBinding(
   override val isImplicitlyDeferrable: Boolean
     get() = kind == WorkloadBindingKind.INSTANCE || contextualTypeKey.isDeferrable
 
-  override fun renderLocationDiagnostic(
-    short: Boolean,
-    shortLocation: Boolean,
-    underlineTypeKey: Boolean,
-  ): LocationDiagnostic {
-    return LocationDiagnostic(contextualTypeKey.typeKey.render(short = true), null)
-  }
-
-  override fun renderDescriptionDiagnostic(short: Boolean, underlineTypeKey: Boolean): String {
+  override fun toString(): String {
     return buildString {
-      append(contextualTypeKey.render(short = short))
+      append(contextualTypeKey.render(short = true))
       if (dependencies.isNotEmpty()) {
         append(" -> ")
         append(dependencies.joinToString(", ") { it.render(short = true) })
       }
     }
   }
-
-  override fun toString() = renderDescriptionDiagnostic(short = true, underlineTypeKey = false)
 
   companion object {
     operator fun invoke(

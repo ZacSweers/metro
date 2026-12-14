@@ -527,16 +527,7 @@ private class TestBinding(
   val isSuspend: Boolean,
   val skipDependencies: Boolean,
   val passesThrough: Boolean,
-) : BaseBinding<String, StringTypeKey, StringContextualTypeKey> {
-  override fun renderLocationDiagnostic(
-    short: Boolean,
-    shortLocation: Boolean,
-    underlineTypeKey: Boolean,
-  ): LocationDiagnostic = LocationDiagnostic(typeKey.type, null)
-
-  override fun renderDescriptionDiagnostic(short: Boolean, underlineTypeKey: Boolean): String =
-    typeKey.type
-}
+) : BaseBinding<String, StringTypeKey, StringContextualTypeKey>
 
 private fun binding(
   name: String,

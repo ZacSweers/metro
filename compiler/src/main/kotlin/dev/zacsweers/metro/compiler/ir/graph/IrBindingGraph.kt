@@ -386,6 +386,7 @@ internal class IrBindingGraph(
       errorReporter = this,
       missingBindingDiagnosticDetails = ::missingBindingHints,
       findSuspendCycleKey = ::findSuspendCycleKey,
+      bindingLocationDiagnostic = { it.renderLocationDiagnostic(short = true) },
       onExistingBinding = decisionCapture?.let { capture -> capture::reused },
       onDependencyResolved = if (parentReader != null) ::recordParentReadCandidate else null,
       onSortedKey = if (parentReader != null) ::recordAncestorBuild else null,

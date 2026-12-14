@@ -7,7 +7,6 @@ import dev.zacsweers.metro.compiler.graph.identity.AnnotationReader
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationValueNode
 import dev.zacsweers.metro.compiler.graph.identity.ConstantKind
 import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity
-import dev.zacsweers.metro.compiler.graph.identity.TypeIdentityReader
 import dev.zacsweers.metro.compiler.graph.identity.annotationIdentity
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
@@ -153,8 +152,7 @@ internal class KaMapKey(
  * [TypeIdentity] values.
  */
 private object KaAnnotationReader :
-  AnnotationReader<KaAnnotationSnapshot, KaAnnotationValueSnapshot, TypeIdentity> {
-  override val typeReader = TypeIdentityReader
+  AnnotationReader<KaAnnotationSnapshot, KaAnnotationValueSnapshot> {
   override val isJvm = true
 
   override fun classId(annotation: KaAnnotationSnapshot): String = annotation.classId.asString()
@@ -175,7 +173,7 @@ private object KaAnnotationReader :
 
   override fun value(
     value: KaAnnotationValueSnapshot,
-  ): AnnotationValueNode<KaAnnotationSnapshot, KaAnnotationValueSnapshot, TypeIdentity> =
+  ): AnnotationValueNode<KaAnnotationSnapshot, KaAnnotationValueSnapshot> =
     when (value) {
       is KaAnnotationValueSnapshot.Literal -> literalNode(value.value)
       is KaAnnotationValueSnapshot.EnumEntry -> {
@@ -202,7 +200,7 @@ private object KaAnnotationReader :
       is KaAnnotationValueSnapshot.Absent -> AnnotationValueNode.Unresolved("_")
     }
 
-  private fun literalNode(literal: Any?): AnnotationValueNode<Nothing, Nothing, Nothing> {
+  private fun literalNode(literal: Any?): AnnotationValueNode<Nothing, Nothing> {
     val kind =
       when (literal) {
         null -> ConstantKind.Null

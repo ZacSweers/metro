@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.graph
 
-import androidx.collection.MutableObjectIntMap
 import androidx.collection.MutableScatterMap
 import androidx.collection.ScatterMap
 import dev.zacsweers.metro.compiler.allElementsAreEqual
@@ -34,25 +33,6 @@ import org.jetbrains.kotlin.name.FqName
  * compileOnly. Consumers must provide androidx.collection (and androidx.tracing for the tracing
  * package) on their own classpath.
  */
-public interface BindingGraph<
-  Type : Any,
-  TypeKey : BaseTypeKey<Type, *, TypeKey>,
-  ContextualTypeKey : BaseContextualTypeKey<Type, TypeKey, ContextualTypeKey>,
-  Binding : BaseBinding<Type, TypeKey, ContextualTypeKey>,
-  BindingStackEntry : BaseBindingStack.BaseEntry<Type, TypeKey, ContextualTypeKey>,
-  BindingStack : BaseBindingStack<*, Type, TypeKey, BindingStackEntry, BindingStack>,
-> {
-  public val bindings: ScatterMap<TypeKey, Binding>
-
-  public operator fun get(key: TypeKey): Binding?
-
-  public operator fun contains(key: TypeKey): Boolean
-
-  public fun TypeKey.dependsOn(other: TypeKey): Boolean
-}
-
-// TODO instead of implementing BindingGraph, maybe just make this a builder and have build()
-//  produce one?
 public open class MutableBindingGraph<
   Type : Any,
   TypeKey : BaseTypeKey<Type, *, TypeKey>,
@@ -97,7 +77,7 @@ public open class MutableBindingGraph<
     },
   /** Renders duplicate-binding locations from the caller's captured source information. */
   private val bindingLocationDiagnostic: (Binding) -> LocationDiagnostic = {
-    it.renderLocationDiagnostic(short = true)
+    LocationDiagnostic(it.typeKey.render(short = true), null)
   },
   /**
    * Observes requests satisfied by bindings already in the graph. Dependency entries are created
@@ -121,14 +101,46 @@ public open class MutableBindingGraph<
    * skips its missing-binding report for that key.
    */
   private val reportsMissingKeyElsewhere: (TypeKey) -> Boolean = { false },
-) : BindingGraph<Type, TypeKey, ContextualTypeKey, Binding, BindingStackEntry, BindingStack> {
-  // Populated by initial graph setup and prepareSeal().
-  override val bindings: MutableScatterMap<TypeKey, Binding> = MutableScatterMap(256)
-  private val bindingIndices = MutableObjectIntMap<TypeKey>()
+) {
+  private val mutableBindings = MutableScatterMap<TypeKey, Binding>(256)
+
+  /** A live view of the bindings populated during setup and [prepareSeal]. */
+  public val bindings: ScatterMap<TypeKey, Binding>
+    get() = mutableBindings
+
   private val reportedMissingKeys = mutableSetOf<TypeKey>()
 
   public var sealed: Boolean = false
     private set
+
+  /** Seals the graph on this thread. Use [prepareSeal] to run analysis on a worker. */
+  context(traceScope: TraceScope)
+  public fun seal(
+    roots: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
+    keep: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
+    shrinkUnusedBindings: Boolean = true,
+    ensureActive: () -> Unit = {},
+    validateBindings:
+      (
+        bindings: ScatterMap<TypeKey, Binding>,
+        stack: BindingStack,
+        roots: Map<ContextualTypeKey, BindingStackEntry>,
+        adjacency: GraphAdjacency<TypeKey>,
+      ) -> Unit =
+      { _, _, _, _ ->
+      },
+  ): FinishResult<TypeKey, BindingStackEntry> {
+    val prepared =
+      prepareSeal(
+        roots = roots,
+        keep = keep,
+        shrinkUnusedBindings = shrinkUnusedBindings,
+        ensureActive = ensureActive,
+        validateBindings = validateBindings,
+      )
+
+    return prepared.finish(prepared.analyze())
+  }
 
   /**
    * Resolves bindings and captures the graph data needed by worker analysis.
@@ -143,8 +155,7 @@ public open class MutableBindingGraph<
    * generation.
    *
    * [PreparedGraphSeal.finish] reports strict cycles to [errorReporter] and validates the reachable
-   * bindings. It also computes [bindingIndices] from the sorted order. A dependency whose index is
-   * later than its consumer requires deferred initialization.
+   * bindings. It then visits the sorted keys if the caller supplied [onSortedKey].
    *
    * @param onPopulated a callback for when the graph is fully populated but not yet validated.
    * @param validateBindings a callback to perform optional extra validation during finalization.
@@ -317,15 +328,10 @@ public open class MutableBindingGraph<
         // This is more efficient as it only includes reachable bindings/edges.
         validateBindings(bindings, stack, roots, topo.adjacency)
 
-        trace("Compute binding indices") {
-          // If it depends itself or something that comes later in the topo sort, it
-          // must be deferred. This is how we handle cycles that are broken by deferrable
-          // types like Provider/Lazy/...
-          // O(1) ("does A depend on B?")
-          topo.sortedKeys.forEachIndexed { i, key ->
+        if (onSortedKey != null) {
+          for (key in topo.sortedKeys) {
             ensureActive()
-            bindingIndices.put(key, i)
-            onSortedKey?.invoke(key)
+            onSortedKey(key)
           }
         }
 
@@ -437,7 +443,7 @@ public open class MutableBindingGraph<
         val binding = bindingQueue.removeFirst()
         val typeKey = binding.typeKey
         if (typeKey !in bindings && !binding.isTransient) {
-          bindings[typeKey] = binding
+          mutableBindings[typeKey] = binding
         }
 
         if (!visited.add(typeKey)) continue
@@ -660,7 +666,7 @@ public open class MutableBindingGraph<
   }
 
   public fun replace(binding: Binding) {
-    bindings[binding.typeKey] = binding
+    mutableBindings[binding.typeKey] = binding
   }
 
   /**
@@ -677,7 +683,7 @@ public open class MutableBindingGraph<
       val existing = bindings.getValue(key)
       reportDuplicateBindings(key, listOf(existing, binding), bindingStack)
     } else {
-      bindings[key] = binding
+      mutableBindings[key] = binding
     }
   }
 
@@ -801,14 +807,9 @@ public open class MutableBindingGraph<
     errorReporter.report(diagnostic, bindingStack, directBindings + contributions)
   }
 
-  override operator fun get(key: TypeKey): Binding? = bindings[key]
+  public operator fun get(key: TypeKey): Binding? = bindings[key]
 
-  override operator fun contains(key: TypeKey): Boolean = bindings.containsKey(key)
-
-  // Binding indices support constant-time checks after finalization.
-  override fun TypeKey.dependsOn(other: TypeKey): Boolean {
-    return bindingIndices[this] >= bindingIndices[other]
-  }
+  public operator fun contains(key: TypeKey): Boolean = bindings.containsKey(key)
 
   public fun reportMissingBinding(typeKey: TypeKey, bindingStack: BindingStack) {
     if (reportsMissingKeyElsewhere(typeKey)) {
