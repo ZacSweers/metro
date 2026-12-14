@@ -33,7 +33,7 @@ Changelog
 - **[IR]** Warn when Metro corrects a parameter qualifier that Kotlin recorded incorrectly in a KLIB.
 - **[IR]** Split map and set builders with more than 64 entries into helper methods to avoid JVM method size errors. Set `multibinding-chunk-size` to `0` to disable chunking.
 - **[IR]** Fix a compiler crash when a graph exposes a generic `@GraphExtension.Factory` such as `ChildGraph.Factory<String>`.
-- **[IR]** Honor `parallel-threads` when the Kotlin compiler runs inside another `ForkJoinPool`.
+- **[IR]** Fix a bug where Metro could use more threads than `parallel-threads` allowed when the Kotlin compiler ran inside another `ForkJoinPool`.
 - **[IR]** Fix a compiler crash when runtime tracing is enabled on a sharded graph.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR]** Fix a false `SuspiciousUnusedMultibinding` warning for collections declared with `@Multibinds`.
@@ -43,7 +43,7 @@ Changelog
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
-- **[IDEA]** Honor every `diagnostic-level` option when a module sets several overrides.
+- **[IDEA]** The IDE now applies all `diagnostic-level` overrides in a module. Previously, only the last one took effect.
 
 ### Contributors
 
