@@ -1925,7 +1925,7 @@ internal class BindingLookup(
 /**
  * Reuses [IrBinding.ConstructorInjected] and [IrBinding.AssistedFactory] bindings by [IrTypeKey].
  * Lookups stay on the main compiler thread. Class bindings live for the compilation. Inherited
- * graph data lives until its root finishes processing.
+ * graph data lives until the initial binding graphs for one root and its extensions are built.
  *
  * A binding keeps the key it was built for. A class with a qualifier resolves requests with and
  * without that qualifier, so each key gets its own binding.
@@ -1936,7 +1936,7 @@ internal class BindingLookupCache {
   private val assistedFactoryBindings = MutableScatterMap<IrTypeKey, IrBinding.AssistedFactory>()
   private val rawInheritedGraphData = MutableScatterMap<IrClass, Any>()
 
-  /** Releases inherited data after the current root and its extensions finish processing. */
+  /** Releases inherited data before the next root starts collecting its parent bindings. */
   fun clearGraphTree() {
     rawInheritedGraphData.clear()
   }

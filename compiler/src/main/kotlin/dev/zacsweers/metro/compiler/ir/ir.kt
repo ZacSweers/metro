@@ -28,6 +28,7 @@ import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider
 import dev.zacsweers.metro.compiler.isGraphImpl
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.mapToSet
+import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.singleOrError
@@ -323,7 +324,7 @@ internal fun IrType.rawTypeOrNull(): IrClass? {
   }
 }
 
-private val irAnnotationCompatContext: CompatContext by lazy { CompatContext.create() }
+private val irAnnotationCompatContext: CompatContext by memoize { CompatContext.create() }
 
 internal fun IrAnnotationContainer.annotationsCompat(): List<IrConstructorCall> {
   return with(irAnnotationCompatContext) { this@annotationsCompat.annotationsCompat() }

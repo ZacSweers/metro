@@ -275,32 +275,35 @@ internal fun IrType.hasStarArgument(): Boolean {
 }
 
 internal fun IrType.hasErrorTypes(): Boolean {
-  // Quick base checks
-  if (this is IrErrorType) return true
-  if (this !is IrSimpleType) return false
+  if (this is IrErrorType) {
+    return true
+  }
+
+  if (this !is IrSimpleType) {
+    return false
+  }
 
   val visited = hashSetOf<IrType>()
-
   val stack = ArrayDeque<IrType>()
   stack.add(this)
 
   while (stack.isNotEmpty()) {
     val current = stack.removeLast()
 
-    // fail-fast
-    if (current is IrErrorType) return true
+    if (current is IrErrorType) {
+      return true
+    }
 
-    if (!visited.add(current)) continue
+    if (current !is IrSimpleType || !visited.add(current)) {
+      continue
+    }
 
-    // recurse
-    if (current is IrSimpleType) {
-      // Defensive copy: IrSimpleType.arguments can be an ArrayList that is mutated
-      // by compactIfPossible() (via trimToSize()) when another thread creates a derived
-      // type through toBuilder().buildSimpleType()
-      for (arg in current.arguments.toList()) {
-        if (arg is IrTypeProjection) {
-          stack.add(arg.type)
-        }
+    // Index the arguments because the compiler can compact the list during traversal.
+    val arguments = current.arguments
+    for (index in arguments.indices) {
+      val argument = arguments[index]
+      if (argument is IrTypeProjection) {
+        stack.add(argument.type)
       }
     }
   }

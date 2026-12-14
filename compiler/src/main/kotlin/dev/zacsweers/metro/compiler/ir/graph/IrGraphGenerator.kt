@@ -47,6 +47,7 @@ import dev.zacsweers.metro.compiler.ir.instanceFactory
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
 import dev.zacsweers.metro.compiler.ir.metroMetadata
@@ -256,9 +257,10 @@ internal class IrGraphGenerator(
     type: IrType,
     propertyKind: PropertyKind,
     visibility: DescriptorVisibility = DescriptorVisibilities.PRIVATE,
+    nameAllocator: NameAllocator = propertyNameAllocator,
   ): IrProperty {
     val property = addProperty {
-      this.name = propertyNameAllocator.newName(name)
+      this.name = nameAllocator.newName(name)
       this.visibility = visibility
     }
       .apply {
@@ -514,7 +516,7 @@ internal class IrGraphGenerator(
     }
   }
 
-  private val suspendFactoryGenerator by lazy {
+  private val suspendFactoryGenerator by irLazy {
     GraphSuspendFactoryGenerator(this, graphClass, bindingGraph)
   }
 
@@ -1783,6 +1785,7 @@ internal class IrGraphGenerator(
               property.name.suffixIfNot("Initializer"),
               property.backingField!!.type,
               PropertyKind.GETTER,
+              nameAllocator = shard.propertyNameAllocator,
             )
           val getter = initializerProperty.getter!!
           getter.body =

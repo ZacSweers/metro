@@ -11,13 +11,11 @@ import dev.zacsweers.metro.compiler.ir.transformers.MutableMetroGraphData
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
-import java.util.concurrent.ForkJoinPool
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 
 @Inject
 internal class MetroIrPipeline(
   override val metroContext: IrMetroContext,
-  private val forkJoinPool: ForkJoinPool?,
   private val moduleFragment: IrModuleFragment,
   private val coreTransformers: CoreTransformers,
   private val dependencyGraphTransformer: DependencyGraphTransformer,
@@ -31,13 +29,7 @@ internal class MetroIrPipeline(
     // across multi-fragment IR runs.
     traceContext.close()
     // This fragment's own IR driver is closed at the end of run() via .use {}.
-    traceDriver.use {
-      if (forkJoinPool != null) {
-        forkJoinPool.use { runTraced(moduleFragment) }
-      } else {
-        runTraced(moduleFragment)
-      }
-    }
+    traceDriver.use { runTraced(moduleFragment) }
 
     if (options.traceEnabled) {
       // Find and print the most-recent trace file. Traces accumulate
@@ -88,12 +80,7 @@ internal class MetroIrPipeline(
           }
         lockableTransformers.forEach { it.lock() }
 
-        // Second - transform the dependency graphs
-        trace("Graph transformers") {
-          for ((declaration, anno, impl) in graphs) {
-            dependencyGraphTransformer.processGraph(declaration, anno, impl)
-          }
-        }
+        trace("Graph transformers") { dependencyGraphTransformer.processGraphs(graphs) }
       }
     } catch (_: ExitProcessingException) {
       // Reported internally

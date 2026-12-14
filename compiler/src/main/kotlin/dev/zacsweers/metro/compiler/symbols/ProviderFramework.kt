@@ -11,6 +11,7 @@ import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
 import dev.zacsweers.metro.compiler.ir.implements
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLambda
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
@@ -520,11 +521,11 @@ internal class GuiceProviderFramework(
 
   private val kotlinLazyClassId = ClassId(FqName("kotlin"), "Lazy".asName())
 
-  private val lazyFromGuiceProvider by lazy {
+  private val lazyFromGuiceProvider by irLazy {
     symbols.guiceDoubleCheckCompanionObject.requireSimpleFunction("lazyFromGuiceProvider")
   }
 
-  private val lazyFromMetroProvider by lazy {
+  private val lazyFromMetroProvider by irLazy {
     symbols.guiceDoubleCheckCompanionObject.requireSimpleFunction("lazyFromMetroProvider")
   }
 
@@ -670,19 +671,19 @@ internal class DaggerProviderFramework(
 ) : BaseDelegatingProviderFramework(delegates) {
 
   // Lazy creation functions for different provider types
-  private val lazyFromDaggerProvider by lazy {
+  private val lazyFromDaggerProvider by irLazy {
     symbols.doubleCheckCompanionObject.requireSimpleFunction("lazyFromDaggerProvider")
   }
 
-  private val lazyFromJavaxProvider by lazy {
+  private val lazyFromJavaxProvider by irLazy {
     symbols.doubleCheckCompanionObject.requireSimpleFunction("lazyFromJavaxProvider")
   }
 
-  private val lazyFromJakartaProvider by lazy {
+  private val lazyFromJakartaProvider by irLazy {
     symbols.doubleCheckCompanionObject.requireSimpleFunction("lazyFromJakartaProvider")
   }
 
-  private val lazyFromMetroProvider by lazy {
+  private val lazyFromMetroProvider by irLazy {
     symbols.doubleCheckCompanionObject.requireSimpleFunction("lazyFromMetroProvider")
   }
 

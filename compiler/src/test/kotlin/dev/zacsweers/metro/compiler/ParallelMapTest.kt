@@ -6,6 +6,7 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.ForkJoinPool
+import java.util.concurrent.ForkJoinTask
 import java.util.concurrent.TimeUnit.MILLISECONDS
 import java.util.concurrent.TimeUnit.SECONDS
 import java.util.concurrent.TimeoutException
@@ -73,6 +74,21 @@ class ParallelMapTest {
       }
 
     assertTrue(threadsUsed.size > 1, "Expected multiple threads, got ${threadsUsed.size}")
+  }
+
+  @Test
+  fun `respects the requested parallelism when called from a different pool`() {
+    val analysisPool = ForkJoinPool(1)
+    try {
+      val limits =
+        pool.submit<List<Int>> {
+          listOf(1, 2).parallelMap(analysisPool) { ForkJoinTask.getPool().parallelism }
+        }
+
+      assertEquals(listOf(1, 1), limits.get(5, SECONDS))
+    } finally {
+      analysisPool.shutdown()
+    }
   }
 
   @Test

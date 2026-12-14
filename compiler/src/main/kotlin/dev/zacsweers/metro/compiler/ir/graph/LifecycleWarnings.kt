@@ -14,6 +14,7 @@ import dev.zacsweers.metro.compiler.graph.toText
 import dev.zacsweers.metro.compiler.ir.DiagnosticBatcher
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.render
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import org.jetbrains.kotlin.ir.util.parentAsClass
@@ -36,7 +37,7 @@ internal fun reportLifecycleWarnings(
     return
   }
   // Only graphs with close callbacks need this walk, so it runs at most once and only on demand.
-  val usedOutsideClose by lazy { keysReachableFrom(graph.rootsOutsideClose(), forwardAdjacency) }
+  val usedOutsideClose by irLazy { keysReachableFrom(graph.rootsOutsideClose(), forwardAdjacency) }
   // Inherited parameters fall back to the graph declaration, so several warnings can share it.
   val batcher = DiagnosticBatcher()
   for (callback in node.lifecycleCallbacks) {
