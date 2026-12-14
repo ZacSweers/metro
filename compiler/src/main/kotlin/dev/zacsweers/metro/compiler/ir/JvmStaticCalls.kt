@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.irAttribute
@@ -49,7 +49,7 @@ internal fun IrSimpleFunctionSymbol.jvmStaticOrSelf(): IrSimpleFunctionSymbol {
       !function.isInline &&
       // Default arguments go through a `$default` bridge that only exists on the original class.
       function.parameters.none { it.defaultValue != null } &&
-      function.hasAnnotation(Symbols.ClassIds.JvmStatic) &&
+      function.hasAnnotation(MetroIds.ClassIds.JvmStatic) &&
       !function.usesValueClasses()
   if (!canCallStatically) return this
 
@@ -71,7 +71,7 @@ internal fun IrSimpleFunctionSymbol.jvmStaticOrSelf(): IrSimpleFunctionSymbol {
       with(context) {
         replaceAnnotationsCompat(
           annotationsCompat().filterNot {
-            it.type.classOrNull?.owner?.classId == Symbols.ClassIds.JvmStatic
+            it.type.classOrNull?.owner?.classId == MetroIds.ClassIds.JvmStatic
           },
         )
       }

@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir.transformers
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -24,7 +25,6 @@ import dev.zacsweers.metro.compiler.ir.requireGraphFactoryAccessor
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.withIrBuilder
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irBlock
@@ -85,7 +85,7 @@ internal class CreateGraphTransformer(
 
         val companionIsTheFactory = companion?.implements(rawType.classIdOrFail) == true
         val companionFactoryFunction = companion?.graphFactoryGetterOrNull(rawType)
-        var factoryImpl = rawType.nestedClasses.find { it.name == Symbols.Names.Impl }
+        var factoryImpl = rawType.nestedClasses.find { it.name == MetroIds.Names.Impl }
         val hasCompanionFactory = companionIsTheFactory || companionFactoryFunction != null
         val needsHiddenFactory = factoryImpl == null && !hasCompanionFactory
         if (needsHiddenFactory && !rawType.isExternalParent) {
@@ -141,11 +141,11 @@ internal class CreateGraphTransformer(
         // Resolve the producer's declaration shape so compiler modes can differ across modules.
         val staticCreator =
           rawType.functions.singleOrNull {
-            it.isStatic && it.hasAnnotation(Symbols.FqNames.GraphFactoryInvokeFunctionMarkerClass)
+            it.isStatic && it.hasAnnotation(MetroIds.FqNames.GraphFactoryInvokeFunctionMarkerClass)
           }
         val companionCreator =
           companion?.functions?.singleOrNull {
-            it.hasAnnotation(Symbols.FqNames.GraphFactoryInvokeFunctionMarkerClass)
+            it.hasAnnotation(MetroIds.FqNames.GraphFactoryInvokeFunctionMarkerClass)
           }
         val factoryFunction = staticCreator ?: companionCreator
         // A companion that implements the graph can call createGraph() while it initializes. Its

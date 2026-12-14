@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.MemberInjectorNames
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
 import dev.zacsweers.metro.compiler.capitalizeUS
@@ -36,7 +37,6 @@ import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
@@ -293,7 +293,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
           // The registered predicate makes this marker available during supertype resolution.
           clazz.classKind == ClassKind.CLASS &&
             clazz.resolvedCompilerAnnotationsWithClassIds.any { annotation ->
-              annotation.toAnnotationClassIdSafe(session) == Symbols.ClassIds.HasMemberInjections
+              annotation.toAnnotationClassIdSafe(session) == MetroIds.ClassIds.HasMemberInjections
             }
         }
         .also { parentHasMemberInjections = it }
@@ -479,12 +479,12 @@ internal class InjectedClassFirGenerator(session: FirSession) :
           classSymbol.hasOrigin(Keys.TopLevelInjectFunctionClass)
 
       if (generateHiddenNestedClassesInFir && injectedClass.isConstructorInjected && !skipFactory) {
-        val classId = classSymbol.classId.createNestedClassId(Symbols.Names.MetroFactory)
+        val classId = classSymbol.classId.createNestedClassId(MetroIds.Names.MetroFactory)
         injectFactoryClassIdsToInjectedClass[classId] = injectedClass
         classesToGenerate += classId.shortClassName
       }
       if (generateHiddenNestedClassesInFir && declaredInjectedMembers.isNotEmpty()) {
-        val classId = classSymbol.classId.createNestedClassId(Symbols.Names.MetroMembersInjector)
+        val classId = classSymbol.classId.createNestedClassId(MetroIds.Names.MetroMembersInjector)
         membersInjectorClassIdsToInjectedClass[classId] = injectedClass
         classesToGenerate += classId.shortClassName
       }
@@ -510,7 +510,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
         // It's a factory's companion object, just generate the declaration
         createCompanionObject(owner, companionKey).symbol
       }
-      Symbols.Names.MetroFactory -> {
+      MetroIds.Names.MetroFactory -> {
         val classId = owner.classId.createNestedClassId(name)
         val injectedClass = injectFactoryClassIdsToInjectedClass[classId] ?: return null
 
@@ -554,7 +554,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
           .symbol
           .also { injectFactoryClassIdsToSymbols[it.classId] = it }
       }
-      Symbols.Names.MetroMembersInjector -> {
+      MetroIds.Names.MetroMembersInjector -> {
         val classId = owner.classId.createNestedClassId(name)
         val injectedClass = membersInjectorClassIdsToInjectedClass[classId] ?: return null
 
@@ -562,7 +562,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
             copyTypeParametersFrom(injectedClass.classSymbol, session)
 
             superType { typeParameterRefs ->
-              Symbols.ClassIds.MembersInjector.constructClassLikeType(
+              MetroIds.ClassIds.MembersInjector.constructClassLikeType(
                 arrayOf(owner.constructType(typeParameterRefs)),
               )
             }
@@ -582,7 +582,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
     context: MemberGenerationContext,
   ): Set<Name> {
     if (classSymbol.hasOrigin(Keys.TopLevelInjectFunctionClass)) {
-      return setOf(SpecialNames.INIT, Symbols.Names.invoke)
+      return setOf(SpecialNames.INIT, MetroIds.Names.invoke)
     }
 
     val isFactoryClass = classSymbol.hasOrigin(Keys.InjectConstructorFactoryClassDeclaration)
@@ -612,7 +612,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
     // MembersInjector class
     // MembersInjector companion object
     if (isInjectorCreatorClass) {
-      names += Symbols.Names.create
+      names += MetroIds.Names.create
       val targetClass = classSymbol.getContainingClassSymbol()?.classId ?: return emptySet()
       val injectedClass = membersInjectorClassIdsToInjectedClass[targetClass] ?: return emptySet()
       // Only declared members matter here
@@ -693,7 +693,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
     val nonNullContext = context ?: return emptyList()
 
     if (nonNullContext.owner.hasOrigin(Keys.TopLevelInjectFunctionClass)) {
-      check(callableId.callableName == Symbols.Names.invoke)
+      check(callableId.callableName == MetroIds.Names.invoke)
       val function = symbols.getValue(Unit, null).getValue(context.owner.classId)
       val typeParamSubstitutor = typeParameterSubstitutor(function, nonNullContext.owner)
       return with(session.compatContext) {
@@ -751,7 +751,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
                 .apply { replaceAnnotationsSafe(session, original.annotations) }
           }
           replaceContextParameters(contextParams)
-          if (function.hasAnnotation(Symbols.ClassIds.Composable, session)) {
+          if (function.hasAnnotation(MetroIds.ClassIds.Composable, session)) {
             replaceAnnotationsSafe(
               session,
               listOf(buildComposableAnnotation(), buildNonRestartableAnnotation()),
@@ -781,7 +781,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
       injectedClass.populateAncestorMemberInjections(session)
       functions +=
         when (callableId.callableName) {
-          Symbols.Names.create -> {
+          MetroIds.Names.create -> {
             buildFactoryCreateFunction(
               nonNullContext,
               {
@@ -789,7 +789,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
                   injectedClass.classSymbol.constructType(
                     it.mapToArray(FirTypeParameterRef::toConeType),
                   )
-                Symbols.ClassIds.MembersInjector.constructClassLikeType(arrayOf(targetClassType))
+                MetroIds.ClassIds.MembersInjector.constructClassLikeType(arrayOf(targetClassType))
               },
               null,
               null,
@@ -814,7 +814,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
 
                   // Add instance param
                   valueParameter(
-                    Symbols.Names.instance,
+                    MetroIds.Names.instance,
                     typeProvider = injectedClass.classSymbol::constructType,
                     key = Keys.RegularParameter, // Or should this be instance?
                   )

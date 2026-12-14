@@ -3,10 +3,10 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.CompanionMode
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
@@ -107,7 +107,7 @@ internal fun IrClass.getOrCreateGraphImplClassShell(): IrClass {
   val parentClass = this
   return context.irFactory
     .buildClass {
-      name = nameAllocator.newName(Symbols.Names.Impl.asString()).asName()
+      name = nameAllocator.newName(MetroIds.Names.Impl.asString()).asName()
       origin = Origins.GraphImplClassDeclaration
       kind = ClassKind.CLASS
       visibility = DescriptorVisibilities.PUBLIC
@@ -201,7 +201,7 @@ context(context: IrMetroContext)
 internal fun IrClass.getOrCreateGraphFactoryImplClassShell(): IrClass {
   val factoryClass = this
   return getOrCreateMetadataVisibleHiddenNestedClass(
-      name = Symbols.Names.Impl,
+      name = MetroIds.Names.Impl,
       origin = Origins.GraphFactoryImplClassDeclaration,
       kind = ClassKind.OBJECT,
       superTypesProvider = { listOf(factoryClass.symbol.defaultType) },
@@ -220,6 +220,6 @@ internal fun IrClass.getOrCreateGraphFactoryImplClassShell(): IrClass {
  */
 internal fun IrClass.graphFactoryGetterOrNull(factoryClass: IrClass): IrSimpleFunction? {
   return functions
-    .filter { it.name == Symbols.Names.factory && it.nonDispatchParameters.isEmpty() }
+    .filter { it.name == MetroIds.Names.factory && it.nonDispatchParameters.isEmpty() }
     .singleOrNull { it.returnType.rawTypeOrNull() == factoryClass }
 }

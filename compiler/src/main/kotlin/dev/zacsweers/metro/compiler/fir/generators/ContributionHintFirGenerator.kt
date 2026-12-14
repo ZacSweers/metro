@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.generators
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.fir.Keys
@@ -18,7 +19,6 @@ import dev.zacsweers.metro.compiler.getAndAdd
 import dev.zacsweers.metro.compiler.ir.transformers.HintGenerator
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.scopeHintFunctionName
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.caches.FirCache
@@ -130,13 +130,13 @@ internal class ContributionHintFirGenerator(
                 as? FirClassSymbol<*>
             if (containerSymbol != null) {
               callableIds.getAndAdd(
-                CallableId(Symbols.FqNames.metroHintsPackage, hintName),
+                CallableId(MetroIds.FqNames.metroHintsPackage, hintName),
                 containerSymbol,
               )
             }
           } else {
             callableIds.getAndAdd(
-              CallableId(Symbols.FqNames.metroHintsPackage, hintName),
+              CallableId(MetroIds.FqNames.metroHintsPackage, hintName),
               contributingClass,
             )
           }
@@ -153,7 +153,7 @@ internal class ContributionHintFirGenerator(
           val hintName = hint.scope.scopeHintFunctionName()
 
           callableIds.getAndAdd(
-            CallableId(Symbols.FqNames.metroHintsPackage, hintName),
+            CallableId(MetroIds.FqNames.metroHintsPackage, hintName),
             classSymbol,
           )
         }
@@ -195,7 +195,7 @@ internal class ContributionHintFirGenerator(
               containingFileName = containingFileName,
             ) {
               visibility = contributingClass.visibility
-              valueParameter(Symbols.Names.contributed, { contributingClass.constructType(it) })
+              valueParameter(MetroIds.Names.contributed, { contributingClass.constructType(it) })
             }
           }
           .apply { markAsDeprecatedHidden(session) }
@@ -204,7 +204,7 @@ internal class ContributionHintFirGenerator(
   }
 
   override fun hasPackage(packageFqName: FqName): Boolean {
-    return if (packageFqName == Symbols.FqNames.metroHintsPackage) {
+    return if (packageFqName == MetroIds.FqNames.metroHintsPackage) {
       true
     } else {
       super.hasPackage(packageFqName)

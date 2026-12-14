@@ -7,6 +7,7 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.ir.DefaultBindingLookup
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -20,7 +21,6 @@ import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
 import dev.zacsweers.metro.compiler.ir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.ir.stubExpressionBody
 import dev.zacsweers.metro.compiler.ir.trackFunctionCall
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 import org.jetbrains.kotlin.descriptors.Modality
@@ -73,11 +73,11 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
             ?: return@getOrPut Optional.empty()
 
         val mirrorClass =
-          declaration.nestedClassOrNull(Symbols.Names.DefaultBindingMirrorClass)
+          declaration.nestedClassOrNull(MetroIds.Names.DefaultBindingMirrorClass)
             ?: if (options.generateClassesInIr) {
               declaration
                 .getOrCreateMetadataVisibleHiddenNestedClass(
-                  name = Symbols.Names.DefaultBindingMirrorClass,
+                  name = MetroIds.Names.DefaultBindingMirrorClass,
                   origin = Origins.DefaultBindingMirrorClassDeclaration,
                   copyTypeParameters = false,
                 )
@@ -95,7 +95,7 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
     mirrorClass: IrClass,
     defaultBindingAnnotation: IrConstructorCall,
   ): Pair<IrSimpleFunction, IrTypeKey> {
-    mirrorClass.getSimpleFunction(Symbols.Names.defaultBindingFunction.asString())?.owner?.let {
+    mirrorClass.getSimpleFunction(MetroIds.Names.defaultBindingFunction.asString())?.owner?.let {
       // External or already generated
       return it to IrContextualTypeKey.from(it).typeKey
     }
@@ -118,7 +118,7 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
     val function =
       mirrorClass
         .addFunction(
-          Symbols.Names.defaultBindingFunction.asString(),
+          MetroIds.Names.defaultBindingFunction.asString(),
           returnType = finalType,
           origin = Origins.Default,
         )

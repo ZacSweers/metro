@@ -3,14 +3,13 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.asFqNames
 import dev.zacsweers.metro.compiler.circuit.CircuitClassIds
 import dev.zacsweers.metro.compiler.circuit.CircuitCodegenTarget
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.hilt.HiltSymbols
 import dev.zacsweers.metro.compiler.mapToSet
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.fir.extensions.predicate.DeclarationPredicate
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.annotated
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.parentAnnotated
@@ -80,10 +79,10 @@ internal class ExtensionPredicates(private val classIds: ClassIds, compatContext
   internal val assistedAnnotationPredicate = annotated(classIds.assistedAnnotations.asFqNames())
 
   internal val hasMemberInjectionsAnnotationPredicate =
-    annotated(Symbols.ClassIds.HasMemberInjections.asSingleFqName())
+    annotated(MetroIds.ClassIds.HasMemberInjections.asSingleFqName())
 
   internal val exposeImplBindingPredicate =
-    annotated(Symbols.ClassIds.ExposeImplBinding.asSingleFqName())
+    annotated(MetroIds.ClassIds.ExposeImplBinding.asSingleFqName())
 
   internal val assistedFactoryAnnotationPredicate =
     annotated(classIds.assistedFactoryAnnotations.asFqNames())
@@ -93,11 +92,11 @@ internal class ExtensionPredicates(private val classIds: ClassIds, compatContext
   internal val multibindsAnnotationPredicate = annotated(classIds.multibindsAnnotations.asFqNames())
 
   internal val bindsOptionalOfAnnotationPredicate =
-    annotated(DaggerSymbols.ClassIds.DAGGER_BINDS_OPTIONAL_OF.asSingleFqName())
+    annotated(MetroIds.ClassIds.daggerBindsOptionalOf.asSingleFqName())
 
   internal val defaultBindingAnnotationPredicate =
     annotated(classIds.defaultBindingAnnotation.asSingleFqName())
 
   internal val mergeContributionsInIrPredicate =
-    annotated(Symbols.ClassIds.mergeContributionsInIr.asSingleFqName())
+    annotated(MetroIds.ClassIds.mergeContributionsInIr.asSingleFqName())
 }

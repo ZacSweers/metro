@@ -2,15 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.symbols
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.asName
+import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.allSupertypesSequence
-import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
-import dev.zacsweers.metro.compiler.ir.implements
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLambda
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
@@ -31,6 +32,7 @@ import org.jetbrains.kotlin.ir.types.typeOrNull
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.patchDeclarationParents
+import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.platform.isJs
@@ -45,12 +47,9 @@ import org.jetbrains.kotlin.platform.isJs
  * 1. Implement this interface
  * 2. Provide ClassIds for your provider/lazy types
  * 3. Implement conversion to/from Metro Provider
- * 4. Add to list passed into [ProviderTypeConverter.frameworks]
+ * 4. Register the class IDs in [Symbols.providerTypeConverter]
  */
 internal sealed interface ProviderFramework {
-  /** Returns true if this framework handles the given ClassId. */
-  fun isApplicable(classId: ClassId): Boolean
-
   /**
    * Handles conversion within the same framework (e.g., Provider -> Lazy in the same framework).
    *
@@ -91,14 +90,6 @@ internal sealed interface ProviderFramework {
    */
   context(context: IrMetroContext, scope: IrBuilderWithScope)
   fun IrExpression.toMetroProvider(providerType: IrType, sourceClassId: ClassId?): IrExpression
-
-  /**
-   * Creates a `Lazy` from a provider expression in this framework.
-   *
-   * [this] may be from any framework.
-   */
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  fun IrExpression.toLazy(targetKey: IrContextualTypeKey, providerType: IrType = type): IrExpression
 }
 
 /**
@@ -112,16 +103,6 @@ internal class MetroProviderFramework(
   private val enableFunctionProviders: Boolean,
 ) : ProviderFramework {
 
-  private val kotlinLazyClassId = ClassId(FqName("kotlin"), "Lazy".asName())
-
-  override fun isApplicable(classId: ClassId): Boolean {
-    return classId == metroFrameworkSymbols.canonicalProviderType.owner.classId ||
-      classId == kotlinLazyClassId ||
-      classId == Symbols.ClassIds.metroSuspendProvider ||
-      (enableFunctionProviders && classId == Symbols.ClassIds.function0) ||
-      (enableFunctionProviders && classId == Symbols.ClassIds.suspendFunction0)
-  }
-
   context(context: IrMetroContext, scope: IrBuilderWithScope)
   override fun IrExpression.handleSameFramework(
     targetKey: IrContextualTypeKey,
@@ -131,47 +112,37 @@ internal class MetroProviderFramework(
     val provider = this@handleSameFramework
 
     // Metro Provider -> Kotlin Lazy
-    if (targetClassId == kotlinLazyClassId) {
+    if (targetClassId == MetroIds.ClassIds.Lazy) {
       return provider.toLazy(targetKey)
     }
 
-    // Provider -> Function0 (but not Function0 -> Function0, which is a no-op)
-    if (
-      enableFunctionProviders &&
-        targetClassId == Symbols.ClassIds.function0 &&
-        sourceClassId != Symbols.ClassIds.function0
-    ) {
+    if (!enableFunctionProviders || sourceClassId == targetClassId) {
+      return provider
+    }
+
+    // Provider -> Function0
+    if (targetClassId == MetroIds.ClassIds.function0) {
       return provider.toFunctionType(targetKey)
     }
 
     // Function0 -> Provider
-    if (
-      enableFunctionProviders &&
-        sourceClassId == Symbols.ClassIds.function0 &&
-        targetClassId != Symbols.ClassIds.function0
-    ) {
+    if (sourceClassId == MetroIds.ClassIds.function0) {
       return provider.toMetroProvider(providerType = provider.type, sourceClassId = sourceClassId)
     }
 
     // SuspendProvider -> SuspendFunction0
-    if (
-      enableFunctionProviders &&
-        targetClassId == Symbols.ClassIds.suspendFunction0 &&
-        sourceClassId != Symbols.ClassIds.suspendFunction0
-    ) {
+    if (targetClassId == MetroIds.ClassIds.suspendFunction0) {
       return provider.toSuspendFunctionType(targetKey)
     }
 
     // SuspendFunction0 -> SuspendProvider
     if (
-      enableFunctionProviders &&
-        sourceClassId == Symbols.ClassIds.suspendFunction0 &&
-        targetClassId == Symbols.ClassIds.metroSuspendProvider
+      sourceClassId == MetroIds.ClassIds.suspendFunction0 &&
+        targetClassId == MetroIds.ClassIds.metroSuspendProvider
     ) {
       return provider.fromSuspendFunctionToSuspendProvider(targetKey)
     }
 
-    // Otherwise, no conversion needed (Provider -> Provider, Function0 -> Function0, etc.)
     return provider
   }
 
@@ -183,12 +154,12 @@ internal class MetroProviderFramework(
     providerType: IrType,
   ): IrExpression {
     // Metro Provider -> Kotlin Lazy
-    if (targetClassId == kotlinLazyClassId) {
+    if (targetClassId == MetroIds.ClassIds.Lazy) {
       return provider.toLazy(targetKey, providerType)
     }
 
     // Metro Provider -> Function0
-    if (enableFunctionProviders && targetClassId == Symbols.ClassIds.function0) {
+    if (enableFunctionProviders && targetClassId == MetroIds.ClassIds.function0) {
       return provider.toFunctionType(targetKey)
     }
 
@@ -205,7 +176,7 @@ internal class MetroProviderFramework(
     sourceClassId: ClassId?,
   ): IrExpression {
     // Function0 -> Metro Provider: wrap with provider(fn)
-    if (sourceClassId == Symbols.ClassIds.function0) {
+    if (sourceClassId == MetroIds.ClassIds.function0) {
       val fn = this
       val valueType =
         (providerType as IrSimpleType).arguments[0].typeOrNull
@@ -360,9 +331,9 @@ internal class MetroProviderFramework(
   }
 
   context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.toLazy(
+  private fun IrExpression.toLazy(
     targetKey: IrContextualTypeKey,
-    providerType: IrType,
+    providerType: IrType = type,
   ): IrExpression =
     with(scope) {
       val provider = this@toLazy
@@ -376,263 +347,32 @@ internal class MetroProviderFramework(
     }
 }
 
-/** Javax: `javax.inject.Provider` */
-internal class JavaxProviderFramework(private val symbols: JavaxSymbols) : ProviderFramework {
-
-  override fun isApplicable(classId: ClassId): Boolean {
-    return classId == JavaxSymbols.ClassIds.JAVAX_PROVIDER_CLASS_ID
-  }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.handleSameFramework(
-    targetKey: IrContextualTypeKey,
-    sourceClassId: ClassId?,
-    targetClassId: ClassId?,
-  ): IrExpression {
-    // Same type, no conversion needed
-    return this
-  }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun fromMetroProvider(
-    provider: IrExpression,
-    targetKey: IrContextualTypeKey,
-    targetClassId: ClassId?,
-    providerType: IrType,
-  ): IrExpression =
-    with(scope) {
-      return irInvoke(
-        extensionReceiver = provider,
-        callee = symbols.asJavaxProvider,
-        typeArgs = listOf(targetKey.immediateValueType()),
-      )
-    }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.toMetroProvider(
-    providerType: IrType,
-    sourceClassId: ClassId?,
-  ): IrExpression =
-    with(scope) {
-      val provider = this@toMetroProvider
-      // Extract the value type from the provider type
-      val valueType =
-        providerType.requireSimpleType().arguments[0].typeOrNull
-          ?: reportCompilerBug(
-            "Provider type missing type argument: ${providerType.dumpKotlinLike()}",
-          )
-
-      return irInvoke(
-        extensionReceiver = provider,
-        callee = symbols.asMetroProvider,
-        typeArgs = listOf(valueType),
-      )
-    }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.toLazy(
-    targetKey: IrContextualTypeKey,
-    providerType: IrType,
-  ): IrExpression {
-    // Javax has no Lazy concept, this should be handled by another interop
-    reportCompilerBug(
-      "Javax providers do not support lazy without Dagger interop enabled. " +
-        "Enable Dagger interop to use Lazy with javax.inject.Provider.",
-    )
-  }
-}
-
-/** Jakarta: `jakarta.inject.Provider` */
-internal class JakartaProviderFramework(private val symbols: JakartaSymbols) : ProviderFramework {
-
-  override fun isApplicable(classId: ClassId): Boolean {
-    return classId == JakartaSymbols.ClassIds.JAKARTA_PROVIDER_CLASS_ID
-  }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.handleSameFramework(
-    targetKey: IrContextualTypeKey,
-    sourceClassId: ClassId?,
-    targetClassId: ClassId?,
-  ): IrExpression {
-    // Same type, no conversion needed
-    return this
-  }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun fromMetroProvider(
-    provider: IrExpression,
-    targetKey: IrContextualTypeKey,
-    targetClassId: ClassId?,
-    providerType: IrType,
-  ): IrExpression =
-    with(scope) {
-      return irInvoke(
-        extensionReceiver = provider,
-        callee = symbols.asJakartaProvider,
-        typeArgs = listOf(targetKey.immediateValueType()),
-      )
-    }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.toMetroProvider(
-    providerType: IrType,
-    sourceClassId: ClassId?,
-  ): IrExpression =
-    with(scope) {
-      val provider = this@toMetroProvider
-      // Extract the value type from the provider type
-      val valueType =
-        providerType.requireSimpleType().arguments[0].typeOrNull
-          ?: reportCompilerBug(
-            "Provider type missing type argument: ${providerType.dumpKotlinLike()}",
-          )
-
-      return irInvoke(
-        extensionReceiver = provider,
-        callee = symbols.asMetroProvider,
-        typeArgs = listOf(valueType),
-      )
-    }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.toLazy(
-    targetKey: IrContextualTypeKey,
-    providerType: IrType,
-  ): IrExpression {
-    // Javax has no Lazy concept, this should be handled by another interop
-    reportCompilerBug(
-      "Jakarta providers do not support lazy without Dagger interop enabled. " +
-        "Enable Dagger interop to use Lazy with jakarta.inject.Provider.",
-    )
-  }
-}
-
-/**
- * Guice:
- * - `com.google.inject.Provider`
- * - Conversion to Kotlin Lazy (via `GuiceInteropDoubleCheck`)
- */
-internal class GuiceProviderFramework(
-  private val symbols: GuiceSymbols,
-  delegates: List<ProviderFramework>,
-) : BaseDelegatingProviderFramework(delegates) {
-
-  private val kotlinLazyClassId = ClassId(FqName("kotlin"), "Lazy".asName())
-
-  private val lazyFromGuiceProvider by lazy {
-    symbols.guiceDoubleCheckCompanionObject.requireSimpleFunction("lazyFromGuiceProvider")
-  }
-
-  private val lazyFromMetroProvider by lazy {
-    symbols.guiceDoubleCheckCompanionObject.requireSimpleFunction("lazyFromMetroProvider")
-  }
-
-  override fun isApplicable(classId: ClassId): Boolean {
-    return classId == GuiceSymbols.ClassIds.provider
-  }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.handleSameFramework(
-    targetKey: IrContextualTypeKey,
-    sourceClassId: ClassId?,
-    targetClassId: ClassId?,
-  ): IrExpression {
-    // Same type, no conversion needed
-    return this
-  }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun fromMetroProvider(
-    provider: IrExpression,
-    targetKey: IrContextualTypeKey,
-    targetClassId: ClassId?,
-    providerType: IrType,
-  ): IrExpression =
-    with(scope) {
-      // Handle Guice's own provider type
-      if (targetClassId == GuiceSymbols.ClassIds.provider) {
-        return irInvoke(
-          extensionReceiver = provider,
-          callee = symbols.asGuiceProvider,
-          typeArgs = listOf(targetKey.immediateValueType()),
-        )
-      }
-
-      // Delegate to base class for javax/jakarta
-      return super.fromMetroProvider(provider, targetKey, targetClassId, providerType)
-    }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.toMetroProvider(
-    providerType: IrType,
-    sourceClassId: ClassId?,
-  ): IrExpression =
-    with(scope) {
-      val provider = this@toMetroProvider
-      // Extract the value type from the provider type
-      val valueType =
-        (providerType as IrSimpleType).arguments[0].typeOrNull
-          ?: reportCompilerBug(
-            "Provider type missing type argument: ${providerType.dumpKotlinLike()}",
-          )
-
-      return irInvoke(
-        extensionReceiver = provider,
-        callee = symbols.asMetroProvider,
-        typeArgs = listOf(valueType),
-      )
-    }
-
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.toLazy(
-    targetKey: IrContextualTypeKey,
-    providerType: IrType,
-  ): IrExpression =
-    with(scope) {
-      val provider = this@toLazy
-      val targetClassId = targetKey.rawType?.classOrNull?.owner?.classId
-
-      // Only support conversion to Kotlin Lazy
-      if (targetClassId != kotlinLazyClassId) {
-        reportCompilerBug(
-          "Guice providers only support conversion to Kotlin Lazy, not $targetClassId",
-        )
-      }
-
-      // Determine which lazy function to use based on the provider type
-      val lazyFunction =
-        providerType.rawTypeOrNull()?.let { rawType ->
-          rawType
-            .allSupertypesSequence(excludeSelf = false, excludeAny = true)
-            .firstNotNullOfOrNull { type ->
-              when (type.classOrNull?.owner?.classId) {
-                GuiceSymbols.ClassIds.provider -> lazyFromGuiceProvider
-                Symbols.ClassIds.metroProvider -> lazyFromMetroProvider
-                else -> null
-              }
-            }
-        } ?: reportCompilerBug("Unexpected provider type: ${providerType.dumpKotlinLike()}")
-
-      return irInvoke(
-        dispatchReceiver = irGetObject(symbols.guiceDoubleCheckCompanionObject),
-        callee = lazyFunction,
-        args = listOf(provider),
-        typeHint = targetKey.toIrType(),
-        typeArgs = listOf(providerType, targetKey.immediateValueType()),
-      )
-    }
-}
-
-/** Base class for frameworks that support delegation to javax/jakarta providers. */
-internal abstract class BaseDelegatingProviderFramework(
-  protected val delegates: List<ProviderFramework>,
+/** Javax, Jakarta and Guice all use extension functions to convert to and from Metro providers. */
+internal class InteropProviderFramework(
+  builtinsFinder: CompatContext.DeclarationFinderCompat,
+  interopPackage: FqName,
+  adapterName: String,
 ) : ProviderFramework {
+  private val asExternalProvider by irLazy {
+    builtinsFinder.findFunctions(CallableId(interopPackage, adapterName.asName())).single()
+  }
 
-  /**
-   * Default implementation that delegates to one of the delegate frameworks. Subclasses should
-   * handle their own types first, then call super for delegation.
-   */
+  private val asMetroProvider by irLazy {
+    builtinsFinder
+      .findFunctions(CallableId(interopPackage, MetroIds.StringNames.AS_METRO_PROVIDER.asName()))
+      .first()
+  }
+
+  context(context: IrMetroContext, scope: IrBuilderWithScope)
+  override fun IrExpression.handleSameFramework(
+    targetKey: IrContextualTypeKey,
+    sourceClassId: ClassId?,
+    targetClassId: ClassId?,
+  ): IrExpression {
+    // Same type, no conversion needed
+    return this
+  }
+
   context(context: IrMetroContext, scope: IrBuilderWithScope)
   override fun fromMetroProvider(
     provider: IrExpression,
@@ -641,18 +381,32 @@ internal abstract class BaseDelegatingProviderFramework(
     providerType: IrType,
   ): IrExpression =
     with(scope) {
-      val resolvedTargetClassId =
-        targetClassId ?: reportCompilerBug("Missing target class ID for $targetKey")
+      return irInvoke(
+        extensionReceiver = provider,
+        callee = asExternalProvider,
+        typeArgs = listOf(targetKey.immediateValueType()),
+      )
+    }
 
-      delegates
-        .find { it.isApplicable(resolvedTargetClassId) }
-        ?.let { delegate ->
-          return with(delegate) {
-            fromMetroProvider(provider, targetKey, targetClassId, providerType)
-          }
-        }
+  context(context: IrMetroContext, scope: IrBuilderWithScope)
+  override fun IrExpression.toMetroProvider(
+    providerType: IrType,
+    sourceClassId: ClassId?,
+  ): IrExpression =
+    with(scope) {
+      val provider = this@toMetroProvider
+      // Extract the value type from the provider type
+      val valueType =
+        providerType.requireSimpleType().arguments[0].typeOrNull
+          ?: reportCompilerBug(
+            "Provider type missing type argument: ${providerType.dumpKotlinLike()}",
+          )
 
-      reportCompilerBug("No delegate found for target type $resolvedTargetClassId")
+      return irInvoke(
+        extensionReceiver = provider,
+        callee = asMetroProvider,
+        typeArgs = listOf(valueType),
+      )
     }
 }
 
@@ -666,28 +420,24 @@ internal abstract class BaseDelegatingProviderFramework(
  */
 internal class DaggerProviderFramework(
   private val symbols: DaggerSymbols,
-  delegates: List<ProviderFramework>,
-) : BaseDelegatingProviderFramework(delegates) {
+  private val jakarta: InteropProviderFramework,
+) : ProviderFramework {
 
   // Lazy creation functions for different provider types
-  private val lazyFromDaggerProvider by lazy {
+  private val lazyFromDaggerProvider by irLazy {
     symbols.doubleCheckCompanionObject.requireSimpleFunction("lazyFromDaggerProvider")
   }
 
-  private val lazyFromJavaxProvider by lazy {
+  private val lazyFromJavaxProvider by irLazy {
     symbols.doubleCheckCompanionObject.requireSimpleFunction("lazyFromJavaxProvider")
   }
 
-  private val lazyFromJakartaProvider by lazy {
+  private val lazyFromJakartaProvider by irLazy {
     symbols.doubleCheckCompanionObject.requireSimpleFunction("lazyFromJakartaProvider")
   }
 
-  private val lazyFromMetroProvider by lazy {
+  private val lazyFromMetroProvider by irLazy {
     symbols.doubleCheckCompanionObject.requireSimpleFunction("lazyFromMetroProvider")
-  }
-
-  override fun isApplicable(classId: ClassId): Boolean {
-    return classId in symbols.primitives
   }
 
   context(context: IrMetroContext, scope: IrBuilderWithScope)
@@ -704,7 +454,7 @@ internal class DaggerProviderFramework(
     }
 
     // Provider -> Lazy within Dagger framework
-    if (targetClassId == DaggerSymbols.ClassIds.DAGGER_LAZY_CLASS_ID) {
+    if (targetClassId == MetroIds.ClassIds.daggerLazy) {
       return provider.toLazy(targetKey)
     }
 
@@ -723,12 +473,12 @@ internal class DaggerProviderFramework(
   ): IrExpression =
     with(scope) {
       // Handle Dagger's Lazy type specially
-      if (targetClassId == DaggerSymbols.ClassIds.DAGGER_LAZY_CLASS_ID) {
+      if (targetClassId == MetroIds.ClassIds.daggerLazy) {
         return provider.toLazy(targetKey, providerType)
       }
 
       // Convert to dagger.internal.Provider
-      if (targetClassId == DaggerSymbols.ClassIds.DAGGER_INTERNAL_PROVIDER_CLASS_ID) {
+      if (targetClassId == MetroIds.ClassIds.daggerInternalProvider) {
         return irInvoke(
           extensionReceiver = provider,
           callee = symbols.asDaggerInternalProvider,
@@ -736,52 +486,22 @@ internal class DaggerProviderFramework(
         )
       }
 
-      // Delegate to base class for javax/jakarta
-      return super.fromMetroProvider(provider, targetKey, targetClassId, providerType)
+      reportCompilerBug("Unexpected Dagger provider target: $targetClassId")
     }
 
   context(context: IrMetroContext, scope: IrBuilderWithScope)
   override fun IrExpression.toMetroProvider(
     providerType: IrType,
     sourceClassId: ClassId?,
-  ): IrExpression =
-    with(scope) {
-      val provider = this@toMetroProvider
-      // Extract the value type from the provider type
-      val valueType =
-        providerType.requireSimpleType().arguments[0].typeOrNull
-          ?: reportCompilerBug(
-            "Provider type missing type argument: ${providerType.dumpKotlinLike()}",
-          )
-
-      val implementsJakarta =
-        providerType.implements(JakartaSymbols.ClassIds.JAKARTA_PROVIDER_CLASS_ID)
-
-      if (implementsJakarta) {
-        return irInvoke(
-          extensionReceiver = provider,
-          callee = symbols.jakartaSymbols.asMetroProvider,
-          typeArgs = listOf(valueType),
-        )
-      }
-
-      // Delegate back up to the type converter, which'll choose the appropriate provider type
-      // converter
-      return with(context.metroSymbols.providerTypeConverter) {
-        val type = valueType.wrapInProvider(context.metroSymbols.metroProvider)
-        provider.convertTo(
-          type.asContextualTypeKey(null, false, false, null),
-          // This is only here if it's a dagger.internal.Provider.
-          // Remap ("cast") as a jakarta provider and let it handle this
-          providerType = valueType.wrapInProvider(symbols.jakartaSymbols.jakartaProvider),
-        )
-      }
-    }
+  ): IrExpression {
+    // Dagger providers and concrete factories use Jakarta's adapter with the declared value type.
+    return with(jakarta) { this@toMetroProvider.toMetroProvider(providerType, sourceClassId) }
+  }
 
   context(context: IrMetroContext, scope: IrBuilderWithScope)
-  override fun IrExpression.toLazy(
+  private fun IrExpression.toLazy(
     targetKey: IrContextualTypeKey,
-    providerType: IrType,
+    providerType: IrType = type,
   ): IrExpression =
     with(scope) {
       val provider = this@toLazy
@@ -793,10 +513,10 @@ internal class DaggerProviderFramework(
             .allSupertypesSequence(excludeSelf = false, excludeAny = true)
             .firstNotNullOfOrNull { type ->
               when (type.classOrNull?.owner?.classId) {
-                DaggerSymbols.ClassIds.DAGGER_INTERNAL_PROVIDER_CLASS_ID -> lazyFromDaggerProvider
-                JavaxSymbols.ClassIds.JAVAX_PROVIDER_CLASS_ID -> lazyFromJavaxProvider
-                JakartaSymbols.ClassIds.JAKARTA_PROVIDER_CLASS_ID -> lazyFromJakartaProvider
-                Symbols.ClassIds.metroProvider -> lazyFromMetroProvider
+                MetroIds.ClassIds.daggerInternalProvider -> lazyFromDaggerProvider
+                MetroIds.ClassIds.javaxProvider -> lazyFromJavaxProvider
+                MetroIds.ClassIds.jakartaProvider -> lazyFromJakartaProvider
+                MetroIds.ClassIds.metroProvider -> lazyFromMetroProvider
                 else -> null
               }
             }

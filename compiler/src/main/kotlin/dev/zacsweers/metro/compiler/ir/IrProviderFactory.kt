@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
@@ -13,7 +14,6 @@ import dev.zacsweers.metro.compiler.ir.transformers.factoryHelperDeclarationCont
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.runIf
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithVisibility
@@ -543,7 +543,7 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
           }
           ?.let {
             val backingField = it.backingField
-            if (backingField?.hasAnnotation(Symbols.ClassIds.JvmField) == true) {
+            if (backingField?.hasAnnotation(MetroIds.ClassIds.JvmField) == true) {
               backingField
             } else {
               it.getter ?: it.backingField

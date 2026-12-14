@@ -6,6 +6,7 @@ import com.google.common.truth.Truth.assertThat
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
 import dev.zacsweers.metro.compiler.ExampleGraph
 import dev.zacsweers.metro.compiler.MetroCompilerTest
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.assertDiagnostics
 import dev.zacsweers.metro.compiler.callFunction
 import dev.zacsweers.metro.compiler.callProperty
@@ -13,7 +14,6 @@ import dev.zacsweers.metro.compiler.companionObjectInstance
 import dev.zacsweers.metro.compiler.createGraphWithNoArgs
 import dev.zacsweers.metro.compiler.generatedImpl
 import dev.zacsweers.metro.compiler.invokeMain
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.internal.MapFactory
 import dev.zacsweers.metro.internal.MapProviderFactory
 import kotlin.test.Ignore
@@ -309,7 +309,7 @@ class DependencyGraphTransformerTest : MetroCompilerTest() {
     ) {
       val graph = invokeMain<Any>()
       assertNotNull(graph)
-      assertThat(graph.javaClass.simpleName).isEqualTo(Symbols.StringNames.IMPL)
+      assertThat(graph.javaClass.simpleName).isEqualTo(MetroIds.StringNames.IMPL)
     }
   }
 
@@ -343,7 +343,7 @@ class DependencyGraphTransformerTest : MetroCompilerTest() {
     ) {
       val graph = invokeMain<Any>()
       assertNotNull(graph)
-      assertThat(graph.javaClass.simpleName).isEqualTo(Symbols.StringNames.IMPL)
+      assertThat(graph.javaClass.simpleName).isEqualTo(MetroIds.StringNames.IMPL)
     }
   }
 

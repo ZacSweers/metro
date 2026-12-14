@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.bindingContainerErrorMessage
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -17,7 +18,6 @@ import dev.zacsweers.metro.compiler.fir.resolvedIncludesClassIds
 import dev.zacsweers.metro.compiler.fir.subcomponentsArgument
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.validateVisibility
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -124,8 +124,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
 
       val isDaggerModule =
         session.metroFirBuiltIns.options.enableDaggerRuntimeInterop &&
-          bindingContainerAnno.toAnnotationClassIdSafe(session) ==
-            DaggerSymbols.ClassIds.DAGGER_MODULE
+          bindingContainerAnno.toAnnotationClassIdSafe(session) == MetroIds.ClassIds.daggerModule
 
       if (isDaggerModule) {
         val subcomponentsArg = bindingContainerAnno.subcomponentsArgument(session)

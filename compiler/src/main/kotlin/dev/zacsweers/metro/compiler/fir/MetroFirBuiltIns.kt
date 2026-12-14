@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
@@ -10,7 +11,6 @@ import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.createDiagnosticReportPath
 import dev.zacsweers.metro.compiler.fir.generators.ContributionSupertypes
 import dev.zacsweers.metro.compiler.memoize
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import kotlin.io.path.writeText
@@ -76,28 +76,33 @@ internal class MetroFirBuiltIns(
     }
 
   val errorFunctionSymbol by memoize {
-    session.symbolProvider.getTopLevelFunctionSymbols(kotlinPackageFqn, Symbols.Names.error).first {
-      it.valueParameterSymbols.size == 1
-    }
+    session.symbolProvider
+      .getTopLevelFunctionSymbols(kotlinPackageFqn, MetroIds.Names.error)
+      .first {
+        it.valueParameterSymbols.size == 1
+      }
   }
 
   val asContribution by memoize {
     session.symbolProvider
-      .getTopLevelFunctionSymbols(Symbols.FqNames.metroRuntimePackage, Symbols.Names.asContribution)
+      .getTopLevelFunctionSymbols(
+        MetroIds.FqNames.metroRuntimePackage,
+        MetroIds.Names.asContribution,
+      )
       .first()
   }
 
   val createGraph by memoize {
     session.symbolProvider
-      .getTopLevelFunctionSymbols(Symbols.FqNames.metroRuntimePackage, Symbols.Names.createGraph)
+      .getTopLevelFunctionSymbols(MetroIds.FqNames.metroRuntimePackage, MetroIds.Names.createGraph)
       .first()
   }
 
   val createGraphFactory by memoize {
     session.symbolProvider
       .getTopLevelFunctionSymbols(
-        Symbols.FqNames.metroRuntimePackage,
-        Symbols.Names.createGraphFactory,
+        MetroIds.FqNames.metroRuntimePackage,
+        MetroIds.Names.createGraphFactory,
       )
       .first()
   }
@@ -105,8 +110,8 @@ internal class MetroFirBuiltIns(
   val createDynamicGraph by memoize {
     session.symbolProvider
       .getTopLevelFunctionSymbols(
-        Symbols.FqNames.metroRuntimePackage,
-        Symbols.Names.createDynamicGraph,
+        MetroIds.FqNames.metroRuntimePackage,
+        MetroIds.Names.createDynamicGraph,
       )
       .first()
   }
@@ -114,8 +119,8 @@ internal class MetroFirBuiltIns(
   val createDynamicGraphFactory by memoize {
     session.symbolProvider
       .getTopLevelFunctionSymbols(
-        Symbols.FqNames.metroRuntimePackage,
-        Symbols.Names.createDynamicGraphFactory,
+        MetroIds.FqNames.metroRuntimePackage,
+        MetroIds.Names.createDynamicGraphFactory,
       )
       .first()
   }
@@ -126,48 +131,48 @@ internal class MetroFirBuiltIns(
   }
 
   val injectedFunctionClassClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.metroInjectedFunctionClass)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.metroInjectedFunctionClass)
       as FirRegularClassSymbol
   }
 
   val callableMetadataClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.CallableMetadata)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.CallableMetadata)
       as FirRegularClassSymbol
   }
 
   val graphFactoryInvokeFunctionMarkerClassSymbol by memoize {
     session.symbolProvider.getClassLikeSymbolByClassId(
-      Symbols.ClassIds.GraphFactoryInvokeFunctionMarkerClass,
+      MetroIds.ClassIds.GraphFactoryInvokeFunctionMarkerClass,
     ) as FirRegularClassSymbol
   }
 
   val composableClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.Composable)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.Composable)
       as FirRegularClassSymbol
   }
 
   val hiddenFromObjCClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.HiddenFromObjC)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.HiddenFromObjC)
       as FirRegularClassSymbol?
   }
 
   val jvmStaticClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.JvmStatic)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.JvmStatic)
       as FirRegularClassSymbol?
   }
 
   val jsStaticClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.JsStatic)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.JsStatic)
       as FirRegularClassSymbol?
   }
 
   val stableClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.Stable)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.Stable)
       as FirRegularClassSymbol
   }
 
   val nonRestartableComposable by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.NonRestartableComposable)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.NonRestartableComposable)
       as FirRegularClassSymbol
   }
 
@@ -177,37 +182,37 @@ internal class MetroFirBuiltIns(
   }
 
   val injectClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.metroInject)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.metroInject)
       as FirRegularClassSymbol
   }
 
   val assistedClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.metroAssisted)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.metroAssisted)
       as FirRegularClassSymbol
   }
 
   val assistedMarkerClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.metroAssistedMarker)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.metroAssistedMarker)
       as FirRegularClassSymbol
   }
 
   val providesClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.metroProvides)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.metroProvides)
       as FirRegularClassSymbol
   }
 
   val bindsClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.metroBinds)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.metroBinds)
       as FirRegularClassSymbol
   }
 
   val intoSetClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.metroIntoSet)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.metroIntoSet)
       as FirRegularClassSymbol
   }
 
   val intoMapClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.metroIntoMap)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.metroIntoMap)
       as FirRegularClassSymbol
   }
 
@@ -217,12 +222,12 @@ internal class MetroFirBuiltIns(
   }
 
   val metroContributionClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.metroContribution)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.metroContribution)
       as FirRegularClassSymbol
   }
 
   val metroImplMarkerClassSymbol by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.metroImplMarker)
+    session.symbolProvider.getClassLikeSymbolByClassId(MetroIds.ClassIds.metroImplMarker)
       as FirRegularClassSymbol
   }
 

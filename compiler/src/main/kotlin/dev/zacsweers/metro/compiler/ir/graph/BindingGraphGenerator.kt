@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
@@ -45,7 +46,6 @@ import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.ir.trackFunctionCall
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -906,11 +906,11 @@ internal class BindingGraphGenerator(
 
     val contributionContainer = providerFactory.function.parentClassOrNull ?: return null
     val originAnnotation =
-      contributionContainer.getAnnotation(Symbols.ClassIds.metroOrigin.asSingleFqName())
+      contributionContainer.getAnnotation(MetroIds.ClassIds.metroOrigin.asSingleFqName())
         ?: return null
     val isGeneratedContributionProvider =
       originAnnotation.originContextOrNull() ==
-        Symbols.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
+        MetroIds.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
     if (!isGeneratedContributionProvider) return null
 
     // Binary provider stubs already resolve internal origins into realDeclaration. Source
@@ -1016,7 +1016,7 @@ internal class BindingGraphGenerator(
   }
 
   private fun IrClass.contributionScope(): ClassId? {
-    val contributionAnnotation = findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull()
+    val contributionAnnotation = findAnnotations(MetroIds.ClassIds.metroContribution).singleOrNull()
     return contributionAnnotation?.scopeOrNull()
   }
 

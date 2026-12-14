@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.ir
 import dev.zacsweers.metro.compiler.BitFieldBuilder
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.METADATA_VERSION
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.PLUGIN_ID
 import dev.zacsweers.metro.compiler.ir.graph.GraphNode
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
@@ -16,7 +17,6 @@ import dev.zacsweers.metro.compiler.proto.InjectedClassProto
 import dev.zacsweers.metro.compiler.proto.MetroMetadata
 import dev.zacsweers.metro.compiler.proto.ProviderFactoryProto
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.hasAnnotation
@@ -159,8 +159,8 @@ private fun createGraphProto(
           val factoryClass = factory.factoryClass
           val isInvisible =
             !generateClassesInIr &&
-              (factoryClass.parentClassOrNull?.hasAnnotation(Symbols.ClassIds.irOnlyFactories) ==
-                true || !factoryClass.hasAnnotation(Symbols.ClassIds.CallableMetadata))
+              (factoryClass.parentClassOrNull?.hasAnnotation(MetroIds.ClassIds.irOnlyFactories) ==
+                true || !factoryClass.hasAnnotation(MetroIds.ClassIds.CallableMetadata))
           ProviderFactoryProto(
             class_id = factoryClass.classIdOrFail.protoString,
             invisible = isInvisible,

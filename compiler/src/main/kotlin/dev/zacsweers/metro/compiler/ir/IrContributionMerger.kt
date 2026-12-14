@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.ir
 import androidx.collection.MutableScatterMap
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
 import dev.zacsweers.metro.compiler.asName
@@ -19,7 +20,6 @@ import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.graph.reporting.ContributionDecisionCapture
 import dev.zacsweers.metro.compiler.ir.graph.reporting.bindingExplanationDeclaration
 import dev.zacsweers.metro.compiler.safePathString
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import java.util.SortedMap
@@ -514,7 +514,9 @@ internal fun computePromotedParents(
   return buildMap {
     for (marker in contributions.supertypes) {
       val markerClass = marker.rawType()
-      if (!markerClass.hasAnnotation(Symbols.ClassIds.metroContribution)) continue
+      if (!markerClass.hasAnnotation(MetroIds.ClassIds.metroContribution)) {
+        continue
+      }
       val parentClass = markerClass.parent as? IrClass ?: continue
       val parentClassId = parentClass.classId ?: continue
       if (!existing.add(parentClassId)) continue

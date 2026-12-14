@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.generators
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.FirInjectConstructor
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
@@ -13,7 +14,6 @@ import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.fir.FirSession
@@ -81,7 +81,7 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
   private fun generatedFactoryTarget(
     classSymbol: FirClassSymbol<*>,
   ): Pair<FirClassSymbol<*>, FirInjectConstructor>? {
-    if (classSymbol.name != Symbols.Names.FactoryClass) {
+    if (classSymbol.name != MetroIds.Names.FactoryClass) {
       return null
     }
 
@@ -109,7 +109,7 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
   ): Set<Name> {
     if (generatedFactoryTarget(classSymbol) != null) {
       // Need to generate a SAM create() for this
-      return setOf(Symbols.Names.create)
+      return setOf(MetroIds.Names.create)
     }
 
     return super.getCallableNamesForClass(classSymbol, context)
@@ -121,7 +121,7 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
   ): List<FirNamedFunctionSymbol> {
     val owner = context?.owner ?: return emptyList()
 
-    if (callableId.callableName != Symbols.Names.create) {
+    if (callableId.callableName != MetroIds.Names.create) {
       return super.generateFunctions(callableId, context)
     }
 
@@ -180,7 +180,7 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
   ): Set<Name> {
     if (assistedInjectClasses.getValue(classSymbol, Unit) != null) {
       // We want to generate an assisted factory
-      return setOf(Symbols.Names.FactoryClass)
+      return setOf(MetroIds.Names.FactoryClass)
     }
 
     return super.getNestedClassifiersNames(classSymbol, context)
@@ -201,7 +201,7 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
       @OptIn(DirectDeclarationsAccess::class)
       classSymbol.declarationSymbols.filterIsInstance<FirClassSymbol<*>>().singleOrNull {
         // TODO also check for factory annotation? Not sure what else we'd do anyway though
-        it.name == Symbols.Names.FactoryClass
+        it.name == MetroIds.Names.FactoryClass
       }
     if (existingFactory != null) {
       return null

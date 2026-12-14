@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.computeMetroDefault
 import dev.zacsweers.metro.compiler.expectAs
@@ -11,8 +12,6 @@ import dev.zacsweers.metro.compiler.fir.generators.collectAbstractFunctions
 import dev.zacsweers.metro.compiler.isPlatformType
 import dev.zacsweers.metro.compiler.mapToArray
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.GuiceSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import kotlin.contracts.contract
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.KtSourceElement
@@ -716,7 +715,7 @@ internal fun List<FirAnnotation>.qualifierAnnotation(
     .annotationAnnotatedWithAny(session, session.classIds.qualifierAnnotations, typeResolver)
     ?.takeIf {
       // Guice's `@Assisted` annoyingly annotates itself as a qualifier too, so we catch that here
-      it.fir.toAnnotationClassIdSafe(session) != GuiceSymbols.ClassIds.assisted
+      it.fir.toAnnotationClassIdSafe(session) != MetroIds.ClassIds.guiceAssisted
     }
 
 internal fun FirBasedSymbol<*>.mapKeyAnnotation(session: FirSession): MetroFirAnnotation? =
@@ -740,7 +739,7 @@ internal fun MetroFirAnnotation.hasImplicitClassKey(session: FirSession): Boolea
       .annotationsIn(session, session.classIds.mapKeyAnnotations)
       .firstOrNull() ?: return false
   return with(session.compatContext) {
-    mapKeyAnno.getBooleanArgumentCompat(Symbols.Names.implicitClassKey, session)
+    mapKeyAnno.getBooleanArgumentCompat(MetroIds.Names.implicitClassKey, session)
   } == true
 }
 
@@ -959,16 +958,16 @@ internal fun FirAnnotation.originArgument(session: FirSession) =
   classArgument(session, StandardNames.DEFAULT_VALUE_PARAMETER, index = 0)
 
 internal fun FirAnnotation.scopeArgument(session: FirSession) =
-  classArgument(session, Symbols.Names.scope, index = 0)
+  classArgument(session, MetroIds.Names.scope, index = 0)
 
 internal fun FirAnnotation.additionalScopesArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.additionalScopes, index = 1)
+  arrayArgument(session, MetroIds.Names.additionalScopes, index = 1)
 
 internal fun FirAnnotation.bindingContainersArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.bindingContainers, index = 4)
+  arrayArgument(session, MetroIds.Names.bindingContainers, index = 4)
 
 internal fun FirAnnotation.modulesArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.modules, index = 1)
+  arrayArgument(session, MetroIds.Names.modules, index = 1)
 
 internal fun FirAnnotation.bindingContainerClasses(
   session: FirSession,
@@ -979,10 +978,10 @@ internal fun FirAnnotation.bindingContainerClasses(
 }
 
 internal fun FirAnnotation.includesArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.includes, index = 0)
+  arrayArgument(session, MetroIds.Names.includes, index = 0)
 
 internal fun FirAnnotation.subcomponentsArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.subcomponents, index = 1)
+  arrayArgument(session, MetroIds.Names.subcomponents, index = 1)
 
 internal fun FirAnnotation.allScopeClassIds(session: FirSession): Set<ClassId> = buildSet {
   resolvedScopeClassId(session)?.let(::add)
@@ -991,17 +990,17 @@ internal fun FirAnnotation.allScopeClassIds(session: FirSession): Set<ClassId> =
   .filterNotTo(mutableSetOf()) { it == StandardClassIds.Nothing }
 
 internal fun FirAnnotation.excludesArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.excludes, index = 2)
+  arrayArgument(session, MetroIds.Names.excludes, index = 2)
     ?: run {
       if (session.metroFirBuiltIns.options.enableDaggerAnvilInterop) {
-        arrayArgument(session, Symbols.Names.exclude, index = 3)
+        arrayArgument(session, MetroIds.Names.exclude, index = 3)
       } else {
         null
       }
     }
 
 internal fun FirAnnotation.replacesArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.replaces, index = 2)
+  arrayArgument(session, MetroIds.Names.replaces, index = 2)
 
 // KIA ContributesBinding parameter order:
 // 0 - scope
@@ -1009,7 +1008,7 @@ internal fun FirAnnotation.replacesArgument(session: FirSession) =
 // 2 - replaces
 // 3 - multibinding
 internal fun FirAnnotation.isKiaIntoMultibinding(session: FirSession): Boolean =
-  argumentAsOrNull<FirLiteralExpression>(session, Symbols.Names.multibinding, index = 3)?.value
+  argumentAsOrNull<FirLiteralExpression>(session, MetroIds.Names.multibinding, index = 3)?.value
     as? Boolean ?: false
 
 /**
@@ -1021,7 +1020,7 @@ internal fun FirAnnotation.priority(
   enableAnvilInterop: Boolean = session.metroFirBuiltIns.options.enableDaggerAnvilInterop,
 ): Int {
   val priority =
-    argumentAsOrNull<FirLiteralExpression>(session, Symbols.Names.priority, index = 3)?.value
+    argumentAsOrNull<FirLiteralExpression>(session, MetroIds.Names.priority, index = 3)?.value
       as? Int
   if (priority != null) return priority
 
@@ -1033,10 +1032,10 @@ internal fun FirAnnotation.priority(
 }
 
 private fun FirAnnotation.rankArgument(session: FirSession) =
-  argumentAsOrNull<FirLiteralExpression>(session, Symbols.Names.rank, index = 5)
+  argumentAsOrNull<FirLiteralExpression>(session, MetroIds.Names.rank, index = 5)
 
 internal fun FirAnnotation.bindingArgument(session: FirSession) =
-  annotationArgument(session, Symbols.Names.binding, index = 1)
+  annotationArgument(session, MetroIds.Names.binding, index = 1)
 
 internal fun FirAnnotation.resolvedBindingArgument(
   session: FirSession,
@@ -1054,7 +1053,7 @@ internal fun FirAnnotation.anvilKClassBoundTypeArgument(
   session: FirSession,
   typeResolver: MetroFirTypeResolver? = null,
 ): FirTypeRef? {
-  return getAnnotationKClassArgument(Symbols.Names.boundType, session, typeResolver)
+  return getAnnotationKClassArgument(MetroIds.Names.boundType, session, typeResolver)
     ?.toFirResolvedTypeRef()
 }
 
@@ -1419,7 +1418,7 @@ internal fun FirClassLikeSymbol<*>.isBindingContainer(session: FirSession): Bool
     isAnnotatedWithAny(session, session.classIds.bindingContainerAnnotations) -> true
     this is FirClassSymbol<*> && session.metroFirBuiltIns.options.enableGuiceRuntimeInterop -> {
       // Guice interop
-      implements(GuiceSymbols.ClassIds.module, session)
+      implements(MetroIds.ClassIds.guiceModule, session)
     }
     else -> false
   }
@@ -1441,13 +1440,13 @@ internal fun StringBuilder.renderType(
     append(" (typealias to ")
   }
   val classId = type.classId
-  if (classId == Symbols.ClassIds.function0 || classId == Symbols.ClassIds.suspendFunction0) {
+  if (classId == MetroIds.ClassIds.function0 || classId == MetroIds.ClassIds.suspendFunction0) {
     // Render functions consistently across compiler versions. A star needs the named form.
     val result = type.typeArguments.singleOrNull()?.type
     if (result == null) {
       append(classId.shortClassName).append("<*>")
     } else {
-      if (classId == Symbols.ClassIds.suspendFunction0) {
+      if (classId == MetroIds.ClassIds.suspendFunction0) {
         append("suspend ")
       }
       append("() -> ")
@@ -1816,13 +1815,13 @@ internal fun FirClassSymbol<*>.resolveExternalDefaultBindingTypeKey(
   session: FirSession,
 ): FirRefTypeKey? {
   val mirrorSymbol =
-    nestedClasses(session).firstOrNull { it.name == Symbols.Names.DefaultBindingMirrorClass }
+    nestedClasses(session).firstOrNull { it.name == MetroIds.Names.DefaultBindingMirrorClass }
       ?: return null
 
   // Read the return type of the defaultBinding() function
   val holderFunction =
     mirrorSymbol.declaredFunctions(session).firstOrNull {
-      it.name == Symbols.Names.defaultBindingFunction
+      it.name == MetroIds.Names.defaultBindingFunction
     } ?: return null
   // Qualifier is stored as an annotation on the mirror function
   val qualifier = holderFunction.qualifierAnnotation(session)

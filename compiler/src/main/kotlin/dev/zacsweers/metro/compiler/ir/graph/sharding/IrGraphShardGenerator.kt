@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph.sharding
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
@@ -19,7 +20,6 @@ import dev.zacsweers.metro.compiler.ir.graph.graphPropertyData
 import dev.zacsweers.metro.compiler.ir.graph.runtimeTraceContextProperty
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.newName
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
@@ -291,7 +291,7 @@ internal class IrGraphShardGenerator(
       // Pre-allocate "graph" so binding properties can't collide with the graph field.
       val shardNameAllocator =
         NameAllocator(mode = NameAllocator.Mode.COUNT).apply {
-          reserveName(Symbols.StringNames.GRAPH)
+          reserveName(MetroIds.StringNames.GRAPH)
         }
 
       // Multi-shard graphs collapse to a single short names per shard.

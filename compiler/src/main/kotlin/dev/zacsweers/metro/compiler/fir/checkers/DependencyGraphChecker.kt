@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
@@ -39,7 +40,6 @@ import dev.zacsweers.metro.compiler.graph.LifecycleDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.Modality
@@ -277,7 +277,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     // IR, where a contribution that FIR can't see may make the graph closeable.
     val isRootGraph = graphAnnotationClassId in classIds.dependencyGraphAnnotations
     val optsOutOfFirMerging =
-      declaration.isAnnotatedWithAny(session, setOf(Symbols.ClassIds.mergeContributionsInIr))
+      declaration.isAnnotatedWithAny(session, setOf(MetroIds.ClassIds.mergeContributionsInIr))
     val mergesContributionsInIr =
       optsOutOfFirMerging || session.metroFirBuiltIns.options.generateClassesInIr
     val mergesContributionsInFir = isRootGraph && !mergesContributionsInIr
@@ -628,7 +628,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     }
 
     for (function in companion.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>()) {
-      val isFactoryName = function.name == Symbols.Names.factory
+      val isFactoryName = function.name == MetroIds.Names.factory
       val hasNoInputs = function.valueParameterSymbols.isEmpty()
       val hasNoReceiver = function.receiverParameterSymbol == null
       if (isFactoryName && hasNoInputs && hasNoReceiver) {
@@ -765,8 +765,8 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     val isJvm = platform.isJvm()
     val (staticAnnotation, nameAnnotation) =
       when {
-        isJvm -> Symbols.ClassIds.JvmStatic to JvmStandardClassIds.Annotations.JvmName
-        platform.isJs() -> Symbols.ClassIds.JsStatic to JsStandardClassIds.Annotations.JsName
+        isJvm -> MetroIds.ClassIds.JvmStatic to JvmStandardClassIds.Annotations.JvmName
+        platform.isJs() -> MetroIds.ClassIds.JsStatic to JsStandardClassIds.Annotations.JsName
         else -> null to null
       }
 

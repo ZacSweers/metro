@@ -6,6 +6,7 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
@@ -58,7 +59,6 @@ import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -184,7 +184,7 @@ internal class InjectedClassTransformer(
             when (signatureCarrier) {
               SignatureCarrier.MIRROR_FUNCTION -> factoryCls.requireDeclarationMirrorFunction()
               SignatureCarrier.CREATOR_FUNCTION ->
-                helperOwner.requireSimpleFunction(Symbols.StringNames.NEW_INSTANCE).owner
+                helperOwner.requireSimpleFunction(MetroIds.StringNames.NEW_INSTANCE).owner
             }
           val parameters = signatureFunction.parameters()
 
@@ -197,7 +197,7 @@ internal class InjectedClassTransformer(
             checkSignatureCarrierParamMismatches(
               factoryClass = factoryCls,
               helperOwner = helperOwner,
-              newInstanceFunctionName = Symbols.StringNames.NEW_INSTANCE,
+              newInstanceFunctionName = MetroIds.StringNames.NEW_INSTANCE,
               signatureFunction = signatureFunction,
               signatureParams = { parameters.nonDispatchParameters.filterNot { it.isAssisted } },
               reportingFunction = externalTargetConstructor,
@@ -317,7 +317,7 @@ internal class InjectedClassTransformer(
     val invokeFunction =
       factoryCls
         .addFunction(
-          Symbols.StringNames.INVOKE,
+          MetroIds.StringNames.INVOKE,
           factoryTargetType,
           isFakeOverride = !isAssistedInject,
         )
@@ -501,7 +501,7 @@ internal class InjectedClassTransformer(
   ): IrClass {
     return declaration
       .getOrCreateMetadataVisibleHiddenNestedClass(
-        name = Symbols.Names.MetroFactory,
+        name = MetroIds.Names.MetroFactory,
         origin = Origins.InjectConstructorFactoryClassDeclaration,
       )
       .apply {

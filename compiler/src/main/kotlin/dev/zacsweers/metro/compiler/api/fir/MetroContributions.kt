@@ -4,10 +4,10 @@ package dev.zacsweers.metro.compiler.api.fir
 
 import dev.zacsweers.metro.compiler.GENERATED_COMPANION_NAME_BYTES
 import dev.zacsweers.metro.compiler.HASH_SUFFIX_LENGTH
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.capitalizeUS
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.joinSimpleNamesAndTruncate
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.truncate
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
@@ -30,7 +30,7 @@ public object MetroContributions {
     1 +
       "P_".length +
       HASH_SUFFIX_LENGTH +
-      Symbols.StringNames.METRO_FACTORY.length +
+      MetroIds.StringNames.METRO_FACTORY.length +
       GENERATED_COMPANION_NAME_BYTES
   private val holderReservedBytes = 1 + "To_".length + HASH_SUFFIX_LENGTH + containerReservedBytes
 
@@ -86,7 +86,7 @@ public object MetroContributions {
    */
   internal fun metroContributionNameFromSuffix(scopeSuffix: String): Name {
     val contributionName =
-      Symbols.StringNames.METRO_CONTRIBUTION_NAME_PREFIX + "To" + scopeSuffix.capitalizeUS()
+      MetroIds.StringNames.METRO_CONTRIBUTION_NAME_PREFIX + "To" + scopeSuffix.capitalizeUS()
     return Name.identifier(contributionName)
   }
 

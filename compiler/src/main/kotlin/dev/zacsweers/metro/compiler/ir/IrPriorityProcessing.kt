@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.isKiaIntoMultibinding
 import dev.zacsweers.metro.compiler.fir.priority
 import dev.zacsweers.metro.compiler.fir.resolvedBindingArgument
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.backend.Fir2IrComponents
 import org.jetbrains.kotlin.fir.backend.toIrType
@@ -112,7 +112,7 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
 
     val boundType = boundTypeResolver.resolveBoundType(contributingType, annotation)
     val explicitBindingMissingMetadata =
-      annotation.getAnnotationArgument(Symbols.Names.binding) is IrConstructorCall &&
+      annotation.getAnnotationArgument(MetroIds.Names.binding) is IrConstructorCall &&
         annotation.bindingTypeArgument() == null
     if (boundType == null && !explicitBindingMissingMetadata) return null
 
@@ -151,7 +151,7 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
 
     val ignoreQualifier =
       with(context.compatContext) {
-        annotation.getBooleanArgumentCompat(Symbols.Names.ignoreQualifier, session)
+        annotation.getBooleanArgumentCompat(MetroIds.Names.ignoreQualifier, session)
       } ?: false
     val bindingArgument = annotation.resolvedBindingArgument(session)
     val explicitBindingType =
@@ -171,7 +171,7 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
       bindingArgument == null &&
         annotation.argumentAsOrNull<FirAnnotation>(
           session,
-          Symbols.Names.binding,
+          MetroIds.Names.binding,
           index = 1,
         ) != null
     val boundType =

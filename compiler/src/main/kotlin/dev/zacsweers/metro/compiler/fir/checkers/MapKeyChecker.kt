@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.compatContext
@@ -9,7 +10,6 @@ import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.resolveClassId
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
@@ -81,7 +81,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
     } else {
       val unwrapValues =
         with(session.compatContext) {
-          anno.getBooleanArgumentCompat(Symbols.Names.unwrapValue, session)
+          anno.getBooleanArgumentCompat(MetroIds.Names.unwrapValue, session)
         } ?: true
       if (unwrapValues) {
         when (ctor.valueParameterSymbols.size) {
@@ -109,7 +109,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
 
       val implicitClassKey =
         with(session.compatContext) {
-          anno.getBooleanArgumentCompat(Symbols.Names.implicitClassKey, session)
+          anno.getBooleanArgumentCompat(MetroIds.Names.implicitClassKey, session)
         } == true
       if (implicitClassKey) {
         if (ctor.valueParameterSymbols.size != 1) {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph.expressions
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
@@ -33,7 +34,6 @@ import dev.zacsweers.metro.compiler.ir.wrapInSuspendProvider
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.symbols.FrameworkSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.UNDEFINED_OFFSET
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
@@ -812,11 +812,11 @@ internal class MultibindingExpressionGenerator(
       // then converts them to functions once. Empty maps use MapFunctionFactory.empty().
       val isJsFunctionValue =
         valueIsWrappedInProvider &&
-          (valueWrappedType as WrappedType.Provider<*>).providerType == Symbols.ClassIds.function0
+          (valueWrappedType as WrappedType.Provider<*>).providerType == MetroIds.ClassIds.function0
       val isJsSuspendFunctionValue =
         valueIsWrappedInSuspendProvider &&
           (valueWrappedType as WrappedType.SuspendProvider<*>).providerType ==
-            Symbols.ClassIds.suspendFunction0
+            MetroIds.ClassIds.suspendFunction0
       val useMapFunctionFactory = platform.isJs() && isJsFunctionValue
       val functionMapConverter =
         when {

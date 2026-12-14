@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.directCallableSymbols
@@ -15,7 +16,6 @@ import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
 import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.isClass
@@ -179,7 +179,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
     // Check @HasMemberInjections requirement for non-final classes
     if (isInClass) {
       val annotation =
-        declaration.symbol.getAnnotationByClassId(Symbols.ClassIds.HasMemberInjections, session)
+        declaration.symbol.getAnnotationByClassId(MetroIds.ClassIds.HasMemberInjections, session)
       val hasAnnotation = annotation != null
 
       // Check if any superclass has @HasMemberInjections (indicating inherited member injections)
@@ -187,7 +187,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
         return declaration.symbol.resolvedSuperTypes.any { superType ->
           superType.toClassSymbolCompat(session)?.let { parent ->
             parent.classKind.isClass &&
-              parent.hasAnnotation(Symbols.ClassIds.HasMemberInjections, session)
+              parent.hasAnnotation(MetroIds.ClassIds.HasMemberInjections, session)
           } ?: false
         }
       }

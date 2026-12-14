@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir.graph
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedContent
 import dev.zacsweers.metro.compiler.asName
@@ -54,7 +55,6 @@ import dev.zacsweers.metro.compiler.ir.toIrVararg
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.safeNestedSimpleName
 import dev.zacsweers.metro.compiler.suffixIfNot
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -226,7 +226,7 @@ internal class SyntheticGraphGenerator(
 
   private val IrClass.parentGraphParamName: Name
     get() {
-      return if (name == Symbols.Names.Impl) {
+      return if (name == MetroIds.Names.Impl) {
         // Parent is a regular dependency graph, go up one level for clarity
         sourceGraphIfMetroGraph.name.suffixIfNot("Impl")
       } else {
@@ -657,7 +657,7 @@ internal class SyntheticGraphGenerator(
 
   private val IrClass.originIfContribution: IrClass
     get() {
-      return if (hasAnnotation(Symbols.FqNames.MetroContribution)) {
+      return if (hasAnnotation(MetroIds.FqNames.MetroContribution)) {
         parentAsClass
       } else {
         this

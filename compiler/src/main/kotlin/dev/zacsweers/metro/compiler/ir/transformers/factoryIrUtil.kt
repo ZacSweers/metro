@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir.transformers
 
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.applyIf
 import dev.zacsweers.metro.compiler.asName
@@ -46,7 +47,6 @@ import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.mirrorIrConstructorCalls
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
@@ -123,7 +123,7 @@ internal fun generateStaticCreateFunction(
   val createFunction =
     objectClassToGenerateIn
       .addFunction(
-        name = Symbols.StringNames.CREATE,
+        name = MetroIds.StringNames.CREATE,
         // Placeholder, replaced in body
         returnType = context.irBuiltIns.unitType,
         // Helpers on a class are companion-block members, which have no receiver.
@@ -279,7 +279,7 @@ internal fun generateStaticNewInstanceFunction(
   sourceMetroParameters: Parameters,
   sourceParameters: List<IrValueParameter>,
   signatureAnnotations: MetroAnnotations<IrAnnotation>? = null,
-  functionName: String = Symbols.StringNames.NEW_INSTANCE,
+  functionName: String = MetroIds.StringNames.NEW_INSTANCE,
   targetFunction: IrFunction? = null,
   isSuspend: Boolean = false,
   functionTypeParameters: List<IrTypeParameter> = emptyList(),
@@ -391,7 +391,7 @@ internal fun generateMetadataVisibleDeclarationMirror(
   val property =
     if (shouldGeneratePropertyMirror) {
       factoryClass.addProperty {
-        name = Symbols.Names.declarationMirror
+        name = MetroIds.Names.declarationMirror
         visibility = DescriptorVisibilities.PUBLIC
         modality = Modality.FINAL
         origin = Origins.Default
@@ -412,7 +412,7 @@ internal fun generateMetadataVisibleDeclarationMirror(
       }
     } else {
       factoryClass.addFunction {
-        name = Symbols.Names.declarationMirror
+        name = MetroIds.Names.declarationMirror
         this.returnType = returnType
         this.isInline = isInline
         this.isSuspend = target is IrSimpleFunction && target.isSuspend
@@ -697,7 +697,7 @@ internal fun IrClass.factoryHelperDeclarationContainer(companionMode: CompanionM
  * signature as the injector's `injectMembers()` override, so the helper gets a `_` suffix.
  */
 internal fun receiverlessInjectHelperName(helperName: Name, memberParameterCount: Int): Name {
-  val matchesOverrideName = helperName == Symbols.Names.injectMembers
+  val matchesOverrideName = helperName == MetroIds.Names.injectMembers
   val takesOnlyInstance = memberParameterCount == 0
   return if (matchesOverrideName && takesOnlyInstance) {
     "${helperName.asString()}_".asName()
@@ -739,8 +739,8 @@ internal fun generateCompatibilityBridges(
     canonical.replaceAnnotationsCompat(
       canonical.annotationsCompat().filter {
         val annotationClassId = it.annotationClass.classId
-        annotationClassId != Symbols.ClassIds.JvmStatic &&
-          annotationClassId != Symbols.ClassIds.JsStatic
+        annotationClassId != MetroIds.ClassIds.JvmStatic &&
+          annotationClassId != MetroIds.ClassIds.JsStatic
       },
     )
     val bridge = canonical.deepCopyWithSymbols(initialParent = factoryClass)
@@ -796,7 +796,7 @@ internal fun generateCompatibilityBridges(
 context(context: IrMetroContext)
 private fun IrClass.shouldRegisterGeneratedFactoryMembersAsMetadataVisible(): Boolean {
   return context.options.generateClassesInIr ||
-    !parentAsClass.hasAnnotation(Symbols.ClassIds.irOnlyFactories)
+    !parentAsClass.hasAnnotation(MetroIds.ClassIds.irOnlyFactories)
 }
 
 /**
@@ -829,10 +829,10 @@ internal fun generateStubCreatorFunctions(
     )
 
   // create() function, parameters are Provider-wrapped
-  if (creatorClass.functions.none { it.name == Symbols.Names.create }) {
+  if (creatorClass.functions.none { it.name == MetroIds.Names.create }) {
     creatorClass
       .addFunction(
-        Symbols.StringNames.CREATE,
+        MetroIds.StringNames.CREATE,
         factoryClass.defaultType,
         isStatic = isStaticHelper,
       )
@@ -907,7 +907,7 @@ internal fun IrFunction.addParameters(
     addValueParameter(
         name =
           if (isInstanceParam) {
-            Symbols.Names.instance
+            MetroIds.Names.instance
           } else {
             param.name
           },
