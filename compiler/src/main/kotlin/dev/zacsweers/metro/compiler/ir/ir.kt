@@ -1474,14 +1474,12 @@ internal fun IrClass.singleAbstractFunction(): IrSimpleFunction {
         appendLine(" but found none.")
       } else {
         appendLine(" but found multiple:")
-        append(
-          this@singleOrError.joinTo(this, "\n") { function ->
-            "- " +
-              function.kotlinFqName.asString() +
-              "\n  - " +
-              function.computeJvmDescriptorIsh(includeReturnType = false)
-          },
-        )
+        this@singleOrError.joinTo(this, "\n") { function ->
+          "- " +
+            function.kotlinFqName.asString() +
+            "\n  - " +
+            function.computeJvmDescriptorIsh(includeReturnType = false)
+        }
       }
     }
   }
@@ -1951,7 +1949,7 @@ internal fun IrOverridableDeclaration<*>.finalizeFakeOverride(
 // TODO is there a faster way to do this use case?
 internal fun <S> IrOverridableDeclaration<S>.overriddenSymbolsSequence(): Sequence<S>
   where S : IrSymbol {
-  return overriddenSymbolsSequence(mutableSetOf())
+  return sequence { yieldAll(overriddenSymbolsSequence(mutableSetOf())) }
 }
 
 private fun <S> IrOverridableDeclaration<S>.overriddenSymbolsSequence(
@@ -1959,13 +1957,15 @@ private fun <S> IrOverridableDeclaration<S>.overriddenSymbolsSequence(
 ): Sequence<S> where S : IrSymbol {
   return sequence {
     for (overridden in overriddenSymbols) {
-      if (overridden in visited) continue
+      if (!visited.add(overridden)) {
+        continue
+      }
+
       yield(overridden)
-      visited += overridden
       val owner = overridden.owner
       if (owner is IrOverridableDeclaration<*>) {
         @Suppress("UNCHECKED_CAST")
-        yieldAll((owner as IrOverridableDeclaration<S>).overriddenSymbolsSequence())
+        yieldAll((owner as IrOverridableDeclaration<S>).overriddenSymbolsSequence(visited))
       }
     }
   }
@@ -2573,10 +2573,6 @@ private fun reportSignatureCarrierParamMismatch(
   createParameter: Parameter,
 ): Unit =
   with(context) {
-    if (options.patchKlibParams) {
-      // We'll patch it
-      return
-    }
     val diagnostic =
       if (options.patchKlibParams) {
         MetroDiagnostics.KNOWN_KOTLINC_BUG_WARNING
