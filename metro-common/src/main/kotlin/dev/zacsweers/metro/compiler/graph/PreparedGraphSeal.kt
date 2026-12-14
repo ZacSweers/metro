@@ -12,7 +12,7 @@ import dev.zacsweers.metro.compiler.tracing.trace
  * Preparation resolves bindings, captures edge kinds, and assigns vertex ids on the calling thread.
  * A worker only needs [analysisInput], which holds no keys. Pass it to [analyzePreparedGraph] and
  * hand the output to [finish] on the preparing thread. [finish] maps ids back to keys, reports
- * diagnostics, validates bindings, and assigns binding indices.
+ * diagnostics, and validates bindings.
  */
 public abstract class PreparedGraphSeal<TypeKey, Entry> internal constructor() {
   /** The graph as primitive data. Any thread can analyze it. */

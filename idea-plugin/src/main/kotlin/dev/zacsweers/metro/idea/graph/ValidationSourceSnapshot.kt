@@ -43,7 +43,7 @@ private constructor(
   fun locationDiagnostic(binding: KaBinding): LocationDiagnostic {
     return LocationDiagnostic(
       location(binding) ?: binding.typeKey.render(short = true),
-      binding.renderDescriptionDiagnostic(short = true, underlineTypeKey = true),
+      "${binding.typeKey.render(short = true)} (${binding.label})",
     )
   }
 

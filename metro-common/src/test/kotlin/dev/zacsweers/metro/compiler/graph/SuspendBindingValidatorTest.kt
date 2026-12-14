@@ -328,17 +328,7 @@ private class ValidationBinding(
   override val contextualTypeKey: StringContextualTypeKey,
   override val dependencies: List<StringContextualTypeKey>,
   val metadata: SuspendBindingMetadata<StringContextualTypeKey>,
-) : BaseBinding<String, StringTypeKey, StringContextualTypeKey> {
-  override fun renderLocationDiagnostic(
-    short: Boolean,
-    shortLocation: Boolean,
-    underlineTypeKey: Boolean,
-  ): LocationDiagnostic = LocationDiagnostic(typeKey.type, null)
-
-  override fun renderDescriptionDiagnostic(short: Boolean, underlineTypeKey: Boolean): String {
-    return typeKey.type
-  }
-}
+) : BaseBinding<String, StringTypeKey, StringContextualTypeKey>
 
 private fun binding(
   name: String,

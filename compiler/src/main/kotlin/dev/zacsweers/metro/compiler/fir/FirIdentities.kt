@@ -48,7 +48,6 @@ import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.ConeKotlinTypeProjection
 import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import org.jetbrains.kotlin.fir.types.ProjectionKind
-import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.fir.types.isMarkedNullable
 import org.jetbrains.kotlin.fir.types.renderReadableWithFqNames
 import org.jetbrains.kotlin.fir.types.resolvedType
@@ -131,8 +130,7 @@ internal fun ConeKotlinType.typeIdentity(): TypeIdentity = FirTypeReader.typeIde
 private class FirAnnotationReader(
   private val session: FirSession,
   private val typeResolver: MetroFirTypeResolver?,
-) : AnnotationReader<FirAnnotation, FirExpression, ConeKotlinType> {
-  override val typeReader = FirTypeReader
+) : AnnotationReader<FirAnnotation, FirExpression> {
   override val isJvm: Boolean = session.moduleData.platform.isJvm()
 
   override fun classId(annotation: FirAnnotation): String =
@@ -159,7 +157,7 @@ private class FirAnnotationReader(
 
   override fun value(
     value: FirExpression,
-  ): AnnotationValueNode<FirAnnotation, FirExpression, ConeKotlinType> {
+  ): AnnotationValueNode<FirAnnotation, FirExpression> {
     when (value) {
       is FirNamedArgumentExpression -> return value(value.expression)
       is FirSpreadArgumentExpression -> return value(value.expression)
@@ -192,7 +190,7 @@ private class FirAnnotationReader(
     return AnnotationValueNode.Unresolved(value.render())
   }
 
-  private fun FirLiteralExpression.constantNode(): AnnotationValueNode<Nothing, Nothing, Nothing> {
+  private fun FirLiteralExpression.constantNode(): AnnotationValueNode<Nothing, Nothing> {
     val constantKind = kind.toConstantKindOrNull()
     if (constantKind == null) {
       return AnnotationValueNode.Unresolved(render())
@@ -201,16 +199,15 @@ private class FirAnnotationReader(
     return AnnotationValueNode.Constant(constantKind, value)
   }
 
-  private fun FirGetClassCall.classLiteralNode():
-    AnnotationValueNode<Nothing, Nothing, ConeKotlinType> {
+  private fun FirGetClassCall.classLiteralNode(): AnnotationValueNode<Nothing, Nothing> {
     val resolvedType = coneTypeIfResolved()
     if (resolvedType != null && resolvedType !is ConeErrorType) {
-      return AnnotationValueNode.ClassLiteral(resolvedType)
+      return AnnotationValueNode.ClassLiteral(resolvedType.typeIdentity())
     }
     val classId =
       resolveClassIdForAnnotationValue(session, typeResolver)
         ?: return AnnotationValueNode.Unresolved(render())
-    return AnnotationValueNode.ClassLiteral(classId.constructClassLikeType())
+    return AnnotationValueNode.ClassLiteral(TypeIdentity.Class(classId.asString()))
   }
 
   private fun FirExpression.isArrayOfCall(): Boolean {

@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir.graph
 
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedContent
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedRanges
 import dev.zacsweers.metro.compiler.capitalizeUS
@@ -116,10 +117,15 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
    */
   fun isScoped(): Boolean = scope != null
 
-  override fun renderLocationDiagnostic(
-    short: Boolean,
-    shortLocation: Boolean,
-    underlineTypeKey: Boolean,
+  fun renderDescriptionDiagnostic(
+    short: Boolean = false,
+    underlineTypeKey: Boolean = false,
+  ): String
+
+  fun renderLocationDiagnostic(
+    short: Boolean = false,
+    shortLocation: Boolean = short || MetroOptions.SystemProperties.SHORTEN_LOCATIONS,
+    underlineTypeKey: Boolean = true,
   ): LocationDiagnostic {
     val sourceDeclaration =
       reportableDeclaration ?: parameters.allParameters.firstNotNullOfOrNull { it.ir }

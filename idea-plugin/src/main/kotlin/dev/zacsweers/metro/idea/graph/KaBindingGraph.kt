@@ -255,8 +255,8 @@ internal class KaBindingGraph(
     }
 
     try {
-      val prepared =
-        realGraph.prepareSeal(
+      val result =
+        realGraph.seal(
           roots = roots,
           keep = keeps,
           shrinkUnusedBindings = options.shrinkUnusedBindings,
@@ -264,7 +264,7 @@ internal class KaBindingGraph(
           validateBindings = ::validateBindings,
         )
       val topology =
-        when (val result = prepared.finish(prepared.analyze())) {
+        when (result) {
           is GraphTopology -> result
           is FinishResult.HardCycle -> null
         }
