@@ -269,7 +269,12 @@ abstract class MetroProject(
 
         addAll(repositories)
         add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/kt/bootstrap"))
-        add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/kt/dev/"))
+
+        // The dev repository can drop artifacts after a stable release.
+        if (KotlinToolingVersion(kotlinVersion ?: getTestCompilerVersion()).isPreRelease) {
+          add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/kt/dev/"))
+        }
+
         add(Repository.ofMaven("https://packages.jetbrains.team/maven/p/ij/intellij-dependencies/"))
         addAll(fallbacks.sortedBy { it == Repository.MAVEN_CENTRAL })
       },
