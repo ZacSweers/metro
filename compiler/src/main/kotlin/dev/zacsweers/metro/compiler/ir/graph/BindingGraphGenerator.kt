@@ -562,42 +562,14 @@ internal class BindingGraphGenerator(
       // Register the @Multibinds declaration for lazy creation
       bindingLookup.registerMultibindsDeclaration(
         contextualTypeKey.typeKey,
-        getter,
-        multibinds,
         sourceDeclaration,
+        multibinds,
         depth,
       )
 
       // Record an IC lookup
       trackClassLookup(node.sourceGraph, getter.propertyIfAccessorCompat.parentAsClass)
       trackFunctionCall(node.sourceGraph, getter)
-    }
-
-    trace("Process multibindings") {
-      val allMultibindsCallables = buildList {
-        addAll(node.multibindsCallables)
-        addAll(inheritedData.multibindsCallables)
-      }
-
-      allMultibindsCallables.forEach { multibindsCallable ->
-        // Track IC lookups but don't add bindings yet - they'll be added lazily
-        trackFunctionCall(node.sourceGraph, multibindsCallable.function)
-        trackClassLookup(
-          node.sourceGraph,
-          multibindsCallable.function.propertyIfAccessorCompat.parentAsClass,
-        )
-
-        val contextKey = IrContextualTypeKey(multibindsCallable.typeKey)
-        registerMultibindsDeclaration(
-          contextKey,
-          multibindsCallable.callableMetadata.signatureFunction,
-          multibindsCallable.callableMetadata.annotations.multibinds!!,
-          isLocallyDeclared = multibindsCallable in node.multibindsCallables,
-          sourceDeclaration =
-            multibindsCallable.callableMetadata.function.originalDeclarationIfOverride()
-              as IrSimpleFunction,
-        )
-      }
     }
 
     trace("Process optional bindings") {
@@ -673,6 +645,34 @@ internal class BindingGraphGenerator(
             IrBindingStack.Entry.requestedAt(contextualTypeKey, getter.ir),
           )
         }
+      }
+    }
+
+    // Register accessors first so a generated mirror cannot replace their source locations.
+    trace("Process multibindings") {
+      val allMultibindsCallables = buildList {
+        addAll(node.multibindsCallables)
+        addAll(inheritedData.multibindsCallables)
+      }
+
+      allMultibindsCallables.forEach { multibindsCallable ->
+        // Track IC lookups but don't add bindings yet - they'll be added lazily
+        trackFunctionCall(node.sourceGraph, multibindsCallable.function)
+        trackClassLookup(
+          node.sourceGraph,
+          multibindsCallable.function.propertyIfAccessorCompat.parentAsClass,
+        )
+
+        val contextKey = IrContextualTypeKey(multibindsCallable.typeKey)
+        registerMultibindsDeclaration(
+          contextKey,
+          multibindsCallable.callableMetadata.signatureFunction,
+          multibindsCallable.callableMetadata.annotations.multibinds!!,
+          isLocallyDeclared = multibindsCallable in node.multibindsCallables,
+          sourceDeclaration =
+            multibindsCallable.callableMetadata.function.originalDeclarationIfOverride()
+              as IrSimpleFunction,
+        )
       }
     }
 

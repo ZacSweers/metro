@@ -28,6 +28,7 @@ import dev.zacsweers.metro.compiler.graph.MAX_DERIVED_BINDING_DEPTH
 import dev.zacsweers.metro.compiler.graph.MissingBindingHints
 import dev.zacsweers.metro.compiler.graph.MultibindingKind
 import dev.zacsweers.metro.compiler.graph.MutableBindingGraph
+import dev.zacsweers.metro.compiler.graph.conflictingMultibindsDiagnostic
 import dev.zacsweers.metro.compiler.graph.disambiguateIncompatibleScopes
 import dev.zacsweers.metro.compiler.graph.duplicateMapKeysDiagnostic
 import dev.zacsweers.metro.compiler.graph.emptyMultibindingDiagnostic
@@ -102,7 +103,13 @@ internal class KaBindingGraph(
 
   // Cleared once sealing completes so lookup state doesn't outlive the population phase.
   private var _bindingLookup: KaBindingLookup? =
-    KaBindingLookup(session, queryContext, options, resolveParentGraph)
+    KaBindingLookup(
+      session,
+      queryContext,
+      options,
+      ::reportConflictingMultibinds,
+      resolveParentGraph,
+    )
     set(value) {
       if (value == null) {
         field?.clear()
@@ -318,6 +325,29 @@ internal class KaBindingGraph(
   /** Keys already reported as multibinding conflicts, so each key is reported once. */
   private val reportedMultibindingConflicts = HashSet<KaTypeKey>()
 
+  private fun reportConflictingMultibinds(
+    allowsEmpty: KaBinding.Multibinding,
+    requiresEntries: KaBinding.Multibinding,
+  ) {
+    val key = allowsEmpty.typeKey
+    if (!reportedMultibindingConflicts.add(key)) {
+      return
+    }
+
+    val diagnostic =
+      conflictingMultibindsDiagnostic(
+        key,
+        sources.locationDiagnostic(allowsEmpty),
+        sources.locationDiagnostic(requiresEntries),
+      )
+
+    reportWithRelatedBindings(
+      diagnostic,
+      KaBindingStack(graph),
+      listOf(allowsEmpty, requiresEntries),
+    )
+  }
+
   private fun reportMultibindingConflict(conflict: KaMultibindingConflict, stack: KaBindingStack) {
     if (!reportedMultibindingConflicts.add(conflict.key)) {
       return
@@ -401,7 +431,7 @@ internal class KaBindingGraph(
           graphConsumers = graphConsumers,
           bindings = bindings,
           runtimeCoroutinesAvailable = graph.runtimeCoroutinesAvailable,
-          report = ::reportSuspendDiagnostic,
+          report = ::reportWithRelatedBindings,
         )
         .validate()
   }
@@ -548,7 +578,7 @@ internal class KaBindingGraph(
       else -> null
     }
 
-  private fun reportSuspendDiagnostic(
+  private fun reportWithRelatedBindings(
     diagnostic: MetroDiagnostic,
     stack: KaBindingStack,
     related: List<KaBinding>,

@@ -283,6 +283,7 @@
         }
       ],
       "isSynthetic": false,
+      "declaration": "<get-factories>",
       "multibinding": {
         "type": "SET",
         "allowEmpty": false,
@@ -305,6 +306,7 @@
         }
       ],
       "isSynthetic": false,
+      "declaration": "names",
       "multibinding": {
         "type": "SET",
         "allowEmpty": false,
@@ -339,6 +341,10 @@
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"ValueFactory\",\"610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory\") ValueFactory",
+        "declaration": {
+          "id": "ParentRoots.<get-factories>(ParentRoots): kotlin/collections/Set<ValueFactory>",
+          "label": "ParentRoots.<get-factories>"
+        },
         "hasDefault": false,
         "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"ValueFactory\", \"610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory\") ValueFactory"
@@ -371,6 +377,10 @@
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String\") kotlin/String",
+        "declaration": {
+          "id": "ChildGraph.names(ChildGraph): kotlin/collections/Set<kotlin/String>",
+          "label": "ChildGraph.names"
+        },
         "hasDefault": false,
         "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String\") kotlin.String"
@@ -560,10 +570,14 @@
       "outcome": "selected",
       "candidates": [
         {
-          "id": "36:kotlin/collections/Set<ValueFactory>|9:generated",
+          "id": "36:kotlin/collections/Set<ValueFactory>|78:ParentRoots.<get-factories>(ParentRoots): kotlin/collections/Set<ValueFactory>",
           "key": "kotlin/collections/Set<ValueFactory>",
           "status": "selected",
           "reason": "selected_multibinding",
+          "declaration": {
+            "id": "ParentRoots.<get-factories>(ParentRoots): kotlin/collections/Set<ValueFactory>",
+            "label": "ParentRoots.<get-factories>"
+          },
           "relatedDeclarations": [],
           "details": [],
           "renderedKey": "kotlin.collections.Set<ValueFactory>"
@@ -588,10 +602,14 @@
       "outcome": "selected",
       "candidates": [
         {
-          "id": "37:kotlin/collections/Set<kotlin/String>|9:generated",
+          "id": "37:kotlin/collections/Set<kotlin/String>|67:ChildGraph.names(ChildGraph): kotlin/collections/Set<kotlin/String>",
           "key": "kotlin/collections/Set<kotlin/String>",
           "status": "selected",
           "reason": "selected_multibinding",
+          "declaration": {
+            "id": "ChildGraph.names(ChildGraph): kotlin/collections/Set<kotlin/String>",
+            "label": "ChildGraph.names"
+          },
           "relatedDeclarations": [],
           "details": [],
           "renderedKey": "kotlin.collections.Set<kotlin.String>"

@@ -10,7 +10,6 @@ import org.jetbrains.kotlin.incremental.components.LocationInfo
 import org.jetbrains.kotlin.incremental.components.LookupTracker
 import org.jetbrains.kotlin.incremental.components.Position
 import org.jetbrains.kotlin.incremental.components.ScopeKind
-import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
@@ -66,12 +65,6 @@ internal fun linkDeclarationsInCompilation(
   calleeDeclaration: IrClass,
 ) {
   linkDeclarationsInCompilation(callingDeclaration.fileOrNull, calleeDeclaration)
-}
-
-context(context: IrMetroContext)
-internal fun linkDeclarationsInCompilation(callingElement: IrElement, calleeDeclaration: IrClass) {
-  val file = callingElement as? IrFile ?: (calleeDeclaration as IrDeclaration).fileOrNull
-  linkDeclarationsInCompilation(file, calleeDeclaration)
 }
 
 context(context: IrMetroContext)

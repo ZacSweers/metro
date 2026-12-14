@@ -56,13 +56,16 @@ public enum class MetroDiagnosticId(
   ),
   MULTIBINDING_CONFLICT(
     "Metro/MultibindingConflict",
-    "A Set or Map has both a direct binding and multibinding contributions.",
+    "A Set or Map has conflicting bindings or declarations.",
     """
     A `Set` or `Map` key has a binding for the whole collection, like an `@Provides` function. The
     same key also has multibinding contributions or a `@Multibinds` declaration. Metro would drop
     the contributions. Give one of them a qualifier, contribute a whole set with
     `@ElementsIntoSet`, or contribute map entries with `@IntoMap`. A graph extension's whole
     collection still replaces a parent graph's contributions.
+
+    If multiple `@Multibinds` declarations refer to the same collection, they must agree on
+    `allowEmpty`. Metro's `@Multibinds` defaults to `allowEmpty = false`.
     """,
   ),
   EMPTY_MULTIBINDING(

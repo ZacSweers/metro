@@ -76,6 +76,7 @@ import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 // Dagger interop: `@BindsOptionalOf fun foo(): Foo` makes `java.util.Optional<Foo>` available,
 // mirroring the compiler's IrBinding.CustomWrapper. Only active when Dagger runtime interop is on.
 private val DAGGER_BINDS_OPTIONAL_OF = ClassId.fromString("dagger/BindsOptionalOf")
+private val DAGGER_MULTIBINDS = ClassId.fromString("dagger.multibindings/Multibinds")
 internal val JAVA_OPTIONAL_CLASS_ID = ClassId.fromString("java/util/Optional")
 
 internal fun bindsOptionalOfAnnotations(options: MetroOptions): Set<ClassId> {
@@ -539,19 +540,22 @@ internal fun CallableBindingView.bindingData(
           (symbol.annotations + listOfNotNull(getterSymbol).flatMap { it.annotations }).filter {
             it.classId in options.multibindsAnnotations
           }
-        val allowEmpty =
-          annotations
-            .firstOrNull()
+        val multibinds = annotations.firstOrNull()
+        val explicitAllowEmpty =
+          multibinds
             ?.arguments
             ?.firstOrNull { it.name.asString() == "allowEmpty" }
-            ?.let { (it.expression as? KaAnnotationValue.ConstantValue)?.value?.value } == true
+            ?.let { (it.expression as? KaAnnotationValue.ConstantValue)?.value?.value as? Boolean }
+        val daggerDefault =
+          options.enableDaggerRuntimeInterop && multibinds?.classId == DAGGER_MULTIBINDS
+
         listOf(
           BindingData(
             typeKey(returnType, qualifier),
             BindingData.Kind.MULTIBINDING,
             scope,
             null,
-            allowEmpty = allowEmpty,
+            allowEmpty = explicitAllowEmpty ?: daggerDefault,
             metroMultibindsAnnotation = sourceMetroMultibindsAnnotation(annotations),
             isGraphPrivate = isGraphPrivate,
           ),

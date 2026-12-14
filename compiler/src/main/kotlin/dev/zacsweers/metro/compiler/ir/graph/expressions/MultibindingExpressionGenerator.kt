@@ -27,6 +27,7 @@ import dev.zacsweers.metro.compiler.ir.stripIfLazy
 import dev.zacsweers.metro.compiler.ir.stripSuspendProvider
 import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
+import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.wrapInSuspendProvider
 import dev.zacsweers.metro.compiler.letIf
@@ -54,16 +55,21 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrFail
+import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.makeNullable
-import org.jetbrains.kotlin.ir.types.starProjectedType
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.types.typeWithArguments
 import org.jetbrains.kotlin.ir.util.copyTo
+import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
+import org.jetbrains.kotlin.ir.util.parentAsClass
+import org.jetbrains.kotlin.ir.util.parentClassOrNull
+import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.platform.isJs
 import org.jetbrains.kotlin.platform.jvm.isJvm
+import org.jetbrains.kotlin.types.Variance
 
 internal class MultibindingExpressionGenerator(
   private val parentGenerator: GraphExpressionGenerator,
@@ -185,7 +191,7 @@ internal class MultibindingExpressionGenerator(
         }
 
         emitLocal(index)
-        +invokeAncestorChunk(builder, inherited)
+        emitAncestorChunk(builder, inherited)
         index += inherited.keys.size
         localStart = index
       }
@@ -210,22 +216,38 @@ internal class MultibindingExpressionGenerator(
   }
 
   /** Calls an ancestor's helper with the graph or shard instance it reads its entries from. */
-  private fun IrBuilderWithScope.invokeAncestorChunk(
+  private fun IrStatementsBuilder<*>.emitAncestorChunk(
     builder: IrValueDeclaration,
     chunk: MultibindingChunk,
-  ): IrExpression {
-    val graph = parentGenerator.ancestorGraphAccess(chunk.ownerGraphKey)
-    val receiver = chunk.shardProperty?.let { irGetProperty(graph, it) } ?: graph
-    val graphArgument =
+  ) {
+    val ancestorAccess = parentGenerator.ancestorGraphAccess(chunk.ownerGraphKey)
+    val graph =
       if (chunk.needsGraphParameter) {
-        parentGenerator.ancestorGraphAccess(chunk.ownerGraphKey)
+        createAndAddTemporaryVariable(ancestorAccess, nameHint = "ancestorGraph")
       } else {
         null
       }
 
-    // Widen a private helper so this extension's class can call it.
+    val directAccess = graph?.let { irGet(it) } ?: ancestorAccess
+    val receiver = chunk.shardProperty?.let { irGetProperty(directAccess, it) } ?: directAccess
+
+    // A relocated extension can sit outside the ancestor graph's lexical scope.
+    val graphClass = ancestorAccess.type.classOrFail.owner
+    val extensionClass = factory.node.metroGraphOrFail
+    val enclosingClasses = generateSequence(extensionClass) { it.parentClassOrNull }
+    if (graphClass !in enclosingClasses) {
+      val helperClass = chunk.function.parentAsClass
+      if (helperClass != graphClass) {
+        helperClass.visibility = DescriptorVisibilities.INTERNAL
+      }
+
+      if (chunk.shardProperty != null) {
+        receiver.type.classOrFail.owner.visibility = DescriptorVisibilities.INTERNAL
+      }
+    }
+
     chunk.function.visibility = DescriptorVisibilities.INTERNAL
-    return invokeChunk(chunk.function, receiver, builder, graphArgument)
+    +invokeChunk(chunk.function, receiver, builder, graph?.let { irGet(it) })
   }
 
   /** A helper on another shard takes the original receiver as its first argument. */
@@ -236,9 +258,17 @@ internal class MultibindingExpressionGenerator(
     graph: IrExpression?,
   ): IrExpression {
     val isStatic = helper.dispatchReceiverParameter == null
+    val typeArguments =
+      if (helper.typeParameters.isEmpty()) {
+        null
+      } else {
+        receiver.type.requireSimpleType().arguments.map { it.typeOrFail }
+      }
+
     return irInvoke(
       dispatchReceiver = receiver.takeUnless { isStatic },
       callee = helper.symbol,
+      typeArgs = typeArguments,
       args = listOfNotNull(receiver.takeIf { isStatic }, irGet(builder), graph),
     )
   }
@@ -261,8 +291,7 @@ internal class MultibindingExpressionGenerator(
           helper.setDispatchReceiver(it)
         }
       } else {
-        // A static helper can't refer to SwitchingProvider's type parameter T.
-        helper.addValueParameter("owner", owner.symbol.starProjectedType)
+        helper.addValueParameter("owner", thisReceiver.type)
       }
     val target = helper.addValueParameter("builder", builder.type)
 
@@ -281,9 +310,21 @@ internal class MultibindingExpressionGenerator(
       }
     }
 
+    // A static helper needs its own copy of the switching provider's type parameter.
+    if (!isLocal && owner.typeParameters.isNotEmpty()) {
+      val typeParameters = helper.copyTypeParametersFrom(owner)
+
+      for (typeParameter in typeParameters) {
+        typeParameter.variance = Variance.INVARIANT
+      }
+
+      helper.remapTypes(typeRemapperFor(typeParameters.map { it.defaultType }, owner))
+    }
+
     // Children hold their parent graph and its shards. A switching provider is a local receiver.
     val isSwitchingProvider = shardContext?.isSwitchingProvider == true
-    if (factory.node.hasExtensions && !isSwitchingProvider) {
+    val canUseAncestorReceiver = helper.typeParameters.isEmpty() && !isSwitchingProvider
+    if (factory.node.hasExtensions && canUseAncestorReceiver) {
       factory.bindingPropertyContext.registerChunk(
         builder.type,
         MultibindingChunk(
