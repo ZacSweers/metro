@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.MemberInjectorNames
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
 import dev.zacsweers.metro.compiler.capitalizeUS
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
@@ -17,6 +16,7 @@ import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
 import dev.zacsweers.metro.compiler.fir.buildStaticAnnotations
 import dev.zacsweers.metro.compiler.fir.callableDeclarations
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.constructType
 import dev.zacsweers.metro.compiler.fir.copyTypeParametersFrom
 import dev.zacsweers.metro.compiler.fir.findInjectLikeConstructors
@@ -91,8 +91,8 @@ import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.types.ConstantValueKind
 
 /** Generates factory and membersinjector declarations for `@Inject`-annotated classes. */
-internal class InjectedClassFirGenerator(session: FirSession, compatContext: CompatContext) :
-  FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+internal class InjectedClassFirGenerator(session: FirSession) :
+  FirDeclarationGenerationExtension(session) {
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.injectLikeAnnotationsPredicate)
@@ -173,6 +173,7 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
       }
       .apply {
         replaceAnnotationsSafe(
+          session,
           buildList {
             add(buildInjectAnnotation())
             add(buildInjectedFunctionClassAnnotation(function.callableId))
@@ -516,7 +517,10 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
         // Supertypes are not yet resolved in this phase, so we
         // need to separately check them here
         val parentHasInjections =
-          injectedClass.parentClassHasMemberInjections(session, context.typeResolverCompat())
+          injectedClass.parentClassHasMemberInjections(
+            session,
+            with(session.compatContext) { context.typeResolverCompat() },
+          )
 
         @OptIn(SymbolInternals::class)
         val classKind =
@@ -544,7 +548,7 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
             markAsDeprecatedHidden(session)
             // Add @AssistedMarker annotation if this is an assisted factory
             if (injectedClass.isAssistedInject) {
-              replaceAnnotationsSafe(annotations + buildAssistedMarkerAnnotation())
+              replaceAnnotationsSafe(session, annotations + buildAssistedMarkerAnnotation())
             }
           }
           .symbol
@@ -651,6 +655,7 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
           for ((i, param) in valueParameters.withIndex()) {
             val metroParam = nonAssistedParams[i]
             param.replaceAnnotationsSafe(
+              session,
               buildList {
                 addAll(param.annotations)
                 metroParam.contextKey.typeKey.qualifier?.let { add(it.fir) }
@@ -691,29 +696,31 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
       check(callableId.callableName == Symbols.Names.invoke)
       val function = symbols.getValue(Unit, null).getValue(context.owner.classId)
       val typeParamSubstitutor = typeParameterSubstitutor(function, nonNullContext.owner)
-      return createMemberFunction(
-          nonNullContext.owner,
-          Keys.TopLevelInjectFunctionClassFunction,
-          callableId.callableName,
-          returnTypeProvider = {
-            typeParamSubstitutor.substituteOrSelf(function.resolvedReturnType)
-          },
-        ) {
-          status {
-            isOperator = true
-            isSuspend = function.isSuspend
-          }
-
-          for (param in function.valueParameterSymbols) {
-            if (!param.isAnnotatedWithAny(session, session.classIds.assistedAnnotations)) {
-              continue
+      return with(session.compatContext) {
+          createMemberFunction(
+            nonNullContext.owner,
+            Keys.TopLevelInjectFunctionClassFunction,
+            callableId.callableName,
+            returnTypeProvider = {
+              typeParamSubstitutor.substituteOrSelf(function.resolvedReturnType)
+            },
+          ) {
+            status {
+              isOperator = true
+              isSuspend = function.isSuspend
             }
-            valueParameter(
-              param.name,
-              typeProvider = { typeParamSubstitutor.substituteOrSelf(param.resolvedReturnType) },
-              key = Keys.RegularParameter,
-              hasDefaultValue = param.hasDefaultValue,
-            )
+
+            for (param in function.valueParameterSymbols) {
+              if (!param.isAnnotatedWithAny(session, session.classIds.assistedAnnotations)) {
+                continue
+              }
+              valueParameter(
+                param.name,
+                typeProvider = { typeParamSubstitutor.substituteOrSelf(param.resolvedReturnType) },
+                key = Keys.RegularParameter,
+                hasDefaultValue = param.hasDefaultValue,
+              )
+            }
           }
         }
         .apply {
@@ -730,7 +737,8 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
             }
             @OptIn(SymbolInternals::class)
             contextParams +=
-              buildValueParameterCopyCompat(original.fir) {
+              session.compatContext
+                .buildValueParameterCopyCompat(original.fir) {
                   name = original.name
                   origin = Keys.RegularParameter.origin
                   symbol = FirValueParameterSymbol()
@@ -740,11 +748,12 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
                   // FirUserTypeRef and break later argument resolution.
                   returnTypeRef = original.resolvedReturnTypeRef
                 }
-                .apply { replaceAnnotationsSafe(original.annotations) }
+                .apply { replaceAnnotationsSafe(session, original.annotations) }
           }
           replaceContextParameters(contextParams)
           if (function.hasAnnotation(Symbols.ClassIds.Composable, session)) {
             replaceAnnotationsSafe(
+              session,
               listOf(buildComposableAnnotation(), buildNonRestartableAnnotation()),
             )
           }
@@ -793,57 +802,59 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
                 ?: return emptyList()
 
             // It's a member injector name
-            createMemberFunction(
-                owner = nonNullContext.owner,
-                key = Keys.MembersInjectorStaticInjectFunction,
-                name = callableId.callableName,
-                returnType = session.builtinTypes.unitType.coneType,
-              ) {
-                // Add any type args if necessary
-                copyTypeParametersFrom(injectedClass.classSymbol, session)
+            with(session.compatContext) {
+                createMemberFunction(
+                  owner = nonNullContext.owner,
+                  key = Keys.MembersInjectorStaticInjectFunction,
+                  name = callableId.callableName,
+                  returnType = session.builtinTypes.unitType.coneType,
+                ) {
+                  // Add any type args if necessary
+                  copyTypeParametersFrom(injectedClass.classSymbol, session)
 
-                // Add instance param
-                valueParameter(
-                  Symbols.Names.instance,
-                  typeProvider = injectedClass.classSymbol::constructType,
-                  key = Keys.RegularParameter, // Or should this be instance?
-                )
-
-                val classTypeParamsByName =
-                  injectedClass.classSymbol.typeParameterSymbols.associateBy { it.name }
-
-                // Add its parameters
-                for (param in parameters) {
+                  // Add instance param
                   valueParameter(
-                    param.name,
-                    typeProvider = { typeParameters ->
-                      val resolvedType = param.symbol.resolvedReturnType
-                      if (typeParameters.isEmpty()) {
-                        resolvedType
-                      } else {
-                        val substitutor =
-                          substitutorByMap(
-                            typeParameters.associate {
-                              classTypeParamsByName.getValue(it.symbol.name) to
-                                it.symbol.constructType()
-                            },
-                            session,
-                          )
-                        substitutor.substituteOrSelf(resolvedType)
-                      }
-                    },
-                    key = Keys.RegularParameter,
+                    Symbols.Names.instance,
+                    typeProvider = injectedClass.classSymbol::constructType,
+                    key = Keys.RegularParameter, // Or should this be instance?
                   )
+
+                  val classTypeParamsByName =
+                    injectedClass.classSymbol.typeParameterSymbols.associateBy { it.name }
+
+                  // Add its parameters
+                  for (param in parameters) {
+                    valueParameter(
+                      param.name,
+                      typeProvider = { typeParameters ->
+                        val resolvedType = param.symbol.resolvedReturnType
+                        if (typeParameters.isEmpty()) {
+                          resolvedType
+                        } else {
+                          val substitutor =
+                            substitutorByMap(
+                              typeParameters.associate {
+                                classTypeParamsByName.getValue(it.symbol.name) to
+                                  it.symbol.constructType()
+                              },
+                              session,
+                            )
+                          substitutor.substituteOrSelf(resolvedType)
+                        }
+                      },
+                      key = Keys.RegularParameter,
+                    )
+                  }
                 }
               }
               .apply {
                 // Mark the instance parameter as assisted since this is always provided at runtime
                 valueParameters[0].apply {
-                  replaceAnnotationsSafe(annotations + buildAssistedAnnotation())
+                  replaceAnnotationsSafe(session, annotations + buildAssistedAnnotation())
                 }
                 val staticAnnotations = buildStaticAnnotations(session)
                 if (staticAnnotations.isNotEmpty()) {
-                  replaceAnnotationsSafe(annotations + staticAnnotations)
+                  replaceAnnotationsSafe(session, annotations + staticAnnotations)
                 }
               }
               .symbol as FirNamedFunctionSymbol

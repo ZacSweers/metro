@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph.expressions
 
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.irInvoke
@@ -91,7 +90,7 @@ internal fun IrType.optionalType(declaration: IrDeclaration?): IrType? {
   return when (val typeArg = requireSimpleType(declaration).arguments[0]) {
     is IrStarProjection -> {
       val message = "Optional type argument is star projection"
-      declaration?.let { context.reportCompat(it, MetroDiagnostics.METRO_ERROR, message) }
+      declaration?.let { context.reportCompat(it, context.metroDiagnostics.METRO_ERROR, message) }
         ?: error(message)
       null
     }

@@ -3,19 +3,17 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroClassIds
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.FirTypeKey
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.allScopeClassIds
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.bindingContainerErrorMessage
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.implementsAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
 import dev.zacsweers.metro.compiler.fir.isIntrinsicType
 import dev.zacsweers.metro.compiler.fir.isResolved
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.render
 import dev.zacsweers.metro.compiler.fir.scopeAnnotations
@@ -63,11 +61,11 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       return
     }
     session.trace(name = { "DependencyGraphCreatorChecker(${declaration.classId})" }) {
-      context(session.compatContext) { checkImpl(declaration) }
+      checkImpl(declaration)
     }
   }
 
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkImpl(declaration: FirClass) {
     val session = context.session
     val classIds = session.classIds
@@ -88,7 +86,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       if (declaration.classKind != ClassKind.INTERFACE) {
         reporter.reportOn(
           declaration.source,
-          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          metroDiagnostics.GRAPH_CREATORS_ERROR,
           "Contributed @${annotationClassId.relativeClassName.asString()} declarations can only be interfaces.",
         )
         return
@@ -121,7 +119,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
     if (suspendCreatesCloseableGraph && suspendProvidersDisabled) {
       reporter.reportOn(
         createFunction.source,
-        MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+        metroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
         SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
       )
     }
@@ -137,7 +135,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       if (targetGraphAnnotation == null) {
         reporter.reportOn(
           createFunction.resolvedReturnTypeRef.source ?: declaration.source,
-          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          metroDiagnostics.GRAPH_CREATORS_ERROR,
           "@${annotationClassId.relativeClassName.asString()} abstract function '${createFunction.name}' must return a dependency graph but found ${it.classId.asSingleFqName()}.",
         )
         return
@@ -158,7 +156,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
         }
         reporter.reportOn(
           graphFactoryAnnotation.source ?: declaration.source,
-          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          metroDiagnostics.GRAPH_CREATORS_ERROR,
           message,
         )
         return
@@ -171,7 +169,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
         ) {
           reporter.reportOn(
             targetGraphAnnotation.source ?: declaration.source,
-            MetroDiagnostics.GRAPH_CREATORS_ERROR,
+            metroDiagnostics.GRAPH_CREATORS_ERROR,
             "@${annotationClassId.relativeClassName.asString()} abstract function '${createFunction.name}' must return a graph extension but found ${it.classId.asSingleFqName()}.",
           )
           return
@@ -181,7 +179,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
         if (it.classId != containingClassId) {
           reporter.reportOn(
             targetGraphAnnotation.source ?: declaration.source,
-            MetroDiagnostics.GRAPH_CREATORS_ERROR,
+            metroDiagnostics.GRAPH_CREATORS_ERROR,
             "@${annotationClassId.relativeClassName.asString()} declarations must be nested within the contributed graph they create but was ${containingClassId?.asSingleFqName() ?: "top-level"}.",
           )
           return
@@ -202,7 +200,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
     ) {
       reporter.reportOn(
         createFunction.source ?: declaration.source,
-        MetroDiagnostics.METRO_TRACE_ERROR,
+        metroDiagnostics.METRO_TRACE_ERROR,
         "Runtime tracing is enabled, so @DependencyGraph.Factory create functions must take a `@Provides tracer: androidx.tracing.Tracer` input.",
       )
     }
@@ -215,7 +213,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       if (overlapping.isNotEmpty()) {
         reporter.reportOn(
           graphFactoryAnnotation.source ?: declaration.source,
-          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          metroDiagnostics.GRAPH_CREATORS_ERROR,
           "${annotationClassId.relativeClassName.asString()} declarations must contribute to a different scope than their contributed graph. However, this factory and its contributed graph both contribute to '${overlapping.map { it.diagnosticString }.single()}'.",
         )
         return
@@ -229,7 +227,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       if (!paramTypes.add(typeKey)) {
         reporter.reportOn(
           param.source,
-          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          metroDiagnostics.GRAPH_CREATORS_ERROR,
           "${annotationClassId.relativeClassName.asString()} abstract function parameters must be unique.",
         )
       }
@@ -237,7 +235,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       if (param.isVararg) {
         reporter.reportOn(
           param.source,
-          MetroDiagnostics.GRAPH_CREATORS_VARARG_ERROR,
+          metroDiagnostics.GRAPH_CREATORS_VARARG_ERROR,
           "${annotationClassId.relativeClassName.asString()} abstract function parameters may not be vararg.",
         )
       }
@@ -270,7 +268,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
         param.resolvedCompilerAnnotationsWithClassIds.scopeAnnotations(session)) {
         reporter.reportOn(
           scopeAnnotation.fir.source,
-          MetroDiagnostics.SCOPED_GRAPH_FACTORY_PARAMETER,
+          metroDiagnostics.SCOPED_GRAPH_FACTORY_PARAMETER,
         )
       }
 
@@ -282,7 +280,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       val reportAnnotationCountError = {
         reporter.reportOn(
           param.source,
-          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          metroDiagnostics.GRAPH_CREATORS_ERROR,
           "${annotationClassId.relativeClassName.asString()} abstract function parameters must be annotated with exactly one @Includes or @Provides.",
         )
       }
@@ -297,7 +295,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       if (type.classId == targetGraph?.classId) {
         reporter.reportOn(
           param.resolvedReturnTypeRef.source ?: param.source ?: declaration.source,
-          MetroDiagnostics.GRAPH_CREATORS_ERROR,
+          metroDiagnostics.GRAPH_CREATORS_ERROR,
           "${annotationClassId.relativeClassName.asString()} declarations cannot have their target graph type as parameters.",
         )
       }
@@ -310,7 +308,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
               bindingContainerErrorMessage ->
               reporter.reportOn(
                 param.source,
-                MetroDiagnostics.GRAPH_CREATORS_ERROR,
+                metroDiagnostics.GRAPH_CREATORS_ERROR,
                 "Invalid binding container argument: $bindingContainerErrorMessage",
               )
             }
@@ -318,7 +316,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
             if (type.classKind in NON_INCLUDES_KINDS || type.classId.isPlatformType()) {
               reporter.reportOn(
                 param.source,
-                MetroDiagnostics.GRAPH_CREATORS_ERROR,
+                metroDiagnostics.GRAPH_CREATORS_ERROR,
                 "@Includes cannot be applied to enums, annotations, or platform types.",
               )
             }
@@ -347,7 +345,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
               }
             reporter.reportOn(
               param.resolvedReturnTypeRef.source ?: param.source,
-              MetroDiagnostics.INTRINSIC_BINDING_ERROR,
+              metroDiagnostics.INTRINSIC_BINDING_ERROR,
               message,
             )
           }

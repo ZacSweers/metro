@@ -223,13 +223,15 @@ internal class SwitchingProviderGenerator(
       name = Name.identifier(Symbols.StringNames.GRAPH)
       visibility = DescriptorVisibilities.PRIVATE
     }
-      .apply { addBackingFieldCompat { type = graphOrShardClass.defaultType } }
+      .apply {
+        with(compatContext) { addBackingFieldCompat { type = graphOrShardClass.defaultType } }
+      }
 
     val idProperty = addProperty {
       name = Name.identifier("id")
       visibility = DescriptorVisibilities.PRIVATE
     }
-      .apply { addBackingFieldCompat { type = irBuiltIns.intType } }
+      .apply { with(compatContext) { addBackingFieldCompat { type = irBuiltIns.intType } } }
 
     // Add constructor
     val constructor = addConstructor {

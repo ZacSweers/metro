@@ -4,10 +4,10 @@ package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.capitalizeUS
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.copyTypeParametersFrom
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
@@ -56,8 +56,8 @@ import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.types.ConstantValueKind
 
 /** Generates factory declarations for `@Provides`-annotated members. */
-internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: CompatContext) :
-  FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+internal class ProvidesFactoryFirGenerator(session: FirSession) :
+  FirDeclarationGenerationExtension(session) {
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.providesAnnotationPredicate)
@@ -169,6 +169,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
           markAsDeprecatedHidden(session)
           // Add the source callable info
           replaceAnnotationsSafe(
+            session,
             annotations + listOf(buildCallableMetadataAnnotation(sourceCallable)),
           )
         }
@@ -224,7 +225,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
   }
 
   private fun FirCallableSymbol<*>.asProviderCallable(owner: FirClassSymbol<*>): ProviderCallable? {
-    val isCompanionBlockMember = isCompanionBlockMemberCompat
+    val isCompanionBlockMember = with(session.compatContext) { isCompanionBlockMemberCompat }
     val instanceReceiver =
       if (owner.classKind.isObject || isCompanionBlockMember) {
         null

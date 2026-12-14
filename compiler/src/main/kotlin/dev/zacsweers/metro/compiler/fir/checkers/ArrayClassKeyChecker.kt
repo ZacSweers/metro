@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.KNOWN_KOTLINC_BUG_WARNING
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.coneTypeIfResolved
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isResolved
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.render
 import dev.zacsweers.metro.compiler.fir.resolveClassId
@@ -276,7 +276,7 @@ private fun reportArrayClassKey(source: KtSourceElement, literal: FirGetClassCal
     }
   reporter.reportOn(
     source,
-    KNOWN_KOTLINC_BUG_WARNING,
+    metroDiagnostics.KNOWN_KOTLINC_BUG_WARNING,
     "$description when reading annotations from another module. " +
       "This can make distinct qualifier values, map keys, or scopes match. " +
       "Use a dedicated non-array key class.",

@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.circuit
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.expectAsOrNull
+import dev.zacsweers.metro.compiler.ir.IrAnnotationContext
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
@@ -107,8 +108,8 @@ public class CircuitSerializableIrExtension(
 private class CircuitSerializableIrDeclarationGenerator(
   private val pluginContext: IrPluginContext,
   private val symbols: CircuitSymbols.Ir,
-  private val compatContext: CompatContext,
-) : CompatContext by compatContext {
+  override val compatContext: CompatContext,
+) : IrAnnotationContext {
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
 
   fun generateDeclarationShells(moduleFragment: IrModuleFragment) {
@@ -221,7 +222,7 @@ private class CircuitSerializableIrTransformer(
   private val symbols: CircuitSymbols.Ir,
   private val generateClassesInIr: Boolean,
   private val compatContext: CompatContext,
-) : IrElementTransformerVoid(), CompatContext by compatContext {
+) : IrElementTransformerVoid() {
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
 
   override fun visitClass(declaration: IrClass): IrStatement {

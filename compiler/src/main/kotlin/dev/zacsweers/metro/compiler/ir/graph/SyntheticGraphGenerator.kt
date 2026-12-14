@@ -15,12 +15,13 @@ import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.Style
 import dev.zacsweers.metro.compiler.diagnostics.Text
 import dev.zacsweers.metro.compiler.diagnostics.buildText
-import dev.zacsweers.metro.compiler.diagnostics.factory
+import dev.zacsweers.metro.compiler.diagnostics.factoryFor
 import dev.zacsweers.metro.compiler.graph.LocationDiagnostic
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrBindingContainerResolver
 import dev.zacsweers.metro.compiler.ir.IrContributionMerger
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
+import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.additionalScopes
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
@@ -431,7 +432,7 @@ internal class SyntheticGraphGenerator(
         )
       metroContext.reportCompat(
         originDeclaration,
-        diagnostic.id.factory,
+        metroDiagnostics.factoryFor(diagnostic.id),
         render(diagnostic).padForConsole(),
       )
     }
@@ -471,7 +472,7 @@ internal class SyntheticGraphGenerator(
         )
       metroContext.reportCompat(
         originDeclaration,
-        diagnostic.id.factory,
+        metroDiagnostics.factoryFor(diagnostic.id),
         render(diagnostic).padForConsole(),
       )
     }

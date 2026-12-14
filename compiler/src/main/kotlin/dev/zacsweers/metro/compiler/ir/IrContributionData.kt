@@ -168,8 +168,9 @@ internal class IrContributionData(
       return false
     }
     // The contribution hint already associates this entry point with the requested scope.
-    return findAnnotations(HiltSymbols.EntryPoint).any() &&
-      findAnnotations(HiltSymbols.InstallIn).any()
+    return with(metroContext) {
+      findAnnotations(HiltSymbols.EntryPoint).any() && findAnnotations(HiltSymbols.InstallIn).any()
+    }
   }
 
   private fun IrClass.isDirectContributionTo(scope: Scope): Boolean {
@@ -400,6 +401,7 @@ internal class IrContributionData(
    * FIR hints use the source class when its container is generated in IR, so downstream lookup must
    * verify the container's visibility, scope, and `@Origin` data before accepting it.
    */
+  context(context: IrAnnotationContext)
   private fun IrClass.isContributionProviderContainerFor(
     contributingClassId: ClassId,
     scope: Scope,

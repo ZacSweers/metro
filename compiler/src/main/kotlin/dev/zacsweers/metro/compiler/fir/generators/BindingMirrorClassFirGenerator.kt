@@ -46,15 +46,8 @@ import org.jetbrains.kotlin.platform.konan.isNative
  */
 internal class BindingMirrorClassFirGenerator(
   session: FirSession,
-  compatContext: CompatContext,
-  omitRedundantMirrors: Boolean,
-) : FirDeclarationGenerationExtension(session), CompatContext by compatContext {
-
-  private val useDirectBindingDeclarations =
-    session.shouldUseDirectBindingDeclarations(
-      omitRedundantMirrors,
-      supportsAnnotationArgumentInvalidation,
-    )
+  private val useDirectBindingDeclarations: Boolean,
+) : FirDeclarationGenerationExtension(session) {
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.bindsAnnotationPredicate)
@@ -184,10 +177,15 @@ internal fun FirClassLikeSymbol<*>.isEffectivelyPublicInRawFir(): Boolean {
 
 internal fun FirSession.shouldUseDirectBindingDeclarations(
   omitRedundantMirrors: Boolean,
-  supportsAnnotationArgumentInvalidation: Boolean,
+  compatContext: CompatContext,
 ): Boolean {
-  if (!omitRedundantMirrors) return false
-  if (!supportsAnnotationArgumentInvalidation) return false
+  if (!omitRedundantMirrors) {
+    return false
+  }
+
+  if (!compatContext.supportsAnnotationArgumentInvalidation) {
+    return false
+  }
 
   val platform = moduleData.platform
   val usesKlib = platform.isJs() || platform.isWasm() || platform.isNative()

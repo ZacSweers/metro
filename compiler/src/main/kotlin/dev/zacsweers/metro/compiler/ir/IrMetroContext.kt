@@ -19,6 +19,7 @@ import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
 import dev.zacsweers.metro.compiler.diagnostics.render.DiagnosticRenderer
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAsOrNull
+import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.io.File
 import java.nio.file.Path
@@ -36,7 +37,14 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.types.IrTypeSystemContext
 import org.jetbrains.kotlin.ir.util.parentDeclarationsWithSelf
 
-internal interface IrMetroContext : IrPluginContext, CompatContext {
+/** Circuit generates IR before Metro builds its graph. Both stages use the same annotation API. */
+internal interface IrAnnotationContext {
+  val compatContext: CompatContext
+}
+
+internal interface IrMetroContext : IrPluginContext, IrAnnotationContext {
+  val metroDiagnostics: MetroDiagnostics
+
   // TODO inline extension?
   val metroContext
     get() = this
@@ -136,7 +144,7 @@ internal interface IrMetroContext : IrPluginContext, CompatContext {
 
   fun IrElement.dumpToMetroLog(name: String) {
     loggerFor(MetroLogger.Type.GeneratedFactories).log {
-      val irSrc = metroDumpKotlinLike()
+      val irSrc = with(compatContext) { metroDumpKotlinLike() }
       buildString {
         append("IR source dump for ")
         appendLine(name)
@@ -150,7 +158,8 @@ internal interface IrMetroContext : IrPluginContext, CompatContext {
 @SingleIn(IrScope::class)
 @ContributesBinding(IrScope::class, binding = binding<IrMetroContext>())
 internal class IrMetroContextImpl(
-  compatContext: CompatContext,
+  override val compatContext: CompatContext,
+  override val metroDiagnostics: MetroDiagnostics,
   override val pluginContext: IrPluginContext,
   override val metroMessageCollector: MessageCollector,
   symbols: Symbols,
@@ -167,7 +176,7 @@ internal class IrMetroContextImpl(
   @ReportFile("log.txt") logFile: Lazy<Path?>,
   @ReportFile("lookups.csv") lookupFile: Lazy<Path?>,
   @ReportFile("expectActualReports.csv") expectActualFile: Lazy<Path?>,
-) : IrMetroContext, IrPluginContext by pluginContext, CompatContext by compatContext {
+) : IrMetroContext, IrPluginContext by pluginContext {
   override val metroSymbols: Symbols = symbols
 
   override val logFile: Path? by logFile

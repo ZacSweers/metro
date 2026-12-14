@@ -34,7 +34,7 @@ internal fun IrProperty.ensureInitialized(
   if (backingField == null && getter == null) {
     when (propertyKind) {
       FIELD ->
-        with(context) {
+        with(context.compatContext) {
           addBackingFieldCompat {
             this.type = type
             // Some backends validate Kotlin backing fields as private, while other generated

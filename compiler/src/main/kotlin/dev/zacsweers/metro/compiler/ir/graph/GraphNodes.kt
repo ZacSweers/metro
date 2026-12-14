@@ -17,11 +17,10 @@ import dev.zacsweers.metro.compiler.diagnostics.MetroSeverity
 import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.Style
 import dev.zacsweers.metro.compiler.diagnostics.buildText
-import dev.zacsweers.metro.compiler.diagnostics.factory
+import dev.zacsweers.metro.compiler.diagnostics.factoryFor
 import dev.zacsweers.metro.compiler.diagnostics.textOf
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAs
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.getAndAdd
 import dev.zacsweers.metro.compiler.getOrInit
 import dev.zacsweers.metro.compiler.getValue
@@ -44,6 +43,7 @@ import dev.zacsweers.metro.compiler.ir.MetroDeclarations
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.MultibindsCallable
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
+import dev.zacsweers.metro.compiler.ir.addAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.allCallableMembers
 import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
@@ -298,7 +298,7 @@ internal class GraphNodes(
       if (phases.size > 1) {
         reportCompat(
           graphDeclaration.sourceGraphIfMetroGraph,
-          MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+          metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
           LifecycleDiagnosticMessages.conflictingCallbackAnnotations(
             original.kotlinFqName.asString(),
           ),
@@ -327,7 +327,7 @@ internal class GraphNodes(
       fun fail(message: String): Nothing {
         reportCompat(
           graphDeclaration.sourceGraphIfMetroGraph,
-          MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+          metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
           message,
         )
         exitProcessing()
@@ -349,7 +349,7 @@ internal class GraphNodes(
       if (usesSuspendLifecycle && !options.enableSuspendProviders) {
         reportCompat(
           graphDeclaration.sourceGraphIfMetroGraph,
-          MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+          metroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
           SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
         )
         exitProcessing()
@@ -612,7 +612,7 @@ internal class GraphNodes(
           )
         metroContext.reportCompat(
           graphDeclaration,
-          diagnostic.id.factory,
+          metroDiagnostics.factoryFor(diagnostic.id),
           metroContext.render(diagnostic).padForConsole(),
         )
         // In this case, we exit early as we have a self-cycle in the graph that deferring would
@@ -781,7 +781,7 @@ internal class GraphNodes(
         }
       reportCompat(
         sequenceOf(graphDeclaration.sourceGraphIfMetroGraph),
-        diagnostic.id.factory,
+        metroDiagnostics.factoryFor(diagnostic.id),
         render(diagnostic).padForConsole(),
       )
       qualifierMismatches.clear()
@@ -811,7 +811,7 @@ internal class GraphNodes(
       }
       reportCompat(
         callable.function,
-        MetroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION,
+        metroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION,
         message,
       )
       hasErrors = true
@@ -956,7 +956,7 @@ internal class GraphNodes(
             if (isImplemented && needsIrLifecycleChecks) {
               reportCompat(
                 graphDeclaration.sourceGraphIfMetroGraph,
-                MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                 LifecycleDiagnosticMessages.CLOSE_IS_GENERATED,
               )
               exitProcessing()
@@ -1093,7 +1093,7 @@ internal class GraphNodes(
                 // location that is technically reportable but points at the start of the file.
                 reportCompat(
                   sequenceOf(graphDeclaration.sourceGraphIfMetroGraph, declaration),
-                  MetroDiagnostics.METRO_ERROR,
+                  metroDiagnostics.METRO_ERROR,
                   "Injector function ${declaration.kotlinFqName} must return Unit. Or, if it's not an injector, remove its parameter.",
                 )
                 exitProcessing()
@@ -1193,7 +1193,7 @@ internal class GraphNodes(
                       }
                     metroContext.reportCompat(
                       originalDeclaration.takeUnless { isExternal } ?: graphDeclaration,
-                      MetroDiagnostics.SUSPICIOUS_MEMBER_INJECT_FUNCTION,
+                      metroDiagnostics.SUSPICIOUS_MEMBER_INJECT_FUNCTION,
                       "Injected class '${declaration.regularParameters[0].type.classFqName!!.asString()}' is constructor-injected and can be instantiated by Metro directly, so $middle is unnecessary.",
                     )
                   }
@@ -1639,7 +1639,7 @@ internal class GraphNodes(
           if (overlapErrors.isNotEmpty()) {
             metroContext.reportCompat(
               graphDeclaration,
-              MetroDiagnostics.METRO_ERROR,
+              metroDiagnostics.METRO_ERROR,
               buildString {
                 appendLine(
                   "Graph extension '${graphNode.sourceGraph.sourceGraphIfMetroGraph.kotlinFqName}' has overlapping scope annotations with ancestor graphs':",

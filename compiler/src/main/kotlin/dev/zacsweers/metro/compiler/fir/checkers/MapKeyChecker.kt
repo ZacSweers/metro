@@ -3,11 +3,10 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.expectAsOrNull
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.MAP_KEY_ERROR
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.MAP_KEY_TYPE_PARAM_ERROR
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.symbols.Symbols
@@ -43,7 +42,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
     if (declaration.typeParameters.isNotEmpty()) {
       reporter.reportOn(
         declaration.source,
-        MAP_KEY_TYPE_PARAM_ERROR,
+        metroDiagnostics.MAP_KEY_TYPE_PARAM_ERROR,
         "Map key annotations cannot have type parameters.",
       )
     }
@@ -66,7 +65,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
         if (!hasFunctionTarget) {
           reporter.reportOn(
             targetAnno.source,
-            MAP_KEY_ERROR,
+            metroDiagnostics.MAP_KEY_ERROR,
             "Map key annotations must support at least FUNCTION targets.",
           )
         }
@@ -76,7 +75,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
     if (ctor == null || ctor.valueParameterSymbols.isEmpty()) {
       reporter.reportOn(
         ctor?.source ?: declaration.source,
-        MAP_KEY_ERROR,
+        metroDiagnostics.MAP_KEY_ERROR,
         "Map key annotations must have a primary constructor with at least one parameter.",
       )
     } else {
@@ -93,7 +92,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
             if (ctor.valueParameterSymbols[0].resolvedReturnTypeRef.isArrayType) {
               reporter.reportOn(
                 ctor.valueParameterSymbols[0].resolvedReturnTypeRef.source ?: ctor.source,
-                MAP_KEY_ERROR,
+                metroDiagnostics.MAP_KEY_ERROR,
                 "Map key annotations with unwrapValue set to true (the default) cannot have an array parameter.",
               )
             }
@@ -101,7 +100,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
           else -> {
             reporter.reportOn(
               ctor.source,
-              MAP_KEY_ERROR,
+              metroDiagnostics.MAP_KEY_ERROR,
               "Map key annotations with unwrapValue set to true (the default) can only have a single constructor parameter.",
             )
           }
@@ -116,7 +115,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
         if (ctor.valueParameterSymbols.size != 1) {
           reporter.reportOn(
             ctor.source,
-            MAP_KEY_ERROR,
+            metroDiagnostics.MAP_KEY_ERROR,
             "Map key annotations with implicitClassKey must have exactly one parameter but found ${ctor.valueParameterSymbols.size}.",
           )
           return
@@ -129,7 +128,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
         if (!returnTypeRef.coneType.isKClassType()) {
           reporter.reportOn(
             returnTypeRef.source ?: ctor.source,
-            MAP_KEY_ERROR,
+            metroDiagnostics.MAP_KEY_ERROR,
             "Map key annotations with implicitClassKey must have a single KClass parameter but found ${returnTypeRef.coneType.classId?.diagnosticString}.",
           )
         }
@@ -139,7 +138,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
         if (defaultValueExpression == null) {
           reporter.reportOn(
             param.source ?: ctor.source,
-            MAP_KEY_ERROR,
+            metroDiagnostics.MAP_KEY_ERROR,
             "Map key annotations with implicitClassKey must have a default value of `Nothing::class` but found no default value.",
           )
         } else {
@@ -148,7 +147,7 @@ internal object MapKeyChecker : FirClassChecker(MppCheckerKind.Common) {
           if (defaultClassId != StandardClassIds.Nothing) {
             reporter.reportOn(
               defaultValueExpression.source ?: param.source ?: ctor.source,
-              MAP_KEY_ERROR,
+              metroDiagnostics.MAP_KEY_ERROR,
               "Map key annotations with implicitClassKey must have a default value of `Nothing::class` but found ${defaultClassId?.diagnosticString}::class.",
             )
           }

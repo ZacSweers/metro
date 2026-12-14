@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.BitFieldBuilder
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.METADATA_VERSION
 import dev.zacsweers.metro.compiler.PLUGIN_ID
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.ir.graph.GraphNode
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
@@ -69,7 +68,7 @@ internal var IrClass.metroMetadata: MetroMetadata?
           } catch (e: Exception) {
             context.reportCompat(
               this,
-              MetroDiagnostics.METRO_ERROR,
+              context.metroDiagnostics.METRO_ERROR,
               "Failed to decode Metro metadata for '${classIdOrFail}'. " +
                 "The metadata format may be incompatible with this Metro version. " +
                 "Please recompile the upstream module with a compatible Metro version. " +
@@ -80,7 +79,7 @@ internal var IrClass.metroMetadata: MetroMetadata?
         if (metadata.version != METADATA_VERSION) {
           context.reportCompat(
             this,
-            MetroDiagnostics.METRO_ERROR,
+            context.metroDiagnostics.METRO_ERROR,
             "Metro metadata version mismatch for '${classIdOrFail}'. " +
               "Metadata was generated with version ${metadata.version}, " +
               "but the current compiler expects version $METADATA_VERSION. " +

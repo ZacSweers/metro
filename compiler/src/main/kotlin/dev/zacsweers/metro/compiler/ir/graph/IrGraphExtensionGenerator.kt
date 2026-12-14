@@ -7,7 +7,6 @@ import dev.zacsweers.metro.compiler.NESTED_CLASS_BINARY_NAME_LIMIT
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.capitalizeUS
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedNameIdentity
 import dev.zacsweers.metro.compiler.ir.IrBindingContainerResolver
 import dev.zacsweers.metro.compiler.ir.IrContributionMerger
@@ -162,7 +161,7 @@ internal class IrGraphExtensionGenerator(
     if (chainDepth >= GRAPH_EXTENSION_CHAIN_DEPTH_WARNING) {
       reportCompat(
         sourceGraph,
-        MetroDiagnostics.METRO_WARNING,
+        metroDiagnostics.METRO_WARNING,
         "Graph extension chain is ${chainDepth + 1} levels deep at " +
           "'${sourceGraph.kotlinFqName}'. Generated nested class file names grow with chain " +
           "depth and can exceed the per-segment file name limit (255 bytes) on most " +

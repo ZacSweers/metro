@@ -7,8 +7,6 @@ import org.jetbrains.kotlin.config.AnalysisFlags
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.languageVersionSettings
 
-private val MIN_KOTLIN_IDE_MODE_VERSION = KotlinToolingVersion("2.4.20")
-
 private val LEGACY_IS_IDE: Boolean by lazy {
   try {
     // Try to look up an IntelliJ-only class
@@ -29,7 +27,7 @@ internal fun CompilerConfiguration.isIdeMode(
   legacyIdeDetection: () -> Boolean = { LEGACY_IS_IDE },
 ): Boolean {
   // Older IDEs don't populate the language settings passed to compiler plugins.
-  if (compilerVersion == null || compilerVersion < MIN_KOTLIN_IDE_MODE_VERSION) {
+  if (!kotlinVersionSupportsIdeModeFlag(compilerVersion)) {
     return legacyIdeDetection()
   }
   return languageVersionSettings.getFlag(AnalysisFlags.ideMode)

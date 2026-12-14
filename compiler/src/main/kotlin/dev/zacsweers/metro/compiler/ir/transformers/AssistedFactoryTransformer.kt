@@ -9,7 +9,6 @@ import dev.zacsweers.metro.binding
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.AssistedFactoryImpl
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -158,7 +157,7 @@ internal class AssistedFactoryTransformer(
         append("impl class for external factory ")
         append(classId.asFqNameString())
       }
-      reportCompat(declaration, MetroDiagnostics.METRO_ERROR, message)
+      reportCompat(declaration, metroDiagnostics.METRO_ERROR, message)
     }
 
     checkNotLocked()

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
+import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationIdentity
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationReader
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationValueNode
@@ -9,11 +10,9 @@ import dev.zacsweers.metro.compiler.graph.identity.ConstantKind
 import dev.zacsweers.metro.compiler.graph.identity.Nullability
 import dev.zacsweers.metro.compiler.graph.identity.ProjectionVariance
 import dev.zacsweers.metro.compiler.graph.identity.TypeArgumentNode
-import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity
 import dev.zacsweers.metro.compiler.graph.identity.TypeNode
 import dev.zacsweers.metro.compiler.graph.identity.TypeReader
 import dev.zacsweers.metro.compiler.graph.identity.annotationIdentity
-import dev.zacsweers.metro.compiler.graph.identity.typeIdentity
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.primaryConstructorIfAny
@@ -59,7 +58,8 @@ import org.jetbrains.kotlin.types.ConstantValueKind
  * Reads FIR types. It doesn't expand type aliases because FIR type equality doesn't either. That
  * keeps key ordering in line with key equality.
  */
-internal object FirTypeReader : TypeReader<ConeKotlinType> {
+internal class FirTypeReader(private val compatContext: CompatContext) :
+  TypeReader<ConeKotlinType> {
   override fun read(type: ConeKotlinType): TypeNode<ConeKotlinType> =
     when (type) {
       is ConeErrorType -> TypeNode.Unresolved(type.renderReadableWithFqNames())
@@ -92,7 +92,7 @@ internal object FirTypeReader : TypeReader<ConeKotlinType> {
     type: ConeTypeParameterType,
     nullability: Nullability,
   ): TypeNode<ConeKotlinType> {
-    val symbol = type.typeParameterSymbolCompat()
+    val symbol = compatContext.typeParameterSymbol(type)
     val (ownerId, typeParameters) =
       when (val owner = symbol.containingDeclarationSymbol) {
         is FirClassLikeSymbol<*> -> owner.classId.asString() to owner.typeParameterSymbols
@@ -122,8 +122,6 @@ internal object FirTypeReader : TypeReader<ConeKotlinType> {
     }
 }
 
-internal fun ConeKotlinType.typeIdentity(): TypeIdentity = FirTypeReader.typeIdentity(this)
-
 /**
  * Reads FIR annotations. This runs in the IDE, so arguments that don't resolve become unresolved
  * values instead of throwing.
@@ -132,7 +130,7 @@ private class FirAnnotationReader(
   private val session: FirSession,
   private val typeResolver: MetroFirTypeResolver?,
 ) : AnnotationReader<FirAnnotation, FirExpression, ConeKotlinType> {
-  override val typeReader = FirTypeReader
+  override val typeReader = session.metroFirBuiltIns.typeReader
   override val isJvm: Boolean = session.moduleData.platform.isJvm()
 
   override fun classId(annotation: FirAnnotation): String =

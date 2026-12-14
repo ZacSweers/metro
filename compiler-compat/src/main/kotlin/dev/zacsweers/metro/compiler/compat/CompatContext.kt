@@ -171,35 +171,30 @@ public interface CompatContext {
       knownVersion: KotlinToolingVersion? = null,
       factories: Sequence<Factory> = loadFactories(),
     ): Factory {
-      // TODO short-circuit if we hit a factory with the exact version
+      // Factories share the compiler resource. Custom factories can still signal that they
+      // can't run on this compiler by throwing from currentVersion.
+      var version = knownVersion
       val factoryDataList =
         factories
           .mapNotNull { factory ->
-            // Filter out any factories that can't compute the Kotlin version, as
-            // they're _definitely_ not compatible
             try {
-              FactoryData(factory.currentVersion, factory)
+              val reported = factory.currentVersion
+              if (version == null) {
+                version = applyBuiltInAliases(KotlinToolingVersion(reported))
+              }
+
+              FactoryData(factory)
             } catch (_: Throwable) {
               null
             }
           }
           .toList()
 
-      val currentVersion =
-        knownVersion
-          ?: factoryDataList.firstOrNull()?.version?.let(::applyBuiltInAliases)
-          ?: error("No factories available")
-
-      val targetFactory = resolveFactoryForVersion(currentVersion, factoryDataList)
-      return targetFactory
+      val currentVersion = version ?: error("No factories available")
+      return resolveFactoryForVersion(currentVersion, factoryDataList)
         ?: error(
-          """
-            Unrecognized Kotlin version!
-
-            Available factories for: ${factories.joinToString(separator = "\n") { it.minVersion }}
-            Detected version(s): ${factories.map { it.currentVersion }.distinct().joinToString(separator = "\n")}
-          """
-            .trimIndent(),
+          "Unrecognized Kotlin version $currentVersion! " +
+            "Available factories for: ${factoryDataList.joinToString { it.factory.minVersion }}",
         )
     }
 
@@ -230,7 +225,7 @@ public interface CompatContext {
       // version is just an older snapshot of trunk and shouldn't outrank a newer stable factory.
       if (currentVersion.isDev) {
         val sameBaseDevFactories = factoryDataList.filter {
-          val minVersion = KotlinToolingVersion(it.factory.minVersion)
+          val minVersion = it.minVersion
           minVersion.isDev && minVersion.hasSameBaseVersionAs(currentVersion)
         }
 
@@ -255,21 +250,21 @@ public interface CompatContext {
           )
         return factoryDataList
           .filter {
-            val minVersion = KotlinToolingVersion(it.factory.minVersion)
+            val minVersion = it.minVersion
             if (minVersion.isDev) {
               currentVersion >= minVersion
             } else {
               baseVersion >= minVersion
             }
           }
-          .maxByOrNull { KotlinToolingVersion(it.factory.minVersion) }
+          .maxByOrNull { it.minVersion }
           ?.factory
       }
 
       // Same-base dev factories provide a fallback when no release factory matches this base
       // version.
       val candidateFactories = factoryDataList.filter {
-        val minVersion = KotlinToolingVersion(it.factory.minVersion)
+        val minVersion = it.minVersion
         !minVersion.isDev || minVersion.hasSameBaseVersionAs(currentVersion)
       }
       return findHighestCompatibleFactory(currentVersion, candidateFactories)
@@ -280,8 +275,8 @@ public interface CompatContext {
       factoryDataList: List<FactoryData>,
     ): Factory? {
       return factoryDataList
-        .filter { (_, factory) -> currentVersion >= KotlinToolingVersion(factory.minVersion) }
-        .maxByOrNull { (_, factory) -> KotlinToolingVersion(factory.minVersion) }
+        .filter { currentVersion >= it.minVersion }
+        .maxByOrNull { it.minVersion }
         ?.factory
     }
 
@@ -290,10 +285,8 @@ public interface CompatContext {
       factoryDataList: List<FactoryData>,
     ): Factory? {
       return factoryDataList
-        .filter { (_, factory) ->
-          KotlinToolingVersion(factory.minVersion).hasSameBaseVersionAs(currentVersion)
-        }
-        .minByOrNull { (_, factory) -> KotlinToolingVersion(factory.minVersion) }
+        .filter { it.minVersion.hasSameBaseVersionAs(currentVersion) }
+        .minByOrNull { it.minVersion }
         ?.factory
     }
 
@@ -328,11 +321,14 @@ public interface CompatContext {
           )
       }
 
-      public fun loadCompilerVersionStringOrNull(): String? {
+      public fun loadCompilerVersionStringOrNull(): String? = compilerVersionString
+
+      // The compiler classloader and its version are fixed for the lifetime of the plugin.
+      private val compilerVersionString: String? by lazy {
         val inputStream =
           FirExtensionRegistrar::class.java.classLoader?.getResourceAsStream(COMPILER_VERSION_FILE)
-            ?: return null
-        return inputStream.bufferedReader().use { it.readText() }.takeUnless { it.isBlank() }
+            ?: return@lazy null
+        inputStream.bufferedReader().use { it.readText() }.takeUnless { it.isBlank() }
       }
     }
   }
@@ -908,14 +904,8 @@ public interface CompatContext {
   }
 }
 
-private data class FactoryData(
-  val version: KotlinToolingVersion,
-  val factory: CompatContext.Factory,
-) {
-  companion object {
-    operator fun invoke(version: String, factory: CompatContext.Factory): FactoryData =
-      FactoryData(KotlinToolingVersion(version), factory)
-  }
+private class FactoryData(val factory: CompatContext.Factory) {
+  val minVersion = KotlinToolingVersion(factory.minVersion)
 }
 
 internal annotation class CompatApi(

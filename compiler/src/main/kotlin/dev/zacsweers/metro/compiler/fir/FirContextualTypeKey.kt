@@ -191,6 +191,7 @@ internal fun ConeKotlinType.asFirContextualTypeKey(
 
   val typeKey =
     FirTypeKey(
+      session,
       when (wrappedType) {
         is Canonical -> wrappedType.type
         // For Map types, we keep the original type in the TypeKey

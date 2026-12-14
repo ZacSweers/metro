@@ -5,11 +5,11 @@ package dev.zacsweers.metro.compiler.ir.graph.sharding
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MemberNamer
+import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.allocateName
 import dev.zacsweers.metro.compiler.ir.graph.GraphPropertyData
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
@@ -390,9 +390,9 @@ internal class IrGraphShardGenerator(
     }
   }
 
-  context(compatContext: CompatContext)
+  context(context: IrMetroContext)
   private fun generateShardConstructors(shards: List<Shard>, shardLookup: ShardLookup) =
-    with(compatContext) {
+    with(context.compatContext) {
       for (shard in shards) {
         val shardClass = shard.shardClass
         val needsGraphAccess = shardLookup.needsGraphAccess(shard.index)

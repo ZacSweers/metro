@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler
 
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.MetroAnnotations.Kind
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.MetroFirAttributes
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -427,7 +426,7 @@ private fun IrAnnotationContainer.metroAnnotations(
     context.reportCompat(
       // TODO unfortunate but we do kinda know it's safe here
       this as IrDeclaration,
-      MetroDiagnostics.METRO_ERROR,
+      context.metroDiagnostics.METRO_ERROR,
       "Found an @IntoMap annotation without any @MapKey annotations. " +
         "This may happen if this is an external declaration that has a map " +
         "key annotation that is not visible to this compilation. " +

@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.BINDING_CONTAINER_ERROR
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.DAGGER_MODULE_SUBCOMPONENTS_WARNING
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.bindingContainerErrorMessage
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -12,6 +9,7 @@ import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.fir.resolvedBindingContainersClassIds
@@ -75,11 +73,11 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
     }
     if (!isRelevant) return
     session.trace(name = { "BindingContainerClassChecker(${declaration.classId})" }) {
-      context(session.compatContext) { checkImpl(declaration, source) }
+      checkImpl(declaration, source)
     }
   }
 
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkImpl(declaration: FirClass, source: KtSourceElement) {
     val session = context.session
     val classIds = session.classIds
@@ -92,7 +90,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
       fun report(type: String) {
         reporter.reportOn(
           bindingContainerAnno.source ?: source,
-          BINDING_CONTAINER_ERROR,
+          metroDiagnostics.BINDING_CONTAINER_ERROR,
           "$type cannot be annotated with @BindingContainer.",
         )
       }
@@ -134,7 +132,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
         if (subcomponentsArg != null && subcomponentsArg.argumentList.arguments.isNotEmpty()) {
           reporter.reportOn(
             subcomponentsArg.source ?: bindingContainerAnno.source ?: source,
-            DAGGER_MODULE_SUBCOMPONENTS_WARNING,
+            metroDiagnostics.DAGGER_MODULE_SUBCOMPONENTS_WARNING,
           )
         }
       } else if (
@@ -142,7 +140,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
       ) {
         reporter.reportOn(
           bindingContainerAnno.source ?: source,
-          BINDING_CONTAINER_ERROR,
+          metroDiagnostics.BINDING_CONTAINER_ERROR,
           "Concrete binding containers must be effectively final. Remove `open`, make the class abstract, or use an interface/object instead.",
         )
         return
@@ -156,7 +154,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
     if (graphLikeAnno != null && bindingContainerAnno != null) {
       reporter.reportOn(
         graphLikeAnno.source ?: bindingContainerAnno.source ?: source,
-        BINDING_CONTAINER_ERROR,
+        metroDiagnostics.BINDING_CONTAINER_ERROR,
         "Classes cannot be annotated with both '@${
           bindingContainerAnno.toAnnotationClass(
             session,
@@ -176,7 +174,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
           val source = directRef?.source ?: source
           reporter.reportOn(
             source,
-            BINDING_CONTAINER_ERROR,
+            metroDiagnostics.BINDING_CONTAINER_ERROR,
             "Binding containers cannot extend other binding containers, use `includes` instead. Container '${declaration.classId.diagnosticString}' extends '${supertypeClass.classId.diagnosticString}'.",
           )
         }
@@ -198,7 +196,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
         listOf(includedClassCall, previous).forEach {
           reporter.reportOn(
             it.source,
-            BINDING_CONTAINER_ERROR,
+            metroDiagnostics.BINDING_CONTAINER_ERROR,
             "Duplicate inclusion of binding container '${classId.asSingleFqName()}'.",
           )
         }
@@ -212,7 +210,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
       if (!target.isBindingContainer(session)) {
         reporter.reportOn(
           includedClassCall.source,
-          BINDING_CONTAINER_ERROR,
+          metroDiagnostics.BINDING_CONTAINER_ERROR,
           "Included classes must be binding containers but '${target.classId.asSingleFqName()}' is not.",
         )
         continue
@@ -222,7 +220,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
         bindingContainerErrorMessage ->
         reporter.reportOn(
           includedClassCall.source,
-          BINDING_CONTAINER_ERROR,
+          metroDiagnostics.BINDING_CONTAINER_ERROR,
           "Invalid binding container argument: $bindingContainerErrorMessage",
         )
         continue
@@ -233,7 +231,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
         if (target.typeParameterSymbols.isNotEmpty()) {
           reporter.reportOn(
             includedClassCall.source ?: source,
-            BINDING_CONTAINER_ERROR,
+            metroDiagnostics.BINDING_CONTAINER_ERROR,
             "Included binding container '${target.classId.asSingleFqName()}' is generic and thus cannot be included via annotation. Remove its generics or declare it as a graph factory parameter instead.",
           )
           continue
@@ -247,7 +245,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
               if (constructor.visibility != Visibilities.Public) {
                 reporter.reportOn(
                   includedClassCall.source ?: source,
-                  BINDING_CONTAINER_ERROR,
+                  metroDiagnostics.BINDING_CONTAINER_ERROR,
                   "Included binding container '${target.classId.asSingleFqName()}' does not have a public constructor.",
                 )
                 continue
@@ -256,7 +254,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
             ?: run {
               reporter.reportOn(
                 includedClassCall.source ?: source,
-                BINDING_CONTAINER_ERROR,
+                metroDiagnostics.BINDING_CONTAINER_ERROR,
                 "Included binding container '${target.classId.asSingleFqName()}'s does not have a no-arg constructor and thus cannot be included via annotation. Add a no-arg constructor or declare it as a graph factory parameter instead.",
               )
               continue
@@ -278,7 +276,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
           if (noArgConstructor == null) {
             reporter.reportOn(
               source,
-              BINDING_CONTAINER_ERROR,
+              metroDiagnostics.BINDING_CONTAINER_ERROR,
               "Contributed binding containers must have a no-arg constructor.",
             )
           } else {
@@ -301,7 +299,8 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
       if (symbol.isAnnotatedWithAny(session, classIds.providesAnnotations)) {
 
         val isAbstractBindingContainer = isBindingContainer && isAbstract
-        val isCompanionBlockMember = with(compatContext) { symbol.isCompanionBlockMemberCompat }
+        val isCompanionBlockMember =
+          with(session.compatContext) { symbol.isCompanionBlockMemberCompat }
         if (isAbstractBindingContainer && !isCompanionBlockMember) {
           val type =
             if (declaration.isInterface) {
@@ -311,7 +310,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
             }
           reporter.reportOn(
             symbol.source,
-            BINDING_CONTAINER_ERROR,
+            metroDiagnostics.BINDING_CONTAINER_ERROR,
             "Abstract binding containers cannot contain @Provides callables ('${declaration.nameOrSpecialName}' is an $type). Either convert it to an object class or move these declarations to its companion object.",
           )
           return@processAllDeclarations
@@ -322,7 +321,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
           listOf(symbol, previous).forEach {
             reporter.reportOn(
               it.source,
-              BINDING_CONTAINER_ERROR,
+              metroDiagnostics.BINDING_CONTAINER_ERROR,
               "Class ${declaration.nameOrSpecialName} cannot contain multiple @Provides callables with the same name '${symbol.name}'.",
             )
           }

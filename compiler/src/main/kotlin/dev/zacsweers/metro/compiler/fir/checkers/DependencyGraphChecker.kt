@@ -4,9 +4,7 @@ package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.additionalScopesArgument
 import dev.zacsweers.metro.compiler.fir.allAnnotations
@@ -23,6 +21,7 @@ import dev.zacsweers.metro.compiler.fir.implements
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isEffectivelyOpen
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
@@ -98,11 +97,11 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     val session = context.session
     if (!declaration.isAnnotatedWithAny(session, session.classIds.graphLikeAnnotations)) return
     session.trace(name = { "DependencyGraphChecker(${declaration.classId})" }) {
-      context(session.compatContext) { checkImpl(declaration) }
+      checkImpl(declaration)
     }
   }
 
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkImpl(declaration: FirClass) {
     declaration.source ?: return
     val session = context.session
@@ -117,7 +116,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
       dependencyGraphAnnos.forEach { anno ->
         reporter.reportOn(
           anno.source,
-          MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+          metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
           "Only one @DependencyGraph-like annotation is allowed per class but found ${dependencyGraphAnnos.size}. Remove all but one of these annotations.",
         )
       }
@@ -140,7 +139,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
       if (!hasFactory) {
         reporter.reportOn(
           declaration.source,
-          MetroDiagnostics.METRO_TRACE_ERROR,
+          metroDiagnostics.METRO_TRACE_ERROR,
           "Runtime tracing is enabled, so root dependency graphs must declare a `@DependencyGraph.Factory` that takes a `@Provides tracer: androidx.tracing.Tracer` input.",
         )
       }
@@ -155,7 +154,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     if (additionalScopes.isNotEmpty() && scope == null) {
       reporter.reportOn(
         dependencyGraphAnno.additionalScopesArgument(session)?.source ?: dependencyGraphAnno.source,
-        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
         "@${graphAnnotationClassId.shortClassName.asString()} should have a primary `scope` defined if `additionalScopes` are defined.",
       )
     }
@@ -172,7 +171,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
       if (constructor.valueParameterSymbols.isNotEmpty()) {
         reporter.reportOn(
           constructor.source,
-          MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+          metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
           "Dependency graphs cannot have constructor parameters. Use @DependencyGraph.Factory instead.",
         )
         return
@@ -210,7 +209,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         if (isGraphLike) {
           reporter.reportOn(
             supertypeRef.source ?: declaration.source,
-            MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+            metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
             "Graph class '${declaration.classId.asSingleFqName()}' may not directly extend graph class '${supertypeClass.classId.asSingleFqName()}'. Use @GraphExtension instead.",
           )
           return true
@@ -234,7 +233,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     if (isSuspendCloseable && !session.metroFirBuiltIns.options.enableSuspendProviders) {
       reporter.reportOn(
         declaration.source,
-        MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+        metroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
         SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
       )
     }
@@ -295,7 +294,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
           if (!callable.isAbstract) {
             reporter.reportOn(
               declaration.source,
-              MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+              metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
               LifecycleDiagnosticMessages.CLOSE_IS_GENERATED,
             )
           }
@@ -307,7 +306,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         }
         val annotations = callable.metroAnnotations()
 
-        val isEffectivelyOpen = with(session.compatContext) { callable.isEffectivelyOpen() }
+        val isEffectivelyOpen = callable.isEffectivelyOpen()
 
         if (!isEffectivelyOpen && !annotations.isOptionalBinding) continue
 
@@ -327,7 +326,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         if (!session.metroFirBuiltIns.options.enableSuspendProviders && isSuspendAccessor) {
           reporter.reportOn(
             if (isInherited) declaration.source else callable.source,
-            MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+            metroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
             SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
           )
           continue
@@ -378,7 +377,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
           if (!isFromFactory) {
             reporter.reportOn(
               if (isInherited) declaration.source else callable.source,
-              MetroDiagnostics.ADHOC_GRAPH_EXTENSION_FACTORY,
+              metroDiagnostics.ADHOC_GRAPH_EXTENSION_FACTORY,
             )
           }
           continue
@@ -388,8 +387,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         if (isInherited) continue
 
         if (isGraphExtensionCreator) {
-          val graphExtensionClass =
-            with(session.compatContext) { returnTypeClassSymbol.requireContainingClassSymbol() }
+          val graphExtensionClass = returnTypeClassSymbol.requireContainingClassSymbol()
           validateGraphExtension(
             session = session,
             classIds = classIds,
@@ -407,7 +405,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
               if (overridden.metroAnnotations().isOptionalBinding) {
                 reporter.reportOn(
                   callable.source,
-                  MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                  metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                   "'${callable.name}' overrides a declaration annotated `@OptionalBinding`, you must propagate these annotations to overrides.",
                 )
               }
@@ -458,7 +456,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
                 if (!belongsToExtension) {
                   reporter.reportOn(
                     callable.source,
-                    MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                    metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                     "Graph extension '${returnTypeClassSymbol.classId.asSingleFqName()}' has a creator type '${creator.classId.asSingleFqName()}' that must be used to create its instances. Either make '${declaration.classId.asSingleFqName()}' implement '${creator.classId.asSingleFqName()}' or expose an accessor for '${creator.classId.asSingleFqName()}' instead of '${returnTypeClassSymbol.classId.asSingleFqName()}' directly.",
                   )
                 }
@@ -468,7 +466,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
                 callable.contextParameterSymbols.forEach { parameter ->
                   reporter.reportOn(
                     parameter.source,
-                    MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                    metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                     "Graph extension accessors may not have context parameters.",
                   )
                 }
@@ -477,7 +475,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
               callable.receiverParameterSymbol != null -> {
                 reporter.reportOn(
                   callable.receiverParameterSymbol!!.source,
-                  MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                  metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                   "Graph extension accessors may not have extension receivers. Use `@GraphExtension.Factory` instead.",
                 )
               }
@@ -490,7 +488,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
             if (callable is FirPropertySymbol && callable.isVar) {
               reporter.reportOn(
                 callable.source,
-                MetroDiagnostics.DEPENDENCY_GRAPH_MUTABLE_PROPERTY,
+                metroDiagnostics.DEPENDENCY_GRAPH_MUTABLE_PROPERTY,
                 "Graph accessor properties cannot be var. Either make it a val or implement its getter and setter.",
               )
             }
@@ -514,13 +512,13 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
             if (returnType.isUnit) {
               reporter.reportOn(
                 callable.resolvedReturnTypeRef.source ?: callable.source,
-                MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                 "Graph accessor members must have a return type and cannot be Unit.",
               )
             } else if (returnType.isNothing) {
               reporter.reportOn(
                 callable.source,
-                MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                 "Graph accessor members cannot return Nothing.",
               )
             }
@@ -536,7 +534,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
 
             val scopeAnnotations = callable.allAnnotations().scopeAnnotations(session)
             for (scopeAnnotation in scopeAnnotations) {
-              reporter.reportOn(scopeAnnotation.fir.source, MetroDiagnostics.SCOPED_GRAPH_ACCESSOR)
+              reporter.reportOn(scopeAnnotation.fir.source, metroDiagnostics.SCOPED_GRAPH_ACCESSOR)
             }
           }
 
@@ -545,7 +543,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
             if (!callable.resolvedReturnTypeRef.coneType.isUnit) {
               reporter.reportOn(
                 callable.resolvedReturnTypeRef.source,
-                MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                 "Inject functions must not return anything other than Unit.",
               )
             }
@@ -563,7 +561,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
                 if (isInjected) {
                   reporter.reportOn(
                     parameter.source,
-                    MetroDiagnostics.SUSPICIOUS_MEMBER_INJECT_FUNCTION,
+                    metroDiagnostics.SUSPICIOUS_MEMBER_INJECT_FUNCTION,
                     "Injected class '${clazz.classId.asSingleFqName()}' is constructor-injected and can be instantiated by Metro directly, so this inject function is unnecessary.",
                   )
                 }
@@ -571,7 +569,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
                 if (annotations.isOptionalBinding) {
                   reporter.reportOn(
                     callable.source,
-                    MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                    metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                     "Injector functions cannot be annotated with @OptionalBinding.",
                   )
                 }
@@ -581,7 +579,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
                   ?.let {
                     reporter.reportOn(
                       it.source ?: parameter.source,
-                      MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                      metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                       "Injector function parameters cannot be annotated with @OptionalBinding.",
                     )
                   }
@@ -591,7 +589,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
                 // TODO Not actually sure what dagger does. Maybe we should support this?
                 reporter.reportOn(
                   callable.source,
-                  MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                  metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
                   "Inject functions must have exactly one parameter.",
                 )
               }
@@ -636,7 +634,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
       if (isFactoryName && hasNoInputs && hasNoReceiver) {
         reporter.reportOn(
           function.source,
-          MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+          metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
           "Metro generates a `factory()` function in this companion object that returns `${creator.classId.shortClassName}`. Remove this function or give it parameters.",
         )
       }
@@ -668,7 +666,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         if (overlaps.isNotEmpty()) {
           reporter.reportOn(
             source ?: parentGraph.source,
-            MetroDiagnostics.GRAPH_CREATORS_ERROR,
+            metroDiagnostics.GRAPH_CREATORS_ERROR,
             buildString {
               appendLine(
                 "Graph extension '${graphExtension.classId.asSingleFqName()}' has overlapping aggregation scopes with parent graph '${parentGraph.classId.asSingleFqName()}':",
@@ -687,7 +685,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         if (overlaps.isNotEmpty()) {
           reporter.reportOn(
             source ?: parentGraph.source,
-            MetroDiagnostics.GRAPH_CREATORS_ERROR,
+            metroDiagnostics.GRAPH_CREATORS_ERROR,
             buildString {
               appendLine(
                 "Graph extension '${graphExtension.classId.asSingleFqName()}' has overlapping scope annotations with parent graph '${parentGraph.classId.asSingleFqName()}':",
@@ -712,7 +710,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     if (!isEffectivelyOpen) {
       reporter.reportOn(
         source,
-        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
         "@OptionalBinding accessors must be open or abstract.",
       )
     }
@@ -721,7 +719,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     if (!hasBody) {
       reporter.reportOn(
         source,
-        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
         "@OptionalBinding accessors must have a default body.",
       )
     }
@@ -735,7 +733,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
   }
 
   /** Reports static functions that share a generated graph creator's platform signature. */
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkStaticCreatorCollisions(graph: FirClass) {
     val session = context.session
     val companionMode = session.metroFirBuiltIns.options.companionMode
@@ -777,7 +775,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     graph.processAllDeclarations(session) { symbol ->
       if (
         symbol is FirNamedFunctionSymbol &&
-          with(compatContext) { symbol.isCompanionBlockMemberCompat }
+          with(session.compatContext) { symbol.isCompanionBlockMemberCompat }
       ) {
         candidates += symbol
       }
@@ -807,9 +805,9 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
       val source = function.source ?: continue
       val renamed = nameAnnotation?.let { function.getAnnotationByClassId(it, session) }
       val emittedName =
-        with(compatContext) { renamed?.getStringArgumentCompat("name".asName(), session) }
+        with(session.compatContext) { renamed?.getStringArgumentCompat("name".asName(), session) }
       // Kotlin resolves block members by source name. Platforms use the @JvmName or @JsName.
-      val isBlockMember = with(compatContext) { function.isCompanionBlockMemberCompat }
+      val isBlockMember = with(session.compatContext) { function.isCompanionBlockMemberCompat }
       val hasSourceConflict = isBlockMember && function.name == creatorName
       val platformName = emittedName ?: function.name.asString()
       val hasPlatformNameConflict = platformName == creatorName.asString()
@@ -856,7 +854,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         }
       reporter.reportOn(
         source,
-        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
         "Function `${function.name}`$renamedNote in $graphName's $location has the same platform signature as the graph creator `$creatorName` that Metro generates in $creatorLocation. Change its name or parameters, or use a different `companion-mode`.",
       )
     }

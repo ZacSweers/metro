@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity.ERROR
@@ -153,16 +152,18 @@ internal fun <A : Any> IrMetroContext.reportCompat(
     if (sourceElement != null) {
       // TODO https://youtrack.jetbrains.com/issue/KT-83491
       // val sourcelessFactory = factory.asSourcelessFactory()
-      val sourcelessFactory = MetroDiagnostics.SOURCELESS_METRO_ERROR
-      if (supportsSourcelessIrDiagnostics) {
-        diagnosticReporter.reportCompat(sourcelessFactory, a as String)
+      val sourcelessFactory = metroDiagnostics.SOURCELESS_METRO_ERROR
+      if (compatContext.supportsSourcelessIrDiagnostics) {
+        with(compatContext) { diagnosticReporter.reportCompat(sourcelessFactory, a as String) }
       } else {
         val diagnostic =
-          sourcelessFactory.createCompat(
-            a as String,
-            effectiveDeclaration.locationOrNull(),
-            languageVersionSettings,
-          )
+          with(compatContext) {
+            sourcelessFactory.createCompat(
+              a as String,
+              effectiveDeclaration.locationOrNull(),
+              languageVersionSettings,
+            )
+          }
         @Suppress("DEPRECATION")
         reportDiagnosticToMessageCollector(
           diagnostic!!,
@@ -174,7 +175,8 @@ internal fun <A : Any> IrMetroContext.reportCompat(
       return
     }
     // Apply configured warning levels before sending diagnostics to the collector.
-    val effectiveSeverity = factory.getEffectiveSeverityCompat(languageVersionSettings)
+    val effectiveSeverity =
+      with(compatContext) { factory.getEffectiveSeverityCompat(languageVersionSettings) }
     if (effectiveSeverity == null) {
       return
     }
@@ -210,7 +212,7 @@ internal fun <A : Any> IrMetroContext.reportCompat(
       }
     @Suppress("DEPRECATION") metroMessageCollector.report(severity, message, location)
   } else {
-    diagnosticReporter.reportAt(effectiveDeclaration, factory, a)
+    with(compatContext) { diagnosticReporter.reportAt(effectiveDeclaration, factory, a) }
   }
 
   if (reportedSeverity == Severity.ERROR) {

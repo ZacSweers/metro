@@ -3,9 +3,8 @@
 package dev.zacsweers.metro.compiler
 
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
-import dev.zacsweers.metro.compiler.fir.irReportedDiagnosticNames
-import dev.zacsweers.metro.compiler.fir.metroDiagnosticNames
-import dev.zacsweers.metro.compiler.internal.isTopLevelFirGenerationSupported
+import dev.zacsweers.metro.compiler.fir.DiagnosticNames
+import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import org.jetbrains.kotlin.compiler.plugin.AbstractCliOption
 import org.jetbrains.kotlin.compiler.plugin.CliOption
 import org.jetbrains.kotlin.config.CompilerConfiguration
@@ -130,6 +129,7 @@ internal fun MetroOptions.validate(
 
 internal fun MetroOptions.validateDiagnosticLevels(
   configuration: CompilerConfiguration,
+  diagnostics: MetroDiagnostics,
   onError: (String) -> Unit,
 ): Boolean {
   var valid = true
@@ -143,11 +143,16 @@ internal fun MetroOptions.validateDiagnosticLevels(
     valid = false
   }
 
+  if (diagnosticLevels.isEmpty()) {
+    return valid
+  }
+
+  val names = DiagnosticNames(diagnostics)
   for (name in diagnosticLevels.keys) {
-    if (name !in metroDiagnosticNames) {
+    if (name !in names.metroDiagnosticNames) {
       onError("diagnostic-level references unknown Metro diagnostic $name.")
       valid = false
-    } else if (name in irReportedDiagnosticNames) {
+    } else if (name in names.irReportedDiagnosticNames) {
       onError(
         "diagnostic-level does not support $name because it is reported in IR. " +
           "Only diagnostics reported in FIR are supported.",
@@ -192,43 +197,4 @@ private fun MetroOptions.validateKotlinJsIC(
     return false
   }
   return true
-}
-
-/** Minimum Kotlin version on the 2.3.x line that supports JS IC with top-level declarations. */
-private val MIN_KOTLIN_2_3_JS_IC = KotlinToolingVersion("2.3.21-RC")
-
-/** Minimum Kotlin dev version on the 2.4.x line that supports JS IC with top-level declarations. */
-private val MIN_KOTLIN_2_4_DEV_JS_IC = KotlinToolingVersion("2.4.0-dev-8064")
-
-/**
- * Minimum Kotlin non-dev version on the 2.4.x line that supports JS IC with top-level declarations.
- */
-private val MIN_KOTLIN_2_4_JS_IC = KotlinToolingVersion("2.4.0-Beta2")
-
-private val MIN_KOTLIN_OMIT_REDUNDANT_MIRRORS = KotlinToolingVersion("2.4.0")
-
-internal fun kotlinVersionSupportsOmittingRedundantMirrors(version: KotlinToolingVersion): Boolean {
-  return version >= MIN_KOTLIN_OMIT_REDUNDANT_MIRRORS
-}
-
-internal fun kotlinVersionSupportsTopLevelFirGen(version: KotlinToolingVersion): Boolean {
-  val isDevVersion = version.maturity == KotlinToolingVersion.Maturity.DEV
-  return isTopLevelFirGenerationSupported(isDevVersion) { minimumVersion ->
-    version >= KotlinToolingVersion(minimumVersion)
-  }
-}
-
-private fun kotlinVersionSupportsJsIC(version: KotlinToolingVersion): Boolean {
-  if (version.major > 2) return true // ... if K3 ever happens
-  return when (version.minor) {
-    in 0..2 -> false
-    3 -> version >= MIN_KOTLIN_2_3_JS_IC
-    4 ->
-      if (version.maturity == KotlinToolingVersion.Maturity.DEV) {
-        version >= MIN_KOTLIN_2_4_DEV_JS_IC
-      } else {
-        version >= MIN_KOTLIN_2_4_JS_IC
-      }
-    else -> true // 2.5+
-  }
 }

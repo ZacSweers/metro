@@ -17,7 +17,6 @@ import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.BindingContainer
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
@@ -33,6 +32,7 @@ import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.ProviderFactory.Companion.lookupRealDeclaration
 import dev.zacsweers.metro.compiler.ir.ProviderTypeParameterOrder
+import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.addBackingFieldTo
 import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
 import dev.zacsweers.metro.compiler.ir.addHiddenFromObjCAnnotation
@@ -684,7 +684,9 @@ internal class BindingContainerTransformer(
         } ?: factoryCls.kotlinFqName.asString()
 
       // Relative path example: provider-factories/dev/zac/feature/Outer.Inner$$Factory.kt
-      writeDiagnostic("provider-factories", "$factoryPath.kt") { factoryCls.metroDumpKotlinLike() }
+      writeDiagnostic("provider-factories", "$factoryPath.kt") {
+        with(compatContext) { factoryCls.metroDumpKotlinLike() }
+      }
     }
 
     generatedFactories[reference.callableId] = providerFactory
@@ -1197,7 +1199,7 @@ internal class BindingContainerTransformer(
                   }
                   reportCompat(
                     decl,
-                    MetroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION,
+                    metroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION,
                     message,
                   )
                   // Cache the failure so subsequent lookups don't re-report the same diagnostic.
@@ -1208,6 +1210,7 @@ internal class BindingContainerTransformer(
 
                 providerFactories[callableId] =
                   ProviderFactory.Dagger(
+                    compatContext = compatContext,
                     factoryClass = factoryClass.owner,
                     typeKey = transformedTypeKey,
                     contextualTypeKey = contextKey.withIrTypeKey(transformedTypeKey),
@@ -1239,7 +1242,7 @@ internal class BindingContainerTransformer(
           if (subcomponents.isNotEmpty()) {
             reportCompat(
               declaration,
-              MetroDiagnostics.METRO_WARNING,
+              metroDiagnostics.METRO_WARNING,
               "Included Dagger module '${declarationFqName}' declares a `subcomponents` parameter but this will be ignored by Metro in interop.",
             )
           }
@@ -1270,7 +1273,7 @@ internal class BindingContainerTransformer(
           appendLine()
           append("Run Metro's compiler for the upstream module.")
         }
-        reportCompat(declaration, MetroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION, message)
+        reportCompat(declaration, metroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION, message)
         // Cache the failure so subsequent lookups don't re-report the same diagnostic.
         cache.putIfAbsent(declarationFqName, Optional.empty())
         return null
@@ -1290,7 +1293,7 @@ internal class BindingContainerTransformer(
               if (options.generateClassesInIr) {
                 reportCompat(
                   declaration,
-                  MetroDiagnostics.METRO_ERROR,
+                  metroDiagnostics.METRO_ERROR,
                   "Invisible provider factory metadata for $classId is not supported when " +
                     "generateClassesInIr is enabled. Recompile upstream modules with the same " +
                     "Metro compiler options.",

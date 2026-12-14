@@ -18,6 +18,7 @@ import dev.zacsweers.metro.compiler.diagnostics.render.DiagnosticRenderer
 import dev.zacsweers.metro.compiler.diagnostics.render.SourceFileCache
 import dev.zacsweers.metro.compiler.diagnostics.render.renderProfileFor
 import dev.zacsweers.metro.compiler.diagnostics.render.resolveDiagnosticsRenderMode
+import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionDecorator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.RuntimeTracingBindingExpressionDecorator
 import dev.zacsweers.metro.compiler.tracing.TraceContext
@@ -204,6 +205,7 @@ internal interface IrDependencyGraph {
       @Provides lookupTracker: LookupTracker?,
       @Provides expectActualTracker: ExpectActualTracker,
       @Provides compatContext: CompatContext,
+      @Provides diagnostics: MetroDiagnostics,
       @Provides moduleFragment: IrModuleFragment,
       @Provides pluginContext: IrPluginContext,
       @Provides traceContext: TraceContext,
