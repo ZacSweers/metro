@@ -23,6 +23,7 @@ Changelog
 - **[Compiler]** Keep log and lookup entries from every session and fragment in a compilation.
 - **[FIR]** Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like `kotlin.Result`, when a declaration or explicit import in the file has the same name.
 - **[FIR]** Metro incorrectly marked the generated `invoke()` method for injected composable functions with `@Stable`. It now uses `@NonRestartableComposable`.
+- **[FIR]** Pick up Circuit and Hilt contributions that become visible after the IDE first queries a module.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[IR]** Report duplicate bindings instead of crashing when two accessors on the same `@Includes` input supply the same binding, such as `Lazy<T>` and `T`.

@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.copyTypeParametersFrom
+import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
@@ -63,8 +64,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
     register(session.predicates.providesAnnotationPredicate)
   }
 
-  private val providerFactoryClassIdsToCallables = mutableMapOf<ClassId, ProviderCallable>()
-  private val providerFactoryClassIdsToSymbols = mutableMapOf<ClassId, FirClassLikeSymbol<*>>()
+  private val providerFactoryClassIdsToCallables = session.firValues<ClassId, ProviderCallable>()
 
   override fun getCallableNamesForClass(
     classSymbol: FirClassSymbol<*>,
@@ -102,7 +102,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
     return if (classSymbol.hasOrigin(Keys.ProviderFactoryCompanionDeclaration)) {
       // It's a factory's companion object
       emptySet()
-    } else if (classSymbol.classId in providerFactoryClassIdsToCallables) {
+    } else if (classSymbol.hasOrigin(Keys.ProviderFactoryClassDeclaration)) {
       // It's a generated factory, give it a companion object if it isn't going to be an object
       if (classSymbol.classKind.isObject) {
         emptySet()
@@ -130,7 +130,7 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
             )
           val simpleName = classId.shortClassName
           simpleName.also {
-            providerFactoryClassIdsToCallables[classId] = providerCallable
+            providerFactoryClassIdsToCallables.getValue(classId, providerCallable)
           }
         }
     }
@@ -144,10 +144,11 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
     return if (name == SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT) {
       // It's a factory's companion object, just generate the declaration
       createCompanionObject(owner, Keys.ProviderFactoryCompanionDeclaration).symbol
-    } else if (owner.classId.createNestedClassId(name) in providerFactoryClassIdsToCallables) {
+    } else {
       // It's a factory class itself
       val classId = owner.classId.createNestedClassId(name)
-      val sourceCallable = providerFactoryClassIdsToCallables[classId] ?: return null
+      val sourceCallable =
+        providerFactoryClassIdsToCallables.getValueIfComputed(classId) ?: return null
 
       val classKind =
         if (sourceCallable.shouldGenerateObject) {
@@ -173,9 +174,6 @@ internal class ProvidesFactoryFirGenerator(session: FirSession, compatContext: C
           )
         }
         .symbol
-        .also { providerFactoryClassIdsToSymbols[it.classId] = it }
-    } else {
-      null
     }
   }
 

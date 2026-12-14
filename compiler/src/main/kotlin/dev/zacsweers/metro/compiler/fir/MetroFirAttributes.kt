@@ -2,12 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.MetroAnnotations
 import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirClass
-import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataRegistry
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -29,13 +27,6 @@ internal object MetroFirAttributes {
    * members from metadata, so Metro publishes their bindings through a mirror.
    */
   object IsAttachedExtensionMember : FirDeclarationDataKey()
-
-  /**
-   * Caches the full-kinds [MetroAnnotations] resolution for a declaration. Only populated through
-   * the `context(CheckerContext)` overload of `metroAnnotations` as this isn't safe to cache in FIR
-   * gen..
-   */
-  object MetroAnnotationsCache : FirDeclarationDataKey()
 }
 
 internal var FirClass.isExtensionGenerated: Boolean? by
@@ -67,6 +58,3 @@ internal val IrSimpleFunction.isAttachedExtensionMember: Boolean
 
 internal val IrClass.isExtensionGenerated: Boolean
   get() = (metadata as? FirMetadataSource.Class)?.fir?.isExtensionGenerated == true
-
-internal var FirDeclaration.metroAnnotationsCache: MetroAnnotations<MetroFirAnnotation>? by
-  FirDeclarationDataRegistry.data(MetroFirAttributes.MetroAnnotationsCache)

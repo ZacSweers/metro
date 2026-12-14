@@ -36,17 +36,9 @@ internal class MetroFirBuiltIns(
   /** Finds supertypes that Kotlin hasn't resolved yet. */
   val supertypeLookup = FirSupertypeLookup(session)
 
-  /** Resolves contribution annotation arguments in the contributing class's scope. */
-  val contributionResolverFactory by lazy { MetroFirTypeResolver.forContributions(session) }
-
   /** Shared so supertype generation and extension-generated graphs use the same caches. */
   val contributionSupertypes by lazy {
     ContributionSupertypes(session, compatContext, loadExternalContributionExtensions)
-  }
-
-  /** Resolves a typealias RHS in the alias declaration's own file and importing scopes. */
-  internal val typeAliasResolverFactory by memoize {
-    MetroFirTypeResolver.Factory(session).caching()
   }
 
   private val firDriver by lazy {

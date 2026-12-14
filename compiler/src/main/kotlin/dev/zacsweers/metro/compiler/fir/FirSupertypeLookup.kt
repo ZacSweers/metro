@@ -96,8 +96,7 @@ internal class FirSupertypeLookup(private val session: FirSession) {
           part(name)
         }
       }
-    val typeResolver =
-      session.metroFirBuiltIns.typeAliasResolverFactory.create(owner) ?: return null
+    val typeResolver = session.metroFirCaches.typeResolverFactory.create(owner) ?: return null
     val classifierId = typeResolver.resolveType(classifierTypeRef).classId ?: return null
     return expandedRegularClassOrNull(classifierId)
   }

@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.allSessions
 import dev.zacsweers.metro.compiler.fir.annotationsIn
+import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.predicates
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
@@ -27,21 +28,15 @@ public class CircuitContributionExtension(
   compatContext: CompatContext,
 ) : MetroContributionExtension, CompatContext by compatContext {
 
-  private val circuitInjectAnnotatedSymbols by lazy {
-    session.allSessions.flatMap {
-      it.predicateBasedProvider.getSymbolsByPredicate(it.predicates.circuitInjectPredicate)
-    }
-  }
-
-  private val annotatedClasses by lazy {
-    circuitInjectAnnotatedSymbols.filterIsInstance<FirRegularClassSymbol>().toList()
-  }
-
-  private val annotatedFunctions by lazy {
-    circuitInjectAnnotatedSymbols
-      .filterIsInstance<FirNamedFunctionSymbol>()
-      .filter { it.callableId.classId == null } // Only top-level functions
-      .toList()
+  private val annotatedSymbols by session.cliCached {
+    val symbols =
+      session.allSessions.flatMap {
+        it.predicateBasedProvider.getSymbolsByPredicate(it.predicates.circuitInjectPredicate)
+      }
+    val classes = symbols.filterIsInstance<FirRegularClassSymbol>()
+    val functions =
+      symbols.filterIsInstance<FirNamedFunctionSymbol>().filter { it.callableId.classId == null }
+    classes to functions
   }
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
@@ -53,6 +48,8 @@ public class CircuitContributionExtension(
     typeResolverFactory: MetroFirTypeResolver.Factory,
   ): List<MetroContributionExtension.Contribution> {
     val contributions = mutableListOf<MetroContributionExtension.Contribution>()
+
+    val (annotatedClasses, annotatedFunctions) = annotatedSymbols
 
     // Process annotated classes
     for (classSymbol in annotatedClasses) {
