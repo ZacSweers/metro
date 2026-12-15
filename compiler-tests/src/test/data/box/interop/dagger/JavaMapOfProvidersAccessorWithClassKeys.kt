@@ -1,5 +1,5 @@
-// MODULE: lib
-// ENABLE_DAGGER_KSP
+// ENABLE_DAGGER_INTEROP
+// ENABLE_KCLASS_TO_CLASS_INTEROP
 
 // FILE: IThing.java
 public interface IThing {}
@@ -15,23 +15,13 @@ public abstract class IThingsModule {
   abstract Map<Class<?>, IThing> things();
 }
 
-// FILE: Dispatcher.java
+// FILE: ThingsHolder.java
 import java.util.Map;
-import javax.inject.Inject;
 import javax.inject.Provider;
 
-public final class Dispatcher {
-  public final Map<Class<?>, Provider<IThing>> things;
-
-  @Inject
-  Dispatcher(Map<Class<?>, Provider<IThing>> things) {
-    this.things = things;
-  }
+public interface ThingsHolder {
+  Map<Class<?>, Provider<IThing>> things();
 }
-
-// MODULE: main(lib)
-// ENABLE_DAGGER_INTEROP
-// ENABLE_KCLASS_TO_CLASS_INTEROP
 
 // FILE: main.kt
 import dagger.Binds
@@ -47,12 +37,10 @@ interface ThingModule {
 }
 
 @DependencyGraph(bindingContainers = [IThingsModule::class, ThingModule::class])
-interface AppGraph {
-  val dispatcher: Dispatcher
-}
+interface AppGraph : ThingsHolder
 
 fun box(): String {
-  val things = createGraph<AppGraph>().dispatcher.things
+  val things = createGraph<AppGraph>().things()
   assertEquals(setOf<Class<*>>(Thing::class.java), things.keys)
   assertIs<Thing>(things.getValue(Thing::class.java).get())
   return "OK"
