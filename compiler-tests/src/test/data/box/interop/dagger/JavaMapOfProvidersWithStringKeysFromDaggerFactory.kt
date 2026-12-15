@@ -1,8 +1,3 @@
-// A Dagger-generated factory requests a Java `Map<String, Provider<IThing>>`. Metro should satisfy
-// it with the map multibinding declared by a Java `@Multibinds` and contributed from Kotlin with a
-// string key. Unlike JavaMapOfProvidersWithClassKeysFromDaggerFactory, this doesn't involve
-// KClass/Class interop.
-
 // MODULE: lib
 // ENABLE_DAGGER_KSP
 
