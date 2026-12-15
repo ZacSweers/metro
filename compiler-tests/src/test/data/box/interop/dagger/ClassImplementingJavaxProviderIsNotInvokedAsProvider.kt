@@ -1,14 +1,9 @@
 // ENABLE_DAGGER_INTEROP
-// A class that implements javax.inject.Provider is still a plain value when it is injected. Metro
-// must not treat the instance as a provider and invoke it. This is easy to miss when the binding is
-// reached through an alias (IThing -> Thing), because the generated expression's type (Thing)
-// differs from the requested type (IThing).
 
 import javax.inject.Provider
 
 interface IThing
 
-// ExposeImplBinding keeps Thing directly requestable when contribution providers are enabled.
 @ExposeImplBinding
 @Inject
 @ContributesBinding(AppScope::class, binding = binding<IThing>())
@@ -18,7 +13,6 @@ class Thing : IThing, Provider<Thing> {
 
 interface IScopedThing
 
-// Scoped bindings are stored as Metro providers, which must still be invoked.
 @SingleIn(AppScope::class)
 @ExposeImplBinding
 @Inject
