@@ -159,4 +159,5 @@
 # Android Studio Stingray 1 | 2026.3.1 Canary 4 (canary)
 # Android Studio Stingray 1 | 2026.3.1 Canary 5 (canary)
 # Android Studio Stingray 1 | 2026.3.1 Canary 6 (canary)
+# Android Studio Stingray 1 | 2026.3.1 RC 1 (beta)
 2.5.255-dev-255=2.5.0-dev-9507
