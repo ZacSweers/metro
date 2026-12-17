@@ -26,18 +26,17 @@ import dev.zacsweers.metro.compiler.ir.graph.IrBinding.ConstructorInjected
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding.MembersInjected
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding.Provided
 import dev.zacsweers.metro.compiler.ir.injectedFunctionOrNull
-import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.render
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrFunction
-import org.jetbrains.kotlin.ir.declarations.IrProperty
-import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 
 /** IR metadata, source-location, and stack-rendering adapter for shared suspend validation. */
 internal class IrSuspendBindingValidator(
@@ -381,8 +380,8 @@ internal fun IrDeclaration.originalDeclarationIfOverride(): IrDeclaration {
       val originalParent = parent.expectAs<IrFunction>().originalDeclarationIfOverride()
       originalParent.expectAs<IrFunction>().parameters[indexInParameters]
     }
-    is IrSimpleFunction if isFakeOverride -> overriddenSymbolsSequence().last().owner
-    is IrProperty if isFakeOverride -> overriddenSymbolsSequence().last().owner
+
+    is IrOverridableDeclaration<*> if isFakeOverride -> resolveFakeOverrideMaybeAbstract() ?: this
     else -> this
   }
 }

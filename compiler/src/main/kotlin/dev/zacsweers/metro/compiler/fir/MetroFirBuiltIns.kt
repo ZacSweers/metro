@@ -164,7 +164,7 @@ internal class MetroFirBuiltIns(
   }
 
   val nonRestartableComposable by memoize {
-    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.Stable)
+    session.symbolProvider.getClassLikeSymbolByClassId(Symbols.ClassIds.NonRestartableComposable)
       as FirRegularClassSymbol
   }
 

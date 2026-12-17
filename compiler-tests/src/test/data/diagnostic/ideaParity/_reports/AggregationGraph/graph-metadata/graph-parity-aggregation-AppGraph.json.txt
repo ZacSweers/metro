@@ -316,7 +316,7 @@
       "nameHint": "setOfEmptyElement",
       "dependencies": [],
       "isSynthetic": false,
-      "declaration": "emptyElements1596672316",
+      "declaration": "emptyElements",
       "multibinding": {
         "type": "SET",
         "allowEmpty": true,
@@ -705,13 +705,13 @@
       "outcome": "selected",
       "candidates": [
         {
-          "id": "55:kotlin/collections/Set<parity/aggregation/EmptyElement>|167:parity.aggregation.AggregateBindings.BindsMirror.emptyElements1596672316(parity/aggregation/AggregateBindings): kotlin/collections/Set<parity/aggregation/EmptyElement>",
+          "id": "55:kotlin/collections/Set<parity/aggregation/EmptyElement>|145:parity.aggregation.AggregateBindings.emptyElements(parity/aggregation/AggregateBindings): kotlin/collections/Set<parity/aggregation/EmptyElement>",
           "key": "kotlin/collections/Set<parity/aggregation/EmptyElement>",
           "status": "selected",
           "reason": "selected_multibinding",
           "declaration": {
-            "id": "parity.aggregation.AggregateBindings.BindsMirror.emptyElements1596672316(parity/aggregation/AggregateBindings): kotlin/collections/Set<parity/aggregation/EmptyElement>",
-            "label": "parity.aggregation.AggregateBindings.BindsMirror.emptyElements1596672316"
+            "id": "parity.aggregation.AggregateBindings.emptyElements(parity/aggregation/AggregateBindings): kotlin/collections/Set<parity/aggregation/EmptyElement>",
+            "label": "parity.aggregation.AggregateBindings.emptyElements"
           },
           "relatedDeclarations": [],
           "details": [],
