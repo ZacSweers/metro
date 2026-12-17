@@ -68,7 +68,6 @@ import java.util.Objects
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
-import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.declarations.addFunction
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
@@ -102,14 +101,12 @@ import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.functions
-import org.jetbrains.kotlin.ir.util.isLocal
 import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.remapTypes
-import org.jetbrains.kotlin.ir.visitors.IrTransformer
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
@@ -134,7 +131,7 @@ internal class ContributionIrTransformer(
   private val injectedClassTransformer: InjectedClassTransformer,
   private val membersInjectorTransformer: MembersInjectorTransformer,
   traceScope: TraceScope,
-) : IrTransformer<IrContributionData>(), IrMetroContext by context, TraceScope by traceScope {
+) : IrMetroContext by context, TraceScope by traceScope {
 
   private val transformedContributions = mutableSetOf<ClassId>()
   /**
@@ -152,13 +149,8 @@ internal class ContributionIrTransformer(
    */
   private val contributionsByClass = mutableMapOf<ClassId, Map<ClassId, Set<Contribution>>>()
 
-  override fun visitClass(declaration: IrClass, data: IrContributionData): IrStatement {
-    val shouldSkip = declaration.isLocal
-    if (shouldSkip) {
-      return declaration
-    }
-
-    return trace("Visit ${declaration.name}") {
+  fun processClass(declaration: IrClass, data: IrContributionData) {
+    trace("Visit ${declaration.name}") {
       trace("Transform ${declaration.name} bindings") {
         val isBindingContainer by irLazy { declaration.isBindingContainer() }
 
@@ -209,8 +201,6 @@ internal class ContributionIrTransformer(
           }
         }
       }
-
-      return@trace super.visitClass(declaration, data)
     }
   }
 

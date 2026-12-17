@@ -11,8 +11,8 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 
 /**
  * Places multibinding helpers by the number of additions they generate. The property shard planner
- * counts a whole collection as one key and may omit all its inlined entries. Keep a separate count
- * for the helper bodies so one large collection can't fill a single class.
+ * counts a whole collection as one key and may omit all its inlined entries. Each helper uses the
+ * space left after counting the shard's properties and earlier helpers.
  */
 internal class MultibindingShards(
   private val context: IrMetroContext,
@@ -20,7 +20,7 @@ internal class MultibindingShards(
   private val classNames: NameAllocator,
 ) {
   private val used = MutableObjectIntMap<IrClass>()
-  private val available = ArrayDeque<IrClass>()
+  private val available = mutableListOf<IrClass>()
 
   /** Shards containing only static helpers have no graph field or initialization step. */
   var additionalShardCount = 0
@@ -28,9 +28,12 @@ internal class MultibindingShards(
 
   /** Lets helpers that don't fit in their own class go into the graph's property shards. */
   fun registerShards(result: ShardResult) {
-    if (!result.isGraphAsShard) {
-      for (shard in result.shards) {
-        available.addLast(shard.shardClass)
+    for (shard in result.shards) {
+      used[shard.shardClass] = shard.properties.size
+
+      val hasRoom = shard.properties.size < context.options.keysPerGraphShard
+      if (!result.isGraphAsShard && hasRoom) {
+        available.add(shard.shardClass)
       }
     }
   }
@@ -41,14 +44,19 @@ internal class MultibindingShards(
       return receiver
     }
 
-    // Fill existing shards before adding a class for builders whose entries have no properties.
-    while (available.isNotEmpty()) {
-      val shard = available.first()
-      if (reserve(shard, entryCount)) {
-        return shard
+    // A smaller helper can still fit in a shard that has too little space for this one.
+    val candidates = available.iterator()
+
+    while (candidates.hasNext()) {
+      val shard = candidates.next()
+      val fits = reserve(shard, entryCount)
+      if (used[shard] >= context.options.keysPerGraphShard) {
+        candidates.remove()
       }
 
-      available.removeFirst()
+      if (fits) {
+        return shard
+      }
     }
 
     val shard =
@@ -57,7 +65,11 @@ internal class MultibindingShards(
           addDefaultConstructor()
         }
       }
-    available.addLast(shard)
+
+    if (entryCount < context.options.keysPerGraphShard) {
+      available.add(shard)
+    }
+
     additionalShardCount++
     used[shard] = entryCount
 

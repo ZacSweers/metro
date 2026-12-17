@@ -7,6 +7,8 @@ import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFile
+import org.jetbrains.kotlin.fir.diagnostics.ConeSimpleDiagnostic
+import org.jetbrains.kotlin.fir.diagnostics.DiagnosticKind
 import org.jetbrains.kotlin.fir.resolve.ScopeSession
 import org.jetbrains.kotlin.fir.resolve.SupertypeSupplier
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
@@ -285,8 +287,13 @@ private class OwnerTypeResolver(
       return fileResolver.resolveType(typeRef)
     }
 
-    // An owner without a source file can still supply Kotlin's original error type.
-    return checkNotNull(type) { "No resolver for $typeRef in ${owner.classId}" }
+    if (type != null) {
+      return type
+    }
+
+    return ConeErrorType(
+      ConeSimpleDiagnostic("No resolver for this type in ${owner.classId}", DiagnosticKind.Other),
+    )
   }
 }
 

@@ -10,13 +10,45 @@ interface AppGraph {
 
       }
 
-      internal companion fun addMultibindingChunk(owner: Shard2, builder: MapProviderFactory.Builder<Int, String>, graph: Impl) {
-        builder.put(key = 3, providerOfValue = owner.#thirdProvider)
+      internal companion fun addMultibindingChunk(owner: Shard2, builder: MutableMap<Int, String>) {
+        builder.put(key = 1, value = owner.#graph.#shard1.#firstProvider.invoke())
+        builder.put(key = 2, value = owner.#graph.#shard1.#secondProvider.invoke())
       }
 
     }
 
     private class MultibindingShard2 {
+      constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      internal companion fun addMultibindingChunk(owner: Shard2, builder: MapProviderFactory.Builder<Int, String>, graph: Impl) {
+        builder.put(key = 1, providerOfValue = graph.#shard1.#firstProvider)
+        builder.put(key = 2, providerOfValue = graph.#shard1.#secondProvider)
+      }
+
+    }
+
+    private class MultibindingShard3 {
+      constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      internal companion fun addMultibindingChunk(owner: Shard2, builder: MapProviderFactory.Builder<Int, String>, graph: Impl) {
+        builder.put(key = 3, providerOfValue = owner.#thirdProvider)
+      }
+
+      internal companion fun addMultibindingChunk2(owner: Shard3, builder: MutableSet<Int>) {
+        builder.add(element = owner.#graph.three())
+      }
+
+    }
+
+    private class MultibindingShard4 {
       constructor() /* primary */ {
         super/*Any*/()
         /* <init>() */
@@ -30,28 +62,11 @@ interface AppGraph {
 
     }
 
-    private class MultibindingShard3 {
-      constructor() /* primary */ {
-        super/*Any*/()
-        /* <init>() */
-
-      }
-
-      internal companion fun addMultibindingChunk(owner: Shard3, builder: MutableSet<Int>) {
-        builder.add(element = owner.#graph.three())
-      }
-
-    }
-
     private class Shard1 {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         <this>.#firstProvider = create(instance = graph)
         <this>.#secondProvider = create(instance = graph)
-      }
-
-      internal companion fun addMultibindingChunk(owner: Shard2, builder: MutableMap<Int, String>) {
-        builder.put(key = 3, value = owner.#thirdProvider.invoke())
       }
 
       @MultibindingElement(bindingId = "kotlin/Int|kotlin/String", elementId = "-1117360741#AppGraph.first(AppGraph): kotlin/String")
@@ -75,17 +90,12 @@ interface AppGraph {
         }
       }
 
-      internal fun addMultibindingChunk(builder: MutableMap<Int, String>) {
-        builder.put(key = 1, value = <this>.#graph.#shard1.#firstProvider.invoke())
-        builder.put(key = 2, value = <this>.#graph.#shard1.#secondProvider.invoke())
-      }
-
       internal val graph: Impl
 
       internal val mapOfIntToString: Map<Int, String>
         internal get(): Map<Int, String> {
           return buildMap<Int, String>(capacity = 3, builderAction = local fun MutableMap<Int, String>.<anonymous>() {
-            <this>.addMultibindingChunk(builder = $receiver)
+            addMultibindingChunk(owner = <this>, builder = $receiver)
             addMultibindingChunk(owner = <this>, builder = $receiver)
           }
 )
@@ -104,9 +114,8 @@ interface AppGraph {
         <this>.#graph = graph
       }
 
-      internal companion fun addMultibindingChunk(owner: Shard2, builder: MapProviderFactory.Builder<Int, String>, graph: Impl) {
-        builder.put(key = 1, providerOfValue = graph.#shard1.#firstProvider)
-        builder.put(key = 2, providerOfValue = graph.#shard1.#secondProvider)
+      internal companion fun addMultibindingChunk(owner: Shard2, builder: MutableMap<Int, String>) {
+        builder.put(key = 3, value = owner.#thirdProvider.invoke())
       }
 
       internal val graph: Impl
@@ -116,7 +125,7 @@ interface AppGraph {
           return { // BLOCK
             buildSet<Int>(capacity = 3, builderAction = local fun MutableSet<Int>.<anonymous>() {
               addMultibindingChunk(owner = <this>, builder = $receiver)
-              addMultibindingChunk(owner = <this>, builder = $receiver)
+              addMultibindingChunk2(owner = <this>, builder = $receiver)
             }
 )
           }
@@ -141,13 +150,32 @@ interface AppGraph {
         private val mapOfIntToStringProvider: Provider<Map<Int, Provider<String>>>
           field = { // BLOCK
             val tmp0_builder: MapProviderFactory.Builder<Int, String> = builder<Int, String>(size = 4)
-            addMultibindingChunk(owner = <this>.#childGraphImpl.#appGraphImpl.#shard2, builder = tmp0_builder, graph = <this>.#childGraphImpl.#appGraphImpl)
-            <this>.addMultibindingChunk(builder = tmp0_builder)
-            addMultibindingChunk(owner = <this>.#childGraphImpl.#appGraphImpl.#shard2, builder = tmp0_builder, graph = <this>.#childGraphImpl.#appGraphImpl)
+            val tmp1_ancestorGraph: AppGraph.Impl = <this>.#childGraphImpl.#appGraphImpl
+            addMultibindingChunk(owner = tmp1_ancestorGraph.#shard2, builder = tmp0_builder, graph = tmp1_ancestorGraph)
+            addMultibindingChunk(owner = <this>, builder = tmp0_builder)
+            val tmp2_ancestorGraph: AppGraph.Impl = <this>.#childGraphImpl.#appGraphImpl
+            addMultibindingChunk(owner = tmp2_ancestorGraph.#shard2, builder = tmp0_builder, graph = tmp2_ancestorGraph)
             tmp0_builder.build()
           }
 
         private class MultibindingShard {
+          constructor() /* primary */ {
+            super/*Any*/()
+            /* <init>() */
+
+          }
+
+          internal companion fun addMultibindingChunk(owner: GrandchildGraphImpl, builder: MapProviderFactory.Builder<Int, String>) {
+            builder.put(key = 4, providerOfValue = owner.#fourthProvider)
+          }
+
+          internal companion fun addMultibindingChunk2(owner: GrandchildGraphImpl, builder: MutableSet<Int>) {
+            builder.add(element = owner.four())
+          }
+
+        }
+
+        private class MultibindingShard2 {
           constructor() /* primary */ {
             super/*Any*/()
             /* <init>() */
@@ -166,18 +194,10 @@ interface AppGraph {
 
         }
 
-        private fun addMultibindingChunk(builder: MapProviderFactory.Builder<Int, String>) {
-          builder.put(key = 4, providerOfValue = <this>.#fourthProvider)
-        }
-
-        private fun addMultibindingChunk2(builder: MutableSet<Int>) {
-          builder.add(element = <this>.four())
-        }
-
         override val labels: Map<Int, String>
           override get(): Map<Int, String> {
             return buildMap<Int, String>(capacity = 4, builderAction = local fun MutableMap<Int, String>.<anonymous>() {
-              <this>.#childGraphImpl.#appGraphImpl.#shard2.addMultibindingChunk(builder = $receiver)
+              addMultibindingChunk(owner = <this>.#childGraphImpl.#appGraphImpl.#shard2, builder = $receiver)
               addMultibindingChunk(owner = <this>, builder = $receiver)
               addMultibindingChunk(owner = <this>.#childGraphImpl.#appGraphImpl.#shard2, builder = $receiver)
             }
@@ -188,9 +208,9 @@ interface AppGraph {
           override get(): Set<Int> {
             return { // BLOCK
               buildSet<Int>(capacity = 4, builderAction = local fun MutableSet<Int>.<anonymous>() {
-                <this>.addMultibindingChunk2(builder = $receiver)
+                addMultibindingChunk2(owner = <this>, builder = $receiver)
                 addMultibindingChunk(owner = <this>.#childGraphImpl.#appGraphImpl.#shard3, builder = $receiver)
-                addMultibindingChunk(owner = <this>.#childGraphImpl.#appGraphImpl.#shard3, builder = $receiver)
+                addMultibindingChunk2(owner = <this>.#childGraphImpl.#appGraphImpl.#shard3, builder = $receiver)
               }
 )
             }

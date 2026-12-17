@@ -335,16 +335,18 @@ internal fun IrContextualTypeKey.canonicalize(): IrContextualTypeKey {
 }
 
 context(context: IrMetroContext)
-internal fun IrContextualTypeKey.wrapInProvider(
-  providerType: IrClass = context.metroSymbols.metroProvider.owner,
-): IrContextualTypeKey {
+internal fun IrContextualTypeKey.wrapInProvider(): IrContextualTypeKey =
+  wrapInProvider(context.metroSymbols.metroProvider.owner)
+
+internal fun IrContextualTypeKey.wrapInProvider(providerType: IrClass): IrContextualTypeKey {
+  val providerClassId = providerType.classIdOrFail
   return if (wrappedType is Provider) {
-    if (wrappedType.providerType == providerType) {
+    if (wrappedType.providerType == providerClassId) {
       this
     } else {
       IrContextualTypeKey(
         typeKey,
-        Provider(wrappedType.innerType, providerType.classIdOrFail),
+        Provider(wrappedType.innerType, providerClassId),
         hasDefault,
         rawType?.let {
           // New type with the original type's arguments
@@ -355,7 +357,7 @@ internal fun IrContextualTypeKey.wrapInProvider(
   } else {
     IrContextualTypeKey(
       typeKey,
-      Provider(wrappedType, providerType.classIdOrFail),
+      Provider(wrappedType, providerClassId),
       hasDefault,
       rawType?.let { providerType.typeWith(it) },
     )

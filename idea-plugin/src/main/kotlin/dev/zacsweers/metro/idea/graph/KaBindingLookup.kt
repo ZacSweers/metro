@@ -65,6 +65,9 @@ internal class KaBindingLookup(
   private val session: BindingResolutionSession,
   private val queryContext: GraphQueryContext,
   private val options: MetroOptions,
+  private val onConflictingMultibinds: (KaBinding.Multibinding, KaBinding.Multibinding) -> Unit =
+    { _, _ ->
+    },
   private val resolveParentGraph: (GraphContext) -> ParentGraphLookup? = { null },
 ) {
   private val index = session.index
@@ -604,7 +607,7 @@ internal class KaBindingLookup(
         parent.session,
         parent.queryContext,
         parent.options,
-        resolveParentGraph,
+        resolveParentGraph = resolveParentGraph,
       )
     parentSuspendLookup = lookup
     val analysis = SuspendBindingAnalysis { key, requester ->
@@ -656,13 +659,19 @@ internal class KaBindingLookup(
       element.typeKey
     }
 
+    val allowsEmpty = declarations.firstOrNull { it.allowEmpty }
+    val requiresEntries = declarations.firstOrNull { !it.allowEmpty }
+    if (allowsEmpty != null && requiresEntries != null) {
+      onConflictingMultibinds(allowsEmpty, requiresEntries)
+    }
+
     val anchor = declarations.firstOrNull() ?: contributions.firstOrNull()
     val multibinding =
       KaBinding.Multibinding(
         pointer = anchor?.pointer ?: graph.pointer,
         typeKey = contextKey.typeKey,
         contextualTypeKey = contextKey,
-        allowEmpty = declarations.any { it.allowEmpty },
+        allowEmpty = allowsEmpty != null,
         metroMultibindsAnnotation = declarations.singleOrNull()?.metroMultibindsAnnotation,
         sourceBindings = elementKeys,
         isGraphPrivate = declarations.any { it.isGraphPrivate },

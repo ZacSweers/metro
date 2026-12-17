@@ -1,0 +1,31 @@
+/ConflictingMultibindsAllowEmpty.kt:16:11: error: [Metro/MultibindingConflict] `@Multibinds` declarations for Set<String> disagree on `allowEmpty`
+
+  Allows an empty collection:
+      ConflictingMultibindsAllowEmpty.kt:7:34
+        @Multibinds fun allowingEmpty(): Set<String>
+                                         ~~~~~~~~~~~
+
+  Requires at least one entry:
+      ConflictingMultibindsAllowEmpty.kt:12:15
+        @Multibinds fun requiringEntries(): Set<String>
+                                            ~~~~~~~~~~~
+
+  help: Use the same value for `allowEmpty` on both declarations. It defaults to `false`.
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#multibindingconflict
+
+
+/ConflictingMultibindsAllowEmpty.kt:21:11: error: [Metro/MultibindingConflict] `@Multibinds` declarations for Set<String> disagree on `allowEmpty`
+
+  Allows an empty collection:
+      ConflictingMultibindsAllowEmpty.kt:7:34
+        @Multibinds fun allowingEmpty(): Set<String>
+                                         ~~~~~~~~~~~
+
+  Requires at least one entry:
+      ConflictingMultibindsAllowEmpty.kt:12:15
+        @Multibinds fun requiringEntries(): Set<String>
+                                            ~~~~~~~~~~~
+
+  help: Use the same value for `allowEmpty` on both declarations. It defaults to `false`.
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#multibindingconflict
+

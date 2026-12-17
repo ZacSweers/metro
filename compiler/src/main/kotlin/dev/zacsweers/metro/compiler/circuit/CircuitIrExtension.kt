@@ -15,6 +15,7 @@ import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.finderFor
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
+import dev.zacsweers.metro.compiler.ir.hasStarArgument
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.regularParameters
@@ -51,6 +52,7 @@ import org.jetbrains.kotlin.ir.builders.irTemporary
 import org.jetbrains.kotlin.ir.builders.irWhen
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrField
@@ -186,7 +188,6 @@ public class CircuitIrExtension(
         pluginContext = pluginContext,
         symbols = symbols,
         generateClassesInIr = generateClassesInIr,
-        wrapperTypes = wrapperTypes,
         targetResolver = targetResolver,
         compatContext = compatContext,
       )
@@ -222,11 +223,7 @@ private class CircuitIrFactoryTargetResolver(
       if (targetClass.isAnnotatedWithAny(assistedFactoryAnnotations)) {
         listOf(CircuitIrConstructorParam(CircuitNames.factoryField, targetClass.defaultType))
       } else {
-        val constructor =
-          targetClass.findInjectableConstructor(
-            onlyUsePrimaryConstructor = true,
-            injectAnnotations = injectAnnotations,
-          )
+        val constructor = injectableConstructor(targetClass)
         constructor
           ?.regularParameters
           .orEmpty()
@@ -400,10 +397,20 @@ private class CircuitIrFactoryTargetResolver(
   private fun IrConstructorCall.codegenTarget(): CircuitCodegenTarget? =
     CircuitCodegenTarget.forInjectAnnotation(symbol.owner.parentAsClass.classId)
 
+  fun injectableConstructor(targetClass: IrClass): IrConstructor? =
+    targetClass.findInjectableConstructor(
+      onlyUsePrimaryConstructor = false,
+      injectAnnotations = injectAnnotations,
+    )
+
+  fun isAlreadyWrapped(paramType: IrType): Boolean =
+    wrapperTypes.isCircuitWrapper(
+      paramType.classOrNull?.owner?.classId,
+      paramType.hasStarArgument(),
+    )
+
   private fun injectableParamType(paramType: IrType): IrType {
-    val paramClassId = paramType.classOrNull?.owner?.classId
-    val isAlreadyWrapped = paramClassId in wrapperTypes
-    return if (isAlreadyWrapped) {
+    return if (isAlreadyWrapped(paramType)) {
       paramType
     } else {
       builtinsFinder.findClass(Symbols.ClassIds.metroProvider)!!.typeWith(paramType)
@@ -571,7 +578,6 @@ private class CircuitIrFactoryTransformer(
   private val pluginContext: IrPluginContext,
   private val symbols: CircuitSymbols.Ir,
   private val generateClassesInIr: Boolean,
-  private val wrapperTypes: Set<ClassId>,
   private val targetResolver: CircuitIrFactoryTargetResolver,
   private val compatContext: CompatContext,
 ) : IrElementTransformerVoid(), CompatContext by compatContext {
@@ -769,7 +775,7 @@ private class CircuitIrFactoryTransformer(
       }
       else -> {
         // Class-based factory: instantiate the target class directly, wiring circuit-provided
-        // params from create() and injectable params from factory fields (Provider.invoke()).
+        // params from create() and injectable params from factory fields.
         val factoryType = determineFactoryType(factoryClass, circuitTargetInfo.codegenTarget)
         generateClassInstantiation(function, factoryClass, factoryType, fieldsByName)
       }
@@ -780,7 +786,7 @@ private class CircuitIrFactoryTransformer(
    * Generates instantiation for class-based factories. Constructor params are wired from two
    * sources:
    * - Circuit-provided params (Screen, Navigator, etc.) are matched by type from `create()` params
-   * - Injectable params come from factory backing fields (`Provider<T>.invoke()`)
+   * - Injectable params come from factory backing fields. Plain values use `Provider<T>.invoke()`.
    */
   private fun IrBuilderWithScope.generateClassInstantiation(
     createFunction: IrSimpleFunction,
@@ -797,7 +803,10 @@ private class CircuitIrFactoryTransformer(
     if (targetClass.owner.kind == ClassKind.OBJECT) {
       return irGetObject(targetClass)
     }
-    val constructor = targetClass.constructors.first()
+
+    val constructor =
+      targetResolver.injectableConstructor(targetClass.owner)?.symbol
+        ?: error("Could not find injectable constructor for Circuit target: $targetClassId")
     val ctorParams = constructor.owner.regularParameters
     if (ctorParams.isEmpty()) {
       return irCall(constructor)
@@ -819,13 +828,11 @@ private class CircuitIrFactoryTransformer(
           arguments[ctorParam.indexInParameters] =
             irGet(matchingCreateParam).implicitCastIfNeededTo(ctorParam.type)
         } else {
-          // Injectable: read from factory field and invoke Provider
+          // Injectable: read from the factory field.
           val field = fieldsByName[ctorParam.name] ?: continue
           val fieldGet = irGetField(irGet(thisReceiver), field)
-          val paramClassId = ctorParam.type.classOrNull?.owner?.classId
-          val isAlreadyWrapped = paramClassId in wrapperTypes
           arguments[ctorParam.indexInParameters] =
-            if (isAlreadyWrapped) {
+            if (targetResolver.isAlreadyWrapped(ctorParam.type)) {
               fieldGet
             } else {
               // Wasm requires the call's IR type match the substituted Provider<T>.invoke()
@@ -981,15 +988,10 @@ private class CircuitIrFactoryTransformer(
         val field = fieldsByName[param.name] ?: continue
         val fieldGet = irGetField(irGet(createFunction.dispatchReceiverParameter!!), field)
 
-        // Check if the original function param type is already Provider/Lazy/Function.
-        // If so, the field type matches and we pass it through without invoking.
         val paramType = param.type
-        val paramClassId = paramType.classOrNull?.owner?.classId
-        val isAlreadyWrapped = paramClassId in wrapperTypes
 
         val localVar =
-          if (isAlreadyWrapped) {
-            // Pass through as-is (the field type already matches the param type)
+          if (targetResolver.isAlreadyWrapped(paramType)) {
             irTemporary(fieldGet, nameHint = param.name.asString())
           } else {
             // Provider<T> field, extract via .invoke() once. Wasm requires the call's IR type
@@ -1264,7 +1266,7 @@ private class CircuitIrFactoryTransformer(
 }
 
 // Keep factory declarations and create() bodies in sync with the wrappers recognized by FIR.
-private val ClassIds.circuitWrapperTypes: Set<ClassId>
+internal val ClassIds.circuitWrapperTypes: Set<ClassId>
   get() = buildSet {
     addAll(Symbols.ClassIds.commonMetroProviders)
     addAll(providerTypes)
@@ -1272,6 +1274,10 @@ private val ClassIds.circuitWrapperTypes: Set<ClassId>
     addAll(suspendProviderModelingTypes)
     addAll(suspendLazyTypes)
   }
+
+// Star-projected wrappers request exact bindings for the declared type.
+internal fun Set<ClassId>.isCircuitWrapper(classId: ClassId?, hasStarArgument: Boolean): Boolean =
+  !hasStarArgument && classId in this
 
 private data class CircuitIrConstructorParam(
   val name: Name,

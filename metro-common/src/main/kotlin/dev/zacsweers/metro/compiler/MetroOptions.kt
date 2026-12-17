@@ -1670,16 +1670,18 @@ public class MetroOptions(
       customContributesIntoSetAnnotations
 
   @Transient
-  public val injectLikeAnnotations: Set<ClassId> =
+  public val injectLikeAnnotations: Set<ClassId> = buildSet {
+    addAll(injectAnnotations)
+    addAll(assistedInjectAnnotations)
+
     if (contributesAsInject) {
-      injectAnnotations +
-        assistedInjectAnnotations +
-        contributesBindingAnnotations +
-        contributesIntoSetAnnotations +
-        contributesIntoMapAnnotations
-    } else {
-      injectAnnotations + assistedInjectAnnotations
+      // Contribution discovery also accepts member aliases that don't imply injection.
+      addAll(contributesBindingAnnotations)
+      add(MetroClassIds.contributesIntoSet)
+      add(MetroClassIds.contributesIntoMap)
+      addAll(customContributesIntoSetAnnotations)
     }
+  }
 
   @Transient
   public val allCustomClassIds: Set<ClassId> = buildSet {

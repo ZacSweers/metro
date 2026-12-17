@@ -95,11 +95,10 @@ internal class MetroIrPipeline(
           }
         }
       }
-
-      // All IR work is done, so flush the buffered IC tracking
-      trace("Flush IC tracking") { flushIcTracking() }
     } catch (_: ExitProcessingException) {
       // Reported internally
+    } finally {
+      trace("Flush IC tracking") { flushIcTracking() }
     }
   }
 }
