@@ -22,7 +22,9 @@ import org.jetbrains.kotlin.ir.types.typeWithArguments
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
+import org.jetbrains.kotlin.ir.util.isFromJava
 import org.jetbrains.kotlin.ir.util.render
+import org.jetbrains.kotlin.ir.util.resolveFakeOverrideMaybeAbstract
 import org.jetbrains.kotlin.name.StandardClassIds
 
 /** A class that represents a type with contextual information. */
@@ -451,6 +453,20 @@ internal fun IrType.asContextualTypeKey(
   )
 }
 
+private fun IrDeclaration?.isJavaCollectionSource(): Boolean {
+  val source =
+    if (this is IrValueParameter) {
+      parent
+    } else {
+      this
+    }
+  if (source is IrSimpleFunction && source.isFakeOverride) {
+    return source.resolveFakeOverrideMaybeAbstract()?.isFromJava() == true
+  }
+
+  return source is IrDeclaration && source.isFromJava()
+}
+
 context(context: IrMetroContext)
 private fun IrSimpleType.asWrappedType(
   patchMutableCollections: Boolean,
@@ -463,7 +479,16 @@ private fun IrSimpleType.asWrappedType(
 
   val rawClassId = rawTypeOrNull()?.classId
 
-  // Check if this is a Map type
+  // Normalize Java collections before looking for wrappers around map values.
+  val isMutableCollection =
+    rawClassId == StandardClassIds.MutableMap || rawClassId == StandardClassIds.MutableSet
+  if (isMutableCollection && declaration.isJavaCollectionSource()) {
+    val collection = patchMutableCollections()
+    if (collection !== this) {
+      return collection.asWrappedType(patchMutableCollections, declaration)
+    }
+  }
+
   if (rawClassId == StandardClassIds.Map && arguments.size == 2) {
     val keyType = arguments[0]
     val valueType = arguments[1]
