@@ -259,7 +259,7 @@ On Kotlin 2.3.20 and later, Metro generates contribution hints as top-level decl
 
 For Metro, every file with a `@Contributes*`-annotated class recompiles on every incremental build of its module. This happens even when you only edit an unrelated file. Files with `@GraphExtension`-annotated classes recompile too. When an edit changes a public API, Kotlin runs a second compile pass and recompiles these files again.
 
-When `enableTopLevelFunctionInjection` is on, files containing injected top-level functions also recompile. Starting with Kotlin `2.5.20-dev-6103`, Metro [limits this lookup to top-level functions](https://youtrack.jetbrains.com/issue/KT-89706). An `@Inject` annotation on a class, constructor, or member doesn't cause that file to recompile for function injection. On older compilers, the default lookup includes every file containing an `@Inject` declaration.
+When `enableTopLevelFunctionInjection` is on, files containing injected top-level functions also recompile. Starting with Kotlin `2.5.20-dev-7612`, Metro [limits this lookup to top-level functions](https://youtrack.jetbrains.com/issue/KT-89706). An `@Inject` annotation on a class, constructor, or member doesn't cause that file to recompile for function injection. On older compilers, the default lookup includes every file containing an `@Inject` declaration.
 
 The cost grows with the number of contributing files in the module you edit. You can keep it down in a few ways.
 

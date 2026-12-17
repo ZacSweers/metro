@@ -75,7 +75,7 @@ constructor(
    * Enables injection for top-level functions. See the kdoc on `Inject` for more details.
    *
    * This is disabled by default. Kotlin recompiles files with injected top-level functions on
-   * incremental builds. Before Kotlin 2.5.20-dev-6103, the default lookup also includes files with
+   * incremental builds. Before Kotlin 2.5.20-dev-7612, the default lookup also includes files with
    * `@Inject` on classes, constructors, or members. See
    * https://zacsweers.github.io/metro/latest/performance/#incremental-compilation.
    *

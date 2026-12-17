@@ -10,11 +10,9 @@ import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.diagnostics.ConeSimpleDiagnostic
 import org.jetbrains.kotlin.fir.diagnostics.DiagnosticKind
 import org.jetbrains.kotlin.fir.resolve.ScopeSession
-import org.jetbrains.kotlin.fir.resolve.SupertypeSupplier
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
 import org.jetbrains.kotlin.fir.resolve.providers.firProvider
-import org.jetbrains.kotlin.fir.resolve.typeResolver
 import org.jetbrains.kotlin.fir.scopes.createImportingScopes
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
@@ -182,17 +180,7 @@ public sealed interface MetroFirTypeResolver {
       typeRef.coneTypeOrNull?.let {
         return it
       }
-      return session.typeResolver
-        .resolveType(
-          typeRef = typeRef,
-          configuration = configuration,
-          areBareTypesAllowed = true,
-          isOperandOfIsOperator = false,
-          resolveDeprecations = false,
-          supertypeSupplier = SupertypeSupplier.Default,
-          expandTypeAliases = false,
-        )
-        .type
+      return session.compatContext.resolveTypeCompat(session, typeRef, configuration)
     }
   }
 
@@ -202,17 +190,7 @@ public sealed interface MetroFirTypeResolver {
   ) : MetroFirTypeResolver {
     override fun resolveType(typeRef: FirTypeRef): ConeKotlinType {
       if (typeRef is FirResolvedTypeRef) return typeRef.coneType
-      return session.typeResolver
-        .resolveType(
-          typeRef = typeRef,
-          configuration = configuration,
-          areBareTypesAllowed = true,
-          isOperandOfIsOperator = false,
-          resolveDeprecations = false,
-          supertypeSupplier = SupertypeSupplier.Default,
-          expandTypeAliases = false,
-        )
-        .type
+      return session.compatContext.resolveTypeCompat(session, typeRef, configuration)
     }
   }
 

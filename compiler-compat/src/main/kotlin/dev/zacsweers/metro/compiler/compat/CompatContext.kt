@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.compat
 
 import java.util.ServiceLoader
 import kotlin.reflect.KClass
+import org.jetbrains.kotlin.AbstractKtSourceElement
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.KtFakeSourceElementKind
 import org.jetbrains.kotlin.KtSourceElement
@@ -14,15 +15,19 @@ import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.LanguageVersionSettings
+import org.jetbrains.kotlin.descriptors.EffectiveVisibility
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.descriptors.Visibility
 import org.jetbrains.kotlin.diagnostics.AbstractKtDiagnosticFactory
-import org.jetbrains.kotlin.diagnostics.AbstractSourceElementPositioningStrategy
+import org.jetbrains.kotlin.diagnostics.DiagnosticContext
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory0DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory1DelegateProvider
 import org.jetbrains.kotlin.diagnostics.DiagnosticFactory2DelegateProvider
+import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.KtDiagnostic
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory0
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
+import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory2
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticWithoutSource
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
 import org.jetbrains.kotlin.diagnostics.KtSourcelessDiagnosticFactory
@@ -49,6 +54,7 @@ import org.jetbrains.kotlin.fir.extensions.FirExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
+import org.jetbrains.kotlin.fir.plugin.ClassBuildingContext
 import org.jetbrains.kotlin.fir.plugin.SimpleFunctionBuildingContext
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
 import org.jetbrains.kotlin.fir.scopes.FirScope
@@ -60,12 +66,15 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
+import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.IrElement
+import org.jetbrains.kotlin.ir.IrFileEntry
 import org.jetbrains.kotlin.ir.builders.IrBuilder
 import org.jetbrains.kotlin.ir.builders.declarations.IrFieldBuilder
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFile
@@ -81,14 +90,51 @@ import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
+import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 public interface CompatContext {
+  /**
+   * Returns true if declarations in this package fragment can see `internal` declarations in
+   * [other]. Adapters copy this check from Kotlin's IR validator in `CheckerUtils.kt`.
+   */
+  @CompatApi(
+    since = "2.5.20-dev-7612",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message =
+      "DescriptorlessExternalPackageFragmentSymbol was removed and IrModuleFragment.canSeeInternalsOf was added",
+  )
+  public fun IrPackageFragment.canSeeInternalsOfCompat(other: IrPackageFragment): Boolean
+
+  /** Creates an IR file for [packageName] in this module. The caller adds it to the module. */
+  @CompatApi(
+    since = "2.5.20-dev-7612",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message =
+      "The IrFileImpl factory's PackageFragmentDescriptor parameter became a package FqName",
+  )
+  public fun IrModuleFragment.createFileCompat(
+    fileEntry: IrFileEntry,
+    packageName: FqName,
+  ): IrFile
+
+  /** Deep-copies this element with fresh symbols. A non-null [remapper] remaps the copy's types. */
+  @CompatApi(
+    since = "2.5.20-dev-7612",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message =
+      "The inline deepCopyWithSymbols calls the DeepCopySymbolRemapper constructor, which lost its DescriptorsRemapper parameter",
+  )
+  public fun IrElement.deepCopyWithSymbolsCompat(
+    initialParent: IrDeclarationParent?,
+    remapper: TypeRemapper?,
+  ): IrElement
 
   /**
-   * Limits [predicate] to classes. Kotlin versions before 2.5.20-dev-6103 can't filter lookups by
+   * Limits [predicate] to classes. Adapters before Kotlin 2.5.20-dev-7612 don't filter lookups by
    * declaration kind, so they return [predicate] unchanged.
    */
   public fun matchingClasses(predicate: LookupPredicate): LookupPredicate = predicate
@@ -106,21 +152,99 @@ public interface CompatContext {
   /** Reads the FIR type parameter across lookup tag ABI changes. */
   public fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol
 
+  // Kotlin 2.5.20 split FIR statuses by declaration kind and changed the symbol getter signatures.
+  // Kotlin's inline status helpers call those getters, so Metro reads statuses through these.
+  // modalityCompat, effectiveVisibilityCompat, isOverrideCompat, and resolvedStatusCompat read the
+  // resolved status. The others read the raw status, which is available before status resolution.
+  public val FirClassLikeSymbol<*>.rawClassStatusCompat: FirDeclarationStatus
+  public val FirClassLikeSymbol<*>.isCompanionCompat: Boolean
+  public val FirClassLikeSymbol<*>.isInnerCompat: Boolean
+  public val FirClassLikeSymbol<*>.modalityCompat: Modality
+  public val FirClassLikeSymbol<*>.effectiveVisibilityCompat: EffectiveVisibility
+
+  public val FirCallableSymbol<*>.rawCallableStatusCompat: FirDeclarationStatus
+  public val FirCallableSymbol<*>.resolvedStatusCompat: FirDeclarationStatus
+  public val FirCallableSymbol<*>.isLateInitCompat: Boolean
+  public val FirCallableSymbol<*>.isConstCompat: Boolean
+  public val FirCallableSymbol<*>.isInlineCompat: Boolean
+  public val FirCallableSymbol<*>.isOverrideCompat: Boolean
+  public val FirCallableSymbol<*>.isRawOverrideCompat: Boolean
+  public val FirCallableSymbol<*>.isRawOperatorCompat: Boolean
+  public val FirCallableSymbol<*>.isRawSuspendCompat: Boolean
+
+  /** Sets these flags on the function being built. A flag that isn't passed is set to false. */
+  @CompatApi(
+    since = "2.5.20-dev-7612",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message =
+      "The status builder lambda's receiver changed to FirResolvedCallableDeclarationStatusImpl",
+  )
+  public fun SimpleFunctionBuildingContext.setFunctionFlagsCompat(
+    override: Boolean = false,
+    operator: Boolean = false,
+    suspend: Boolean = false,
+  )
+
+  /** Marks the class being built as a `fun interface`. */
+  @CompatApi(
+    since = "2.5.20-dev-7612",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message =
+      "The status builder lambda's receiver changed to FirResolvedClassLikeDeclarationStatusImpl",
+  )
+  public fun ClassBuildingContext.markFunInterfaceCompat()
+
+  @CompatApi(
+    since = "2.5.20-dev-7612",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
+  )
+  context(_: DiagnosticContext)
+  public fun DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory0,
+  )
+
+  @CompatApi(
+    since = "2.5.20-dev-7612",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
+  )
+  context(_: DiagnosticContext)
+  public fun <A : Any> DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory1<A>,
+    a: A,
+  )
+
+  @CompatApi(
+    since = "2.5.20-dev-7612",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
+  )
+  context(_: DiagnosticContext)
+  public fun <A : Any, B : Any> DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory2<A, B>,
+    a: A,
+    b: B,
+  )
+
   public fun KtDiagnosticsContainer.diagnosticFactory0Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory0DelegateProvider
 
   public fun <A> KtDiagnosticsContainer.diagnosticFactory1Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory1DelegateProvider<A>
 
   public fun <A, B> KtDiagnosticsContainer.diagnosticFactory2Compat(
     severity: Severity,
-    positioningStrategy: AbstractSourceElementPositioningStrategy,
+    positioningStrategy: DiagnosticPosition,
     psiType: KClass<*>,
   ): DiagnosticFactory2DelegateProvider<A, B>
 
@@ -135,6 +259,18 @@ public interface CompatContext {
     session: FirSession,
     generator: FirSupertypeGenerator,
   ): FirSupertypeGenerationExtension
+
+  /** Resolves [typeRef] to a cone type. It allows bare types and leaves type aliases unexpanded. */
+  @CompatApi(
+    since = "2.5.20-dev-7612",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "FirTypeResolver.resolveType added an expandUnionComponents parameter",
+  )
+  public fun resolveTypeCompat(
+    session: FirSession,
+    typeRef: FirTypeRef,
+    configuration: TypeResolutionConfiguration,
+  ): ConeKotlinType
 
   /** Creates a file type-resolution configuration across Kotlin constructor signature changes. */
   public fun createTypeResolutionConfigurationCompat(
