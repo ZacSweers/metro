@@ -1,6 +1,6 @@
 // Copyright (C) 2026 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
-package dev.zacsweers.metro.compiler.compat.k2520_dev_8102
+package dev.zacsweers.metro.compiler.compat.k2520_dev_7612
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
@@ -91,7 +91,7 @@ import org.jetbrains.kotlin.name.FqName
 
 /**
  * Adapts FIR predicates and declaration statuses, diagnostics, type resolution, and IR file and
- * module APIs to Kotlin 2.5.20-dev-8102.
+ * module APIs to Kotlin 2.5.20-dev-7612.
  *
  * Some overrides repeat an older adapter's source. Each adapter is compiled against its own Kotlin
  * version, so the same source links to that version's signatures.
@@ -355,7 +355,7 @@ public class CompatContextImpl : CompatContext by DelegateType() {
   }
 
   public class Factory : CompatContext.Factory {
-    override val minVersion: String = "2.5.20-dev-8102"
+    override val minVersion: String = "2.5.20-dev-7612"
 
     override fun create(): CompatContext = CompatContextImpl()
   }

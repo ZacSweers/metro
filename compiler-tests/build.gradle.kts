@@ -231,7 +231,7 @@ dependencies {
     // KotlinJars lives here, but the test framework artifact doesn't declare it.
     testRuntimeOnly("org.jetbrains.kotlin:kotlin-scripting-jvm:$kotlinArtifactsVersion")
   }
-  if (testKotlinVersion >= KotlinToolingVersion("2.5.20-dev-8102")) {
+  if (testKotlinVersion >= KotlinToolingVersion("2.5.20-dev-7612")) {
     // The compiler test framework loads TestDataManagerMode when comparing expected files.
     testRuntimeOnly(
       "org.jetbrains.kotlin:kotlin-analysis-api-internal-test-framework:$kotlinArtifactsVersion",

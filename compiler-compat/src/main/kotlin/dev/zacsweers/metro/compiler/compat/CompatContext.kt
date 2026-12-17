@@ -102,7 +102,7 @@ public interface CompatContext {
    * [other]. Adapters copy this check from Kotlin's IR validator in `CheckerUtils.kt`.
    */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-7612",
     reason = CompatApi.Reason.ABI_CHANGE,
     message =
       "DescriptorlessExternalPackageFragmentSymbol was removed and IrModuleFragment.canSeeInternalsOf was added",
@@ -111,7 +111,7 @@ public interface CompatContext {
 
   /** Creates an IR file for [packageName] in this module. The caller adds it to the module. */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-7612",
     reason = CompatApi.Reason.ABI_CHANGE,
     message =
       "The IrFileImpl factory's PackageFragmentDescriptor parameter became a package FqName",
@@ -123,7 +123,7 @@ public interface CompatContext {
 
   /** Deep-copies this element with fresh symbols. A non-null [remapper] remaps the copy's types. */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-7612",
     reason = CompatApi.Reason.ABI_CHANGE,
     message =
       "The inline deepCopyWithSymbols calls the DeepCopySymbolRemapper constructor, which lost its DescriptorsRemapper parameter",
@@ -134,7 +134,7 @@ public interface CompatContext {
   ): IrElement
 
   /**
-   * Limits [predicate] to classes. Adapters before Kotlin 2.5.20-dev-8102 don't filter lookups by
+   * Limits [predicate] to classes. Adapters before Kotlin 2.5.20-dev-7612 don't filter lookups by
    * declaration kind, so they return [predicate] unchanged.
    */
   public fun matchingClasses(predicate: LookupPredicate): LookupPredicate = predicate
@@ -174,7 +174,7 @@ public interface CompatContext {
 
   /** Sets these flags on the function being built. A flag that isn't passed is set to false. */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-7612",
     reason = CompatApi.Reason.ABI_CHANGE,
     message =
       "The status builder lambda's receiver changed to FirResolvedCallableDeclarationStatusImpl",
@@ -187,7 +187,7 @@ public interface CompatContext {
 
   /** Marks the class being built as a `fun interface`. */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-7612",
     reason = CompatApi.Reason.ABI_CHANGE,
     message =
       "The status builder lambda's receiver changed to FirResolvedClassLikeDeclarationStatusImpl",
@@ -195,7 +195,7 @@ public interface CompatContext {
   public fun ClassBuildingContext.markFunInterfaceCompat()
 
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-7612",
     reason = CompatApi.Reason.ABI_CHANGE,
     message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
   )
@@ -206,7 +206,7 @@ public interface CompatContext {
   )
 
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-7612",
     reason = CompatApi.Reason.ABI_CHANGE,
     message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
   )
@@ -218,7 +218,7 @@ public interface CompatContext {
   )
 
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-7612",
     reason = CompatApi.Reason.ABI_CHANGE,
     message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
   )
@@ -262,7 +262,7 @@ public interface CompatContext {
 
   /** Resolves [typeRef] to a cone type. It allows bare types and leaves type aliases unexpanded. */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-7612",
     reason = CompatApi.Reason.ABI_CHANGE,
     message = "FirTypeResolver.resolveType added an expandUnionComponents parameter",
   )

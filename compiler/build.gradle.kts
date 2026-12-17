@@ -95,7 +95,7 @@ val requestedTestCompilerVersion =
 // The compiler-tests module exercises the requested compiler directly.
 val testCompilerVersion =
   if (
-    KotlinToolingVersion(requestedTestCompilerVersion) >= KotlinToolingVersion("2.5.20-dev-8102")
+    KotlinToolingVersion(requestedTestCompilerVersion) >= KotlinToolingVersion("2.5.20-dev-7612")
   ) {
     libs.versions.kotlin.get()
   } else {

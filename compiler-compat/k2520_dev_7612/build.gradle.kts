@@ -6,8 +6,8 @@ plugins {
 }
 
 metroArtifact {
-  artifactId.set("compiler-compat-k2520_dev_8102")
-  name.set("Metro Compiler Compat (Kotlin 2.5.20-dev-8102)")
+  artifactId.set("compiler-compat-k2520_dev_7612")
+  name.set("Metro Compiler Compat (Kotlin 2.5.20-dev-7612)")
 }
 
 dependencies {
