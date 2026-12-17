@@ -924,6 +924,15 @@ internal class DependencyGraphTransformer(
 
   /** Every batch joins before the pipeline can populate more bindings or touch compiler state. */
   private fun analyzeGraphTree(root: GraphUnit): ValidationResult {
+    // Compare selected bindings before sealing releases each graph's lookup.
+    val severity = options.parentBindingOverrideSeverity.resolve(isIde = false)
+    val ancestors =
+      if (severity.isEnabled && root.children.isNotEmpty()) {
+        mutableMapOf<IrTypeKey, IrBindingGraph>()
+      } else {
+        null
+      }
+
     val levels = mutableListOf<MutableList<GraphUnit>>()
     val pending = ArrayDeque<Pair<GraphUnit, Int>>()
     pending.addLast(root to 0)
@@ -933,7 +942,15 @@ internal class DependencyGraphTransformer(
         levels.add(mutableListOf())
       }
       levels[depth].add(graph)
+      if (ancestors != null) {
+        ancestors[graph.node.typeKey] = graph.bindingGraph
+      }
+
       for (child in graph.children) {
+        if (ancestors != null) {
+          child.bindingGraph.reportParentBindingOverrides(severity, ancestors)
+        }
+
         pending.addLast(child to depth + 1)
       }
     }

@@ -657,17 +657,14 @@ internal class IrBindingGraph(
    *
    * That's [binding] itself for an entry this graph declares or copies. A scoped parent entry stays
    * on its owner and is only a [IrBinding.GraphDependency] here. This returns the owner's binding
-   * for it, or null when the owner has no `@Provides` declaration for it.
+   * for it, or null when the owner's declaration can't be found.
    */
   private fun mapKeySourceOf(binding: IrBinding): IrBinding? {
     if (binding !is IrBinding.GraphDependency) {
       return binding
     }
 
-    val owner = node.allParentGraphs[binding.ownerKey] ?: return null
-
-    // Every factory in a list shares the element key, so the first one stands for all of them.
-    return owner.providerFactories[binding.typeKey]?.firstOrNull()?.providedBinding
+    return inheritedElementDeclaration(node, binding.ownerKey, binding.typeKey)
   }
 
   /** Defaulted requests can't use [BindingPropertyContext.reusableBinding]. */
@@ -1554,9 +1551,25 @@ internal class IrBindingGraph(
     }
   }
 
+  /**
+   * Returns true for a map entry that this graph inherits from an ancestor without copying its
+   * declaration. Scoped parent entries arrive this way.
+   *
+   * Entries whose implicit class key is still unresolved are left out. [effectiveMapKey] can't
+   * resolve their class from a [IrBinding.GraphDependency].
+   */
+  private fun isInheritedMapContribution(binding: IrBinding): Boolean {
+    if (binding !is IrBinding.GraphDependency) {
+      return false
+    }
+
+    return inheritedElementMapKey(binding.typeKey) != null
+  }
+
   /** Matches the unwrapping and implicit class resolution used when generating map keys. */
   private fun effectiveMapKey(binding: IrBinding): EffectiveMapKey? {
-    val annotation = (binding as IrBinding.BindingWithAnnotations).annotations.mapKey ?: return null
+    val annotation = declaredMapKey(binding) ?: return null
+
     val emittedAnnotation = binding.typeKey.multibindingKeyData?.mapKey ?: annotation
     val mapKey = emittedAnnotation.ir
     val identity =
@@ -1674,7 +1687,10 @@ internal class IrBindingGraph(
         },
         multibindingAllowsEmpty = { (it as IrBinding.Multibinding).allowEmpty },
         multibindingSourceKeys = { (it as IrBinding.Multibinding).sourceBindings },
-        isMapContribution = { it is IrBinding.BindingWithAnnotations },
+        isMapContribution = { binding ->
+          val isAnnotatedBinding = binding is IrBinding.BindingWithAnnotations
+          isAnnotatedBinding || isInheritedMapContribution(binding)
+        },
         mapKeyOf = ::effectiveMapKey,
         rootKeys = rootsByTypeKey.keys,
         reverseAdjacency = adjacency.reverse,
@@ -1898,6 +1914,57 @@ internal class IrBindingGraph(
   }
 
   /**
+   * Reports each override of an inherited binding on the child's declaration. Errors stop code
+   * generation like other graph validation errors.
+   */
+  fun reportParentBindingOverrides(
+    severity: MetroOptions.DiagnosticSeverity,
+    graphs: Map<IrTypeKey, IrBindingGraph>,
+  ) {
+    val overrides =
+      ParentBindingOverrideResolver(metroContext, node, bindingLookup) { ancestor ->
+          graphs.getValue(ancestor.typeKey).bindingLookup
+        }
+        .resolve()
+    if (overrides.isEmpty()) {
+      return
+    }
+
+    val isError = severity == MetroOptions.DiagnosticSeverity.ERROR
+    val (factory, diagnosticSeverity) =
+      if (isError) {
+        MetroDiagnostics.PARENT_BINDING_OVERRIDE_ERROR to MetroSeverity.ERROR
+      } else {
+        MetroDiagnostics.PARENT_BINDING_OVERRIDE_WARNING to MetroSeverity.WARNING
+      }
+
+    if (isError) {
+      hasErrors = true
+    }
+
+    // A generated extension's reportable declaration is its parent graph, so prefer the
+    // extension's own interface.
+    val graphDeclaration = node.originalTypeKey.type.rawTypeOrNull()
+
+    // Overrides from declarations without a source all fall back to the graph. The batcher joins
+    // their messages so each one is still reported.
+    val batcher = DiagnosticBatcher()
+    for (override in overrides) {
+      val targets =
+        sequenceOf(
+          override.reportTarget,
+          graphDeclaration,
+          node.reportableSourceGraphDeclaration as? IrDeclaration,
+          node.sourceGraph,
+        )
+      val diagnostic = override.toDiagnostic(node, diagnosticSeverity)
+      batcher.add(factory, targets, metroContext.render(diagnostic))
+    }
+
+    batcher.flush()
+  }
+
+  /**
    * Reports keys whose derivation kept growing or passed the depth limit. Each key gets one
    * message. All of them go in one report on the graph, sorted by key. The graph skips its plain
    * missing-binding report for these keys.
@@ -2103,6 +2170,30 @@ internal class IrBindingGraph(
     return stack
   }
 
+  /**
+   * Returns the map key a map contribution declares. An inherited entry has no annotations here, so
+   * its key comes from its element key.
+   */
+  private fun declaredMapKey(contribution: IrBinding): IrAnnotation? {
+    if (contribution is IrBinding.BindingWithAnnotations) {
+      return contribution.annotations.mapKey
+    }
+
+    return inheritedElementMapKey(contribution.typeKey)
+  }
+
+  /**
+   * Renders where a map contribution is declared. An inherited entry points at its owner graph's
+   * declaration. It falls back to its own rendering when that declaration can't be found.
+   */
+  private fun renderMapContributionLocation(contribution: IrBinding): LocationDiagnostic {
+    val source = mapKeySourceOf(contribution) ?: contribution
+    return source.renderLocationDiagnostic(
+      shortLocation = MetroOptions.SystemProperties.SHORTEN_LOCATIONS,
+      underlineTypeKey = false,
+    )
+  }
+
   private fun reportDuplicateMapKey(
     binding: IrBinding.Multibinding,
     contributions: List<IrBinding>,
@@ -2114,13 +2205,7 @@ internal class IrBindingGraph(
     // and contribution order stable when annotation hashes or graph traversal order change.
     val locatedContributions =
       contributions
-        .map { contribution ->
-          contribution to
-            contribution.renderLocationDiagnostic(
-              shortLocation = MetroOptions.SystemProperties.SHORTEN_LOCATIONS,
-              underlineTypeKey = false,
-            )
-        }
+        .map { contribution -> contribution to renderMapContributionLocation(contribution) }
         .sortedWith(
           compareBy(
             { it.second.span?.filePath ?: it.second.location },
@@ -2129,9 +2214,9 @@ internal class IrBindingGraph(
             { it.second.description },
           ),
         )
-    val representative = locatedContributions.first().first as IrBinding.BindingWithAnnotations
+    val representative = locatedContributions.first().first
     val mapKey =
-      representative.annotations.mapKey
+      declaredMapKey(representative)
         ?: reportCompilerBug("Map key should not be null for map multibindings")
     val locationDiagnostics = locatedContributions.map { it.second }
     val locationItems = locationDiagnostics.map { it.toLocatedItem() }
@@ -2142,10 +2227,9 @@ internal class IrBindingGraph(
         val mapKeys =
           locatedContributions
             .map { (contribution, _) ->
-              val annotatedBinding = contribution as IrBinding.BindingWithAnnotations
               val emittedMapKey =
                 contribution.typeKey.multibindingKeyData?.mapKey
-                  ?: checkNotNull(annotatedBinding.annotations.mapKey)
+                  ?: checkNotNull(declaredMapKey(contribution))
               emittedMapKey.render(short = false)
             }
             .distinct()

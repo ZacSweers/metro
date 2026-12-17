@@ -711,25 +711,23 @@ internal class BindingGraphGenerator(
       // Only add it if it's a directly included node. Indirect will be propagated by metro
       // accessors
       for ((depNodeKey, depNode) in node.includedGraphNodes) {
-        // Only add accessors for included types
+        // The input itself is available even when its interface declares no accessors.
+        if (depNodeKey !in bindingLookup) {
+          val declaration =
+            originalCreator?.parametersByTypeKey?.get(depNodeKey)?.ir ?: depNode.sourceGraph
+
+          val binding =
+            IrBinding.BoundInstance(
+              depNodeKey,
+              "${depNode.sourceGraph.name}Provider",
+              declaration,
+              isGraphInput = true,
+              isIncludes = true,
+            )
+          putBinding(binding.typeKey, isLocallyDeclared = true, binding)
+        }
+
         depNode.accessors.forEach { (contextualTypeKey, getter, _) ->
-          // Add a ref to the included graph if not already present
-          if (depNodeKey !in bindingLookup) {
-            val declaration =
-              originalCreator?.parametersByTypeKey?.get(depNodeKey)?.ir ?: depNode.sourceGraph
-
-            val binding =
-              IrBinding.BoundInstance(
-                depNodeKey,
-                "${depNode.sourceGraph.name}Provider",
-                declaration,
-                isGraphInput = true,
-              )
-            putBinding(binding.typeKey, isLocallyDeclared = true, binding)
-            // Track as locally declared for unused key reporting
-            bindingLookup.trackDeclaredKey(depNodeKey)
-          }
-
           val irGetter = getter.ir
           val parentClass = irGetter.parentAsClass
           val getterToUse =

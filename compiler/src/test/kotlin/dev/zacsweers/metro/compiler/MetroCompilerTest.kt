@@ -131,6 +131,7 @@ abstract class MetroCompilerTest {
           INTEROP_ANNOTATIONS_NAMED_ARG_SEVERITY -> interopAnnotationsNamedArgSeverity
           UNUSED_GRAPH_INPUTS_SEVERITY -> unusedGraphInputsSeverity
           DERIVED_BINDING_OVERLAP_SEVERITY -> derivedBindingOverlapSeverity
+          PARENT_BINDING_OVERRIDE_SEVERITY -> parentBindingOverrideSeverity
           ENABLE_SWITCHING_PROVIDERS -> enableSwitchingProviders
           LOGGING -> enabledLoggers.takeIf { it.isNotEmpty() }?.joinToString("|") { it.name }
           ENABLE_DAGGER_RUNTIME_INTEROP -> enableDaggerRuntimeInterop
