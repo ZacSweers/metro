@@ -62,6 +62,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
@@ -148,6 +149,27 @@ public interface CompatContext {
    */
   public fun matchingClassesOrTopLevelFunctions(predicate: LookupPredicate): LookupPredicate =
     predicate
+
+  /**
+   * True if Kotlin can create a single companion object that all requesting compiler plugins share.
+   * Metro requests shared companions for source graphs starting with Kotlin 2.5.20-dev-8102.
+   */
+  public val supportsSharedCompanions: Boolean
+    get() = false
+
+  /**
+   * Returns an extension that requests a shared companion on each class that [needsCompanion]
+   * accepts. Kotlin adds [key] to that companion's origin. Returns null if
+   * [supportsSharedCompanions] is false.
+   */
+  public fun sharedCompanionGenerator(
+    key: GeneratedDeclarationKey,
+    needsCompanion: (FirSession, FirRegularClassSymbol) -> Boolean,
+  ): FirDeclarationGenerationExtension.Factory? = null
+
+  /** The keys of the plugins that requested this shared companion. Empty for other origins. */
+  public val FirDeclarationOrigin.sharedCompanionKeys: Set<GeneratedDeclarationKey>
+    get() = emptySet()
 
   /** Reads the FIR type parameter across lookup tag ABI changes. */
   public fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol
