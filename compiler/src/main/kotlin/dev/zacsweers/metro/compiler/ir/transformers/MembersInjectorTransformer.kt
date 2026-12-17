@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.escapeIfNull
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedClass
+import dev.zacsweers.metro.compiler.ir.FactoryParameterField
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
@@ -36,6 +37,7 @@ import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedClass
+import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.hasStarArgument
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
@@ -49,6 +51,7 @@ import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.memberInjectParameters
+import dev.zacsweers.metro.compiler.ir.parameters.toFactoryProviderKey
 import dev.zacsweers.metro.compiler.ir.parameters.wrapInMembersInjector
 import dev.zacsweers.metro.compiler.ir.parametersAsProviderArguments
 import dev.zacsweers.metro.compiler.ir.qualifierAnnotation
@@ -81,7 +84,6 @@ import org.jetbrains.kotlin.ir.builders.irBlockBody
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irSetField
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
@@ -309,11 +311,12 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     }
 
     // TODO This is ugly. Can we just source all the params directly from the FIR class now?
-    val sourceParametersToFields: Map<Parameter, IrField> =
+    val sourceParametersToFields =
       constructorParametersToFields.entries.withIndex().associate { (index, pair) ->
         val (_, field) = pair
         val sourceParam = allParameters[index]
-        sourceParam to field
+        val access = AccessType.of(sourceParam.toFactoryProviderKey())
+        sourceParam to FactoryParameterField(sourceParam, field, access)
       }
 
     val createParameters =

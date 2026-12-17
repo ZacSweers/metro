@@ -486,8 +486,7 @@ internal class IrGraphLifecycleGenerator(
                 generator.generateBindingCode(binding, contextualTypeKey = key),
                 isAssisted = false,
                 isGraphInstance = false,
-                actualIsSuspendProvider =
-                  BindingExpressionGenerator.AccessType.of(key).isSuspendProvider,
+                actualAccess = BindingExpressionGenerator.AccessType.of(key),
               )
             }
           irInvoke(

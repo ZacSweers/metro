@@ -56,7 +56,6 @@ import dev.zacsweers.metro.compiler.ir.requireScope
 import dev.zacsweers.metro.compiler.ir.scopeAnnotations
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
-import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.joinSimpleNames
@@ -918,12 +917,7 @@ internal class ContributionIrTransformer(
                 ?: reportCompilerBug(
                   "No contribution provider parameter ${parameter.name} in ${function.name}. Available: ${functionParams.keys}",
                 )
-            typeAsProviderArgument(
-              contextKey = parameter.contextualTypeKey,
-              bindingCode = irGet(functionParam),
-              isAssisted = false,
-              isGraphInstance = parameter.isGraphInstance,
-            )
+            irGet(functionParam)
           }
         }
         ?: reportCompilerBug(

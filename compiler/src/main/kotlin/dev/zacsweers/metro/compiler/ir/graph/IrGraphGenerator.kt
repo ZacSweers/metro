@@ -1682,7 +1682,7 @@ internal class IrGraphGenerator(
             provider,
             isAssisted = false,
             isGraphInstance = false,
-            actualIsSuspendProvider = false,
+            actualAccess = BindingExpressionGenerator.AccessType.PROVIDER,
           )
         }
         if (property.backingField == null) {
@@ -2284,8 +2284,7 @@ internal class IrGraphGenerator(
               .generateBindingCode(binding, contextualTypeKey = contextualTypeKey),
             isAssisted = false,
             isGraphInstance = false,
-            actualIsSuspendProvider =
-              BindingExpressionGenerator.AccessType.of(contextualTypeKey).isSuspendProvider,
+            actualAccess = BindingExpressionGenerator.AccessType.of(contextualTypeKey),
           )
         }
 
@@ -2409,9 +2408,8 @@ internal class IrGraphGenerator(
                             ),
                           isAssisted = false,
                           isGraphInstance = false,
-                          actualIsSuspendProvider =
-                            BindingExpressionGenerator.AccessType.of(parameter.contextualTypeKey)
-                              .isSuspendProvider,
+                          actualAccess =
+                            BindingExpressionGenerator.AccessType.of(parameter.contextualTypeKey),
                         ),
                       )
                     }
@@ -2494,8 +2492,7 @@ internal class IrGraphGenerator(
                         .generateBindingCode(binding = binding, contextualTypeKey = contextKey),
                       isAssisted = false,
                       isGraphInstance = false,
-                      actualIsSuspendProvider =
-                        BindingExpressionGenerator.AccessType.of(contextKey).isSuspendProvider,
+                      actualAccess = BindingExpressionGenerator.AccessType.of(contextKey),
                     )
                   },
                 )

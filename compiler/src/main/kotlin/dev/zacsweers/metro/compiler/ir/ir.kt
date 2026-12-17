@@ -19,6 +19,7 @@ import dev.zacsweers.metro.compiler.fir.isExtensionGenerated
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ifNotEmpty
+import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
@@ -800,6 +801,12 @@ internal fun IrBuilderWithScope.irCallConstructorWithSameParameters(
     }
 }
 
+internal data class FactoryParameterField(
+  val param: Parameter,
+  val field: IrField,
+  val access: AccessType,
+)
+
 /** For use with generated factory creator functions, converts parameters to Provider<T> types. */
 // TODO this is only left over for member injectors. Should migrate that to the typekey fields
 //  overload
@@ -807,7 +814,7 @@ context(context: IrMetroContext)
 internal fun IrBuilderWithScope.parametersAsProviderArguments(
   parameters: Parameters,
   receiver: IrValueParameter,
-  parametersToFields: Map<Parameter, IrField>,
+  parametersToFields: Map<Parameter, FactoryParameterField>,
   typeRemapper: TypeRemapper? = null,
 ): List<IrExpression?> {
   return buildList {
@@ -817,7 +824,8 @@ internal fun IrBuilderWithScope.parametersAsProviderArguments(
         .map { parameter ->
           // When calling value getter on Provider<T>, make sure the dispatch
           // receiver is the Provider instance itself
-          val providerInstance = irGetField(irGet(receiver), parametersToFields.getValue(parameter))
+          val (_, field, access) = parametersToFields.getValue(parameter)
+          val providerInstance = irGetField(irGet(receiver), field)
           val typeMetadata =
             typeRemapper?.let { parameter.contextualTypeKey.remapType(it) }
               ?: parameter.contextualTypeKey
@@ -826,6 +834,7 @@ internal fun IrBuilderWithScope.parametersAsProviderArguments(
             providerInstance,
             isAssisted = parameter.isAssisted,
             isGraphInstance = parameter.isGraphInstance,
+            actualAccess = access,
           )
         },
     )
@@ -868,6 +877,7 @@ internal fun IrBuilderWithScope.parametersAsProviderArguments(
             providerInstance,
             isAssisted = parameter.isAssisted,
             isGraphInstance = parameter.isGraphInstance,
+            actualAccess = AccessType.of(providerKey),
           )
         },
     )
@@ -880,13 +890,13 @@ internal fun IrBuilderWithScope.typeAsProviderArgument(
   bindingCode: IrExpression,
   isAssisted: Boolean,
   isGraphInstance: Boolean,
-  actualIsSuspendProvider: Boolean? = null,
+  actualAccess: AccessType,
 ): IrExpression {
   val symbols = context.metroSymbols
 
-  // Assisted values and graph receivers are already values of the requested type. In particular,
-  // a graph type may itself implement a provider interface without being a provider field that
-  // Metro should invoke.
+  // Assisted values and graph receivers already have the requested type. This includes assisted
+  // lazy values. A graph can itself implement a provider interface without being a provider field
+  // that Metro should invoke.
   if (isAssisted || isGraphInstance) {
     return bindingCode
   }
@@ -908,20 +918,13 @@ internal fun IrBuilderWithScope.typeAsProviderArgument(
   }
 
   val bindingType = bindingCode.type
-  val bindingClass = bindingType.rawTypeOrNull()
-  val isSuspendProvider =
-    bindingClass?.classId in symbols.classIds.suspendProviderTypes ||
-      bindingClass?.implements(Symbols.ClassIds.metroSuspendProvider) == true
   val resolvedIsSuspendProvider =
-    actualIsSuspendProvider
-      ?: when {
-        isSuspendProvider -> true
-        bindingType.implementsProviderType() -> false
-        else -> {
-          // Not a stored provider. This includes direct values and assisted lazy values.
-          return bindingCode
-        }
-      }
+    when (actualAccess) {
+      // A direct instance can implement a provider interface even when bound to another supertype.
+      AccessType.INSTANCE -> return bindingCode
+      AccessType.PROVIDER -> false
+      AccessType.SUSPEND_PROVIDER -> true
+    }
 
   val requestedUsesSuspendProvider =
     contextKey.wrappedType.usesSuspendProvider(resolvedIsSuspendProvider)
