@@ -13,7 +13,6 @@ import dev.zacsweers.metro.compiler.fir.isOrImplements
 import dev.zacsweers.metro.compiler.fir.mapKeyClassValueExpression
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.resolveClassId
-import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -34,6 +33,7 @@ import org.jetbrains.kotlin.fir.declarations.getBooleanArgument
 import org.jetbrains.kotlin.fir.declarations.utils.isEnumClass
 import org.jetbrains.kotlin.fir.declarations.utils.isOverride
 import org.jetbrains.kotlin.fir.resolve.defaultType
+import org.jetbrains.kotlin.fir.resolve.toClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.types.ConeStarProjection
 import org.jetbrains.kotlin.fir.types.ConeTypeProjection
@@ -188,7 +188,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
                     keyType.isString ||
                     keyType.isKClassType() ||
                     isJavaClassType ||
-                    keyType.toClassSymbolCompat(session)?.isEnumClass == true
+                    keyType.toClassSymbol()?.isEnumClass == true
                 ) {
                   // ok
                 } else if (keyType.isArrayType) {
@@ -199,7 +199,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
                     "Multibinding map keys cannot be arrays.",
                   )
                 } else {
-                  keyType.toClassSymbolCompat(session)?.let { keyClass ->
+                  keyType.toClassSymbol()?.let { keyClass ->
                     if (keyClass.classKind.isAnnotationClass) {
                       // Ensure this annotation is annotated with MapKey
                       val mapKey =
@@ -287,7 +287,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
     if (annotations.isElementsIntoSet) {
       // Provides checker will check separately for an explicit return type
       declaration.returnTypeRef.coneTypeOrNull?.let { returnConeType ->
-        returnConeType.toClassSymbolCompat(session)?.let { returnType ->
+        returnConeType.toClassSymbol()?.let { returnType ->
           if (!returnType.isOrImplements(StandardClassIds.Collection, session)) {
             reporter.reportOn(
               declaration.returnTypeRef.source ?: source,

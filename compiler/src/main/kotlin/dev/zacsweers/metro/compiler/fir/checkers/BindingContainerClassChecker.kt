@@ -16,7 +16,6 @@ import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.fir.resolvedBindingContainersClassIds
 import dev.zacsweers.metro.compiler.fir.resolvedIncludesClassIds
 import dev.zacsweers.metro.compiler.fir.subcomponentsArgument
-import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.validateVisibility
 import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -48,6 +47,7 @@ import org.jetbrains.kotlin.fir.declarations.utils.nameOrSpecialName
 import org.jetbrains.kotlin.fir.declarations.utils.visibility
 import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
 import org.jetbrains.kotlin.fir.resolve.getSuperTypes
+import org.jetbrains.kotlin.fir.resolve.toClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.toLookupTag
@@ -169,7 +169,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
     if (isBindingContainer) {
       // Binding containers can't extend other binding containers
       for (supertype in declaration.symbol.getSuperTypes(session)) {
-        val supertypeClass = supertype.toClassSymbolCompat(session) ?: continue
+        val supertypeClass = supertype.toClassSymbol() ?: continue
         if (supertypeClass.isBindingContainer(session)) {
           val directRef = declaration.superTypeRefs.firstOrNull { it.coneType == supertype }
           val source = directRef?.source ?: source
@@ -205,7 +205,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
 
       // includes can only be objects, interfaces/abstract classes, or simple non-generic classes
       // with a noarg constructor
-      val target = classId.toLookupTag().toClassSymbolCompat(session) ?: continue
+      val target = classId.toLookupTag().toClassSymbol() ?: continue
 
       // Target must be a binding container
       if (!target.isBindingContainer(session)) {

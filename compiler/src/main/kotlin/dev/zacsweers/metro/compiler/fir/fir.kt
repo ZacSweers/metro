@@ -128,7 +128,6 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirTypeAliasSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
-import org.jetbrains.kotlin.fir.types.ConeClassLikeLookupTag
 import org.jetbrains.kotlin.fir.types.ConeClassLikeType
 import org.jetbrains.kotlin.fir.types.ConeDefinitelyNotNullType
 import org.jetbrains.kotlin.fir.types.ConeFlexibleType
@@ -1706,19 +1705,6 @@ internal fun FirClassLikeSymbol<*>.bindingContainerErrorMessage(
 @OptIn(ClassIdBasedLocality::class) // For compat
 internal inline val FirClassSymbol<*>.isLocalClassOrAnonymousObject: Boolean
   get() = classId.isLocal || this is FirAnonymousObjectSymbol
-
-// Compat to avoid the deprecation warning in new context-based overloads in 2.3+
-internal fun ConeClassLikeLookupTag.toClassSymbolCompat(s: FirSession): FirClassSymbol<*>? {
-  return toClassSymbol(s)
-}
-
-internal fun ConeKotlinType.toClassSymbolCompat(s: FirSession): FirClassSymbol<*>? {
-  return toClassSymbol(s)
-}
-
-internal fun ConeClassLikeLookupTag.toSymbolCompat(s: FirSession): FirClassLikeSymbol<*>? {
-  return toSymbol(s)
-}
 
 /** Adds every type parameter that appears anywhere in this type to [into]. */
 internal fun ConeKotlinType.collectTypeParameterSymbols(

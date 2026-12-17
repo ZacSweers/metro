@@ -20,7 +20,6 @@ import dev.zacsweers.metro.compiler.fir.isIntrinsicType
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.render
 import dev.zacsweers.metro.compiler.fir.scopeAnnotations
-import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.fir.validateBindingSource
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
@@ -42,6 +41,7 @@ import org.jetbrains.kotlin.descriptors.isObject
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.SessionHolder
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.classKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
@@ -85,6 +85,7 @@ import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.propertyIfAccessor
 import org.jetbrains.kotlin.fir.references.toResolvedCallableSymbol
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
+import org.jetbrains.kotlin.fir.resolve.toClassSymbol
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
@@ -502,7 +503,7 @@ internal object BindingContainerCallableChecker :
           containingClassSymbol?.classKind?.isObject == true &&
           declaration.receiverParameter == null &&
           (declaration as? FirFunction)?.valueParameters?.isEmpty() != false &&
-          bodyExpression?.isInlineableConstantProviderBody(session) == true
+          bodyExpression?.isInlineableConstantProviderBody() == true
       ) {
         reporter.reportOn(
           annotations.scope?.fir?.source ?: source,
@@ -563,7 +564,7 @@ internal object BindingContainerCallableChecker :
           return
         }
 
-        val returnClass = returnType.toClassSymbolCompat(session)
+        val returnClass = returnType.toClassSymbol()
         if (returnClass == null) {
           reporter.reportOn(
             returnTypeRef.source ?: source,
@@ -694,7 +695,7 @@ internal object BindingContainerCallableChecker :
         }
 
         if (returnType.typeArguments.isEmpty()) {
-          val returnClass = returnType.toClassSymbolCompat(session) ?: return
+          val returnClass = returnType.toClassSymbol() ?: return
           val injectConstructor = returnClass.findInjectConstructors(session).firstOrNull()
 
           if (injectConstructor != null) {
@@ -1004,17 +1005,18 @@ internal object BindingContainerCallableChecker :
     return false
   }
 
-  private fun FirExpression.isInlineableConstantProviderBody(session: FirSession): Boolean {
+  context(_: SessionHolder)
+  private fun FirExpression.isInlineableConstantProviderBody(): Boolean {
     return when (this) {
       is FirLiteralExpression -> true
       is FirClassReferenceExpression -> true
       is FirPropertyAccessExpression ->
         calleeReference.toResolvedCallableSymbol().isConstPropertyAccess() ||
-          resolvedType.toClassSymbolCompat(session)?.classKind?.isObject == true
+          resolvedType.toClassSymbol()?.classKind?.isObject == true
       is FirFunctionCall -> toResolvedCallableSymbol().isConstPropertyAccess()
       is FirBlock -> {
         val singleStatement = statements.singleOrNull() as? FirReturnExpression ?: return false
-        singleStatement.result.isInlineableConstantProviderBody(session)
+        singleStatement.result.isInlineableConstantProviderBody()
       }
       else -> false
     }

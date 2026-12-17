@@ -27,6 +27,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.resolve.providers.firProvider
+import org.jetbrains.kotlin.fir.resolve.toClassSymbol
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirFunctionTypeRef
@@ -36,7 +37,6 @@ import org.jetbrains.kotlin.fir.types.FirStarProjection
 import org.jetbrains.kotlin.fir.types.FirTypeProjectionWithVariance
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.FirUserTypeRef
-import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.classLikeLookupTagIfAny
 import org.jetbrains.kotlin.fir.types.coneTypeOrNull
 
@@ -148,7 +148,7 @@ internal fun validateInjectionSiteType(
     checkUnsupportedSuspendMapValue(session, contextKey, typeRef, source)
   }
 
-  val clazz = type.classLikeLookupTagIfAny?.toClassSymbolCompat(session)
+  val clazz = type.classLikeLookupTagIfAny?.toClassSymbol()
 
   // Object/assisted-injection diagnostics only apply to unqualified injections — qualifying the
   // injection signals an intentional non-default usage.
@@ -312,7 +312,7 @@ private fun checkLazyAssistedFactory(
   source: KtSourceElement?,
 ) {
   val canonicalType = contextKey.typeKey.type
-  val canonicalClass = canonicalType.toClassSymbolCompat(session)
+  val canonicalClass = canonicalType.toClassSymbol()
 
   if (
     canonicalClass != null &&

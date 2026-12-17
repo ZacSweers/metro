@@ -103,7 +103,6 @@ import org.jetbrains.kotlin.ir.declarations.IrExternalPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrFunction
-import org.jetbrains.kotlin.ir.declarations.IrMutableAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrProperty
@@ -1961,10 +1960,6 @@ internal fun buildAnnotation(
   return context.createIrBuilder(symbol).run {
     irAnnotation(callee = callee, typeArguments = emptyList()).also { body(it) }
   }
-}
-
-internal fun IrMutableAnnotationContainer.addAnnotationsCompat(annotations: List<IrAnnotation>) {
-  this.annotations += annotations
 }
 
 /**

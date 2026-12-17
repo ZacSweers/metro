@@ -13,7 +13,6 @@ import dev.zacsweers.metro.compiler.compat.registerPropertyAsMetadataVisibleComp
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.ProviderTypeParameterOrder
-import dev.zacsweers.metro.compiler.ir.addAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.addHiddenFromObjCAnnotation
 import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
 import dev.zacsweers.metro.compiler.ir.annotationsIn
@@ -639,7 +638,7 @@ private fun IrSimpleFunction.copySignatureAnnotations(
       classMetroAnnotations.qualifier?.ir?.let(::add)
     }
     if (scopeAndQualifierAnnotations.isNotEmpty()) {
-      addAnnotationsCompat(scopeAndQualifierAnnotations)
+      this.annotations += scopeAndQualifierAnnotations
     }
     return
   }

@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
 import org.jetbrains.kotlin.test.builders.configureIrHandlersStep
 import org.jetbrains.kotlin.test.builders.configureJvmArtifactsHandlersStep
 import org.jetbrains.kotlin.test.directives.ConfigurationDirectives.WITH_STDLIB
+import org.jetbrains.kotlin.test.directives.JvmCodegenDirectives.IGNORE_DEXING
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.FULL_JDK
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.JVM_TARGET
 
@@ -27,7 +28,7 @@ open class AbstractBoxTest(vararg config: TestConfigurationBuilder.() -> Unit) :
         +WITH_STDLIB
         commonMetroTestDirectives()
 
-        +IGNORE_DEXING_COMPAT // Avoids loading R8 from the classpath.
+        +IGNORE_DEXING // Avoids loading R8 from the classpath.
       }
 
       configureJvmArtifactsHandlersStep { useHandlers(::MetroSmapHandler) }

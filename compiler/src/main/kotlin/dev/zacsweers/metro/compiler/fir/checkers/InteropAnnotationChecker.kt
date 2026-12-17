@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.INTEROP_ANNOTATION_ARGS
 import dev.zacsweers.metro.compiler.fir.isIde
 import dev.zacsweers.metro.compiler.fir.isResolved
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
-import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.KtRealSourceElementKind
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
@@ -22,6 +21,7 @@ import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationCall
 import org.jetbrains.kotlin.fir.expressions.FirNamedArgumentExpression
 import org.jetbrains.kotlin.fir.expressions.arguments
+import org.jetbrains.kotlin.fir.resolve.toClassSymbol
 import org.jetbrains.kotlin.fir.types.abbreviatedTypeOrSelf
 import org.jetbrains.kotlin.fir.types.classLikeLookupTagIfAny
 import org.jetbrains.kotlin.fir.types.coneType
@@ -57,8 +57,7 @@ internal object InteropAnnotationChecker : FirAnnotationChecker(MppCheckerKind.C
     if (isMetroRuntimeAnnotation(classId)) return
 
     val annotationType = expression.annotationTypeRef.coneType.abbreviatedTypeOrSelf
-    val classSymbol =
-      annotationType.classLikeLookupTagIfAny?.toClassSymbolCompat(context.session) ?: return
+    val classSymbol = annotationType.classLikeLookupTagIfAny?.toClassSymbol() ?: return
     // Ignore Java annotations, kotlinc will enforce named args for us there
     if (classSymbol.origin is FirDeclarationOrigin.Java) return
 

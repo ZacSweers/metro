@@ -30,8 +30,6 @@ import dev.zacsweers.metro.compiler.fir.resolvedAdditionalScopesClassIds
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.fir.scopeAnnotations
 import dev.zacsweers.metro.compiler.fir.shouldCheckRuntimeTracingGraphInputs
-import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
-import dev.zacsweers.metro.compiler.fir.toSymbolCompat
 import dev.zacsweers.metro.compiler.fir.validateApiDeclaration
 import dev.zacsweers.metro.compiler.fir.validateBindingRef
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
@@ -70,6 +68,8 @@ import org.jetbrains.kotlin.fir.expectActualMatchingContextFactory
 import org.jetbrains.kotlin.fir.moduleData
 import org.jetbrains.kotlin.fir.resolve.firClassLike
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
+import org.jetbrains.kotlin.fir.resolve.toClassSymbol
+import org.jetbrains.kotlin.fir.resolve.toSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
@@ -193,7 +193,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     fun walkSupertypes(): Boolean {
       for (supertypeRef in declaration.superTypeRefs) {
         val supertype = supertypeRef.coneType as? ConeClassLikeType ?: continue
-        val supertypeClass = supertype.lookupTag.toSymbolCompat(session) ?: continue
+        val supertypeClass = supertype.lookupTag.toSymbol() ?: continue
         // Single-pass annotation walk: one trip resolves both flags instead of calling
         // `isAnnotatedWithAny` twice (once for graph-like, once for graph-extension-factory).
         // Walks `resolvedCompilerAnnotationsWithClassIds` to match `isAnnotatedWithAny`'s view.
@@ -337,7 +337,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         val returnType = callable.resolvedReturnTypeRef.coneType
 
         // Check if it's a graph extension creator
-        val returnTypeClassSymbol = returnType.toClassSymbolCompat(session)
+        val returnTypeClassSymbol = returnType.toClassSymbol()
         val isGraphExtensionCreator =
           returnTypeClassSymbol?.isAnnotatedWithAny(
             session,
@@ -364,14 +364,14 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
               // so we can check the callable's containing class directly.
               callable
                 .dispatchReceiverClassTypeOrNull()
-                ?.toClassSymbolCompat(session)
+                ?.toClassSymbol()
                 ?.isAnnotatedWithAny(session, classIds.graphExtensionFactoryAnnotations) == true
             } else {
               callable.isOverride &&
                 callable.directOverriddenSymbolsSafe().any { overriddenSymbol ->
                   overriddenSymbol
                     .dispatchReceiverClassTypeOrNull()
-                    ?.toClassSymbolCompat(session)
+                    ?.toClassSymbol()
                     ?.isAnnotatedWithAny(session, classIds.graphExtensionFactoryAnnotations) == true
                 }
             }
@@ -415,12 +415,9 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
 
           val graphExtensionClass =
             callable.directOverriddenSymbolsSafe().firstNotNullOfOrNull { overriddenSymbol ->
-              overriddenSymbol
-                .dispatchReceiverClassTypeOrNull()
-                ?.toClassSymbolCompat(session)
-                ?.takeIf {
-                  it.isAnnotatedWithAny(session, classIds.graphExtensionFactoryAnnotations)
-                }
+              overriddenSymbol.dispatchReceiverClassTypeOrNull()?.toClassSymbol()?.takeIf {
+                it.isAnnotatedWithAny(session, classIds.graphExtensionFactoryAnnotations)
+              }
             }
           if (graphExtensionClass != null) {
             validateGraphExtension(

@@ -6,6 +6,7 @@ import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
+import org.jetbrains.kotlin.tooling.core.toKotlinToolingVersion
 
 class MetroTestConfiguratorTest {
 
@@ -16,7 +17,7 @@ class MetroTestConfiguratorTest {
     maxVersion: String? = null,
   ): Boolean =
     MetroTestConfigurator.shouldSkipForCompilerVersion(
-      compilerVersion = compilerVersion,
+      compilerVersion = compilerVersion.toKotlinToolingVersion(),
       targetVersion = targetVersion,
       minVersion = minVersion,
       maxVersion = maxVersion,
@@ -28,11 +29,8 @@ class MetroTestConfiguratorTest {
     minVersion: String? = null,
     maxVersion: String? = null,
   ): Boolean {
-    val toolingVersion = KotlinToolingVersion(compilerVersion)
     return MetroTestConfigurator.shouldSkipForCompilerVersion(
-      compilerVersion =
-        KotlinVersion(toolingVersion.major, toolingVersion.minor, toolingVersion.patch),
-      compilerToolingVersion = toolingVersion,
+      compilerVersion = KotlinToolingVersion(compilerVersion),
       targetVersion = targetVersion,
       minVersion = minVersion,
       maxVersion = maxVersion,
