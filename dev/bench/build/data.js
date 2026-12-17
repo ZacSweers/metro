@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797525602827,
+  "lastUpdate": 1797525690852,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30744,6 +30744,62 @@ window.BENCHMARK_DATA = {
             "value": 10753.832,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -1.19%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "24f812c3~1",
+          "message": "[before] Fix edge case with classes implementing providers ",
+          "timestamp": "2026-12-17T15:48:10Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/24f812c38a8b0198edffe051d53aaf37b7a9ec7f"
+        },
+        "date": 1797525690852,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 16977.243,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "24f812c38a8b0198edffe051d53aaf37b7a9ec7f",
+          "message": "[after] Fix edge case with classes implementing providers ",
+          "timestamp": "2026-12-17T15:48:10Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/24f812c38a8b0198edffe051d53aaf37b7a9ec7f"
+        },
+        "date": 1797525690853,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 16391.727,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -3.45%"
           }
         ]
       }

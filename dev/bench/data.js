@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797525602663,
+  "lastUpdate": 1797525690457,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -30744,6 +30744,62 @@ window.BENCHMARK_DATA = {
             "value": 0.08240817716597056,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: -4.03%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "24f812c3~1",
+          "message": "[before] Fix edge case with classes implementing providers ",
+          "timestamp": "2026-12-17T15:48:10Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/24f812c38a8b0198edffe051d53aaf37b7a9ec7f"
+        },
+        "date": 1797525690457,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.09433632362924198,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "24f812c38a8b0198edffe051d53aaf37b7a9ec7f",
+          "message": "[after] Fix edge case with classes implementing providers ",
+          "timestamp": "2026-12-17T15:48:10Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/24f812c38a8b0198edffe051d53aaf37b7a9ec7f"
+        },
+        "date": 1797525690458,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.09758005378561228,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +3.44%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
