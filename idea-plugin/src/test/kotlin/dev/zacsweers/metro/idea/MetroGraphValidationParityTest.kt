@@ -316,6 +316,105 @@ class MetroGraphValidationParityTest : BasePlatformTestCase() {
     )
   }
 
+  fun testParentBindingOverridesMatchCompiler() {
+    // Every kind of child declaration, against every kind of inherited declaration.
+    val fixture = "ParentBindingOverride"
+    val graphPackage = "parity.failures.parentoverride"
+    assertOverrideParity(
+      fixture,
+      listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
+      populatedReport =
+        "$fixture/keys-populated/parity/failures/parentoverride/AppGraph/Impl/ChildGraphImpl.txt",
+    )
+
+    // Only the grandchild reports. Each override names the nearest ancestor that declares the key.
+    val chainPackage = "parity.failures.parentoverridechain"
+    assertOverrideParity(
+      "ParentBindingOverrideChain",
+      listOf("$chainPackage.GrandchildGraph", "$chainPackage.ChildGraph", "$chainPackage.AppGraph"),
+    )
+  }
+
+  /** The compiler reports nothing for these graphs, so the IDE must not either. */
+  fun testParentBindingOverrideExclusionsMatchCompiler() {
+    val graphPackage = "parity.extension.overrideexclusions"
+    val parentNames =
+      listOf(
+        "SharedContainer",
+        "SharedSupertype",
+        "PrivateParent",
+        "InjectParent",
+        "OwnScope",
+        "PrivateInput",
+      )
+    for (name in parentNames) {
+      assertOverrideParity(
+        "ParentBindingOverrideExclusions",
+        listOf("$graphPackage.${name}ChildGraph", "$graphPackage.${name}Graph"),
+        diagnosticReport = null,
+      )
+    }
+  }
+
+  /** A scoped `@Inject` class is inherited from the ancestor that owns its scope. */
+  fun testScopedInjectClassOverridesMatchCompiler() {
+    val graphPackage = "parity.failures.parentoverridescopedinject"
+    assertOverrideParity(
+      "ParentBindingOverrideScopedInject",
+      listOf("$graphPackage.GrandchildGraph", "$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
+    )
+  }
+
+  /**
+   * A qualified scoped `@Inject` class is inherited under both of its keys. A request for both keys
+   * with no declaration isn't an override.
+   */
+  fun testQualifiedScopedInjectClassOverridesMatchCompiler() {
+    val graphPackage = "parity.failures.parentoverridequalifiedscopedinject"
+    assertOverrideParity(
+      "ParentBindingOverrideQualifiedScopedInject",
+      listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
+    )
+  }
+
+  /** A map entry with an inherited key is a duplicate map key, next to a regular override. */
+  fun testParentMapEntryConflictMatchesCompiler() {
+    val graphPackage = "parity.failures.parentmapentry"
+    assertOverrideParity(
+      "ParentMapEntryConflict",
+      listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
+    )
+  }
+
+  /** Check the extension's report and verify each ancestor separately has no diagnostics. */
+  private fun assertOverrideParity(
+    fixtureName: String,
+    graphPath: List<String>,
+    populatedReport: String? = null,
+    diagnosticReport: String? = "$fixtureName.ir.diag.txt",
+  ) {
+    val options = mapOf("parent-binding-override-severity" to "ERROR")
+    assertParity(
+      ParityCase(
+        fixtureName = fixtureName,
+        graphPath = graphPath,
+        populatedReport = populatedReport,
+        diagnosticReport = diagnosticReport,
+        metroOptions = options,
+      ),
+    )
+
+    for (depth in 1 until graphPath.size) {
+      assertParity(
+        ParityCase(
+          fixtureName = fixtureName,
+          graphPath = graphPath.drop(depth),
+          metroOptions = options,
+        ),
+      )
+    }
+  }
+
   private fun failureCase(
     fixtureName: String,
     packageName: String,

@@ -11,6 +11,7 @@ Changelog
 - **[FIR]** Starting with Kotlin `2.5.20-dev-6103`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[IR]** Add an experimental `parentBindingOverrideSeverity` option that reports a graph extension binding when it overrides a binding from an ancestor graph. Set it to `WARN` or `ERROR`. The default is `NONE`, so existing builds do not change. See the [overriding inherited bindings docs](docs/dependency-graphs.md#overriding-inherited-bindings) and [MEEP-2341](https://github.com/ZacSweers/metro/discussions/2341).
+- **[IDEA]** Graph validation now reports `Metro/ParentBindingOverride` when `parentBindingOverrideSeverity` is `WARN` or `ERROR`.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-6103`.
 - **[compat]** Use Kotlin's `PluginTypeResolver` to resolve types in the declaring class's scope starting with Kotlin `2.5.20-dev-6103`.
 
@@ -41,6 +42,7 @@ Changelog
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
+- **[IDEA]** Graph validation no longer reports a duplicate binding when a graph extension declares a binding that its parent gets from an `@Includes` graph. The extension's binding wins, like in the compiler.
 
 ### Contributors
 

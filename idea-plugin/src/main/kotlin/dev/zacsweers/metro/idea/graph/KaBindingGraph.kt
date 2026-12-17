@@ -33,6 +33,7 @@ import dev.zacsweers.metro.compiler.graph.disambiguateIncompatibleScopes
 import dev.zacsweers.metro.compiler.graph.duplicateMapKeysDiagnostic
 import dev.zacsweers.metro.compiler.graph.emptyMultibindingDiagnostic
 import dev.zacsweers.metro.compiler.graph.incompatibleScopeDiagnostic
+import dev.zacsweers.metro.compiler.graph.parentBindingOverrideDiagnostic
 import dev.zacsweers.metro.compiler.graph.putGraphRoot
 import dev.zacsweers.metro.compiler.graph.toText
 import dev.zacsweers.metro.compiler.graph.toTraceSection
@@ -45,6 +46,7 @@ import dev.zacsweers.metro.idea.model.KaAnnotationSnapshot
 import dev.zacsweers.metro.idea.model.KaAnnotationValueSnapshot
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaContextualTypeKey
+import dev.zacsweers.metro.idea.model.KaGraphDeclaration
 import dev.zacsweers.metro.idea.model.KaTypeKey
 import dev.zacsweers.metro.idea.model.KaTypeSnapshot
 import dev.zacsweers.metro.idea.model.canonicalContextKey
@@ -294,12 +296,19 @@ internal class KaBindingGraph(
     )
   }
 
-  // The bindings the in-flight report is about, attached to the next reported diagnostic. The
-  // shared core builds the diagnostic itself, so this is the only seam to carry them through.
+  // The shared graph reports diagnostics through a callback that doesn't carry source bindings.
   private var pendingRelated: List<KaBinding> = emptyList()
 
   override fun report(diagnostic: MetroDiagnostic, stack: KaBindingStack) {
-    diagnostics += KaGraphDiagnostic(diagnostic, stack.entries.toList(), pendingRelated)
+    reportWithRelatedBindings(diagnostic, stack, pendingRelated)
+  }
+
+  private fun reportWithRelatedBindings(
+    diagnostic: MetroDiagnostic,
+    stack: KaBindingStack,
+    related: List<KaBinding>,
+  ) {
+    diagnostics += KaGraphDiagnostic(diagnostic, stack.entries.toList(), related)
   }
 
   override fun reportFatal(diagnostic: MetroDiagnostic, stack: KaBindingStack): Nothing {
@@ -372,12 +381,11 @@ internal class KaBindingGraph(
   private fun reportEmptyMultibindings() {
     for (multibinding in pendingEmptyMultibindings) {
       ProgressManager.checkCanceled()
-      pendingRelated = listOf(multibinding)
-      try {
-        report(emptyMultibindingDiagnostic(multibinding.typeKey), KaBindingStack(graph))
-      } finally {
-        pendingRelated = emptyList()
-      }
+      reportWithRelatedBindings(
+        emptyMultibindingDiagnostic(multibinding.typeKey),
+        KaBindingStack(graph),
+        listOf(multibinding),
+      )
     }
   }
 
@@ -388,6 +396,7 @@ internal class KaBindingGraph(
     adjacency: GraphAdjacency<KaTypeKey>,
   ) {
     reportDerivedBindingIssues()
+    reportParentBindingOverrides()
 
     val rootsByTypeKey = roots.mapKeys { it.key.typeKey }
     val diagnosticRoutes = DiagnosticRoutes(roots, adjacency.forward)
@@ -521,13 +530,60 @@ internal class KaBindingGraph(
     related: List<KaBinding>,
   ) {
     val diagnostic = MetroDiagnostic(id = id, severity = MetroSeverity.ERROR, title = textOf(text))
-    pendingRelated = related.map { it.declarationBinding() }
+    reportWithRelatedBindings(
+      diagnostic,
+      KaBindingStack(graph),
+      related.map { it.declarationBinding() },
+    )
+  }
 
-    try {
-      report(diagnostic, KaBindingStack(graph))
-    } finally {
-      pendingRelated = emptyList()
+  /**
+   * Reports each binding of this graph that overrides a binding inherited from an ancestor graph,
+   * like the compiler does. `parentBindingOverrideSeverity` decides the severity.
+   */
+  private fun reportParentBindingOverrides() {
+    // This validation runs in the IDE, so the IDE-only severities report here.
+    val optionSeverity = options.parentBindingOverrideSeverity.resolve(isIde = true)
+
+    // The resolver reads every declaration in the index, so skip it when nothing is reported.
+    if (optionSeverity == MetroOptions.DiagnosticSeverity.NONE) {
+      return
     }
+
+    val severity =
+      if (optionSeverity == MetroOptions.DiagnosticSeverity.ERROR) {
+        MetroSeverity.ERROR
+      } else {
+        MetroSeverity.WARNING
+      }
+
+    val overrides = KaParentBindingOverrideResolver(index, bindingLookup.queryPlan).resolve()
+
+    for (override in overrides) {
+      ProgressManager.checkCanceled()
+      val locations = override.declarations.map(sources::locationDiagnostic)
+      val inheritedLocations = override.inheritedDeclarations.map(sources::locationDiagnostic)
+      val notes = (locations + inheritedLocations).flatMap { it.notes }.distinct()
+      val diagnostic =
+        parentBindingOverrideDiagnostic(
+          typeKey = override.typeKey,
+          severity = severity,
+          graphName = graph.shortGraphName(),
+          ancestorGraphName = override.owner.shortGraphName(),
+          locations = locations.map { it.toLocatedItem() },
+          inheritedLocations = inheritedLocations.map { it.toLocatedItem() },
+          extraNotes = notes,
+          ancestorBindingCanBePrivate = !override.inheritsInjectedClass,
+        )
+
+      // The editor highlights every related declaration, so only this graph's own go here.
+      reportWithRelatedBindings(diagnostic, KaBindingStack(graph), override.declarations)
+    }
+  }
+
+  /** The graph's name as the compiler renders it in override diagnostics. */
+  private fun KaGraphDeclaration.shortGraphName(): String {
+    return graphTypeKey()?.render(short = true) ?: name ?: "<unknown>"
   }
 
   /** Fully qualified provider names, sorted so messages are stable. */
@@ -578,19 +634,6 @@ internal class KaBindingGraph(
       else -> null
     }
 
-  private fun reportWithRelatedBindings(
-    diagnostic: MetroDiagnostic,
-    stack: KaBindingStack,
-    related: List<KaBinding>,
-  ) {
-    pendingRelated = related
-    try {
-      report(diagnostic, stack)
-    } finally {
-      pendingRelated = emptyList()
-    }
-  }
-
   private fun reportDuplicateMapKey(
     binding: KaBinding.Multibinding,
     contributions: List<KaBinding>,
@@ -603,27 +646,23 @@ internal class KaBindingGraph(
     val diagnosticStack = buildStackToRoot(binding.typeKey, diagnosticRoutes, stack)
     val locationDiagnostics = contributions.map(sources::locationDiagnostic)
     val locations = locationDiagnostics.map { it.toLocatedItem() }
-    pendingRelated = contributions
-    try {
-      report(
-        duplicateMapKeysDiagnostic(
-          typeKey = binding.typeKey,
-          mapKeyRender = representative.annotationRender,
-          locations = locations,
-          trace = diagnosticStack.toTraceSection(),
-          extraNotes =
-            buildList {
-              addAll(locationDiagnostics.flatMap { it.notes }.distinct())
-              if (mapKeys.all { it.unwrapValue }) {
-                add(unwrappedMapKeysNote(mapKeys.map { it.annotationRender }.distinct()))
-              }
-            },
-        ),
-        diagnosticStack,
-      )
-    } finally {
-      pendingRelated = emptyList()
-    }
+    reportWithRelatedBindings(
+      duplicateMapKeysDiagnostic(
+        typeKey = binding.typeKey,
+        mapKeyRender = representative.annotationRender,
+        locations = locations,
+        trace = diagnosticStack.toTraceSection(),
+        extraNotes =
+          buildList {
+            addAll(locationDiagnostics.flatMap { it.notes }.distinct())
+            if (mapKeys.all { it.unwrapValue }) {
+              add(unwrappedMapKeysNote(mapKeys.map { it.annotationRender }.distinct()))
+            }
+          },
+      ),
+      diagnosticStack,
+      contributions,
+    )
   }
 
   private fun reportIncompatibleScope(
@@ -670,19 +709,15 @@ internal class KaBindingGraph(
         ?: roots[binding.typeKey]?.graphContext?.let { textOf(it, Style.EMPHASIS) }
     val assistedFactory = index.assistedFactoriesForTarget(binding.typeKey).firstOrNull()
     val related = listOfNotNull(binding, requestingBinding, assistedFactory)
-    pendingRelated = related
-    try {
-      report(
-        invalidAssistedBindingDiagnostic(
-          assistedType = binding.typeKey.toText(),
-          injectionSite = injectionSite,
-          assistedFactory = assistedFactory?.typeKey?.toText(),
-        ),
-        diagnosticStack,
-      )
-    } finally {
-      pendingRelated = emptyList()
-    }
+    reportWithRelatedBindings(
+      invalidAssistedBindingDiagnostic(
+        assistedType = binding.typeKey.toText(),
+        injectionSite = injectionSite,
+        assistedFactory = assistedFactory?.typeKey?.toText(),
+      ),
+      diagnosticStack,
+      related,
+    )
   }
 
   /** Inspect original assisted-target dependencies before their synthetic Provider wrapping. */
@@ -819,12 +854,11 @@ internal class KaBindingGraph(
       diagnosticStack.pop()
       diagnosticStack.push(firstEntry.withPointer(sourcePointer))
     }
-    pendingRelated = listOfNotNull(factory, requestingBinding)
-    try {
-      report(diagnostic, diagnosticStack)
-    } finally {
-      pendingRelated = emptyList()
-    }
+    reportWithRelatedBindings(
+      diagnostic,
+      diagnosticStack,
+      listOfNotNull(factory, requestingBinding),
+    )
   }
 
   private data class LazyFactorySite(
