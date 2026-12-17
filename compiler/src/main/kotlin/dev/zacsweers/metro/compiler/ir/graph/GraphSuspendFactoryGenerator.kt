@@ -5,12 +5,14 @@ package dev.zacsweers.metro.compiler.ir.graph
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.capitalizeUS
+import dev.zacsweers.metro.compiler.ir.FactoryParameterField
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MemberInjectClass
 import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.buildBlockBody
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
+import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter.AssistedParameterKey.Companion.toAssistedParameterKey
@@ -118,13 +120,6 @@ internal class GraphSuspendFactoryGenerator(
   ): NestedSuspendFactory =
     cache.getOrPut(binding.typeKey) { generate(binding, orderedParams, buildSourceCall) }
 
-  /**
-   * One field per source parameter. The factory holds the graph or container instance directly.
-   * Dependencies include the extension receiver. Each is held as a SuspendProvider<X> when it
-   * suspends in this graph, or as a Provider<X> otherwise. Declared wrappers keep their type.
-   */
-  private data class ParamField(val param: Parameter, val field: IrField)
-
   private fun buildShell(name: String, supertype: IrType): IrClass =
     irFactory
       .buildClass {
@@ -137,10 +132,17 @@ internal class GraphSuspendFactoryGenerator(
         superTypes = listOf(irBuiltIns.anyType, supertype)
       }
 
-  /** Adds a primary constructor with one param + backing field per [orderedParams] entry. */
+  /**
+   * Adds a primary constructor with one parameter and backing field per entry in [orderedParams].
+   * Each entry in [paramFields] records how to read the corresponding field.
+   *
+   * The factory holds the graph or container instance directly. Dependencies include the extension
+   * receiver. Each is held as a SuspendProvider<X> when it suspends in this graph, or as a
+   * Provider<X> otherwise. Declared wrappers keep their type.
+   */
   private fun IrClass.addDepsConstructor(
     orderedParams: List<Parameter>,
-    paramFields: MutableList<ParamField>,
+    paramFields: MutableList<FactoryParameterField>,
   ): IrConstructor {
     val factoryClass = this
     return addConstructor { isPrimary = true }
@@ -152,15 +154,16 @@ internal class GraphSuspendFactoryGenerator(
         for (param in orderedParams) {
           val holdInstance = param.isGraphInstance || param.kind == IrParameterKind.DispatchReceiver
           val ctxKey = param.contextualTypeKey
-          val fieldType: IrType =
+          val fieldKey =
             if (holdInstance) {
-              ctxKey.toIrType()
+              ctxKey
             } else {
               val defaultUsesSuspendProvider = bindingGraph.isTransitivelySuspend(ctxKey.typeKey)
               val usesSuspendProvider =
                 ctxKey.wrappedType.usesSuspendProvider(defaultUsesSuspendProvider)
-              ctxKey.asCanonicalProviderKey(usesSuspendProvider).toIrType()
+              ctxKey.asCanonicalProviderKey(usesSuspendProvider)
             }
+          val fieldType = fieldKey.toIrType()
           val valueParam =
             addValueParameter(
               name = fieldNameAllocator.newName(param.name.asString()).asName(),
@@ -175,7 +178,7 @@ internal class GraphSuspendFactoryGenerator(
               .apply { addBackingFieldCompat { type = fieldType } }
           val field = property.backingField!!
           paramInits += valueParam to field
-          paramFields += ParamField(param, field)
+          paramFields += FactoryParameterField(param, field, AccessType.of(fieldKey))
         }
 
         buildBlockBody {
@@ -200,7 +203,7 @@ internal class GraphSuspendFactoryGenerator(
         metroSymbols.metroSuspendFactory.typeWith(boundType),
       )
 
-    val paramFields = ArrayList<ParamField>(orderedParams.size)
+    val paramFields = ArrayList<FactoryParameterField>(orderedParams.size)
     val constructor = factoryClass.addDepsConstructor(orderedParams, paramFields)
 
     // suspend override fun invoke(): T
@@ -219,13 +222,14 @@ internal class GraphSuspendFactoryGenerator(
 
         body =
           withIrBuilder(symbol) {
-            val args = paramFields.map { (param, field) ->
+            val args = paramFields.map { (param, field, access) ->
               val fieldAccess = irGetField(irGet(localDispatchReceiver), field)
               typeAsProviderArgument(
                 param.contextualTypeKey,
                 fieldAccess,
                 isAssisted = false,
                 isGraphInstance = param.isGraphInstance,
+                actualAccess = access,
               )
             }
             irExprBodySafe(buildSourceCall(args))
@@ -291,9 +295,9 @@ internal class GraphSuspendFactoryGenerator(
     // One combined constructor holds fields for both the target's non-assisted ctor deps and its
     // member deps, in that order. The call site supplies args in the same order.
     val combinedParams = nonAssistedParams + memberParams
-    val paramFields = ArrayList<ParamField>(combinedParams.size)
+    val paramFields = ArrayList<FactoryParameterField>(combinedParams.size)
     val constructor = implClass.addDepsConstructor(combinedParams, paramFields)
-    val fieldsByParam = paramFields.associate { it.param to it.field }
+    val fieldsByParam = paramFields.associateBy { it.param }
 
     // Suspend SAM override: assisted params flow straight through to the target constructor,
     // non-assisted deps resolve from the fields.
@@ -335,12 +339,13 @@ internal class GraphSuspendFactoryGenerator(
                     )
                 irGet(samParam)
               } else {
-                val field = fieldsByParam.getValue(param)
+                val (_, field, access) = fieldsByParam.getValue(param)
                 typeAsProviderArgument(
                   param.contextualTypeKey,
                   irGetField(irGet(localDispatchReceiver), field),
                   isAssisted = false,
                   isGraphInstance = param.isGraphInstance,
+                  actualAccess = access,
                 )
               }
             }

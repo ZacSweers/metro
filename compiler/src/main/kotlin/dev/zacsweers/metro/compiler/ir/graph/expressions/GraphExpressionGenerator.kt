@@ -1516,6 +1516,29 @@ private constructor(
         .decorateNewSuspendProvider(contextualTypeKey, binding.diagnosticTypeName)
     }
 
+  private data class FactoryArgument(val expression: IrExpression, val access: AccessType)
+
+  /**
+   * The factory's `create()` takes each dependency as a provider in call order. Keep that order so
+   * each temporary variable lines up with the corresponding argument when the reified or suspend
+   * provider invokes the source function.
+   */
+  context(scope: IrBuilderWithScope)
+  private fun factoryArguments(
+    binding: IrBinding.Provided,
+    providerFactory: ProviderFactory,
+    fieldInitKey: IrTypeKey?,
+  ): List<FactoryArgument?> =
+    providerFactory.createArguments(binding.typeKey) { createFunction, params ->
+      val arguments = generateBindingArguments(params, createFunction, binding, fieldInitKey)
+
+      // A generated helper can take the container receiver as a regular instance argument.
+      val parameters = callOrderedParams(params, binding)
+      arguments.mapIndexed { index, expression ->
+        expression?.let { FactoryArgument(it, AccessType.of(parameters[index].contextualTypeKey)) }
+      }
+    }
+
   /**
    * Wraps a reified provider call in a provider that doesn't hold the graph.
    *
@@ -1541,23 +1564,14 @@ private constructor(
     bindingKind: String?,
   ): IrExpression? =
     with(scope) {
-      // The factory's `create()` takes each dependency as a provider, in call order.
-      val dependencyProviders =
-        providerFactory.createArguments(binding.typeKey) { createFunction, params ->
-          generateBindingArguments(
-            targetParams = params,
-            function = createFunction,
-            binding = binding,
-            fieldInitKey = fieldInitKey,
-          )
-        }
+      val dependencyProviders = factoryArguments(binding, providerFactory, fieldInitKey)
       if (dependencyProviders.all { it == null }) {
         return null
       }
 
       irBlock {
         val heldProviders = dependencyProviders.map { provider ->
-          provider?.let { createAndAddTemporaryVariable(it, nameHint = "dependency") }
+          provider?.let { createAndAddTemporaryVariable(it.expression, nameHint = "dependency") }
         }
 
         val call =
@@ -1590,6 +1604,7 @@ private constructor(
                 irGet(heldProvider),
                 isAssisted = param.isAssisted,
                 isGraphInstance = param.isGraphInstance,
+                actualAccess = dependencyProviders[index]!!.access,
               )
             }
           }
@@ -1630,23 +1645,14 @@ private constructor(
     bindingKind: String?,
   ): IrExpression? =
     with(scope) {
-      // The factory's `create()` takes each dependency as a provider, in call order.
-      val dependencyProviders =
-        providerFactory.createArguments(binding.typeKey) { createFunction, params ->
-          generateBindingArguments(
-            targetParams = params,
-            function = createFunction,
-            binding = binding,
-            fieldInitKey = fieldInitKey,
-          )
-        }
+      val dependencyProviders = factoryArguments(binding, providerFactory, fieldInitKey)
       if (dependencyProviders.all { it == null }) {
         return null
       }
 
       irBlock {
         val heldProviders = dependencyProviders.map { provider ->
-          provider?.let { createAndAddTemporaryVariable(it, nameHint = "dependency") }
+          provider?.let { createAndAddTemporaryVariable(it.expression, nameHint = "dependency") }
         }
 
         // Turns each held provider into what the callee's matching parameter asks for.
@@ -1672,6 +1678,7 @@ private constructor(
               irGet(heldProvider),
               isAssisted = param.isAssisted,
               isGraphInstance = param.isGraphInstance,
+              actualAccess = dependencyProviders[index]!!.access,
             )
           }
         }
@@ -1800,15 +1807,8 @@ private constructor(
             // Only return early if we got an actual instance property, not a
             // provider/suspendProvider fallback
             if (!storedKey.isWrappedInProvider && !storedKey.isWrappedInSuspendProvider) {
-              val instanceExpression =
-                generatePropertyAccess(bindingProperty)
-                  .toTargetType(actual = AccessType.INSTANCE, contextualTypeKey = contextualTypeKey)
-              return@mapIndexed typeAsProviderArgument(
-                param.contextualTypeKey,
-                instanceExpression,
-                isAssisted = param.isAssisted,
-                isGraphInstance = param.isGraphInstance,
-              )
+              return@mapIndexed generatePropertyAccess(bindingProperty)
+                .toTargetType(actual = AccessType.INSTANCE, contextualTypeKey = contextualTypeKey)
             }
           }
         }
@@ -1872,7 +1872,7 @@ private constructor(
           providerInstance,
           isAssisted = param.isAssisted,
           isGraphInstance = param.isGraphInstance,
-          actualIsSuspendProvider = accessType.isSuspendProvider,
+          actualAccess = accessType,
         )
       }
     }

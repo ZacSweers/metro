@@ -1172,7 +1172,7 @@ internal class MultibindingExpressionGenerator(
         bindingCode = argument,
         isAssisted = false,
         isGraphInstance = false,
-        actualIsSuspendProvider = accessType.isSuspendProvider,
+        actualAccess = accessType,
       )
     val value =
       when {
@@ -1189,7 +1189,7 @@ internal class MultibindingExpressionGenerator(
             bindingCode = provider,
             isAssisted = false,
             isGraphInstance = false,
-            actualIsSuspendProvider = false,
+            actualAccess = AccessType.PROVIDER,
           )
         }
       }
