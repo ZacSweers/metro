@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.graph
 
+import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 
@@ -11,9 +12,9 @@ import dev.zacsweers.metro.compiler.tracing.trace
  * Preparation resolves bindings, captures edge kinds, and assigns vertex ids on the calling thread.
  * A worker only needs [analysisInput], which holds no keys. Pass it to [analyzePreparedGraph] and
  * hand the output to [finish] on the preparing thread. [finish] maps ids back to keys, reports
- * diagnostics, validates bindings, and assigns binding indices.
+ * diagnostics, and validates bindings.
  */
-public abstract class PreparedGraphSeal<TypeKey> internal constructor() {
+public abstract class PreparedGraphSeal<TypeKey, Entry> internal constructor() {
   /** The graph as primitive data. Any thread can analyze it. */
   public abstract val analysisInput: AnalysisInput
 
@@ -23,11 +24,20 @@ public abstract class PreparedGraphSeal<TypeKey> internal constructor() {
 
   /** Applies this graph's analysis result and runs its callbacks on the preparing thread. */
   context(traceScope: TraceScope)
-  public abstract fun finish(analysis: GraphAnalysis<TypeKey>): GraphTopology<TypeKey>
+  public abstract fun finish(analysis: GraphAnalysis<TypeKey>): FinishResult<TypeKey, Entry>
 
   /** Applies the result of [analyzePreparedGraph] for [analysisInput] on the preparing thread. */
   context(traceScope: TraceScope)
-  public abstract fun finish(output: AnalysisOutput): GraphTopology<TypeKey>
+  public abstract fun finish(output: AnalysisOutput): FinishResult<TypeKey, Entry>
+}
+
+/** A graph seals with a [GraphTopology] or stops at the first cycle of eager dependencies. */
+public sealed interface FinishResult<out TypeKey, out Entry> {
+  /** The trace and diagnostic already delivered to [ErrorReporter]. */
+  public class HardCycle<Entry>(
+    public val entries: List<Entry>,
+    public val diagnostic: MetroDiagnostic,
+  ) : FinishResult<Nothing, Entry>
 }
 
 /** Analyzes a [PreparedGraphSeal.analysisInput]. Safe to call on any thread. */

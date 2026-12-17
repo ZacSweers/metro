@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.graph
 
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.compiler.tracing.TraceScope
+import kotlin.test.assertIs
 import org.junit.Test
 
 class GraphWorkloadTest : TraceScope by TraceScope.noop() {
@@ -66,7 +67,7 @@ class GraphWorkloadTest : TraceScope by TraceScope.noop() {
     }
 
     val prepared = graph.prepareSeal(roots = workload.roots, shrinkUnusedBindings = true)
-    val topology = prepared.finish(prepared.analyze())
+    val topology = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(prepared.analyze()))
 
     assertThat(discovered).containsExactlyElementsIn(workload.lazyBindingsByKey.keys)
     assertThat(topology.reachableKeys).containsExactlyElementsIn(workload.reachableKeys)
@@ -79,10 +80,11 @@ class GraphWorkloadTest : TraceScope by TraceScope.noop() {
     val workload = GraphWorkload.generate(GraphWorkloadSpec(size = 100))
     val prunedSeal =
       workload.newGraph().prepareSeal(roots = workload.roots, shrinkUnusedBindings = true)
-    val pruned = prunedSeal.finish(prunedSeal.analyze())
+    val pruned = assertIs<GraphTopology<StringTypeKey>>(prunedSeal.finish(prunedSeal.analyze()))
     val completeSeal =
       workload.newGraph().prepareSeal(roots = workload.roots, shrinkUnusedBindings = false)
-    val complete = completeSeal.finish(completeSeal.analyze())
+    val complete =
+      assertIs<GraphTopology<StringTypeKey>>(completeSeal.finish(completeSeal.analyze()))
 
     assertThat(pruned.sortedKeys).containsNoneIn(workload.unreachableKeys)
     assertThat(complete.sortedKeys).containsAtLeastElementsIn(workload.unreachableKeys)

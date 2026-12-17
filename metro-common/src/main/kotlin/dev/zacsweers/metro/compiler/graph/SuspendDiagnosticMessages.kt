@@ -14,6 +14,18 @@ public object SuspendDiagnosticMessages {
   public const val MISSING_RUNTIME_COROUTINES_FIX: String =
     "Add `dev.zacsweers.metro:runtime-coroutines` to the compile and runtime classpath."
 
+  public fun nonSuspendRequestHelp(lifecycle: Boolean, deferredForm: String): String {
+    if (lifecycle) {
+      return "Mark this callback as suspend or request `$deferredForm`."
+    }
+
+    return buildString {
+      appendLine("Either:")
+      appendLine("  - Mark this accessor as `suspend fun` so it can await suspend dependencies, or")
+      append("  - Make the return type `$deferredForm`.")
+    }
+  }
+
   public fun scopedSuspendRuntimeTrigger(keyRender: String): String =
     "The scoped suspend binding `$keyRender` caches its awaited value, which needs the optional " +
       "runtime-coroutines artifact."

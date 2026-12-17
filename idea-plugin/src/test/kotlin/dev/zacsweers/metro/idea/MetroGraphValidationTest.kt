@@ -13,7 +13,9 @@ import com.intellij.testFramework.PlatformTestUtil
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import com.intellij.util.ui.UIUtil
 import dev.zacsweers.metro.compiler.MetroClassIds
+import dev.zacsweers.metro.compiler.diagnostics.DiagnosticSection
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
+import dev.zacsweers.metro.compiler.graph.toTraceEntry
 import dev.zacsweers.metro.idea.graph.GraphValidationProgress
 import dev.zacsweers.metro.idea.graph.IncompleteGraphAnalysis
 import dev.zacsweers.metro.idea.graph.KaBindingGraph
@@ -492,6 +494,41 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
       result.diagnostics.map { it.id },
     )
     assertNull(result.topology)
+  }
+
+  fun testCycleNavigatesToEachProviderInTheDependencyTrace() {
+    val result =
+      validate(
+        """
+        class A(val b: B)
+        class B(val c: C)
+        class C(val a: A)
+
+        @DependencyGraph
+        interface AppGraph {
+          val a: A
+
+          @Provides fun provideA(b: B): A = A(b)
+          @Provides fun provideB(c: C): B = B(c)
+          @Provides fun provideC(a: A): C = C(a)
+        }
+        """,
+      )
+
+    val cycle = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.DEPENDENCY_CYCLE, cycle.id)
+    val trace =
+      cycle.diagnostic.sections.filterIsInstance<DiagnosticSection.BindingTrace>().single()
+    assertEquals(trace.entries.dropLast(1), cycle.stack.map { it.toTraceEntry() })
+
+    // The trace can start at any edge. Each entry navigates to the provider requesting its key.
+    val providers = cycle.stack.map { (it.pointer?.element as? KtDeclaration)?.name }
+    assertEquals(setOf("provideA", "provideB", "provideC"), providers.toSet())
+    assertEquals(providers.first(), providers.last())
+    assertEquals(
+      providers.drop(1),
+      cycle.related.map { (it.pointer.element as? KtDeclaration)?.name },
+    )
   }
 
   fun testProviderBreaksCycle() {
@@ -1127,6 +1164,47 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     assertTrue(diagnostic.render(), "same map key" in diagnostic.render())
     assertEquals(2, diagnostic.related.size)
     assertTrue(diagnostic.stack.isNotEmpty())
+  }
+
+  fun testDuplicateMapKeysFollowSourceOrderAcrossFiles() {
+    myFixture.addFileToProject(
+      "ZProviders.kt",
+      """
+      package test
+      import dev.zacsweers.metro.*
+
+      @BindingContainer interface Providers {
+        @Provides @IntoMap @StringKey("same") fun fromContainer(): Int = 2
+      }
+      """
+        .trimIndent(),
+    )
+    val result =
+      validate(
+        """
+        @MapKey annotation class RouteKey(val path: String)
+
+        @DependencyGraph(bindingContainers = [Providers::class])
+        interface AppGraph {
+          val values: Map<String, Int>
+          @Provides @IntoMap @RouteKey("same") fun fromGraph(): Int = 1
+        }
+        """,
+      )
+
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.DUPLICATE_MAP_KEYS, diagnostic.id)
+    val locations =
+      diagnostic.diagnostic.sections.filterIsInstance<DiagnosticSection.Locations>().single()
+    assertEquals(
+      listOf("Test.kt", "ZProviders.kt"),
+      locations.items.map { it.location?.substringBefore(':') },
+    )
+    assertTrue(locations.header.toString(), "RouteKey" in locations.header.toString())
+    assertEquals(
+      listOf("fromGraph", "fromContainer"),
+      diagnostic.related.map { (it.pointer.element as? KtDeclaration)?.name },
+    )
   }
 
   fun testDifferentMapKeyAnnotationsWithEqualUnwrappedValuesAreDuplicates() {

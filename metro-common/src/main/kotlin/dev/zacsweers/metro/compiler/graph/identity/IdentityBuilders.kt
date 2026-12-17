@@ -12,30 +12,6 @@ public interface TypeReader<T> {
   public fun read(type: T): TypeNode<T>
 }
 
-/** Reads a [TypeIdentity] that's already built, like a class literal known only by its class ID. */
-public object TypeIdentityReader : TypeReader<TypeIdentity> {
-  override fun read(type: TypeIdentity): TypeNode<TypeIdentity> =
-    when (type) {
-      is TypeIdentity.Class ->
-        TypeNode.Class(
-          type.classId,
-          type.arguments.map { argument ->
-            when (argument) {
-              is TypeArgumentIdentity.Star -> TypeArgumentNode.Star
-              is TypeArgumentIdentity.Projection ->
-                TypeArgumentNode.Projection(argument.variance, argument.type)
-            }
-          },
-          type.nullability,
-        )
-      is TypeIdentity.TypeParameter ->
-        TypeNode.TypeParameter(type.ownerId, type.index, type.name, type.nullability)
-      is TypeIdentity.Flexible -> TypeNode.Flexible(type.lower, type.upper)
-      is TypeIdentity.Intersection -> TypeNode.Intersection(type.types)
-      is TypeIdentity.Unresolved -> TypeNode.Unresolved(type.description)
-    }
-}
-
 public sealed interface TypeNode<out T> {
   public class Class<T>(
     public val classId: String,
@@ -94,9 +70,7 @@ private fun <T> TypeReader<T>.argumentIdentity(
  * Reads one compiler or IDE annotation and its argument values. [annotationIdentity] walks the
  * rest.
  */
-public interface AnnotationReader<A, V, T> {
-  public val typeReader: TypeReader<T>
-
+public interface AnnotationReader<A, V> {
   /** Class literals compare differently on the JVM. See [classLiteralIdentity]. */
   public val isJvm: Boolean
 
@@ -118,30 +92,29 @@ public interface AnnotationReader<A, V, T> {
    */
   public fun unsignedKinds(annotation: A): List<ConstantKind?> = emptyList()
 
-  public fun value(value: V): AnnotationValueNode<A, V, T>
+  public fun value(value: V): AnnotationValueNode<A, V>
 }
 
-public sealed interface AnnotationValueNode<out A, out V, out T> {
+public sealed interface AnnotationValueNode<out A, out V> {
   /**
    * [value] is the constant as the reader holds it. [ConstantKind.valueText] turns it into text.
    */
   public class Constant(public val kind: ConstantKind, public val value: Any?) :
-    AnnotationValueNode<Nothing, Nothing, Nothing>
+    AnnotationValueNode<Nothing, Nothing>
 
   public class EnumEntry(public val classId: String, public val name: String) :
-    AnnotationValueNode<Nothing, Nothing, Nothing>
+    AnnotationValueNode<Nothing, Nothing>
 
-  public class ClassLiteral<T>(public val type: T) : AnnotationValueNode<Nothing, Nothing, T>
+  public class ClassLiteral(public val type: TypeIdentity) : AnnotationValueNode<Nothing, Nothing>
 
-  public class Array<V>(public val elements: List<V>) : AnnotationValueNode<Nothing, V, Nothing>
+  public class Array<V>(public val elements: List<V>) : AnnotationValueNode<Nothing, V>
 
-  public class Nested<A>(public val annotation: A) : AnnotationValueNode<A, Nothing, Nothing>
+  public class Nested<A>(public val annotation: A) : AnnotationValueNode<A, Nothing>
 
-  public class Unresolved(public val description: String) :
-    AnnotationValueNode<Nothing, Nothing, Nothing>
+  public class Unresolved(public val description: String) : AnnotationValueNode<Nothing, Nothing>
 }
 
-public fun <A, V, T> AnnotationReader<A, V, T>.annotationIdentity(
+public fun <A, V> AnnotationReader<A, V>.annotationIdentity(
   annotation: A,
 ): AnnotationIdentity =
   AnnotationIdentity(
@@ -149,7 +122,7 @@ public fun <A, V, T> AnnotationReader<A, V, T>.annotationIdentity(
     arguments = argumentIdentities(annotation),
   )
 
-private fun <A, V, T> AnnotationReader<A, V, T>.argumentIdentities(
+private fun <A, V> AnnotationReader<A, V>.argumentIdentities(
   annotation: A,
 ): List<AnnotationValueIdentity> {
   val unsignedKinds = unsignedKinds(annotation)
@@ -164,7 +137,7 @@ private fun <A, V, T> AnnotationReader<A, V, T>.argumentIdentities(
 }
 
 /** [unsignedKind] is the kind the parameter declares. It reaches the elements of an array too. */
-private fun <A, V, T> AnnotationReader<A, V, T>.valueIdentity(
+private fun <A, V> AnnotationReader<A, V>.valueIdentity(
   value: V,
   unsignedKind: ConstantKind? = null,
 ): AnnotationValueIdentity =
@@ -182,9 +155,7 @@ private fun <A, V, T> AnnotationReader<A, V, T>.valueIdentity(
     }
     is AnnotationValueNode.EnumEntry -> AnnotationValueIdentity.EnumEntry(node.classId, node.name)
     is AnnotationValueNode.ClassLiteral ->
-      AnnotationValueIdentity.ClassLiteral(
-        classLiteralIdentity(typeReader.typeIdentity(node.type), isJvm),
-      )
+      AnnotationValueIdentity.ClassLiteral(classLiteralIdentity(node.type, isJvm))
     is AnnotationValueNode.Array ->
       AnnotationValueIdentity.Array(node.elements.map { valueIdentity(it, unsignedKind) })
     is AnnotationValueNode.Nested ->
@@ -213,5 +184,9 @@ internal fun classLiteralIdentity(type: TypeIdentity, isJvm: Boolean): TypeIdent
     val component = TypeArgumentIdentity.Projection(ProjectionVariance.Invariant, componentType)
     return TypeIdentity.Class(ARRAY_CLASS_ID, listOf(component))
   }
+  if (type.arguments.isEmpty() && type.nullability == Nullability.NotNull) {
+    return type
+  }
+
   return TypeIdentity.Class(type.classId)
 }

@@ -54,9 +54,6 @@ public data class SuspendAssistedFactoryMetadata<ContextualTypeKey>(
 /** Frontend-normalized facts used by the shared suspend validator. */
 public data class SuspendBindingMetadata<ContextualTypeKey>(
   val isSuspend: Boolean,
-  /** Whether this binding participates in the graph being validated. */
-  val isReachable: Boolean = true,
-  val isScoped: Boolean = false,
   val hasAdditionalSuspendWrapperUse: Boolean = false,
   val inspectDependencySuspendWrappers: Boolean = true,
   val multibinding: SuspendMultibindingMetadata? = null,
@@ -100,6 +97,8 @@ public data class SuspendValidationIssue<TypeKey, ContextualTypeKey, Binding, Re
   val site: SuspendValidationSite<ContextualTypeKey, Binding, Request>,
   val path: SuspendBindingPath<TypeKey, ContextualTypeKey>? = null,
   val relatedBindings: List<Binding> = emptyList(),
+  /** Guidance for the request site, shown after the dependency trace. */
+  val help: String? = null,
 )
 
 /** Shared suspend analysis and validation output. */

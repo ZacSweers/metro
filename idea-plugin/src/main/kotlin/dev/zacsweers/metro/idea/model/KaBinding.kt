@@ -7,7 +7,6 @@ import com.intellij.psi.SmartPsiElementPointer
 import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.graph.BaseBinding
-import dev.zacsweers.metro.compiler.graph.LocationDiagnostic
 import dev.zacsweers.metro.compiler.graph.MergeContribution
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import org.jetbrains.kotlin.name.ClassId
@@ -130,21 +129,6 @@ internal sealed interface KaBinding :
     val document = file.viewProvider.document
     val line = document?.getLineNumber(element.textOffset)?.plus(1)
     return if (line != null) "${file.name}:$line" else file.name
-  }
-
-  override fun renderLocationDiagnostic(
-    short: Boolean,
-    shortLocation: Boolean,
-    underlineTypeKey: Boolean,
-  ): LocationDiagnostic {
-    return LocationDiagnostic(
-      location() ?: typeKey.render(short = true),
-      renderDescriptionDiagnostic(short = short, underlineTypeKey = underlineTypeKey),
-    )
-  }
-
-  override fun renderDescriptionDiagnostic(short: Boolean, underlineTypeKey: Boolean): String {
-    return "${typeKey.render(short = short)} ($label)"
   }
 
   /** A constructor-injected class or object providing its own type. */

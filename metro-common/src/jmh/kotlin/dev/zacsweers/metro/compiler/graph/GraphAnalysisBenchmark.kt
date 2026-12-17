@@ -96,8 +96,7 @@ open class GraphAnalysisBenchmark {
     }
     val result =
       with(TraceScope.noop()) {
-        val prepared = graph.prepareSeal(roots = roots, shrinkUnusedBindings = false)
-        prepared.finish(prepared.analyze())
+        graph.seal(roots = roots, shrinkUnusedBindings = false)
       }
     blackhole.consume(result)
   }
@@ -236,8 +235,7 @@ open class RepresentativeGraphBenchmark {
     val graph = fullyPopulatedGraph()
     val result =
       with(TraceScope.noop()) {
-        val prepared = graph.prepareSeal(roots = workload.roots, shrinkUnusedBindings = false)
-        prepared.finish(prepared.analyze())
+        graph.seal(roots = workload.roots, shrinkUnusedBindings = false)
       }
     blackhole.consume(result)
   }
@@ -247,8 +245,7 @@ open class RepresentativeGraphBenchmark {
     val graph = fullyPopulatedGraph()
     val result =
       with(TraceScope.noop()) {
-        val prepared = graph.prepareSeal(roots = workload.roots, shrinkUnusedBindings = true)
-        prepared.finish(prepared.analyze())
+        graph.seal(roots = workload.roots, shrinkUnusedBindings = true)
       }
     blackhole.consume(result)
   }
@@ -258,8 +255,7 @@ open class RepresentativeGraphBenchmark {
     val graph = workload.newGraph()
     val result =
       with(TraceScope.noop()) {
-        val prepared = graph.prepareSeal(roots = workload.roots, shrinkUnusedBindings = true)
-        prepared.finish(prepared.analyze())
+        graph.seal(roots = workload.roots, shrinkUnusedBindings = true)
       }
     blackhole.consume(result)
   }
