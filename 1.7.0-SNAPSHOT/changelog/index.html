@@ -9208,6 +9208,7 @@
 <li><strong>[IR]</strong> Fix duplicate text in the error message for a factory with multiple abstract methods.</li>
 <li><strong>[IR]</strong> Warn when Metro corrects a parameter qualifier that Kotlin recorded incorrectly in a KLIB.</li>
 <li><strong>[IR]</strong> Split map and set builders with more than 64 entries into helper methods to avoid JVM method size errors. Set <code>multibinding-chunk-size</code> to <code>0</code> to disable chunking.</li>
+<li><strong>[IR]</strong> Fix missing bindings when Java graph accessors or Java constructors injected by Dagger request a multibound <code>Set</code> or <code>Map</code>. Previously these could get interpreted as <code>MutableSet</code> or <code>MutableMap</code>.</li>
 <li><strong>[IR]</strong> Fix a <code>ClassCastException</code> when a class implements <code>javax.inject.Provider</code> of itself and is bound to another interface. For example, given <code>class SystemClock : Clock, javax.inject.Provider&lt;SystemClock&gt;</code>, requesting <code>Clock</code> caused Metro to cast the <code>SystemClock</code> instance to <code>dev.zacsweers.metro.Provider</code> and invoke it. The graph now returns the clock directly.</li>
 <li><strong>[IR]</strong> Fix a compiler crash when a graph exposes a generic <code>@GraphExtension.Factory</code> such as <code>ChildGraph.Factory&lt;String&gt;</code>.</li>
 <li><strong>[IR]</strong> Fix a compiler crash when runtime tracing is enabled on a sharded graph.</li>
@@ -9222,6 +9223,7 @@
 <h3 id="contributors">Contributors<a class="headerlink" href="#contributors" title="Permanent link">&para;</a></h3>
 <p>Special thanks to the following contributors for contributing to this release!</p>
 <ul>
+<li><a href="https://github.com/consp1racy">@consp1racy</a></li>
 <li><a href="https://github.com/dimka-sark">@dimka-sark</a></li>
 </ul>
 <h3 id="consider-sponsoring-metros-development"><a href="https://www.zacsweers.dev/sponsoring-metro/">Consider sponsoring Metro&rsquo;s development</a><a class="headerlink" href="#consider-sponsoring-metros-development" title="Permanent link">&para;</a></h3>
@@ -12056,7 +12058,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 17, 2026 15:55:45 UTC">December 17, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 17, 2026 16:04:54 UTC">December 17, 2026</span>
   </span>
 
     
