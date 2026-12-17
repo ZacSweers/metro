@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797260939803,
+  "lastUpdate": 1797525602663,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -30688,6 +30688,62 @@ window.BENCHMARK_DATA = {
             "value": 0.10407965143219569,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: -1.63%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ae5dae22~1",
+          "message": "[before] Fix mutable collections reads of java multibinding",
+          "timestamp": "2026-12-17T10:56:18-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ae5dae22316aaefb022ff05654eb71981ca4799f"
+        },
+        "date": 1797525602663,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.08587091965163167,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ae5dae22316aaefb022ff05654eb71981ca4799f",
+          "message": "[after] Fix mutable collections reads of java multibinding",
+          "timestamp": "2026-12-17T10:56:18-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ae5dae22316aaefb022ff05654eb71981ca4799f"
+        },
+        "date": 1797525602664,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.08240817716597056,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: -4.03%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }

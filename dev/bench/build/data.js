@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797260940004,
+  "lastUpdate": 1797525602827,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30688,6 +30688,62 @@ window.BENCHMARK_DATA = {
             "value": 15332.675,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -2.07%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ae5dae22~1",
+          "message": "[before] Fix mutable collections reads of java multibinding",
+          "timestamp": "2026-12-17T10:56:18-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ae5dae22316aaefb022ff05654eb71981ca4799f"
+        },
+        "date": 1797525602827,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 10883.498,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Eugen Pechanec",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ae5dae22316aaefb022ff05654eb71981ca4799f",
+          "message": "[after] Fix mutable collections reads of java multibinding",
+          "timestamp": "2026-12-17T10:56:18-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ae5dae22316aaefb022ff05654eb71981ca4799f"
+        },
+        "date": 1797525602828,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 10753.832,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -1.19%"
           }
         ]
       }
