@@ -1810,7 +1810,7 @@ internal fun IrType.canonicalize(
  * patch them here.
  */
 context(context: IrMetroContext)
-private fun IrSimpleType.patchMutableCollections(): IrSimpleType {
+internal fun IrSimpleType.patchMutableCollections(): IrSimpleType {
   return if (type.hasAnnotation(StandardClassIds.Annotations.FlexibleMutability)) {
     val classifier = type.classifierOrNull
     val fixedType =
