@@ -124,13 +124,11 @@ internal sealed interface IrMetroFactory {
    * a factory would.
    */
   context(context: IrMetroContext, scope: IrBuilderWithScope)
-  fun createArguments(
+  fun <T> createArguments(
     typeKey: IrTypeKey,
     computeArgs:
-      IrBuilderWithScope.(createFunction: IrSimpleFunction, parameters: Parameters) -> List<
-          IrExpression?,
-        >,
-  ): List<IrExpression?> {
+      IrBuilderWithScope.(createFunction: IrSimpleFunction, parameters: Parameters) -> List<T>,
+  ): List<T> {
     val creator =
       resolveCreator(
         typeKey = typeKey,

@@ -33,6 +33,7 @@ import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedClass
+import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.injectedFunctionOrNull
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
@@ -578,6 +579,7 @@ internal class InjectedClassTransformer(
                   bindingCode = providerInstance,
                   isAssisted = false,
                   isGraphInstance = constructorParam.isGraphInstance,
+                  actualAccess = AccessType.of(providerKey),
                 )
               }
 
@@ -710,6 +712,7 @@ internal class InjectedClassTransformer(
                       bindingCode = providerInstance,
                       isAssisted = false,
                       isGraphInstance = constructorParam.isGraphInstance,
+                      actualAccess = AccessType.of(constructorParam.contextualTypeKey),
                     )
                   }
 
@@ -743,6 +746,7 @@ internal class InjectedClassTransformer(
                       bindingCode = providerInstance,
                       isAssisted = false,
                       isGraphInstance = constructorParam.isGraphInstance,
+                      actualAccess = AccessType.of(constructorParam.contextualTypeKey),
                     )
                   }
 

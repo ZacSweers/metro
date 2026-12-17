@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.OptionalBindingBehavior
 import dev.zacsweers.metro.compiler.graph.WrappedType
+import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.IrStatement
@@ -95,6 +96,7 @@ internal fun copyParameterDefaultValues(
               newGet,
               isAssisted = false,
               isGraphInstance = false,
+              actualAccess = AccessType.of(target.defaultValueTypeKey()),
             )
           }
         }

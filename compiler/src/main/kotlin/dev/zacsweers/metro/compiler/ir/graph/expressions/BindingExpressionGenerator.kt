@@ -22,9 +22,7 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.IrType
-import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.typeWith
-import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.patchDeclarationParents
 
 internal abstract class BindingExpressionGenerator<T : IrBinding>(
@@ -40,14 +38,6 @@ internal abstract class BindingExpressionGenerator<T : IrBinding>(
     // note: maybe rename this to PROVIDER_LIKE or PROVIDER_OR_FACTORY
     PROVIDER,
     SUSPEND_PROVIDER;
-
-    val isSuspendProvider: Boolean?
-      get() =
-        when (this) {
-          INSTANCE -> null
-          PROVIDER -> false
-          SUSPEND_PROVIDER -> true
-        }
 
     companion object {
       fun of(contextKey: IrContextualTypeKey): AccessType {
@@ -75,13 +65,13 @@ internal abstract class BindingExpressionGenerator<T : IrBinding>(
    * 1. Access type transformation (INSTANCE <-> PROVIDER)
    * 2. Provider framework conversion (e.g., Metro Provider -> Dagger Lazy)
    *
-   * Both `actual` and `requested` are inferred by default:
-   * - `actual` is inferred from the expression's type (Provider/Lazy = PROVIDER, else INSTANCE)
-   * - `requested` is inferred from contextualTypeKey.requiresProviderInstance
+   * The caller supplies [actual] because a bound instance can itself implement a provider
+   * interface. For example, a class that implements both `Service` and `Provider<Service>` can
+   * satisfy a request for `Service` directly. Invoking it as a provider would be incorrect.
    *
    * @param contextualTypeKey The target type with framework information
-   * @param actual The current access type (inferred from expression type by default)
-   * @param requested The desired access type (inferred from contextualTypeKey by default)
+   * @param actual Whether the expression supplies an instance, a provider or a suspend provider
+   * @param requested The desired access type. Defaults to [AccessType.of] for [contextualTypeKey].
    * @param useInstanceFactory Whether to use InstanceFactory for INSTANCE->PROVIDER (vs lambda)
    * @param allowPropertyGetter Whether to allow wrapping property getter calls in InstanceFactory.
    *   Normally this would eagerly init the getter, but for graph extension GETTER properties this
@@ -94,15 +84,7 @@ internal abstract class BindingExpressionGenerator<T : IrBinding>(
   context(scope: IrBuilderWithScope)
   protected fun IrExpression.toTargetType(
     contextualTypeKey: IrContextualTypeKey,
-    actual: AccessType = run {
-      val classId = type.classOrNull?.owner?.classId
-      when {
-        classId in metroSymbols.suspendProviderTypes -> AccessType.SUSPEND_PROVIDER
-        classId in metroSymbols.providerTypes || classId in metroSymbols.lazyTypes ->
-          AccessType.PROVIDER
-        else -> AccessType.INSTANCE
-      }
-    },
+    actual: AccessType,
     requested: AccessType = AccessType.of(contextualTypeKey),
     useInstanceFactory: Boolean = true,
     allowPropertyGetter: Boolean = false,
