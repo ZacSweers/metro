@@ -2,19 +2,17 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.findInjectConstructor
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.validateBindingSource
 import dev.zacsweers.metro.compiler.fir.validateInjectedClass
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
@@ -48,11 +46,11 @@ internal object InjectConstructorChecker : FirClassChecker(MppCheckerKind.Common
       return
     }
     session.trace(name = { "InjectConstructorChecker(${declaration.classId})" }) {
-      context(session.compatContext) { checkImpl(declaration, source) }
+      checkImpl(declaration, source)
     }
   }
 
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkImpl(declaration: FirClass, source: KtSourceElement) {
     val session = context.session
     val classIds = session.classIds
@@ -86,7 +84,7 @@ internal object InjectConstructorChecker : FirClassChecker(MppCheckerKind.Common
       if (!hasPrimary && hasSecondary) {
         reporter.reportOn(
           source,
-          MetroDiagnostics.AMBIGUOUS_INJECT_CONSTRUCTOR,
+          metroDiagnostics.AMBIGUOUS_INJECT_CONSTRUCTOR,
           "Class '${declaration.classId.diagnosticString}' is annotated with an @Inject-like annotation but does not have a primary constructor. It does have one or more secondary instructions. Did you mean to annotate one of them with @Inject instead?",
         )
         return
@@ -98,12 +96,10 @@ internal object InjectConstructorChecker : FirClassChecker(MppCheckerKind.Common
 
     declaration.symbol.validateBindingSource()
 
-    declaration
-      .getAnnotationByClassId(DaggerSymbols.ClassIds.DAGGER_REUSABLE_CLASS_ID, session)
-      ?.let {
-        reporter.reportOn(it.source ?: source, MetroDiagnostics.DAGGER_REUSABLE_ERROR)
-        return
-      }
+    declaration.getAnnotationByClassId(MetroIds.ClassIds.daggerReusable, session)?.let {
+      reporter.reportOn(it.source ?: source, metroDiagnostics.DAGGER_REUSABLE_ERROR)
+      return
+    }
 
     // Only error if there's an actual @Inject annotation on the class (not @Contributes*)
     // @Contributes* annotations are allowed to coexist with constructor @Inject
@@ -112,7 +108,7 @@ internal object InjectConstructorChecker : FirClassChecker(MppCheckerKind.Common
     if (injectedConstructor != null && classInjectAnnotations.isNotEmpty()) {
       reporter.reportOn(
         injectedConstructor.annotation.source,
-        MetroDiagnostics.CANNOT_HAVE_INJECT_IN_MULTIPLE_TARGETS,
+        metroDiagnostics.CANNOT_HAVE_INJECT_IN_MULTIPLE_TARGETS,
       )
     }
 
@@ -122,7 +118,7 @@ internal object InjectConstructorChecker : FirClassChecker(MppCheckerKind.Common
     val isAssistedFactory =
       declaration.isAnnotatedWithAny(session, classIds.assistedFactoryAnnotations)
     if (!isAssistedFactory) {
-      declaration.validateInjectedClass(context, reporter, classInjectAnnotations)
+      declaration.validateInjectedClass(classInjectAnnotations)
     }
 
     val constructorToValidate =

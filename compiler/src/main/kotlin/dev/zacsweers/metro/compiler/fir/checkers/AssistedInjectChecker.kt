@@ -3,15 +3,14 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.ClassIds
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.FirTypeKey
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.ASSISTED_INJECTION_ERROR
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.checkers.AssistedInjectChecker.FirAssistedParameterKey.Companion.toAssistedParameterKey
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.findAssistedInjectConstructors
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.fir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.fir.validateApiDeclaration
@@ -58,11 +57,11 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
       return
     }
     session.trace(name = { "AssistedInjectChecker(${declaration.classId})" }) {
-      context(session.compatContext) { checkImpl(declaration, source) }
+      checkImpl(declaration, source)
     }
   }
 
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkImpl(declaration: FirClass, source: KtSourceElement) {
     val session = context.session
     val classIds = session.classIds
@@ -82,14 +81,14 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
       if (qualifier != null) {
         reporter.reportOn(
           source,
-          ASSISTED_INJECTION_ERROR,
+          metroDiagnostics.ASSISTED_INJECTION_ERROR,
           "@AssistedInject-annotated classes cannot be annotated with qualifier annotations.",
         )
       }
     }
   }
 
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkAssistedFactory(
     declaration: FirClass,
     source: KtSourceElement,
@@ -115,7 +114,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
     if (function.typeParameterSymbols.isNotEmpty()) {
       reporter.reportOn(
         function.source ?: source,
-        ASSISTED_INJECTION_ERROR,
+        metroDiagnostics.ASSISTED_INJECTION_ERROR,
         "`@AssistedFactory` functions cannot have type parameters.",
       )
     }
@@ -127,7 +126,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
     if (injectConstructor == null) {
       reporter.reportOn(
         function.resolvedReturnTypeRef.source ?: function.source ?: source,
-        ASSISTED_INJECTION_ERROR,
+        metroDiagnostics.ASSISTED_INJECTION_ERROR,
         "Invalid return type: ${targetType.symbol.classId.asSingleFqName()}. `@AssistedFactory` target classes must have a single `@AssistedInject`-annotated constructor or be annotated `@AssistedInject` with only a primary constructor.",
       )
       return
@@ -176,7 +175,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
           if (factoryParam.key !in dupeFactoryKeys) continue
           reporter.reportOn(
             factoryParam.symbol.source,
-            ASSISTED_INJECTION_ERROR,
+            metroDiagnostics.ASSISTED_INJECTION_ERROR,
             "Assisted factory parameters must be unique. Found duplicate: ${factoryParam.key}",
           )
         }
@@ -186,7 +185,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
             "'${function.name.asString()}' has duplicates: ${dupeFactoryKeys.joinToString(", ")}"
         reporter.reportOn(
           source,
-          ASSISTED_INJECTION_ERROR,
+          metroDiagnostics.ASSISTED_INJECTION_ERROR,
           message,
         )
       }
@@ -207,7 +206,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
     if (dupeConstructorKeys.isNotEmpty()) {
       reporter.reportOn(
         targetType.source,
-        ASSISTED_INJECTION_ERROR,
+        metroDiagnostics.ASSISTED_INJECTION_ERROR,
         "Assisted constructor parameters must be unique. Found duplicates: $dupeConstructorKeys",
       )
     }
@@ -235,7 +234,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
           }
         reporter.reportOn(
           reportSource,
-          ASSISTED_INJECTION_ERROR,
+          metroDiagnostics.ASSISTED_INJECTION_ERROR,
           parameterMismatchMessage(missingFromFactoryParams, missingFromConstructorParams),
         )
       } else if (missingFromConstructor.isNotEmpty()) {
@@ -246,7 +245,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
                 "matching @Assisted constructor parameter."
             reporter.reportOn(
               factoryParam.symbol.source,
-              ASSISTED_INJECTION_ERROR,
+              metroDiagnostics.ASSISTED_INJECTION_ERROR,
               message,
             )
           }
@@ -259,7 +258,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
               "with no matching @Assisted constructor parameters: $mismatchedParams"
           reporter.reportOn(
             source,
-            ASSISTED_INJECTION_ERROR,
+            metroDiagnostics.ASSISTED_INJECTION_ERROR,
             message,
           )
         }
@@ -271,7 +270,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
         val reportSource = if (functionDeclaredInFactory) function.source else source
         reporter.reportOn(
           reportSource,
-          ASSISTED_INJECTION_ERROR,
+          metroDiagnostics.ASSISTED_INJECTION_ERROR,
           message,
         )
       }

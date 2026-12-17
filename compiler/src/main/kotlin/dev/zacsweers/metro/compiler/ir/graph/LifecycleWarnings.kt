@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.diagnostics.MetroSeverity
 import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.buildText
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.graph.GraphLifecyclePhase
 import dev.zacsweers.metro.compiler.graph.toText
 import dev.zacsweers.metro.compiler.ir.DiagnosticBatcher
@@ -93,7 +92,7 @@ internal fun reportLifecycleWarnings(
             notes = listOf(Note.help(help)),
           )
         batcher.add(
-          MetroDiagnostics.UNSCOPED_LIFECYCLE_PARAMETER,
+          context.metroDiagnostics.UNSCOPED_LIFECYCLE_PARAMETER,
           candidates,
           context.render(diagnostic),
         )
@@ -137,7 +136,11 @@ internal fun reportLifecycleWarnings(
               emptyList()
             },
         )
-      batcher.add(MetroDiagnostics.CLOSE_ONLY_BINDING, candidates, context.render(diagnostic))
+      batcher.add(
+        context.metroDiagnostics.CLOSE_ONLY_BINDING,
+        candidates,
+        context.render(diagnostic),
+      )
     }
   }
   batcher.flush()

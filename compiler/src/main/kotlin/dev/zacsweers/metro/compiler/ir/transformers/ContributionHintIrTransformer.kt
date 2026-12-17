@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.PLUGIN_ID
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
+import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.builtinsFinderCompat
@@ -96,7 +97,7 @@ internal class ContributionHintIrTransformer(
     val platform = pluginContext.platform
     if (platform.isJvm()) {
       file.fileEntry = NaiveSourceBasedFileEntryImpl(sourceFileEntry.name)
-      file.clearTopLevelPluginFileMarkerCompat()
+      with(compatContext) { file.clearTopLevelPluginFileMarkerCompat() }
       val jvmNameConstructor =
         builtinsFinderCompat()
           .findClass(ClassId.topLevel(JvmStandardClassIds.JVM_NAME))!!

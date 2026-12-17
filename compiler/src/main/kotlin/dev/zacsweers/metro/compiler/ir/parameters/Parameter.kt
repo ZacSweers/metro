@@ -141,6 +141,7 @@ private constructor(
   // diffing the parameters easier.
   data class AssistedParameterKey(val typeKey: IrTypeKey, val assistedIdentifier: String) {
     companion object {
+      context(context: IrMetroContext)
       fun IrValueParameter.toAssistedParameterKey(
         symbols: Symbols,
         typeKey: IrTypeKey,

@@ -49,7 +49,7 @@ internal class IrBoundTypeResolver(
     contributingClass: IrClass,
     annotation: IrConstructorCall,
   ): BoundTypeResult? {
-    val ignoreQualifier = annotation.anvilIgnoreQualifier()
+    val ignoreQualifier = with(metroContext) { annotation.anvilIgnoreQualifier() }
     val explicitBindingType =
       with(metroContext) { annotation.bindingTypeOrNull(contributingClass, ignoreQualifier) }
 

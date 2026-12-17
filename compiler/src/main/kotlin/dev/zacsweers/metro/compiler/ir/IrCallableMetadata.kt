@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.expectAs
@@ -11,7 +12,6 @@ import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.builders.declarations.buildProperty
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
@@ -120,7 +120,7 @@ internal fun IrAnnotationContainer.irCallableMetadata(
   }
 
   val callableMetadataAnno =
-    getAnnotation(Symbols.FqNames.CallableMetadataClass)
+    getAnnotation(MetroIds.FqNames.CallableMetadataClass)
       ?: reportCompilerBug(
         "No @CallableMetadata found on ${this.expectAsOrNull<IrDeclarationParent>()?.kotlinFqName}",
       )
@@ -159,7 +159,7 @@ internal fun IrConstructorCall.toIrCallableMetadata(
       sourceCallableName,
     )
 
-  val isBindsMirror = clazz.name == Symbols.Names.BindsMirrorClass
+  val isBindsMirror = clazz.name == MetroIds.Names.BindsMirrorClass
   val containerTypeParameterCount =
     if (isBindsMirror) {
       0
@@ -187,7 +187,7 @@ internal fun IrConstructorCall.toIrCallableMetadata(
         signatureCarrier == SignatureCarrier.CREATOR_FUNCTION && sourceNeedsInstance
       if (creatorCarriesInstance) {
         val instanceParameter = regularParameters.firstOrNull()
-        if (instanceParameter?.name != Symbols.Names.instance) {
+        if (instanceParameter?.name != MetroIds.Names.instance) {
           reportCompilerBug(
             "Expected an instance parameter on new-instance signature carrier for $callableId",
           )

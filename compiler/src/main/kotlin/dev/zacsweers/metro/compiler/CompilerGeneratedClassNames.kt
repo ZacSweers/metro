@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
@@ -15,7 +14,7 @@ internal fun providerFactoryClassId(
   callableName: Name,
   maxBytes: Int,
 ): ClassId {
-  val suffix = Symbols.StringNames.METRO_FACTORY
+  val suffix = MetroIds.StringNames.METRO_FACTORY
   val preferredName = callableName.asString().capitalizeUS() + suffix
   return parentClassId
     .createNestedClassId(Name.identifier(preferredName))

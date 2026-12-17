@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.CompanionMode
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.parameters.remapTypes as remapParameterTypes
@@ -10,8 +11,6 @@ import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.transformers.factoryHelperDeclarationContainer
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
@@ -49,7 +48,7 @@ internal sealed interface IrMetroFactory {
   fun supportsDirectInvocation(from: IrDeclarationWithVisibility): Boolean
 
   val createFunctionNames: Set<Name>
-    get() = setOf(Symbols.Names.create)
+    get() = setOf(MetroIds.Names.create)
 
   val isDaggerFactory: Boolean
 
@@ -75,7 +74,7 @@ internal sealed interface IrMetroFactory {
     val expr =
       invokeCreatorExpression(
         typeKey = typeKey,
-        expectedCreatorDescription = Symbols.Names.create.asString(),
+        expectedCreatorDescription = MetroIds.Names.create.asString(),
         functionPredicate = { it.name in createFunctionNames },
         computeArgs = computeArgs,
       )
@@ -88,7 +87,7 @@ internal sealed interface IrMetroFactory {
             type.asContextualTypeKey(null, false, false, null),
             providerType =
               typeKey.type.wrapInProvider(
-                context.metroSymbols.requireDaggerSymbols().jakartaSymbols.jakartaProvider,
+                context.metroSymbols.requireDaggerSymbols().jakartaProvider,
               ),
           )
         }
@@ -134,7 +133,7 @@ internal sealed interface IrMetroFactory {
     val creator =
       resolveCreator(
         typeKey = typeKey,
-        expectedCreatorDescription = Symbols.Names.create.asString(),
+        expectedCreatorDescription = MetroIds.Names.create.asString(),
         functionPredicate = { it.name in createFunctionNames },
       )
     return scope.computeArgs(creator.remappedFunction, creator.parameters)
@@ -333,11 +332,11 @@ internal sealed class ClassFactory : IrMetroFactory {
 
     override val isAssistedInject: Boolean by irLazy {
       // Check if the factory has the @AssistedMarker annotation
-      factoryClass.hasAnnotation(Symbols.ClassIds.metroAssistedMarker)
+      factoryClass.hasAnnotation(MetroIds.ClassIds.metroAssistedMarker)
     }
 
     override val invokeFunctionSymbol: IrFunctionSymbol by irLazy {
-      factoryClass.requireSimpleFunction(Symbols.StringNames.INVOKE)
+      factoryClass.requireSimpleFunction(MetroIds.StringNames.INVOKE)
     }
 
     context(context: IrMetroContext)
@@ -372,7 +371,7 @@ internal sealed class ClassFactory : IrMetroFactory {
   ) : ClassFactory() {
     override val targetFunctionParameters: Parameters by irLazy {
       context(metroContext) {
-        constructorParameters.withDaggerFactorySignature(factoryClass, Symbols.Names.newInstance)
+        constructorParameters.withDaggerFactorySignature(factoryClass, MetroIds.Names.newInstance)
       }
     }
 
@@ -384,14 +383,14 @@ internal sealed class ClassFactory : IrMetroFactory {
     }
 
     override val createFunctionNames: Set<Name> =
-      setOf(Symbols.Names.create, Symbols.Names.createFactoryProvider)
+      setOf(MetroIds.Names.create, MetroIds.Names.createFactoryProvider)
     override val isAssistedInject: Boolean by irLazy {
       // Check if the constructor has an @AssistedInject annotation
-      function.hasAnnotation(DaggerSymbols.ClassIds.DAGGER_ASSISTED_INJECT)
+      function.hasAnnotation(MetroIds.ClassIds.daggerAssistedInject)
     }
 
     override val invokeFunctionSymbol: IrFunctionSymbol
-      get() = factoryClass.requireSimpleFunction(Symbols.StringNames.GET)
+      get() = factoryClass.requireSimpleFunction(MetroIds.StringNames.GET)
 
     override val isDaggerFactory: Boolean = true
 

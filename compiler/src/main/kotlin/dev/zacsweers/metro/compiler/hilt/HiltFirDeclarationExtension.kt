@@ -36,10 +36,7 @@ public class HiltFirDeclarationExtension(
   session: FirSession,
   private val options: MetroOptions,
   compatContext: CompatContext,
-) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+) : MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   /** Owns this extension's single-pass in-round `@InstallIn` scan. */
   private val componentScopes by memoize { HiltComponentScopeMapping(session) }

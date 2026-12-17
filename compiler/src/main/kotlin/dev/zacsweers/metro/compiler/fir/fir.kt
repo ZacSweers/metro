@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.computeMetroDefault
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -12,8 +12,6 @@ import dev.zacsweers.metro.compiler.fir.generators.collectAbstractFunctions
 import dev.zacsweers.metro.compiler.isPlatformType
 import dev.zacsweers.metro.compiler.mapToArray
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.GuiceSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import kotlin.contracts.contract
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.KtSourceElement
@@ -388,7 +386,7 @@ internal inline fun FirClass.singleAbstractFunction(
   if (abstractFunctions == null) {
     reporter.reportOn(
       source,
-      MetroDiagnostics.METRO_DECLARATION_ERROR,
+      metroDiagnostics.METRO_DECLARATION_ERROR,
       "$type cannot have abstract properties.",
     )
     onError()
@@ -398,7 +396,7 @@ internal inline fun FirClass.singleAbstractFunction(
     if (abstractFunctions.isEmpty()) {
       reporter.reportOn(
         source,
-        MetroDiagnostics.FACTORY_MUST_HAVE_ONE_ABSTRACT_FUNCTION,
+        metroDiagnostics.FACTORY_MUST_HAVE_ONE_ABSTRACT_FUNCTION,
         type,
         "none",
       )
@@ -407,7 +405,7 @@ internal inline fun FirClass.singleAbstractFunction(
       for (abstractFunction in abstractFunctions) {
         reporter.reportOn(
           abstractFunction.source,
-          MetroDiagnostics.FACTORY_MUST_HAVE_ONE_ABSTRACT_FUNCTION,
+          metroDiagnostics.FACTORY_MUST_HAVE_ONE_ABSTRACT_FUNCTION,
           type,
           abstractFunctions.size.toString(),
         )
@@ -420,7 +418,7 @@ internal inline fun FirClass.singleAbstractFunction(
   function.checkVisibility(allowProtected) { source, allowedVisibilities ->
     reporter.reportOn(
       source,
-      MetroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
+      metroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
       "$type classes' single abstract functions",
       allowedVisibilities,
     )
@@ -451,7 +449,7 @@ internal inline fun FirClassSymbol<*>.findInjectConstructor(
             session.metroFirBuiltIns.options.warnOnInjectAnnotationPlacement
           if (warnOnInjectAnnotationPlacement && ctorCount == 1) {
             if (KotlinTarget.CLASS in injectAnno.getAllowedAnnotationTargets(session)) {
-              reporter.reportOn(injectAnno.source, MetroDiagnostics.SUGGEST_CLASS_INJECTION)
+              reporter.reportOn(injectAnno.source, metroDiagnostics.SUGGEST_CLASS_INJECTION)
             }
           }
         }
@@ -462,7 +460,7 @@ internal inline fun FirClassSymbol<*>.findInjectConstructor(
       for (constructorInjection in constructorInjections) {
         reporter.reportOn(
           constructorInjection.annotation.source,
-          MetroDiagnostics.CANNOT_HAVE_MULTIPLE_INJECTED_CONSTRUCTORS,
+          metroDiagnostics.CANNOT_HAVE_MULTIPLE_INJECTED_CONSTRUCTORS,
         )
       }
       onError()
@@ -548,14 +546,12 @@ internal data class FirInjectConstructor(
   val ctorCount: Int,
 )
 
-context(compatContext: CompatContext)
+context(context: CheckerContext, reporter: DiagnosticReporter)
 internal fun FirClass.validateInjectedClass(
-  context: CheckerContext,
-  reporter: DiagnosticReporter,
   classInjectAnnotations: List<FirAnnotation>,
 ) {
   if (isLocal) {
-    reporter.reportOn(source, MetroDiagnostics.LOCAL_CLASSES_CANNOT_BE_INJECTED, context)
+    reporter.reportOn(source, metroDiagnostics.LOCAL_CLASSES_CANNOT_BE_INJECTED, context)
     return
   }
 
@@ -571,7 +567,7 @@ internal fun FirClass.validateInjectedClass(
           // sealed/abstract
           reporter.reportOn(
             source,
-            MetroDiagnostics.ONLY_FINAL_AND_OPEN_CLASSES_CAN_BE_INJECTED,
+            metroDiagnostics.ONLY_FINAL_AND_OPEN_CLASSES_CAN_BE_INJECTED,
             context,
           )
         }
@@ -584,14 +580,14 @@ internal fun FirClass.validateInjectedClass(
     }
 
     else -> {
-      reporter.reportOn(source, MetroDiagnostics.ONLY_CLASSES_CAN_BE_INJECTED, context)
+      reporter.reportOn(source, metroDiagnostics.ONLY_CLASSES_CAN_BE_INJECTED, context)
     }
   }
 
   checkVisibility { source, allowedVisibilities ->
     reporter.reportOn(
       source,
-      MetroDiagnostics.INJECTED_CLASSES_MUST_BE_VISIBLE,
+      metroDiagnostics.INJECTED_CLASSES_MUST_BE_VISIBLE,
       allowedVisibilities,
       context,
     )
@@ -609,7 +605,7 @@ internal fun FirCallableSymbol<*>.allAnnotations(): Sequence<FirAnnotation> {
   }
 }
 
-context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+context(context: CheckerContext, reporter: DiagnosticReporter)
 internal inline fun FirClass.validateApiDeclaration(
   type: String,
   checkConstructor: Boolean,
@@ -618,7 +614,7 @@ internal inline fun FirClass.validateApiDeclaration(
   if (isLocal) {
     reporter.reportOn(
       source,
-      MetroDiagnostics.METRO_DECLARATION_ERROR,
+      metroDiagnostics.METRO_DECLARATION_ERROR,
       "$type cannot be local classes.",
     )
     onError()
@@ -631,7 +627,7 @@ internal inline fun FirClass.validateApiDeclaration(
         SEALED -> {
           reporter.reportOn(
             source,
-            MetroDiagnostics.METRO_DECLARATION_ERROR,
+            metroDiagnostics.METRO_DECLARATION_ERROR,
             "$type should be non-sealed abstract classes or interfaces.",
           )
           onError()
@@ -653,7 +649,7 @@ internal inline fun FirClass.validateApiDeclaration(
           // final/open/sealed
           reporter.reportOn(
             source,
-            MetroDiagnostics.METRO_DECLARATION_ERROR,
+            metroDiagnostics.METRO_DECLARATION_ERROR,
             "$type should be non-sealed abstract classes or interfaces.",
           )
           onError()
@@ -664,7 +660,7 @@ internal inline fun FirClass.validateApiDeclaration(
     else -> {
       reporter.reportOn(
         source,
-        MetroDiagnostics.METRO_DECLARATION_ERROR,
+        metroDiagnostics.METRO_DECLARATION_ERROR,
         "$type should be non-sealed abstract classes or interfaces.",
       )
       onError()
@@ -674,7 +670,7 @@ internal inline fun FirClass.validateApiDeclaration(
   checkVisibility { source, allowedVisibilities ->
     reporter.reportOn(
       source,
-      MetroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
+      metroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
       type,
       allowedVisibilities,
     )
@@ -692,7 +688,7 @@ internal inline fun FirConstructorSymbol.validateVisibility(type: String, onErro
   checkVisibility { source, allowedVisibilities ->
     reporter.reportOn(
       source,
-      MetroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
+      metroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
       type,
       allowedVisibilities,
     )
@@ -719,7 +715,7 @@ internal fun List<FirAnnotation>.qualifierAnnotation(
     .annotationAnnotatedWithAny(session, session.classIds.qualifierAnnotations, typeResolver)
     ?.takeIf {
       // Guice's `@Assisted` annoyingly annotates itself as a qualifier too, so we catch that here
-      it.fir.toAnnotationClassIdSafe(session) != GuiceSymbols.ClassIds.assisted
+      it.fir.toAnnotationClassIdSafe(session) != MetroIds.ClassIds.guiceAssisted
     }
 
 internal fun FirBasedSymbol<*>.mapKeyAnnotation(session: FirSession): MetroFirAnnotation? =
@@ -743,7 +739,7 @@ internal fun MetroFirAnnotation.hasImplicitClassKey(session: FirSession): Boolea
       .annotationsIn(session, session.classIds.mapKeyAnnotations)
       .firstOrNull() ?: return false
   return with(session.compatContext) {
-    mapKeyAnno.getBooleanArgumentCompat(Symbols.Names.implicitClassKey, session)
+    mapKeyAnno.getBooleanArgumentCompat(MetroIds.Names.implicitClassKey, session)
   } == true
 }
 
@@ -829,17 +825,15 @@ internal fun FirClassLikeDeclaration.markImpl(session: FirSession) {
   )
 }
 
-context(compatContext: CompatContext)
 internal fun FirClassLikeDeclaration.markAsDeprecatedHidden(session: FirSession) {
-  with(compatContext) {
+  with(session.compatContext) {
     replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
     getDeprecationsProviderCompat(session)?.let(::replaceDeprecationsProvider)
   }
 }
 
-context(compatContext: CompatContext)
 internal fun FirCallableDeclaration.markAsDeprecatedHidden(session: FirSession) {
-  with(compatContext) {
+  with(session.compatContext) {
     replaceAnnotations(annotations + listOf(createDeprecatedHiddenAnnotation(session)))
     getDeprecationsProviderCompat(session)?.let(::replaceDeprecationsProvider)
   }
@@ -964,16 +958,16 @@ internal fun FirAnnotation.originArgument(session: FirSession) =
   classArgument(session, StandardNames.DEFAULT_VALUE_PARAMETER, index = 0)
 
 internal fun FirAnnotation.scopeArgument(session: FirSession) =
-  classArgument(session, Symbols.Names.scope, index = 0)
+  classArgument(session, MetroIds.Names.scope, index = 0)
 
 internal fun FirAnnotation.additionalScopesArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.additionalScopes, index = 1)
+  arrayArgument(session, MetroIds.Names.additionalScopes, index = 1)
 
 internal fun FirAnnotation.bindingContainersArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.bindingContainers, index = 4)
+  arrayArgument(session, MetroIds.Names.bindingContainers, index = 4)
 
 internal fun FirAnnotation.modulesArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.modules, index = 1)
+  arrayArgument(session, MetroIds.Names.modules, index = 1)
 
 internal fun FirAnnotation.bindingContainerClasses(
   session: FirSession,
@@ -984,10 +978,10 @@ internal fun FirAnnotation.bindingContainerClasses(
 }
 
 internal fun FirAnnotation.includesArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.includes, index = 0)
+  arrayArgument(session, MetroIds.Names.includes, index = 0)
 
 internal fun FirAnnotation.subcomponentsArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.subcomponents, index = 1)
+  arrayArgument(session, MetroIds.Names.subcomponents, index = 1)
 
 internal fun FirAnnotation.allScopeClassIds(session: FirSession): Set<ClassId> = buildSet {
   resolvedScopeClassId(session)?.let(::add)
@@ -996,17 +990,17 @@ internal fun FirAnnotation.allScopeClassIds(session: FirSession): Set<ClassId> =
   .filterNotTo(mutableSetOf()) { it == StandardClassIds.Nothing }
 
 internal fun FirAnnotation.excludesArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.excludes, index = 2)
+  arrayArgument(session, MetroIds.Names.excludes, index = 2)
     ?: run {
       if (session.metroFirBuiltIns.options.enableDaggerAnvilInterop) {
-        arrayArgument(session, Symbols.Names.exclude, index = 3)
+        arrayArgument(session, MetroIds.Names.exclude, index = 3)
       } else {
         null
       }
     }
 
 internal fun FirAnnotation.replacesArgument(session: FirSession) =
-  arrayArgument(session, Symbols.Names.replaces, index = 2)
+  arrayArgument(session, MetroIds.Names.replaces, index = 2)
 
 // KIA ContributesBinding parameter order:
 // 0 - scope
@@ -1014,7 +1008,7 @@ internal fun FirAnnotation.replacesArgument(session: FirSession) =
 // 2 - replaces
 // 3 - multibinding
 internal fun FirAnnotation.isKiaIntoMultibinding(session: FirSession): Boolean =
-  argumentAsOrNull<FirLiteralExpression>(session, Symbols.Names.multibinding, index = 3)?.value
+  argumentAsOrNull<FirLiteralExpression>(session, MetroIds.Names.multibinding, index = 3)?.value
     as? Boolean ?: false
 
 /**
@@ -1026,7 +1020,7 @@ internal fun FirAnnotation.priority(
   enableAnvilInterop: Boolean = session.metroFirBuiltIns.options.enableDaggerAnvilInterop,
 ): Int {
   val priority =
-    argumentAsOrNull<FirLiteralExpression>(session, Symbols.Names.priority, index = 3)?.value
+    argumentAsOrNull<FirLiteralExpression>(session, MetroIds.Names.priority, index = 3)?.value
       as? Int
   if (priority != null) return priority
 
@@ -1038,10 +1032,10 @@ internal fun FirAnnotation.priority(
 }
 
 private fun FirAnnotation.rankArgument(session: FirSession) =
-  argumentAsOrNull<FirLiteralExpression>(session, Symbols.Names.rank, index = 5)
+  argumentAsOrNull<FirLiteralExpression>(session, MetroIds.Names.rank, index = 5)
 
 internal fun FirAnnotation.bindingArgument(session: FirSession) =
-  annotationArgument(session, Symbols.Names.binding, index = 1)
+  annotationArgument(session, MetroIds.Names.binding, index = 1)
 
 internal fun FirAnnotation.resolvedBindingArgument(
   session: FirSession,
@@ -1059,7 +1053,7 @@ internal fun FirAnnotation.anvilKClassBoundTypeArgument(
   session: FirSession,
   typeResolver: MetroFirTypeResolver? = null,
 ): FirTypeRef? {
-  return getAnnotationKClassArgument(Symbols.Names.boundType, session, typeResolver)
+  return getAnnotationKClassArgument(MetroIds.Names.boundType, session, typeResolver)
     ?.toFirResolvedTypeRef()
 }
 
@@ -1424,7 +1418,7 @@ internal fun FirClassLikeSymbol<*>.isBindingContainer(session: FirSession): Bool
     isAnnotatedWithAny(session, session.classIds.bindingContainerAnnotations) -> true
     this is FirClassSymbol<*> && session.metroFirBuiltIns.options.enableGuiceRuntimeInterop -> {
       // Guice interop
-      implements(GuiceSymbols.ClassIds.module, session)
+      implements(MetroIds.ClassIds.guiceModule, session)
     }
     else -> false
   }
@@ -1446,13 +1440,13 @@ internal fun StringBuilder.renderType(
     append(" (typealias to ")
   }
   val classId = type.classId
-  if (classId == Symbols.ClassIds.function0 || classId == Symbols.ClassIds.suspendFunction0) {
+  if (classId == MetroIds.ClassIds.function0 || classId == MetroIds.ClassIds.suspendFunction0) {
     // Render functions consistently across compiler versions. A star needs the named form.
     val result = type.typeArguments.singleOrNull()?.type
     if (result == null) {
       append(classId.shortClassName).append("<*>")
     } else {
-      if (classId == Symbols.ClassIds.suspendFunction0) {
+      if (classId == MetroIds.ClassIds.suspendFunction0) {
         append("suspend ")
       }
       append("() -> ")
@@ -1665,30 +1659,29 @@ internal inline fun FirSession.isIde(): Boolean {
   return this !is FirCliSession
 }
 
-context(compatContext: CompatContext)
-internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean =
-  with(compatContext) {
-    if (visibility == Visibilities.Private) return false
-
-    // If it's in an interface - not private
-    // If it's in an abstract class - open
-    val containingClass = getContainingClassSymbol() ?: return false
-    val containingClassKind = containingClass.classKind ?: return false
-    return when (containingClassKind) {
-      INTERFACE -> true
-      CLASS -> !containingClass.isFinal && (isOpen || isAbstract)
-      ENUM_CLASS,
-      ENUM_ENTRY,
-      ANNOTATION_CLASS,
-      OBJECT -> false
-    }
+internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean {
+  if (visibility == Visibilities.Private) {
+    return false
   }
+
+  // If it's in an interface - not private
+  // If it's in an abstract class - open
+  val containingClass = getContainingClassSymbol() ?: return false
+  val containingClassKind = containingClass.classKind ?: return false
+  return when (containingClassKind) {
+    INTERFACE -> true
+    CLASS -> !containingClass.isFinal && (isOpen || isAbstract)
+    ENUM_CLASS,
+    ENUM_ENTRY,
+    ANNOTATION_CLASS,
+    OBJECT -> false
+  }
+}
 
 /**
  * If this returns null, it's a valid container type. If this returns non-null, the string is the
  * error message.
  */
-context(compatContext: CompatContext)
 internal fun FirClassLikeSymbol<*>.bindingContainerErrorMessage(
   session: FirSession,
   alreadyCheckedAnnotation: Boolean = false,
@@ -1727,34 +1720,30 @@ internal fun ConeClassLikeLookupTag.toSymbolCompat(s: FirSession): FirClassLikeS
   return toSymbol(s)
 }
 
-private val typeParameterCompatContext by lazy { CompatContext.create() }
-
-internal fun ConeTypeParameterType.typeParameterSymbolCompat(): FirTypeParameterSymbol =
-  typeParameterCompatContext.typeParameterSymbol(this)
-
 /** Adds every type parameter that appears anywhere in this type to [into]. */
 internal fun ConeKotlinType.collectTypeParameterSymbols(
+  session: FirSession,
   into: MutableSet<FirTypeParameterSymbol>,
 ) {
   when (this) {
-    is ConeTypeParameterType -> into += typeParameterSymbolCompat()
+    is ConeTypeParameterType -> into += session.compatContext.typeParameterSymbol(this)
 
-    is ConeDefinitelyNotNullType -> original.collectTypeParameterSymbols(into)
+    is ConeDefinitelyNotNullType -> original.collectTypeParameterSymbols(session, into)
 
     is ConeFlexibleType -> {
-      lowerBound.collectTypeParameterSymbols(into)
-      upperBound.collectTypeParameterSymbols(into)
+      lowerBound.collectTypeParameterSymbols(session, into)
+      upperBound.collectTypeParameterSymbols(session, into)
     }
 
     is ConeIntersectionType -> {
       for (type in intersectedTypes) {
-        type.collectTypeParameterSymbols(into)
+        type.collectTypeParameterSymbols(session, into)
       }
     }
 
     is ConeClassLikeType -> {
       for (argument in typeArguments) {
-        argument.type?.collectTypeParameterSymbols(into)
+        argument.type?.collectTypeParameterSymbols(session, into)
       }
     }
 
@@ -1826,13 +1815,13 @@ internal fun FirClassSymbol<*>.resolveExternalDefaultBindingTypeKey(
   session: FirSession,
 ): FirRefTypeKey? {
   val mirrorSymbol =
-    nestedClasses(session).firstOrNull { it.name == Symbols.Names.DefaultBindingMirrorClass }
+    nestedClasses(session).firstOrNull { it.name == MetroIds.Names.DefaultBindingMirrorClass }
       ?: return null
 
   // Read the return type of the defaultBinding() function
   val holderFunction =
     mirrorSymbol.declaredFunctions(session).firstOrNull {
-      it.name == Symbols.Names.defaultBindingFunction
+      it.name == MetroIds.Names.defaultBindingFunction
     } ?: return null
   // Qualifier is stored as an annotation on the mirror function
   val qualifier = holderFunction.qualifierAnnotation(session)

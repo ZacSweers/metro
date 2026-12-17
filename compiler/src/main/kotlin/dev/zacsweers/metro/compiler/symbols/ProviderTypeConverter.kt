@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.symbols
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -19,7 +20,7 @@ import org.jetbrains.kotlin.name.ClassId
  * Framework-agnostic API for converting between different `Provider` and `Lazy` types across
  * frameworks.
  *
- * To add a new framework, implement [ProviderFramework] and register it in the [frameworks] list.
+ * To add a new framework, implement [ProviderFramework] and register it in the [frameworks] map.
  *
  * Supported frameworks:
  * - Metro (`dev.zacsweers.metro.Provider`, canonical representation)
@@ -30,14 +31,14 @@ import org.jetbrains.kotlin.name.ClassId
  */
 internal class ProviderTypeConverter(
   private val metroFramework: MetroProviderFramework,
-  private val frameworks: List<ProviderFramework>,
+  private val frameworks: Map<ClassId, ProviderFramework>,
 ) {
   /** Whether a direct provider request needs an adapter around the canonical provider. */
   context(context: IrMetroContext)
   fun needsCachedConversion(key: IrContextualTypeKey): Boolean {
     val requestedProvider = key.wrappedType as? WrappedType.Provider ?: return false
     // Platforms where Provider isn't a function type wrap it in a lambda at each call site.
-    if (requestedProvider.providerType == Symbols.ClassIds.function0) {
+    if (requestedProvider.providerType == MetroIds.ClassIds.function0) {
       return false
     }
     val canonicalKey = key.canonicalize()
@@ -79,7 +80,7 @@ internal class ProviderTypeConverter(
     val metroProvider =
       with(sourceFramework) { provider.toMetroProvider(providerType, sourceClassId) }
     val metroProviderType =
-      if (sourceFramework == metroFramework && sourceClassId != Symbols.ClassIds.function0) {
+      if (sourceFramework == metroFramework && sourceClassId != MetroIds.ClassIds.function0) {
         providerType
       } else {
         metroProvider.type
@@ -90,12 +91,7 @@ internal class ProviderTypeConverter(
     }
   }
 
-  // TODO this currently only checks raw class IDs and not supertypes
-  private fun frameworkFor(classId: ClassId?): ProviderFramework {
-    classId?.let {
-      return frameworks.firstOrNull { it.isApplicable(classId) }
-        ?: metroFramework // Default to Metro
-    }
-    return metroFramework
-  }
+  // Resolve raw class IDs directly. Metro handles its own provider types and concrete factories.
+  private fun frameworkFor(classId: ClassId?): ProviderFramework =
+    frameworks[classId] ?: metroFramework
 }

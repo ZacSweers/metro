@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.symbols
 
+import dev.zacsweers.metro.compiler.MetroIds.ClassIds
+import dev.zacsweers.metro.compiler.MetroIds.FqNames
+import dev.zacsweers.metro.compiler.MetroIds.Names
+import dev.zacsweers.metro.compiler.MetroIds.StringNames
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
-import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
-import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.util.companionObject
@@ -15,14 +18,9 @@ import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
-import org.jetbrains.kotlin.name.FqName
 
 internal interface FrameworkSymbols {
   val canonicalProviderType: IrClassSymbol
-  val doubleCheckCompanionObject: IrClassSymbol
-  val doubleCheckProvider: IrSimpleFunctionSymbol
-  val doubleCheckLazy: IrSimpleFunctionSymbol
-  val providerOfLazyCreate: IrSimpleFunctionSymbol
   val setFactoryBuilder: IrClassSymbol
   val setFactoryBuilderFunction: IrSimpleFunctionSymbol
   val setFactoryEmptyFunction: IrSimpleFunctionSymbol?
@@ -41,199 +39,196 @@ internal abstract class BaseFrameworkSymbols : FrameworkSymbols {
   protected abstract val doubleCheck: IrClassSymbol
   protected abstract val setFactory: IrClassSymbol
 
-  override val doubleCheckCompanionObject by lazy { doubleCheck.owner.companionObject()!!.symbol }
-  override val doubleCheckProvider by lazy {
-    doubleCheckCompanionObject.requireSimpleFunction("provider")
-  }
-  // Note: doubleCheckLazy is not implemented in base class - each subclass must implement it
-  // because Metro uses "lazy" while Dagger uses "lazyFromMetroProvider"
+  val doubleCheckCompanionObject by irLazy { doubleCheck.owner.companionObject()!!.symbol }
 
-  override val setFactoryBuilder: IrClassSymbol by lazy {
+  override val setFactoryBuilder: IrClassSymbol by irLazy {
     setFactory.owner.nestedClasses.first { it.name.asString() == "Builder" }.symbol
   }
 
-  override val setFactoryBuilderAddProviderFunction: IrSimpleFunctionSymbol by lazy {
+  override val setFactoryBuilderAddProviderFunction: IrSimpleFunctionSymbol by irLazy {
     setFactoryBuilder.requireSimpleFunction("addProvider")
   }
 
-  override val setFactoryBuilderAddCollectionProviderFunction: IrSimpleFunctionSymbol by lazy {
+  override val setFactoryBuilderAddCollectionProviderFunction: IrSimpleFunctionSymbol by irLazy {
     setFactoryBuilder.requireSimpleFunction("addCollectionProvider")
   }
 
-  override val setFactoryBuilderBuildFunction: IrSimpleFunctionSymbol by lazy {
+  override val setFactoryBuilderBuildFunction: IrSimpleFunctionSymbol by irLazy {
     setFactoryBuilder.requireSimpleFunction("build")
   }
 }
 
 internal class MetroFrameworkSymbols(
-  private val metroRuntimeInternal: IrPackageFragment,
   private val builtinsFinder: CompatContext.DeclarationFinderCompat,
 ) : BaseFrameworkSymbols() {
-  override val canonicalProviderType: IrClassSymbol by lazy {
-    builtinsFinder.findClass(Symbols.ClassIds.metroProvider)!!
+  override val canonicalProviderType: IrClassSymbol by irLazy {
+    builtinsFinder.findClass(ClassIds.metroProvider)!!
   }
 
-  override val doubleCheck by lazy {
-    builtinsFinder.findClass(ClassId(metroRuntimeInternal.packageFqName, "DoubleCheck".asName()))!!
+  override val doubleCheck by irLazy {
+    builtinsFinder.findClass(ClassId(FqNames.metroRuntimeInternalPackage, "DoubleCheck".asName()))!!
   }
 
-  override val doubleCheckLazy by lazy { doubleCheckCompanionObject.requireSimpleFunction("lazy") }
+  val doubleCheckProvider by irLazy {
+    doubleCheckCompanionObject.requireSimpleFunction("provider")
+  }
+  val doubleCheckLazy by irLazy { doubleCheckCompanionObject.requireSimpleFunction("lazy") }
 
-  private val providerOfLazy: IrClassSymbol by lazy {
+  private val providerOfLazy: IrClassSymbol by irLazy {
     builtinsFinder.findClass(
-      ClassId(metroRuntimeInternal.packageFqName, "ProviderOfLazy".asName()),
+      ClassId(FqNames.metroRuntimeInternalPackage, "ProviderOfLazy".asName()),
     )!!
   }
 
-  private val providerOfLazyCompanionObject by lazy {
+  val providerOfLazyCompanionObject by irLazy {
     providerOfLazy.owner.companionObject()!!.symbol
   }
 
-  override val providerOfLazyCreate: IrSimpleFunctionSymbol by lazy {
-    providerOfLazyCompanionObject.requireSimpleFunction(Symbols.StringNames.CREATE)
+  val providerOfLazyCreate: IrSimpleFunctionSymbol by irLazy {
+    providerOfLazyCompanionObject.requireSimpleFunction(StringNames.CREATE)
   }
 
-  override val setFactory: IrClassSymbol by lazy {
-    builtinsFinder.findClass(ClassId(metroRuntimeInternal.packageFqName, "SetFactory".asName()))!!
+  override val setFactory: IrClassSymbol by irLazy {
+    builtinsFinder.findClass(ClassId(FqNames.metroRuntimeInternalPackage, "SetFactory".asName()))!!
   }
 
-  val setFactoryCompanionObject: IrClassSymbol by lazy {
+  val setFactoryCompanionObject: IrClassSymbol by irLazy {
     setFactory.owner.companionObject()!!.symbol
   }
 
-  override val setFactoryBuilderFunction: IrSimpleFunctionSymbol by lazy {
+  override val setFactoryBuilderFunction: IrSimpleFunctionSymbol by irLazy {
     setFactoryCompanionObject.requireSimpleFunction("builder")
   }
 
-  override val setFactoryEmptyFunction: IrSimpleFunctionSymbol by lazy {
+  override val setFactoryEmptyFunction: IrSimpleFunctionSymbol by irLazy {
     setFactoryCompanionObject.requireSimpleFunction("empty")
   }
 
-  override val setFactorySingletonFunction: IrSimpleFunctionSymbol by lazy {
+  override val setFactorySingletonFunction: IrSimpleFunctionSymbol by irLazy {
     setFactoryCompanionObject.requireSimpleFunction("singleton")
   }
 
   override val mapFactory: MapFactorySymbols =
     object : MapFactorySymbols() {
-      override val factoryClass: IrClassSymbol by lazy {
+      override val factoryClass: IrClassSymbol by irLazy {
         builtinsFinder.findClass(
-          ClassId(metroRuntimeInternal.packageFqName, "MapFactory".asName()),
+          ClassId(FqNames.metroRuntimeInternalPackage, "MapFactory".asName()),
         )!!
       }
 
-      private val factoryCompanionObject: IrClassSymbol by lazy {
+      private val factoryCompanionObject: IrClassSymbol by irLazy {
         factoryClass.owner.companionObject()!!.symbol
       }
 
-      override val builderFunction: IrSimpleFunctionSymbol by lazy {
+      override val builderFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("builder")
       }
 
-      override val emptyFunction: IrSimpleFunctionSymbol by lazy {
+      override val emptyFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("empty")
       }
 
-      override val singletonFunction: IrSimpleFunctionSymbol by lazy {
+      override val singletonFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("singleton")
       }
     }
 
   override val mapProviderFactory: MapFactorySymbols =
     object : MapFactorySymbols() {
-      override val factoryClass: IrClassSymbol by lazy {
+      override val factoryClass: IrClassSymbol by irLazy {
         builtinsFinder.findClass(
-          ClassId(metroRuntimeInternal.packageFqName, "MapProviderFactory".asName()),
+          ClassId(FqNames.metroRuntimeInternalPackage, "MapProviderFactory".asName()),
         )!!
       }
 
-      private val factoryCompanionObject: IrClassSymbol by lazy {
+      private val factoryCompanionObject: IrClassSymbol by irLazy {
         factoryClass.owner.companionObject()!!.symbol
       }
 
-      override val builderFunction: IrSimpleFunctionSymbol by lazy {
+      override val builderFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("builder")
       }
 
-      override val emptyFunction: IrSimpleFunctionSymbol by lazy {
+      override val emptyFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("empty")
       }
 
-      override val singletonFunction: IrSimpleFunctionSymbol by lazy {
+      override val singletonFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("singleton")
       }
     }
 
   override val mapLazyFactory: MapFactorySymbols =
     object : MapFactorySymbols() {
-      override val factoryClass: IrClassSymbol by lazy {
+      override val factoryClass: IrClassSymbol by irLazy {
         builtinsFinder.findClass(
-          ClassId(metroRuntimeInternal.packageFqName, "MapLazyFactory".asName()),
+          ClassId(FqNames.metroRuntimeInternalPackage, "MapLazyFactory".asName()),
         )!!
       }
 
-      private val factoryCompanionObject: IrClassSymbol by lazy {
+      private val factoryCompanionObject: IrClassSymbol by irLazy {
         factoryClass.owner.companionObject()!!.symbol
       }
 
-      override val builderFunction: IrSimpleFunctionSymbol by lazy {
+      override val builderFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("builder")
       }
 
-      override val emptyFunction: IrSimpleFunctionSymbol by lazy {
+      override val emptyFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("empty")
       }
 
-      override val singletonFunction: IrSimpleFunctionSymbol by lazy {
+      override val singletonFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("singleton")
       }
     }
 
   override val mapProviderLazyFactory: MapFactorySymbols =
     object : MapFactorySymbols() {
-      override val factoryClass: IrClassSymbol by lazy {
+      override val factoryClass: IrClassSymbol by irLazy {
         builtinsFinder.findClass(
-          ClassId(metroRuntimeInternal.packageFqName, "MapProviderLazyFactory".asName()),
+          ClassId(FqNames.metroRuntimeInternalPackage, "MapProviderLazyFactory".asName()),
         )!!
       }
 
-      private val factoryCompanionObject: IrClassSymbol by lazy {
+      private val factoryCompanionObject: IrClassSymbol by irLazy {
         factoryClass.owner.companionObject()!!.symbol
       }
 
-      override val builderFunction: IrSimpleFunctionSymbol by lazy {
+      override val builderFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("builder")
       }
 
-      override val emptyFunction: IrSimpleFunctionSymbol by lazy {
+      override val emptyFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("empty")
       }
 
-      override val singletonFunction: IrSimpleFunctionSymbol by lazy {
+      override val singletonFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("singleton")
       }
     }
 
   override val mapSuspendProviderFactory: MapFactorySymbols =
     object : MapFactorySymbols() {
-      override val factoryClass: IrClassSymbol by lazy {
+      override val factoryClass: IrClassSymbol by irLazy {
         builtinsFinder.findClass(
-          ClassId(metroRuntimeInternal.packageFqName, "MapSuspendProviderFactory".asName()),
+          ClassId(FqNames.metroRuntimeInternalPackage, "MapSuspendProviderFactory".asName()),
         )!!
       }
 
-      private val factoryCompanionObject: IrClassSymbol by lazy {
+      private val factoryCompanionObject: IrClassSymbol by irLazy {
         factoryClass.owner.companionObject()!!.symbol
       }
 
-      override val builderFunction: IrSimpleFunctionSymbol by lazy {
+      override val builderFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("builder")
       }
 
-      override val emptyFunction: IrSimpleFunctionSymbol by lazy {
+      override val emptyFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("empty")
       }
 
-      override val singletonFunction: IrSimpleFunctionSymbol by lazy {
+      override val singletonFunction: IrSimpleFunctionSymbol by irLazy {
         factoryCompanionObject.requireSimpleFunction("singleton")
       }
     }
@@ -241,304 +236,99 @@ internal class MetroFrameworkSymbols(
   // MapFunctionFactory is JS-only — see runtime/runtime/src/jsMain/.../MapFunctionFactory.kt.
   // Only access these symbols from code paths gated on `platform.isJs()`. Non-empty function maps
   // use the provider map factories and providerMapAsFunctions instead.
-  val mapFunctionFactory: IrClassSymbol by lazy {
+  val mapFunctionFactory: IrClassSymbol by irLazy {
     builtinsFinder.findClass(
-      ClassId(metroRuntimeInternal.packageFqName, "MapFunctionFactory".asName()),
+      ClassId(FqNames.metroRuntimeInternalPackage, "MapFunctionFactory".asName()),
     )!!
   }
 
-  private val mapFunctionFactoryCompanionObject: IrClassSymbol by lazy {
+  private val mapFunctionFactoryCompanionObject: IrClassSymbol by irLazy {
     mapFunctionFactory.owner.companionObject()!!.symbol
   }
 
-  val mapFunctionFactoryBuilder: IrClassSymbol by lazy {
+  val mapFunctionFactoryBuilder: IrClassSymbol by irLazy {
     mapFunctionFactory.owner.nestedClasses.first { it.name.asString() == "Builder" }.symbol
   }
 
-  val mapFunctionFactoryBuilderFunction: IrSimpleFunctionSymbol by lazy {
+  val mapFunctionFactoryBuilderFunction: IrSimpleFunctionSymbol by irLazy {
     mapFunctionFactoryCompanionObject.requireSimpleFunction("builder")
   }
 
-  val mapFunctionFactoryEmptyFunction: IrSimpleFunctionSymbol by lazy {
+  val mapFunctionFactoryEmptyFunction: IrSimpleFunctionSymbol by irLazy {
     mapFunctionFactoryCompanionObject.requireSimpleFunction("empty")
   }
 
-  val mapFunctionFactoryBuilderBuildFunction: IrSimpleFunctionSymbol by lazy {
+  val mapFunctionFactoryBuilderBuildFunction: IrSimpleFunctionSymbol by irLazy {
     mapFunctionFactoryBuilder.requireSimpleFunction("build")
   }
 }
 
-internal class JavaxSymbols(
-  private val moduleFragment: IrModuleFragment,
-  private val compatContext: CompatContext,
-  private val builtinsFinder: CompatContext.DeclarationFinderCompat,
-  delegate: FrameworkSymbols,
-) : FrameworkSymbols by delegate {
-  private val javaxInteropRuntime: IrPackageFragment by lazy {
-    moduleFragment.createPackage(
-      "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.javax",
-      compatContext,
-    )
-  }
-
-  val javaxProvider: IrClassSymbol by lazy {
-    builtinsFinder.findClass(ClassIds.JAVAX_PROVIDER_CLASS_ID)!!
-  }
-
-  val primitives = setOf(ClassIds.JAVAX_PROVIDER_CLASS_ID)
-
-  override val canonicalProviderType: IrClassSymbol by lazy { javaxProvider }
-
-  val asJavaxProvider by lazy {
-    builtinsFinder
-      .findFunctions(
-        CallableId(
-          javaxInteropRuntime.packageFqName,
-          Symbols.StringNames.AS_JAVAX_PROVIDER.asName(),
-        ),
-      )
-      .single()
-  }
-
-  val asMetroProvider by lazy {
-    builtinsFinder
-      .findFunctions(
-        CallableId(
-          javaxInteropRuntime.packageFqName,
-          Symbols.StringNames.AS_METRO_PROVIDER.asName(),
-        ),
-      )
-      .first()
-  }
-
-  object ClassIds {
-    val JAVAX_PROVIDER_CLASS_ID = ClassId(FqName("javax.inject"), "Provider".asName())
-  }
-}
-
-internal class JakartaSymbols(
-  private val moduleFragment: IrModuleFragment,
-  private val compatContext: CompatContext,
-  private val builtinsFinder: CompatContext.DeclarationFinderCompat,
-  delegate: FrameworkSymbols,
-) : FrameworkSymbols by delegate {
-  private val jakartaInteropRuntime: IrPackageFragment by lazy {
-    moduleFragment.createPackage(
-      "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.jakarta",
-      compatContext,
-    )
-  }
-
-  val jakartaProvider: IrClassSymbol by lazy {
-    builtinsFinder.findClass(ClassIds.JAKARTA_PROVIDER_CLASS_ID)!!
-  }
-
-  val primitives = setOf(ClassIds.JAKARTA_PROVIDER_CLASS_ID)
-
-  override val canonicalProviderType: IrClassSymbol by lazy { jakartaProvider }
-
-  val asJakartaProvider by lazy {
-    builtinsFinder
-      .findFunctions(
-        CallableId(
-          jakartaInteropRuntime.packageFqName,
-          Symbols.StringNames.AS_JAKARTA_PROVIDER.asName(),
-        ),
-      )
-      .single()
-  }
-
-  val asMetroProvider by lazy {
-    builtinsFinder
-      .findFunctions(
-        CallableId(
-          jakartaInteropRuntime.packageFqName,
-          Symbols.StringNames.AS_METRO_PROVIDER.asName(),
-        ),
-      )
-      .first()
-  }
-
-  object ClassIds {
-    val JAKARTA_PROVIDER_CLASS_ID = ClassId(FqName("jakarta.inject"), "Provider".asName())
-  }
-}
-
 internal class GuiceSymbols(
-  private val moduleFragment: IrModuleFragment,
-  private val compatContext: CompatContext,
   private val builtinsFinder: CompatContext.DeclarationFinderCompat,
   metroFrameworkSymbols: MetroFrameworkSymbols,
 ) : FrameworkSymbols by metroFrameworkSymbols {
-  private val guiceInteropRuntime: IrPackageFragment by lazy {
-    moduleFragment.createPackage(
-      "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.guice",
-      compatContext,
-    )
+  val primitives = setOf(ClassIds.guiceProvider, ClassIds.jakartaProvider)
+
+  override val canonicalProviderType: IrClassSymbol by irLazy {
+    builtinsFinder.findClass(ClassIds.guiceProvider)!!
   }
 
-  private val guiceInteropRuntimeInternal: IrPackageFragment by lazy {
-    moduleFragment.createPackage(
-      "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.guice.internal",
-      compatContext,
-    )
-  }
-
-  val guiceDoubleCheckCompanionObject: IrClassSymbol by lazy {
-    builtinsFinder
-      .findClass(
-        ClassId(guiceInteropRuntimeInternal.packageFqName, "GuiceInteropDoubleCheck".asName()),
-      )!!
-      .owner
-      .companionObject()!!
-      .symbol
-  }
-
-  val providerPrimitives =
-    setOf(ClassIds.provider, JakartaSymbols.ClassIds.JAKARTA_PROVIDER_CLASS_ID)
-
-  val primitives = providerPrimitives
-
-  override val canonicalProviderType: IrClassSymbol by lazy {
-    builtinsFinder.findClass(ClassIds.provider)!!
-  }
-
-  val asGuiceProvider by lazy {
+  val asGuiceMembersInjector by irLazy {
     builtinsFinder
       .findFunctions(
         CallableId(
-          guiceInteropRuntime.packageFqName,
-          Symbols.StringNames.AS_GUICE_PROVIDER.asName(),
-        ),
-      )
-      .single()
-  }
-
-  val asMetroProvider by lazy {
-    builtinsFinder
-      .findFunctions(
-        CallableId(
-          guiceInteropRuntime.packageFqName,
-          Symbols.StringNames.AS_METRO_PROVIDER.asName(),
+          FqNames.guiceInterop,
+          StringNames.AS_GUICE_MEMBERS_INJECTOR.asName(),
         ),
       )
       .first()
   }
 
-  val asGuiceMembersInjector by lazy {
+  val asMetroMembersInjector by irLazy {
     builtinsFinder
       .findFunctions(
         CallableId(
-          guiceInteropRuntime.packageFqName,
-          Symbols.StringNames.AS_GUICE_MEMBERS_INJECTOR.asName(),
+          FqNames.guiceInterop,
+          StringNames.AS_METRO_MEMBERS_INJECTOR.asName(),
         ),
       )
       .first()
-  }
-
-  val asMetroMembersInjector by lazy {
-    builtinsFinder
-      .findFunctions(
-        CallableId(
-          guiceInteropRuntime.packageFqName,
-          Symbols.StringNames.AS_METRO_MEMBERS_INJECTOR.asName(),
-        ),
-      )
-      .first()
-  }
-
-  object FqNames {
-    val guiceRuntimePackage = FqName("com.google.inject")
-  }
-
-  object ClassIds {
-    val assisted =
-      ClassId(FqNames.guiceRuntimePackage.child("assistedinject".asName()), Symbols.Names.Assisted)
-    val provider = ClassId(FqNames.guiceRuntimePackage, Symbols.Names.ProviderClass)
-    val module = ClassId(FqNames.guiceRuntimePackage, "Module".asName())
   }
 }
 
 internal class DaggerSymbols(
-  private val moduleFragment: IrModuleFragment,
-  private val compatContext: CompatContext,
   private val builtinsFinder: CompatContext.DeclarationFinderCompat,
+  metroFrameworkSymbols: MetroFrameworkSymbols,
 ) : BaseFrameworkSymbols() {
-  lateinit var jakartaSymbols: JakartaSymbols
+  val primitives =
+    ClassIds.daggerPrimitives + setOf(ClassIds.javaxProvider, ClassIds.jakartaProvider)
 
-  private val daggerRuntimeInternal: IrPackageFragment by lazy {
-    moduleFragment.createPackage("dagger.internal", compatContext)
+  override val canonicalProviderType: IrClassSymbol by irLazy {
+    builtinsFinder.findClass(ClassIds.daggerInternalProvider)!!
   }
 
-  private val daggerInteropRuntime: IrPackageFragment by lazy {
-    moduleFragment.createPackage(
-      "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.dagger",
-      compatContext,
-    )
+  val jakartaProvider: IrClassSymbol by irLazy {
+    builtinsFinder.findClass(ClassIds.jakartaProvider)!!
   }
 
-  private val daggerInteropRuntimeInternal: IrPackageFragment by lazy {
-    moduleFragment.createPackage(
-      "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.interop.dagger.internal",
-      compatContext,
-    )
-  }
-
-  override val canonicalProviderType: IrClassSymbol by lazy {
+  override val doubleCheck by irLazy {
     builtinsFinder.findClass(
-      ClassId(daggerRuntimeInternal.packageFqName, Symbols.Names.ProviderClass),
+      ClassId(FqNames.daggerInteropInternal, "DaggerInteropDoubleCheck".asName()),
     )!!
   }
 
-  val providerPrimitives =
-    setOf(
-      ClassIds.DAGGER_INTERNAL_PROVIDER_CLASS_ID,
-      JavaxSymbols.ClassIds.JAVAX_PROVIDER_CLASS_ID,
-      JakartaSymbols.ClassIds.JAKARTA_PROVIDER_CLASS_ID,
-    )
-
-  val primitives = buildSet {
-    addAll(providerPrimitives)
-    add(ClassIds.DAGGER_LAZY_CLASS_ID)
-    add(ClassIds.DAGGER_INTERNAL_SET_FACTORY_CLASS_ID)
-    add(ClassIds.DAGGER_INTERNAL_MAP_PROVIDER_FACTORY_CLASS_ID)
-    add(ClassIds.DAGGER_INTERNAL_MAP_FACTORY_CLASS_ID)
+  override val setFactory: IrClassSymbol by irLazy {
+    builtinsFinder.findClass(ClassIds.daggerInternalSetFactory)!!
   }
 
-  override val doubleCheck by lazy {
-    builtinsFinder.findClass(
-      ClassId(daggerInteropRuntimeInternal.packageFqName, "DaggerInteropDoubleCheck".asName()),
-    )!!
-  }
-
-  override val doubleCheckLazy by lazy {
-    // Use lazyFromDaggerProvider since the canonical provider type in Dagger mode is
-    // dagger.internal.Provider
-    doubleCheckCompanionObject.requireSimpleFunction("lazyFromDaggerProvider")
-  }
-
-  private val providerOfLazy: IrClassSymbol by lazy {
-    builtinsFinder.findClass(
-      ClassId(daggerRuntimeInternal.packageFqName, "ProviderOfLazy".asName()),
-    )!!
-  }
-
-  override val providerOfLazyCreate: IrSimpleFunctionSymbol by lazy {
-    providerOfLazy.requireSimpleFunction(Symbols.StringNames.CREATE)
-  }
-
-  override val setFactory: IrClassSymbol by lazy {
-    builtinsFinder.findClass(ClassId(daggerRuntimeInternal.packageFqName, "SetFactory".asName()))!!
-  }
-
-  override val setFactoryBuilderFunction: IrSimpleFunctionSymbol by lazy {
+  override val setFactoryBuilderFunction: IrSimpleFunctionSymbol by irLazy {
     // Static function in this case
     setFactory.functions.first {
-      it.owner.nonDispatchParameters.size == 1 && it.owner.name == Symbols.Names.builder
+      it.owner.nonDispatchParameters.size == 1 && it.owner.name == Names.builder
     }
   }
 
-  override val setFactoryEmptyFunction: IrSimpleFunctionSymbol by lazy {
+  override val setFactoryEmptyFunction: IrSimpleFunctionSymbol by irLazy {
     setFactory.requireSimpleFunction("empty")
   }
 
@@ -547,20 +337,20 @@ internal class DaggerSymbols(
 
   override val mapFactory: MapFactorySymbols =
     object : MapFactorySymbols() {
-      override val factoryClass: IrClassSymbol by lazy {
+      override val factoryClass: IrClassSymbol by irLazy {
         builtinsFinder.findClass(
-          ClassId(daggerRuntimeInternal.packageFqName, "MapFactory".asName()),
+          ClassIds.daggerInternalMapFactory,
         )!!
       }
 
-      override val builderFunction: IrSimpleFunctionSymbol by lazy {
+      override val builderFunction: IrSimpleFunctionSymbol by irLazy {
         // Static function in this case
         factoryClass.functions.first {
-          it.owner.nonDispatchParameters.size == 1 && it.owner.name == Symbols.Names.builder
+          it.owner.nonDispatchParameters.size == 1 && it.owner.name == Names.builder
         }
       }
 
-      override val emptyFunction: IrSimpleFunctionSymbol by lazy {
+      override val emptyFunction: IrSimpleFunctionSymbol by irLazy {
         // Static function in this case
         factoryClass.requireSimpleFunction("empty")
       }
@@ -570,16 +360,16 @@ internal class DaggerSymbols(
 
   override val mapProviderFactory: MapFactorySymbols =
     object : MapFactorySymbols() {
-      override val factoryClass: IrClassSymbol by lazy {
+      override val factoryClass: IrClassSymbol by irLazy {
         builtinsFinder.findClass(
-          ClassId(daggerRuntimeInternal.packageFqName, "MapProviderFactory".asName()),
+          ClassIds.daggerInternalMapProviderFactory,
         )!!
       }
 
-      override val builderFunction: IrSimpleFunctionSymbol by lazy {
+      override val builderFunction: IrSimpleFunctionSymbol by irLazy {
         // Static function in this case
         factoryClass.functions.first {
-          it.owner.nonDispatchParameters.size == 1 && it.owner.name == Symbols.Names.builder
+          it.owner.nonDispatchParameters.size == 1 && it.owner.name == Names.builder
         }
       }
 
@@ -590,17 +380,17 @@ internal class DaggerSymbols(
 
   override val mapLazyFactory: MapFactorySymbols =
     object : MapFactorySymbols() {
-      override val factoryClass: IrClassSymbol by lazy {
+      override val factoryClass: IrClassSymbol by irLazy {
         builtinsFinder.findClass(
-          ClassId(daggerRuntimeInternal.packageFqName, "MapLazyFactory".asName()),
+          ClassId(FqNames.daggerRuntimeInternal, "MapLazyFactory".asName()),
         )!!
       }
 
-      override val builderFunction: IrSimpleFunctionSymbol by lazy {
+      override val builderFunction: IrSimpleFunctionSymbol by irLazy {
         factoryClass.requireSimpleFunction("builder")
       }
 
-      override val emptyFunction: IrSimpleFunctionSymbol by lazy {
+      override val emptyFunction: IrSimpleFunctionSymbol by irLazy {
         factoryClass.requireSimpleFunction("empty")
       }
 
@@ -609,106 +399,56 @@ internal class DaggerSymbols(
 
   override val mapProviderLazyFactory: MapFactorySymbols =
     object : MapFactorySymbols() {
-      override val factoryClass: IrClassSymbol by lazy {
+      override val factoryClass: IrClassSymbol by irLazy {
         builtinsFinder.findClass(
-          ClassId(daggerRuntimeInternal.packageFqName, "MapProviderLazyFactory".asName()),
+          ClassId(FqNames.daggerRuntimeInternal, "MapProviderLazyFactory".asName()),
         )!!
       }
 
-      override val builderFunction: IrSimpleFunctionSymbol by lazy {
+      override val builderFunction: IrSimpleFunctionSymbol by irLazy {
         factoryClass.requireSimpleFunction("builder")
       }
 
-      override val emptyFunction: IrSimpleFunctionSymbol by lazy {
+      override val emptyFunction: IrSimpleFunctionSymbol by irLazy {
         factoryClass.requireSimpleFunction("empty")
       }
 
       override val singletonFunction: IrSimpleFunctionSymbol? = null
     }
 
-  // Dagger has no SuspendProvider concept, use Metro's runtime version
-  override val mapSuspendProviderFactory: MapFactorySymbols =
-    object : MapFactorySymbols() {
-      override val factoryClass: IrClassSymbol by lazy {
-        builtinsFinder.findClass(
-          ClassId(FqName("dev.zacsweers.metro.internal"), "MapSuspendProviderFactory".asName()),
-        )!!
-      }
+  // Dagger has no SuspendProvider concept, so use Metro's runtime implementation.
+  override val mapSuspendProviderFactory = metroFrameworkSymbols.mapSuspendProviderFactory
 
-      override val builderFunction: IrSimpleFunctionSymbol by lazy {
-        factoryClass.owner.companionObject()!!.symbol.requireSimpleFunction("builder")
-      }
-
-      override val emptyFunction: IrSimpleFunctionSymbol by lazy {
-        factoryClass.owner.companionObject()!!.symbol.requireSimpleFunction("empty")
-      }
-
-      override val singletonFunction: IrSimpleFunctionSymbol by lazy {
-        factoryClass.owner.companionObject()!!.symbol.requireSimpleFunction("singleton")
-      }
-    }
-
-  val daggerLazy: IrClassSymbol by lazy {
-    builtinsFinder.findClass(ClassIds.DAGGER_LAZY_CLASS_ID)!!
-  }
-
-  val asDaggerInternalProvider by lazy {
+  val asDaggerInternalProvider by irLazy {
     builtinsFinder
       .findFunctions(
         CallableId(
-          daggerInteropRuntimeInternal.packageFqName,
-          Symbols.StringNames.AS_DAGGER_INTERNAL_PROVIDER.asName(),
+          FqNames.daggerInteropInternal,
+          StringNames.AS_DAGGER_INTERNAL_PROVIDER.asName(),
         ),
       )
       .single()
   }
 
-  val asDaggerMembersInjector by lazy {
+  val asDaggerMembersInjector by irLazy {
     builtinsFinder
       .findFunctions(
         CallableId(
-          daggerInteropRuntime.packageFqName,
-          Symbols.StringNames.AS_DAGGER_MEMBERS_INJECTOR.asName(),
+          FqNames.daggerInterop,
+          StringNames.AS_DAGGER_MEMBERS_INJECTOR.asName(),
         ),
       )
       .first()
   }
 
-  val asMetroMembersInjector by lazy {
+  val asMetroMembersInjector by irLazy {
     builtinsFinder
       .findFunctions(
         CallableId(
-          daggerInteropRuntime.packageFqName,
-          Symbols.StringNames.AS_METRO_MEMBERS_INJECTOR.asName(),
+          FqNames.daggerInterop,
+          StringNames.AS_METRO_MEMBERS_INJECTOR.asName(),
         ),
       )
       .first()
-  }
-
-  object ClassIds {
-    private val daggerRuntimePackageFqName = FqName("dagger")
-    private val daggerInternalPackageFqName = FqName("dagger.internal")
-    private val daggerMultibindsPackageFqName = FqName("dagger.multibindings")
-    private val daggerAssistedPackageFqName = FqName("dagger.assisted")
-    val DAGGER_LAZY_CLASS_ID = ClassId(daggerRuntimePackageFqName, "Lazy".asName())
-    val DAGGER_MODULE = ClassId(daggerRuntimePackageFqName, "Module".asName())
-    val DAGGER_PROVIDES = ClassId(daggerRuntimePackageFqName, "Provides".asName())
-    val DAGGER_BINDS = ClassId(daggerRuntimePackageFqName, "Binds".asName())
-    val DAGGER_REUSABLE_CLASS_ID = ClassId(daggerRuntimePackageFqName, "Reusable".asName())
-    val DAGGER_BINDS_OPTIONAL_OF = ClassId(daggerRuntimePackageFqName, "BindsOptionalOf".asName())
-    val DAGGER_MEMBERS_INJECTOR = ClassId(daggerRuntimePackageFqName, "MembersInjector".asName())
-    val DAGGER_INTERNAL_PROVIDER_CLASS_ID =
-      ClassId(daggerInternalPackageFqName, Symbols.Names.ProviderClass)
-    val DAGGER_INTERNAL_SET_FACTORY_CLASS_ID =
-      ClassId(daggerInternalPackageFqName, "SetFactory".asName())
-    val DAGGER_INTERNAL_MAP_PROVIDER_FACTORY_CLASS_ID =
-      ClassId(daggerInternalPackageFqName, "MapProviderFactory".asName())
-    val DAGGER_INTERNAL_MAP_FACTORY_CLASS_ID =
-      ClassId(daggerInternalPackageFqName, "MapFactory".asName())
-    val DAGGER_MULTIBINDS = ClassId(daggerMultibindsPackageFqName, "Multibinds".asName())
-    val DAGGER_ASSISTED_INJECT = ClassId(daggerAssistedPackageFqName, "AssistedInject".asName())
-    val DAGGER_LAZY_CLASS_KEY = ClassId(daggerMultibindsPackageFqName, "LazyClassKey".asName())
-    val DAGGER_INJECTED_FIELD_SIGNATURE =
-      ClassId(daggerInternalPackageFqName, "InjectedFieldSignature".asName())
   }
 }

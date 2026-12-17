@@ -24,8 +24,8 @@ import org.jetbrains.kotlin.name.ClassId
  */
 public class CircuitContributionExtension(
   private val session: FirSession,
-  compatContext: CompatContext,
-) : MetroContributionExtension, CompatContext by compatContext {
+  private val compatContext: CompatContext,
+) : MetroContributionExtension {
 
   private val circuitInjectAnnotatedSymbols by lazy {
     session.allSessions.flatMap {
@@ -68,7 +68,7 @@ public class CircuitContributionExtension(
 
     // Process annotated functions
     for (function in annotatedFunctions) {
-      val typeResolver = typeResolverFactory.create(function) ?: continue
+      val typeResolver = with(compatContext) { typeResolverFactory.create(function) } ?: continue
       for (target in CircuitCodegenTarget.entries) {
         val contribution =
           computeContributionForFunction(function, scopeClassId, typeResolver, target)

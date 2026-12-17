@@ -2,14 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.CREATE_DYNAMIC_GRAPH_ERROR
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.CREATE_GRAPH_ERROR
 import dev.zacsweers.metro.compiler.fir.bindingContainerErrorMessage
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isLocalClassOrAnonymousObject
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
@@ -36,10 +33,10 @@ internal object CreateGraphChecker : FirFunctionCallChecker(MppCheckerKind.Commo
 
   context(context: CheckerContext, reporter: DiagnosticReporter)
   override fun check(expression: FirFunctionCall) {
-    context(context.session.compatContext) { checkImpl(expression) }
+    checkImpl(expression)
   }
 
-  context(context: CheckerContext, reporter: DiagnosticReporter, compatContext: CompatContext)
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private fun checkImpl(expression: FirFunctionCall) {
     val source = expression.source ?: return
 
@@ -66,7 +63,7 @@ internal object CreateGraphChecker : FirFunctionCallChecker(MppCheckerKind.Commo
       ) {
         reporter.reportOn(
           typeArg.source ?: source,
-          CREATE_GRAPH_ERROR,
+          metroDiagnostics.CREATE_GRAPH_ERROR,
           "`${targetFunction.name}` type argument '${rawType.classId.diagnosticString}' must be annotated with a `@DependencyGraph` annotation.",
         )
       }
@@ -82,7 +79,7 @@ internal object CreateGraphChecker : FirFunctionCallChecker(MppCheckerKind.Commo
       if (creator != null) {
         reporter.reportOn(
           typeArg.source ?: source,
-          CREATE_GRAPH_ERROR,
+          metroDiagnostics.CREATE_GRAPH_ERROR,
           "`${targetFunction.name}` type argument '${rawType.classId.diagnosticString}' has a factory at '${creator.classId.diagnosticString}'. Use `createGraphFactory` with that type instead.",
         )
       }
@@ -96,7 +93,7 @@ internal object CreateGraphChecker : FirFunctionCallChecker(MppCheckerKind.Commo
       ) {
         reporter.reportOn(
           typeArg.source ?: source,
-          CREATE_GRAPH_ERROR,
+          metroDiagnostics.CREATE_GRAPH_ERROR,
           "`${targetFunction.name}` type argument '${rawType.classId.diagnosticString}' must be annotated with a `@DependencyGraph.Factory` annotation.",
         )
       }
@@ -118,7 +115,7 @@ internal object CreateGraphChecker : FirFunctionCallChecker(MppCheckerKind.Commo
           }
         reporter.reportOn(
           expression.source,
-          CREATE_DYNAMIC_GRAPH_ERROR,
+          metroDiagnostics.CREATE_DYNAMIC_GRAPH_ERROR,
           "`${targetFunction.name}` can only be called from a top-level function or concrete class (non-anonymous, non-local). $message",
         )
       }
@@ -126,7 +123,7 @@ internal object CreateGraphChecker : FirFunctionCallChecker(MppCheckerKind.Commo
       if (expression.arguments.isEmpty()) {
         reporter.reportOn(
           typeArg.source ?: source,
-          CREATE_DYNAMIC_GRAPH_ERROR,
+          metroDiagnostics.CREATE_DYNAMIC_GRAPH_ERROR,
           "`${targetFunction.name}` must have at least one argument.",
         )
         return
@@ -146,7 +143,7 @@ internal object CreateGraphChecker : FirFunctionCallChecker(MppCheckerKind.Commo
             } else {
               "`${targetFunction.name}` cannot have spread arguments."
             }
-          reporter.reportOn(arg.source, CREATE_DYNAMIC_GRAPH_ERROR, message)
+          reporter.reportOn(arg.source, metroDiagnostics.CREATE_DYNAMIC_GRAPH_ERROR, message)
           return true
         }
         return false
@@ -172,7 +169,7 @@ internal object CreateGraphChecker : FirFunctionCallChecker(MppCheckerKind.Commo
         classSymbol.bindingContainerErrorMessage(session)?.let { bindingContainerErrorMessage ->
           reporter.reportOn(
             arg.source,
-            CREATE_DYNAMIC_GRAPH_ERROR,
+            metroDiagnostics.CREATE_DYNAMIC_GRAPH_ERROR,
             "`${targetFunction.name}` only accepts concrete, non-local binding container types as arguments. $bindingContainerErrorMessage",
           )
           continue
@@ -184,7 +181,7 @@ internal object CreateGraphChecker : FirFunctionCallChecker(MppCheckerKind.Commo
           listOf(prev, arg).forEach {
             reporter.reportOn(
               it.source,
-              CREATE_DYNAMIC_GRAPH_ERROR,
+              metroDiagnostics.CREATE_DYNAMIC_GRAPH_ERROR,
               "`${targetFunction.name}` cannot have multiple arguments of the same (raw) type. '${classId.diagnosticString}' is passed multiple times.",
             )
           }

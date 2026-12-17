@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler
 
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.MetroAnnotations.Kind
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.MetroFirAttributes
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -20,8 +19,6 @@ import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.reportCompat
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.util.EnumSet
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
@@ -356,11 +353,11 @@ private fun IrAnnotationContainer.metroAnnotations(
             multibinds = expectNullAndSet("multibindings", multibinds, annotation.asIrAnnotation())
             continue
           }
-          Symbols.ClassIds.Composable if (Kind.Composable in kinds) -> {
+          MetroIds.ClassIds.Composable if (Kind.Composable in kinds) -> {
             isComposable = true
             continue
           }
-          DaggerSymbols.ClassIds.DAGGER_BINDS_OPTIONAL_OF if (Kind.BindsOptionalOf in kinds) -> {
+          MetroIds.ClassIds.daggerBindsOptionalOf if (Kind.BindsOptionalOf in kinds) -> {
             isBindsOptionalOf = true
             continue
           }
@@ -427,7 +424,7 @@ private fun IrAnnotationContainer.metroAnnotations(
     context.reportCompat(
       // TODO unfortunate but we do kinda know it's safe here
       this as IrDeclaration,
-      MetroDiagnostics.METRO_ERROR,
+      context.metroDiagnostics.METRO_ERROR,
       "Found an @IntoMap annotation without any @MapKey annotations. " +
         "This may happen if this is an external declaration that has a map " +
         "key annotation that is not visible to this compilation. " +
@@ -657,11 +654,11 @@ private fun FirBasedSymbol<*>.metroAnnotations(
               expectNullAndSet("multibinds", multibinds, MetroFirAnnotation(annotation, session))
             continue
           }
-          Symbols.ClassIds.Composable if (Kind.Composable in kinds) -> {
+          MetroIds.ClassIds.Composable if (Kind.Composable in kinds) -> {
             isComposable = true
             continue
           }
-          DaggerSymbols.ClassIds.DAGGER_BINDS_OPTIONAL_OF if
+          MetroIds.ClassIds.daggerBindsOptionalOf if
             (session.metroFirBuiltIns.options.enableDaggerRuntimeInterop &&
               Kind.BindsOptionalOf in kinds)
            -> {
@@ -676,7 +673,7 @@ private fun FirBasedSymbol<*>.metroAnnotations(
             isGraphPrivate = true
             continue
           }
-          DaggerSymbols.ClassIds.DAGGER_LAZY_CLASS_KEY -> {
+          MetroIds.ClassIds.daggerLazyClassKey -> {
             lazyClassKey = MetroFirAnnotation(annotation, session)
             continue
           }

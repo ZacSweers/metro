@@ -10,6 +10,8 @@ import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
+import dev.zacsweers.metro.compiler.MetroHints
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.PLUGIN_ID
 import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -22,7 +24,6 @@ import dev.zacsweers.metro.compiler.ir.transformers.Lockable
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -64,7 +65,7 @@ internal class IrContributionData(
   private val scopeHintCache = MutableScatterMap<Scope, CallableId>()
 
   private fun scopeHintFor(scope: Scope): CallableId =
-    scopeHintCache.getOrPut(scope) { Symbols.CallableIds.scopeHint(scope) }
+    scopeHintCache.getOrPut(scope) { MetroHints.hintCallableId(scope) }
 
   private fun lookupKey(scope: Scope, callingDeclaration: IrDeclaration): ScopeLookupKey =
     ScopeLookupKey(scope, (callingDeclaration as? IrClass)?.classId)
@@ -168,8 +169,9 @@ internal class IrContributionData(
       return false
     }
     // The contribution hint already associates this entry point with the requested scope.
-    return findAnnotations(HiltSymbols.EntryPoint).any() &&
-      findAnnotations(HiltSymbols.InstallIn).any()
+    return with(metroContext) {
+      findAnnotations(HiltSymbols.EntryPoint).any() && findAnnotations(HiltSymbols.InstallIn).any()
+    }
   }
 
   private fun IrClass.isDirectContributionTo(scope: Scope): Boolean {
@@ -400,6 +402,7 @@ internal class IrContributionData(
    * FIR hints use the source class when its container is generated in IR, so downstream lookup must
    * verify the container's visibility, scope, and `@Origin` data before accepting it.
    */
+  context(context: IrAnnotationContext)
   private fun IrClass.isContributionProviderContainerFor(
     contributingClassId: ClassId,
     scope: Scope,
@@ -407,10 +410,10 @@ internal class IrContributionData(
     if (!visibility.isPublicAPI) return false
     if (!isDirectContributionTo(scope)) return false
     val originAnnotation =
-      findAnnotations(Symbols.ClassIds.metroOrigin).singleOrNull() ?: return false
+      findAnnotations(MetroIds.ClassIds.metroOrigin).singleOrNull() ?: return false
     return originAnnotation.originOrNull() == contributingClassId &&
       originAnnotation.originContextOrNull() ==
-        Symbols.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
+        MetroIds.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
   }
 
   // Replacement processing is intentionally NOT done here. It's handled in
@@ -438,7 +441,7 @@ internal class IrContributionData(
             // instead of being merged in as graph supertypes.
             irClass.nestedClasses.mapNotNullToSet { nestedClass ->
               val metroContribution =
-                nestedClass.findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull()
+                nestedClass.findAnnotations(MetroIds.ClassIds.metroContribution).singleOrNull()
                   ?: return@mapNotNullToSet null
               val contributionScope =
                 metroContribution.scopeOrNull()

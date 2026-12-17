@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
 import dev.zacsweers.metro.compiler.fir.classArgument
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.resolveClassId
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
@@ -26,7 +26,7 @@ import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.StandardClassIds
 
 private val contributesIntoSetClassId =
-  ClassId(Symbols.FqNames.metroRuntimePackage, Name.identifier("ContributesIntoSet"))
+  ClassId(MetroIds.FqNames.metroRuntimePackage, Name.identifier("ContributesIntoSet"))
 
 internal fun FirSession.buildCircuitInjectAnnotation(): FirAnnotation {
   return buildSimpleAnnotation { metroFirBuiltIns.injectClassSymbol }
@@ -69,6 +69,6 @@ internal fun FirAnnotation.extractCircuitScopeClassId(
   typeResolver: MetroFirTypeResolver,
   argumentIndex: Int,
 ): ClassId? {
-  return classArgument(session, Symbols.Names.scope, index = argumentIndex)
+  return classArgument(session, MetroIds.Names.scope, index = argumentIndex)
     ?.resolveClassId(session, typeResolver)
 }

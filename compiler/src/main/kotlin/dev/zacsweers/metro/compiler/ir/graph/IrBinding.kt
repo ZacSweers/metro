@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir.graph
 
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedContent
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedRanges
 import dev.zacsweers.metro.compiler.capitalizeUS
@@ -47,7 +48,6 @@ import dev.zacsweers.metro.compiler.ir.toNameDiagnosticSpan
 import dev.zacsweers.metro.compiler.ir.toTypeDiagnosticSpan
 import dev.zacsweers.metro.compiler.ir.toUnknownLocationContext
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.util.TreeSet
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -333,9 +333,9 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
 
     /** The `@Origin` annotation on the provider container, if present. */
     private val originAnnotation: IrConstructorCall? by irLazy {
-      providerFactory.function.parentClassOrNull
-        ?.findAnnotations(Symbols.ClassIds.metroOrigin)
-        ?.firstOrNull()
+      with(providerFactory) {
+        providerParentClass?.findAnnotations(MetroIds.ClassIds.metroOrigin)?.firstOrNull()
+      }
     }
 
     /**
@@ -343,13 +343,17 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
      * on the provider container. Returns null if not a contribution provider or origin can't be
      * resolved (e.g., internal visibility across modules).
      */
-    val originClass: IrClass? by irLazy { originAnnotation?.originClassOrNull() }
+    val originClass: IrClass? by irLazy {
+      with(providerFactory) { originAnnotation?.originClassOrNull() }
+    }
 
     /**
      * The origin ClassId, available even when [originClass] can't be resolved (e.g., internal
      * visibility). Used as fallback for diagnostic messages.
      */
-    val originClassId: ClassId? by irLazy { originAnnotation?.originOrNull() }
+    val originClassId: ClassId? by irLazy {
+      with(providerFactory) { originAnnotation?.originOrNull() }
+    }
 
     override val reportableDeclaration: IrDeclarationWithName
       get() =

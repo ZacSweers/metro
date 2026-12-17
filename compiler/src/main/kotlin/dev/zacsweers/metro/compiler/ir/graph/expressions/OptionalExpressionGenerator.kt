@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph.expressions
 
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.irInvoke
@@ -10,7 +10,6 @@ import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.expressions.IrExpression
@@ -81,7 +80,7 @@ internal object IrOptionalExpressionGenerator : IrWrappedTypeGenerator {
 internal fun IrType.optionalKind(): OptionalKind? {
   val classId = rawTypeOrNull()?.classId ?: return null
   return when (classId) {
-    Symbols.ClassIds.JavaOptional -> OptionalKind.JAVA
+    MetroIds.ClassIds.JavaOptional -> OptionalKind.JAVA
     else -> null
   }
 }
@@ -91,7 +90,7 @@ internal fun IrType.optionalType(declaration: IrDeclaration?): IrType? {
   return when (val typeArg = requireSimpleType(declaration).arguments[0]) {
     is IrStarProjection -> {
       val message = "Optional type argument is star projection"
-      declaration?.let { context.reportCompat(it, MetroDiagnostics.METRO_ERROR, message) }
+      declaration?.let { context.reportCompat(it, context.metroDiagnostics.METRO_ERROR, message) }
         ?: error(message)
       null
     }
@@ -100,6 +99,6 @@ internal fun IrType.optionalType(declaration: IrDeclaration?): IrType? {
 }
 
 internal enum class OptionalKind(val classId: ClassId) {
-  JAVA(Symbols.ClassIds.JavaOptional),
+  JAVA(MetroIds.ClassIds.JavaOptional),
   // Other types would go here
 }

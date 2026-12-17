@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.CONFLICTING_ANNOTATION_ROLES
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isResolved
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import org.jetbrains.kotlin.KtRealSourceElementKind
@@ -54,7 +54,7 @@ internal object ConflictingAnnotationRolesChecker : FirAnnotationChecker(MppChec
 
     reporter.reportOn(
       source,
-      CONFLICTING_ANNOTATION_ROLES,
+      metroDiagnostics.CONFLICTING_ANNOTATION_ROLES,
       annotationClassId.shortClassName.asString(),
       roles.joinToString(),
     )

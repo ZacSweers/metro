@@ -161,8 +161,11 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       return
     }
 
+    val traceContext = TraceContext(options)
+    val firRegistrar =
+      MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext)
     val diagnosticLevelsAreValid =
-      options.validateDiagnosticLevels(configuration) { error ->
+      options.validateDiagnosticLevels(configuration, firRegistrar.diagnostics) { error ->
         messageCollector.report(CompilerMessageSeverity.ERROR, error)
       }
     if (!diagnosticLevelsAreValid) {
@@ -177,13 +180,7 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       if (!valid) return
     }
 
-    val traceContext = TraceContext(options)
-
-    with(compatContext) {
-      registerFirExtensionCompat(
-        MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext),
-      )
-    }
+    with(compatContext) { registerFirExtensionCompat(firRegistrar) }
 
     if (!isIde) {
       val lookupTracker = configuration[CommonConfigurationKeys.LOOKUP_TRACKER]
@@ -232,6 +229,7 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
             expectActualTracker = expectActualTracker,
             compatContext = compatContext,
             traceContext = traceContext,
+            diagnostics = firRegistrar.diagnostics,
           ),
         )
       }

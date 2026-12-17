@@ -2,12 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.generators
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.constructType
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
@@ -18,7 +19,6 @@ import dev.zacsweers.metro.compiler.getAndAdd
 import dev.zacsweers.metro.compiler.ir.transformers.HintGenerator
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.scopeHintFunctionName
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.caches.FirCache
@@ -48,9 +48,8 @@ import org.jetbrains.kotlin.name.FqName
  */
 internal class ContributionHintFirGenerator(
   session: FirSession,
-  compatContext: CompatContext,
   private val externalHintExtensions: List<MetroContributionHintExtension>,
-) : FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+) : FirDeclarationGenerationExtension(session) {
 
   private fun contributedClassSymbols(): List<FirClassSymbol<*>> {
     val contributedClasses =
@@ -131,13 +130,13 @@ internal class ContributionHintFirGenerator(
                 as? FirClassSymbol<*>
             if (containerSymbol != null) {
               callableIds.getAndAdd(
-                CallableId(Symbols.FqNames.metroHintsPackage, hintName),
+                CallableId(MetroIds.FqNames.metroHintsPackage, hintName),
                 containerSymbol,
               )
             }
           } else {
             callableIds.getAndAdd(
-              CallableId(Symbols.FqNames.metroHintsPackage, hintName),
+              CallableId(MetroIds.FqNames.metroHintsPackage, hintName),
               contributingClass,
             )
           }
@@ -154,7 +153,7 @@ internal class ContributionHintFirGenerator(
           val hintName = hint.scope.scopeHintFunctionName()
 
           callableIds.getAndAdd(
-            CallableId(Symbols.FqNames.metroHintsPackage, hintName),
+            CallableId(MetroIds.FqNames.metroHintsPackage, hintName),
             classSymbol,
           )
         }
@@ -188,14 +187,16 @@ internal class ContributionHintFirGenerator(
       .map { contributingClass ->
         val containingFileName =
           HintGenerator.hintFileName(contributingClass.classId, callableId.callableName)
-        createTopLevelFunction(
-            Keys.ContributionHint,
-            callableId,
-            session.builtinTypes.unitType.coneType,
-            containingFileName = containingFileName,
-          ) {
-            visibility = contributingClass.visibility
-            valueParameter(Symbols.Names.contributed, { contributingClass.constructType(it) })
+        with(session.compatContext) {
+            createTopLevelFunction(
+              Keys.ContributionHint,
+              callableId,
+              session.builtinTypes.unitType.coneType,
+              containingFileName = containingFileName,
+            ) {
+              visibility = contributingClass.visibility
+              valueParameter(MetroIds.Names.contributed, { contributingClass.constructType(it) })
+            }
           }
           .apply { markAsDeprecatedHidden(session) }
           .symbol as FirNamedFunctionSymbol
@@ -203,7 +204,7 @@ internal class ContributionHintFirGenerator(
   }
 
   override fun hasPackage(packageFqName: FqName): Boolean {
-    return if (packageFqName == Symbols.FqNames.metroHintsPackage) {
+    return if (packageFqName == MetroIds.FqNames.metroHintsPackage) {
       true
     } else {
       super.hasPackage(packageFqName)

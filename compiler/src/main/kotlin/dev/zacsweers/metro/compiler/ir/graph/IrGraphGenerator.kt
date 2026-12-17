@@ -12,7 +12,6 @@ import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.expectAs
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -20,6 +19,7 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MemberNamer
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
 import dev.zacsweers.metro.compiler.ir.RuntimeTracingAvailability
+import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.allocateName
 import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.buildBlockBody
@@ -570,7 +570,7 @@ internal class IrGraphGenerator(
 
     reportCompat(
       graphClass,
-      MetroDiagnostics.METRO_WARNING,
+      metroDiagnostics.METRO_WARNING,
       "Graph sharding is configured with keysPerGraphShard=$threshold, " +
         "but graph '${graphClass.name.asString()}' has only $bindingCount bindings " +
         "(threshold is $threshold), so sharding is not applied.",
@@ -812,10 +812,12 @@ internal class IrGraphGenerator(
           visibility = DescriptorVisibilities.PRIVATE
         }
           .apply {
-            addBackingFieldCompat {
-              type = parentGraphType
-              visibility = DescriptorVisibilities.PRIVATE
-            }
+            with(compatContext) {
+                addBackingFieldCompat {
+                  type = parentGraphType
+                  visibility = DescriptorVisibilities.PRIVATE
+                }
+              }
               .apply {
                 initializer = createIrBuilder(symbol).run { irExprBody(irGet(parentGraphParam)) }
               }
@@ -1363,9 +1365,11 @@ internal class IrGraphGenerator(
           visibility = DescriptorVisibilities.INTERNAL
         }
           .apply {
-            addBackingFieldCompat {
-              type = shard.shardClass.typeWith()
-              visibility = DescriptorVisibilities.PRIVATE
+            with(compatContext) {
+              addBackingFieldCompat {
+                type = shard.shardClass.typeWith()
+                visibility = DescriptorVisibilities.PRIVATE
+              }
             }
           }
         result[shard.index] = shardField
@@ -2226,7 +2230,7 @@ internal class IrGraphGenerator(
     this.name = name.decapitalizeUS().asName()
     this.visibility = DescriptorVisibilities.PRIVATE
   }
-    .apply { this.addBackingFieldCompat { this.type = fieldType } }
+    .apply { with(compatContext) { addBackingFieldCompat { type = fieldType } } }
     .initFinal { initializerExpression() }
 
   private fun GraphNode.Local.implementOverrides(

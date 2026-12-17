@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler
 
 import com.google.common.truth.Truth.assertThat
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import kotlin.test.Test
 
 class ClassIdsTest {
@@ -18,13 +17,13 @@ class ClassIdsTest {
     val functionProvidersOnly =
       ClassIds(providerOptions(functionProviders = true, suspendProviders = false))
     assertThat(functionProvidersOnly.function0Types)
-      .doesNotContain(Symbols.ClassIds.suspendFunction0)
+      .doesNotContain(MetroIds.ClassIds.suspendFunction0)
     assertThat(functionProvidersOnly.suspendProviderTypes)
-      .doesNotContain(Symbols.ClassIds.suspendFunction0)
+      .doesNotContain(MetroIds.ClassIds.suspendFunction0)
 
     val bothEnabled = ClassIds(providerOptions(functionProviders = true, suspendProviders = true))
-    assertThat(bothEnabled.function0Types).contains(Symbols.ClassIds.suspendFunction0)
-    assertThat(bothEnabled.suspendProviderTypes).contains(Symbols.ClassIds.suspendFunction0)
+    assertThat(bothEnabled.function0Types).contains(MetroIds.ClassIds.suspendFunction0)
+    assertThat(bothEnabled.suspendProviderTypes).contains(MetroIds.ClassIds.suspendFunction0)
   }
 
   @Test

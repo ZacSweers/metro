@@ -24,7 +24,7 @@ import org.jetbrains.kotlin.name.FqName
 public class HiltContributionExtension(
   private val session: FirSession,
   compatContext: CompatContext,
-) : MetroContributionExtension, CompatContext by compatContext {
+) : MetroContributionExtension {
 
   private val scanner by memoize { HiltAggregatedDepsScanner(session) }
 

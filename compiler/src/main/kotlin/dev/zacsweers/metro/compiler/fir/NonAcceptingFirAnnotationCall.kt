@@ -6,6 +6,7 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
 import org.jetbrains.kotlin.fir.FirImplementationDetail
+import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationArgumentMapping
@@ -21,20 +22,19 @@ import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.visitors.FirTransformer
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
 
-context(compatContext: CompatContext)
-internal fun FirDeclaration.replaceAnnotationsSafe(newAnnotations: List<FirAnnotation>) {
-  return replaceAnnotations(newAnnotations.copy(symbol))
-}
-
-context(compatContext: CompatContext)
-private fun List<FirAnnotation>.copy(newParent: FirBasedSymbol<*>): List<FirAnnotation> {
-  return map { it.copy(newParent) }
-}
-
-context(compatContext: CompatContext)
-private fun FirAnnotation.copy(newParent: FirBasedSymbol<*>): FirAnnotation {
-  if (this !is FirAnnotationCall) return this
-  return NonAcceptingFirAnnotationCall(compatContext, this, newParent)
+internal fun FirDeclaration.replaceAnnotationsSafe(
+  session: FirSession,
+  newAnnotations: List<FirAnnotation>,
+) {
+  replaceAnnotations(
+    newAnnotations.map { annotation ->
+      if (annotation is FirAnnotationCall) {
+        NonAcceptingFirAnnotationCall(session.compatContext, annotation, symbol)
+      } else {
+        annotation
+      }
+    },
+  )
 }
 
 /**

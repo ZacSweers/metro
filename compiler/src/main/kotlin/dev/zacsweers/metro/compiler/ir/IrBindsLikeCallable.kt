@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.drewhamilton.poko.Poko
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedRanges
 import dev.zacsweers.metro.compiler.graph.LocationDiagnostic
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
@@ -10,7 +11,6 @@ import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.parameters.remapTypes
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -103,7 +103,7 @@ internal class BindsCallable(
     val ir = function
     val resolvedIr = ir.overriddenSymbolsSequence().lastOrNull()?.owner ?: ir
     val isMetroContribution =
-      resolvedIr.parentClassOrNull?.hasAnnotation(Symbols.ClassIds.metroContribution) == true
+      resolvedIr.parentClassOrNull?.hasAnnotation(MetroIds.ClassIds.metroContribution) == true
     return if (isMetroContribution) {
       // If it's a contribution, the source is
       // SourceClass.MetroContributionScopeName.bindingFunction

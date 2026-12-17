@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -11,7 +12,6 @@ import dev.zacsweers.metro.compiler.fir.isAttachedExtensionMember
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.util.EnumSet
 import org.jetbrains.kotlin.config.LanguageFeature
 import org.jetbrains.kotlin.descriptors.Modality
@@ -46,15 +46,8 @@ import org.jetbrains.kotlin.platform.konan.isNative
  */
 internal class BindingMirrorClassFirGenerator(
   session: FirSession,
-  compatContext: CompatContext,
-  omitRedundantMirrors: Boolean,
-) : FirDeclarationGenerationExtension(session), CompatContext by compatContext {
-
-  private val useDirectBindingDeclarations =
-    session.shouldUseDirectBindingDeclarations(
-      omitRedundantMirrors,
-      supportsAnnotationArgumentInvalidation,
-    )
+  private val useDirectBindingDeclarations: Boolean,
+) : FirDeclarationGenerationExtension(session) {
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.bindsAnnotationPredicate)
@@ -113,16 +106,16 @@ internal class BindingMirrorClassFirGenerator(
 
     if (needsBindingMirror) {
       mirrorClassesToGenerate.add(
-        classSymbol.classId.createNestedClassId(Symbols.Names.BindsMirrorClass),
+        classSymbol.classId.createNestedClassId(MetroIds.Names.BindsMirrorClass),
       )
-      result += Symbols.Names.BindsMirrorClass
+      result += MetroIds.Names.BindsMirrorClass
     }
 
     // Check if this class has @DefaultBinding annotation
     if (classSymbol.isAnnotatedWithAny(session, setOf(session.classIds.defaultBindingAnnotation))) {
       mirrorClassesToGenerate +=
-        classSymbol.classId.createNestedClassId(Symbols.Names.DefaultBindingMirrorClass)
-      result += Symbols.Names.DefaultBindingMirrorClass
+        classSymbol.classId.createNestedClassId(MetroIds.Names.DefaultBindingMirrorClass)
+      result += MetroIds.Names.DefaultBindingMirrorClass
     }
 
     return result
@@ -134,14 +127,14 @@ internal class BindingMirrorClassFirGenerator(
     context: NestedClassGenerationContext,
   ): FirClassLikeSymbol<*>? {
     return when (name) {
-      Symbols.Names.BindsMirrorClass -> {
+      MetroIds.Names.BindsMirrorClass -> {
         createNestedClass(owner, name, Keys.BindingMirrorClassDeclaration) {
             modality = Modality.ABSTRACT
           }
           .apply { markAsDeprecatedHidden(session) }
           .symbol
       }
-      Symbols.Names.DefaultBindingMirrorClass -> {
+      MetroIds.Names.DefaultBindingMirrorClass -> {
         createNestedClass(owner, name, Keys.DefaultBindingMirrorClassDeclaration) {
             modality = Modality.ABSTRACT
           }
@@ -184,10 +177,15 @@ internal fun FirClassLikeSymbol<*>.isEffectivelyPublicInRawFir(): Boolean {
 
 internal fun FirSession.shouldUseDirectBindingDeclarations(
   omitRedundantMirrors: Boolean,
-  supportsAnnotationArgumentInvalidation: Boolean,
+  compatContext: CompatContext,
 ): Boolean {
-  if (!omitRedundantMirrors) return false
-  if (!supportsAnnotationArgumentInvalidation) return false
+  if (!omitRedundantMirrors) {
+    return false
+  }
+
+  if (!compatContext.supportsAnnotationArgumentInvalidation) {
+    return false
+  }
 
   val platform = moduleData.platform
   val usesKlib = platform.isJs() || platform.isWasm() || platform.isNative()

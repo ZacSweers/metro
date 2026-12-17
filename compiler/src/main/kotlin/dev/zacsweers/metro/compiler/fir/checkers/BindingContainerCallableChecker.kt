@@ -3,10 +3,9 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.FirContextualTypeKey
 import dev.zacsweers.metro.compiler.fir.FirTypeKey
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.BINDING_CONTAINER_ERROR
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -18,6 +17,7 @@ import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
 import dev.zacsweers.metro.compiler.fir.isIde
 import dev.zacsweers.metro.compiler.fir.isIntrinsicType
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.render
 import dev.zacsweers.metro.compiler.fir.scopeAnnotations
@@ -30,8 +30,6 @@ import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.KtFakeSourceElementKind
 import org.jetbrains.kotlin.KtSourceElement
@@ -168,7 +166,7 @@ internal object BindingContainerCallableChecker :
           if (providesAnno != null) {
             reporter.reportOn(
               providesAnno.source,
-              BINDING_CONTAINER_ERROR,
+              metroDiagnostics.BINDING_CONTAINER_ERROR,
               "@${providesAnno.toAnnotationClass(session)?.name} cannot be applied to constructor parameters. Use a member property or function in the class instead.",
             )
           }
@@ -187,14 +185,14 @@ internal object BindingContainerCallableChecker :
             it.isAnnotatedWithAny(session, classIds.providesAnnotations)
           }
         if (overridesAProvider) {
-          reporter.reportOn(source, MetroDiagnostics.PROVIDER_OVERRIDES)
+          reporter.reportOn(source, metroDiagnostics.PROVIDER_OVERRIDES)
         }
       }
 
       // Dagger's @LazyClassKey isn't supported
       if (declaration !is FirPropertyAccessor) {
         annotations.lazyClassKey?.let {
-          reporter.reportOn(it.fir.source ?: source, MetroDiagnostics.DAGGER_LAZY_CLASS_KEY_ERROR)
+          reporter.reportOn(it.fir.source ?: source, metroDiagnostics.DAGGER_LAZY_CLASS_KEY_ERROR)
           return
         }
       }
@@ -218,13 +216,13 @@ internal object BindingContainerCallableChecker :
         if (!contextKey.isCanonical) {
           reporter.reportOn(
             declaration.returnTypeRef.source ?: source,
-            MetroDiagnostics.BINDS_OPTIONAL_OF_ERROR,
+            metroDiagnostics.BINDS_OPTIONAL_OF_ERROR,
             "@BindsOptionalOf declarations should return the target type (and not wrapped in Provider, Lazy, etc.)",
           )
         } else {
           // If it's wrapped in Optional, report a warning because it's probably not what they mean
           val isOptional =
-            declaration.returnTypeRef.coneTypeOrNull?.classId == Symbols.ClassIds.JavaOptional
+            declaration.returnTypeRef.coneTypeOrNull?.classId == MetroIds.ClassIds.JavaOptional
           if (isOptional) {
             val genericType =
               declaration.returnTypeRef.coneType.typeArguments
@@ -234,7 +232,7 @@ internal object BindingContainerCallableChecker :
                 .shortClassName
             reporter.reportOn(
               declaration.returnTypeRef.source ?: source,
-              MetroDiagnostics.BINDS_OPTIONAL_OF_WARNING,
+              metroDiagnostics.BINDS_OPTIONAL_OF_WARNING,
               "@BindsOptionalOf declarations usually just return the target type directly (i.e. `$genericType`) but this suspiciously returns `Optional<$genericType>`, which would result callers to use `Optional<Optional<$genericType>>`. If this is really what you intend, you can suppress this warning.",
             )
           }
@@ -251,7 +249,7 @@ internal object BindingContainerCallableChecker :
         if (annotations.isProvides && !session.metroFirBuiltIns.options.enableSuspendProviders) {
           reporter.reportOn(
             source,
-            MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+            metroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
             SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
           )
           return
@@ -259,7 +257,7 @@ internal object BindingContainerCallableChecker :
         if (annotations.isBinds) {
           reporter.reportOn(
             source,
-            MetroDiagnostics.BINDS_ERROR,
+            metroDiagnostics.BINDS_ERROR,
             "@Binds declarations cannot be suspend functions. They have no body to suspend in.",
           )
           return
@@ -267,19 +265,17 @@ internal object BindingContainerCallableChecker :
         if (annotations.isMultibinds) {
           reporter.reportOn(
             source,
-            MetroDiagnostics.MULTIBINDS_ERROR,
+            metroDiagnostics.MULTIBINDS_ERROR,
             "@Multibinds declarations cannot be suspend functions. They have no body to suspend in.",
           )
           return
         }
       }
 
-      declaration
-        .getAnnotationByClassId(DaggerSymbols.ClassIds.DAGGER_REUSABLE_CLASS_ID, session)
-        ?.let {
-          reporter.reportOn(it.source ?: source, MetroDiagnostics.DAGGER_REUSABLE_ERROR)
-          return
-        }
+      declaration.getAnnotationByClassId(MetroIds.ClassIds.daggerReusable, session)?.let {
+        reporter.reportOn(it.source ?: source, metroDiagnostics.DAGGER_REUSABLE_ERROR)
+        return
+      }
 
       // After the reusable check because reusable is technically a scope and we don't want to
       // double-report
@@ -287,7 +283,7 @@ internal object BindingContainerCallableChecker :
         val kind = if (annotations.isBinds) "Binds" else "Multibinds"
         reporter.reportOn(
           annotations.scope.fir.source ?: source,
-          MetroDiagnostics.BINDS_ERROR,
+          metroDiagnostics.BINDS_ERROR,
           "@$kind declarations may not have scopes.",
         )
       }
@@ -303,7 +299,7 @@ internal object BindingContainerCallableChecker :
         } else {
           reporter.reportOn(
             typeParameters.first().source ?: source,
-            MetroDiagnostics.DERIVED_BINDINGS_NOT_ENABLED,
+            metroDiagnostics.DERIVED_BINDINGS_NOT_ENABLED,
             DerivedBindingDiagnosticMessages.DERIVED_BINDINGS_NOT_ENABLED,
           )
         }
@@ -318,7 +314,7 @@ internal object BindingContainerCallableChecker :
           }
         reporter.reportOn(
           source,
-          MetroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
+          metroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
           "`@$type` declarations may not have type parameters.",
         )
       }
@@ -333,7 +329,7 @@ internal object BindingContainerCallableChecker :
       if (declaration.symbol.containingClassLookupTag() == null) {
         reporter.reportOn(
           source,
-          MetroDiagnostics.PROVIDES_ERROR,
+          metroDiagnostics.PROVIDES_ERROR,
           "@Provides/@Binds declarations must be within an interface, class, or companion object. " +
             "If you're seeing this, `${declaration.nameOrSpecialName}` is likely defined as a " +
             "top-level method which isn't supported.",
@@ -348,7 +344,7 @@ internal object BindingContainerCallableChecker :
           if (annotations.scope != null) {
             reporter.reportOn(
               source,
-              MetroDiagnostics.INLINE_PROVIDES_WARNING,
+              metroDiagnostics.INLINE_PROVIDES_WARNING,
               "There is no benefit to scoped inline providers",
             )
           }
@@ -359,7 +355,7 @@ internal object BindingContainerCallableChecker :
               if (!declaration.symbol.isPublishedApi(session)) {
                 reporter.reportOn(
                   source,
-                  MetroDiagnostics.INLINE_PROVIDES_WARNING,
+                  metroDiagnostics.INLINE_PROVIDES_WARNING,
                   "Inline provider is effectively internal and must annotated `@PublishedApi` to be useful",
                 )
               }
@@ -371,7 +367,7 @@ internal object BindingContainerCallableChecker :
               // Bad
               reporter.reportOn(
                 source,
-                MetroDiagnostics.INLINE_PROVIDES_WARNING,
+                metroDiagnostics.INLINE_PROVIDES_WARNING,
                 "There is no benefit to private inline providers (effective visibility is ${effectiveVisibility.name})",
               )
             }
@@ -386,7 +382,7 @@ internal object BindingContainerCallableChecker :
               // @Module, e.g. `@Module object MyModule { /* provides */ }`
               reporter.reportOn(
                 source,
-                MetroDiagnostics.PROVIDES_ERROR,
+                metroDiagnostics.PROVIDES_ERROR,
                 "@Provides declarations must be within an either a @BindingContainer-annotated class XOR interface, class, or companion object. " +
                   "`${declaration.nameOrSpecialName}` appears to be defined directly within a " +
                   "(non-companion) object that is not annotated @BindingContainer.",
@@ -400,7 +396,7 @@ internal object BindingContainerCallableChecker :
       if (declaration is FirProperty && declaration.isVar) {
         reporter.reportOn(
           source,
-          MetroDiagnostics.PROVIDES_ERROR,
+          metroDiagnostics.PROVIDES_ERROR,
           "@Provides properties cannot be var",
         )
       }
@@ -409,7 +405,7 @@ internal object BindingContainerCallableChecker :
       if (returnTypeRef.source?.kind is KtFakeSourceElementKind.ImplicitTypeRef) {
         reporter.reportOn(
           source,
-          MetroDiagnostics.PROVIDES_ERROR,
+          metroDiagnostics.PROVIDES_ERROR,
           "Implicit return types are not allowed for `@Provides` declarations. Specify the return type explicitly.",
         )
       }
@@ -443,7 +439,7 @@ internal object BindingContainerCallableChecker :
             }
           reporter.reportOn(
             returnTypeRef.source ?: source,
-            MetroDiagnostics.INTRINSIC_BINDING_ERROR,
+            metroDiagnostics.INTRINSIC_BINDING_ERROR,
             message,
           )
           return
@@ -459,7 +455,7 @@ internal object BindingContainerCallableChecker :
       if (isUnsupportedPrivateProviderProperty) {
         reporter.reportOn(
           source,
-          MetroDiagnostics.PROVIDES_PROPERTIES_CANNOT_BE_PRIVATE,
+          metroDiagnostics.PROVIDES_PROPERTIES_CANNOT_BE_PRIVATE,
           "`@Provides` properties cannot be private yet.",
         )
         return
@@ -479,8 +475,8 @@ internal object BindingContainerCallableChecker :
         val message = "Scoped @Provides declarations should be private."
         val diagnosticFactory =
           when (publicScopedProviderSeverity) {
-            WARN -> MetroDiagnostics.SCOPED_PROVIDES_SHOULD_BE_PRIVATE_WARNING
-            ERROR -> MetroDiagnostics.SCOPED_PROVIDES_SHOULD_BE_PRIVATE_ERROR
+            WARN -> metroDiagnostics.SCOPED_PROVIDES_SHOULD_BE_PRIVATE_WARNING
+            ERROR -> metroDiagnostics.SCOPED_PROVIDES_SHOULD_BE_PRIVATE_ERROR
             else -> reportCompilerBug("Not possible")
           }
         reporter.reportOn(source, diagnosticFactory, message)
@@ -507,7 +503,7 @@ internal object BindingContainerCallableChecker :
       ) {
         reporter.reportOn(
           annotations.scope?.fir?.source ?: source,
-          MetroDiagnostics.INLINABLE_PROVIDES_WARNING,
+          metroDiagnostics.INLINABLE_PROVIDES_WARNING,
           "This provider's body is a simple inlineable constant. Consider removing the scope annotation to allow Metro to generate more efficient code.",
         )
       }
@@ -520,8 +516,8 @@ internal object BindingContainerCallableChecker :
       ) {
         val kind = if (annotations.isBinds) "Binds" else "Multibinds"
         val factory =
-          if (annotations.isBinds) MetroDiagnostics.BINDS_ERROR
-          else MetroDiagnostics.MULTIBINDS_ERROR
+          if (annotations.isBinds) metroDiagnostics.BINDS_ERROR
+          else metroDiagnostics.MULTIBINDS_ERROR
         reporter.reportOn(
           returnTypeRef.source ?: source,
           factory,
@@ -533,7 +529,7 @@ internal object BindingContainerCallableChecker :
         if (bodyExpression != null) {
           reporter.reportOn(
             source,
-            MetroDiagnostics.BINDS_ERROR,
+            metroDiagnostics.BINDS_ERROR,
             "Parameter-less @Binds declarations must be abstract and not have a function or getter body.",
           )
           return
@@ -548,7 +544,7 @@ internal object BindingContainerCallableChecker :
           val errorSource = if (multibindingSource != null) multibindingSource else source
           reporter.reportOn(
             errorSource,
-            MetroDiagnostics.BINDS_ERROR,
+            metroDiagnostics.BINDS_ERROR,
             "Parameter-less @Binds declarations may not be qualified or used as multibindings.",
           )
           return
@@ -558,7 +554,7 @@ internal object BindingContainerCallableChecker :
         if (returnType.typeArguments.isNotEmpty()) {
           reporter.reportOn(
             returnTypeRef.source ?: source,
-            MetroDiagnostics.BINDS_ERROR,
+            metroDiagnostics.BINDS_ERROR,
             "Parameter-less @Binds declarations may not return generic types.",
           )
           return
@@ -568,7 +564,7 @@ internal object BindingContainerCallableChecker :
         if (returnClass == null) {
           reporter.reportOn(
             returnTypeRef.source ?: source,
-            MetroDiagnostics.BINDS_ERROR,
+            metroDiagnostics.BINDS_ERROR,
             "Parameter-less @Binds declarations must return a concrete constructor-injected class.",
           )
           return
@@ -577,7 +573,7 @@ internal object BindingContainerCallableChecker :
         if (returnClass.typeParameterSymbols.isNotEmpty()) {
           reporter.reportOn(
             returnTypeRef.source ?: source,
-            MetroDiagnostics.BINDS_ERROR,
+            metroDiagnostics.BINDS_ERROR,
             "Parameter-less @Binds declarations may not return generic classes.",
           )
           return
@@ -587,7 +583,7 @@ internal object BindingContainerCallableChecker :
           val fqName = returnClass.classId.diagnosticString
           reporter.reportOn(
             returnTypeRef.source ?: source,
-            MetroDiagnostics.BINDS_ERROR,
+            metroDiagnostics.BINDS_ERROR,
             "Parameter-less @Binds target '$fqName' is hidden by `generateContributionProviders`. " +
               "Bind the contributed type instead, or annotate '$fqName' with `@ExposeImplBinding`.",
           )
@@ -598,7 +594,7 @@ internal object BindingContainerCallableChecker :
         if (injectConstructor == null) {
           reporter.reportOn(
             returnTypeRef.source ?: source,
-            MetroDiagnostics.BINDS_ERROR,
+            metroDiagnostics.BINDS_ERROR,
             "Parameter-less @Binds target `${returnType.render(short = false)}` must be constructor-injected.",
           )
         }
@@ -630,14 +626,14 @@ internal object BindingContainerCallableChecker :
               if (returnTypeKey == receiverTypeKey && !annotations.isIntoMultibinding) {
                 reporter.reportOn(
                   source,
-                  MetroDiagnostics.PROVIDES_ERROR,
+                  metroDiagnostics.PROVIDES_ERROR,
                   "Binds receiver type `${receiverTypeKey.render(short = false)}` is the same type and qualifier as the bound type `${returnTypeKey.render(short = false)}`.",
                 )
               }
             } else if (!implType.isSubtypeOf(boundType, session)) {
               reporter.reportOn(
                 source,
-                MetroDiagnostics.PROVIDES_ERROR,
+                metroDiagnostics.PROVIDES_ERROR,
                 "Binds receiver type `${implType.renderReadableWithFqNames()}` is not a subtype of bound type `${boundType.renderReadableWithFqNames()}`.",
               )
             }
@@ -662,14 +658,14 @@ internal object BindingContainerCallableChecker :
           if (returnsThis && annotations.isProvides) {
             reporter.reportOn(
               source,
-              MetroDiagnostics.PROVIDES_COULD_BE_BINDS,
+              metroDiagnostics.PROVIDES_COULD_BE_BINDS,
               "`@Provides` extension $name just returning `this` should be annotated with `@Binds` instead for these. See https://zacsweers.github.io/metro/latest/bindings/#binds for more information.",
             )
             return
           } else if (!returnsThis && annotations.isBinds) {
             reporter.reportOn(
               source,
-              MetroDiagnostics.BINDS_ERROR,
+              metroDiagnostics.BINDS_ERROR,
               "`@Binds` declarations with bodies should just return `this`. See https://zacsweers.github.io/metro/latest/bindings/#binds for more information.",
             )
             return
@@ -686,8 +682,8 @@ internal object BindingContainerCallableChecker :
         val render = returnType.render(short = true)
         reporter.reportOn(
           returnTypeRef.source ?: declaration.source,
-          MetroDiagnostics.SUSPICIOUS_SET_INTO_SET,
-          "Suspicious `@IntoSet` return type. This declaration returns a `$render`, which would create a `Set<$render>` multibinding. Did you mean to use `@ElementsIntoSet`? Or if this is intentional, suppress this warning with `@Suppress(\"${MetroDiagnostics.SUSPICIOUS_SET_INTO_SET.name}\")`",
+          metroDiagnostics.SUSPICIOUS_SET_INTO_SET,
+          "Suspicious `@IntoSet` return type. This declaration returns a `$render`, which would create a `Set<$render>` multibinding. Did you mean to use `@ElementsIntoSet`? Or if this is intentional, suppress this warning with `@Suppress(\"${metroDiagnostics.SUSPICIOUS_SET_INTO_SET.name}\")`",
         )
       }
 
@@ -695,7 +691,7 @@ internal object BindingContainerCallableChecker :
         if (bodyExpression == null) {
           reporter.reportOn(
             source,
-            MetroDiagnostics.PROVIDES_ERROR,
+            metroDiagnostics.PROVIDES_ERROR,
             "`@Provides` declarations must have bodies.",
           )
         }
@@ -729,13 +725,13 @@ internal object BindingContainerCallableChecker :
               if (providerScope == classScope && !isExplicitParameterlessBindsTarget) {
                 reporter.reportOn(
                   source,
-                  MetroDiagnostics.REDUNDANT_PROVIDES,
+                  metroDiagnostics.REDUNDANT_PROVIDES,
                   "Provided type '${classTypeKey.render(short = false, includeQualifier = true)}' is already constructor-injected and does not need to be provided explicitly. Consider removing this `@Provides` declaration.",
                 )
               } else if (classScope != null) {
                 reporter.reportOn(
                   source,
-                  MetroDiagnostics.CONFLICTING_PROVIDES_SCOPE,
+                  metroDiagnostics.CONFLICTING_PROVIDES_SCOPE,
                   "Provided type '${classTypeKey.render(short = false, includeQualifier = true)}' is already constructor-injected but declares a different scope. This is likely a bug.",
                 )
               }
@@ -760,7 +756,7 @@ internal object BindingContainerCallableChecker :
           if (assistedAnnotation != null) {
             reporter.reportOn(
               assistedAnnotation.fir.source ?: parameter.source ?: source,
-              MetroDiagnostics.PROVIDES_ERROR,
+              metroDiagnostics.PROVIDES_ERROR,
               "Assisted parameters are not supported for `@Provides` methods. Create a concrete assisted-injected factory class instead.",
             )
             return
@@ -812,7 +808,7 @@ internal object BindingContainerCallableChecker :
     if (assistedAnnotation != null) {
       reporter.reportOn(
         assistedAnnotation.source ?: receiverSource,
-        MetroDiagnostics.PROVIDES_ERROR,
+        metroDiagnostics.PROVIDES_ERROR,
         "Assisted parameters are not supported for `@Provides` methods. Create a concrete assisted-injected factory class instead.",
       )
       return
@@ -882,7 +878,7 @@ internal object BindingContainerCallableChecker :
 
     if (returnType != null) {
       val returnTypeParameters = mutableSetOf<FirTypeParameterSymbol>()
-      returnType.collectTypeParameterSymbols(returnTypeParameters)
+      returnType.collectTypeParameterSymbols(session, returnTypeParameters)
 
       for (typeParameter in declaration.symbol.typeParameterSymbols) {
         if (typeParameter in returnTypeParameters) {
@@ -891,7 +887,7 @@ internal object BindingContainerCallableChecker :
 
         reporter.reportOn(
           typeParameter.source ?: source,
-          MetroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
+          metroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
           "Type parameter `${typeParameter.name}` doesn't appear in the return type of " +
             "`${declaration.nameOrSpecialName}`. Metro infers type arguments from the return " +
             "type, so every type parameter must appear in it.",
@@ -903,7 +899,7 @@ internal object BindingContainerCallableChecker :
       if (isBareTypeParameter) {
         reporter.reportOn(
           returnTypeRef.source ?: source,
-          MetroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
+          metroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
           "`@$kind` functions can't return a bare type parameter like " +
             "`${returnType.render(short = true)}`. It would match every key.",
         )
@@ -916,7 +912,7 @@ internal object BindingContainerCallableChecker :
       val multibindingSource = declaration.multibindingAnnotationSource(session, annotations)
       reporter.reportOn(
         multibindingSource ?: source,
-        MetroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
+        metroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
         "`@$kind` functions with type parameters can't contribute to multibindings.",
       )
     }
@@ -954,7 +950,7 @@ internal object BindingContainerCallableChecker :
 
     reporter.reportOn(
       source,
-      MetroDiagnostics.REIFIED_PROVIDES_ERROR,
+      metroDiagnostics.REIFIED_PROVIDES_ERROR,
       "The graph must be able to call a reified provider, so it must be public or " +
         "`@PublishedApi internal`. $reason",
     )
@@ -1075,7 +1071,7 @@ internal object BindingContainerCallableChecker :
 }
 
 /**
- * Reports [MetroDiagnostics.PRIVATE_BINDING_ERROR] if `@GraphPrivate` is used without a valid
+ * Reports [metroDiagnostics.PRIVATE_BINDING_ERROR] if `@GraphPrivate` is used without a valid
  * binding annotation (`@Provides`, `@Binds`, or `@Multibinds`).
  */
 context(context: CheckerContext, reporter: DiagnosticReporter)
@@ -1086,7 +1082,7 @@ internal fun reportInvalidGraphPrivate(
   if (!hasValidBindingAnnotation) {
     reporter.reportOn(
       source,
-      MetroDiagnostics.PRIVATE_BINDING_ERROR,
+      metroDiagnostics.PRIVATE_BINDING_ERROR,
       "@GraphPrivate can only be applied to @Provides, @Binds, or @Multibinds declarations.",
     )
   }

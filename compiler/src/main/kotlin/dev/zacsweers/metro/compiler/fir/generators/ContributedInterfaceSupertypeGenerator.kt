@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.generators
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.calculateInitialCapacity
@@ -14,6 +15,7 @@ import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.caching
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.forOwner
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
@@ -33,7 +35,6 @@ import dev.zacsweers.metro.compiler.hilt.HiltComponentScopeMapping
 import dev.zacsweers.metro.compiler.hilt.HiltSymbols
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.safePathString
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceCategories
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.Visibilities
@@ -125,15 +126,14 @@ internal class ContributedInterfaceSupertypeGenerator(
  */
 internal class ContributionSupertypes(
   private val session: FirSession,
-  compatContext: CompatContext,
   private val loadExternalContributionExtensions:
     (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
-) : CompatContext by compatContext {
+) {
 
   /** External contribution extensions loaded via ServiceLoader. */
   private val externalContributionExtensions: List<MetroContributionExtension> by lazy {
     val options = session.metroFirBuiltIns.options
-    loadExternalContributionExtensions(session, options, this)
+    loadExternalContributionExtensions(session, options, session.compatContext)
   }
 
   private val typeResolverFactory by lazy {
@@ -199,7 +199,7 @@ internal class ContributionSupertypes(
         name = { "Classpath contributions for $scopeClassId" },
         category = TraceCategories.FIR_SUPERTYPE,
       ) {
-        val scopeHintFqName = Symbols.FqNames.scopeHint(scopeClassId)
+        val scopeHintFqName = MetroIds.FqNames.scopeHint(scopeClassId)
         val functionsInPackage =
           session.symbolProvider.getTopLevelFunctionSymbols(
             scopeHintFqName.parent(),
@@ -299,7 +299,7 @@ internal class ContributionSupertypes(
 
         val contributionNames =
           classDeclarationContainer.getClassifierNames().filter {
-            it.identifier.startsWith(Symbols.Names.MetroContributionNamePrefix.identifier)
+            it.identifier.startsWith(MetroIds.Names.MetroContributionNamePrefix.identifier)
           }
 
         for (nestedClassName in contributionNames) {
@@ -307,7 +307,7 @@ internal class ContributionSupertypes(
 
           val scopeId =
             nestedClass
-              ?.annotationsIn(session, setOf(Symbols.ClassIds.metroContribution))
+              ?.annotationsIn(session, setOf(MetroIds.ClassIds.metroContribution))
               ?.single()
               ?.resolvedScopeClassId(session, typeResolverFactory.create(originClass))
 
@@ -377,7 +377,7 @@ internal class ContributionSupertypes(
     val graphAnnotation = declaration.graphAnnotation() ?: return false
 
     // @MergeContributionsInIr opts the graph out of FIR-side merging entirely.
-    if (declaration.isAnnotatedWithAny(session, setOf(Symbols.ClassIds.mergeContributionsInIr))) {
+    if (declaration.isAnnotatedWithAny(session, setOf(MetroIds.ClassIds.mergeContributionsInIr))) {
       return false
     }
 
@@ -457,7 +457,7 @@ internal class ContributionSupertypes(
       .filterNotTo(mutableSetOf()) { it == StandardClassIds.Nothing }
 
     for (classId in scopes) {
-      session.trackFqNameLookup(Symbols.FqNames.scopeHint(classId), classLikeDeclaration.source)
+      session.trackFqNameLookup(MetroIds.FqNames.scopeHint(classId), classLikeDeclaration.source)
       for (extension in externalContributionExtensions) {
         for (fqName in extension.lookupFqNames(classId)) {
           session.trackFqNameLookup(fqName, classLikeDeclaration.source)

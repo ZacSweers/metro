@@ -16,58 +16,61 @@ import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirExpressionChecke
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.expressions.FirStatement
 
-/** Names of every Metro diagnostic. */
-internal val metroDiagnosticNames: Set<String> by lazy {
-  MetroDiagnostics.getRendererFactory().MAP.factories.mapTo(mutableSetOf()) { it.name }
-}
+/** Names used to validate the compilation's diagnostic levels. */
+internal class DiagnosticNames(private val diagnostics: MetroDiagnostics) {
+  /** Names of every Metro diagnostic. */
+  val metroDiagnosticNames: Set<String> by lazy {
+    diagnostics.getRendererFactory().MAP.factories.mapTo(mutableSetOf()) { it.name }
+  }
 
-/**
- * Names of Metro diagnostics that IR reports. The `diagnostic-level` option can't change these yet
- * because it only applies to FIR checkers. Some of these are also reported in FIR.
- */
-internal val irReportedDiagnosticNames: Set<String> by lazy {
-  setOf(
-      MetroDiagnostics.AMBIGUOUS_DERIVED_BINDING,
-      MetroDiagnostics.ASSISTED_FACTORY_SUSPEND_REQUIRED,
-      MetroDiagnostics.CLOSE_ONLY_BINDING,
-      MetroDiagnostics.DERIVED_BINDINGS_NOT_ENABLED,
-      MetroDiagnostics.DERIVED_BINDING_OVERLAP_ERROR,
-      MetroDiagnostics.DERIVED_BINDING_OVERLAP_WARNING,
-      MetroDiagnostics.DIVERGENT_DERIVED_BINDING,
-      MetroDiagnostics.DUPLICATE_BINDING,
-      MetroDiagnostics.DUPLICATE_MAP_KEY,
-      MetroDiagnostics.EMPTY_MULTIBINDING,
-      MetroDiagnostics.GRAPH_DEPENDENCY_CYCLE,
-      MetroDiagnostics.INCOMPATIBLE_OVERRIDES,
-      MetroDiagnostics.INCOMPATIBLE_RETURN_TYPES,
-      MetroDiagnostics.INCOMPATIBLE_SCOPE,
-      MetroDiagnostics.INVALID_ASSISTED_BINDING,
-      MetroDiagnostics.KNOWN_KOTLINC_BUG_ERROR,
-      MetroDiagnostics.KNOWN_KOTLINC_BUG_WARNING,
-      MetroDiagnostics.MEMBER_INJECTION_OVER_SUSPEND_BINDING,
-      MetroDiagnostics.METRO_ERROR,
-      MetroDiagnostics.METRO_TRACE_ERROR,
-      MetroDiagnostics.METRO_WARNING,
-      MetroDiagnostics.MISSING_BINDING,
-      MetroDiagnostics.MISSING_RUNTIME_COROUTINES,
-      MetroDiagnostics.MULTIBINDING_CONFLICT,
-      MetroDiagnostics.MULTIBINDING_OVER_SUSPEND_BINDINGS,
-      MetroDiagnostics.PRIVATE_BINDING_ERROR,
-      MetroDiagnostics.QUALIFIER_OVERRIDE_MISMATCH,
-      MetroDiagnostics.SOURCELESS_METRO_ERROR,
-      MetroDiagnostics.SOURCELESS_METRO_WARNING,
-      MetroDiagnostics.SUSPEND_BINDING_FROM_NON_SUSPEND_ACCESSOR,
-      MetroDiagnostics.SUSPEND_BINDING_WRAPPED_IN_LAZY,
-      MetroDiagnostics.SUSPEND_BINDING_WRAPPED_IN_PROVIDER,
-      MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
-      MetroDiagnostics.SUSPICIOUS_MEMBER_INJECT_FUNCTION,
-      MetroDiagnostics.SUSPICIOUS_UNUSED_MULTIBINDING,
-      MetroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION,
-      MetroDiagnostics.UNSCOPED_LIFECYCLE_PARAMETER,
-      MetroDiagnostics.UNUSED_GRAPH_INPUT_ERROR,
-      MetroDiagnostics.UNUSED_GRAPH_INPUT_WARNING,
-    )
-    .mapTo(mutableSetOf()) { it.name }
+  /**
+   * Names of Metro diagnostics that IR reports. The `diagnostic-level` option can't change these
+   * yet because it only applies to FIR checkers. Some of these are also reported in FIR.
+   */
+  val irReportedDiagnosticNames: Set<String> by lazy {
+    setOf(
+        diagnostics.AMBIGUOUS_DERIVED_BINDING,
+        diagnostics.ASSISTED_FACTORY_SUSPEND_REQUIRED,
+        diagnostics.CLOSE_ONLY_BINDING,
+        diagnostics.DERIVED_BINDINGS_NOT_ENABLED,
+        diagnostics.DERIVED_BINDING_OVERLAP_ERROR,
+        diagnostics.DERIVED_BINDING_OVERLAP_WARNING,
+        diagnostics.DIVERGENT_DERIVED_BINDING,
+        diagnostics.DUPLICATE_BINDING,
+        diagnostics.DUPLICATE_MAP_KEY,
+        diagnostics.EMPTY_MULTIBINDING,
+        diagnostics.GRAPH_DEPENDENCY_CYCLE,
+        diagnostics.INCOMPATIBLE_OVERRIDES,
+        diagnostics.INCOMPATIBLE_RETURN_TYPES,
+        diagnostics.INCOMPATIBLE_SCOPE,
+        diagnostics.INVALID_ASSISTED_BINDING,
+        diagnostics.KNOWN_KOTLINC_BUG_ERROR,
+        diagnostics.KNOWN_KOTLINC_BUG_WARNING,
+        diagnostics.MEMBER_INJECTION_OVER_SUSPEND_BINDING,
+        diagnostics.METRO_ERROR,
+        diagnostics.METRO_TRACE_ERROR,
+        diagnostics.METRO_WARNING,
+        diagnostics.MISSING_BINDING,
+        diagnostics.MISSING_RUNTIME_COROUTINES,
+        diagnostics.MULTIBINDING_CONFLICT,
+        diagnostics.MULTIBINDING_OVER_SUSPEND_BINDINGS,
+        diagnostics.PRIVATE_BINDING_ERROR,
+        diagnostics.QUALIFIER_OVERRIDE_MISMATCH,
+        diagnostics.SOURCELESS_METRO_ERROR,
+        diagnostics.SOURCELESS_METRO_WARNING,
+        diagnostics.SUSPEND_BINDING_FROM_NON_SUSPEND_ACCESSOR,
+        diagnostics.SUSPEND_BINDING_WRAPPED_IN_LAZY,
+        diagnostics.SUSPEND_BINDING_WRAPPED_IN_PROVIDER,
+        diagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+        diagnostics.SUSPICIOUS_MEMBER_INJECT_FUNCTION,
+        diagnostics.SUSPICIOUS_UNUSED_MULTIBINDING,
+        diagnostics.UNPROCESSED_UPSTREAM_DECLARATION,
+        diagnostics.UNSCOPED_LIFECYCLE_PARAMETER,
+        diagnostics.UNUSED_GRAPH_INPUT_ERROR,
+        diagnostics.UNUSED_GRAPH_INPUT_WARNING,
+      )
+      .mapTo(mutableSetOf()) { it.name }
+  }
 }
 
 /**

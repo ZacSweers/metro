@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir.transformers
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
@@ -29,7 +30,6 @@ import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.withPopulatedImplicitClassKey
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.mirrorIrConstructorCalls
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.util.EnumSet
 import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
@@ -107,7 +107,7 @@ internal class BindsMirrorClassTransformer(context: IrMetroContext) : IrMetroCon
   }
 
   private fun IrClass.bindsMirrorClassOrNull(createIfMissing: Boolean): IrClass? {
-    nestedClassOrNull(Symbols.Names.BindsMirrorClass)?.let {
+    nestedClassOrNull(MetroIds.Names.BindsMirrorClass)?.let {
       return it
     }
 
@@ -118,7 +118,7 @@ internal class BindsMirrorClassTransformer(context: IrMetroContext) : IrMetroCon
     // be resolved back to FIR when registering the mirror.
 
     return getOrCreateMetadataVisibleHiddenNestedClass(
-        name = Symbols.Names.BindsMirrorClass,
+        name = MetroIds.Names.BindsMirrorClass,
         origin = Origins.BindingMirrorClassDeclaration,
         copyTypeParameters = false,
       )
