@@ -701,9 +701,12 @@ jobs:
     timeout-minutes: 40
     env:
       # The benchmark build invokes Gradle itself, so scripts/run-ci-gradle.sh can't cap it.
-      # Pass the same worker and heap limits here. The 8g daemon heap from benchmark/gradle.properties
-      # plus uncapped Kotlin daemons starve the 16 GB runner for memory, and the runner dies mid-build.
-      BENCHMARK_BUILD_GRADLE_ARGS: -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.daemon.jvmargs=-Xmx2g --max-workers=4
+      # Pass the same worker and heap limits here. run_benchmarks.sh also builds in single-version
+      # CI mode, so DevKit registers just the repo's own Kotlin version and the build runs a single
+      # Kotlin daemon. Its heap needs 4g: that is the JVM default on a 16 GB runner, and the big
+      # compiles (the Metro compiler module and the giant app component) die with
+      # "GC overhead limit exceeded" at 2g.
+      BENCHMARK_BUILD_GRADLE_ARGS: -Dorg.gradle.jvmargs=-Xmx4g -Pkotlin.daemon.jvmargs=-Xmx4g --max-workers=4
 
     steps:
       - name: Checkout

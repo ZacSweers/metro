@@ -1271,7 +1271,12 @@ run_benchmarks_for_ref() {
         verify_and_capture_workload_manifest "$mode" "$ref_dir" "$count"
         if [ "$build_only" = true ]; then
             print_status "Build-only mode: running ./gradlew :app:component:run --quiet"
-            if ! ./gradlew :app:component:run --quiet ${BENCHMARK_BUILD_GRADLE_ARGS}; then
+            # Single-version CI mode makes DevKit register just the repo's own Kotlin version, which
+            # is the one the benchmark compiles with (see configure() in
+            # build-logic/src/main/kotlin/DevKit.kt). The default registration covers every Kotlin
+            # version Metro supports, which compiles the compiler once per version, each in its own
+            # Kotlin daemon, and starves CI runners for memory.
+            if ! METRO_TEST_SINGLE_VERSION=true ./gradlew :app:component:run --quiet ${BENCHMARK_BUILD_GRADLE_ARGS}; then
                 print_error "Build failed for $mode"
                 return 1
             fi
