@@ -12,18 +12,20 @@ The `parallel-threads` compiler option controls the pool size. Its default is `0
 
 The pipeline then finishes contribution-supertype merges for every regular root graph. An earlier graph can include a later graph. Its hierarchy lookups need to see the later graph's completed supertypes.
 
-Root graphs are processed one at a time. Each root owns a tree of graph extensions.
+Each root owns a tree of graph extensions. Enabling parallel analysis collects all trees first so that graphs at the same depth can run together. The default inline mode finishes one tree at a time to release its data before preparing the next root.
 
 ```mermaid
 flowchart TD
     Core[Run core transformations] --> Headers[Finish all root graph headers]
-    Headers --> Tree[Prepare one root and its extension tree]
-    Tree --> Analyze[Populate and analyze each depth from the bottom up]
-    Analyze --> Generate[Generate code from the parent down]
-    Generate --> Release[Clear inherited graph lookup data]
-    Release --> More{Another root?}
+    Headers --> Tree[Prepare a root and its extension tree]
+    Tree --> Release[Clear inherited graph lookup data]
+    Release --> More{Another root in this batch?}
     More -->|Yes| Tree
-    More -->|No| Flush[Flush incremental compilation tracking]
+    More -->|No| Analyze[Populate and analyze each depth from the bottom up]
+    Analyze --> Generate[Generate each tree from the parent down]
+    Generate --> Next{More roots?}
+    Next -->|Yes| Tree
+    Next -->|No| Flush[Flush incremental compilation tracking]
 ```
 
 The diagram shows the successful path. Root cleanup also runs after a failure.
@@ -59,7 +61,7 @@ The analysis order for this tree is:
 2. Prepare `FeedGraph` and `SettingsGraph`. Analyze them in parallel. Finish both.
 3. Prepare, analyze, and finish `AppGraph`.
 
-Each batch contains graphs at the same depth. Cousins can share a batch too. Every child finishes before its parent enters a batch.
+Each batch contains graphs at the same depth. Suppose the module also has a second root with a single child. In parallel mode that child runs alongside `FeedGraph` and `SettingsGraph`. The two roots then run together. Every child finishes before its parent enters a batch.
 
 Each child has a `UsedKeyCollector` for its parent requests. The parent merges those requests before populating its own graph. It also reserves the contextual keys needed by generated parent properties.
 
@@ -69,7 +71,7 @@ Parent suspend analysis can populate bindings before the parent's own preparatio
 
 ## One batch
 
-[`analyzeGraphTree`](../../compiler/src/main/kotlin/dev/zacsweers/metro/compiler/ir/transformers/DependencyGraphTransformer.kt) completes three steps for every depth:
+[`analyzeGraphTrees`](../../compiler/src/main/kotlin/dev/zacsweers/metro/compiler/ir/transformers/DependencyGraphTransformer.kt) completes three steps for every depth:
 
 ```mermaid
 sequenceDiagram
@@ -88,7 +90,7 @@ sequenceDiagram
 
 Worker completion order can vary. Results are collected in the batch's input order. Finishing uses that same order.
 
-A batch with one graph runs inline. Disabling parallelism also runs all analysis inline. The phase boundaries stay the same.
+A batch with one graph runs inline. Metro creates the pool when the first batch has at least two graphs and parallelism is enabled. It reuses the pool across depths and shuts it down after analysis. Disabling parallelism runs all analysis inline with the same phase boundaries.
 
 ### Prepare
 
@@ -141,7 +143,7 @@ The pipeline owns compiler-facing cache reads and writes. Prepared analysis data
 | --- | --- | --- |
 | Contribution lookups, container closures, and regular graph nodes | Main compiler thread | Reused across roots in the IR run |
 | Cached constructor-injected and assisted-factory bindings | `BindingLookupCache` | Reused across roots in the IR run |
-| Unfiltered inherited parent graph data | `BindingLookupCache` | Cleared after each root in `processGraph`'s `finally` block |
+| Unfiltered inherited parent graph data | `BindingLookupCache` | Cleared in `prepareRoot` after building the initial binding graphs for one tree |
 | Cached type remappers | One graph's `BindingLookup` | Cleared with that lookup |
 | Parent requests | One child's `UsedKeyCollector` | Merged before the parent populates its bindings |
 | Traversal stacks and cycle indexes | One analysis call | Temporary analysis state |
@@ -158,7 +160,7 @@ Tracing still has its own synchronization. The graph schedule doesn't require a 
 
 ## Generating code
 
-Code generation starts after the root's whole tree has finished validation. It runs on the main compiler thread from the parent down.
+Code generation starts after validation finishes for all trees in the batch. It runs on the main compiler thread in root declaration order. Each parent is generated before its children.
 
 The parent must create its binding properties before a child can reference them. A child's parent-context token is resolved against those completed properties. Map and provider wrappers must match the contextual key used when the property was stored.
 
@@ -177,9 +179,9 @@ A failing task doesn't immediately cancel the other tasks. They must finish or o
 
 A hard binding cycle is returned as analysis data. Finishing turns it into a compiler diagnostic. Other analysis failures propagate after the batch has drained.
 
-`processGraph` handles `ExitProcessingException` after the error has been reported. It clears inherited graph data in `finally`. Unexpected exceptions propagate out of the pipeline.
+An `ExitProcessingException` means Metro has already reported a diagnostic. The affected tree skips the rest of its work. Other roots continue through validation and generation. `prepareRoot` clears inherited graph data in `finally` even when preparation fails. Unexpected exceptions propagate out of the pipeline.
 
-Finishing can stop early after an error. The join guarantee applies to worker completion. It doesn't promise a diagnostic from every remaining graph.
+All workers finish before the compiler reports a cycle. Later graphs in that tree may have no diagnostics if the compiler skips them after the error.
 
 ## Shared code and future changes
 
@@ -195,6 +197,6 @@ The IR adapter owns compiler-specific preparation and finishing. The compiler se
 
 Every IR object belongs to the thread that runs the pipeline. Trace and cancellation callbacks must remain safe on workers.
 
-Parallel work is limited by the width of each tree level. A chain of extensions has one graph per level and gets no parallel analysis from this scheduler. A wide level can use more workers. Binding resolution, IR validation, and generation stay on the main compiler thread.
+Parallel work is limited by the number of graphs at each depth across all roots. A single chain of extensions runs inline. Two independent chains can run side by side at each depth they share. Binding resolution, IR validation, and generation stay on the main compiler thread.
 
 Compile-time performance needs measurement on representative graphs. This design doesn't establish a speedup by itself. Compare preparation, analysis, finishing, allocation, and total compile time when changing the boundary.

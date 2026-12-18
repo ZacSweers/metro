@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.allSessions
 import dev.zacsweers.metro.compiler.fir.annotationsIn
+import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.predicates
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
@@ -20,7 +21,7 @@ import org.jetbrains.kotlin.name.ClassId
 public class CircuitSerializableContributionExtension(private val session: FirSession) :
   MetroContributionExtension {
 
-  private val annotatedSerializableClasses by lazy {
+  private val annotatedSerializableClasses by session.cliCached {
     session.allSessions.flatMap { it.findCircuitSerializableClasses() }
   }
 

@@ -306,6 +306,7 @@ class MetroExtensionRegistrarConfigurator(
     val withSampleExtensions = MetroDirectives.WITH_SAMPLE_EXTENSIONS in module.directives
     val classIds = ClassIds.fromOptions(options)
     val traceContext = TraceContext(options)
+    val reports = options.reportsDir.value?.let(::CompilerReportWriter)
     FirExtensionRegistrarAdapter.registerExtension(
       MetroFirExtensionRegistrar(
         classIds = classIds,
@@ -313,6 +314,7 @@ class MetroExtensionRegistrarConfigurator(
         isIde = false,
         compatContext = compatContext,
         traceContext = traceContext,
+        reports = reports,
         loadExternalDeclarationExtensions = { session, options, compatContext ->
           buildList {
             if (withSampleExtensions) {
@@ -452,6 +454,7 @@ class MetroExtensionRegistrarConfigurator(
         expectActualTracker = ExpectActualTracker.DoNothing,
         compatContext = compatContext,
         traceContext = traceContext,
+        reports = reports,
       ),
     )
     if (options.enableCircuitCodegen) {

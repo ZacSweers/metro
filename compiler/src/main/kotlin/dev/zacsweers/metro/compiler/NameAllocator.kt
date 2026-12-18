@@ -15,7 +15,6 @@
  */
 package dev.zacsweers.metro.compiler
 
-import java.util.concurrent.ConcurrentHashMap
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.renderer.KeywordStringsGenerated.KEYWORDS
 
@@ -23,7 +22,7 @@ import org.jetbrains.kotlin.renderer.KeywordStringsGenerated.KEYWORDS
  * Cross-platform reserved keywords that must be avoided in generated identifiers.
  *
  * This set contains reserved keywords from JavaScript (ES5/ES6), C99, and Objective-C that are NOT
- * already included in Kotlin's KEYWORDS constant. By pre-allocating these keywords, we ensure
+ * already included in Kotlin's KEYWORDS constant. By reserving these keywords, we ensure
  * generated code compiles successfully on all Kotlin multiplatform targets (JVM, JS, Native).
  *
  * Sources:
@@ -165,8 +164,10 @@ private val RESERVED_NAMES = (KEYWORDS + CROSS_PLATFORM_RESERVED_KEYWORDS).assoc
 // TODO change to Name?
 internal class NameAllocator
 private constructor(
-  allocatedNames: Map<String, Int>,
-  private val tagToName: ConcurrentHashMap<Any, String>,
+  private val reservedNames: Map<String, Int>,
+  // Each value is the first numeric suffix still worth checking for its name.
+  private val allocatedNames: HashMap<String, Int>,
+  private var tagToName: HashMap<Any, String>?,
   private val mode: Mode,
 ) {
   /**
@@ -196,20 +197,18 @@ private constructor(
     preallocateKeywords: Boolean = true,
     mode: Mode = Mode.UNDERSCORE,
   ) : this(
-    allocatedNames =
+    reservedNames =
       if (preallocateKeywords) {
         RESERVED_NAMES
       } else {
         emptyMap()
       },
-    tagToName = ConcurrentHashMap(),
+    allocatedNames = HashMap(),
+    tagToName = null,
     mode = mode,
   )
 
-  // Each value is the first numeric suffix still worth checking for its name.
-  private val allocatedNames = ConcurrentHashMap(allocatedNames)
-
-  fun allocatedNames(): Set<String> = allocatedNames.keys
+  fun allocatedNames(): Set<String> = reservedNames.keys + allocatedNames.keys
 
   fun reserveName(suggestedName: String, tag: Any? = null) {
     @Suppress("RETURN_VALUE_NOT_USED")
@@ -230,18 +229,31 @@ private constructor(
     if (tag == null) {
       return allocate(cleanedSuggestion, generateNewIfExisting)
     }
-    return tagToName.compute(tag) { _, existing ->
-      require(existing == null) { "tag $tag cannot be used for both '$existing' and '$suggestion'" }
-      allocate(cleanedSuggestion, generateNewIfExisting)
-    }!!
+
+    var tags = tagToName
+    if (tags == null) {
+      tags = HashMap()
+      tagToName = tags
+    }
+
+    val existing = tags[tag]
+    require(existing == null) { "tag $tag cannot be used for both '$existing' and '$suggestion'" }
+
+    val allocated = allocate(cleanedSuggestion, generateNewIfExisting)
+    tags[tag] = allocated
+    return allocated
   }
+
+  /** Only names used in this scope need a local suffix counter. */
+  private fun claim(name: String): Int? =
+    allocatedNames.putIfAbsent(name, FIRST_SUFFIX) ?: reservedNames[name]
 
   /**
    * Claims a name based on [cleanedSuggestion] in [allocatedNames]. If the name is taken and
    * [generateNewIfExisting] is false, this returns the taken name without claiming a new one.
    */
   private fun allocate(cleanedSuggestion: String, generateNewIfExisting: Boolean): String {
-    val first = allocatedNames.putIfAbsent(cleanedSuggestion, FIRST_SUFFIX)
+    val first = claim(cleanedSuggestion)
     if (first == null || !generateNewIfExisting) {
       return cleanedSuggestion
     }
@@ -253,18 +265,17 @@ private constructor(
         Mode.UNDERSCORE -> candidate + "_"
         Mode.COUNT -> cleanedSuggestion + suffix++
       }
-    } while (allocatedNames.putIfAbsent(candidate, FIRST_SUFFIX) != null)
+    } while (claim(candidate) != null)
 
     if (mode == Mode.COUNT) {
-      // Names stay claimed. A concurrent allocation may have advanced the suffix already.
-      allocatedNames.replace(cleanedSuggestion, first, suffix)
+      allocatedNames[cleanedSuggestion] = suffix
     }
 
     return candidate
   }
 
   /** Retrieve a name created with [NameAllocator.newName]. */
-  operator fun get(tag: Any): String = requireNotNull(tagToName[tag]) { "unknown tag: $tag" }
+  operator fun get(tag: Any): String = requireNotNull(tagToName?.get(tag)) { "unknown tag: $tag" }
 
   /**
    * Create a deep copy of this NameAllocator. Useful to create multiple independent refinements of
@@ -274,7 +285,7 @@ private constructor(
    * @return A deep copy of this NameAllocator.
    */
   fun copy(): NameAllocator {
-    return NameAllocator(allocatedNames, ConcurrentHashMap(tagToName), mode = mode)
+    return NameAllocator(reservedNames, HashMap(allocatedNames), tagToName?.let { HashMap(it) }, mode)
   }
 
   internal enum class Mode {

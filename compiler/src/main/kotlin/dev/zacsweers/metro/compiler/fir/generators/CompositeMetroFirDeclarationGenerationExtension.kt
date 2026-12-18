@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.fir.markAsExtensionGenerated
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
+import java.util.concurrent.ConcurrentHashMap
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
@@ -45,30 +46,35 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
   private val nativeExtensions: List<FirDeclarationGenerationExtension>,
 ) : FirDeclarationGenerationExtension(session) {
 
-  private val allExtensions: List<FirDeclarationGenerationExtension>
-    get() = externalExtensions + nativeExtensions
+  private val allExtensions = externalExtensions + nativeExtensions
 
-  // Mapping key: (ownerClassId, name) -> set of extensions that claimed this name
-  // Using sets to prevent duplicate registrations when methods are called multiple times
-  private data class NestedClassKey(val ownerClassId: ClassId, val name: Name)
+  private data class MemberKey(val ownerClassId: ClassId, val name: Name)
 
-  private val nestedClassOwners =
-    mutableMapOf<NestedClassKey, MutableSet<FirDeclarationGenerationExtension>>()
+  private val nestedClassOwners = Owners<MemberKey>()
+  private val callableOwners = Owners<MemberKey>()
+  private val topLevelClassOwners = Owners<ClassId>()
+  private val topLevelCallableOwners = Owners<CallableId>()
 
-  private data class CallableKey(val ownerClassId: ClassId, val name: Name)
+  /**
+   * A generator can trigger another name lookup while we iterate over the owners. Publish an
+   * immutable list for each key so that each callback sees a stable registration order.
+   */
+  private inner class Owners<K : Any> {
+    private val owners = ConcurrentHashMap<K, List<FirDeclarationGenerationExtension>>()
 
-  private val callableOwners =
-    mutableMapOf<CallableKey, MutableSet<FirDeclarationGenerationExtension>>()
+    fun claim(key: K, extension: FirDeclarationGenerationExtension) {
+      owners.compute(key) { _, previous ->
+        when {
+          previous == null -> listOf(extension)
+          extension in previous -> previous
+          // A native generator can claim a name before the external generator that reentered it.
+          else -> (previous + extension).sortedBy(allExtensions::indexOf)
+        }
+      }
+    }
 
-  private data class TopLevelClassKey(val classId: ClassId)
-
-  private val topLevelClassOwners =
-    mutableMapOf<TopLevelClassKey, MutableSet<FirDeclarationGenerationExtension>>()
-
-  private data class TopLevelCallableKey(val callableId: CallableId)
-
-  private val topLevelCallableOwners =
-    mutableMapOf<TopLevelCallableKey, MutableSet<FirDeclarationGenerationExtension>>()
+    operator fun get(key: K): List<FirDeclarationGenerationExtension>? = owners[key]
+  }
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     for (extension in allExtensions) {
@@ -83,7 +89,7 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
       val ids = extension.getTopLevelClassIds()
       for (id in ids) {
         result.add(id)
-        topLevelClassOwners.getOrPut(TopLevelClassKey(id)) { mutableSetOf() }.add(extension)
+        topLevelClassOwners.claim(id, extension)
       }
     }
     return result
@@ -91,7 +97,7 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
 
   @ExperimentalTopLevelDeclarationsGenerationApi
   override fun generateTopLevelClassLikeDeclaration(classId: ClassId): FirClassLikeSymbol<*>? {
-    val owners = topLevelClassOwners[TopLevelClassKey(classId)] ?: return null
+    val owners = topLevelClassOwners[classId] ?: return null
     for (extension in owners) {
       val isExternal = extension in externalExtensions
       extension.generateTopLevelClassLikeDeclaration(classId)?.let { symbol ->
@@ -111,7 +117,7 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
       val ids = extension.getTopLevelCallableIds()
       for (id in ids) {
         result.add(id)
-        topLevelCallableOwners.getOrPut(TopLevelCallableKey(id)) { mutableSetOf() }.add(extension)
+        topLevelCallableOwners.claim(id, extension)
       }
     }
     return result
@@ -126,9 +132,7 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
       val names = extension.getNestedClassifiersNames(classSymbol, context)
       for (name in names) {
         result.add(name)
-        nestedClassOwners
-          .getOrPut(NestedClassKey(classSymbol.classId, name)) { mutableSetOf() }
-          .add(extension)
+        nestedClassOwners.claim(MemberKey(classSymbol.classId, name), extension)
       }
     }
     return result
@@ -139,7 +143,7 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
     name: Name,
     context: NestedClassGenerationContext,
   ): FirClassLikeSymbol<*>? {
-    val owners = nestedClassOwners[NestedClassKey(owner.classId, name)] ?: return null
+    val owners = nestedClassOwners[MemberKey(owner.classId, name)] ?: return null
     for (extension in owners) {
       val isExternal = extension in externalExtensions
       extension.generateNestedClassLikeDeclaration(owner, name, context)?.let { symbol ->
@@ -178,9 +182,7 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
       val names = extension.getCallableNamesForClass(classSymbol, context)
       for (name in names) {
         result.add(name)
-        callableOwners
-          .getOrPut(CallableKey(classSymbol.classId, name)) { mutableSetOf() }
-          .add(extension)
+        callableOwners.claim(MemberKey(classSymbol.classId, name), extension)
       }
     }
     return result
@@ -190,8 +192,7 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
     // Constructors are special - they use SpecialNames.INIT
     // Only call extensions that claimed INIT for this class
     val owners =
-      callableOwners[
-        CallableKey(context.owner.classId, org.jetbrains.kotlin.name.SpecialNames.INIT)]
+      callableOwners[MemberKey(context.owner.classId, org.jetbrains.kotlin.name.SpecialNames.INIT)]
         ?: return emptyList()
     return owners.flatMap { it.generateConstructors(context) }
   }
@@ -203,12 +204,12 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
     return if (context != null) {
       // Member function
       val owners =
-        callableOwners[CallableKey(context.owner.classId, callableId.callableName)]
+        callableOwners[MemberKey(context.owner.classId, callableId.callableName)]
           ?: return emptyList()
       owners.flatMap { it.generateFunctions(callableId, context) }
     } else {
       // Top-level function
-      val owners = topLevelCallableOwners[TopLevelCallableKey(callableId)] ?: return emptyList()
+      val owners = topLevelCallableOwners[callableId] ?: return emptyList()
       owners.flatMap { it.generateFunctions(callableId, null) }
     }
   }
@@ -220,12 +221,12 @@ internal class CompositeMetroFirDeclarationGenerationExtension(
     return if (context != null) {
       // Member property
       val owners =
-        callableOwners[CallableKey(context.owner.classId, callableId.callableName)]
+        callableOwners[MemberKey(context.owner.classId, callableId.callableName)]
           ?: return emptyList()
       owners.flatMap { it.generateProperties(callableId, context) }
     } else {
       // Top-level property
-      val owners = topLevelCallableOwners[TopLevelCallableKey(callableId)] ?: return emptyList()
+      val owners = topLevelCallableOwners[callableId] ?: return emptyList()
       owners.flatMap { it.generateProperties(callableId, null) }
     }
   }

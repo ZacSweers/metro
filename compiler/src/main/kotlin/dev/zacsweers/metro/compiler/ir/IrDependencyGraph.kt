@@ -8,12 +8,12 @@ import dev.zacsweers.metro.Provides
 import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.CompilerReportWriter
 import dev.zacsweers.metro.compiler.MemberNamingStrategy
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
-import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.diagnostics.render.DiagnosticRenderer
 import dev.zacsweers.metro.compiler.diagnostics.render.SourceFileCache
 import dev.zacsweers.metro.compiler.diagnostics.render.renderProfileFor
@@ -22,10 +22,7 @@ import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionDecora
 import dev.zacsweers.metro.compiler.ir.graph.expressions.RuntimeTracingBindingExpressionDecorator
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.compiler.tracing.TraceScope
-import java.nio.file.Path
 import java.util.ServiceLoader
-import java.util.concurrent.ForkJoinPool
-import kotlin.io.path.appendText
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
@@ -38,22 +35,10 @@ internal abstract class IrScope private constructor()
 
 @Qualifier internal annotation class SyntheticGraphs
 
-@Qualifier internal annotation class ReportFile(val name: String)
-
 @DependencyGraph(IrScope::class)
 internal interface IrDependencyGraph {
 
   val pipeline: MetroIrPipeline
-
-  @Provides
-  @SingleIn(IrScope::class)
-  fun provideForkJoinPool(options: MetroOptions): ForkJoinPool? {
-    return if (options.parallelThreads > 0) {
-      ForkJoinPool(options.parallelThreads)
-    } else {
-      null
-    }
-  }
 
   @Provides
   @SyntheticGraphs
@@ -66,8 +51,7 @@ internal interface IrDependencyGraph {
     traceContext: TraceContext,
     moduleFragment: IrModuleFragment,
   ): AbstractTraceDriver {
-    // One IR driver per fragment (per IrScope), with filename `<id>-ir-<moduleName>.perfetto-trace`
-    // sharing the holder's compilation id.
+    // Each fragment gets its own file with the shared compilation ID.
     return traceContext.newIrDriver(moduleFragment.name.asString())
   }
 
@@ -131,28 +115,6 @@ internal interface IrDependencyGraph {
 
   @Provides
   @SingleIn(IrScope::class)
-  @ReportFile("log.txt")
-  fun provideLogFile(options: MetroOptions): Path? =
-    options.reportsDir.value?.createCompilerReport("log.txt")
-
-  @Provides
-  @SingleIn(IrScope::class)
-  @ReportFile("lookups.csv")
-  fun provideLookupFile(options: MetroOptions): Path? =
-    options.reportsDir.value?.createCompilerReport("lookups.csv")?.apply {
-      appendText("file,position,scopeFqName,scopeKind,name")
-    }
-
-  @Provides
-  @SingleIn(IrScope::class)
-  @ReportFile("expectActualReports.csv")
-  fun provideExpectActualFile(options: MetroOptions): Path? =
-    options.reportsDir.value?.createCompilerReport("expectActualReports.csv")?.apply {
-      appendText("expected,actual")
-    }
-
-  @Provides
-  @SingleIn(IrScope::class)
   fun provideTraceScope(
     traceDriver: AbstractTraceDriver,
     moduleFragment: IrModuleFragment,
@@ -207,6 +169,7 @@ internal interface IrDependencyGraph {
       @Provides moduleFragment: IrModuleFragment,
       @Provides pluginContext: IrPluginContext,
       @Provides traceContext: TraceContext,
+      @Provides reports: CompilerReportWriter?,
     ): IrDependencyGraph
   }
 }

@@ -74,7 +74,7 @@ internal class BindingGraphGenerator(
   private val boundTypeResolver: IrBoundTypeResolver,
 ) : IrMetroContext by metroContext, TraceScope by traceScope {
 
-  private val decisionCapture = if (reportsDir != null) BindingDecisionCapture(node) else null
+  private val decisionCapture = if (reports != null) BindingDecisionCapture(node) else null
 
   private val ProviderFactory.isDynamic: Boolean
     get() = this in node.dynamicTypeKeys[typeKey].orEmpty()

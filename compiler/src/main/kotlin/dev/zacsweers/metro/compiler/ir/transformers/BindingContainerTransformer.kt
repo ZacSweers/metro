@@ -52,6 +52,7 @@ import dev.zacsweers.metro.compiler.ir.includedClasses
 import dev.zacsweers.metro.compiler.ir.irCallableMetadata
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isBindingContainer
 import dev.zacsweers.metro.compiler.ir.isCompanionBlockMember
@@ -1008,11 +1009,11 @@ internal class BindingContainerTransformer(
         parent.owner
       }
 
-    val generatedClassId by lazy {
+    val generatedClassId by irLazy {
       providerFactoryClassId(parent.owner.classIdOrFail, name, maxGeneratedClassNameLength)
     }
 
-    private val cachedToString by lazy {
+    private val cachedToString by irLazy {
       buildString {
         append(callableId.asSingleFqName().asString())
         if (!isPropertyAccessor) {

@@ -6,12 +6,11 @@ import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.MetroAnnotations.Kind
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
-import dev.zacsweers.metro.compiler.fir.MetroFirAttributes
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isResolved
-import dev.zacsweers.metro.compiler.fir.metroAnnotationsCache
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
+import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
@@ -538,11 +537,8 @@ internal fun FirBasedSymbol<*>.metroAnnotations(
 }
 
 /**
- * Checker-context overload of [metroAnnotations] that caches the full-kinds resolution on the
- * declaration via [MetroFirAttributes.MetroAnnotationsCache]. Distinct from the non-contextual
- * overload by dropping the [FirSession] parameter (it's pulled from [CheckerContext.session]), so
- * checker call sites that write `symbol.metroAnnotations()` resolve here automatically while
- * non-checker callers passing `session` continue to hit the uncached overload.
+ * Only checker calls can reuse complete annotation results after body resolution. Generators pass
+ * an explicit session and can see annotations before resolution has finished.
  */
 @OptIn(SymbolInternals::class)
 context(checkerContext: CheckerContext)
@@ -550,23 +546,11 @@ internal fun FirBasedSymbol<*>.metroAnnotations(
   kinds: Set<Kind> = MetroAnnotations.ALL_KINDS,
 ): MetroAnnotations<MetroFirAnnotation> {
   val session = checkerContext.session
-  // Only cache the full-kinds resolution; partial-kind requests bypass the cache because the
-  // returned MetroAnnotations only populates fields for the requested kinds.
   if (!fir.resolvePhase.isBodyResolve || kinds != MetroAnnotations.ALL_KINDS) {
     return metroAnnotations(session, null, kinds)
   }
-  fir.metroAnnotationsCache?.let {
-    return it
-  }
-  val computed = metroAnnotations(session, null, kinds)
-  try {
-    fir.metroAnnotationsCache = computed
-  } catch (_: IllegalStateException) {
-    // FirDeclarationAttributes is not thread-safe and the IDE runs checkers concurrently, so this
-    // write can race another attribute write on the same declaration. The cache is an
-    // optimization, so skip it and return the computed value.
-  }
-  return computed
+
+  return session.metroFirCaches.annotations.getValue(this, null)
 }
 
 private fun FirBasedSymbol<*>.metroAnnotations(

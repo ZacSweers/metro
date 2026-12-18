@@ -24,10 +24,13 @@ import dev.zacsweers.metro.compiler.fir.buildHiddenFromObjCAnnotation
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
 import dev.zacsweers.metro.compiler.fir.buildSimpleValueParameter
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.copyParameters
 import dev.zacsweers.metro.compiler.fir.findInjectLikeConstructors
+import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.forOwner
 import dev.zacsweers.metro.compiler.fir.generateMemberFunction
+import dev.zacsweers.metro.compiler.fir.getOrCompute
 import dev.zacsweers.metro.compiler.fir.hasImplicitClassKey
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
@@ -38,6 +41,7 @@ import dev.zacsweers.metro.compiler.fir.mapKeyAnnotation
 import dev.zacsweers.metro.compiler.fir.mapKeyClassValueExpression
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
+import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.fir.referencedClassId
@@ -188,13 +192,13 @@ internal class ContributionsFirGenerator(
     size > 1 && first().annotatedType.isScoped()
 
   private val typeResolverFactory
-    get() = session.metroFirBuiltIns.contributionResolverFactory
+    get() = session.metroFirCaches.contributionResolverFactory
 
-  // Maps holder ClassId -> info. Only populated for generateContributionProviders mode.
-  // This uses a simple map because the holder ClassId is deterministic (no scope resolution
-  // needed).
-  private val topLevelContributionHolders = mutableMapOf<ClassId, ContributionsHolder>()
-  private val contributionContainerScopes = mutableMapOf<ClassId, Map<ClassId, ClassId>>()
+  // A holder's name follows directly from the contributing class ID without resolving its scope.
+  private val topLevelContributionHolders = session.firValues<ClassId, ContributionsHolder>()
+  private val contributionContainerScopes:
+    FirCache<ClassId, Map<ClassId, ClassId>, ContributionsHolder> =
+    session.firCachesFactory.createCache { _, holder -> holder.computeContainerScopes() }
 
   /**
    * Tracks the `BindsMirror` class ids that *this* generator is responsible for generating.
@@ -204,48 +208,48 @@ internal class ContributionsFirGenerator(
    * other handles classes with direct `@Binds`/`@Multibinds` members), they claim `INIT` for the
    * same class and the composite emits two identical private constructors into the FIR.
    */
-  private val mirrorClassesToGenerate = mutableSetOf<ClassId>()
+  private val mirrorClassesToGenerate = session.firValues<ClassId, Unit>()
 
   /**
    * We resolve explicit binding types in the contributing class's scope because provider functions
    * are generated in a different scope. We pass the resolved type as the cache context so failed
    * lookups leave the cache empty for that annotation and can be retried.
    */
-  private val explicitBindingTypes:
-    FirCache<FirAnnotation, FirResolvedTypeRef, FirResolvedTypeRef> =
-    session.firCachesFactory.createCache { _, resolved -> resolved }
+  private val explicitBindingTypes = session.firValues<FirAnnotation, FirResolvedTypeRef>()
 
   /** Cache for [resolveDefaultBindingTypeKey] results to avoid redundant resolution. */
-  private val defaultBindingTypeKeyCache = mutableMapOf<ClassId, FirRefTypeKey?>()
+  private val defaultBindingTypeKeyCache = session.firValues<ClassId, FirRefTypeKey>()
 
   /** Returns the holder for [classId] if it uses the contribution provider path, else null. */
   private fun getHolder(classId: ClassId): ContributionsHolder? {
-    val holder = topLevelContributionHolders[classId] ?: return null
+    val holder = topLevelContributionHolders.getValueIfComputed(classId) ?: return null
     if (!holder.contributingClassSymbol.usesContributionProviderPath(session)) return null
     return holder
   }
 
   private fun ContributionsHolder.containerScopes(): Map<ClassId, ClassId> =
-    contributionContainerScopes.getOrPut(contributingClassId) {
-      val resolver = typeResolverFactory.create(contributingClassSymbol)
-      val annotations =
-        contributingClassSymbol.resolvedCompilerAnnotationsWithClassIds.annotationsIn(
-          session,
-          session.classIds.allContributesAnnotations,
-        )
-      buildMap {
-        for (annotation in annotations) {
-          val scope = annotation.resolvedScopeClassId(session, resolver) ?: continue
-          val classId =
-            MetroContributions.containerObjectClassId(
-              contributingClassId,
-              scope,
-              maxGeneratedClassNameLength,
-            )
-          putIfAbsent(classId, scope)
-        }
+    contributionContainerScopes.getValue(contributingClassId, this)
+
+  private fun ContributionsHolder.computeContainerScopes(): Map<ClassId, ClassId> {
+    val resolver = typeResolverFactory.create(contributingClassSymbol)
+    val annotations =
+      contributingClassSymbol.resolvedCompilerAnnotationsWithClassIds.annotationsIn(
+        session,
+        session.classIds.allContributesAnnotations,
+      )
+    return buildMap {
+      for (annotation in annotations) {
+        val scope = annotation.resolvedScopeClassId(session, resolver) ?: continue
+        val classId =
+          MetroContributions.containerObjectClassId(
+            contributingClassId,
+            scope,
+            maxGeneratedClassNameLength,
+          )
+        putIfAbsent(classId, scope)
       }
     }
+  }
 
   private fun ContributionsHolder.scopeForContainer(containerClassId: ClassId): ClassId? =
     containerScopes()[containerClassId]
@@ -257,18 +261,17 @@ internal class ContributionsFirGenerator(
    * generates the same nested `MetroContribution`-annotated interface it generates for
    * `@ContributesTo`, with the `KClass<*>` scope argument filled in during nested class generation.
    */
-  private val externalScopesByClassId: FirCache<Unit, Map<ClassId, Map<Name, ClassId>>, Unit> =
-    session.firCachesFactory.createCache { _, _ ->
-      externalExtensions
-        .flatMap { it.getContributionTargets() }
-        .groupBy(keySelector = { it.contributingClassId }, valueTransform = { it.scope })
-        .mapValues { (_, scopes) ->
-          scopes.distinct().associateBy { MetroContributions.metroContributionName(it) }
-        }
-    }
+  private val externalScopesByClassId by session.cliCached {
+    externalExtensions
+      .flatMap { it.getContributionTargets() }
+      .groupBy(keySelector = { it.contributingClassId }, valueTransform = { it.scope })
+      .mapValues { (_, scopes) ->
+        scopes.distinct().associateBy { MetroContributions.metroContributionName(it) }
+      }
+  }
 
   private fun externalScopesFor(classId: ClassId): Map<Name, ClassId> =
-    externalScopesByClassId.getValue(Unit, Unit)[classId].orEmpty()
+    externalScopesByClassId[classId].orEmpty()
 
   // For each contributing class, track its nested contribution classes and their scope arguments
   private val contributingClassToScopedContributions:
@@ -330,16 +333,16 @@ internal class ContributionsFirGenerator(
         .getSymbolsByPredicate(session.predicates.contributesBindingLikeAnnotationsPredicate)
         .filterIsInstance<FirClassSymbol<*>>()
 
-    for (contributingClass in contributingClasses) {
+    return contributingClasses.mapTo(mutableSetOf()) { contributingClass ->
       val classId = holderClassId(contributingClass.classId)
-      topLevelContributionHolders.computeIfAbsent(classId) {
+      topLevelContributionHolders.getOrCompute(classId) {
         ContributionsHolder(
           contributingClassId = contributingClass.classId,
           contributingClassSymbol = contributingClass,
         )
       }
+      classId
     }
-    return topLevelContributionHolders.keys
   }
 
   @ExperimentalTopLevelDeclarationsGenerationApi
@@ -433,7 +436,7 @@ internal class ContributionsFirGenerator(
   ): Set<Name> {
     if (
       classSymbol.name == Symbols.Names.BindsMirrorClass &&
-        classSymbol.classId in mirrorClassesToGenerate
+        mirrorClassesToGenerate.getValueIfComputed(classSymbol.classId) != null
     ) {
       return setOf(SpecialNames.INIT)
     }
@@ -482,7 +485,7 @@ internal class ContributionsFirGenerator(
   override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
     if (
       context.owner.name == Symbols.Names.BindsMirrorClass &&
-        context.owner.classId in mirrorClassesToGenerate
+        mirrorClassesToGenerate.getValueIfComputed(context.owner.classId) != null
     ) {
       return listOf(createDefaultPrivateConstructor(context.owner, Keys.Default).symbol)
     }
@@ -833,13 +836,13 @@ internal class ContributionsFirGenerator(
     // Reuse factory member discovery to keep inherited members and parameter names consistent.
     val injectedClass =
       InjectedClassFirGenerator.InjectedClass(
+        session = session,
         classSymbol = contributingClassSymbol,
         isConstructorInjected = true,
         constructorParameters = constructorParams,
         isAssistedInject = false,
       )
-    injectedClass.populateAncestorMemberInjections(session)
-    val memberParameters = injectedClass.injectedMembersParameters
+    val memberParameters = injectedClass.memberParameters(session)
     if (memberParameters.isEmpty()) {
       return
     }
@@ -1004,7 +1007,7 @@ internal class ContributionsFirGenerator(
       val supertypeSymbol = superTypeRef.coneType.toRegularClassSymbol(session) ?: continue
       val classId = supertypeSymbol.classId
       val result =
-        defaultBindingTypeKeyCache.getOrPut(classId) {
+        defaultBindingTypeKeyCache.getOrCompute(classId) {
           supertypeSymbol.resolveDefaultBindingTypeKey(session)
         }
       if (result != null) {
@@ -1042,8 +1045,9 @@ internal class ContributionsFirGenerator(
       val canReadContributionDirectly =
         useDirectBindingDeclarations && classSymbol.isEffectivelyPublicInRawFir()
       return if (!isSupertypeContribution && !canReadContributionDirectly) {
-        mirrorClassesToGenerate.add(
+        mirrorClassesToGenerate.getValue(
           classSymbol.classId.createNestedClassId(Symbols.Names.BindsMirrorClass),
+          Unit,
         )
         setOf(Symbols.Names.BindsMirrorClass)
       } else {

@@ -6,6 +6,7 @@ import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isAttachedExtensionMember
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
@@ -64,14 +65,14 @@ internal class BindingMirrorClassFirGenerator(
   }
 
   // The constructor callbacks use this set to recognize mirrors created by this extension.
-  private val mirrorClassesToGenerate = mutableSetOf<ClassId>()
+  private val mirrorClassesToGenerate = session.firValues<ClassId, Unit>()
 
   override fun getCallableNamesForClass(
     classSymbol: FirClassSymbol<*>,
     context: MemberGenerationContext,
   ): Set<Name> {
     // Only generate constructor for the mirror class
-    return if (classSymbol.classId in mirrorClassesToGenerate) {
+    return if (mirrorClassesToGenerate.getValueIfComputed(classSymbol.classId) != null) {
       setOf(SpecialNames.INIT)
     } else {
       emptySet()
@@ -79,7 +80,7 @@ internal class BindingMirrorClassFirGenerator(
   }
 
   override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
-    return if (context.owner.classId in mirrorClassesToGenerate) {
+    return if (mirrorClassesToGenerate.getValueIfComputed(context.owner.classId) != null) {
       // Private constructor to prevent instantiation
       listOf(createDefaultPrivateConstructor(context.owner, Keys.Default).symbol)
     } else {
@@ -112,16 +113,19 @@ internal class BindingMirrorClassFirGenerator(
       }
 
     if (needsBindingMirror) {
-      mirrorClassesToGenerate.add(
+      mirrorClassesToGenerate.getValue(
         classSymbol.classId.createNestedClassId(Symbols.Names.BindsMirrorClass),
+        Unit,
       )
       result += Symbols.Names.BindsMirrorClass
     }
 
     // Check if this class has @DefaultBinding annotation
     if (classSymbol.isAnnotatedWithAny(session, setOf(session.classIds.defaultBindingAnnotation))) {
-      mirrorClassesToGenerate +=
-        classSymbol.classId.createNestedClassId(Symbols.Names.DefaultBindingMirrorClass)
+      mirrorClassesToGenerate.getValue(
+        classSymbol.classId.createNestedClassId(Symbols.Names.DefaultBindingMirrorClass),
+        Unit,
+      )
       result += Symbols.Names.DefaultBindingMirrorClass
     }
 
