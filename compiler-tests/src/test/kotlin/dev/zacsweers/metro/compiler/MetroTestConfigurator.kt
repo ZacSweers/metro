@@ -3,9 +3,7 @@
 package dev.zacsweers.metro.compiler
 
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
-import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
-import dev.zacsweers.metro.compiler.test.BUILD_COMPILER_VERSION
-import dev.zacsweers.metro.compiler.test.COMPILER_VERSION
+import org.jetbrains.kotlin.compiler.plugin.devkit.services.TEST_COMPILER_VERSION
 import org.jetbrains.kotlin.test.builders.RegisteredDirectivesBuilder
 import org.jetbrains.kotlin.test.directives.DiagnosticsDirectives
 import org.jetbrains.kotlin.test.directives.LanguageSettingsDirectives.OPT_IN
@@ -14,6 +12,7 @@ import org.jetbrains.kotlin.test.services.MetaTestConfigurator
 import org.jetbrains.kotlin.test.services.TestServices
 import org.jetbrains.kotlin.test.services.moduleStructure
 import org.jetbrains.kotlin.test.services.testInfo
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 class MetroTestConfigurator(testServices: TestServices) : MetaTestConfigurator(testServices) {
   override val directiveContainers: List<DirectivesContainer>
@@ -37,15 +36,6 @@ class MetroTestConfigurator(testServices: TestServices) : MetaTestConfigurator(t
       return true
     }
 
-    if (
-      testServices.isJsBackend() && TEST_COMPILER_TOOLING_VERSION < BUILD_COMPILER_TOOLING_VERSION
-    ) {
-      // JS box tests compile against Metro's runtime KLIB. KLIB compatibility depends on the
-      // producing compiler, so only run these tests against the compiler version that built it or
-      // higher
-      return true
-    }
-
     val jsDiagnosticSuite = testClassName == "JsDiagnosticTestGenerated"
     if (testServices.isJsBackend() && jsDiagnosticSuite) {
       val rendersIrDiagnostics = DiagnosticsDirectives.RENDER_IR_DIAGNOSTICS_FULL_TEXT in directives
@@ -65,7 +55,7 @@ class MetroTestConfigurator(testServices: TestServices) : MetaTestConfigurator(t
     if (irOnlyClassesSuite) {
       val optsOut =
         structure.modules.any { false in it.directives[MetroDirectives.GENERATE_CLASSES_IN_IR] }
-      if (optsOut || TEST_COMPILER_TOOLING_VERSION < MIN_IR_CLASS_GENERATION_VERSION) {
+      if (optsOut || TEST_COMPILER_VERSION < MIN_IR_CLASS_GENERATION_VERSION) {
         return true
       }
     }
@@ -75,8 +65,7 @@ class MetroTestConfigurator(testServices: TestServices) : MetaTestConfigurator(t
       minimumVersions += directives[MetroDirectives.MIN_JS_COMPILER_VERSION]
     }
     return shouldSkipForCompilerVersion(
-      compilerVersion = COMPILER_VERSION,
-      compilerToolingVersion = DIRECTIVE_COMPILER_TOOLING_VERSION,
+      compilerVersion = DIRECTIVE_COMPILER_TOOLING_VERSION,
       targetVersion = directives[MetroDirectives.COMPILER_VERSION].firstOrNull(),
       minVersion = minimumVersions.maxByOrNull { toolingVersionDirective(it).first },
       maxVersion = directives[MetroDirectives.MAX_COMPILER_VERSION].firstOrNull(),
@@ -94,14 +83,7 @@ class MetroTestConfigurator(testServices: TestServices) : MetaTestConfigurator(t
      * compare against their classifier/build number instead of collapsing to `2.4.20`.
      */
     fun shouldSkipForCompilerVersion(
-      compilerVersion: KotlinVersion,
-      compilerToolingVersion: KotlinToolingVersion =
-        KotlinToolingVersion(
-          compilerVersion.major,
-          compilerVersion.minor,
-          compilerVersion.patch,
-          classifier = null,
-        ),
+      compilerVersion: KotlinToolingVersion,
       targetVersion: String? = null,
       minVersion: String? = null,
       maxVersion: String? = null,
@@ -109,26 +91,23 @@ class MetroTestConfigurator(testServices: TestServices) : MetaTestConfigurator(t
       // COMPILER_VERSION supersedes MIN/MAX_COMPILER_VERSION
       if (targetVersion != null) {
         val (target, requiresFullMatch) = toolingVersionDirective(targetVersion)
-        return !versionMatches(target, requiresFullMatch, compilerToolingVersion)
+        return !versionMatches(target, requiresFullMatch, compilerVersion)
       }
 
       val min = minVersion?.let { toolingVersionDirective(it).first }
-      if (min != null && compilerToolingVersion < min) return true
+      if (min != null && compilerVersion < min) return true
 
       val max = maxVersion?.let { toolingVersionDirective(it).first }
-      if (max != null && compilerToolingVersion > max) return true
+      if (max != null && compilerVersion > max) return true
 
       return false
     }
   }
 }
 
-private val BUILD_COMPILER_TOOLING_VERSION = KotlinToolingVersion(BUILD_COMPILER_VERSION)
-
 // Prereleases rank above every same-base dev build, so version directives compare the dev build a
 // prerelease maps to.
-private val DIRECTIVE_COMPILER_TOOLING_VERSION =
-  CompilerVersionAliases.map(TEST_COMPILER_TOOLING_VERSION) ?: TEST_COMPILER_TOOLING_VERSION
+private val DIRECTIVE_COMPILER_TOOLING_VERSION = CompilerVersionAliases.map(TEST_COMPILER_VERSION)
 
 fun RegisteredDirectivesBuilder.commonMetroTestDirectives() {
   OPT_IN.with("dev.zacsweers.metro.ExperimentalMetroApi")

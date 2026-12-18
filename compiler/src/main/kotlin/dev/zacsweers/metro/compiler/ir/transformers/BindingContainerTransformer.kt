@@ -12,7 +12,9 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.capitalizeUS
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
+import dev.zacsweers.metro.compiler.compat.classIdCompat
+import dev.zacsweers.metro.compiler.compat.getAnnotation
+import dev.zacsweers.metro.compiler.compat.registerClassAsMetadataVisibleCompat
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAs
@@ -20,7 +22,6 @@ import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.BindingContainer
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrCallableMetadata
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrInlinedProvider
@@ -28,6 +29,7 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MemberNamer
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
@@ -37,14 +39,12 @@ import dev.zacsweers.metro.compiler.ir.addBackingFieldTo
 import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
 import dev.zacsweers.metro.compiler.ir.addHiddenFromObjCAnnotation
 import dev.zacsweers.metro.compiler.ir.allocateName
-import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.createMetroMetadata
 import dev.zacsweers.metro.compiler.ir.dispatchReceiverFor
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
-import dev.zacsweers.metro.compiler.ir.findAnnotations
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.implements
@@ -146,7 +146,6 @@ import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
-import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isFakeOverride
@@ -158,6 +157,7 @@ import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.packageFqName
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.primaryConstructor
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.ir.util.simpleFunctions
 import org.jetbrains.kotlin.name.CallableId
@@ -215,8 +215,7 @@ internal class BindingContainerTransformer(
     val graphAnnotation =
       declaration.annotationsIn(metroSymbols.classIds.graphLikeAnnotations).firstOrNull()
     val isContributedGraph =
-      (graphAnnotation?.annotationClass?.classId in
-        metroSymbols.classIds.graphExtensionAnnotations) &&
+      (graphAnnotation?.classIdCompat in metroSymbols.classIds.graphExtensionAnnotations) &&
         declaration.isAnnotatedWithAny(metroSymbols.classIds.contributesToAnnotations)
     val isGraph = graphAnnotation != null
 
@@ -694,7 +693,7 @@ internal class BindingContainerTransformer(
   private fun getOrPutCallableReference(
     function: IrSimpleFunction,
     parent: IrClass,
-    annotations: MetroAnnotations<IrAnnotation>,
+    annotations: MetroAnnotations<MetroIrAnnotation>,
   ): CallableReference {
     return references.computeIfAbsent(function.callableId) {
       val typeKey =
@@ -702,7 +701,7 @@ internal class BindingContainerTransformer(
       val isPropertyAccessor = function.isPropertyAccessor
       val callableId =
         if (isPropertyAccessor) {
-          function.propertyIfAccessorCompat.expectAs<IrProperty>().callableId
+          function.propertyIfAccessor.expectAs<IrProperty>().callableId
         } else {
           function.callableId
         }
@@ -727,7 +726,7 @@ internal class BindingContainerTransformer(
 
   private fun getOrPutCallableReference(
     property: IrProperty,
-    annotations: MetroAnnotations<IrAnnotation> = metroAnnotationsOf(property),
+    annotations: MetroAnnotations<MetroIrAnnotation> = metroAnnotationsOf(property),
   ): CallableReference {
     val callableId = property.callableId
     return references.computeIfAbsent(callableId) {
@@ -947,7 +946,7 @@ internal class BindingContainerTransformer(
      * The backing field to read from (for @JvmField properties). Null if [callee] is used instead.
      */
     val backingField: IrField?,
-    val annotations: MetroAnnotations<IrAnnotation>,
+    val annotations: MetroAnnotations<MetroIrAnnotation>,
     /** True if the source provider is a `suspend fun`. Properties are never suspend. */
     val isSuspend: Boolean,
     private val maxGeneratedClassNameLength: Int,
@@ -1104,7 +1103,7 @@ internal class BindingContainerTransformer(
     if (graphProto == null) {
       if (options.enableDaggerRuntimeInterop) {
         val moduleAnno =
-          declaration.findAnnotations(DaggerSymbols.ClassIds.DAGGER_MODULE).firstOrNull()
+          declaration.getAnnotation(DaggerSymbols.ClassIds.DAGGER_MODULE.asSingleFqName())
 
         if (moduleAnno != null) {
           // It's a dagger module! Iterate over its Provides and Binds
@@ -1153,7 +1152,7 @@ internal class BindingContainerTransformer(
                 is IrSimpleFunction -> {
                   callableId =
                     if (decl.isPropertyAccessor) {
-                      decl.propertyIfAccessorCompat.expectAs<IrProperty>().callableId
+                      decl.propertyIfAccessor.expectAs<IrProperty>().callableId
                     } else {
                       decl.callableId
                     }
@@ -1471,9 +1470,8 @@ internal class BindingContainerTransformer(
     val factoryClass = providerFactory.factoryClass
     // TODO the if check here is if/when we move factory gen totally to IR
     if (!factoryClass.hasAnnotation(Symbols.ClassIds.ComptimeOnly)) {
-      factoryClass.addAnnotationCompat(
-        buildAnnotation(factoryClass.symbol, metroSymbols.comptimeOnlyAnnotationConstructor),
-      )
+      factoryClass.annotations +=
+        buildAnnotation(factoryClass.symbol, metroSymbols.comptimeOnlyAnnotationConstructor)
     }
   }
 
@@ -1530,7 +1528,7 @@ internal class BindingContainerTransformer(
               factoryCls.addChild(this)
               superTypes = listOf(irBuiltIns.anyType)
               createThisReceiverParameter()
-              addDefaultConstructor()
+              val _ = addDefaultConstructor()
             }
         }
       }
@@ -1560,14 +1558,14 @@ internal class BindingContainerTransformer(
       .also {
         it.addCallableMetadataAnnotation(reference)
         if (options.generateClassesInIr) {
-          metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(it)
+          metadataDeclarationRegistrarCompat.registerClassAsMetadataVisibleCompat(it)
         }
         parentClass.declarations.add(it)
       }
   }
 
   private fun IrClass.addCallableMetadataAnnotation(reference: CallableReference) {
-    val target = reference.callee?.owner?.propertyIfAccessorCompat ?: reference.backingField
+    val target = reference.callee?.owner?.propertyIfAccessor ?: reference.backingField
     val callableMetadata =
       buildAnnotation(symbol, metroSymbols.callableMetadataAnnotationConstructor) { annotation ->
         with(pluginContext.createIrBuilder(symbol)) {
@@ -1576,7 +1574,7 @@ internal class BindingContainerTransformer(
             irString(
               reference.callee
                 ?.owner
-                ?.propertyIfAccessorCompat
+                ?.propertyIfAccessor
                 ?.expectAsOrNull<IrProperty>()
                 ?.name
                 ?.asString() ?: "",
@@ -1589,7 +1587,7 @@ internal class BindingContainerTransformer(
           }
         }
       }
-    addAnnotationCompat(callableMetadata)
+    annotations += callableMetadata
   }
 
   private fun IrClass.shouldGenerateProviderFactoryInIr(): Boolean {
@@ -1660,7 +1658,7 @@ private fun IrOverridableDeclaration<*>.daggerProviderSourceName(): String {
       is IrProperty -> name.asString()
       is IrSimpleFunction ->
         if (isPropertyAccessor) {
-          propertyIfAccessorCompat.expectAs<IrProperty>().name.asString()
+          propertyIfAccessor.expectAs<IrProperty>().name.asString()
         } else {
           name.asString()
         }

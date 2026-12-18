@@ -2,15 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import kotlin.getValue
+import org.jetbrains.kotlin.compiler.plugin.devkit.runners.DevKitTest
 import org.jetbrains.kotlin.config.JvmTarget
 import org.jetbrains.kotlin.test.FirParser
 import org.jetbrains.kotlin.test.TargetBackend
 import org.jetbrains.kotlin.test.backend.handlers.IrSourceRangesDumpHandler
 import org.jetbrains.kotlin.test.backend.handlers.IrTextDumpHandler
 import org.jetbrains.kotlin.test.backend.handlers.IrTreeVerifierHandler
-import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
 import org.jetbrains.kotlin.test.builders.configureIrHandlersStep
 import org.jetbrains.kotlin.test.configuration.additionalK2ConfigurationForIrTextTest
 import org.jetbrains.kotlin.test.configuration.commonHandlersForCodegenTest
@@ -19,13 +17,11 @@ import org.jetbrains.kotlin.test.directives.CodegenTestDirectives.DUMP_IR
 import org.jetbrains.kotlin.test.directives.CodegenTestDirectives.DUMP_KT_IR
 import org.jetbrains.kotlin.test.directives.ConfigurationDirectives.WITH_STDLIB
 import org.jetbrains.kotlin.test.directives.FirDiagnosticsDirectives.DISABLE_GENERATED_FIR_TAGS
+import org.jetbrains.kotlin.test.directives.JvmCodegenDirectives.IGNORE_DEXING
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.FULL_JDK
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.JVM_TARGET
 import org.jetbrains.kotlin.test.directives.TestPhaseDirectives.LATEST_PHASE_IN_PIPELINE
 import org.jetbrains.kotlin.test.directives.model.SimpleDirective
-import org.jetbrains.kotlin.test.runners.AbstractKotlinCompilerWithTargetBackendTest
-import org.jetbrains.kotlin.test.services.EnvironmentBasedStandardLibrariesPathProvider
-import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
 
 /**
  * IR dump test that uses [MetroIrPrettyKotlinDumpHandler] (with `betterDumpKotlinLike`) instead of
@@ -39,29 +35,20 @@ import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
  */
 @Suppress("OPT_IN_USAGE_ERROR")
 open class AbstractIrDumpTest :
-  AbstractKotlinCompilerWithTargetBackendTest(
+  DevKitTest(
     // Older test frameworks require JVM_IR. Newer versions keep it as an alias for JVM.
     @Suppress("DEPRECATION") TargetBackend.JVM_IR,
-  ) {
-  override fun createKotlinStandardLibrariesPathProvider(): KotlinStandardLibrariesPathProvider {
-    return EnvironmentBasedStandardLibrariesPathProvider
-  }
-
-  override fun configure(builder: TestConfigurationBuilder) =
-    with(builder) {
+    {
       setupMetroJvmPipelineCompat(FirParser.LightTree)
       commonHandlersForCodegenTest()
       additionalK2ConfigurationForIrTextTest(FirParser.LightTree)
 
       // Register IR handlers with our custom handler instead of IrPrettyKotlinDumpHandler
-      val compatContext = CompatContext.create()
       configureIrHandlersStep {
         useHandlers(
           ::IrTextDumpHandler,
           ::IrTreeVerifierHandler,
-          { testServices, artifactKind ->
-            MetroIrPrettyKotlinDumpHandler(testServices, artifactKind, compatContext)
-          },
+          ::MetroIrPrettyKotlinDumpHandler,
           ::IrSourceRangesDumpHandler,
         )
       }
@@ -69,7 +56,7 @@ open class AbstractIrDumpTest :
       useIrDumpFailureSuppressorsCompat()
       enableMetaInfoHandler()
 
-      configurePlugin(compatContext)
+      configurePlugin()
 
       defaultDirectives {
         JVM_TARGET.with(JvmTarget.JVM_11)
@@ -78,7 +65,7 @@ open class AbstractIrDumpTest :
         commonMetroTestDirectives()
 
         LATEST_PHASE_IN_PIPELINE with backendTestPhase
-        +IGNORE_DEXING_COMPAT // Avoids loading R8 from the classpath.
+        +IGNORE_DEXING // Avoids loading R8 from the classpath.
         +DISABLE_GENERATED_FIR_TAGS
 
         -DUMP_IR
@@ -90,8 +77,8 @@ open class AbstractIrDumpTest :
       }
 
       useMetaTestConfigurators(::MetroTestConfigurator)
-    }
-}
+    },
+  )
 
 private val SKIP_NEW_KOTLIN_REFLECT_COMPATIBILITY_CHECK_DIRECTIVE: SimpleDirective? by lazy {
   CodegenTestDirectives::class

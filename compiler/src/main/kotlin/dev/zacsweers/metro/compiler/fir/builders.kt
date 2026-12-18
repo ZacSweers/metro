@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
+import dev.zacsweers.metro.compiler.compat.setSourceAndLocality
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
 import org.jetbrains.kotlin.descriptors.Modality
@@ -15,8 +14,12 @@ import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
+import org.jetbrains.kotlin.fir.declarations.builder.FirNamedFunctionBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.FirValueParameterBuilder
+import org.jetbrains.kotlin.fir.declarations.builder.buildNamedFunction
 import org.jetbrains.kotlin.fir.declarations.builder.buildValueParameter
+import org.jetbrains.kotlin.fir.declarations.builder.buildValueParameterCopy
+import org.jetbrains.kotlin.fir.declarations.impl.FirResolvedDeclarationStatusImpl
 import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
 import org.jetbrains.kotlin.fir.expressions.buildResolvedArgumentList
@@ -24,6 +27,7 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildFunctionCall
 import org.jetbrains.kotlin.fir.expressions.builder.buildLiteralExpression
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.java.declarations.FirJavaField
 import org.jetbrains.kotlin.fir.moduleData
 import org.jetbrains.kotlin.fir.plugin.DeclarationBuildingContext
@@ -35,12 +39,15 @@ import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
+import org.jetbrains.kotlin.fir.toEffectiveVisibility
+import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.coneType
-import org.jetbrains.kotlin.fir.types.coneTypeOrNull
+import org.jetbrains.kotlin.fir.types.constructType
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.types.ConstantValueKind
@@ -52,7 +59,7 @@ internal fun FirDeclarationGenerationExtension.generateMemberFunction(
   origin: FirDeclarationOrigin = Keys.Default.origin,
   visibility: Visibility = Visibilities.Public,
   modality: Modality = Modality.FINAL,
-  body: CompatContext.FunctionBuilderScope.() -> Unit = {},
+  body: FirNamedFunctionBuilder.() -> Unit = {},
 ): FirFunction {
   contract { callsInPlace(body, InvocationKind.EXACTLY_ONCE) }
   return generateMemberFunction(
@@ -74,18 +81,39 @@ internal fun FirDeclarationGenerationExtension.generateMemberFunction(
   origin: FirDeclarationOrigin = Keys.Default.origin,
   visibility: Visibility = Visibilities.Public,
   modality: Modality = Modality.FINAL,
-  body: CompatContext.FunctionBuilderScope.() -> Unit = {},
+  body: FirNamedFunctionBuilder.() -> Unit = {},
 ): FirFunction {
   contract { callsInPlace(body, InvocationKind.EXACTLY_ONCE) }
-  return with(session.compatContext) {
-    buildMemberFunction(owner, returnTypeProvider, callableId, origin, visibility, modality, body)
+  return buildNamedFunction {
+    resolvePhase = FirResolvePhase.BODY_RESOLVE
+    moduleData = session.moduleData
+    this.origin = origin
+
+    setSourceAndLocality(owner)
+
+    val functionSymbol = FirNamedFunctionSymbol(callableId)
+    symbol = functionSymbol
+    name = callableId.callableName
+
+    status =
+      FirResolvedDeclarationStatusImpl(
+        visibility,
+        modality,
+        Visibilities.Public.toEffectiveVisibility(owner, forClass = true),
+      )
+
+    dispatchReceiverType = owner.constructType()
+
+    body()
+
+    // Must go after body() because type parameters are added there
+    returnTypeRef = returnTypeProvider(typeParameters).toFirResolvedTypeRef()
   }
 }
 
 @OptIn(SymbolInternals::class)
-context(compatContext: CompatContext)
 internal fun FirDeclarationGenerationExtension.copyParameters(
-  functionBuilder: CompatContext.FunctionBuilderScope,
+  functionBuilder: FirNamedFunctionBuilder,
   sourceParameters: List<MetroFirValueParameter>,
   // TODO it would be neat to transform default value expressions in FIR? Right now only
   //  simple ones are supported
@@ -117,36 +145,29 @@ internal fun FirDeclarationGenerationExtension.copyParameters(
               }
             }
           }
-            .apply {
-              context(session.compatContext) { replaceAnnotationsSafe(original.symbol.annotations) }
-            }
+            .apply { replaceAnnotationsSafe(original.symbol.annotations) }
         }
         else -> {
-          with(compatContext) {
-              buildValueParameterCopyCompat(originalFir as FirValueParameter) {
-                name = original.name
-                origin = Keys.RegularParameter.origin
-                symbol = FirValueParameterSymbol()
-                containingDeclarationSymbol = functionBuilder.symbol
-                parameterInit(original)
-                if (originalFir.symbol.hasDefaultValue) {
-                  if (originalFir.symbol.hasMetroDefault(session)) {
-                    if (!copyParameterDefaults) {
-                      defaultValue = buildSafeDefaultValueStub(session)
-                    }
-                  } else {
-                    defaultValue = null
+          buildValueParameterCopy(originalFir as FirValueParameter) {
+              name = original.name
+              origin = Keys.RegularParameter.origin
+              symbol = FirValueParameterSymbol()
+              containingDeclarationSymbol = functionBuilder.symbol
+              parameterInit(original)
+              if (originalFir.symbol.hasDefaultValue) {
+                if (originalFir.symbol.hasMetroDefault(session)) {
+                  if (!copyParameterDefaults) {
+                    defaultValue = buildSafeDefaultValueStub(session)
                   }
+                } else {
+                  defaultValue = null
                 }
-                // We don't assign a source here. Even using fakeElement() still sometimes results
-                // in
-                // using mismatched offsets, regardless of the kind
-                source = null
               }
+              // We don't assign a source here. Even using fakeElement() still sometimes results in
+              // using mismatched offsets, regardless of the kind
+              source = null
             }
-            .apply {
-              context(session.compatContext) { replaceAnnotationsSafe(original.symbol.annotations) }
-            }
+            .apply { replaceAnnotationsSafe(original.symbol.annotations) }
         }
       }
     functionBuilder.valueParameters += newParam
@@ -218,7 +239,7 @@ internal fun DeclarationBuildingContext<*>.copyTypeParametersFrom(
   // to call resolvedBounds without it throwing (such as an "isResolved" or something first)
   includeBounds: Boolean = false,
   // Resolves bounds in the owner's scope when Kotlin hasn't resolved them yet.
-  ownerResolver: CompatTypeResolver? = null,
+  ownerResolver: PluginTypeResolver? = null,
 ) {
   for (parameter in classSymbol.typeParameterSymbols) {
     typeParameter(name = parameter.name, variance = parameter.variance) {
@@ -241,7 +262,7 @@ internal fun DeclarationBuildingContext<*>.copyTypeParametersFrom(
  */
 @OptIn(SymbolInternals::class)
 private fun FirTypeParameterSymbol.boundsForGeneration(
-  resolver: CompatTypeResolver?,
+  resolver: PluginTypeResolver?,
 ): List<ConeKotlinType> {
   if (resolver == null) {
     return resolvedBounds.map { it.coneType }

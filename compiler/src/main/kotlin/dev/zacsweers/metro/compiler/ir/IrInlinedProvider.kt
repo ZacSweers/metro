@@ -192,7 +192,7 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
     }
 
     fun fromProviderFactory(
-      annotations: MetroAnnotations<IrAnnotation>,
+      annotations: MetroAnnotations<MetroIrAnnotation>,
       parameters: Parameters,
       realDeclaration: IrDeclaration?,
     ): IrInlinedProvider? {

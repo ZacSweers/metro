@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import dev.zacsweers.metro.compiler.fir.irReportedDiagnosticNames
 import dev.zacsweers.metro.compiler.fir.metroDiagnosticNames
 import dev.zacsweers.metro.compiler.internal.isTopLevelFirGenerationSupported
@@ -12,6 +11,7 @@ import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.CompilerConfigurationKey
 import org.jetbrains.kotlin.js.config.jsIncrementalCompilationEnabled
 import org.jetbrains.kotlin.js.config.wasmCompilation
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 internal val RawMetroOption<*>.cliOption: AbstractCliOption
   get() =

@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.createGraphFactory
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
@@ -14,7 +13,7 @@ import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 import org.jetbrains.kotlin.incremental.components.LookupTracker
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.platform.jvm.isJvm
 
@@ -24,7 +23,6 @@ public class MetroIrGenerationExtension(
   private val options: MetroOptions,
   private val lookupTracker: LookupTracker?,
   private val expectActualTracker: ExpectActualTracker,
-  private val compatContext: CompatContext,
   private val traceContext: TraceContext,
 ) : IrGenerationExtension {
 
@@ -37,7 +35,6 @@ public class MetroIrGenerationExtension(
           options,
           lookupTracker,
           expectActualTracker,
-          compatContext,
           moduleFragment,
           pluginContext,
           traceContext,
@@ -55,7 +52,7 @@ public class MetroIrGenerationExtension(
 
 internal data class GraphToProcess(
   val declaration: IrClass,
-  val dependencyGraphAnno: IrConstructorCall,
+  val dependencyGraphAnno: IrAnnotation,
   val graphImpl: IrClass,
   val scopes: Set<ClassId>,
 )

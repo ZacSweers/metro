@@ -3,20 +3,18 @@
 package dev.zacsweers.metro.compiler
 
 import com.google.common.truth.Truth.assertThat
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
-import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
+import dev.zacsweers.metro.compiler.compat.createCompilerConfiguration
 import org.jetbrains.kotlin.config.AnalysisFlags
 import org.jetbrains.kotlin.config.ApiVersion
 import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.LanguageVersion
 import org.jetbrains.kotlin.config.LanguageVersionSettingsImpl
 import org.jetbrains.kotlin.config.languageVersionSettings
+import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 import org.junit.Test
 
 class MetroIdeModeTest {
-  private val compatContext by lazy { CompatContext.create() }
-
   @Test
   fun `older compilers use legacy detection even when the analysis flag disagrees`() {
     for (version in listOf("2.3.0", "2.3.20", "2.4.0", "2.4.10")) {
@@ -69,7 +67,7 @@ class MetroIdeModeTest {
 
   @Test
   fun `IDE version aliases select the legacy path`() {
-    for (rawVersion in listOf("2.3.20-ij253-87", "2.3.255-dev-255", "2.4.255-dev-255")) {
+    for (rawVersion in listOf("2.3.20-ij253-87", "2.3.255-dev-255")) {
       val version = checkNotNull(CompilerVersionAliases.map(KotlinToolingVersion(rawVersion)))
       assertThat(configuration().isIdeMode(version) { true }).isTrue()
     }
@@ -92,7 +90,7 @@ class MetroIdeModeTest {
   }
 
   private fun configuration(ideMode: Boolean? = null): CompilerConfiguration {
-    val configuration = with(compatContext) { createCompilerConfigurationCompat() }
+    val configuration = createCompilerConfiguration()
     if (ideMode != null) {
       configuration.languageVersionSettings =
         LanguageVersionSettingsImpl(

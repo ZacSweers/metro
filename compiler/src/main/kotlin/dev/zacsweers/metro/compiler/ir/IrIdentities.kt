@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.compiler.compat.classIdCompat
+import dev.zacsweers.metro.compiler.compat.classSymbolCompat
+import dev.zacsweers.metro.compiler.compat.parameters
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationIdentity
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationReader
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationValueNode
@@ -19,9 +22,9 @@ import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrClassReference
 import org.jetbrains.kotlin.ir.expressions.IrConst
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrErrorExpression
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
@@ -107,14 +110,13 @@ private fun Variance.toProjectionVariance(): ProjectionVariance =
   }
 
 private class IrAnnotationReader(override val isJvm: Boolean) :
-  AnnotationReader<IrConstructorCall, IrElement, IrType> {
+  AnnotationReader<IrAnnotation, IrElement, IrType> {
   override val typeReader = IrTypeReader
 
-  override fun classId(annotation: IrConstructorCall): String =
-    annotation.annotationClass.classIdOrFail.asString()
+  override fun classId(annotation: IrAnnotation): String = annotation.classIdCompat.asString()
 
-  override fun arguments(annotation: IrConstructorCall): List<IrElement?> {
-    val parameters = annotation.symbol.owner.parameters
+  override fun arguments(annotation: IrAnnotation): List<IrElement?> {
+    val parameters = annotation.parameters
     return annotation.arguments.mapIndexed { index, argument ->
       // Available defaults give explicit and omitted arguments the same identity.
       argument ?: annotation.annotationDefaultValue(parameters[index])
@@ -125,14 +127,14 @@ private class IrAnnotationReader(override val isJvm: Boolean) :
    * IR gives an unsigned constant a signed [IrConst.kind] and signed bits. A constant read from a
    * compiled dependency has a signed type too. The parameter's type is what says it's unsigned.
    */
-  override fun unsignedKinds(annotation: IrConstructorCall): List<ConstantKind?> =
-    annotation.symbol.owner.parameters.map { it.type.unsignedKindOrNull() }
+  override fun unsignedKinds(annotation: IrAnnotation): List<ConstantKind?> =
+    annotation.parameters.map { it.type.unsignedKindOrNull() }
 
-  override fun value(value: IrElement): AnnotationValueNode<IrConstructorCall, IrElement, IrType> =
+  override fun value(value: IrElement): AnnotationValueNode<IrAnnotation, IrElement, IrType> =
     when (value) {
       is IrConst ->
         AnnotationValueNode.Constant(ConstantKind.valueOf(value.kind.asString), value.value)
-      is IrConstructorCall -> AnnotationValueNode.Nested(value)
+      is IrAnnotation -> AnnotationValueNode.Nested(value)
       is IrVararg -> AnnotationValueNode.Array(value.elements)
       is IrClassReference -> AnnotationValueNode.ClassLiteral(value.classType)
       is IrGetEnumValue ->
@@ -152,7 +154,7 @@ private class IrAnnotationReader(override val isJvm: Boolean) :
   }
 }
 
-internal fun IrConstructorCall.annotationIdentity(isJvm: Boolean): AnnotationIdentity {
+internal fun IrAnnotation.annotationIdentity(isJvm: Boolean): AnnotationIdentity {
   val reader =
     if (isJvm) {
       IrAnnotationReader.jvm
@@ -181,13 +183,13 @@ private val unsignedKindsByClassId: Map<ClassId?, ConstantKind> = buildMap {
 }
 
 /** Reads constructor or property defaults when the compiler makes them available. */
-private fun IrConstructorCall.annotationDefaultValue(parameter: IrValueParameter): IrExpression? {
+private fun IrAnnotation.annotationDefaultValue(parameter: IrValueParameter): IrExpression? {
   val parameterDefault = parameter.defaultValue?.expression
   if (parameterDefault != null && parameterDefault !is IrErrorExpression) {
     return parameterDefault
   }
 
-  val property = annotationClass.properties.firstOrNull { it.name == parameter.name }
+  val property = classSymbolCompat.owner.properties.firstOrNull { it.name == parameter.name }
   val initializer = property?.backingField?.initializer?.expression
   val propertyDefault =
     if (initializer is IrGetValue) {

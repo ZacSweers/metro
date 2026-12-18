@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.compiler.compat.classIdCompat
+import dev.zacsweers.metro.compiler.compat.getAnnotationArgument
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.isKiaIntoMultibinding
@@ -12,12 +14,14 @@ import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.backend.Fir2IrComponents
 import org.jetbrains.kotlin.fir.backend.toIrType
+import org.jetbrains.kotlin.fir.declarations.getBooleanArgument
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.types.coneTypeOrNull
+import org.jetbrains.kotlin.fir.withSession
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
-import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.name.ClassId
@@ -42,7 +46,7 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
     boundTypeKey: IrTypeKey,
     contributionScope: ClassId?,
     kind: PriorityKind,
-    mapKey: IrAnnotation?,
+    mapKey: MetroIrAnnotation?,
   ): Int? {
     val isMapContribution = kind == PriorityKind.MAP
     if (isMapContribution && mapKey == null) return null
@@ -97,12 +101,12 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
 
   context(context: IrMetroContext)
   private fun processIrAnnotation(
-    annotation: IrConstructorCall,
+    annotation: IrAnnotation,
     contributingType: IrClass,
     contributionScope: ClassId?,
     kind: PriorityKind,
   ): MatchingContribution? {
-    val annotationClassId = annotation.annotationClass.classId ?: return null
+    val annotationClassId = annotation.classIdCompat
     if (!matchesContributionKind(annotationClassId, kind, annotation.isKiaIntoMultibinding())) {
       return null
     }
@@ -150,9 +154,7 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
     if (contributionScope != null && scope != contributionScope) return null
 
     val ignoreQualifier =
-      with(context) {
-        annotation.getBooleanArgumentCompat(Symbols.Names.ignoreQualifier, session)
-      } ?: false
+      withSession(session) { annotation.getBooleanArgument(Symbols.Names.ignoreQualifier) } ?: false
     val bindingArgument = annotation.resolvedBindingArgument(session)
     val explicitBindingType =
       bindingArgument?.coneTypeOrNull?.let { boundType ->
@@ -216,18 +218,21 @@ internal class IrPriorityProcessing(private val boundTypeResolver: IrBoundTypeRe
   }
 
   context(context: IrMetroContext)
-  private fun effectiveMapKey(mapKey: IrAnnotation?, contributingType: IrClass): IrAnnotation? {
+  private fun effectiveMapKey(
+    mapKey: MetroIrAnnotation?,
+    contributingType: IrClass,
+  ): MetroIrAnnotation? {
     val sourceMapKey = mapKey ?: return null
     if (!isImplicitClassKeySentinel(sourceMapKey.ir)) return sourceMapKey
 
     val populatedMapKey = sourceMapKey.ir.deepCopyWithSymbols()
     populateImplicitClassKey(populatedMapKey, contributingType.defaultType)
-    return IrAnnotation(populatedMapKey)
+    return MetroIrAnnotation(populatedMapKey)
   }
 
   private data class MatchingContribution(
     val boundTypeKey: IrTypeKey?,
-    val mapKey: IrAnnotation?,
+    val mapKey: MetroIrAnnotation?,
     val priority: Int,
   )
 }

@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler
 
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.MetroAnnotations.Kind
+import dev.zacsweers.metro.compiler.compat.annotationsCompat
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.MetroFirAttributes
@@ -12,9 +13,8 @@ import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isResolved
 import dev.zacsweers.metro.compiler.fir.metroAnnotationsCache
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
-import dev.zacsweers.metro.compiler.ir.annotationsCompat
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.asIrAnnotation
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
@@ -47,7 +47,7 @@ import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.classId
@@ -264,7 +264,7 @@ context(context: IrMetroContext)
 internal fun IrAnnotationContainer.metroAnnotations(
   ids: ClassIds,
   vararg kinds: Kind,
-): MetroAnnotations<IrAnnotation> {
+): MetroAnnotations<MetroIrAnnotation> {
   return metroAnnotations(ids, kindSetOf(*kinds))
 }
 
@@ -272,14 +272,14 @@ context(context: IrMetroContext)
 internal fun IrAnnotationContainer.metroAnnotations(
   ids: ClassIds,
   kinds: Set<Kind> = MetroAnnotations.ALL_KINDS,
-): MetroAnnotations<IrAnnotation> = metroAnnotations(ids, null, kinds)
+): MetroAnnotations<MetroIrAnnotation> = metroAnnotations(ids, null, kinds)
 
 context(context: IrMetroContext)
 private fun IrAnnotationContainer.metroAnnotations(
   ids: ClassIds,
   callingContainer: IrAnnotationContainer?,
   kinds: Set<Kind>,
-): MetroAnnotations<IrAnnotation> {
+): MetroAnnotations<MetroIrAnnotation> {
   var isDependencyGraph = false
   var isDependencyGraphFactory = false
   var isInject = false
@@ -295,11 +295,11 @@ private fun IrAnnotationContainer.metroAnnotations(
   var isBindsOptionalOf = false
   var isOptionalBinding = false
   var isGraphPrivate = false
-  var multibinds: IrAnnotation? = null
-  var assisted: IrAnnotation? = null
-  var scope: IrAnnotation? = null
-  var qualifier: IrAnnotation? = null
-  val mapKeys = mutableSetOf<IrAnnotation>()
+  var multibinds: MetroIrAnnotation? = null
+  var assisted: MetroIrAnnotation? = null
+  var scope: MetroIrAnnotation? = null
+  var qualifier: MetroIrAnnotation? = null
+  val mapKeys = mutableSetOf<MetroIrAnnotation>()
 
   for (annotation in annotationsCompat()) {
     val annotationClass = annotation.type.classOrNull?.owner ?: continue
@@ -465,7 +465,7 @@ private fun IrAnnotationContainer.metroAnnotations(
   val thisContainer = this
 
   var annotations = initialAnnotations
-  fun mergeIn(other: MetroAnnotations<IrAnnotation>) {
+  fun mergeIn(other: MetroAnnotations<MetroIrAnnotation>) {
     annotations = annotations.mergeWith(other)
   }
 
@@ -793,9 +793,9 @@ internal fun <T> expectNullAndSet(type: String, current: T?, value: T): T {
 
 /** Returns a list of annotations for copying to mirror functions. */
 context(context: IrMetroContext)
-internal fun MetroAnnotations<IrAnnotation>.mirrorIrConstructorCalls(
+internal fun MetroAnnotations<MetroIrAnnotation>.mirrorIrConstructorCalls(
   symbol: IrSymbol,
-): List<IrConstructorCall> {
+): List<IrAnnotation> {
   return buildList {
     if (isProvides) {
       add(buildAnnotation(symbol, context.metroSymbols.providesConstructor))

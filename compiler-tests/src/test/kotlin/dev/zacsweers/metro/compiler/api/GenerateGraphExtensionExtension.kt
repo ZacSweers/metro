@@ -8,7 +8,7 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension.ContributionHint
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -24,6 +24,7 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationArgumentMapping
 import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildGetClassCall
+import org.jetbrains.kotlin.fir.expressions.builder.buildResolvedQualifier
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
@@ -86,13 +87,8 @@ private val CREATE_NAME = Name.identifier("create")
  * }
  * ```
  */
-internal class GenerateGraphExtensionExtension(
-  session: FirSession,
-  compatContext: CompatContext,
-) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+internal class GenerateGraphExtensionExtension(session: FirSession) :
+  MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   companion object {
     val ANNOTATION_FQ_NAME = FqName("test.GenerateGraphExtension")
@@ -271,7 +267,7 @@ internal class GenerateGraphExtensionExtension(
     // Add @Provides annotation to the text parameter
     createFunction.valueParameters[0].replaceAnnotations(listOf(buildProvidesAnnotation()))
 
-    return listOf(createFunction.symbol as FirNamedFunctionSymbol)
+    return listOf(createFunction.symbol)
   }
 
   // -- Annotation builders --
@@ -289,7 +285,13 @@ internal class GenerateGraphExtensionExtension(
       argumentMapping = buildAnnotationArgumentMapping {
         mapping[Name.identifier("scope")] = buildGetClassCall {
           argumentList = buildArgumentList {
-            arguments += buildResolvedQualifierCompat(scopeClassId, scopeSymbol, scopeType)
+            arguments += buildResolvedQualifier {
+              packageFqName = scopeClassId.packageFqName
+              relativeClassFqName = scopeClassId.relativeClassName
+              setSymbolAndQualifier(scopeClassId, scopeSymbol)
+              resolvedToCompanionObject = false
+              coneTypeOrNull = scopeType
+            }
           }
           coneTypeOrNull =
             StandardClassIds.KClass.toLookupTag()
@@ -315,7 +317,13 @@ internal class GenerateGraphExtensionExtension(
       argumentMapping = buildAnnotationArgumentMapping {
         mapping[Name.identifier("scope")] = buildGetClassCall {
           argumentList = buildArgumentList {
-            arguments += buildResolvedQualifierCompat(scopeClassId, scopeClassSymbol, scopeType)
+            arguments += buildResolvedQualifier {
+              packageFqName = scopeClassId.packageFqName
+              relativeClassFqName = scopeClassId.relativeClassName
+              setSymbolAndQualifier(scopeClassId, scopeClassSymbol)
+              resolvedToCompanionObject = false
+              coneTypeOrNull = scopeType
+            }
           }
           coneTypeOrNull =
             StandardClassIds.KClass.toLookupTag()
@@ -367,9 +375,7 @@ internal class GenerateGraphExtensionExtension(
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension =
-      GenerateGraphExtensionExtension(session, compatContext)
+    ): MetroFirDeclarationGenerationExtension = GenerateGraphExtensionExtension(session)
   }
 }
 
@@ -418,7 +424,6 @@ internal class GenerateGraphExtensionContributionExtension(private val session: 
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionExtension {
       return GenerateGraphExtensionContributionExtension(session)
     }

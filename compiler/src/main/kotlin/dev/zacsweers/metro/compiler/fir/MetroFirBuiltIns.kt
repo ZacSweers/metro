@@ -5,7 +5,6 @@ package dev.zacsweers.metro.compiler.fir
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.createDiagnosticReportPath
 import dev.zacsweers.metro.compiler.fir.generators.ContributionSupertypes
@@ -27,10 +26,9 @@ internal class MetroFirBuiltIns(
   val classIds: ClassIds,
   val predicates: ExtensionPredicates,
   val options: MetroOptions,
-  val compatContext: CompatContext,
   private val traceContext: TraceContext,
   private val loadExternalContributionExtensions:
-    (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
+    (FirSession, MetroOptions) -> List<MetroContributionExtension>,
 ) : FirExtensionSessionComponent(session) {
 
   /** Finds supertypes that Kotlin hasn't resolved yet. */
@@ -41,7 +39,7 @@ internal class MetroFirBuiltIns(
 
   /** Shared so supertype generation and extension-generated graphs use the same caches. */
   val contributionSupertypes by lazy {
-    ContributionSupertypes(session, compatContext, loadExternalContributionExtensions)
+    ContributionSupertypes(session, loadExternalContributionExtensions)
   }
 
   /** Resolves a typealias RHS in the alias declaration's own file and importing scopes. */
@@ -244,17 +242,15 @@ internal class MetroFirBuiltIns(
     fun getFactory(
       classIds: ClassIds,
       options: MetroOptions,
-      compatContext: CompatContext,
       traceContext: TraceContext,
       loadExternalContributionExtensions:
-        (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
+        (FirSession, MetroOptions) -> List<MetroContributionExtension>,
     ) = Factory { session ->
       MetroFirBuiltIns(
         session,
         classIds,
-        ExtensionPredicates(classIds, compatContext),
+        ExtensionPredicates(classIds),
         options,
-        compatContext,
         traceContext,
         loadExternalContributionExtensions,
       )
@@ -269,6 +265,3 @@ internal val FirSession.classIds: ClassIds
 
 internal val FirSession.predicates: ExtensionPredicates
   get() = metroFirBuiltIns.predicates
-
-internal inline val FirSession.compatContext: CompatContext
-  get() = metroFirBuiltIns.compatContext

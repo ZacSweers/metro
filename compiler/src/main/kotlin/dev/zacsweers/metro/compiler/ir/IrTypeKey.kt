@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.compiler.compat.classIdCompat
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.graph.BaseTypeKey
 import dev.zacsweers.metro.compiler.graph.compareTypeKeys
@@ -19,11 +20,11 @@ import org.jetbrains.kotlin.ir.util.defaultType
 internal class IrTypeKey
 private constructor(
   override val type: IrType,
-  override val qualifier: IrAnnotation?,
+  override val qualifier: MetroIrAnnotation?,
   // TODO these extra properties are awkward. Should we make this a sealed class?
   val multibindingKeyData: MultibindingKeyData? = null,
   val originalType: IrType,
-) : BaseTypeKey<IrType, IrAnnotation, IrTypeKey> {
+) : BaseTypeKey<IrType, MetroIrAnnotation, IrTypeKey> {
 
   val classId by irLazy { type.rawTypeOrNull()?.classId }
 
@@ -46,7 +47,7 @@ private constructor(
    */
   val multibindingBindingId: String? by irLazy {
     val qualifierIr = qualifier?.ir ?: return@irLazy null
-    if (qualifierIr.annotationClass.classId != Symbols.ClassIds.MultibindingElement) {
+    if (qualifierIr.classIdCompat != Symbols.ClassIds.MultibindingElement) {
       return@irLazy null
     }
     @Suppress("UNCHECKED_CAST") (qualifierIr.arguments[0] as? IrConst)?.value?.expectAs<String>()
@@ -58,18 +59,18 @@ private constructor(
    */
   val multibindingBindingElementId: String? by irLazy {
     val qualifierIr = qualifier?.ir ?: return@irLazy null
-    if (qualifierIr.annotationClass.classId != Symbols.ClassIds.MultibindingElement) {
+    if (qualifierIr.classIdCompat != Symbols.ClassIds.MultibindingElement) {
       return@irLazy null
     }
     @Suppress("UNCHECKED_CAST") (qualifierIr.arguments[1] as? IrConst)?.value?.expectAs<String>()
   }
 
-  override fun copy(type: IrType, qualifier: IrAnnotation?): IrTypeKey =
+  override fun copy(type: IrType, qualifier: MetroIrAnnotation?): IrTypeKey =
     copy(type, qualifier, multibindingKeyData, originalType)
 
   fun copy(
     type: IrType = this.type,
-    qualifier: IrAnnotation? = this.qualifier,
+    qualifier: MetroIrAnnotation? = this.qualifier,
     multibindingKeyData: MultibindingKeyData? = this.multibindingKeyData,
     originalType: IrType = this.originalType,
   ): IrTypeKey = IrTypeKey(type, qualifier, multibindingKeyData, originalType)
@@ -154,7 +155,7 @@ private constructor(
      */
     val multibindingTypeKey: IrTypeKey? = null,
     /** The original @MapKey annotation for multibinding map contributions. */
-    val mapKey: IrAnnotation? = null,
+    val mapKey: MetroIrAnnotation? = null,
     val isElementsIntoSet: Boolean = false,
     /** Encoded callable qualifier when collection iteration order differs from source key order. */
     val orderQualifier: String? = null,
@@ -168,7 +169,7 @@ private constructor(
 
     operator fun invoke(
       type: IrType,
-      qualifier: IrAnnotation? = null,
+      qualifier: MetroIrAnnotation? = null,
       multibindingKeyData: MultibindingKeyData? = null,
     ): IrTypeKey {
       // Canonicalize on the way through

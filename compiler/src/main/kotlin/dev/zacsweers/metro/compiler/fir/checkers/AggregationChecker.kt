@@ -26,7 +26,6 @@ import dev.zacsweers.metro.compiler.fir.resolveDefaultBindingType
 import dev.zacsweers.metro.compiler.fir.resolvedBindingArgument
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.fir.scopeArgument
-import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -48,6 +47,7 @@ import org.jetbrains.kotlin.fir.declarations.utils.nameOrSpecialName
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationCall
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
+import org.jetbrains.kotlin.fir.resolve.toClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
@@ -139,7 +139,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
           // Check if the target looks suspicious
           // - If it's a `@Scope` annotation class that's prolly not right
           // - If it's a graph class
-          val scopeClass = scope.toLookupTag().toClassSymbolCompat(session) ?: continue
+          val scopeClass = scope.toLookupTag().toClassSymbol() ?: continue
           if (scopeClass.classKind == ClassKind.ANNOTATION_CLASS) {
             scopeClass.annotationsIn(session, classIds.scopeAnnotations).firstOrNull()?.let {
               reporter.reportOn(

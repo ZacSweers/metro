@@ -31,7 +31,7 @@ import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.util.addChild
@@ -93,7 +93,7 @@ internal class IrContributionMerger(
 
   context(traceScope: TraceScope)
   fun computeContributions(
-    graphLikeAnnotation: IrConstructorCall,
+    graphLikeAnnotation: IrAnnotation,
     callingDeclaration: IrDeclaration,
     parentExclusionDeclaration: IrDeclaration = callingDeclaration,
   ): IrContributions? {

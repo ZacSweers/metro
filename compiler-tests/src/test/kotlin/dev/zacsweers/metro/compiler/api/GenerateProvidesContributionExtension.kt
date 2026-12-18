@@ -8,7 +8,7 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension.ContributionHint
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.setSymbolAndQualifier
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
@@ -31,6 +31,7 @@ import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationArgumentMappi
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationCall
 import org.jetbrains.kotlin.fir.expressions.builder.buildArgumentList
 import org.jetbrains.kotlin.fir.expressions.builder.buildGetClassCall
+import org.jetbrains.kotlin.fir.expressions.builder.buildResolvedQualifier
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
@@ -80,13 +81,8 @@ private val PROVIDES_CLASS_ID = ClassId(FqName("dev.zacsweers.metro"), Name.iden
  * which requires the fix in `ProvidesFactoryFirGenerator` to eagerly set the `Factory<T>` supertype
  * (since `FirSupertypeGenerationExtension` is not called for deeply nested generated classes).
  */
-internal class GenerateProvidesContributionExtension(
-  session: FirSession,
-  compatContext: CompatContext,
-) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+internal class GenerateProvidesContributionExtension(session: FirSession) :
+  MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   companion object {
     val ANNOTATION_FQ_NAME = FqName("test.GenerateProvidesContribution")
@@ -206,7 +202,13 @@ internal class GenerateProvidesContributionExtension(
       argumentMapping = buildAnnotationArgumentMapping {
         mapping[Name.identifier("scope")] = buildGetClassCall {
           argumentList = buildArgumentList {
-            arguments += buildResolvedQualifierCompat(scopeClassId, scopeSymbol, scopeType)
+            arguments += buildResolvedQualifier {
+              packageFqName = scopeClassId.packageFqName
+              relativeClassFqName = scopeClassId.relativeClassName
+              setSymbolAndQualifier(scopeClassId, scopeSymbol)
+              resolvedToCompanionObject = false
+              coneTypeOrNull = scopeType
+            }
           }
           coneTypeOrNull =
             StandardClassIds.KClass.toLookupTag()
@@ -236,9 +238,7 @@ internal class GenerateProvidesContributionExtension(
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension =
-      GenerateProvidesContributionExtension(session, compatContext)
+    ): MetroFirDeclarationGenerationExtension = GenerateProvidesContributionExtension(session)
   }
 }
 
@@ -291,7 +291,6 @@ internal class GenerateProvidesContributionMetroExtension(private val session: F
     override fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionExtension {
       return GenerateProvidesContributionMetroExtension(session)
     }

@@ -8,7 +8,7 @@ import java.util.Optional
 import kotlin.jvm.optionals.getOrNull
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrAnnotation
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.defaultType
@@ -47,7 +47,7 @@ internal class IrBoundTypeResolver(
    */
   fun resolveBoundType(
     contributingClass: IrClass,
-    annotation: IrConstructorCall,
+    annotation: IrAnnotation,
   ): BoundTypeResult? {
     val ignoreQualifier = annotation.anvilIgnoreQualifier()
     val explicitBindingType =

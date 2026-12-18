@@ -11,7 +11,6 @@ import com.tschuchort.compiletesting.SourceFile
 import com.tschuchort.compiletesting.SourceFile.Companion.java
 import com.tschuchort.compiletesting.SourceFile.Companion.kotlin
 import com.tschuchort.compiletesting.addPreviousResultToClasspath
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.io.File
 import java.nio.file.Path
@@ -19,7 +18,11 @@ import java.nio.file.Paths
 import kotlin.io.path.absolutePathString
 import okio.Buffer
 import org.intellij.lang.annotations.Language
+import org.jetbrains.kotlin.compiler.plugin.AbstractCliOption
 import org.jetbrains.kotlin.compiler.plugin.CommandLineProcessor
+import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
+import org.jetbrains.kotlin.compiler.plugin.devkit.services.TEST_COMPILER_VERSION
+import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.name.ClassId
 import org.junit.Rule
 import org.junit.rules.TemporaryFolder
@@ -42,7 +45,7 @@ abstract class MetroCompilerTest {
   protected open val extraImports: List<String>
     get() = emptyList()
 
-  protected val kotlinVersion = CompatContext.Factory.loadCompilerVersion()
+  protected val kotlinVersion = TEST_COMPILER_VERSION
   private val testOmitRedundantMirrors =
     System.getProperty("metro.testOmitRedundantMirrors")?.toBooleanStrict()
 
@@ -66,6 +69,31 @@ abstract class MetroCompilerTest {
 
   private var compilationCount = 0
 
+  private class MetroCompilerPluginRegistrarForTests : CompilerPluginRegistrar() {
+    private val delegate = MetroCompilerPluginRegistrar()
+
+    override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) =
+      with(delegate) { registerExtensions(configuration) }
+
+    override val pluginId: String = PLUGIN_ID
+    override val supportsK2: Boolean = true
+  }
+
+  private class MetroCommandLineProcessorForTests : CommandLineProcessor {
+    private val delegate = MetroCommandLineProcessor()
+
+    override val pluginId: String = PLUGIN_ID
+
+    override fun processOption(
+      option: AbstractCliOption,
+      value: String,
+      configuration: CompilerConfiguration,
+    ) = delegate.processOption(option, value, configuration)
+
+    override val pluginOptions: Collection<AbstractCliOption>
+      get() = delegate.pluginOptions
+  }
+
   protected fun MetroOptions.Builder.prepareCompilation(
     vararg sourceFiles: SourceFile,
     debug: Boolean = MetroOption.DEBUG.raw.defaultValue.expectAs(),
@@ -74,8 +102,8 @@ abstract class MetroCompilerTest {
   ): KotlinCompilation {
     return KotlinCompilation().apply {
       workingDir = temporaryFolder.newFolder(compilationName)
-      compilerPluginRegistrars = listOf(MetroCompilerPluginRegistrar())
-      val processor = MetroCommandLineProcessor()
+      compilerPluginRegistrars = listOf(MetroCompilerPluginRegistrarForTests())
+      val processor = MetroCommandLineProcessorForTests()
       commandLineProcessors = listOf(processor)
       pluginOptions = toPluginOptions(processor, forceDebug = debug)
       val fixtureClasspath = System.getProperty("metro.compilerFixtureClasspath")

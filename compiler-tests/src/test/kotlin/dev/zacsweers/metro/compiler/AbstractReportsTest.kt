@@ -2,15 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
+import org.jetbrains.kotlin.compiler.plugin.devkit.runners.BackportedFirPhasedDiagnosticTest
 import org.jetbrains.kotlin.config.JvmTarget
-import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
 import org.jetbrains.kotlin.test.directives.ConfigurationDirectives.WITH_STDLIB
 import org.jetbrains.kotlin.test.directives.FirDiagnosticsDirectives.DISABLE_GENERATED_FIR_TAGS
+import org.jetbrains.kotlin.test.directives.JvmCodegenDirectives.IGNORE_DEXING
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.FULL_JDK
 import org.jetbrains.kotlin.test.directives.JvmEnvironmentConfigurationDirectives.JVM_TARGET
-import org.jetbrains.kotlin.test.runners.AbstractPhasedJvmDiagnosticLightTreeTest
-import org.jetbrains.kotlin.test.services.EnvironmentBasedStandardLibrariesPathProvider
-import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
 
 /**
  * Base test class for verifying Metro report outputs.
@@ -29,14 +27,9 @@ import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
  *
  * [MetroReportsChecker] compares reports with goldens under `_reports/<fixture-name>/`.
  */
-open class AbstractReportsTest : AbstractPhasedJvmDiagnosticLightTreeTest() {
-  override fun createKotlinStandardLibrariesPathProvider(): KotlinStandardLibrariesPathProvider {
-    return EnvironmentBasedStandardLibrariesPathProvider
-  }
-
-  override fun configure(builder: TestConfigurationBuilder) {
-    super.configure(builder)
-    with(builder) {
+open class AbstractReportsTest :
+  BackportedFirPhasedDiagnosticTest(
+    {
       configurePlugin()
 
       useMetaTestConfigurators(::MetroTestConfigurator)
@@ -45,10 +38,9 @@ open class AbstractReportsTest : AbstractPhasedJvmDiagnosticLightTreeTest() {
         JVM_TARGET.with(JvmTarget.JVM_11)
         +FULL_JDK
         +WITH_STDLIB
-        +IGNORE_DEXING_COMPAT
+        +IGNORE_DEXING
         +DISABLE_GENERATED_FIR_TAGS
         commonMetroTestDirectives()
       }
-    }
-  }
-}
+    },
+  )

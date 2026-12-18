@@ -6,7 +6,6 @@ import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.CONFLICTING_ANNOTATION_
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isResolved
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
-import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import org.jetbrains.kotlin.KtRealSourceElementKind
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
@@ -15,6 +14,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirAnnotationChecker
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassId
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
+import org.jetbrains.kotlin.fir.resolve.toClassSymbol
 import org.jetbrains.kotlin.fir.types.abbreviatedTypeOrSelf
 import org.jetbrains.kotlin.fir.types.classLikeLookupTagIfAny
 import org.jetbrains.kotlin.fir.types.coneType
@@ -36,8 +36,7 @@ internal object ConflictingAnnotationRolesChecker : FirAnnotationChecker(MppChec
     val session = context.session
     val annotationClassId = expression.toAnnotationClassId(session) ?: return
     val annotationType = expression.annotationTypeRef.coneType.abbreviatedTypeOrSelf
-    val annotationClass =
-      annotationType.classLikeLookupTagIfAny?.toClassSymbolCompat(session) ?: return
+    val annotationClass = annotationType.classLikeLookupTagIfAny?.toClassSymbol() ?: return
     val classIds = session.metroFirBuiltIns.classIds
     val roles = buildList {
       if (annotationClass.isAnnotatedWithAny(session, classIds.qualifierAnnotations)) {

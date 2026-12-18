@@ -159,7 +159,6 @@ class MyIrContributionExtension(
   class Factory : MetroIrContributionExtension.Factory {
     override fun create(
       pluginContext: IrPluginContext,
-      compatContext: CompatContext,
       options: MetroOptions,
     ): MetroIrContributionExtension = MyIrContributionExtension(pluginContext)
   }
@@ -207,7 +206,6 @@ class MyExtension(session: FirSession) : MetroFirDeclarationGenerationExtension(
         override fun create(
             session: FirSession,
             options: MetroOptions,
-            compatContext: CompatContext,
         ): MetroFirDeclarationGenerationExtension = MyExtension(session)
     }
 }
@@ -252,7 +250,6 @@ class MyContributionExtension(private val session: FirSession) : MetroContributi
         override fun create(
             session: FirSession,
             options: MetroOptions,
-            compatContext: CompatContext,
         ): MetroContributionExtension = MyContributionExtension(session)
     }
 }

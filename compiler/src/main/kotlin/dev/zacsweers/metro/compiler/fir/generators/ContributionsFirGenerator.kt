@@ -5,8 +5,7 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
+import dev.zacsweers.metro.compiler.compat.supportsAnnotationArgumentInvalidation
 import dev.zacsweers.metro.compiler.contributionProviderAnnotationIdentity
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
 import dev.zacsweers.metro.compiler.contributionProviderTypeIdentity
@@ -55,13 +54,17 @@ import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.builtins.StandardNames
+import org.jetbrains.kotlin.compiler.plugin.devkit.pluginGenerated
+import org.jetbrains.kotlin.compiler.plugin.devkit.typeResolverCompat
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.SessionHolder
 import org.jetbrains.kotlin.fir.backend.native.interop.parentsWithSelf
 import org.jetbrains.kotlin.fir.caches.FirCache
 import org.jetbrains.kotlin.fir.caches.firCachesFactory
 import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.declarations.builder.FirNamedFunctionBuilder
 import org.jetbrains.kotlin.fir.declarations.builder.buildTypeParameterCopy
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClass
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
@@ -79,6 +82,7 @@ import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.plugin.createDefaultPrivateConstructor
 import org.jetbrains.kotlin.fir.plugin.createNestedClass
@@ -120,10 +124,9 @@ import org.jetbrains.kotlin.types.Variance
  */
 internal class ContributionsFirGenerator(
   session: FirSession,
-  compatContext: CompatContext,
   omitRedundantMirrors: Boolean,
   private val externalExtensions: List<MetroFirDeclarationGenerationExtension>,
-) : FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+) : FirDeclarationGenerationExtension(session), SessionHolder {
 
   companion object {
     /** Suffix appended to the contributing class name for the holder class. */
@@ -272,7 +275,7 @@ internal class ContributionsFirGenerator(
 
   // For each contributing class, track its nested contribution classes and their scope arguments
   private val contributingClassToScopedContributions:
-    FirCache<FirClassSymbol<*>, Map<Name, FirGetClassCall?>, CompatTypeResolver?> =
+    FirCache<FirClassSymbol<*>, Map<Name, FirGetClassCall?>, PluginTypeResolver?> =
     session.firCachesFactory.createCache { contributingClassSymbol, ownerResolver ->
       val contributionAnnotations =
         contributingClassSymbol.resolvedCompilerAnnotationsWithClassIds
@@ -639,8 +642,7 @@ internal class ContributionsFirGenerator(
             if (!added) {
               add(
                 buildAnnotationCallCopy(mapKeyFirAnnotation) {
-                  source =
-                    mapKeyFirAnnotation.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+                  source = mapKeyFirAnnotation.source?.pluginGenerated()
                   containingDeclarationSymbol = function.symbol
                 },
               )
@@ -660,7 +662,7 @@ internal class ContributionsFirGenerator(
           ?.let {
             add(
               buildAnnotationCallCopy(it) {
-                source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+                source = it.source?.pluginGenerated()
                 containingDeclarationSymbol = function.symbol
               },
             )
@@ -678,13 +680,13 @@ internal class ContributionsFirGenerator(
           val anno =
             if (it is FirAnnotationCall) {
               buildAnnotationCallCopy(it) {
-                source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+                source = it.source?.pluginGenerated()
                 containingDeclarationSymbol = function.symbol
               }
             } else {
               // External decl we're copying from
               buildAnnotationCopy(it) {
-                source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+                source = it.source?.pluginGenerated()
               }
             }
           add(anno)
@@ -702,7 +704,7 @@ internal class ContributionsFirGenerator(
     owner: FirClassSymbol<*>,
     returnType: ConeKotlinType,
     callableId: CallableId,
-    body: CompatContext.FunctionBuilderScope.() -> Unit,
+    body: FirNamedFunctionBuilder.() -> Unit,
   ): FirFunction {
     return generateMemberFunction(
       owner = owner,
@@ -808,7 +810,7 @@ internal class ContributionsFirGenerator(
         ?.let {
           add(
             buildAnnotationCallCopy(it) {
-              source = it.source?.fakeElementCompat(pluginGeneratedSourceElementKind)
+              source = it.source?.pluginGenerated()
               containingDeclarationSymbol = function.symbol
             },
           )
@@ -823,7 +825,7 @@ internal class ContributionsFirGenerator(
 
   /** Appends member dependencies in the same order used by the generated injection calls. */
   private fun addContributionMemberParameters(
-    functionBuilder: CompatContext.FunctionBuilderScope,
+    functionBuilder: FirNamedFunctionBuilder,
     contributingClassSymbol: FirClassSymbol<*>,
     constructorParams: List<MetroFirValueParameter>,
   ) {
@@ -886,7 +888,7 @@ internal class ContributionsFirGenerator(
       resolveBoundTypeRef(contributingClassSymbol, contribution.annotation).first?.coneTypeOrNull
     val boundSuffix =
       if (boundType != null) {
-        val boundClassId = boundType.toRegularClassSymbol(session)?.classId
+        val boundClassId = boundType.toRegularClassSymbol()?.classId
         val boundName = boundClassId?.contributionSimpleName() ?: ""
         val nullableSuffix = if (boundType.isMarkedNullable) "Nullable" else ""
         "As$nullableSuffix$boundName"
@@ -912,7 +914,7 @@ internal class ContributionsFirGenerator(
 
     val effectiveBoundType = boundType ?: contributingClassSymbol.defaultType()
     val effectiveBoundClassId =
-      effectiveBoundType.toRegularClassSymbol(session)?.classId ?: contributingClassSymbol.classId
+      effectiveBoundType.toRegularClassSymbol()?.classId ?: contributingClassSymbol.classId
     val mapKey = contribution.mapKey
     val implicitMapKeyClass =
       if (mapKey?.hasImplicitClassKey(session) == true) {
@@ -996,12 +998,12 @@ internal class ContributionsFirGenerator(
     // Collect non-Any supertypes
     val supertypes =
       contributingClassSymbol.resolvedSuperTypeRefs.filter {
-        it.coneType.toRegularClassSymbol(session)?.classId != StandardClassIds.Any
+        it.coneType.toRegularClassSymbol()?.classId != StandardClassIds.Any
       }
 
     // Check supertypes for @DefaultBinding — matches IR's resolveDefaultBinding behavior
     for (superTypeRef in supertypes) {
-      val supertypeSymbol = superTypeRef.coneType.toRegularClassSymbol(session) ?: continue
+      val supertypeSymbol = superTypeRef.coneType.toRegularClassSymbol() ?: continue
       val classId = supertypeSymbol.classId
       val result =
         defaultBindingTypeKeyCache.getOrPut(classId) {
@@ -1071,7 +1073,7 @@ internal class ContributionsFirGenerator(
       // Classes that don't skip factory (e.g. extension-generated top-level classes,
       // @ExposeImplBinding) fall through to the standard nested contribution path.
       val contributions = findContributions(classSymbol)
-      val resolver = context.typeResolverCompat()
+      val resolver = context.typeResolverCompat
 
       // Resolve explicit binding types while Kotlin's resolver for this class is available.
       if (resolver != null && contributions != null) {
@@ -1099,9 +1101,7 @@ internal class ContributionsFirGenerator(
     }
 
     val nativeNames =
-      contributingClassToScopedContributions
-        .getValue(classSymbol, context.typeResolverCompat())
-        .keys
+      contributingClassToScopedContributions.getValue(classSymbol, context.typeResolverCompat).keys
     val externalNames = externalScopesFor(classSymbol.classId).keys
     return if (externalNames.isEmpty()) {
       nativeNames

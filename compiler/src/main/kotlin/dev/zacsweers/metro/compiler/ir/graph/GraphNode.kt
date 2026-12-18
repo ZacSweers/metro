@@ -7,10 +7,10 @@ import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.graph.explanation.BindingExplanationCandidate
 import dev.zacsweers.metro.compiler.ir.BindsCallable
 import dev.zacsweers.metro.compiler.ir.BindsOptionalOfCallable
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrBindingContainerCallable
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.MultibindsCallable
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
@@ -41,7 +41,7 @@ internal sealed class GraphNode {
   abstract val sourceGraph: IrClass
   abstract val supertypes: List<IrType>
   abstract val includedGraphNodes: Map<IrTypeKey, GraphNode>
-  abstract val scopes: Set<IrAnnotation>
+  abstract val scopes: Set<MetroIrAnnotation>
   abstract val aggregationScopes: Set<ClassId>
   abstract val providerFactories: Map<IrTypeKey, List<ProviderFactory>>
   /**
@@ -155,7 +155,7 @@ internal sealed class GraphNode {
     override val sourceGraph: IrClass,
     override val supertypes: List<IrType>,
     override val includedGraphNodes: Map<IrTypeKey, GraphNode>,
-    override val scopes: Set<IrAnnotation>,
+    override val scopes: Set<MetroIrAnnotation>,
     override val aggregationScopes: Set<ClassId>,
     override val providerFactories: Map<IrTypeKey, List<ProviderFactory>>,
     override val accessors: List<GraphAccessor>,
@@ -178,7 +178,7 @@ internal sealed class GraphNode {
     val lifecycleCallbacks: List<LifecycleCallback>,
     /** The `close()` that Metro implements. Null when the graph isn't closeable. */
     val lifecycleClose: IrSimpleFunction?,
-    override val scopes: Set<IrAnnotation>,
+    override val scopes: Set<MetroIrAnnotation>,
     override val aggregationScopes: Set<ClassId>,
     override val providerFactories: Map<IrTypeKey, List<ProviderFactory>>,
     override val accessors: List<GraphAccessor>,

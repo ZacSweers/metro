@@ -29,6 +29,7 @@ import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.backend.common.lower.irThrow
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
+import org.jetbrains.kotlin.ir.builders.declarations.addBackingField
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
 import org.jetbrains.kotlin.ir.builders.declarations.addFunction
 import org.jetbrains.kotlin.ir.builders.declarations.addProperty
@@ -223,13 +224,13 @@ internal class SwitchingProviderGenerator(
       name = Name.identifier(Symbols.StringNames.GRAPH)
       visibility = DescriptorVisibilities.PRIVATE
     }
-      .apply { addBackingFieldCompat { type = graphOrShardClass.defaultType } }
+      .apply { addBackingField { type = graphOrShardClass.defaultType } }
 
     val idProperty = addProperty {
       name = Name.identifier("id")
       visibility = DescriptorVisibilities.PRIVATE
     }
-      .apply { addBackingFieldCompat { type = irBuiltIns.intType } }
+      .apply { addBackingField { type = irBuiltIns.intType } }
 
     // Add constructor
     val constructor = addConstructor {

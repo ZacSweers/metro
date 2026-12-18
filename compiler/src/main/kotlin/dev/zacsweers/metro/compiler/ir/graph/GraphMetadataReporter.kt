@@ -5,13 +5,11 @@ package dev.zacsweers.metro.compiler.ir.graph
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.graph.WrappedType
-import dev.zacsweers.metro.compiler.graph.WrappedType.Canonical
-import dev.zacsweers.metro.compiler.graph.WrappedType.Provider
 import dev.zacsweers.metro.compiler.graph.reporting.graphReportFileName
-import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.MetroIrAnnotation
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.renderSourceLocation
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
@@ -224,7 +222,7 @@ internal class GraphMetadataReporter(
     outputFile.writeText(json.encodeToString(JsonObject.serializer(), graphJson))
   }
 
-  private fun buildAnnotationArray(annotations: Collection<IrAnnotation>): JsonArray {
+  private fun buildAnnotationArray(annotations: Collection<MetroIrAnnotation>): JsonArray {
     return JsonArray(annotations.map { JsonPrimitive(it.render(short = false)) })
   }
 

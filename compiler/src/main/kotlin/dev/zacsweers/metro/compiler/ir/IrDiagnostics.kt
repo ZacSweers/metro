@@ -4,6 +4,9 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.api.fir.metroOriginData
+import dev.zacsweers.metro.compiler.compat.createCompat
+import dev.zacsweers.metro.compiler.compat.getEffectiveSeverityCompat
+import dev.zacsweers.metro.compiler.compat.supportsSourcelessIrDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
@@ -20,6 +23,7 @@ import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
 import org.jetbrains.kotlin.diagnostics.Severity
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.ir.util.sourceElement
@@ -118,7 +122,7 @@ private fun Severity.convertSeverity(): CompilerMessageSeverity =
     Severity.ERROR -> ERROR
     Severity.WARNING -> WARNING
     Severity.FIXED_WARNING -> FIXED_WARNING
-    Severity.STRONG_WARNING -> STRONG_WARNING
+    else -> STRONG_WARNING
   }
 
 internal fun <A : Any> IrMetroContext.reportCompat(
@@ -155,7 +159,7 @@ internal fun <A : Any> IrMetroContext.reportCompat(
       // val sourcelessFactory = factory.asSourcelessFactory()
       val sourcelessFactory = MetroDiagnostics.SOURCELESS_METRO_ERROR
       if (supportsSourcelessIrDiagnostics) {
-        diagnosticReporter.reportCompat(sourcelessFactory, a as String)
+        diagnosticReporter.report(sourcelessFactory, a as String)
       } else {
         val diagnostic =
           sourcelessFactory.createCompat(
@@ -210,7 +214,7 @@ internal fun <A : Any> IrMetroContext.reportCompat(
       }
     @Suppress("DEPRECATION") metroMessageCollector.report(severity, message, location)
   } else {
-    diagnosticReporter.reportAt(effectiveDeclaration, factory, a)
+    diagnosticReporter.at(effectiveDeclaration, effectiveDeclaration.file).report(factory, a)
   }
 
   if (reportedSeverity == Severity.ERROR) {

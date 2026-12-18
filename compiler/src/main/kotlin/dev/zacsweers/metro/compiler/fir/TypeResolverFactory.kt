@@ -2,13 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.diagnostics.ConeSimpleDiagnostic
 import org.jetbrains.kotlin.fir.diagnostics.DiagnosticKind
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.resolve.ScopeSession
 import org.jetbrains.kotlin.fir.resolve.SupertypeSupplier
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
@@ -52,7 +51,6 @@ public sealed interface MetroFirTypeResolver {
   public interface Factory {
     public fun create(classSymbol: FirClassLikeSymbol<*>): MetroFirTypeResolver?
 
-    context(compatContext: CompatContext)
     public fun create(functionSymbol: FirFunctionSymbol<*>): MetroFirTypeResolver?
 
     public companion object {
@@ -91,7 +89,6 @@ public sealed interface MetroFirTypeResolver {
       return ContributionTypeResolver(classSymbol.classId, enclosingScopes, fileResolver)
     }
 
-    context(compatContext: CompatContext)
     override fun create(functionSymbol: FirFunctionSymbol<*>): MetroFirTypeResolver? {
       if (functionSymbol.origin !is FirDeclarationOrigin.Source) {
         return externalResolver
@@ -116,8 +113,7 @@ public sealed interface MetroFirTypeResolver {
       return resolversByFile.getOrPut(file) {
         // Kotlin builds importing scopes from lowest to highest priority.
         val scopes = createImportingScopes(file, session, scopeSession).asReversed()
-        val configuration =
-          session.compatContext.createTypeResolutionConfigurationCompat(scopes, useSiteFile = file)
+        val configuration = TypeResolutionConfiguration(scopes, emptyList(), useSiteFile = file)
         LocalMetroFirTypeResolver(session, configuration)
       }
     }
@@ -172,7 +168,7 @@ public sealed interface MetroFirTypeResolver {
     MetroFirTypeResolver {
 
     private val configuration =
-      session.compatContext.createTypeResolutionConfigurationCompat(emptyList(), useSiteFile = null)
+      TypeResolutionConfiguration(emptyList(), emptyList(), useSiteFile = null)
 
     override fun resolveType(typeRef: FirTypeRef): ConeKotlinType {
       check(typeRef is FirUserTypeRef)
@@ -262,7 +258,7 @@ private val NULL_SENTINEL = Any()
  */
 internal fun MetroFirTypeResolver.Factory.forOwner(
   owner: FirClassLikeSymbol<*>,
-  resolver: CompatTypeResolver?,
+  resolver: PluginTypeResolver?,
 ): MetroFirTypeResolver? {
   if (resolver == null) {
     return create(owner)
@@ -273,7 +269,7 @@ internal fun MetroFirTypeResolver.Factory.forOwner(
 
 private class OwnerTypeResolver(
   private val owner: FirClassLikeSymbol<*>,
-  private val resolver: CompatTypeResolver,
+  private val resolver: PluginTypeResolver,
   private val factory: MetroFirTypeResolver.Factory,
 ) : MetroFirTypeResolver {
   override fun resolveType(typeRef: FirTypeRef): ConeKotlinType {
@@ -301,11 +297,11 @@ private class OwnerTypeResolver(
  * Resolves this type ref with Kotlin's owner [resolver]. Returns null if it can't be resolved or
  * resolves to an error type.
  */
-internal fun FirTypeRef.resolveInOwner(resolver: CompatTypeResolver?): FirResolvedTypeRef? =
+internal fun FirTypeRef.resolveInOwner(resolver: PluginTypeResolver?): FirResolvedTypeRef? =
   resolveInOwnerOrError(resolver)?.takeUnless { it.coneType is ConeErrorType }
 
 /** Resolves like [resolveInOwner] and keeps Kotlin's error types. */
-private fun FirTypeRef.resolveInOwnerOrError(resolver: CompatTypeResolver?): FirResolvedTypeRef? {
+private fun FirTypeRef.resolveInOwnerOrError(resolver: PluginTypeResolver?): FirResolvedTypeRef? {
   if (this is FirResolvedTypeRef) {
     return this
   }

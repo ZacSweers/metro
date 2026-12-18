@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.api.fir
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
@@ -62,7 +61,6 @@ import org.jetbrains.kotlin.name.FqName
  *     override fun create(
  *       session: FirSession,
  *       options: MetroOptions,
- *       compatContext: CompatContext,
  *     ): MetroContributionExtension = MyContributionExtension(session)
  *   }
  * }
@@ -132,14 +130,12 @@ public interface MetroContributionExtension {
      *
      * @param session The FIR session for this compilation
      * @param options Metro configuration options
-     * @param compatContext Access to version-specific Kotlin compiler APIs
      * @return A new extension instance, or null if this extension should not participate in this
      *   compilation
      */
     public fun create(
       session: FirSession,
       options: MetroOptions,
-      compatContext: CompatContext,
     ): MetroContributionExtension?
   }
 }

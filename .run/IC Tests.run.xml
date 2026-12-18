@@ -10,7 +10,7 @@
       </option>
       <option name="taskNames">
         <list>
-          <option value=":gradle-plugin:functionalTest" />
+          <option value=":gradle-plugin:defaultFunctionalTest" />
           <option value="--tests" />
           <option value="&quot;dev.zacsweers.metro.gradle.incremental.*&quot;" />
         </list>

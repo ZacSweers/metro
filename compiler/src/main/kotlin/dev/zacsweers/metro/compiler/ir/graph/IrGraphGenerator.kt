@@ -9,7 +9,6 @@ import dev.zacsweers.metro.compiler.DEFAULT_KEYS_PER_GRAPH_SHARD
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
@@ -48,7 +47,6 @@ import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.lookupClass
-import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
 import dev.zacsweers.metro.compiler.ir.metroMetadata
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.remapTypes
@@ -61,7 +59,6 @@ import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.suspendDoubleCheck
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
-import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.toProto
 import dev.zacsweers.metro.compiler.ir.transformers.addMemberInjection
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
@@ -82,6 +79,7 @@ import org.jetbrains.kotlin.descriptors.DescriptorVisibility
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.IrBlockBodyBuilder
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
+import org.jetbrains.kotlin.ir.builders.declarations.addBackingField
 import org.jetbrains.kotlin.ir.builders.declarations.addFunction
 import org.jetbrains.kotlin.ir.builders.declarations.addProperty
 import org.jetbrains.kotlin.ir.builders.irBlock
@@ -121,6 +119,7 @@ import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.properties
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.ir.util.statements
 import org.jetbrains.kotlin.load.java.JavaDescriptorVisibilities
 import org.jetbrains.kotlin.load.java.JvmAbi
@@ -263,7 +262,9 @@ internal class IrGraphGenerator(
     }
       .apply {
         graphPropertyData = GraphPropertyData(contextKey, type)
-        contextKey.typeKey.qualifier?.ir?.let { addAnnotationCompat(it.deepCopyWithSymbols()) }
+        contextKey.typeKey.qualifier?.ir?.let {
+          annotations += it.deepCopyWithSymbols()
+        }
       }
 
     return property.ensureInitialized(propertyKind, type)
@@ -775,7 +776,7 @@ internal class IrGraphGenerator(
   }
 
   private fun runtimeTraceCallableName(function: IrSimpleFunction): String {
-    val declaration = function.propertyIfAccessorCompat
+    val declaration = function.propertyIfAccessor
     return if (declaration is IrProperty) {
       declaration.name.asString()
     } else {
@@ -812,7 +813,7 @@ internal class IrGraphGenerator(
           visibility = DescriptorVisibilities.PRIVATE
         }
           .apply {
-            addBackingFieldCompat {
+            addBackingField {
               type = parentGraphType
               visibility = DescriptorVisibilities.PRIVATE
             }
@@ -1363,7 +1364,7 @@ internal class IrGraphGenerator(
           visibility = DescriptorVisibilities.INTERNAL
         }
           .apply {
-            addBackingFieldCompat {
+            addBackingField {
               type = shard.shardClass.typeWith()
               visibility = DescriptorVisibilities.PRIVATE
             }
@@ -2226,7 +2227,7 @@ internal class IrGraphGenerator(
     this.name = name.decapitalizeUS().asName()
     this.visibility = DescriptorVisibilities.PRIVATE
   }
-    .apply { this.addBackingFieldCompat { this.type = fieldType } }
+    .apply { addBackingField { type = fieldType } }
     .initFinal { initializerExpression() }
 
   private fun GraphNode.Local.implementOverrides(
@@ -2255,7 +2256,7 @@ internal class IrGraphGenerator(
       val irFunction = function.ir
       irFunction.apply {
         val declarationToFinalize =
-          irFunction.propertyIfAccessorCompat.expectAs<IrOverridableDeclaration<*>>()
+          irFunction.propertyIfAccessor.expectAs<IrOverridableDeclaration<*>>()
         if (declarationToFinalize.isFakeOverride) {
           declarationToFinalize.finalizeFakeOverride(graphClass.thisReceiverOrFail)
         }
@@ -2430,8 +2431,7 @@ internal class IrGraphGenerator(
         // original declarations and we need to implement their fake overrides here
         val irFunction = function.ir
         irFunction.apply {
-          val declarationToFinalize =
-            propertyIfAccessorCompat.expectAs<IrOverridableDeclaration<*>>()
+          val declarationToFinalize = propertyIfAccessor.expectAs<IrOverridableDeclaration<*>>()
           if (declarationToFinalize.isFakeOverride) {
             declarationToFinalize.finalizeFakeOverride(graphClass.thisReceiverOrFail)
           }
@@ -2455,7 +2455,7 @@ internal class IrGraphGenerator(
         val irFunction = function.ir
         irFunction.apply {
           val declarationToFinalize =
-            irFunction.propertyIfAccessorCompat.expectAs<IrOverridableDeclaration<*>>()
+            irFunction.propertyIfAccessor.expectAs<IrOverridableDeclaration<*>>()
           if (declarationToFinalize.isFakeOverride) {
             declarationToFinalize.finalizeFakeOverride(graphClass.thisReceiverOrFail)
           }

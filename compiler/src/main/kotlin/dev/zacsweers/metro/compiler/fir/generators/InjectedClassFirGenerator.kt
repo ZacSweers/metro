@@ -6,8 +6,6 @@ import dev.zacsweers.metro.compiler.MemberInjectorNames
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
 import dev.zacsweers.metro.compiler.capitalizeUS
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
@@ -37,6 +35,7 @@ import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.symbols.Symbols
+import org.jetbrains.kotlin.compiler.plugin.devkit.typeResolverCompat
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
@@ -45,6 +44,7 @@ import org.jetbrains.kotlin.fir.caches.firCachesFactory
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
+import org.jetbrains.kotlin.fir.declarations.builder.buildValueParameterCopy
 import org.jetbrains.kotlin.fir.declarations.hasAnnotation
 import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
@@ -60,10 +60,12 @@ import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.plugin.createCompanionObject
 import org.jetbrains.kotlin.fir.plugin.createConstructor
 import org.jetbrains.kotlin.fir.plugin.createDefaultPrivateConstructor
+import org.jetbrains.kotlin.fir.plugin.createMemberFunction
 import org.jetbrains.kotlin.fir.plugin.createNestedClass
 import org.jetbrains.kotlin.fir.plugin.createTopLevelClass
 import org.jetbrains.kotlin.fir.resolve.defaultType
@@ -91,8 +93,8 @@ import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.types.ConstantValueKind
 
 /** Generates factory and membersinjector declarations for `@Inject`-annotated classes. */
-internal class InjectedClassFirGenerator(session: FirSession, compatContext: CompatContext) :
-  FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+internal class InjectedClassFirGenerator(session: FirSession) :
+  FirDeclarationGenerationExtension(session) {
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.injectLikeAnnotationsPredicate)
@@ -262,7 +264,7 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
     @OptIn(SymbolInternals::class)
     fun parentClassHasMemberInjections(
       session: FirSession,
-      typeResolver: CompatTypeResolver?,
+      typeResolver: PluginTypeResolver?,
     ): Boolean {
       parentHasMemberInjections?.let {
         return it
@@ -516,7 +518,7 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
         // Supertypes are not yet resolved in this phase, so we
         // need to separately check them here
         val parentHasInjections =
-          injectedClass.parentClassHasMemberInjections(session, context.typeResolverCompat())
+          injectedClass.parentClassHasMemberInjections(session, context.typeResolverCompat)
 
         @OptIn(SymbolInternals::class)
         val classKind =
@@ -730,7 +732,7 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
             }
             @OptIn(SymbolInternals::class)
             contextParams +=
-              buildValueParameterCopyCompat(original.fir) {
+              buildValueParameterCopy(original.fir) {
                   name = original.name
                   origin = Keys.RegularParameter.origin
                   symbol = FirValueParameterSymbol()
@@ -749,7 +751,8 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
             )
           }
         }
-        .let { (it.symbol as FirNamedFunctionSymbol).let(::listOf) }
+        .symbol
+        .let(::listOf)
     }
 
     val targetClass =
@@ -846,7 +849,7 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
                   replaceAnnotationsSafe(annotations + staticAnnotations)
                 }
               }
-              .symbol as FirNamedFunctionSymbol
+              .symbol
           }
         }
     }
@@ -908,7 +911,7 @@ internal class InjectedClassFirGenerator(session: FirSession, compatContext: Com
       annotationTypeRef = anno.defaultType().toFirResolvedTypeRef()
 
       argumentMapping = buildAnnotationArgumentMapping {
-        mapping[Name.identifier("callableName")] =
+        mapping[Symbols.Names.callableName] =
           buildLiteralExpression(
             source = null,
             kind = ConstantValueKind.String,

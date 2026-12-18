@@ -5,7 +5,7 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.markAsCompanionBlockMember
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
@@ -31,6 +31,7 @@ import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.reserveName
 import dev.zacsweers.metro.compiler.symbols.Symbols
+import org.jetbrains.kotlin.compiler.plugin.devkit.typeResolverCompat
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
@@ -38,7 +39,7 @@ import org.jetbrains.kotlin.fir.caches.FirCache
 import org.jetbrains.kotlin.fir.caches.firCachesFactory
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
-import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.declarations.FirNamedFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
 import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.declarations.utils.isInterface
@@ -50,6 +51,7 @@ import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.plugin.createCompanionObject
 import org.jetbrains.kotlin.fir.plugin.createConstructor
 import org.jetbrains.kotlin.fir.plugin.createDefaultPrivateConstructor
+import org.jetbrains.kotlin.fir.plugin.createMemberFunction
 import org.jetbrains.kotlin.fir.plugin.createNestedClass
 import org.jetbrains.kotlin.fir.resolve.fullyExpandedType
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
@@ -208,8 +210,8 @@ import org.jetbrains.kotlin.name.StandardClassIds
  * `AppGraph.factory()`. `compatibility` mode generates both. Its receiverless creators delegate to
  * a matching companion creator. `none` mode omits creators.
  */
-internal class DependencyGraphFirGenerator(session: FirSession, compatContext: CompatContext) :
-  FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+internal class DependencyGraphFirGenerator(session: FirSession) :
+  FirDeclarationGenerationExtension(session) {
 
   companion object {
     private val PLACEHOLDER_SAM_FUNCTION = $$$"$$PLACEHOLDER_FOR_SAM".asName()
@@ -388,7 +390,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     factory: FirClassSymbol<*>,
     context: NestedClassGenerationContext,
   ) {
-    val resolver = context.typeResolverCompat() ?: return
+    val resolver = context.typeResolverCompat ?: return
     val function: FirFunctionSymbol<*> =
       factory.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>().singleOrNull() ?: return
 
@@ -730,7 +732,10 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
 
     // Adds our marker annotation, plus static annotations for companion creators. Creator markers
     // let downstream intrinsics discover the producer's entry points.
-    fun finishCreator(function: FirFunction, marksGraphCreator: Boolean): FirNamedFunctionSymbol {
+    fun finishCreator(
+      function: FirNamedFunction,
+      marksGraphCreator: Boolean,
+    ): FirNamedFunctionSymbol {
       val extraAnnotations = buildList {
         if (marksGraphCreator) {
           add(
@@ -749,11 +754,11 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
 
       val declaration =
         if (isBlockCreator) {
-          function.markAsCompanionBlockMemberCompat(owner)
+          function.markAsCompanionBlockMember(owner)
         } else {
           function
         }
-      return declaration.symbol as FirNamedFunctionSymbol
+      return declaration.symbol
     }
 
     fun generateSAMFunction(
@@ -816,7 +821,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
             // Kotlin's resolver works in the owner's scope, so only use it when that's the graph.
             val resolver =
               if (owner == graphClass) {
-                context.typeResolverCompat()
+                context.typeResolverCompat
               } else {
                 null
               }

@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.KtSourceElement
+import org.jetbrains.kotlin.compiler.plugin.devkit.pluginGenerated
 import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
 import org.jetbrains.kotlin.fir.FirImplementationDetail
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
@@ -21,20 +21,21 @@ import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.visitors.FirTransformer
 import org.jetbrains.kotlin.fir.visitors.FirVisitor
 
-context(compatContext: CompatContext)
 internal fun FirDeclaration.replaceAnnotationsSafe(newAnnotations: List<FirAnnotation>) {
   return replaceAnnotations(newAnnotations.copy(symbol))
 }
 
-context(compatContext: CompatContext)
 private fun List<FirAnnotation>.copy(newParent: FirBasedSymbol<*>): List<FirAnnotation> {
   return map { it.copy(newParent) }
 }
 
-context(compatContext: CompatContext)
 private fun FirAnnotation.copy(newParent: FirBasedSymbol<*>): FirAnnotation {
   if (this !is FirAnnotationCall) return this
-  return NonAcceptingFirAnnotationCall(compatContext, this, newParent)
+  return NonAcceptingFirAnnotationCall(this, newParent)
+}
+
+private interface FirAnnotationCallCompat {
+  @FirImplementationDetail fun replaceSource(newSource: KtSourceElement?)
 }
 
 /**
@@ -44,13 +45,11 @@ private fun FirAnnotation.copy(newParent: FirBasedSymbol<*>): FirAnnotation {
  * https://kotlinlang.slack.com/archives/C7L3JB43G/p1737173850965089
  */
 private class NonAcceptingFirAnnotationCall(
-  private val compatContext: CompatContext,
   private val delegate: FirAnnotationCall,
   override val containingDeclarationSymbol: FirBasedSymbol<*>,
-) : FirAnnotationCall() {
+) : FirAnnotationCall(), FirAnnotationCallCompat {
   override val source: KtSourceElement?
-    get() =
-      with(compatContext) { delegate.source?.fakeElementCompat(pluginGeneratedSourceElementKind) }
+    get() = delegate.source?.pluginGenerated()
 
   @UnresolvedExpressionTypeAccess
   override val coneTypeOrNull: ConeKotlinType?
@@ -82,7 +81,7 @@ private class NonAcceptingFirAnnotationCall(
 
   @FirImplementationDetail
   override fun replaceSource(newSource: KtSourceElement?) {
-    delegate.replaceSource(newSource)
+    // Ignored
   }
 
   override fun replaceConeTypeOrNull(newConeTypeOrNull: ConeKotlinType?) {

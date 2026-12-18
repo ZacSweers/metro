@@ -5,8 +5,6 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.calculateInitialCapacity
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import dev.zacsweers.metro.compiler.computeOriginClassIdChain
 import dev.zacsweers.metro.compiler.expectAs
@@ -50,6 +48,7 @@ import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.declarations.utils.visibility
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
+import org.jetbrains.kotlin.fir.extensions.PluginTypeResolver
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.moduleData
 import org.jetbrains.kotlin.fir.moduleVisibilityChecker
@@ -69,7 +68,6 @@ import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.classId
-import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.coneTypeOrNull
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.name.ClassId
@@ -82,9 +80,8 @@ import org.jetbrains.kotlin.platform.isWasm
  * [ContributionSupertypes], which [CompositeMetroFirDeclarationGenerationExtension] also uses for
  * graphs from Metro extensions.
  */
-internal class ContributedInterfaceSupertypeGenerator(
-  private val session: FirSession,
-) : FirSupertypeGenerator {
+internal class ContributedInterfaceSupertypeGenerator(session: FirSession) :
+  FirSupertypeGenerator(session) {
   // Session components become available after Kotlin has created the extensions.
   private val contributions
     get() = session.metroFirBuiltIns.contributionSupertypes
@@ -109,7 +106,7 @@ internal class ContributedInterfaceSupertypeGenerator(
   override fun computeAdditionalSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
     resolvedSupertypes: List<FirResolvedTypeRef>,
-    typeResolver: CompatTypeResolver,
+    typeResolver: PluginTypeResolver,
   ): List<ConeKotlinType> {
     return contributions.computeContributionSupertypes(
       classLikeDeclaration,
@@ -125,15 +122,14 @@ internal class ContributedInterfaceSupertypeGenerator(
  */
 internal class ContributionSupertypes(
   private val session: FirSession,
-  compatContext: CompatContext,
   private val loadExternalContributionExtensions:
-    (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
-) : CompatContext by compatContext {
+    (FirSession, MetroOptions) -> List<MetroContributionExtension>,
+) {
 
   /** External contribution extensions loaded via ServiceLoader. */
   private val externalContributionExtensions: List<MetroContributionExtension> by lazy {
     val options = session.metroFirBuiltIns.options
-    loadExternalContributionExtensions(session, options, this)
+    loadExternalContributionExtensions(session, options)
   }
 
   private val typeResolverFactory by lazy {
@@ -444,7 +440,7 @@ internal class ContributionSupertypes(
 
   fun computeContributionSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
-    ownerResolver: CompatTypeResolver?,
+    ownerResolver: PluginTypeResolver?,
     existingSupertypeClassIds: Set<ClassId>,
   ): List<ConeKotlinType> {
     val graphAnnotation = classLikeDeclaration.graphAnnotation() ?: return emptyList()

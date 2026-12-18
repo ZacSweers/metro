@@ -6,7 +6,7 @@ import com.intellij.openapi.util.TextRange
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.appendLineWithUnderlinedContent
-import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
+import dev.zacsweers.metro.compiler.compat.getAnnotation
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticSpan
 import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.Style
@@ -45,6 +45,7 @@ import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.ir.util.properties
+import org.jetbrains.kotlin.ir.util.propertyIfAccessor
 import org.jetbrains.kotlin.ir.util.sourceElement
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.psi.KtDeclaration
@@ -181,7 +182,7 @@ internal fun IrDeclarationWithName.toUnknownLocationContext(
 context(builder: StringBuilder)
 internal fun IrClass.renderForDiagnostic(
   short: Boolean,
-  annotations: MetroAnnotations<IrAnnotation>,
+  annotations: MetroAnnotations<MetroIrAnnotation>,
   underlineTypeKey: Boolean,
 ) {
   with(builder) {
@@ -211,7 +212,7 @@ internal fun StringBuilder.renderForDiagnostic(
   declaration: IrDeclarationParent,
   short: Boolean,
   typeKey: IrTypeKey,
-  annotations: MetroAnnotations<IrAnnotation>?,
+  annotations: MetroAnnotations<MetroIrAnnotation>?,
   parameters: Parameters,
   isProperty: Boolean?,
   underlineTypeKey: Boolean,
@@ -233,7 +234,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
   declaration: IrDeclarationParent,
   short: Boolean,
   typeKey: IrTypeKey? = null,
-  annotations: MetroAnnotations<IrAnnotation>? = null,
+  annotations: MetroAnnotations<MetroIrAnnotation>? = null,
   parameters: Parameters = Parameters.empty(),
   isProperty: Boolean? = null,
   underlineTypeKey: Boolean = false,
@@ -254,7 +255,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
       type = declaration.type
     }
     is IrFunction -> {
-      property = declaration.propertyIfAccessorCompat.expectAsOrNull<IrProperty>()
+      property = declaration.propertyIfAccessor.expectAsOrNull<IrProperty>()
       name = (property ?: declaration).name
       type = declaration.returnType
     }
@@ -395,7 +396,7 @@ private fun StringBuilder.renderForDiagnosticImpl(
 internal fun StringBuilder.renderForDiagnostic(
   declaration: IrOverridableDeclaration<*>,
   short: Boolean = false,
-  annotations: MetroAnnotations<IrAnnotation>? = null,
+  annotations: MetroAnnotations<MetroIrAnnotation>? = null,
 ) {
   val function =
     when (declaration) {
@@ -425,7 +426,7 @@ internal fun StringBuilder.renderForDiagnostic(
  */
 internal fun IrOverridableDeclaration<*>.renderLocationDiagnostic(
   shortLocation: Boolean = MetroOptions.SystemProperties.SHORTEN_LOCATIONS,
-  annotations: MetroAnnotations<IrAnnotation>? = null,
+  annotations: MetroAnnotations<MetroIrAnnotation>? = null,
   short: Boolean = false,
 ): LocationDiagnostic {
   val sourceDeclaration = sourceDeclarationForDiagnostic()
@@ -523,7 +524,7 @@ private fun IrOverridableDeclaration<*>.sourceDeclarationForDiagnostic(): IrDecl
   return when (this) {
     is IrProperty -> sourceClass.properties.firstOrNull { it.name == name }
     is IrSimpleFunction -> {
-      val property = propertyIfAccessorCompat.expectAsOrNull<IrProperty>()
+      val property = propertyIfAccessor.expectAsOrNull<IrProperty>()
       if (property != null) {
         sourceClass.properties.firstOrNull { it.name == property.name }
       } else {
@@ -536,7 +537,7 @@ private fun IrOverridableDeclaration<*>.sourceDeclarationForDiagnostic(): IrDecl
 }
 
 private fun StringBuilder.renderAnnotations(
-  annotations: MetroAnnotations<IrAnnotation>,
+  annotations: MetroAnnotations<MetroIrAnnotation>,
   short: Boolean,
   isClass: Boolean,
 ) {

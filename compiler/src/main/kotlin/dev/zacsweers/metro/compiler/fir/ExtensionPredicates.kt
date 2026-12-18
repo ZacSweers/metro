@@ -6,28 +6,33 @@ import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.asFqNames
 import dev.zacsweers.metro.compiler.circuit.CircuitClassIds
 import dev.zacsweers.metro.compiler.circuit.CircuitCodegenTarget
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.hilt.HiltSymbols
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
 import dev.zacsweers.metro.compiler.symbols.Symbols
+import org.jetbrains.kotlin.compiler.plugin.devkit.matchingCompat
 import org.jetbrains.kotlin.fir.extensions.predicate.DeclarationPredicate
+import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.annotated
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.parentAnnotated
 
-internal class ExtensionPredicates(private val classIds: ClassIds, compatContext: CompatContext) {
+internal class ExtensionPredicates(private val classIds: ClassIds) {
 
-  // Hilt and Circuit predicates live here because their declaration filters need a CompatContext.
-  internal val installInPredicate =
-    compatContext.matchingClasses(annotated(HiltSymbols.InstallIn.asSingleFqName()))
+  internal val installInPredicate = LookupPredicate.create {
+    annotated(HiltSymbols.InstallIn.asSingleFqName()).matchingCompat(CLASS)
+  }
 
-  internal val circuitInjectPredicate =
-    compatContext.matchingClassesOrTopLevelFunctions(
-      annotated(CircuitCodegenTarget.entries.mapToSet { it.injectAnnotation.asSingleFqName() }),
-    )
+  internal val circuitInjectPredicate = run {
+    val predicate =
+      annotated(CircuitCodegenTarget.entries.mapToSet { it.injectAnnotation.asSingleFqName() })
+    LookupPredicate.create {
+      predicate.matchingCompat(CLASS) or predicate.matchingCompat(TOP_LEVEL_FUNCTION)
+    }
+  }
 
-  internal val circuitSerializablePredicate =
-    compatContext.matchingClasses(annotated(CircuitClassIds.CircuitSerializable.asSingleFqName()))
+  internal val circuitSerializablePredicate = LookupPredicate.create {
+    annotated(CircuitClassIds.CircuitSerializable.asSingleFqName()).matchingCompat(CLASS)
+  }
 
   // Lets us register and resolve any annotations that are qualifiers
   internal val qualifiersPredicate = DeclarationPredicate.create {
@@ -41,8 +46,9 @@ internal class ExtensionPredicates(private val classIds: ClassIds, compatContext
     annotated(classIds.bindingContainerAnnotations.asFqNames())
   internal val originPredicate = annotated(classIds.originAnnotations.asFqNames())
   internal val dependencyGraphPredicate = annotated(classIds.dependencyGraphAnnotations.asFqNames())
-  internal val graphExtensionPredicate =
-    compatContext.matchingClasses(annotated(classIds.graphExtensionAnnotations.asFqNames()))
+  internal val graphExtensionPredicate = LookupPredicate.create {
+    annotated(classIds.graphExtensionAnnotations.asFqNames()).matchingCompat(CLASS)
+  }
   internal val graphExtensionFactoryPredicate =
     annotated(classIds.graphExtensionFactoryAnnotations.asFqNames())
 
@@ -55,13 +61,14 @@ internal class ExtensionPredicates(private val classIds: ClassIds, compatContext
   internal val dependencyGraphCompanionPredicate =
     parentAnnotated(classIds.dependencyGraphAnnotations.asFqNames())
 
-  internal val contributesAnnotationPredicate =
-    compatContext.matchingClasses(annotated(classIds.allContributesAnnotations.asFqNames()))
+  internal val contributesAnnotationPredicate = LookupPredicate.create {
+    annotated(classIds.allContributesAnnotations.asFqNames()).matchingCompat(CLASS)
+  }
 
-  internal val contributesBindingLikeAnnotationsPredicate =
-    compatContext.matchingClasses(
-      annotated(classIds.contributesBindingLikeAnnotationsWithContainers.asFqNames()),
-    )
+  internal val contributesBindingLikeAnnotationsPredicate = LookupPredicate.create {
+    annotated(classIds.contributesBindingLikeAnnotationsWithContainers.asFqNames())
+      .matchingCompat(CLASS)
+  }
 
   internal val providesAnnotationPredicate = annotated(classIds.providesAnnotations.asFqNames())
 
@@ -69,9 +76,10 @@ internal class ExtensionPredicates(private val classIds: ClassIds, compatContext
     if (classIds.topLevelFunctionInjectAnnotations.isEmpty()) {
       null
     } else {
-      compatContext.matchingTopLevelFunctions(
-        annotated(classIds.topLevelFunctionInjectAnnotations.asFqNames()),
-      )
+      LookupPredicate.create {
+        annotated(classIds.topLevelFunctionInjectAnnotations.asFqNames())
+          .matchingCompat(TOP_LEVEL_FUNCTION)
+      }
     }
 
   internal val injectLikeAnnotationsPredicate =
