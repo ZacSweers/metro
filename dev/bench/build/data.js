@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797570034085,
+  "lastUpdate": 1797573817238,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30856,6 +30856,62 @@ window.BENCHMARK_DATA = {
             "value": 12849.983,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +1.16%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "3c5a224a~1",
+          "message": "[before] Update to Gradle 9.9.4 (#3304)",
+          "timestamp": "2026-12-18T05:06:12Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/3c5a224ad25e15b6b617832a6f8a6afc107fb8da"
+        },
+        "date": 1797573817238,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15937.429999999998,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "3c5a224ad25e15b6b617832a6f8a6afc107fb8da",
+          "message": "[after] Update to Gradle 9.9.4 (#3304)",
+          "timestamp": "2026-12-18T05:06:12Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/3c5a224ad25e15b6b617832a6f8a6afc107fb8da"
+        },
+        "date": 1797573817239,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15424.385999999999,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -3.22%"
           }
         ]
       }

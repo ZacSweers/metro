@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797570033892,
+  "lastUpdate": 1797573817048,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -30856,6 +30856,62 @@ window.BENCHMARK_DATA = {
             "value": 0.09620867749294766,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: +4.26%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "3c5a224a~1",
+          "message": "[before] Update to Gradle 9.9.4 (#3304)",
+          "timestamp": "2026-12-18T05:06:12Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/3c5a224ad25e15b6b617832a6f8a6afc107fb8da"
+        },
+        "date": 1797573817048,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.07348613253773381,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "3c5a224ad25e15b6b617832a6f8a6afc107fb8da",
+          "message": "[after] Update to Gradle 9.9.4 (#3304)",
+          "timestamp": "2026-12-18T05:06:12Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/3c5a224ad25e15b6b617832a6f8a6afc107fb8da"
+        },
+        "date": 1797573817049,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.07782785930452958,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +5.91%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
