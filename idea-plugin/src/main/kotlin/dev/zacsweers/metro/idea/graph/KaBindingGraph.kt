@@ -157,7 +157,7 @@ internal class KaBindingGraph(
         resolved
       },
       errorReporter = this,
-      missingBindingDiagnosticDetails = ::missingBindingDiagnosticDetails,
+      missingBindingDiagnosticDetails = { key, _ -> missingBindingDiagnosticDetails(key) },
       findSuspendCycleKey = ::findSuspendCycleKey,
       bindingLocationDiagnostic = sources::locationDiagnostic,
       // Rejected derivations get their own report in validateBindings.

@@ -839,6 +839,8 @@ internal class DependencyGraphTransformer(
         .filter { !it.hasErrors }
         .map { child ->
           ChildGraphScopeInfo(
+            graphName = child.node.sourceGraph.sourceGraphIfMetroGraph.name.asString(),
+            directlyProvidedKeys = child.node.directlyProvidedKeys,
             reachableKeys = child.sealResult.reachableKeys,
             scopeNames = child.node.aggregationScopes,
           )
