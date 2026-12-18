@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797525690852,
+  "lastUpdate": 1797570034085,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30800,6 +30800,62 @@ window.BENCHMARK_DATA = {
             "value": 16391.727,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -3.45%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "8cce108b~1",
+          "message": "[before] Indicate when an extension has a matching binding ",
+          "timestamp": "2026-12-18T04:09:51Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/8cce108b47c06262a98b410f37d712fc9ecccbdd"
+        },
+        "date": 1797570034085,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 12702.672,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "8cce108b47c06262a98b410f37d712fc9ecccbdd",
+          "message": "[after] Indicate when an extension has a matching binding ",
+          "timestamp": "2026-12-18T04:09:51Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/8cce108b47c06262a98b410f37d712fc9ecccbdd"
+        },
+        "date": 1797570034086,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 12849.983,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +1.16%"
           }
         ]
       }
