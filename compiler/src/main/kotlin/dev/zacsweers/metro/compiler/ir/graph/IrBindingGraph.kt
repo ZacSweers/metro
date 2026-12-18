@@ -150,6 +150,8 @@ private class EffectiveMapKey(private val identity: Any) {
 private data class MapClassKey(val classId: ClassId, val arrayComponent: MapClassKey? = null)
 
 internal data class ChildGraphScopeInfo(
+  val graphName: String,
+  val directlyProvidedKeys: Set<IrTypeKey>,
   val reachableKeys: Set<IrTypeKey>,
   val scopeNames: Set<ClassId>,
 )
@@ -832,12 +834,16 @@ internal class IrBindingGraph(
     fun finish(output: AnalysisOutput): BindingGraphResult = finishGraph(graph.finish(output))
   }
 
+  private var childGraphScopes: List<ChildGraphScopeInfo> = emptyList()
+
   /** Resolves bindings and captures the callbacks that must run on the main compiler thread. */
   context(traceScope: TraceScope)
   fun prepareSeal(
     childGraphScopes: List<ChildGraphScopeInfo> = emptyList(),
     onError: (List<GraphError>) -> Unit,
   ): PreparedSeal {
+    this.childGraphScopes = childGraphScopes
+
     // Full validation reports conflicts for keys that nothing requests too, like duplicates.
     if (metroContext.options.enableFullBindingGraphValidation) {
       for (conflict in bindingLookup.findRegisteredMultibindingConflicts()) {
@@ -889,7 +895,7 @@ internal class IrBindingGraph(
       }
 
     return PreparedSeal(prepared) { topologyResult ->
-      finishSeal(topologyResult, childGraphScopes, onError)
+      finishSeal(topologyResult, onError)
     }
   }
 
@@ -897,7 +903,6 @@ internal class IrBindingGraph(
   context(traceScope: TraceScope)
   private fun finishSeal(
     topologyResult: GraphTopology<IrTypeKey>,
-    childGraphScopes: List<ChildGraphScopeInfo>,
     onError: (List<GraphError>) -> Unit,
   ): BindingGraphResult {
     val sortedKeys = topologyResult.sortedKeys
@@ -1284,7 +1289,7 @@ internal class IrBindingGraph(
     return functionProviderMigrationHint(functionRawType)
   }
 
-  private fun missingBindingHints(key: IrTypeKey): MissingBindingHints {
+  private fun missingBindingHints(key: IrTypeKey, requester: IrTypeKey?): MissingBindingHints {
     if (key.type.hasErrorTypes()) {
       return MissingBindingHints(
         notes =
@@ -1320,6 +1325,38 @@ internal class IrBindingGraph(
           Note.note(
             "a binding for '${key.renderForDiagnostic(short = true)}' exists in a parent graph but is marked " +
               "@GraphPrivate and cannot be accessed from this graph",
+          ),
+        )
+      }
+
+      val matches = childGraphScopes.filter { key in it.directlyProvidedKeys }
+      if (matches.isNotEmpty()) {
+        val extensions =
+          if (matches.size == 1) {
+            "graph extension '${matches.single().graphName}'"
+          } else {
+            val names = matches.dropLast(1).joinToString { "'${it.graphName}'" }
+            val comma =
+              if (matches.size > 2) {
+                ","
+              } else {
+                ""
+              }
+
+            "graph extensions $names$comma and '${matches.last().graphName}'"
+          }
+
+        val target =
+          if (requester == null) {
+            "the request"
+          } else {
+            "the binding for '${requester.renderForDiagnostic(short = true)}'"
+          }
+
+        add(
+          Note.help(
+            "a binding for '${key.renderForDiagnostic(short = true)}' exists in $extensions. " +
+              "However, the parent graph can't access it. To use it, move $target into the relevant extension.",
           ),
         )
       }

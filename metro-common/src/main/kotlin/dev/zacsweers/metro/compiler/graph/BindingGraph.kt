@@ -83,9 +83,11 @@ public open class MutableBindingGraph<
       emptySet()
     },
   private val errorReporter: ErrorReporter<BindingStack> = ErrorReporter.throwing(),
-  private val missingBindingDiagnosticDetails: (key: TypeKey) -> MissingBindingHints = {
-    MissingBindingHints()
-  },
+  private val missingBindingDiagnosticDetails:
+    (key: TypeKey, requester: TypeKey?) -> MissingBindingHints =
+    { _, _ ->
+      MissingBindingHints()
+    },
   /**
    * Returns a key in a hard cycle that requires suspend initialization, or null when the cycle is
    * synchronous. Called only after a hard cycle has been found.
@@ -833,7 +835,9 @@ public open class MutableBindingGraph<
     }
 
     if (reportedMissingKeys.add(typeKey)) {
-      val hints = missingBindingDiagnosticDetails(typeKey)
+      // The entry after the missing dependency identifies the binding that requested it.
+      val requester = bindingStack.entries.getOrNull(1)?.displayTypeKey
+      val hints = missingBindingDiagnosticDetails(typeKey, requester)
       val isAnyType = typeKey.isUnqualifiedAny
       val graphName = bindingStack.graphFqName.takeIf { it != FqName.ROOT }?.shortName()?.asString()
 
