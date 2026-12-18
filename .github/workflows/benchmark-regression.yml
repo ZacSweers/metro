@@ -51,6 +51,12 @@ jobs:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           cache-read-only: true
 
+      - name: Warm up DevKit jar index dependencies
+        # See scripts/run-ci-gradle.sh for why this is necessary. Run it before the baseline
+        # checkout: build outputs are untracked, so they survive the checkout and serve both
+        # benchmark runs.
+        run: ./scripts/run-ci-gradle.sh :compiler:prepareWriteJarIndexDependencies --quiet
+
       # Run baseline benchmark
       - name: Checkout baseline (${{ steps.refs.outputs.baseline_name }})
         run: git checkout ${{ steps.refs.outputs.baseline_ref }}
@@ -380,6 +386,12 @@ jobs:
 
       - name: Install gradle-profiler
         run: ./benchmark/install-gradle-profiler.sh
+
+      - name: Warm up DevKit jar index dependencies
+        # See scripts/run-ci-gradle.sh for why this is necessary. Run it before the baseline
+        # checkout: build outputs are untracked, so they survive the checkout and serve both
+        # benchmark runs.
+        run: ./scripts/run-ci-gradle.sh :compiler:prepareWriteJarIndexDependencies --quiet
 
       # Run baseline benchmark
       - name: Checkout baseline (${{ steps.refs.outputs.baseline_name }})

@@ -651,7 +651,10 @@ jobs:
         if: runner.os == 'Windows'
         # `all` exercises every KmpTarget entry on this OS — host native is OS-specific (macosArm64,
         # mingwX64, etc.), so each runner covers a different native target naturally.
-        run: ./gradlew :runtime:runtime:allTests :runtime:runtime-coroutines:allTests :gradle-plugin:defaultFunctionalTest --continue --quiet -Pmetro.functionalTestKmpTarget=all
+        run: |
+          # See scripts/run-ci-gradle.sh for why this warm-up invocation is necessary.
+          ./gradlew :compiler:prepareWriteJarIndexDependencies --quiet
+          ./gradlew :runtime:runtime:allTests :runtime:runtime-coroutines:allTests :gradle-plugin:defaultFunctionalTest --continue --quiet -Pmetro.functionalTestKmpTarget=all
 
       # This run covers the committed npm locks on every host.
       # The separate samples job regenerates its locks first.
@@ -700,6 +703,8 @@ jobs:
 
       - name: Build Metro benchmark
         run: |
+          # See scripts/run-ci-gradle.sh for why this warm-up invocation is necessary.
+          ./scripts/run-ci-gradle.sh :compiler:prepareWriteJarIndexDependencies --quiet
           cd benchmark
           ./run_benchmarks.sh metro --build-only
 

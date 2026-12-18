@@ -127,6 +127,7 @@ case "$1" in
        done
 
        export PUBLISHING=true
+       # See scripts/run-ci-gradle.sh for why this warm-up invocation is necessary.
        if [[ "$local" = true ]]; then
            if [[ -z "$version" ]]; then
                echo "Version required for local publish"
@@ -134,9 +135,11 @@ case "$1" in
            fi
 
            echo "Publishing version $version locally..."
+           ./gradlew :compiler:prepareWriteJarIndexDependencies --quiet -PVERSION_NAME="${version}"
            ./gradlew publishToMavenLocal :runtime:publishToMavenLocalLibraries -x dokkaGeneratePublicationHtml -PVERSION_NAME="${version}" -PRELEASE_SIGNING_ENABLED=false --rerun-tasks
        else
            echo "Publishing version $version..."
+           ./gradlew :compiler:prepareWriteJarIndexDependencies --quiet
            ./gradlew publish :runtime:publishLibraries -x dokkaGeneratePublicationHtml
        fi
        ;;

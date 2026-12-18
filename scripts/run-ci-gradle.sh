@@ -101,6 +101,27 @@ if [[ "${RUNNER_OS:-}" == "macOS" ]]; then
   gradle_jvm_args+=" -Dkotlin.daemon.options=autoshutdownIdleSeconds=60"
 fi
 
+# DevKit's `writeJarIndex` reads the compiler's dependency jars during configuration-cache store
+# and at execution. Fresh runners don't have the local project jars yet, so build them in this
+# separate invocation first. The -P and -D flags select the same jars the main invocation
+# resolves (VERSION_NAME and defaultTestVersion overrides). Only the root build has the task, so
+# skip invocations that target another build with -p.
+if [[ " $* " != *" -p "* ]]; then
+  prepare_flags=()
+  for arg in "$@"; do
+    case "$arg" in
+      -P*|-D*) prepare_flags+=("$arg") ;;
+    esac
+  done
+  ./gradlew \
+    "--max-workers=$gradle_max_workers" \
+    "-Dorg.gradle.jvmargs=$gradle_jvm_args" \
+    -Pkotlin.daemon.jvmargs=-Xmx2g \
+    :compiler:prepareWriteJarIndexDependencies \
+    --quiet \
+    ${prepare_flags[@]+"${prepare_flags[@]}"}
+fi
+
 ./gradlew \
   "--max-workers=$gradle_max_workers" \
   "-Dorg.gradle.jvmargs=$gradle_jvm_args" \

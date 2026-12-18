@@ -72,7 +72,10 @@ jobs:
           konan: true
 
       - name: Publish Metro to functionalTestRepo
-        run: ./gradlew :installForFunctionalTest --quiet
+        run: |
+          # See scripts/run-ci-gradle.sh for why this warm-up invocation is necessary.
+          ./gradlew :compiler:prepareWriteJarIndexDependencies --quiet
+          ./gradlew :installForFunctionalTest --quiet
 
       - name: Upload Metro artifacts
         uses: actions/upload-artifact@v7

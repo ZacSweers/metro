@@ -88,6 +88,7 @@ extra["metroSettingsRepositories"] =
         includeModule("com.github.node-gradle", "gradle-node-plugin")
         includeModule("org.jetbrains.kotlin.compiler.plugin.devkit", "settings")
         includeModule("org.jetbrains.kotlin.compiler.plugin.devkit", "plugins")
+        includeModule("org.jetbrains.kotlin.compiler.plugin.devkit", "version-resolution")
       }
 
     fun RepositoryHandler.addMetroRepositories(forPlugins: Boolean) {

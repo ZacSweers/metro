@@ -89,6 +89,7 @@ pluginDevKit {
 
 val compilerFixtureClasspath =
   configurations.create("compilerFixtureClasspath") {
+    isCanBeConsumed = false
     attributes { attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME)) }
   }
 
