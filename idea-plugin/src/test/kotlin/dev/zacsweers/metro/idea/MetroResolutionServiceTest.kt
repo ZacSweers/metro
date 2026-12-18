@@ -189,7 +189,11 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
 
   /** Reads the revision after all PSI events from the preceding write have been classified. */
   private fun MetroResolutionService.awaitSourceInvalidationRevision(): Long {
-    return runBlocking { withTimeout(30_000) { pendingSourceInvalidationRevision() } }
+    // Keep the EDT free so IntelliJ can enter smart mode for PSI classification.
+    val revision = CompletableFuture.supplyAsync {
+      runBlocking { pendingSourceInvalidationRevision() }
+    }
+    return PlatformTestUtil.waitForFuture(revision, 30_000)
   }
 
   fun testQueuedPresentationRequestsUseLatestBindingsAndReusePublishedBundles() {
