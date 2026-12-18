@@ -159,7 +159,10 @@ jobs:
       METRO_TEST_OMIT_REDUNDANT_MIRRORS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.default_kotlin_version || matrix.kotlin-compiler == needs.generate-matrix.outputs.latest_kotlin_version }}
       # Register one Kotlin version only (see configure() in build-logic/src/main/kotlin/DevKit.kt)
       METRO_TEST_SINGLE_VERSION: true
-      METRO_TEST_VERSION_ARGS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.bootstrap_kotlin_version && '-Pkotlin.compiler.plugin.devkit.useLatestBootstrap=true' || format('-Pkotlin.compiler.plugin.devkit.defaultTestVersion={0}', matrix.kotlin-compiler) }}
+      # The bootstrap build is a dev version, which DevKit's defaultTestVersion property classifies
+      # as an IDE version. Pin it through the kotlin_version property instead, which registers it as
+      # a CLI version.
+      METRO_TEST_VERSION_ARGS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.bootstrap_kotlin_version && format('-Pkotlin_version={0}', matrix.kotlin-compiler) || format('-Pkotlin.compiler.plugin.devkit.defaultTestVersion={0}', matrix.kotlin-compiler) }}
     permissions:
       contents: read
 
@@ -216,7 +219,10 @@ jobs:
       METRO_TEST_OMIT_REDUNDANT_MIRRORS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.default_kotlin_version || matrix.kotlin-compiler == needs.generate-matrix.outputs.latest_kotlin_version }}
       # Register one Kotlin version only (see configure() in build-logic/src/main/kotlin/DevKit.kt)
       METRO_TEST_SINGLE_VERSION: true
-      METRO_TEST_VERSION_ARGS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.bootstrap_kotlin_version && '-Pkotlin.compiler.plugin.devkit.useLatestBootstrap=true' || format('-Pkotlin.compiler.plugin.devkit.defaultTestVersion={0}', matrix.kotlin-compiler) }}
+      # The bootstrap build is a dev version, which DevKit's defaultTestVersion property classifies
+      # as an IDE version. Pin it through the kotlin_version property instead, which registers it as
+      # a CLI version.
+      METRO_TEST_VERSION_ARGS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.bootstrap_kotlin_version && format('-Pkotlin_version={0}', matrix.kotlin-compiler) || format('-Pkotlin.compiler.plugin.devkit.defaultTestVersion={0}', matrix.kotlin-compiler) }}
       METRO_TESTKIT_CONFIGURATION_CACHE: ${{ matrix.kotlin-compiler != needs.generate-matrix.outputs.default_kotlin_version }}
       # A fixed version gives local publications stable filenames and wins over transitive Metro releases.
       METRO_TESTKIT_VERSION: 9999.0.0-testkit
@@ -361,7 +367,9 @@ jobs:
         suite: ${{ fromJSON(github.ref != 'refs/heads/main' && '["smoke"]' || '["standard", "fast-init", "contribution-providers"]') }}
     env:
       # PR smoke tests use the default compiler. Main runs the full JS suites with the latest compiler.
-      METRO_LATEST_VERSION_ARGS: ${{ needs.generate-matrix.outputs.latest_kotlin_version == needs.generate-matrix.outputs.bootstrap_kotlin_version && '-Pkotlin.compiler.plugin.devkit.useLatestBootstrap=true' || format('-Pkotlin.compiler.plugin.devkit.defaultTestVersion={0}', needs.generate-matrix.outputs.latest_kotlin_version) }}
+      # When the latest version is the bootstrap build, pin it through the kotlin_version property:
+      # it's a dev version, which DevKit's defaultTestVersion property classifies as an IDE version.
+      METRO_LATEST_VERSION_ARGS: ${{ needs.generate-matrix.outputs.latest_kotlin_version == needs.generate-matrix.outputs.bootstrap_kotlin_version && format('-Pkotlin_version={0}', needs.generate-matrix.outputs.latest_kotlin_version) || format('-Pkotlin.compiler.plugin.devkit.defaultTestVersion={0}', needs.generate-matrix.outputs.latest_kotlin_version) }}
       # Register one Kotlin version only (see configure() in build-logic/src/main/kotlin/DevKit.kt)
       METRO_TEST_SINGLE_VERSION: true
     permissions:

@@ -72,7 +72,7 @@ Tests are spread across a few areas.
 
 ### Versions
 
-To test different versions of Kotlin (backed by the `:compiler-compat` system, see its README for more details), set the `kotlin.compiler.plugin.devkit.defaultTestVersion` property to the Kotlin version you want to test. This is automatically used by the `defaultTest`/`defaultFunctionalTest` tasks in `:compiler`, `:compiler-tests`, and `:gradle-plugin` functional tests when specified.
+To test different versions of Kotlin (backed by the `:compiler-compat` system, see its README for more details), set the `kotlin.compiler.plugin.devkit.defaultTestVersion` property to the Kotlin version you want to test. This is automatically used by the `defaultTest`/`defaultFunctionalTest` tasks in `:compiler`, `:compiler-tests`, and `:gradle-plugin` functional tests when specified. Kotlin dev builds, such as `2.5.20-dev-6103`, don't work with that property because DevKit classifies every dev version as an IDE version. Set the `kotlin_version` property to the build instead; DevKit.kt in `build-logic` registers it as a CLI version.
 
 ### Local Publishing
 
