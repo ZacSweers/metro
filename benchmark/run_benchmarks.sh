@@ -59,6 +59,9 @@ INCLUDE_BASELINES=false
 # Profile options to pass to gradle-profiler (e.g., "jfr", "async-profiler-heap")
 PROFILE_OPTIONS=()
 PROFILER_GRADLE_USER_HOME="${BENCHMARK_GRADLE_USER_HOME:-$SCRIPT_DIR/tmp/gradle-profiler-home}"
+# Extra Gradle arguments appended to the build-only invocation. CI sets this to apply the same
+# worker and heap caps as scripts/run-ci-gradle.sh, since GitHub runners have limited memory.
+BENCHMARK_BUILD_GRADLE_ARGS="${BENCHMARK_BUILD_GRADLE_ARGS:-}"
 BENCHMARK_MIN_IDLE_PERCENT="${BENCHMARK_MIN_IDLE_PERCENT:-85}"
 BENCHMARK_IDLE_SAMPLES="${BENCHMARK_IDLE_SAMPLES:-3}"
 BENCHMARK_IDLE_TIMEOUT_SECONDS="${BENCHMARK_IDLE_TIMEOUT_SECONDS:-600}"
@@ -1268,7 +1271,7 @@ run_benchmarks_for_ref() {
         verify_and_capture_workload_manifest "$mode" "$ref_dir" "$count"
         if [ "$build_only" = true ]; then
             print_status "Build-only mode: running ./gradlew :app:component:run --quiet"
-            if ! ./gradlew :app:component:run --quiet; then
+            if ! ./gradlew :app:component:run --quiet ${BENCHMARK_BUILD_GRADLE_ARGS}; then
                 print_error "Build failed for $mode"
                 return 1
             fi
