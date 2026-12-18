@@ -87,7 +87,9 @@ constructor(private val project: Project, objects: ObjectFactory) {
           @OptIn(ExperimentalWasmDsl::class)
           wasmWasi {
             binaries.executable()
-            nodejs()
+            @Suppress("DEPRECATION") nodejs()
+            // TODO after raising to 2.5.0 we can do this
+            // wasmtime()
           }
         }
 
@@ -117,10 +119,10 @@ constructor(private val project: Project, objects: ObjectFactory) {
           mingwX64()
           if (!requiresAndroidXDeps) {
             iosX64()
-            androidNativeArm32()
-            androidNativeArm64()
-            androidNativeX86()
-            androidNativeX64()
+            @Suppress("DEPRECATION") androidNativeArm32()
+            @Suppress("DEPRECATION") androidNativeArm64()
+            @Suppress("DEPRECATION") androidNativeX86()
+            @Suppress("DEPRECATION") androidNativeX64()
             watchosDeviceArm64()
           }
         }
