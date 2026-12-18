@@ -17,7 +17,9 @@ for arg in "$@"; do
 done
 
 echo "🔍 Reading registered test versions..."
-versions_out=$(./scripts/run-ci-gradle.sh :compiler-tests:printTestVersions --quiet)
+# --skip-prepare: printTestVersions only reads the registered test versions, so it never reaches
+# DevKit's writeJarIndex task and doesn't need the jar index warm-up in run-ci-gradle.sh.
+versions_out=$(./scripts/run-ci-gradle.sh --skip-prepare :compiler-tests:printTestVersions --quiet)
 
 all_versions=()
 cli_versions=()

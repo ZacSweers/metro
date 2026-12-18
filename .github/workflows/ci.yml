@@ -72,7 +72,8 @@ jobs:
     name: "⊹ generate compiler matrix ⊹"
     needs: changes
     if: needs.changes.outputs.full == 'true'
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     outputs:
       matrix: ${{ steps.generate.outputs.matrix }}
       functional-matrix: ${{ steps.generate.outputs.functional-matrix }}

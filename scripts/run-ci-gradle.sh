@@ -90,6 +90,17 @@ if [[ "${RUNNER_DEBUG:-0}" == "1" ]]; then
   trap cleanup EXIT
 fi
 
+# `--skip-prepare` skips the jar index warm-up below. Pass it for invocations that never reach
+# DevKit's `writeJarIndex` task, such as :compiler-tests:printTestVersions.
+skip_prepare=false
+gradle_args=()
+for arg in "$@"; do
+  case "$arg" in
+    --skip-prepare) skip_prepare=true ;;
+    *) gradle_args+=("$arg") ;;
+  esac
+done
+
 gradle_jvm_args="-Xmx4g -Dfile.encoding=UTF-8 --enable-native-access=ALL-UNNAMED"
 gradle_max_workers=4
 if [[ "${RUNNER_OS:-}" == "macOS" ]]; then
@@ -104,15 +115,21 @@ fi
 # DevKit's `writeJarIndex` reads the compiler's dependency jars during configuration-cache store
 # and at execution. Fresh runners don't have the local project jars yet, so build them in this
 # separate invocation first. The -P and -D flags select the same jars the main invocation
-# resolves (VERSION_NAME and defaultTestVersion overrides). Only the root build has the task, so
-# skip invocations that target another build with -p.
-if [[ " $* " != *" -p "* ]]; then
+# resolves (VERSION_NAME and defaultTestVersion overrides).
+targets_root_build=true
+if [[ " $* " == *" -p "* ]]; then
+  # Only the root build has the prepare task.
+  targets_root_build=false
+fi
+
+if [[ "$targets_root_build" == true && "$skip_prepare" == false ]]; then
   prepare_flags=()
-  for arg in "$@"; do
+  for arg in ${gradle_args[@]+"${gradle_args[@]}"}; do
     case "$arg" in
       -P*|-D*) prepare_flags+=("$arg") ;;
     esac
   done
+
   ./gradlew \
     "--max-workers=$gradle_max_workers" \
     "-Dorg.gradle.jvmargs=$gradle_jvm_args" \
@@ -126,4 +143,4 @@ fi
   "--max-workers=$gradle_max_workers" \
   "-Dorg.gradle.jvmargs=$gradle_jvm_args" \
   -Pkotlin.daemon.jvmargs=-Xmx2g \
-  "$@"
+  ${gradle_args[@]+"${gradle_args[@]}"}
