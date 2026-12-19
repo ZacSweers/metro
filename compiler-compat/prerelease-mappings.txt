@@ -8,7 +8,7 @@
 # Each Beta or RC maps to the lowest dev compat module at or above its branch point from master.
 # That's a best guess. Test each prerelease in CI once it's published to confirm it.
 
-# build-2.5.20-Beta1-58 branched at 2.5.20-dev-7625
+# build-2.5.20-Beta1-71 branched at 2.5.20-dev-7625
 2.5.20-Beta1=2.5.20-dev-6103
 # build-2.5.20-Beta2-28 branched at 2.5.20-dev-8861
 2.5.20-Beta2=2.5.20-dev-6103
