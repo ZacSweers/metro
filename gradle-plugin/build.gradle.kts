@@ -94,8 +94,12 @@ tasks.compileTestKotlin {
 }
 
 /**
- * We shade guava, graph-support, and ASM to avoid conflicts with other Gradle plugins that may use
- * different versions.
+ * We shade guava, graph-support, ASM, and KotlinPoet to avoid conflicts with other Gradle plugins
+ * that may use different versions.
+ *
+ * The shadow jar leaves out Kotlin artifacts because Gradle supplies the Kotlin runtime. That
+ * includes KotlinPoet's kotlin-reflect dependency. The plugin only builds KotlinPoet names from
+ * strings, so it doesn't call into kotlin-reflect.
  */
 val embedded = configurations.dependencyScope("embedded")
 
@@ -129,6 +133,7 @@ val shadowJar =
     relocate("com.google.j2objc", "dev.zacsweers.metro.gradle.shaded.com.google.j2objc")
     relocate("com.autonomousapps", "dev.zacsweers.metro.gradle.shaded.com.autonomousapps")
     relocate("org.objectweb.asm", "dev.zacsweers.metro.gradle.shaded.org.objectweb.asm")
+    relocate("com.squareup.kotlinpoet", "dev.zacsweers.metro.gradle.shaded.com.squareup.kotlinpoet")
   }
 
 for (c in arrayOf("apiElements", "runtimeElements")) {
@@ -153,6 +158,7 @@ dependencies {
   add(embedded.name, libs.graphSupport)
   add(embedded.name, libs.guava)
   add(embedded.name, libs.asm)
+  add(embedded.name, libs.kotlinpoet)
 
   lintChecks(libs.androidx.lint.gradle)
 
