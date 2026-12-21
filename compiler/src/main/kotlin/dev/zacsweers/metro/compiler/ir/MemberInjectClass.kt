@@ -31,6 +31,7 @@ internal data class MemberInjectClass(
     )
   }
 
+  context(_: IrAnnotationContext)
   fun mergedParameters(remapper: TypeRemapper): Parameters {
     // `MembersInjector` -> origin class
     val allParams = declaredInjectFunctions.map { (_, parameters) ->

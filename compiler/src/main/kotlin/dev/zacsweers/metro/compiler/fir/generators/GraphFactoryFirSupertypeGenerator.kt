@@ -5,13 +5,13 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import dev.zacsweers.metro.compiler.fir.expandedClassId
+import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.isDependencyGraph
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.predicates
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.declarations.utils.isInterface
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.resolve.defaultType
@@ -68,7 +68,7 @@ internal class GraphFactoryFirSupertypeGenerator(
     if (!session.metroFirBuiltIns.options.companionMode.generatesCompanionCreators) {
       return false
     }
-    return declaration.symbol.isCompanion &&
+    return declaration.symbol.isCompanion(session) &&
       declaration.getContainingClassSymbol()?.isDependencyGraph(session) == true
   }
 

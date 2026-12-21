@@ -134,7 +134,7 @@ private class CircuitSerializableIrDeclarationGenerator(
     // Platform compilations contain both sides of an expect/actual family. Circuit assigns
     // generation ownership to the expect declaration, so actual declarations must not generate a
     // second registration.
-    if (serializedClass.isActualDeclaration) return
+    if (serializedClass.isActualDeclaration(compatContext)) return
 
     val annotation =
       serializedClass.annotationsCompat().firstOrNull { annotation ->
@@ -221,8 +221,8 @@ private class CircuitSerializableIrTransformer(
   private val pluginContext: IrPluginContext,
   private val symbols: CircuitSymbols.Ir,
   private val generateClassesInIr: Boolean,
-  private val compatContext: CompatContext,
-) : IrElementTransformerVoid() {
+  override val compatContext: CompatContext,
+) : IrElementTransformerVoid(), IrAnnotationContext {
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
 
   override fun visitClass(declaration: IrClass): IrStatement {
@@ -295,5 +295,7 @@ private class CircuitSerializableIrTransformer(
   }
 }
 
-private val IrClass.isActualDeclaration: Boolean
-  get() = (metadata as? FirMetadataSource.Class)?.fir?.symbol?.rawStatus?.isActual == true
+private fun IrClass.isActualDeclaration(compat: CompatContext): Boolean =
+  with(compat) {
+    (metadata as? FirMetadataSource.Class)?.fir?.symbol?.rawClassStatusCompat?.isActual == true
+  }

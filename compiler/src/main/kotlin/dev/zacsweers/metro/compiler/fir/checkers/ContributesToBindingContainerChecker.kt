@@ -7,23 +7,23 @@ import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.directCallableSymbols
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
+import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.isEffectivelyOpen
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
+import dev.zacsweers.metro.compiler.fir.modality
 import dev.zacsweers.metro.compiler.fir.nestedClasses
+import dev.zacsweers.metro.compiler.fir.reportOn
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.fullyExpandedClassId
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.utils.classId
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
-import org.jetbrains.kotlin.fir.declarations.utils.modality
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
@@ -63,7 +63,7 @@ internal object ContributesToBindingContainerChecker : FirClassChecker(MppChecke
       val annotations = callable.metroAnnotations()
       if (annotations.isBindingOnlyDeclaration) {
         hasBinding = true
-      } else if (callable.isEffectivelyOpen() || annotations.isOptionalBinding) {
+      } else if (callable.isEffectivelyOpen(context.session) || annotations.isOptionalBinding) {
         // Use the accessor checker's visibility rules to retain helpers and parameterized APIs too.
         return
       }
@@ -102,7 +102,7 @@ internal object ContributesToBindingContainerChecker : FirClassChecker(MppChecke
       }
       for (callable in ancestor.directCallableSymbols()) {
         if (callable.hasBindingAnnotations()) return false
-        if (callable.isEffectivelyOpen()) return false
+        if (callable.isEffectivelyOpen(session)) return false
       }
       if (ancestor.hasCompanionBindings()) return false
       pending.addAll(ancestor.resolvedSuperTypes)
@@ -114,7 +114,8 @@ internal object ContributesToBindingContainerChecker : FirClassChecker(MppChecke
   context(context: CheckerContext)
   private fun FirClassSymbol<*>.hasCompanionBindings(): Boolean {
     return nestedClasses().any { nested ->
-      nested.isCompanion && nested.directCallableSymbols().any { it.hasBindingAnnotations() }
+      nested.isCompanion(context.session) &&
+        nested.directCallableSymbols().any { it.hasBindingAnnotations() }
     }
   }
 

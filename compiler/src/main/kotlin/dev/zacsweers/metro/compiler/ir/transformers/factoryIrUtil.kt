@@ -23,7 +23,9 @@ import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.buildDeepSubstitutionMap
 import dev.zacsweers.metro.compiler.ir.canBeInlined
 import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
+import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
+import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.findAnnotations
@@ -78,11 +80,8 @@ import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.companionObject
-import org.jetbrains.kotlin.ir.util.copyParametersFrom
-import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.copyTypeParameters
 import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
-import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
@@ -479,11 +478,7 @@ internal fun generateMetadataVisibleDeclarationMirror(
       }
     copySignatureAnnotations(factoryClass, target, annotations)
     if (target != null) {
-      if (typeSubstitution.isNotEmpty()) {
-        copyParametersFrom(target, typeSubstitution)
-      } else {
-        copyParametersFrom(target)
-      }
+      with(context.compatContext) { copyParametersFromCompat(target, typeSubstitution) }
       target.extensionReceiverParameterCompat?.let { receiver ->
         val receiverType = IrTypeSubstitutor(typeSubstitution).substitute(receiver.type)
         setExtensionReceiver(receiver.copyTo(this, type = receiverType))

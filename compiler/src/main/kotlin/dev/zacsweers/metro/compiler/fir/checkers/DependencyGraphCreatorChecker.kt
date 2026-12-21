@@ -14,9 +14,11 @@ import dev.zacsweers.metro.compiler.fir.implementsAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
 import dev.zacsweers.metro.compiler.fir.isIntrinsicType
 import dev.zacsweers.metro.compiler.fir.isResolved
+import dev.zacsweers.metro.compiler.fir.isSuspend
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.render
+import dev.zacsweers.metro.compiler.fir.reportOn
 import dev.zacsweers.metro.compiler.fir.scopeAnnotations
 import dev.zacsweers.metro.compiler.fir.shouldCheckRuntimeTracingGraphInputs
 import dev.zacsweers.metro.compiler.fir.singleAbstractFunction
@@ -28,7 +30,6 @@ import dev.zacsweers.metro.compiler.isPlatformType
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.classKind
@@ -40,7 +41,6 @@ import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassId
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
-import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.types.coneType
@@ -114,7 +114,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
     // support.
     val createsCloseableGraph =
       targetGraph?.implementsAny(session, MetroClassIds.lifecycleGraphs) == true
-    val suspendCreatesCloseableGraph = createFunction.isSuspend && createsCloseableGraph
+    val suspendCreatesCloseableGraph = createFunction.isSuspend(session) && createsCloseableGraph
     val suspendProvidersDisabled = !session.metroFirBuiltIns.options.enableSuspendProviders
     if (suspendCreatesCloseableGraph && suspendProvidersDisabled) {
       reporter.reportOn(

@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.fir.FirInjectConstructor
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.copyParameters
 import dev.zacsweers.metro.compiler.fir.findAssistedInjectConstructors
 import dev.zacsweers.metro.compiler.fir.generateMemberFunction
@@ -85,7 +86,7 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
       return null
     }
 
-    if (!classSymbol.hasOrigin(Keys.Default)) {
+    if (!classSymbol.hasOrigin(session, Keys.Default)) {
       return null
     }
 
@@ -222,7 +223,7 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
     return createNestedClass(owner, name, Keys.Default, classKind = ClassKind.INTERFACE) {
         // annoyingly not implicit from the class kind
         modality = Modality.ABSTRACT
-        status { isFun = true }
+        with(session.compatContext) { markFunInterfaceCompat() }
       }
       .apply {
         replaceAnnotationsSafe(

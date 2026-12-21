@@ -30,6 +30,7 @@ import dev.zacsweers.metro.compiler.fir.resolvedReplacedClassIds
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.fir.scopeArgument
 import dev.zacsweers.metro.compiler.fir.trackFqNameLookup
+import dev.zacsweers.metro.compiler.fir.visibility
 import dev.zacsweers.metro.compiler.getAndAdd
 import dev.zacsweers.metro.compiler.hilt.HiltComponentScopeMapping
 import dev.zacsweers.metro.compiler.hilt.HiltSymbols
@@ -48,7 +49,6 @@ import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirRegularClass
 import org.jetbrains.kotlin.fir.declarations.utils.classId
-import org.jetbrains.kotlin.fir.declarations.utils.visibility
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
@@ -181,7 +181,7 @@ internal class ContributionSupertypes(
         // so it queries per scope. Generated contributions are resolved separately for each scope.
         val contributingClasses = inCompilationContributingClasses
         val visibleContributingClasses = contributingClasses.filterNot {
-          it.visibility == Visibilities.Private
+          it.visibility(session) == Visibilities.Private
         }
         getScopedContributions(visibleContributingClasses, scopeClassId)
       }
@@ -201,7 +201,7 @@ internal class ContributionSupertypes(
           )
 
         val filteredFunctions = functionsInPackage.filter {
-          when (it.visibility) {
+          when (it.visibility(session)) {
             Visibilities.Internal -> {
               it.moduleData == session.moduleData ||
                 @OptIn(SymbolInternals::class)
@@ -839,10 +839,10 @@ internal class ContributionSupertypes(
    * generation.
    */
   private fun FirClassLikeSymbol<*>.narrowestContainerVisibility(): Visibility {
-    var narrowest: Visibility = visibility
+    var narrowest: Visibility = visibility(session)
     var current: FirClassLikeSymbol<*>? = getContainingClassSymbol()
     while (current != null) {
-      val v = current.visibility
+      val v = current.visibility(session)
       if ((Visibilities.compare(v, narrowest) ?: 0) < 0) narrowest = v
       current = current.getContainingClassSymbol()
     }

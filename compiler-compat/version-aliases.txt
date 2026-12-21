@@ -24,4 +24,4 @@
 # IntelliJ 2026.3 and Android Studio Stingray map to 2.5.0-dev-9507.
 2.5.0-dev-7307
 2.5.0
-2.5.20-dev-6103
+2.5.20-dev-8861

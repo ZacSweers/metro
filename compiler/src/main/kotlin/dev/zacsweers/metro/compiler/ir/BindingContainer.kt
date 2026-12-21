@@ -30,6 +30,7 @@ internal class BindingContainer(
    * binding container is included with concrete type arguments (e.g., `@Includes
    * TypedBindings<String>`).
    */
+  context(_: IrMetroContext)
   fun withTypeSubstitution(remapper: TypeRemapper): BindingContainer {
     val remappedFactories = providerFactories.mapValues { (_, factory) ->
       when (factory) {

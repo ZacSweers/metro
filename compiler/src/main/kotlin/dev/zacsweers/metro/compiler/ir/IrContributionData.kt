@@ -261,7 +261,8 @@ internal class IrContributionData(
         .filter { hintFunctionSymbol ->
           val hintFunction = hintFunctionSymbol.owner
           if (hintFunction.visibility == DescriptorVisibilities.INTERNAL) {
-            includeNonFriendInternals || hintFunction.isVisibleAsInternalTo(callingDeclaration)
+            includeNonFriendInternals ||
+              context(metroContext) { hintFunction.isVisibleAsInternalTo(callingDeclaration) }
           } else {
             true
           }

@@ -378,7 +378,7 @@ class ContributionHintICTests :
   @Test
   fun topLevelFunctionLookupSkipsFilesWithOnlyNonFunctionInjection() {
     assumeFirHintsSupported()
-    assumeTrue(getTestCompilerToolingVersion() >= KotlinToolingVersion("2.5.20-dev-6103"))
+    assumeTrue(getTestCompilerToolingVersion() >= KotlinToolingVersion("2.5.20-dev-8861"))
 
     val fixture =
       object :

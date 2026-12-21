@@ -22,7 +22,7 @@ import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.classId
-import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
+import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.parentAsClass
 
 context(context: IrMetroContext)
