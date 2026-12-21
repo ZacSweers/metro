@@ -110,8 +110,9 @@ internal class ContributionCollector(
       }
 
       val marker = generator.generateIrMarker(declaration, scope, scopedContributions) ?: continue
+      // A marker can contribute both a supertype and a binding for the same scope.
+      generatedContainers += marker
       if (marker.isBindingContainer()) {
-        generatedContainers += marker
         contributions.addBindingContainerContribution(scope, marker)
       } else {
         contributions.addContribution(scope, marker.defaultType)
