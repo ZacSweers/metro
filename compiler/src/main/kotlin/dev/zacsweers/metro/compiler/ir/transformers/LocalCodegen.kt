@@ -90,12 +90,16 @@ internal class LocalCodegen(
         hintSources += declaration
       }
 
-      // Companion providers are generated with their owner. Contribution markers get
-      // their binding functions only after all the local factories are available.
       if (declaration.isCompanionObject) {
+        // A contributed companion can supply providers even when its owner isn't a container.
+        if (hasBindings && collector.hasCandidate(declaration)) {
+          candidates += declaration
+        }
+
         return hasBindings || isContainer
       }
 
+      // Contribution markers get their binding functions after the local factories are available.
       if (declaration.origin == Origins.MetroContributionClassDeclaration) {
         return false
       }

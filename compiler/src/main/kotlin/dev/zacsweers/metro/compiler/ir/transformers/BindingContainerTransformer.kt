@@ -249,7 +249,11 @@ internal class BindingContainerTransformer(
               continue
             }
 
-            val companion = generateContainer(nestedDeclaration) ?: continue
+            val companion = containers[nestedDeclaration] ?: generateContainer(nestedDeclaration)
+            if (companion == null) {
+              continue
+            }
+
             providerFactories.putAll(companion.providerFactories)
           }
         }
