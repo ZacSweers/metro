@@ -248,7 +248,7 @@ FILE fqName:<root> fileName:/GeneratedCompanionSupertypes.kt
     CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.MetroContributionClassDeclaration] INTERFACE name:MetroContributionToDevzacsweersmetroappScopeocf15 modality:ABSTRACT visibility:public superTypes:[kotlin.Any]
       annotations:
         Deprecated(message = "This synthesized declaration should not be used directly", replaceWith = <null>, level = DeprecationLevel.HIDDEN)
-        MetroContribution(scope = AppScope::class)
+        MetroContribution(scope = AppScope::class, priority = <null>)
         BindingContainer(includes = <null>)
         Origin(value = MarkerContribution::class, context = "contribution_provider")
         ComptimeOnly
@@ -263,6 +263,7 @@ FILE fqName:<root> fileName:/GeneratedCompanionSupertypes.kt
           VALUE_PARAMETER kind:Regular name:instance index:1 type:<root>.MarkerContribution
           annotations:
             Binds
+            MetroContribution(scope = AppScope::class, priority = -2147483648)
             CallableMetadata(callableName = "bindsAsMarkerBinding", propertyName = "", startOffset = -1, endOffset = -1, newInstanceName = <null>, isCompanionBlockMember = <null>)
           BLOCK_BODY
             RETURN type=kotlin.Nothing from='public final fun bindsAsMarkerBinding (instance: <root>.MarkerContribution): <root>.MarkerBinding declared in <root>.MarkerContribution.MetroContributionToDevzacsweersmetroappScopeocf15.BindsMirror'
@@ -273,6 +274,7 @@ FILE fqName:<root> fileName:/GeneratedCompanionSupertypes.kt
         VALUE_PARAMETER kind:Regular name:instance index:1 type:<root>.MarkerContribution
         annotations:
           Binds
+          MetroContribution(scope = AppScope::class, priority = -2147483648)
           ComptimeOnly
         BLOCK_BODY
           RETURN type=kotlin.Nothing from='public open fun bindsAsMarkerBinding (instance: <root>.MarkerContribution): <root>.MarkerBinding declared in <root>.MarkerContribution.MetroContributionToDevzacsweersmetroappScopeocf15'
@@ -324,7 +326,7 @@ FILE fqName:<root> fileName:/GeneratedCompanionSupertypes.kt
     CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.MetroContributionClassDeclaration] OBJECT name:ToAppScope modality:FINAL visibility:public superTypes:[kotlin.Any]
       annotations:
         Deprecated(message = "This synthesized declaration should not be used directly", replaceWith = <null>, level = DeprecationLevel.HIDDEN)
-        MetroContribution(scope = AppScope::class)
+        MetroContribution(scope = AppScope::class, priority = <null>)
         BindingContainer(includes = <null>)
         ContributesTo(scope = AppScope::class, replaces = <null>)
         Origin(value = ProviderContribution::class, context = "contribution_provider")
@@ -358,6 +360,7 @@ FILE fqName:<root> fileName:/GeneratedCompanionSupertypes.kt
         FUN name:declarationMirror visibility:public modality:FINAL returnType:<root>.ProviderBinding
           VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> index:0 type:<root>.ProviderContributionContributions.ToAppScope.ProvidesProviderContributionMetroFactory
           annotations:
+            MetroContribution(scope = AppScope::class, priority = -2147483648)
             ComptimeOnly
             HiddenFromObjC
           BLOCK_BODY
@@ -378,9 +381,13 @@ FILE fqName:<root> fileName:/GeneratedCompanionSupertypes.kt
         BLOCK_BODY
           DELEGATING_CONSTRUCTOR_CALL 'public constructor <init> () declared in kotlin.Any'
           INSTANCE_INITIALIZER_CALL classDescriptor='CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.MetroContributionClassDeclaration] OBJECT name:ToAppScope modality:FINAL visibility:public superTypes:[kotlin.Any]' type=<root>.ProviderContributionContributions.ToAppScope
-      FUN GENERATED[dev.zacsweers.metro.compiler.fir.Keys.MetroContributionCallableDeclaration] name:providesProviderContribution visibility:public modality:FINAL returnType:<root>.ProviderBinding [companion]
+      FUN GENERATED[dev.zacsweers.metro.compiler.fir.Keys.MetroContributionCallableDeclaration] name:providesProviderContribution visibility:public modality:FINAL returnType:<root>.ProviderBinding
+        VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> index:0 type:<root>.ProviderContributionContributions.ToAppScope
         annotations:
           Provides
+          MetroContribution(scope = AppScope::class, priority = -2147483648)
+          JvmStatic
+          JsStatic
         BLOCK_BODY
           RETURN type=kotlin.Nothing from='public final fun providesProviderContribution (): <root>.ProviderBinding declared in <root>.ProviderContributionContributions.ToAppScope'
             CONSTRUCTOR_CALL 'public constructor <init> () declared in <root>.ProviderContribution' type=<root>.ProviderContribution origin=null

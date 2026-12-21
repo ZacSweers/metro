@@ -178,6 +178,7 @@ class MarkerContribution : MarkerBinding {
     @ComptimeOnly
     abstract class BindsMirror {
       @Binds
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindsAsMarkerBinding", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindsAsMarkerBinding(instance: MarkerContribution): MarkerBinding {
         return error(message = "Never called")
@@ -186,6 +187,7 @@ class MarkerContribution : MarkerBinding {
     }
 
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ComptimeOnly
     fun bindsAsMarkerBinding(instance: MarkerContribution): MarkerBinding {
       return error(message = "Never called")
@@ -242,6 +244,7 @@ abstract class ProviderContributionContributions {
         return providesProviderContribution()
       }
 
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @ComptimeOnly
       @HiddenFromObjC
       fun declarationMirror(): ProviderBinding {
@@ -262,7 +265,10 @@ abstract class ProviderContributionContributions {
     }
 
     @Provides
-    companion fun providesProviderContribution(): ProviderBinding {
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
+    @JvmStatic
+    @JsStatic
+    fun providesProviderContribution(): ProviderBinding {
       return ProviderContribution()
     }
 

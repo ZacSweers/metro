@@ -82,6 +82,7 @@ abstract class ImplContributions {
 
       }
 
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @ComptimeOnly
       @HiddenFromObjC
       fun declarationMirror(string: String, longProvider: Function0<Long>, longFun: Function0<Long>, lazyBool: Lazy<Boolean>, providerOfLazyDouble: Function0<Lazy<Double>>): Base {
@@ -102,6 +103,7 @@ abstract class ImplContributions {
     }
 
     @Provides
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     fun provideImplAsBase(string: String, longProvider: Function0<Long>, longFun: Function0<Long>, lazyBool: Lazy<Boolean>, providerOfLazyDouble: Function0<Lazy<Double>>): Base {
       return Impl(string = string, longProvider = longProvider, longFun = longFun, lazyBool = lazyBool, providerOfLazyDouble = providerOfLazyDouble)
     }

@@ -90,6 +90,7 @@ abstract class ObserveMapUserLocationStyleUseCaseImplContributions {
 
       }
 
+      @MetroContribution(scope = AccountUserScope::class, priority = -2147483648)
       @ComptimeOnly
       @HiddenFromObjC
       fun declarationMirror(@Named(name = "metro_scoped_ObserveMapUserLocationStyleUseCaseImpl") instance: Any?): AlternateUseCase {
@@ -136,6 +137,7 @@ abstract class ObserveMapUserLocationStyleUseCaseImplContributions {
 
       }
 
+      @MetroContribution(scope = AccountUserScope::class, priority = -2147483648)
       @ComptimeOnly
       @HiddenFromObjC
       fun declarationMirror(@Named(name = "metro_scoped_ObserveMapUserLocationStyleUseCaseImpl") instance: Any?): ObserveMapUserLocationStyleUseCase {
@@ -207,11 +209,13 @@ abstract class ObserveMapUserLocationStyleUseCaseImplContributions {
     }
 
     @Provides
+    @MetroContribution(scope = AccountUserScope::class, priority = -2147483648)
     fun provideObserveMapUserLocationStyleUseCaseImplAsAlte_ad384(@Named(name = "metro_scoped_ObserveMapUserLocationStyleUseCaseImpl") instance: Any?): AlternateUseCase {
       return instance /*as AlternateUseCase */
     }
 
     @Provides
+    @MetroContribution(scope = AccountUserScope::class, priority = -2147483648)
     fun provideObserveMapUserLocationStyleUseCaseImplAsObse_q03fb(@Named(name = "metro_scoped_ObserveMapUserLocationStyleUseCaseImpl") instance: Any?): ObserveMapUserLocationStyleUseCase {
       return instance /*as ObserveMapUserLocationStyleUseCase */
     }

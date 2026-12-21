@@ -93,6 +93,7 @@ class Base1Impl : Base1, Base2, Base3 {
       }
 
       @Binds
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindsAsBase1", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindsAsBase1(instance: Base1Impl): Base1 {
         return error(message = "Never called")
@@ -115,6 +116,7 @@ class Base1Impl : Base1, Base2, Base3 {
     }
 
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ComptimeOnly
     fun bindsAsBase1(instance: Base1Impl): Base1 {
       return error(message = "Never called")
@@ -138,6 +140,7 @@ class Base1Impl : Base1, Base2, Base3 {
       }
 
       @Binds
+      @MetroContribution(scope = OtherScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindsAsBase1", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindsAsBase1(instance: Base1Impl): Base1 {
         return error(message = "Never called")
@@ -146,6 +149,7 @@ class Base1Impl : Base1, Base2, Base3 {
     }
 
     @Binds
+    @MetroContribution(scope = OtherScope::class, priority = -2147483648)
     @ComptimeOnly
     fun bindsAsBase1(instance: Base1Impl): Base1 {
       return error(message = "Never called")

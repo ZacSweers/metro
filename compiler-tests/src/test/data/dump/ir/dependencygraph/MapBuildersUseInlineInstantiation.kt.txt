@@ -57,6 +57,7 @@ class IntHolderImpl : IntHolder {
       @Binds
       @IntoMap
       @IntKey(value = 3)
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindIntoMapAsIntHolder2201067949", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindIntoMapAsIntHolder22010679492201067949_intomap(instance: IntHolderImpl): IntHolder {
         return error(message = "Never called")
@@ -66,6 +67,7 @@ class IntHolderImpl : IntHolder {
 
     @IntoMap
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @IntKey(value = 3)
     @ComptimeOnly
     fun bindIntoMapAsIntHolder2201067949(instance: IntHolderImpl): IntHolder {

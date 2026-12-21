@@ -84,6 +84,7 @@ abstract class ImplContributions {
 
       }
 
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @ComptimeOnly
       @HiddenFromObjC
       fun declarationMirror(@Named(name = "metro_scoped_Impl") instance: Any?): Bar {
@@ -130,6 +131,7 @@ abstract class ImplContributions {
 
       }
 
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @ComptimeOnly
       @HiddenFromObjC
       fun declarationMirror(@Named(name = "metro_scoped_Impl") instance: Any?): Foo {
@@ -201,11 +203,13 @@ abstract class ImplContributions {
     }
 
     @Provides
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     fun provideImplAsBar(@Named(name = "metro_scoped_Impl") instance: Any?): Bar {
       return instance /*as Bar */
     }
 
     @Provides
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     fun provideImplAsFoo(@Named(name = "metro_scoped_Impl") instance: Any?): Foo {
       return instance /*as Foo */
     }
