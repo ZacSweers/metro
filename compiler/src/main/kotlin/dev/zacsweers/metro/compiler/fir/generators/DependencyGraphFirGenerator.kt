@@ -3,13 +3,14 @@
 package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.CompanionMode
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
 import dev.zacsweers.metro.compiler.fir.buildStaticAnnotations
+import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.constructType
 import dev.zacsweers.metro.compiler.fir.copyTypeParametersFrom
 import dev.zacsweers.metro.compiler.fir.firValues
@@ -31,7 +32,6 @@ import dev.zacsweers.metro.compiler.mapToArray
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.reserveName
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
@@ -210,8 +210,8 @@ import org.jetbrains.kotlin.name.StandardClassIds
  * `AppGraph.factory()`. `compatibility` mode generates both. Its receiverless creators delegate to
  * a matching companion creator. `none` mode omits creators.
  */
-internal class DependencyGraphFirGenerator(session: FirSession, compatContext: CompatContext) :
-  FirDeclarationGenerationExtension(session), CompatContext by compatContext {
+internal class DependencyGraphFirGenerator(session: FirSession) :
+  FirDeclarationGenerationExtension(session) {
 
   companion object {
     private val PLACEHOLDER_SAM_FUNCTION = $$$"$$PLACEHOLDER_FOR_SAM".asName()
@@ -268,7 +268,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
 
       if (!session.metroFirBuiltIns.options.generateClassesInIr) {
         val classId =
-          classSymbol.classId.createNestedClassId(nameAllocator.newName(Symbols.Names.Impl))
+          classSymbol.classId.createNestedClassId(nameAllocator.newName(MetroIds.Names.Impl))
         generatedImpls.getValue(classId, Keys.GraphImplClassDeclaration)
         names += classId.shortClassName
       }
@@ -288,7 +288,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
           resolveFactoryReturnType(classSymbol, context)
         }
 
-        val classId = classSymbol.classId.createNestedClassId(Symbols.Names.Impl)
+        val classId = classSymbol.classId.createNestedClassId(MetroIds.Names.Impl)
         generatedImpls.getValue(classId, Keys.GraphFactoryImplClassDeclaration)
         // Always generate this impl though we may not use it. It's just easier to do it this way in
         // FIR unfortunately due to lifecycles
@@ -391,7 +391,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     factory: FirClassSymbol<*>,
     context: NestedClassGenerationContext,
   ) {
-    val resolver = context.typeResolverCompat() ?: return
+    val resolver = with(session.compatContext) { context.typeResolverCompat() } ?: return
     val function: FirFunctionSymbol<*> =
       factory.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>().singleOrNull() ?: return
 
@@ -513,8 +513,8 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
         names += SpecialNames.INIT
       }
       names += PLACEHOLDER_SAM_FUNCTION
-      names += Symbols.Names.invoke
-      names += Symbols.Names.factory
+      names += MetroIds.Names.invoke
+      names += MetroIds.Names.factory
       if (isBlockCreator) {
         // FIR resolves a call like `AppGraph.create()` by name before it generates members.
         names += graphFactoryFunctionNames(classSymbol)
@@ -635,6 +635,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
             for ((i, parameter) in samFunction?.valueParameterSymbols.orEmpty().withIndex()) {
               val parameterToUpdate = valueParameters[i]
               parameterToUpdate.replaceAnnotationsSafe(
+                session,
                 parameter.resolvedCompilerAnnotationsWithClassIds,
               )
             }
@@ -748,11 +749,11 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
           addAll(buildStaticAnnotations(session))
         }
       }
-      function.replaceAnnotationsSafe(function.annotations + extraAnnotations)
+      function.replaceAnnotationsSafe(session, function.annotations + extraAnnotations)
 
       val declaration =
         if (isBlockCreator) {
-          function.markAsCompanionBlockMemberCompat(owner)
+          with(session.compatContext) { function.markAsCompanionBlockMemberCompat(owner) }
         } else {
           function
         }
@@ -764,28 +765,30 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
       sourceDefaults: Set<Int> = emptySet(),
     ): FirNamedFunctionSymbol {
       val generated =
-        createMemberFunction(
-            owner,
-            Keys.MetroGraphCreatorsObjectInvokeDeclaration,
-            function.name,
-            returnType = function.resolvedReturnType,
-          ) {
-            // These modifiers are syntactic, so the raw status is reliable before resolution.
-            status {
-              isOverride = !owner.isCompanion && !isBlockCreator
-              isOperator = function.rawStatus.isOperator
-              isSuspend = function.rawStatus.isSuspend
-            }
-            for ((index, parameter) in function.valueParameterSymbols.withIndex()) {
-              valueParameter(
-                name = parameter.name,
-                key = Keys.RegularParameter,
-                type = parameter.resolvedReturnType,
-                isVararg = parameter.isVararg,
-                isCrossinline = parameter.isCrossinline,
-                isNoinline = parameter.isNoinline,
-                hasDefaultValue = index in sourceDefaults,
-              )
+        with(session.compatContext) {
+            createMemberFunction(
+              owner,
+              Keys.MetroGraphCreatorsObjectInvokeDeclaration,
+              function.name,
+              returnType = function.resolvedReturnType,
+            ) {
+              // These modifiers are syntactic, so the raw status is reliable before resolution.
+              status {
+                isOverride = !owner.isCompanion && !isBlockCreator
+                isOperator = function.rawStatus.isOperator
+                isSuspend = function.rawStatus.isSuspend
+              }
+              for ((index, parameter) in function.valueParameterSymbols.withIndex()) {
+                valueParameter(
+                  name = parameter.name,
+                  key = Keys.RegularParameter,
+                  type = parameter.resolvedReturnType,
+                  isVararg = parameter.isVararg,
+                  isCrossinline = parameter.isCrossinline,
+                  isNoinline = parameter.isNoinline,
+                  hasDefaultValue = index in sourceDefaults,
+                )
+              }
             }
           }
           .apply {
@@ -793,6 +796,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
             // Work around https://youtrack.jetbrains.com/issue/KT-74361/.
             for ((i, parameter) in function.valueParameterSymbols.withIndex()) {
               valueParameters[i].replaceAnnotationsSafe(
+                session,
                 parameter.resolvedCompilerAnnotationsWithClassIds,
               )
             }
@@ -808,28 +812,30 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
         // Generate a default invoke function. Block functions can't see the graph's type
         // parameters, so the creator declares copies.
         val generatedFunction =
-          createMemberFunction(
-            owner,
-            Keys.MetroGraphCreatorsObjectInvokeDeclaration,
-            Symbols.Names.invoke,
-            returnTypeProvider = {
-              graphClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
-            },
-          ) {
-            // Kotlin's resolver works in the owner's scope, so only use it when that's the graph.
-            val resolver =
-              if (owner == graphClass) {
-                context.typeResolverCompat()
-              } else {
-                null
-              }
-            copyTypeParametersFrom(
-              graphClass,
-              session,
-              includeBounds = true,
-              ownerResolver = resolver,
-            )
-            status { isOperator = true }
+          with(session.compatContext) {
+            createMemberFunction(
+              owner,
+              Keys.MetroGraphCreatorsObjectInvokeDeclaration,
+              MetroIds.Names.invoke,
+              returnTypeProvider = {
+                graphClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
+              },
+            ) {
+              // Kotlin's resolver works in the owner's scope, so only use it when that's the graph.
+              val resolver =
+                if (owner == graphClass) {
+                  context.typeResolverCompat()
+                } else {
+                  null
+                }
+              copyTypeParametersFrom(
+                graphClass,
+                session,
+                includeBounds = true,
+                ownerResolver = resolver,
+              )
+              status { isOperator = true }
+            }
           }
         finishCreator(generatedFunction, marksGraphCreator = true)
       } else if (sam != null) {
@@ -847,14 +853,16 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
         // Otherwise, generate a `factory()` function that returns the factory.
         val creatorClass = creator.classSymbol
         val generatedFunction =
-          createMemberFunction(
-            owner,
-            Keys.MetroGraphFactoryCompanionGetter,
-            Symbols.Names.factory,
-            returnTypeProvider = {
-              creatorClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
-            },
-          )
+          with(session.compatContext) {
+            createMemberFunction(
+              owner,
+              Keys.MetroGraphFactoryCompanionGetter,
+              MetroIds.Names.factory,
+              returnTypeProvider = {
+                creatorClass.constructType(it.mapToArray(FirTypeParameter::toConeType))
+              },
+            )
+          }
         finishCreator(generatedFunction, marksGraphCreator = false)
       }
 

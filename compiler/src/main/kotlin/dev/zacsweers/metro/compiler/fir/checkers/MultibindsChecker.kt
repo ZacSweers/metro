@@ -3,7 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -12,11 +12,11 @@ import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.hasImplicitClassKey
 import dev.zacsweers.metro.compiler.fir.isOrImplements
 import dev.zacsweers.metro.compiler.fir.mapKeyClassValueExpression
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.isAnnotationClass
@@ -98,14 +98,14 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
       if (isBindingDeclaration) {
         reporter.reportOn(
           mapKeySource,
-          MetroDiagnostics.MULTIBINDS_ERROR,
+          metroDiagnostics.MULTIBINDS_ERROR,
           "`@MapKey` annotations are only allowed on `@IntoMap` declarations.",
         )
       } else {
         // Another tool may read this key and generate the `@IntoMap` binding itself.
         reporter.reportOn(
           mapKeySource,
-          MetroDiagnostics.MAP_KEY_WITHOUT_INTO_MAP,
+          metroDiagnostics.MAP_KEY_WITHOUT_INTO_MAP,
           "`@MapKey` annotations are only allowed on `@IntoMap` declarations. If another tool " +
             "binds this declaration into a map, lower this error with the `diagnostic-level` " +
             "compiler option, like `MAP_KEY_WITHOUT_INTO_MAP:warning`.",
@@ -122,7 +122,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
     if (!(isMultibinds xor isElementsIntoSet xor isIntoMap xor isIntoSet)) {
       reporter.reportOn(
         source,
-        MetroDiagnostics.MULTIBINDS_ERROR,
+        metroDiagnostics.MULTIBINDS_ERROR,
         "Only one of `@Multibinds`, `@ElementsIntoSet`, `@IntoMap`, or `@IntoSet` is allowed.",
       )
       return
@@ -130,7 +130,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
 
     // Multibinds cannot be overrides
     if (declaration.isOverride) {
-      reporter.reportOn(source, MetroDiagnostics.MULTIBINDS_OVERRIDE_ERROR)
+      reporter.reportOn(source, metroDiagnostics.MULTIBINDS_OVERRIDE_ERROR)
       return
     }
 
@@ -139,7 +139,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
       if (annotations.isProvides || annotations.isBinds) {
         reporter.reportOn(
           source,
-          MetroDiagnostics.MULTIBINDS_ERROR,
+          metroDiagnostics.MULTIBINDS_ERROR,
           "`@Multibinds` declarations cannot also be annotated with `@Provides` or `@Binds` annotations.",
         )
         return
@@ -156,7 +156,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
       if (returnTypeClassId != StandardClassIds.Map && returnTypeClassId != StandardClassIds.Set) {
         reporter.reportOn(
           declaration.returnTypeRef.source ?: source,
-          MetroDiagnostics.MULTIBINDS_ERROR,
+          metroDiagnostics.MULTIBINDS_ERROR,
           "`@Multibinds` declarations can only return a `Map` or `Set`.",
         )
         return
@@ -165,7 +165,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
           ConeStarProjection -> {
             reporter.reportOn(
               declaration.returnTypeRef.source ?: source,
-              MetroDiagnostics.MULTIBINDS_ERROR,
+              metroDiagnostics.MULTIBINDS_ERROR,
               "Multibinding Map keys cannot be star projections. Use a concrete type instead.",
             )
             return
@@ -174,7 +174,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
             if (keyTypeArg.type?.isMarkedNullable == true) {
               reporter.reportOn(
                 declaration.returnTypeRef.source ?: source,
-                MetroDiagnostics.MULTIBINDS_ERROR,
+                metroDiagnostics.MULTIBINDS_ERROR,
                 "Multibinding map keys cannot be nullable. Use a non-nullable type instead.",
               )
             } else {
@@ -182,7 +182,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
               keyTypeArg.type?.let { keyType ->
                 val isJavaClassType =
                   session.metroFirBuiltIns.options.enableKClassToClassInterop &&
-                    keyType.classLikeLookupTagIfAny?.classId == Symbols.ClassIds.JavaLangClass
+                    keyType.classLikeLookupTagIfAny?.classId == MetroIds.ClassIds.JavaLangClass
                 if (
                   keyType.isPrimitive ||
                     keyType.isString ||
@@ -195,7 +195,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
                   // Arrays don't implement hashcode
                   reporter.reportOn(
                     declaration.returnTypeRef.source ?: source,
-                    MetroDiagnostics.MULTIBINDS_ERROR,
+                    metroDiagnostics.MULTIBINDS_ERROR,
                     "Multibinding map keys cannot be arrays.",
                   )
                 } else {
@@ -209,24 +209,24 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
                       if (mapKey == null) {
                         reporter.reportOn(
                           declaration.returnTypeRef.source ?: source,
-                          MetroDiagnostics.MULTIBINDS_ERROR,
+                          metroDiagnostics.MULTIBINDS_ERROR,
                           "Multibinding map key '${keyClass.classId.diagnosticString}' is not annotated with @MapKey(unwrapValue = false).",
                         )
                       } else if (
                         with(session.compatContext) {
-                          mapKey.getBooleanArgumentCompat(Symbols.Names.unwrapValue, session)
+                          mapKey.getBooleanArgumentCompat(MetroIds.Names.unwrapValue, session)
                         } != false
                       ) {
                         reporter.reportOn(
                           declaration.returnTypeRef.source ?: source,
-                          MetroDiagnostics.MULTIBINDS_ERROR,
+                          metroDiagnostics.MULTIBINDS_ERROR,
                           "Multibinding map key '${keyClass.classId.diagnosticString}' is annotated with @MapKey but does not set MapKey.unwrapValue to false. This is necessary to use wrapped values as multibinding map keys.",
                         )
                       }
                     } else {
                       reporter.reportOn(
                         declaration.returnTypeRef.source ?: source,
-                        MetroDiagnostics.MULTIBINDS_ERROR,
+                        metroDiagnostics.MULTIBINDS_ERROR,
                         "Multibinding map keys must be a primitive, String, KClass, enum, or an annotation class.",
                       )
                     }
@@ -242,7 +242,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
         if (isStar) {
           reporter.reportOn(
             declaration.returnTypeRef.source ?: source,
-            MetroDiagnostics.MULTIBINDS_ERROR,
+            metroDiagnostics.MULTIBINDS_ERROR,
             "Multibinding Map values cannot be star projections. Use a concrete type instead.",
           )
           return
@@ -253,7 +253,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
         if (isStar) {
           reporter.reportOn(
             declaration.returnTypeRef.source ?: source,
-            MetroDiagnostics.MULTIBINDS_ERROR,
+            metroDiagnostics.MULTIBINDS_ERROR,
             "Multibinding Set elements cannot be star projections. Use a concrete type instead.",
           )
           return
@@ -281,7 +281,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
     if (!(annotations.isProvides || annotations.isBinds)) {
       reporter.reportOn(
         source,
-        MetroDiagnostics.MULTIBINDS_ERROR,
+        metroDiagnostics.MULTIBINDS_ERROR,
         "`@IntoSet`, `@IntoMap`, and `@ElementsIntoSet` must be used in conjunction with `@Provides` or `@Binds` annotations.",
       )
       return
@@ -295,13 +295,13 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
           if (!returnType.isOrImplements(StandardClassIds.Collection, session)) {
             reporter.reportOn(
               declaration.returnTypeRef.source ?: source,
-              MetroDiagnostics.MULTIBINDS_ERROR,
+              metroDiagnostics.MULTIBINDS_ERROR,
               "`@ElementsIntoSet` must return a Collection.",
             )
           } else if (returnConeType.isMarkedNullable) {
             reporter.reportOn(
               declaration.returnTypeRef.source ?: source,
-              MetroDiagnostics.MULTIBINDS_ERROR,
+              metroDiagnostics.MULTIBINDS_ERROR,
               "`@ElementsIntoSet` must return a non-null Collection.",
             )
           } else if (
@@ -309,14 +309,14 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
           ) {
             reporter.reportOn(
               declaration.returnTypeRef.source ?: source,
-              MetroDiagnostics.MULTIBINDS_ERROR,
+              metroDiagnostics.MULTIBINDS_ERROR,
               "`@ElementsIntoSet` requires the collection's only type argument to be its element type. " +
                 "Declare the return type as `Set<E>` and use `toSet()`, or return `Collection<E>` directly.",
             )
           } else if (returnConeType.typeArguments[0] is ConeStarProjection) {
             reporter.reportOn(
               declaration.returnTypeRef.source ?: source,
-              MetroDiagnostics.MULTIBINDS_ERROR,
+              metroDiagnostics.MULTIBINDS_ERROR,
               "`@ElementsIntoSet` cannot return a star projection type.",
             )
           }
@@ -389,13 +389,13 @@ internal fun checkImplicitClassKeyUsage(
   if (valueClassId == StandardClassIds.Nothing) {
     reporter.reportOn(
       argSource,
-      MetroDiagnostics.MAP_KEY_IMPLICIT_CLASS_KEY_ERROR,
+      metroDiagnostics.MAP_KEY_IMPLICIT_CLASS_KEY_ERROR,
       "`Nothing::class` is a reserved \"unset\" sentinel value for implicit class keys and cannot be used as an explicit map key value.",
     )
   } else if (implicitType != null && valueClassId == implicitType) {
     reporter.reportOn(
       argSource,
-      MetroDiagnostics.MAP_KEY_REDUNDANT_IMPLICIT_CLASS_KEY,
+      metroDiagnostics.MAP_KEY_REDUNDANT_IMPLICIT_CLASS_KEY,
       "Explicit class key value '${valueClassId.diagnosticString}::class' is the same as the implicit class key and can be omitted.",
     )
   }

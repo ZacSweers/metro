@@ -24,7 +24,7 @@ class SourcelessDiagnosticTest {
     assumeTrue(compat.supportsSourcelessIrDiagnostics)
 
     val reporter = RecordingReporter()
-    val factory = MetroDiagnostics.SOURCELESS_METRO_ERROR
+    val factory = MetroDiagnostics(compat).SOURCELESS_METRO_ERROR
     val message = "Missing upstream factory"
     with(compat) { reporter.reportCompat(factory, message) }
 

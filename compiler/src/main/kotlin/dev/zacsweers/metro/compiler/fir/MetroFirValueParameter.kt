@@ -2,10 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.generatedContextParameterName
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.memoize
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
 import org.jetbrains.kotlin.fir.resolve.isContextParameter
@@ -27,7 +27,7 @@ internal interface MetroFirValueParameter {
       symbol: FirCallableSymbol<*>,
       name: Name? = null,
       wrapInProvider: Boolean = false,
-      providerClassId: ClassId = Symbols.ClassIds.metroProvider,
+      providerClassId: ClassId = MetroIds.ClassIds.metroProvider,
       stripLazyIfWrappedInProvider: Boolean = false,
       /**
        * Optional source for qualifier resolution, e.g. a property symbol for setter-based

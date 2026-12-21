@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.graph.BaseContextualTypeKey
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.graph.WrappedType.Canonical
 import dev.zacsweers.metro.compiler.graph.WrappedType.Provider
 import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -411,10 +411,10 @@ internal fun IrType.implementsProviderType(): Boolean {
   // provider wrappers. So exclude Function0 from the supertype check and only match it when
   // the raw type is literally Function0.
   val nonFunctionProviderTypes = context.metroSymbols.classIds.nonFunctionProviderTypes
-  val supertypeMatchClassIds = nonFunctionProviderTypes + Symbols.ClassIds.commonMetroProviders
+  val supertypeMatchClassIds = nonFunctionProviderTypes + MetroIds.ClassIds.commonMetroProviders
   if (rawType.implementsAny(supertypeMatchClassIds)) return true
-  return rawType.classId == Symbols.ClassIds.function0 &&
-    Symbols.ClassIds.function0 in context.metroSymbols.classIds.providerTypes
+  return rawType.classId == MetroIds.ClassIds.function0 &&
+    MetroIds.ClassIds.function0 in context.metroSymbols.classIds.providerTypes
 }
 
 context(context: IrMetroContext)

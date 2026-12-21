@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.capitalizeUS
@@ -27,7 +28,6 @@ import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.withIrBuilder
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
@@ -175,7 +175,7 @@ internal class GraphSuspendFactoryGenerator(
                 name = valueParam.name
                 visibility = DescriptorVisibilities.PRIVATE
               }
-              .apply { addBackingFieldCompat { type = fieldType } }
+              .apply { with(compatContext) { addBackingFieldCompat { type = fieldType } } }
           val field = property.backingField!!
           paramInits += valueParam to field
           paramFields += FactoryParameterField(param, field, AccessType.of(fieldKey))
@@ -209,7 +209,7 @@ internal class GraphSuspendFactoryGenerator(
     // suspend override fun invoke(): T
     factoryClass
       .addFunction {
-        name = Symbols.Names.invoke
+        name = MetroIds.Names.invoke
         returnType = boundType
         isSuspend = true
       }

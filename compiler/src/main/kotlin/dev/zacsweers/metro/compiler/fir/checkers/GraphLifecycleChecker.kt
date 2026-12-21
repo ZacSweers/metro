@@ -4,12 +4,12 @@ package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.expectAs
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.generators.collectAbstractFunctions
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
@@ -81,7 +81,7 @@ internal object GraphLifecycleChecker : FirCallableDeclarationChecker(MppChecker
     if (phases.size > 1 || inheritedPhases.size > 1) {
       reporter.reportOn(
         declaration.source,
-        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
         LifecycleDiagnosticMessages.conflictingCallbackAnnotations(function.name.asString()),
       )
       return
@@ -91,7 +91,7 @@ internal object GraphLifecycleChecker : FirCallableDeclarationChecker(MppChecker
     for (phase in inheritedPhases - phases) {
       reporter.reportOn(
         declaration.source,
-        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
         LifecycleDiagnosticMessages.overrideMustRepeatAnnotation(
           phase.annotation.shortClassName.asString(),
         ),
@@ -124,19 +124,19 @@ internal object GraphLifecycleChecker : FirCallableDeclarationChecker(MppChecker
         else -> null
       }
     if (shapeError != null) {
-      reporter.reportOn(declaration.source, MetroDiagnostics.DEPENDENCY_GRAPH_ERROR, shapeError)
+      reporter.reportOn(declaration.source, metroDiagnostics.DEPENDENCY_GRAPH_ERROR, shapeError)
     }
 
     val ownerError = declaration.getContainingClassSymbol()?.callbackOwnerError(session)
     if (ownerError != null) {
-      reporter.reportOn(declaration.source, MetroDiagnostics.DEPENDENCY_GRAPH_ERROR, ownerError)
+      reporter.reportOn(declaration.source, metroDiagnostics.DEPENDENCY_GRAPH_ERROR, ownerError)
     }
 
     val suspendProvidersDisabled = !session.metroFirBuiltIns.options.enableSuspendProviders
     if (declaration.isSuspend && suspendProvidersDisabled) {
       reporter.reportOn(
         declaration.source,
-        MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+        metroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
         SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
       )
     }
@@ -229,7 +229,7 @@ internal fun checkGraphLifecycle(
     if (mergesContributionsInFir && !hasUnresolvedSupertype) {
       reporter.reportOn(
         graph.source,
-        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
         LifecycleDiagnosticMessages.graphMustBeCloseable(graphName),
       )
     }
@@ -246,7 +246,7 @@ internal fun checkGraphLifecycle(
     if (inheritsSuspendCallback) {
       reporter.reportOn(
         graph.source,
-        MetroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
+        metroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
         SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED,
       )
     }
@@ -271,7 +271,7 @@ internal fun checkGraphLifecycle(
     if (GraphLifecyclePhase.CLOSE in phases && !closeability.isSuspendCloseable) {
       reporter.reportOn(
         source,
-        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
         LifecycleDiagnosticMessages.suspendCloseNeedsSuspendGraph(graphName, callbackName),
       )
     }
@@ -284,7 +284,7 @@ internal fun checkGraphLifecycle(
     if (factoryFunction?.isSuspend != true) {
       reporter.reportOn(
         source,
-        MetroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+        metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
         LifecycleDiagnosticMessages.suspendInitNeedsSuspendFactory(
           graphName,
           callbackName,

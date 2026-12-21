@@ -3,10 +3,13 @@
 package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.expectAsOrNull
+import dev.zacsweers.metro.compiler.ir.IrAnnotationContext
 import dev.zacsweers.metro.compiler.ir.abstractFunctions
+import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
@@ -19,7 +22,6 @@ import dev.zacsweers.metro.compiler.ir.hasStarArgument
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.regularParameters
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.backend.wasm.ir2wasm.allSuperInterfaces
@@ -201,8 +203,8 @@ private class CircuitIrFactoryTargetResolver(
   private val assistedFactoryAnnotations: Set<ClassId>,
   private val injectAnnotations: Set<ClassId>,
   private val qualifierAnnotations: Set<ClassId>,
-  private val compatContext: CompatContext,
-) : CompatContext by compatContext {
+  override val compatContext: CompatContext,
+) : IrAnnotationContext {
   private val builtinsFinder by lazy {
     with(compatContext) { pluginContext.finderForBuiltinsCompat() }
   }
@@ -413,7 +415,7 @@ private class CircuitIrFactoryTargetResolver(
     return if (isAlreadyWrapped(paramType)) {
       paramType
     } else {
-      builtinsFinder.findClass(Symbols.ClassIds.metroProvider)!!.typeWith(paramType)
+      builtinsFinder.findClass(MetroIds.ClassIds.metroProvider)!!.typeWith(paramType)
     }
   }
 
@@ -427,8 +429,8 @@ private class CircuitIrFactoryTargetResolver(
 private class CircuitIrFactoryDeclarationGenerator(
   private val pluginContext: IrPluginContext,
   private val targetResolver: CircuitIrFactoryTargetResolver,
-  private val compatContext: CompatContext,
-) : CompatContext by compatContext {
+  override val compatContext: CompatContext,
+) : IrAnnotationContext {
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
 
   fun generateDeclarationShells(moduleFragment: IrModuleFragment) {
@@ -579,20 +581,20 @@ private class CircuitIrFactoryTransformer(
   private val symbols: CircuitSymbols.Ir,
   private val generateClassesInIr: Boolean,
   private val targetResolver: CircuitIrFactoryTargetResolver,
-  private val compatContext: CompatContext,
-) : IrElementTransformerVoid(), CompatContext by compatContext {
+  override val compatContext: CompatContext,
+) : IrElementTransformerVoid(), IrAnnotationContext {
   private val builtinsFinder by lazy {
     with(compatContext) { pluginContext.finderForBuiltinsCompat() }
   }
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
 
   private val composableAnnotationCtor by lazy {
-    builtinsFinder.findClass(Symbols.ClassIds.Composable)!!.constructors.first()
+    builtinsFinder.findClass(MetroIds.ClassIds.Composable)!!.constructors.first()
   }
 
   /** Cached invoke() symbol for metro's Provider type. */
   private val providerInvokeFunction: IrSimpleFunctionSymbol by lazy {
-    builtinsFinder.findClass(Symbols.ClassIds.metroProvider)!!.functions.first {
+    builtinsFinder.findClass(MetroIds.ClassIds.metroProvider)!!.functions.first {
       it.owner.name.asString() == "invoke"
     }
   }
@@ -1130,10 +1132,12 @@ private class CircuitIrFactoryTransformer(
     val constructor = context(pluginContext) { implementation.addDefaultConstructor() }
     val content = implementation.abstractFunctions().single()
     content.finalizeFakeOverride(implementation.thisReceiver!!)
-    if (!content.isAnnotatedWithAny(setOf(Symbols.ClassIds.Composable))) {
+    if (!content.isAnnotatedWithAny(setOf(MetroIds.ClassIds.Composable))) {
       content.addAnnotationCompat(
         pluginContext.createIrBuilder(content.symbol).run {
-          irAnnotationCompat(composableAnnotationCtor, typeArguments = emptyList())
+          with(compatContext) {
+            irAnnotationCompat(composableAnnotationCtor, typeArguments = emptyList())
+          }
         },
       )
     }
@@ -1183,7 +1187,9 @@ private class CircuitIrFactoryTransformer(
           // @Composable annotation so Compose compiler transforms this lambda
           addAnnotationCompat(
             pluginContext.createIrBuilder(symbol).run {
-              irAnnotationCompat(composableAnnotationCtor, typeArguments = emptyList())
+              with(compatContext) {
+                irAnnotationCompat(composableAnnotationCtor, typeArguments = emptyList())
+              }
             },
           )
 
@@ -1268,7 +1274,7 @@ private class CircuitIrFactoryTransformer(
 // Keep factory declarations and create() bodies in sync with the wrappers recognized by FIR.
 internal val ClassIds.circuitWrapperTypes: Set<ClassId>
   get() = buildSet {
-    addAll(Symbols.ClassIds.commonMetroProviders)
+    addAll(MetroIds.ClassIds.commonMetroProviders)
     addAll(providerTypes)
     addAll(lazyTypes)
     addAll(suspendProviderModelingTypes)

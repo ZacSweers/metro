@@ -2,11 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.OptionalBindingBehavior
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irReturn
@@ -180,7 +180,7 @@ private fun factoryDefault(
   }
 
   val valueType = target.type.requireSimpleType(target).arguments.single().typeOrFail
-  val usesSuspendProvider = targetClassId == Symbols.ClassIds.metroSuspendProvider
+  val usesSuspendProvider = targetClassId == MetroIds.ClassIds.metroSuspendProvider
   val factoryFunction =
     if (usesSuspendProvider) {
       symbols.metroSuspendProviderFunction
@@ -189,9 +189,9 @@ private fun factoryDefault(
     }
   val canUseDefaultLambda =
     when (wrappedType) {
-      is WrappedType.Provider -> wrappedType.providerType == Symbols.ClassIds.function0
+      is WrappedType.Provider -> wrappedType.providerType == MetroIds.ClassIds.function0
       is WrappedType.SuspendProvider ->
-        wrappedType.providerType == Symbols.ClassIds.suspendFunction0
+        wrappedType.providerType == MetroIds.ClassIds.suspendFunction0
       else -> false
     }
   val providerFunction =
@@ -231,8 +231,8 @@ private fun IrBuilderWithScope.unwrapFactoryDefault(
       is WrappedType.Provider -> symbols.providerValue(declaredType)
       is WrappedType.Lazy -> symbols.lazyValue(declaredType)
       is WrappedType.SuspendProvider -> {
-        if (wrappedType.providerType == Symbols.ClassIds.suspendFunction0) {
-          context.irBuiltIns.suspendFunctionN(0).requireSimpleFunction(Symbols.StringNames.INVOKE)
+        if (wrappedType.providerType == MetroIds.ClassIds.suspendFunction0) {
+          context.irBuiltIns.suspendFunctionN(0).requireSimpleFunction(MetroIds.StringNames.INVOKE)
         } else {
           symbols.suspendProviderInvoke
         }

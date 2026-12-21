@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.directCallableSymbols
@@ -11,11 +11,11 @@ import dev.zacsweers.metro.compiler.fir.hasMetroDefault
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isDependencyGraph
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
 import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.isClass
@@ -76,21 +76,21 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
       if (!isInClass) {
         reporter.reportOn(
           callable.source,
-          MetroDiagnostics.MEMBERS_INJECT_ERROR,
+          metroDiagnostics.MEMBERS_INJECT_ERROR,
           "Only regular classes can have member injections but containing class was ${declaration.classKind}.",
         )
         continue
       } else if (callable.isAbstract) {
         reporter.reportOn(
           callable.resolvedStatus.source ?: callable.source,
-          MetroDiagnostics.MEMBERS_INJECT_STATUS_ERROR,
+          metroDiagnostics.MEMBERS_INJECT_STATUS_ERROR,
           "Injected members cannot be abstract.",
         )
         continue
       } else if (callable is FirPropertySymbol && callable.fromPrimaryConstructor) {
         reporter.reportOn(
           callable.source,
-          MetroDiagnostics.MEMBERS_INJECT_STATUS_ERROR,
+          metroDiagnostics.MEMBERS_INJECT_STATUS_ERROR,
           "Constructor property parameters should not be annotated with `@Inject`. Annotate the constructor or class instead.",
         )
         continue
@@ -117,7 +117,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
       ) {
         reporter.reportOn(
           callable.source,
-          MetroDiagnostics.MEMBERS_INJECT_WARNING,
+          metroDiagnostics.MEMBERS_INJECT_WARNING,
           "Non-null injected member property in constructor-injected class should usually be moved to the inject constructor. If this has a default value, use Metro's default values support.",
         )
       }
@@ -125,13 +125,13 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
       if (callable.isSuspend) {
         reporter.reportOn(
           callable.source,
-          MetroDiagnostics.MEMBERS_INJECT_ERROR,
+          metroDiagnostics.MEMBERS_INJECT_ERROR,
           "Injected functions cannot be suspend functions.",
         )
       } else if (callable is FirNamedFunctionSymbol && annotations.isComposable) {
         reporter.reportOn(
           callable.source,
-          MetroDiagnostics.MEMBERS_INJECT_ERROR,
+          metroDiagnostics.MEMBERS_INJECT_ERROR,
           "Injected members cannot be composable functions.",
         )
       }
@@ -140,7 +140,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
         if (!callable.resolvedReturnType.isUnit) {
           reporter.reportOn(
             callable.resolvedReturnTypeRef.source,
-            MetroDiagnostics.MEMBERS_INJECT_RETURN_TYPE_WARNING,
+            metroDiagnostics.MEMBERS_INJECT_RETURN_TYPE_WARNING,
             "Return types for injected member functions will always be ignored.",
           )
         }
@@ -148,7 +148,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
         if (callable.typeParameterSymbols.isNotEmpty()) {
           reporter.reportOn(
             callable.source,
-            MetroDiagnostics.MEMBERS_INJECT_TYPE_PARAMETERS_ERROR,
+            metroDiagnostics.MEMBERS_INJECT_TYPE_PARAMETERS_ERROR,
             "Injected member functions cannot have type parameters.",
           )
         }
@@ -168,7 +168,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
               with(session.compatContext) { param.defaultValueSourceCompat() }
             reporter.reportOn(
               defaultValueSource ?: param.source,
-              MetroDiagnostics.MEMBERS_INJECT_ERROR,
+              metroDiagnostics.MEMBERS_INJECT_ERROR,
               "Function member injection cannot have default values.",
             )
           }
@@ -179,7 +179,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
     // Check @HasMemberInjections requirement for non-final classes
     if (isInClass) {
       val annotation =
-        declaration.symbol.getAnnotationByClassId(Symbols.ClassIds.HasMemberInjections, session)
+        declaration.symbol.getAnnotationByClassId(MetroIds.ClassIds.HasMemberInjections, session)
       val hasAnnotation = annotation != null
 
       // Check if any superclass has @HasMemberInjections (indicating inherited member injections)
@@ -187,7 +187,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
         return declaration.symbol.resolvedSuperTypes.any { superType ->
           superType.toClassSymbolCompat(session)?.let { parent ->
             parent.classKind.isClass &&
-              parent.hasAnnotation(Symbols.ClassIds.HasMemberInjections, session)
+              parent.hasAnnotation(MetroIds.ClassIds.HasMemberInjections, session)
           } ?: false
         }
       }
@@ -202,13 +202,13 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
           }
         reporter.reportOn(
           declaration.source,
-          MetroDiagnostics.MEMBERS_INJECT_ERROR,
+          metroDiagnostics.MEMBERS_INJECT_ERROR,
           "Non-final class '${declaration.symbol.classId.shortClassName}' $reason and must be annotated with @HasMemberInjections.",
         )
       } else if (hasAnnotation && !needsAnnotation) {
         reporter.reportOn(
           annotation.source,
-          MetroDiagnostics.MEMBERS_INJECT_ERROR,
+          metroDiagnostics.MEMBERS_INJECT_ERROR,
           "Class '${declaration.symbol.classId.shortClassName}' does not need to be annotated with @HasMemberInjections as it has none nor does it extend a class with any.",
         )
       }

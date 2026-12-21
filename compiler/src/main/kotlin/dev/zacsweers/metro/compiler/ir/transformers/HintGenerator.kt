@@ -4,10 +4,10 @@ package dev.zacsweers.metro.compiler.ir.transformers
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.capitalizeUS
 import dev.zacsweers.metro.compiler.decapitalizeUS
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.effectiveVisibility
@@ -16,7 +16,6 @@ import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.stubExpressionBody
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.joinSimpleNames
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
 import org.jetbrains.kotlin.backend.common.extensions.IrGeneratedDeclarationsRegistrar
@@ -45,9 +44,9 @@ import org.jetbrains.kotlin.name.Name
 /**
  * A helper that generates hint marker functions for _downstream_ compilations. In-compilation
  * contributions are looked up directly. This works by generating hints into a synthetic
- * [IrFileImpl] in the [Symbols.FqNames.metroHintsPackage] package. The signature of the function is
- * simply a generated name and parameter type pointing at the contributing class. This class is then
- * looked up separately.
+ * [IrFileImpl] in the [MetroIds.FqNames.metroHintsPackage] package. The signature of the function
+ * is simply a generated name and parameter type pointing at the contributing class. This class is
+ * then looked up separately.
  *
  * Example of a generated synthetic function:
  * ```
@@ -88,7 +87,7 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
         .apply {
           parameters +=
             buildValueParameter(this) {
-              name = Symbols.Names.contributed
+              name = MetroIds.Names.contributed
               type = sourceClass.symbol.starProjectedType
               kind = IrParameterKind.Regular
             }
@@ -101,14 +100,14 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
       if (metadataSource == null) {
         reportCompat(
           metadataSourceClass,
-          MetroDiagnostics.METRO_ERROR,
+          metroDiagnostics.METRO_ERROR,
           "Class ${metadataSourceClass.classId} does not have a valid metadata source. Found ${metadataSourceClass.metadata?.javaClass?.canonicalName}.",
         )
       }
       moduleData = (metadataSourceClass.metadata as FirMetadataSource.Class).fir.moduleData
       origin = FirDeclarationOrigin.Synthetic.PluginFile
       packageDirective = buildPackageDirective {
-        packageFqName = Symbols.FqNames.metroHintsPackage
+        packageFqName = MetroIds.FqNames.metroHintsPackage
       }
       name = fileName
     }
@@ -130,7 +129,7 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
           packageFragmentDescriptor =
             EmptyPackageFragmentDescriptor(
               moduleFragment.descriptor,
-              Symbols.FqNames.metroHintsPackage,
+              MetroIds.FqNames.metroHintsPackage,
             ),
           module = moduleFragment,
         )

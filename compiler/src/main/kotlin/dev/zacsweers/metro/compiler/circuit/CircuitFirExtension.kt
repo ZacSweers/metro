@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.GeneratedInjectClassData
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
@@ -31,7 +32,6 @@ import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.mapToSet
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
@@ -91,10 +91,8 @@ internal val MetroOptions.generateCircuitFactoriesInFir: Boolean
  * - `@Origin(originClass)` (for Metro to track the origin)
  */
 @OptIn(ExperimentalTopLevelDeclarationsGenerationApi::class)
-public class CircuitFirExtension(session: FirSession, compatContext: CompatContext) :
-  MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
-  CompatContext by compatContext {
+public class CircuitFirExtension(session: FirSession, private val compatContext: CompatContext) :
+  MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
 
   private val symbols by lazy { session.circuitFirSymbols }
   private val wrapperTypes by lazy { session.classIds.circuitWrapperTypes }
@@ -200,7 +198,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
       annotatedClasses.firstOrNull { it.symbol == owner && it.target.nestedFactoryName == name }
         ?: return null
 
-    val resolver = context.typeResolverCompat()
+    val resolver = with(session.compatContext) { context.typeResolverCompat() }
     val target = getOrComputeClassTarget(annotatedClass, resolver) ?: return null
 
     // A null type means the owner isn't a Presenter or Ui, which CircuitInjectClassChecker reports.
@@ -337,9 +335,10 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
         val originalParam = originalParamsByName[constructorParam.name] ?: continue
         val qualifier = originalParam.qualifierAnnotation(session)
         if (qualifier != null) {
-          context(session.compatContext) {
-            constructorParam.replaceAnnotationsSafe(constructorParam.annotations + qualifier.fir)
-          }
+          constructorParam.replaceAnnotationsSafe(
+            session,
+            constructorParam.annotations + qualifier.fir,
+          )
         }
       }
     }
@@ -357,8 +356,8 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     paramOwner: FirFunctionSymbol<*>,
   ): ConeKotlinType? {
     val paramType =
-      typeResolverFactory.create(paramOwner)?.resolveType(param.resolvedReturnTypeRef)
-        ?: return null
+      with(compatContext) { typeResolverFactory.create(paramOwner) }
+        ?.resolveType(param.resolvedReturnTypeRef) ?: return null
 
     val isAlreadyWrapped =
       wrapperTypes.isCircuitWrapper(
@@ -369,7 +368,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     return if (isAlreadyWrapped) {
       paramType
     } else {
-      Symbols.ClassIds.metroProvider.constructClassLikeType(arrayOf(paramType))
+      MetroIds.ClassIds.metroProvider.constructClassLikeType(arrayOf(paramType))
     }
   }
 
@@ -443,7 +442,7 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
       qualifierSource?.qualifierAnnotation(session)?.fir?.let(::add)
     }
 
-    context(session.compatContext) { factoryClass.replaceAnnotationsSafe(annotations) }
+    factoryClass.replaceAnnotationsSafe(session, annotations)
 
     factoryClass.markAsDeprecatedHidden(session)
 
@@ -631,7 +630,8 @@ public class CircuitFirExtension(session: FirSession, compatContext: CompatConte
     return computedTargets.getOrCompute(factoryClassId) {
       val annotatedFunction = functionFactoriesByClassId[factoryClassId] ?: return@getOrCompute null
       val function = annotatedFunction.symbol
-      val typeResolver = typeResolverFactory.create(function) ?: return@getOrCompute null
+      val typeResolver =
+        with(compatContext) { typeResolverFactory.create(function) } ?: return@getOrCompute null
       @OptIn(SymbolInternals::class) val returnTypeRef = function.fir.returnTypeRef
       val returnType =
         if (returnTypeRef is FirImplicitTypeRef) {

@@ -11,7 +11,6 @@ import com.tschuchort.compiletesting.DiagnosticSeverity
 import com.tschuchort.compiletesting.JvmCompilationResult
 import dev.zacsweers.metro.MembersInjector
 import dev.zacsweers.metro.Provides
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.internal.Factory
 import dev.zacsweers.metro.internal.MetroImplMarker
 import dev.zacsweers.metro.provider
@@ -80,12 +79,12 @@ fun Class<*>.generatedFactoryClass(): Class<Factory<*>> {
 }
 
 fun Class<*>.generatedFactoryClassAssisted(): Class<*> {
-  val expectedName = Symbols.Names.MetroFactory.asString()
+  val expectedName = MetroIds.Names.MetroFactory.asString()
   return classes.single { it.simpleName == expectedName }
 }
 
 fun Class<*>.generatedMembersInjector(): Class<MembersInjector<*>> {
-  val expectedName = Symbols.Names.MetroMembersInjector.asString()
+  val expectedName = MetroIds.Names.MetroMembersInjector.asString()
   val nestedClass =
     declaredClasses.singleOrNull { it.simpleName == expectedName }
       ?: error(
@@ -96,7 +95,7 @@ fun Class<*>.generatedMembersInjector(): Class<MembersInjector<*>> {
 }
 
 fun Class<*>.generatedAssistedFactoryImpl(): Class<*> {
-  val expectedName = Symbols.Names.Impl.asString()
+  val expectedName = MetroIds.Names.Impl.asString()
   return classes.single { it.simpleName == expectedName }
 }
 
@@ -139,7 +138,7 @@ fun Class<*>.providesFactoryClass(
 
   val methodName = providerCallableName ?: providesCallables.single()
 
-  val expectedName = "${methodName.capitalizeUS()}${Symbols.Names.MetroFactory.asString()}"
+  val expectedName = "${methodName.capitalizeUS()}${MetroIds.Names.MetroFactory.asString()}"
 
   val classToSearch = if (companion) companionObjectClass else this
 
@@ -236,7 +235,7 @@ fun Class<*>.staticMethods(
 
 // Cannot confine to Class<Factory<*>> because this is also used for assisted factories
 fun Class<*>.invokeCreate(vararg args: Any): Any {
-  val createFunctions = staticMethods().filter { it.name == Symbols.StringNames.CREATE }.toList()
+  val createFunctions = staticMethods().filter { it.name == MetroIds.StringNames.CREATE }.toList()
 
   return when (createFunctions.size) {
     0 -> error("No create functions found in $this")
@@ -259,7 +258,7 @@ fun Class<*>.invokeCreate(vararg args: Any): Any {
 }
 
 fun Class<*>.invokeStaticInvokeOperator(vararg args: Any): Any {
-  val invokeFunctions = staticMethods().filter { it.name == Symbols.StringNames.INVOKE }.toList()
+  val invokeFunctions = staticMethods().filter { it.name == MetroIds.StringNames.INVOKE }.toList()
 
   return when (invokeFunctions.size) {
     0 -> error("No invoke functions found in $this")
@@ -341,7 +340,7 @@ val JvmCompilationResult.Parent2Graph: Class<*>
 fun Class<*>.generatedImpl(): Class<*> {
   return implOrNull()
     ?: error(
-      "Could not find nested class $this.${Symbols.Names.Impl}. Available: ${classes.joinToString { it.simpleName }}",
+      "Could not find nested class $this.${MetroIds.Names.Impl}. Available: ${classes.joinToString { it.simpleName }}",
     )
 }
 
@@ -380,7 +379,7 @@ fun <T> Any.callProperty(name: String): T {
 }
 
 fun <T> Any.callFactoryInvoke(vararg args: Any): T {
-  return invokeInstanceMethod(Symbols.StringNames.INVOKE, *args) as T
+  return invokeInstanceMethod(MetroIds.StringNames.INVOKE, *args) as T
 }
 
 fun <T> Any.invokeInstanceMethod(name: String, vararg args: Any): T {
@@ -437,12 +436,12 @@ fun Class<*>.createGraphWithNoArgs(): Any {
 /**
  * Invokes a generated Graph Factory class's create() function with the supplied [args].
  *
- * Note the function must be called [Symbols.StringNames.CREATE].
+ * Note the function must be called [MetroIds.StringNames.CREATE].
  */
 fun Class<*>.createGraphViaFactory(vararg args: Any): Any {
   val factoryInstance = invokeGraphFactory()
   return factoryInstance.javaClass.declaredMethods
-    .single { it.name == Symbols.StringNames.CREATE && Modifier.isFinal(it.modifiers) }
+    .single { it.name == MetroIds.StringNames.CREATE && Modifier.isFinal(it.modifiers) }
     .invoke(factoryInstance, *args)
 }
 

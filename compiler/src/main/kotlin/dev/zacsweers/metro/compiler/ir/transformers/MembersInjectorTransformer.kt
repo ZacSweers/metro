@@ -7,6 +7,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metro.compiler.MemberInjectorNames
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
@@ -14,7 +15,6 @@ import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.escapeIfNull
 import dev.zacsweers.metro.compiler.exitProcessing
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.FactoryParameterField
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
@@ -68,8 +68,6 @@ import dev.zacsweers.metro.compiler.ir.trackFunctionCall
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import java.util.Optional
@@ -142,7 +140,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
           injector
         } else if (
           (clazz == declaration) &&
-            (clazz.superClass?.hasAnnotation(Symbols.ClassIds.HasMemberInjections) == true)
+            (clazz.superClass?.hasAnnotation(MetroIds.ClassIds.HasMemberInjections) == true)
         ) {
           // This is a class with no member injections that does extend a parent that has them.
           // Create a binding for linking
@@ -245,7 +243,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
             // If we're external with Metro metadata but no nested class, that's an error
             reportCompat(
               declaration,
-              MetroDiagnostics.METRO_ERROR,
+              metroDiagnostics.METRO_ERROR,
               "Found Metro metadata for members injector on ${declaration.kotlinFqName} but could not find the nested class '$injectorClassName'",
             )
             return null
@@ -447,7 +445,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
 
     // Override injectMembers()
     trace("Override injectMembers()") {
-      injectorClass.requireSimpleFunction(Symbols.StringNames.INJECT_MEMBERS).owner.apply {
+      injectorClass.requireSimpleFunction(MetroIds.StringNames.INJECT_MEMBERS).owner.apply {
         finalizeFakeOverride(injectorClass.thisReceiverOrFail)
         regularParameters[0].type =
           declaration.symbol.typeWithParameters(injectorClass.typeParameters)
@@ -528,7 +526,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
               declaration,
             )
           addValueParameter(
-            name = Symbols.Names.instance,
+            name = MetroIds.Names.instance,
             type = injectedType,
             origin = Origins.InstanceParameter,
           )
@@ -554,7 +552,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
 
     return declaration
       .getOrCreateMetadataVisibleHiddenNestedClass(
-        name = Symbols.Names.MetroMembersInjector,
+        name = MetroIds.Names.MetroMembersInjector,
         origin = Origins.MembersInjectorClassDeclaration,
         superTypesProvider = {
           val injectedType = declaration.symbol.typeWithParameters(typeParameters)
@@ -579,16 +577,16 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
             body = generateDefaultConstructorBody()
             metadataDeclarationRegistrarCompat.registerConstructorAsMetadataVisible(this)
           }
-        addFunction(Symbols.StringNames.INJECT_MEMBERS, irBuiltIns.unitType).apply {
+        addFunction(MetroIds.StringNames.INJECT_MEMBERS, irBuiltIns.unitType).apply {
           isFakeOverride = true
           overriddenSymbols =
             listOf(
               metroSymbols.metroMembersInjector.owner.requireSimpleFunction(
-                Symbols.StringNames.INJECT_MEMBERS,
+                MetroIds.StringNames.INJECT_MEMBERS,
               ),
             )
           addValueParameter(
-            name = Symbols.Names.instance,
+            name = MetroIds.Names.instance,
             type = declaration.defaultType,
             origin = Origins.RegularParameter,
           )
@@ -692,7 +690,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
       append("Expected $fieldCount member-injection parameters from generated injector fields, ")
       append("but only reconstructed $parameterCount.")
     }
-    reportCompat(declaration, MetroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION, message)
+    reportCompat(declaration, metroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION, message)
     exitProcessing()
   }
 
@@ -821,7 +819,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     }
 
     val recorded = helpers.dependencyNames()
-    val create = requireSimpleFunction(Symbols.StringNames.CREATE).owner
+    val create = requireSimpleFunction(MetroIds.StringNames.CREATE).owner
     val expected = create.regularParameters.takeLast(recorded.size).map { it.name }
     if (recorded == expected) {
       return helpers
@@ -869,7 +867,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
         if (sourceMemberParametersMap != null) {
           // Dagger context: check if this is a field injection (has @InjectedFieldSignature)
           val isFieldInjection =
-            function.hasAnnotation(DaggerSymbols.ClassIds.DAGGER_INJECTED_FIELD_SIGNATURE)
+            function.hasAnnotation(MetroIds.ClassIds.daggerInjectedFieldSignature)
 
           if (isFieldInjection) {
             // Field injection: qualifier is on the inject function itself

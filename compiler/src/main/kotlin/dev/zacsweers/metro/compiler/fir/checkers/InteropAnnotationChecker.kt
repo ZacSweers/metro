@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.INTEROP_ANNOTATION_ARGS_ERROR
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics.INTEROP_ANNOTATION_ARGS_WARNING
 import dev.zacsweers.metro.compiler.fir.isIde
 import dev.zacsweers.metro.compiler.fir.isResolved
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.KtRealSourceElementKind
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
@@ -68,8 +67,8 @@ internal object InteropAnnotationChecker : FirAnnotationChecker(MppCheckerKind.C
 
   private fun isMetroRuntimeAnnotation(classId: ClassId): Boolean {
     val packageName = classId.packageFqName.asString()
-    return packageName == Symbols.StringNames.METRO_RUNTIME_PACKAGE ||
-      packageName.startsWith("${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.")
+    return packageName == MetroIds.StringNames.METRO_RUNTIME_PACKAGE ||
+      packageName.startsWith("${MetroIds.StringNames.METRO_RUNTIME_PACKAGE}.")
   }
 
   context(context: CheckerContext, reporter: DiagnosticReporter)
@@ -82,8 +81,8 @@ internal object InteropAnnotationChecker : FirAnnotationChecker(MppCheckerKind.C
       if (arg !is FirNamedArgumentExpression) {
         val factory =
           when (severity) {
-            ERROR -> INTEROP_ANNOTATION_ARGS_ERROR
-            WARN -> INTEROP_ANNOTATION_ARGS_WARNING
+            ERROR -> metroDiagnostics.INTEROP_ANNOTATION_ARGS_ERROR
+            WARN -> metroDiagnostics.INTEROP_ANNOTATION_ARGS_WARNING
             else -> return
           }
         reporter.reportOn(

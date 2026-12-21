@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.render as renderFirType
 import dev.zacsweers.metro.compiler.fir.resolveClassIdForAnnotationValue
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
+import dev.zacsweers.metro.compiler.ir.IrAnnotationContext
 import dev.zacsweers.metro.compiler.ir.getAnnotationArgument
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.render as renderIrType
@@ -187,10 +188,12 @@ private fun FirExpression.contributionProviderArgumentIdentity(session: FirSessi
   return generatedNameIdentity("unresolved-argument", render())
 }
 
+context(context: IrAnnotationContext)
 internal fun IrAnnotation.contributionProviderAnnotationIdentity(
   implicitClassId: ClassId? = null,
 ): String = ir.contributionProviderAnnotationIdentity(implicitClassId)
 
+context(context: IrAnnotationContext)
 private fun IrConstructorCall.contributionProviderAnnotationIdentity(
   implicitClassId: ClassId? = null,
 ): String {
@@ -211,6 +214,7 @@ private fun IrConstructorCall.contributionProviderAnnotationIdentity(
   return generatedAnnotationNameIdentity(classId, arguments)
 }
 
+context(context: IrAnnotationContext)
 private fun IrExpression.contributionProviderArgumentIdentity(): String =
   when (this) {
     is IrConst -> generatedConstantNameIdentity(value)

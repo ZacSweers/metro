@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
@@ -13,7 +14,6 @@ import dev.zacsweers.metro.compiler.computeMetroDefault
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.filterToSet
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.isExtensionGenerated
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
@@ -29,12 +29,9 @@ import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider
 import dev.zacsweers.metro.compiler.isGraphImpl
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.mapToSet
-import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.singleOrError
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
-import dev.zacsweers.metro.compiler.symbols.GuiceSymbols
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.toSafeIdentifier
 import java.io.File
@@ -325,18 +322,19 @@ internal fun IrType.rawTypeOrNull(): IrClass? {
   }
 }
 
-private val irAnnotationCompatContext: CompatContext by memoize { CompatContext.create() }
-
+context(context: IrAnnotationContext)
 internal fun IrAnnotationContainer.annotationsCompat(): List<IrConstructorCall> {
-  return with(irAnnotationCompatContext) { this@annotationsCompat.annotationsCompat() }
+  return with(context.compatContext) { this@annotationsCompat.annotationsCompat() }
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.getAnnotationArgument(name: Name): IrExpression? {
-  return with(irAnnotationCompatContext) {
+  return with(context.compatContext) {
     this@getAnnotationArgument.getAnnotationArgumentCompat(name)
   }
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.classReferenceArgument(
   name: Name,
   fallbackIndex: Int,
@@ -345,6 +343,7 @@ internal fun IrConstructorCall.classReferenceArgument(
   return argument as? IrClassReference
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.classReferenceArrayArgument(
   name: Name,
   fallbackIndex: Int,
@@ -354,11 +353,11 @@ internal fun IrConstructorCall.classReferenceArrayArgument(
   return vararg.elements.filterIsInstance<IrClassReference>()
 }
 
-// Compat copies because of IrAnnotation in 2.4.0
-internal fun IrAnnotationContainer.getAnnotation(name: FqName): IrConstructorCall? =
-  annotationsCompat().find {
-    it.isAnnotationWithEqualFqName(name)
-  }
+internal fun IrAnnotationContainer.getAnnotation(name: FqName): IrConstructorCall? {
+  // Widen the element type before iterating. Kotlin before 2.4 has no IrAnnotation class.
+  val calls: List<IrConstructorCall> = annotations
+  return calls.find { it.isAnnotationWithEqualFqName(name) }
+}
 
 private fun IrConstructorCall.isAnnotationWithEqualFqName(fqName: FqName): Boolean =
   if (symbol.isBound) {
@@ -375,6 +374,7 @@ internal fun IrConstructorCall.getAnnotationStringValue(name: String): String {
   return (arguments[parameter.indexInParameters] as IrConst).value as String
 }
 
+context(context: IrAnnotationContext)
 internal fun IrAnnotationContainer.isAnnotatedWithAny(names: Collection<ClassId>): Boolean {
   return annotationsIn(names.toSet()).any()
 }
@@ -385,6 +385,7 @@ internal fun IrAnnotationContainer.isAnnotatedWithAny(names: Collection<ClassId>
  * class has `@Contributes*` annotations (unless the class is annotated with `@ExposeImplBinding` or
  * is an extension-generated top-level class, which opt out of the skip).
  */
+context(context: IrAnnotationContext)
 internal fun IrClass.usesContributionProviderPath(
   options: MetroOptions,
   classIds: ClassIds,
@@ -403,6 +404,7 @@ internal fun IrClass.usesContributionProviderPath(
   return true
 }
 
+context(context: IrAnnotationContext)
 internal fun IrAnnotationContainer.annotationsIn(names: Set<ClassId>): Sequence<IrConstructorCall> {
   return annotationsCompat().asSequence().filter { it.symbol.owner.parentAsClass.classId in names }
 }
@@ -421,7 +423,8 @@ internal fun <Container, T> Container.repeatableAnnotationsIn(
   irBody: (Sequence<IrConstructorCall>) -> Sequence<T>,
   firBody: (FirSession, Sequence<FirAnnotation>) -> Sequence<T>,
 ): Sequence<T> where Container : IrAnnotationContainer, Container : IrDeclarationParent {
-  val useFir = !context.supportsExternalRepeatableAnnotations && context.platform.isJvm()
+  val useFir =
+    !context.compatContext.supportsExternalRepeatableAnnotations && context.platform.isJvm()
   return if (useFir && isExternalParent && this is AbstractFir2IrLazyDeclaration<*>) {
     fir.symbol.annotationsIn(session, names).let { firBody(session, it) }
   } else {
@@ -429,12 +432,14 @@ internal fun <Container, T> Container.repeatableAnnotationsIn(
   }
 }
 
+context(context: IrAnnotationContext)
 internal fun IrAnnotationContainer.findAnnotations(classId: ClassId): Sequence<IrConstructorCall> {
   return annotationsCompat().asSequence().filter {
     it.symbol.owner.parentAsClass.classId == classId
   }
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.isAnnotatedWithAny(names: Set<ClassId>): Boolean {
   val annotationClass = this.symbol.owner.parentAsClass
   return annotationClass.annotationsIn(names).any()
@@ -446,7 +451,7 @@ internal fun IrClass.isBindingContainer(): Boolean {
     isAnnotatedWithAny(context.metroSymbols.classIds.bindingContainerAnnotations) -> true
     context.options.enableGuiceRuntimeInterop -> {
       // Guice interop
-      implements(GuiceSymbols.ClassIds.module)
+      implements(MetroIds.ClassIds.guiceModule)
     }
     else -> false
   }
@@ -609,28 +614,26 @@ private fun IrBuilderWithScope.irInvokeResolved(
   return call
 }
 
-context(context: CompatContext)
 internal fun IrStatementsBuilder<*>.createAndAddTemporaryVariable(
   value: IrExpression? = null,
   nameHint: String? = null,
   irType: IrType = value?.type!!, // either value or irType should be supplied at callsite
   isMutable: Boolean = false,
   origin: IrDeclarationOrigin = Origins.FirstParty.IR_TEMPORARY_VARIABLE,
-): IrVariable =
-  with(context) {
-    val temporary =
-      irTemporaryVariable(
-        value = value,
-        nameHint = nameHint,
-        irType = irType,
-        isMutable = isMutable,
-        origin = origin,
-      )
-    +temporary
-    return temporary
-  }
+): IrVariable {
+  val temporary =
+    irTemporaryVariable(
+      value = value,
+      nameHint = nameHint,
+      irType = irType,
+      isMutable = isMutable,
+      origin = origin,
+    )
+  +temporary
 
-context(context: CompatContext)
+  return temporary
+}
+
 internal fun IrBuilderWithScope.irTemporaryVariable(
   value: IrExpression? = null,
   nameHint: String? = null,
@@ -939,11 +942,11 @@ internal fun IrBuilderWithScope.typeAsProviderArgument(
   val canonicalProvider =
     if (resolvedIsSuspendProvider) {
       val metroProviderType =
-        WrappedType.SuspendProvider(leafType, Symbols.ClassIds.metroSuspendProvider)
+        WrappedType.SuspendProvider(leafType, MetroIds.ClassIds.metroSuspendProvider)
       val metroProviderKey = contextKey.withWrappedType(metroProviderType)
       with(symbols.providerTypeConverter) { bindingCode.convertTo(metroProviderKey) }
     } else {
-      val metroProviderType = WrappedType.Provider(leafType, Symbols.ClassIds.metroProvider)
+      val metroProviderType = WrappedType.Provider(leafType, MetroIds.ClassIds.metroProvider)
       val metroProviderKey = contextKey.withWrappedType(metroProviderType)
       with(symbols.providerTypeConverter) { bindingCode.convertTo(metroProviderKey) }
     }
@@ -1022,8 +1025,9 @@ private fun IrBuilderWithScope.materializeWrappedType(
         val valueType = (innerType as WrappedType.Lazy).innerType.canonicalType()
         val metroProviderOfLazy =
           irInvoke(
-            dispatchReceiver = irGetObject(symbols.providerOfLazyCompanionObject),
-            callee = symbols.providerOfLazyCreate,
+            dispatchReceiver =
+              irGetObject(symbols.metroFrameworkSymbols.providerOfLazyCompanionObject),
+            callee = symbols.metroFrameworkSymbols.providerOfLazyCreate,
             typeArgs = listOf(valueType),
             args = listOf(provider()),
             typeHint = valueType.wrapInLazy(symbols).wrapInProvider(symbols.metroProvider),
@@ -1302,7 +1306,7 @@ internal fun IrType.normalizeToKClassIfJavaClass(): IrType {
   if (!context.options.enableKClassToClassInterop) return this
   val simpleType = this as? IrSimpleType ?: return this
   val classSymbol = simpleType.classifierOrNull as? IrClassSymbol ?: return this
-  return if (classSymbol.owner.classId == Symbols.ClassIds.JavaLangClass) {
+  return if (classSymbol.owner.classId == MetroIds.ClassIds.JavaLangClass) {
     context.irBuiltIns.kClassClass.typeWithArguments(simpleType.arguments).mergeNullability(this)
   } else {
     this
@@ -1403,8 +1407,8 @@ internal fun IrExpression.doubleCheck(symbols: Symbols, typeKey: IrTypeKey): IrE
   with(scope) {
     val providerType = typeKey.type.wrapInProvider(symbols.metroProvider)
     irInvoke(
-      dispatchReceiver = irGetObject(symbols.doubleCheckCompanionObject),
-      callee = symbols.doubleCheckProvider,
+      dispatchReceiver = irGetObject(symbols.metroFrameworkSymbols.doubleCheckCompanionObject),
+      callee = symbols.metroFrameworkSymbols.doubleCheckProvider,
       typeHint = providerType,
       typeArgs = listOf(providerType, typeKey.type),
       args = listOf(this@doubleCheck),
@@ -1507,11 +1511,13 @@ internal fun IrConstructorCall.getSingleConstBooleanArgumentOrNull(): Boolean? {
   return constArgumentOfTypeAt<Boolean>(0)
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.getConstBooleanArgumentOrNull(name: Name): Boolean? =
   (getAnnotationArgument(name) as IrConst?)?.value as Boolean?
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.replacesArgument() =
-  (getAnnotationArgument(Symbols.Names.replaces) ?: arguments.getOrNull(replacesArgumentIndex()))
+  (getAnnotationArgument(MetroIds.Names.replaces) ?: arguments.getOrNull(replacesArgumentIndex()))
     ?.expectAsOrNull<IrVararg>()
 
 private fun IrConstructorCall.replacesArgumentIndex(): Int {
@@ -1521,20 +1527,25 @@ private fun IrConstructorCall.replacesArgumentIndex(): Int {
   return if (arguments.size > 2) 2 else 1
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.replacedClasses(): Set<IrClassReference> {
   return replacesArgument().toClassReferences()
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.subcomponentsArgument() =
-  getAnnotationArgument(Symbols.Names.subcomponents)?.expectAsOrNull<IrVararg>()
+  getAnnotationArgument(MetroIds.Names.subcomponents)?.expectAsOrNull<IrVararg>()
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.excludesArgument() =
-  (getAnnotationArgument(Symbols.Names.excludes) ?: getAnnotationArgument(Symbols.Names.exclude))
+  (getAnnotationArgument(MetroIds.Names.excludes) ?: getAnnotationArgument(MetroIds.Names.exclude))
     ?.expectAsOrNull<IrVararg>()
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.additionalScopesArgument() =
-  getAnnotationArgument(Symbols.Names.additionalScopes)?.expectAsOrNull<IrVararg>()
+  getAnnotationArgument(MetroIds.Names.additionalScopes)?.expectAsOrNull<IrVararg>()
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.excludedClasses(): Set<IrClassReference> {
   return excludesArgument().toClassReferences()
 }
@@ -1543,23 +1554,29 @@ internal fun Set<IrClassReference>.mapToClassIds(): Set<ClassId> {
   return mapToSet { it.classType.rawType().classIdOrFail }
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.additionalScopes(): Set<IrClassReference> {
-  return classReferenceArrayArgument(Symbols.Names.additionalScopes, fallbackIndex = 1).toSet()
+  return classReferenceArrayArgument(MetroIds.Names.additionalScopes, fallbackIndex = 1).toSet()
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.includesArgument() =
-  getAnnotationArgument(Symbols.Names.includes)?.expectAsOrNull<IrVararg>()
+  getAnnotationArgument(MetroIds.Names.includes)?.expectAsOrNull<IrVararg>()
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.includedClasses(): Set<IrClassReference> {
   return includesArgument().toClassReferences()
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.bindingContainersArgument() =
-  getAnnotationArgument(Symbols.Names.bindingContainers)?.expectAsOrNull<IrVararg>()
+  getAnnotationArgument(MetroIds.Names.bindingContainers)?.expectAsOrNull<IrVararg>()
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.modulesArgument() =
-  getAnnotationArgument(Symbols.Names.modules)?.expectAsOrNull<IrVararg>()
+  getAnnotationArgument(MetroIds.Names.modules)?.expectAsOrNull<IrVararg>()
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.bindingContainerClasses(
   includeModulesArg: Boolean,
 ): Set<IrClassReference> {
@@ -1573,18 +1590,22 @@ internal fun IrVararg?.toClassReferences(): Set<IrClassReference> {
   return this?.elements?.filterIsInstance<IrClassReference>()?.toSet().orEmpty()
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.requireScope(): ClassId {
   return scopeOrNull() ?: reportCompilerBug("No scope found for ${dumpKotlinLike()}")
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.scopeOrNull(): ClassId? {
   return scopeClassOrNull()?.classIdOrFail
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.scopeClassOrNull(): IrClass? {
-  return classReferenceArgument(Symbols.Names.scope, fallbackIndex = 0)?.classType?.rawTypeOrNull()
+  return classReferenceArgument(MetroIds.Names.scope, fallbackIndex = 0)?.classType?.rawTypeOrNull()
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.allScopes(): Set<ClassId> = buildSet {
   scopeOrNull()?.let { add(it) }
   addAll(additionalScopes().mapToClassIds())
@@ -1597,10 +1618,12 @@ internal fun IrClass.originClassId(): ClassId? {
     ?.originOrNull()
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.originOrNull(): ClassId? {
   return originClassOrNull()?.classIdOrFail
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.originClassOrNull(): IrClass? {
   return classReferenceArgument(StandardNames.DEFAULT_VALUE_PARAMETER, fallbackIndex = 0)
     ?.classType
@@ -1608,8 +1631,9 @@ internal fun IrConstructorCall.originClassOrNull(): IrClass? {
 }
 
 /** Reads the `context` argument of an `@Origin` annotation, or `null` if unset. */
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.originContextOrNull(): String? {
-  return (getAnnotationArgument(Symbols.Names.context) as? IrConst)?.value as? String
+  return (getAnnotationArgument(MetroIds.Names.context) as? IrConst)?.value as? String
 }
 
 internal fun IrBuilderWithScope.kClassReference(symbol: IrClassSymbol): IrClassReference {
@@ -1829,6 +1853,7 @@ internal fun IrSimpleType.patchMutableCollections(): IrSimpleType {
   }
 }
 
+context(context: IrAnnotationContext)
 internal val IrProperty.allAnnotations: List<IrConstructorCall>
   get() {
     return buildList {
@@ -1880,7 +1905,7 @@ internal fun IrClass.requireGraphFactoryAccessor(factoryClass: IrClass): IrSimpl
 internal fun IrClass.declarationMirrorFunctionOrNull(): IrSimpleFunction? {
   val declaration =
     declarations.filterIsInstance<IrDeclarationWithName>().singleOrNull {
-      it.name == Symbols.Names.declarationMirror
+      it.name == MetroIds.Names.declarationMirror
     } ?: return null
   return when (declaration) {
     is IrProperty ->
@@ -1989,32 +2014,32 @@ internal fun IrBuilderWithScope.stubExpression(
   )
 }
 
-context(context: IrPluginContext)
+context(context: IrPluginContext, annotations: IrAnnotationContext)
 internal fun buildAnnotation(
   symbol: IrSymbol,
   callee: IrConstructorSymbol,
   body: IrBuilderWithScope.(IrConstructorCall) -> Unit = {},
 ): IrConstructorCall {
   return context.createIrBuilder(symbol).run {
-    with(irAnnotationCompatContext) {
+    with(annotations.compatContext) {
       irAnnotationCompat(callee = callee, typeArguments = emptyList()).also { body(it) }
     }
   }
 }
 
-context(context: IrMetroContext)
+context(context: IrAnnotationContext)
 internal fun IrAnnotationContainer.addAnnotationCompat(annotation: IrConstructorCall) {
-  with(context as CompatContext) { this@addAnnotationCompat.addAnnotationCompat(annotation) }
+  with(context.compatContext) { this@addAnnotationCompat.addAnnotationCompat(annotation) }
 }
 
 context(context: IrMetroContext)
 internal fun IrAnnotationContainer.addAnnotationsCompat(annotations: List<IrConstructorCall>) {
-  with(context as CompatContext) { this@addAnnotationsCompat.addAnnotationsCompat(annotations) }
+  with(context.compatContext) { this@addAnnotationsCompat.addAnnotationsCompat(annotations) }
 }
 
 context(context: IrMetroContext)
 internal fun IrAnnotationContainer.replaceAnnotationsCompat(annotations: List<IrConstructorCall>) {
-  with(context as CompatContext) {
+  with(context.compatContext) {
     this@replaceAnnotationsCompat.replaceAnnotationsCompat(annotations)
   }
 }
@@ -2088,10 +2113,10 @@ internal val IrClass.metroGraphOrFail: IrClass
 internal val IrClass.metroGraphOrNull: IrClass?
   get() {
     return if (isExternalParent) {
-      if (hasAnnotation(Symbols.ClassIds.metroImplMarker)) {
+      if (hasAnnotation(MetroIds.ClassIds.metroImplMarker)) {
         this
       } else {
-        nestedClasses.firstOrNull { it.hasAnnotation(Symbols.ClassIds.metroImplMarker) }
+        nestedClasses.firstOrNull { it.hasAnnotation(MetroIds.ClassIds.metroImplMarker) }
       }
     } else {
       if (origin.isGraphImpl) {
@@ -2106,7 +2131,7 @@ internal val IrClass.sourceGraphIfMetroGraph: IrClass
   get() {
     val isGeneratedGraph =
       if (isExternalParent) {
-        hasAnnotation(Symbols.ClassIds.metroImplMarker)
+        hasAnnotation(MetroIds.ClassIds.metroImplMarker)
       } else {
         origin.isGraphImpl
       }
@@ -2372,12 +2397,12 @@ internal fun IrSimpleFunction.asMemberOf(subtype: IrType): IrSimpleFunction {
 /** Reads first-party contribution priority, or Anvil's numeric rank when interoperability is on. */
 context(context: IrMetroContext)
 internal fun IrConstructorCall.priority(): Int {
-  val priority = (getAnnotationArgument(Symbols.Names.priority) as? IrConst)?.value as? Int
+  val priority = (getAnnotationArgument(MetroIds.Names.priority) as? IrConst)?.value as? Int
   if (priority != null) return priority
 
   if (!context.options.enableDaggerAnvilInterop) return Int.MIN_VALUE
 
-  return (getAnnotationArgument(Symbols.Names.rank) as? IrConst)?.value as? Int ?: Int.MIN_VALUE
+  return (getAnnotationArgument(MetroIds.Names.rank) as? IrConst)?.value as? Int ?: Int.MIN_VALUE
 }
 
 context(context: IrMetroContext)
@@ -2397,7 +2422,7 @@ internal fun IrAnnotationContainer?.qualifierAnnotation() =
     .singleOrNull()
     ?.takeIf {
       // Guice's `@Assisted` annoyingly annotates itself as a qualifier too, so we catch that here
-      it.annotationClass.classId != GuiceSymbols.ClassIds.assisted
+      it.annotationClass.classId != MetroIds.ClassIds.guiceAssisted
     }
     ?.let(context::createIrAnnotation)
 
@@ -2419,6 +2444,7 @@ internal fun IrAnnotationContainer.mapKeyAnnotation() =
     .singleOrNull()
     ?.let(context::createIrAnnotation)
 
+context(context: IrAnnotationContext)
 private fun IrAnnotationContainer?.annotationsAnnotatedWith(
   annotationsToLookFor: Collection<ClassId>,
 ): Set<IrConstructorCall> {
@@ -2426,6 +2452,7 @@ private fun IrAnnotationContainer?.annotationsAnnotatedWith(
   return annotations.annotationsAnnotatedWith(annotationsToLookFor)
 }
 
+context(context: IrAnnotationContext)
 private fun List<IrConstructorCall>?.annotationsAnnotatedWith(
   annotationsToLookFor: Collection<ClassId>,
 ): Set<IrConstructorCall> {
@@ -2492,7 +2519,7 @@ internal fun checkSignatureCarrierParamMismatches(
   }
   val newInstanceFunctionParams by irLazy { extractParams(newInstanceFunction) }
 
-  val createFunction = helperOwner.requireStaticIshFunction(Symbols.StringNames.CREATE)
+  val createFunction = helperOwner.requireStaticIshFunction(MetroIds.StringNames.CREATE)
   val createFunctionParams = extractParams(createFunction)
 
   val typeParameterPairs = createFunction.typeParameters.zip(signatureTypeParameters())
@@ -2578,9 +2605,9 @@ private fun reportSignatureCarrierParamMismatch(
   with(context) {
     val diagnostic =
       if (options.patchKlibParams) {
-        MetroDiagnostics.KNOWN_KOTLINC_BUG_WARNING
+        metroDiagnostics.KNOWN_KOTLINC_BUG_WARNING
       } else {
-        MetroDiagnostics.KNOWN_KOTLINC_BUG_ERROR
+        metroDiagnostics.KNOWN_KOTLINC_BUG_ERROR
       }
 
     val message = buildString {
@@ -2615,6 +2642,7 @@ internal fun IrClass.findInjectableConstructor(onlyUsePrimaryConstructor: Boolea
   )
 }
 
+context(context: IrAnnotationContext)
 internal fun IrClass.findInjectableConstructor(
   onlyUsePrimaryConstructor: Boolean,
   injectAnnotations: Set<ClassId>,
@@ -2653,16 +2681,16 @@ internal fun IrBuilderWithScope.instanceFactory(
   }
 
   val primitiveFactoryCidOrNull = primitiveFactoryClassId(type, arg)
-  if (primitiveFactoryCidOrNull == Symbols.ClassIds.BooleanFactory) {
+  if (primitiveFactoryCidOrNull == MetroIds.ClassIds.BooleanFactory) {
     context
       .builtinsFinderCompat()
-      .findClass(Symbols.ClassIds.BooleanFactory)
+      .findClass(MetroIds.ClassIds.BooleanFactory)
       ?.owner
       ?.companionObject()
       ?.let { companionObject ->
         return irInvoke(
           irGetObject(companionObject.symbol),
-          callee = companionObject.requireSimpleFunction(Symbols.StringNames.INVOKE).owner.symbol,
+          callee = companionObject.requireSimpleFunction(MetroIds.StringNames.INVOKE).owner.symbol,
           args = listOf(arg),
         )
       }
@@ -2690,27 +2718,27 @@ private fun primitiveFactoryClassId(type: IrType, arg: IrExpression?): ClassId? 
   if (!type.isMarkedNullable()) {
     val typeClassId = type.classOrNull?.owner?.classId
     when (typeClassId) {
-      StandardClassIds.Byte -> return Symbols.ClassIds.ByteFactory
-      StandardClassIds.Short -> return Symbols.ClassIds.ShortFactory
-      StandardClassIds.Int -> return Symbols.ClassIds.IntFactory
-      StandardClassIds.Long -> return Symbols.ClassIds.LongFactory
-      StandardClassIds.Boolean -> return Symbols.ClassIds.BooleanFactory
-      StandardClassIds.Char -> return Symbols.ClassIds.CharFactory
-      StandardClassIds.Float -> return Symbols.ClassIds.FloatFactory
-      StandardClassIds.Double -> return Symbols.ClassIds.DoubleFactory
+      StandardClassIds.Byte -> return MetroIds.ClassIds.ByteFactory
+      StandardClassIds.Short -> return MetroIds.ClassIds.ShortFactory
+      StandardClassIds.Int -> return MetroIds.ClassIds.IntFactory
+      StandardClassIds.Long -> return MetroIds.ClassIds.LongFactory
+      StandardClassIds.Boolean -> return MetroIds.ClassIds.BooleanFactory
+      StandardClassIds.Char -> return MetroIds.ClassIds.CharFactory
+      StandardClassIds.Float -> return MetroIds.ClassIds.FloatFactory
+      StandardClassIds.Double -> return MetroIds.ClassIds.DoubleFactory
     }
   }
 
   val const = arg as? IrConst ?: return null
   return when (const.kind) {
-    IrConstKind.Byte -> Symbols.ClassIds.ByteFactory
-    IrConstKind.Short -> Symbols.ClassIds.ShortFactory
-    IrConstKind.Int -> Symbols.ClassIds.IntFactory
-    IrConstKind.Long -> Symbols.ClassIds.LongFactory
-    IrConstKind.Boolean -> Symbols.ClassIds.BooleanFactory
-    IrConstKind.Char -> Symbols.ClassIds.CharFactory
-    IrConstKind.Float -> Symbols.ClassIds.FloatFactory
-    IrConstKind.Double -> Symbols.ClassIds.DoubleFactory
+    IrConstKind.Byte -> MetroIds.ClassIds.ByteFactory
+    IrConstKind.Short -> MetroIds.ClassIds.ShortFactory
+    IrConstKind.Int -> MetroIds.ClassIds.IntFactory
+    IrConstKind.Long -> MetroIds.ClassIds.LongFactory
+    IrConstKind.Boolean -> MetroIds.ClassIds.BooleanFactory
+    IrConstKind.Char -> MetroIds.ClassIds.CharFactory
+    IrConstKind.Float -> MetroIds.ClassIds.FloatFactory
+    IrConstKind.Double -> MetroIds.ClassIds.DoubleFactory
     else -> null
   }
 }
@@ -2724,7 +2752,7 @@ internal fun IrAnnotation.allowEmpty(): Boolean {
   // Retain Dagger's behavior in interop if using their annotation
   val assumeAllowEmpty =
     context.options.enableDaggerRuntimeInterop &&
-      ir.annotationClass.classId == DaggerSymbols.ClassIds.DAGGER_MULTIBINDS
+      ir.annotationClass.classId == MetroIds.ClassIds.daggerMultibinds
   return assumeAllowEmpty
 }
 
@@ -2762,7 +2790,7 @@ internal fun IrConstructorCall.bindingTypeOrNull(
 
 context(context: IrMetroContext)
 internal fun IrConstructorCall.bindingTypeArgument(): IrTypeKey? {
-  return getAnnotationArgument(Symbols.Names.binding)?.expectAsOrNull<IrConstructorCall>()?.let {
+  return getAnnotationArgument(MetroIds.Names.binding)?.expectAsOrNull<IrConstructorCall>()?.let {
     bindingType ->
     val type =
       bindingType.typeArguments.getOrNull(0)?.takeUnless { it == context.irBuiltIns.nothingType }
@@ -2770,16 +2798,19 @@ internal fun IrConstructorCall.bindingTypeArgument(): IrTypeKey? {
   }
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.anvilKClassBoundTypeArgument(): IrType? {
-  return classReferenceArgument(Symbols.Names.boundType, fallbackIndex = 1)?.classType
+  return classReferenceArgument(MetroIds.Names.boundType, fallbackIndex = 1)?.classType
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.anvilIgnoreQualifier(): Boolean {
-  return getConstBooleanArgumentOrNull(Symbols.Names.ignoreQualifier) ?: false
+  return getConstBooleanArgumentOrNull(MetroIds.Names.ignoreQualifier) ?: false
 }
 
+context(context: IrAnnotationContext)
 internal fun IrConstructorCall.isKiaIntoMultibinding(): Boolean =
-  getConstBooleanArgumentOrNull(Symbols.Names.multibinding) ?: false
+  getConstBooleanArgumentOrNull(MetroIds.Names.multibinding) ?: false
 
 context(context: IrPluginContext)
 @IgnorableReturnValue
@@ -2952,7 +2983,7 @@ internal fun IrType.requireSimpleType(
     }
       .trimEnd()
     if (context != null) {
-      context.reportCompat(declaration, MetroDiagnostics.METRO_ERROR, message, extraContext)
+      context.reportCompat(declaration, context.metroDiagnostics.METRO_ERROR, message, extraContext)
       // Bomb out early because we don't wanna poison the binding graph construction later
       exitProcessing()
     } else {
@@ -2993,7 +3024,7 @@ internal fun IrPluginContext.finderFor(from: IrDeclaration): CompatContext.Decla
 }
 
 internal fun IrMetroContext.builtinsFinderCompat(): CompatContext.DeclarationFinderCompat {
-  return finderForBuiltinsCompat()
+  return with(compatContext) { pluginContext.finderForBuiltinsCompat() }
 }
 
 context(context: IrMetroContext)
@@ -3004,7 +3035,9 @@ internal fun IrDeclaration.lookupClass(classId: ClassId): IrClassSymbol? {
   ) {
     trackClassLookup(this, classId)
   }
-  return with(context) { pluginContext.finderFor(this@lookupClass).findClass(classId) }
+  return with(context.compatContext) {
+    context.pluginContext.finderFor(this@lookupClass).findClass(classId)
+  }
 }
 
 context(context: IrMetroContext)
@@ -3017,13 +3050,15 @@ internal fun IrDeclaration.lookupFunctions(
   ) {
     trackCallableLookup(this, callableId)
   }
-  return with(context) { pluginContext.finderFor(this@lookupFunctions).findFunctions(callableId) }
+  return with(context.compatContext) {
+    context.pluginContext.finderFor(this@lookupFunctions).findFunctions(callableId)
+  }
 }
 
 context(context: IrMetroContext)
 internal fun IrClass.injectedFunctionOrNull(): IrSimpleFunctionSymbol? {
   val annotation =
-    getAnnotation(Symbols.ClassIds.metroInjectedFunctionClass.asSingleFqName()) ?: return null
+    getAnnotation(MetroIds.ClassIds.metroInjectedFunctionClass.asSingleFqName()) ?: return null
   val callableName =
     annotation.getAnnotationStringValue()?.asName()
       ?: reportCompilerBug("Injected function class annotation is missing its callable name")
@@ -3041,7 +3076,9 @@ internal fun IrDeclaration.lookupProperties(callableId: CallableId): Collection<
   ) {
     trackCallableLookup(this, callableId)
   }
-  return with(context) { pluginContext.finderFor(this@lookupProperties).findProperties(callableId) }
+  return with(context.compatContext) {
+    context.pluginContext.finderFor(this@lookupProperties).findProperties(callableId)
+  }
 }
 
 internal fun IrBuilderWithScope.irGetProperty(

@@ -2,14 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph.sharding
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MemberNamer
+import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.allocateName
 import dev.zacsweers.metro.compiler.ir.graph.GraphPropertyData
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
@@ -19,7 +20,6 @@ import dev.zacsweers.metro.compiler.ir.graph.graphPropertyData
 import dev.zacsweers.metro.compiler.ir.graph.runtimeTraceContextProperty
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.newName
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
@@ -292,7 +292,7 @@ internal class IrGraphShardGenerator(
       // Pre-allocate "graph" so binding properties can't collide with the graph field.
       val shardNameAllocator =
         NameAllocator(mode = NameAllocator.Mode.COUNT).apply {
-          reserveName(Symbols.StringNames.GRAPH)
+          reserveName(MetroIds.StringNames.GRAPH)
         }
 
       // Multi-shard graphs collapse to a single short names per shard.
@@ -392,9 +392,9 @@ internal class IrGraphShardGenerator(
     }
   }
 
-  context(compatContext: CompatContext)
+  context(context: IrMetroContext)
   private fun generateShardConstructors(shards: List<Shard>, shardLookup: ShardLookup) =
-    with(compatContext) {
+    with(context.compatContext) {
       for (shard in shards) {
         val shardClass = shard.shardClass
         val needsGraphAccess = shardLookup.needsGraphAccess(shard.index)

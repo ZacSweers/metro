@@ -12,7 +12,6 @@ import com.tschuchort.compiletesting.SourceFile.Companion.java
 import com.tschuchort.compiletesting.SourceFile.Companion.kotlin
 import com.tschuchort.compiletesting.addPreviousResultToClasspath
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import java.io.File
 import java.nio.file.Path
 import java.nio.file.Paths
@@ -34,7 +33,7 @@ abstract class MetroCompilerTest {
   val defaultImports
     get() =
       listOf(
-        "${Symbols.StringNames.METRO_RUNTIME_PACKAGE}.*",
+        "${MetroIds.StringNames.METRO_RUNTIME_PACKAGE}.*",
         // For Callable access
         "java.util.concurrent.*",
       ) + extraImports

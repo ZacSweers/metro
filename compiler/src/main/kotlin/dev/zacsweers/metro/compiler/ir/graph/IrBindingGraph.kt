@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir.graph
 
 import androidx.collection.ScatterMap
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticBatch
@@ -15,12 +16,11 @@ import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.SimilarBindingItem
 import dev.zacsweers.metro.compiler.diagnostics.Style
 import dev.zacsweers.metro.compiler.diagnostics.buildText
-import dev.zacsweers.metro.compiler.diagnostics.factory
+import dev.zacsweers.metro.compiler.diagnostics.factoryFor
 import dev.zacsweers.metro.compiler.diagnostics.invalidAssistedBindingDiagnostic
 import dev.zacsweers.metro.compiler.diagnostics.textOf
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.filterToSet
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.flatMapToSet
 import dev.zacsweers.metro.compiler.getValue
 import dev.zacsweers.metro.compiler.graph.AnalysisInput
@@ -91,7 +91,6 @@ import dev.zacsweers.metro.compiler.ir.toDiagnosticSpan
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.safePathString
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
@@ -264,7 +263,11 @@ internal class IrBindingGraph(
   private fun collectDiagnostic(diagnostic: MetroDiagnostic, declaration: IrDeclaration) {
     hasErrors = true
     pendingDiagnostics +=
-      PendingDiagnostic.Structured(diagnostic.id.factory, declaration, diagnostic)
+      PendingDiagnostic.Structured(
+        metroDiagnostics.factoryFor(diagnostic.id),
+        declaration,
+        diagnostic,
+      )
   }
 
   override fun report(
@@ -290,15 +293,16 @@ internal class IrBindingGraph(
         } else {
           diagnostic
         }
-      pendingDiagnostics += PendingDiagnostic.Structured(enriched.id.factory, element, enriched)
+      pendingDiagnostics +=
+        PendingDiagnostic.Structured(metroDiagnostics.factoryFor(enriched.id), element, enriched)
     } else {
       // Rare non-declaration anchor — report immediately (no batch passes to share with).
       val prepared = DiagnosticBatch.prepare(listOf(diagnostic)).single()
-      with(metroContext) {
+      with(compatContext) {
         diagnosticReporter.reportAt(
           element,
           node.metroGraphOrFail.file,
-          diagnostic.id.factory,
+          metroDiagnostics.factoryFor(diagnostic.id),
           diagnosticRenderer.render(prepared.diagnostic, prepared.renderContext).padForConsole(),
         )
       }
@@ -823,7 +827,7 @@ internal class IrBindingGraph(
   data class GraphError(
     val declaration: IrDeclaration?,
     val message: String,
-    val factory: KtDiagnosticFactory1<String> = MetroDiagnostics.METRO_ERROR,
+    val factory: KtDiagnosticFactory1<String>,
   )
 
   /** A prepared graph. Workers receive only [analysisInput]. Finish runs on the main thread. */
@@ -1060,7 +1064,7 @@ internal class IrBindingGraph(
               suspiciousDiagnostics.joinToString(separator = "\n\n") { render(it) }.padForConsole()
             reportCompat(
               node.sourceGraph,
-              MetroDiagnostics.SUSPICIOUS_UNUSED_MULTIBINDING,
+              metroDiagnostics.SUSPICIOUS_UNUSED_MULTIBINDING,
               combinedMessage,
             )
           }
@@ -1182,7 +1186,7 @@ internal class IrBindingGraph(
           multibinding.declaration
         }
       errors +=
-        GraphError(declarationToReport, render(diagnostic), MetroDiagnostics.EMPTY_MULTIBINDING)
+        GraphError(declarationToReport, render(diagnostic), metroDiagnostics.EMPTY_MULTIBINDING)
     }
     if (errors.isNotEmpty()) {
       onError(errors)
@@ -1270,8 +1274,10 @@ internal class IrBindingGraph(
   private fun functionProviderMigrationHint(type: IrType): String? {
     if (!metroContext.options.enableFunctionProviders) return null
     val rawClassId = type.rawTypeOrNull()?.classId
-    val isSuspend = rawClassId == Symbols.ClassIds.suspendFunction0
-    if (rawClassId != Symbols.ClassIds.function0 && !isSuspend) return null
+    val isSuspend = rawClassId == MetroIds.ClassIds.suspendFunction0
+    if (rawClassId != MetroIds.ClassIds.function0 && !isSuspend) {
+      return null
+    }
     val targetType =
       type.requireSimpleType().arguments[0].typeOrNull?.render(short = true) ?: return null
     val suspendPrefix = if (isSuspend) "suspend " else ""
@@ -1855,7 +1861,7 @@ internal class IrBindingGraph(
     reportError(
       node.sourceGraph,
       "[${MetroDiagnosticId.SUSPEND_PROVIDERS_NOT_ENABLED.fullId}] ${SuspendDiagnosticMessages.SUSPEND_PROVIDERS_NOT_ENABLED}",
-      MetroDiagnosticId.SUSPEND_PROVIDERS_NOT_ENABLED.factory,
+      metroDiagnostics.factoryFor(MetroDiagnosticId.SUSPEND_PROVIDERS_NOT_ENABLED),
     )
   }
 
@@ -1877,7 +1883,7 @@ internal class IrBindingGraph(
     reportError(
       node.sourceGraph,
       "[${MetroDiagnosticId.DERIVED_BINDINGS_NOT_ENABLED.fullId}] $message",
-      MetroDiagnosticId.DERIVED_BINDINGS_NOT_ENABLED.factory,
+      metroDiagnostics.factoryFor(MetroDiagnosticId.DERIVED_BINDINGS_NOT_ENABLED),
     )
   }
 
@@ -1904,7 +1910,7 @@ internal class IrBindingGraph(
           "[${id.fullId}] $text"
         }
 
-    reportError(node.sourceGraph, message, id.factory)
+    reportError(node.sourceGraph, message, metroDiagnostics.factoryFor(id))
   }
 
   /**
@@ -1921,8 +1927,8 @@ internal class IrBindingGraph(
     val severity = metroContext.options.derivedBindingOverlapSeverity.resolve(isIde = false)
     val factory =
       when (severity) {
-        MetroOptions.DiagnosticSeverity.WARN -> MetroDiagnostics.DERIVED_BINDING_OVERLAP_WARNING
-        MetroOptions.DiagnosticSeverity.ERROR -> MetroDiagnostics.DERIVED_BINDING_OVERLAP_ERROR
+        MetroOptions.DiagnosticSeverity.WARN -> metroDiagnostics.DERIVED_BINDING_OVERLAP_WARNING
+        MetroOptions.DiagnosticSeverity.ERROR -> metroDiagnostics.DERIVED_BINDING_OVERLAP_ERROR
         else -> return
       }
 
@@ -1980,7 +1986,7 @@ internal class IrBindingGraph(
           "[${id.fullId}] $text"
         }
 
-    reportError(node.sourceGraph, message, id.factory)
+    reportError(node.sourceGraph, message, metroDiagnostics.factoryFor(id))
   }
 
   /** Fully qualified function names, sorted so messages are stable. */
@@ -2024,7 +2030,11 @@ internal class IrBindingGraph(
       } else {
         "$tag $trigger ${SuspendDiagnosticMessages.MISSING_RUNTIME_COROUTINES_FIX}"
       }
-    reportError(node.sourceGraph, message, MetroDiagnosticId.MISSING_RUNTIME_COROUTINES.factory)
+    reportError(
+      node.sourceGraph,
+      message,
+      metroDiagnostics.factoryFor(MetroDiagnosticId.MISSING_RUNTIME_COROUTINES),
+    )
   }
 
   /**
@@ -2316,20 +2326,23 @@ internal class IrBindingGraph(
   }
 }
 
-private fun IrBinding.Provided.isFromGeneratedContributionImpl(): ClassId? {
-  // The contribution provider generator stamps the nested contribution interface's `@Origin`
-  // with `context = "contribution_provider"`. Detecting via the annotation context (rather
-  // than an IR `origin` marker) means this also works for precompiled library sources.
-  val nestedContribClass = providerFactory.function.parentClassOrNull ?: return null
-  val originAnno = nestedContribClass.getAnnotation(Symbols.ClassIds.metroOrigin.asSingleFqName())
-  val originContext = originAnno?.originContextOrNull()
-  val isContribProvider = originContext == Symbols.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
-  return if (isContribProvider) {
-    originAnno.originOrNull()
-  } else {
-    null
+private fun IrBinding.Provided.isFromGeneratedContributionImpl(): ClassId? =
+  with(providerFactory) {
+    // The contribution provider generator stamps the nested contribution interface's `@Origin`
+    // with `context = "contribution_provider"`. Detecting via the annotation context (rather
+    // than an IR `origin` marker) means this also works for precompiled library sources.
+    val nestedContribClass = providerFactory.function.parentClassOrNull ?: return null
+    val originAnno =
+      nestedContribClass.getAnnotation(MetroIds.ClassIds.metroOrigin.asSingleFqName())
+    val originContext = originAnno?.originContextOrNull()
+    val isContribProvider =
+      originContext == MetroIds.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
+    return if (isContribProvider) {
+      originAnno.originOrNull()
+    } else {
+      null
+    }
   }
-}
 
 /**
  * A binding that ancestors up to [depth] levels could build the same way. A read of it builds

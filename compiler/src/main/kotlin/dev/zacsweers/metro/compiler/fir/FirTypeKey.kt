@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.graph.identity.TypeKeyIdentity
+import dev.zacsweers.metro.compiler.graph.identity.typeIdentity
 import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
 import org.jetbrains.kotlin.fir.FirSession
@@ -18,11 +19,15 @@ import org.jetbrains.kotlin.fir.types.ConeKotlinType
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.coneType
 
-internal class FirTypeKey(val type: ConeKotlinType, val qualifier: MetroFirAnnotation? = null) :
-  Comparable<FirTypeKey> {
+internal class FirTypeKey(
+  session: FirSession,
+  val type: ConeKotlinType,
+  val qualifier: MetroFirAnnotation? = null,
+) : Comparable<FirTypeKey> {
   private val cachedHashCode: Int = (type.hashCode() * 31) + (qualifier?.hashCode() ?: 0)
+  private val typeReader = session.metroFirBuiltIns.typeReader
   val identity: TypeKeyIdentity by memoize {
-    TypeKeyIdentity(type.typeIdentity(), qualifier?.identity)
+    TypeKeyIdentity(typeReader.typeIdentity(type), qualifier?.identity)
   }
   private val cachedToString by memoize {
     render(short = false, includeAbbreviation = true, includeQualifier = true)
@@ -111,7 +116,7 @@ internal class FirTypeKey(val type: ConeKotlinType, val qualifier: MetroFirAnnot
       substitutor: ConeSubstitutor = ConeSubstitutor.Empty,
     ): FirTypeKey {
       val qualifier = annotations.qualifierAnnotation(session)
-      return FirTypeKey(substitutor.substituteOrSelf(typeRef.coneType), qualifier)
+      return FirTypeKey(session, substitutor.substituteOrSelf(typeRef.coneType), qualifier)
     }
 
     fun from(
@@ -120,7 +125,7 @@ internal class FirTypeKey(val type: ConeKotlinType, val qualifier: MetroFirAnnot
       annotations: List<FirAnnotation>,
     ): FirTypeKey {
       val qualifier = annotations.qualifierAnnotation(session)
-      return FirTypeKey(coneType, qualifier)
+      return FirTypeKey(session, coneType, qualifier)
     }
   }
 }

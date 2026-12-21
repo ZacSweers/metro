@@ -3,12 +3,12 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.drewhamilton.poko.Poko
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.graph.WrappedType.Canonical
 import dev.zacsweers.metro.compiler.graph.WrappedType.Provider
 import dev.zacsweers.metro.compiler.letIf
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.java.JavaTypeParameterStack
 import org.jetbrains.kotlin.fir.java.resolveIfJavaType
@@ -138,7 +138,7 @@ internal class FirContextualTypeKey(
       callable: FirCallableSymbol<*>,
       type: ConeKotlinType = callable.resolvedTypeSafe(session),
       wrapInProvider: Boolean = false,
-      providerClassId: ClassId = Symbols.ClassIds.metroProvider,
+      providerClassId: ClassId = MetroIds.ClassIds.metroProvider,
       stripLazyIfWrappedInProvider: Boolean = false,
       /**
        * Optional source for qualifier resolution, e.g. a property symbol for setter-based
@@ -191,6 +191,7 @@ internal fun ConeKotlinType.asFirContextualTypeKey(
 
   val typeKey =
     FirTypeKey(
+      session,
       when (wrappedType) {
         is Canonical -> wrappedType.type
         // For Map types, we keep the original type in the TypeKey

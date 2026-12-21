@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
@@ -40,7 +41,6 @@ import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.ir.trackFunctionCall
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -934,7 +934,7 @@ internal class BindingGraphGenerator(
     isLocallyDeclared: Boolean,
   ): PriorityCandidate? {
     val contribution =
-      function.findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull() ?: return null
+      function.findAnnotations(MetroIds.ClassIds.metroContribution).singleOrNull() ?: return null
     val contributionScope = contribution.scopeOrNull() ?: return null
     val priority = contribution.constArgumentOfTypeAt<Int>(1) ?: Int.MIN_VALUE
 

@@ -161,8 +161,18 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       return
     }
 
+    val traceContext = TraceContext(options)
+    val reports =
+      if (isIde) {
+        null
+      } else {
+        options.reportsDir.value?.let(::CompilerReportWriter)
+      }
+
+    val firRegistrar =
+      MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext, reports)
     val diagnosticLevelsAreValid =
-      options.validateDiagnosticLevels(configuration) { error ->
+      options.validateDiagnosticLevels(configuration, firRegistrar.diagnostics) { error ->
         messageCollector.report(CompilerMessageSeverity.ERROR, error)
       }
     if (!diagnosticLevelsAreValid) {
@@ -177,19 +187,7 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       if (!valid) return
     }
 
-    val traceContext = TraceContext(options)
-    val reports =
-      if (isIde) {
-        null
-      } else {
-        options.reportsDir.value?.let(::CompilerReportWriter)
-      }
-
-    with(compatContext) {
-      registerFirExtensionCompat(
-        MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext, reports),
-      )
-    }
+    with(compatContext) { registerFirExtensionCompat(firRegistrar) }
 
     if (!isIde) {
       val lookupTracker = configuration[CommonConfigurationKeys.LOOKUP_TRACKER]
@@ -239,6 +237,7 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
             compatContext = compatContext,
             traceContext = traceContext,
             reports = reports,
+            diagnostics = firRegistrar.diagnostics,
           ),
         )
       }

@@ -5,7 +5,6 @@ package dev.zacsweers.metro.compiler.fir.checkers
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.fir.FirTypeKey
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -20,6 +19,7 @@ import dev.zacsweers.metro.compiler.fir.isKiaIntoMultibinding
 import dev.zacsweers.metro.compiler.fir.isOrImplements
 import dev.zacsweers.metro.compiler.fir.isResolved
 import dev.zacsweers.metro.compiler.fir.mapKeyAnnotation
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.fir.resolveDefaultBindingType
@@ -88,7 +88,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
       }
       reporter.reportOn(
         classMapKey.fir.source ?: declaration.source,
-        MetroDiagnostics.MAP_KEY_WITHOUT_CONTRIBUTES_INTO_MAP,
+        metroDiagnostics.MAP_KEY_WITHOUT_CONTRIBUTES_INTO_MAP,
         "`@MapKey` annotations are only allowed on `@ContributesIntoMap` declarations. If " +
           "another tool binds this class into a map, lower this error with the `diagnostic-level` " +
           "compiler option, like `MAP_KEY_WITHOUT_CONTRIBUTES_INTO_MAP:warning`.",
@@ -114,7 +114,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
       if (!hasMapContribution) {
         reporter.reportOn(
           classMapKey.fir.source ?: declaration.source,
-          MetroDiagnostics.MULTIBINDS_ERROR,
+          metroDiagnostics.MULTIBINDS_ERROR,
           "`@MapKey` annotations are only allowed on `@ContributesIntoMap` declarations.",
         )
         return
@@ -144,7 +144,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
             scopeClass.annotationsIn(session, classIds.scopeAnnotations).firstOrNull()?.let {
               reporter.reportOn(
                 annotation.scopeArgument(session)?.source ?: annotation.source,
-                MetroDiagnostics.SUSPICIOUS_AGGREGATION_SCOPE,
+                metroDiagnostics.SUSPICIOUS_AGGREGATION_SCOPE,
                 "Suspicious aggregation scope '${scope.diagnosticString}' is a concrete `@Scope` annotation type, and probably not what you meant. Aggregation scopes are usually simple abstract classes like 'dev.zacsweers.metro.AppScope'.",
               )
             }
@@ -154,7 +154,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
               if (graphLikeAnno !is FirAnnotationCall) continue
               reporter.reportOn(
                 annotation.scopeArgument(session)?.source ?: annotation.source,
-                MetroDiagnostics.SUSPICIOUS_AGGREGATION_SCOPE,
+                metroDiagnostics.SUSPICIOUS_AGGREGATION_SCOPE,
                 "Suspicious aggregation scope '${scope.diagnosticString}' appears to be a dependency graph or graph extension and probably not what you meant. Aggregation scopes are usually simple abstract classes like 'dev.zacsweers.metro.AppScope'.",
               )
             }
@@ -278,7 +278,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
         ?.let { exposeAnnotation ->
           reporter.reportOn(
             exposeAnnotation.source,
-            MetroDiagnostics.EXPOSE_IMPL_TYPE_WITHOUT_CONTRIBUTION_PROVIDERS,
+            metroDiagnostics.EXPOSE_IMPL_TYPE_WITHOUT_CONTRIBUTION_PROVIDERS,
             "`@ExposeImplBinding` has no effect when `generateContributionProviders` is not enabled.",
           )
         }
@@ -308,7 +308,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
       if (isMultibinding) {
         reporter.reportOn(
           annotation.source,
-          MetroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
+          metroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
           "`@$kind` classes with type parameters can't contribute to multibindings.",
         )
         return false
@@ -318,7 +318,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
       if (!derivedBindingsEnabled) {
         reporter.reportOn(
           typeParameters.first().source ?: declaration.source,
-          MetroDiagnostics.DERIVED_BINDINGS_NOT_ENABLED,
+          metroDiagnostics.DERIVED_BINDINGS_NOT_ENABLED,
           "Type parameters on `@$kind` classes need derived bindings, which are disabled. " +
             "Enable the `enable-derived-bindings` compiler option or set " +
             "`metro.enableDerivedBindings` to true.",
@@ -337,7 +337,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
     if (isNotInjectedOrFactory && !isValidObject) {
       reporter.reportOn(
         annotation.source,
-        MetroDiagnostics.AGGREGATION_ERROR,
+        metroDiagnostics.AGGREGATION_ERROR,
         "`@$kind` is only applicable to constructor-injected classes, assisted factories, or objects. Ensure ${declaration.symbol.classId.asSingleFqName()} is injectable or a bindable object.",
       )
       return false
@@ -349,7 +349,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
     ) {
       reporter.reportOn(
         annotation.source,
-        MetroDiagnostics.AGGREGATION_ERROR,
+        metroDiagnostics.AGGREGATION_ERROR,
         "`@$kind` is not applicable to `@AssistedInject`-annotated classes. Remove `@AssistedInject` or apply the contribution elsewhere.",
       )
       return false
@@ -363,7 +363,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
     if (!isMapBinding && explicitBindingMapKey != null) {
       reporter.reportOn(
         explicitBindingMapKey.fir.source ?: explicitBindingType.source ?: annotation.source,
-        MetroDiagnostics.MULTIBINDS_ERROR,
+        metroDiagnostics.MULTIBINDS_ERROR,
         "`@MapKey` annotations are only allowed on `@ContributesIntoMap` declarations.",
       )
       return false
@@ -376,7 +376,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
         if (explicitBindingType.isNothing) {
           reporter.reportOn(
             explicitBindingType.source ?: annotation.source,
-            MetroDiagnostics.AGGREGATION_ERROR,
+            metroDiagnostics.AGGREGATION_ERROR,
             "Explicit bound types should not be `Nothing` or `Nothing?`.",
           )
           return false
@@ -388,7 +388,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
         if (refClassId == declaration.symbol.classId) {
           reporter.reportOn(
             explicitBindingType.source ?: annotation.source,
-            MetroDiagnostics.AGGREGATION_ERROR,
+            metroDiagnostics.AGGREGATION_ERROR,
             "Redundant explicit bound type ${refClassId.asSingleFqName()} is the same as the annotated class ${refClassId.asSingleFqName()}.",
           )
           return false
@@ -400,7 +400,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
           } else {
             reporter.reportOn(
               annotation.source,
-              MetroDiagnostics.AGGREGATION_ERROR,
+              metroDiagnostics.AGGREGATION_ERROR,
               "`@$kind`-annotated class ${declaration.symbol.classId.asSingleFqName()} has no supertypes to bind to.",
             )
             return false
@@ -412,18 +412,22 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
         if (!implementsBindingType) {
           reporter.reportOn(
             explicitBindingType.source,
-            MetroDiagnostics.AGGREGATION_ERROR,
+            metroDiagnostics.AGGREGATION_ERROR,
             "Class ${declaration.classId.asSingleFqName()} does not implement explicit bound type ${refClassId.asSingleFqName()}",
           )
           return false
         }
 
-        FirTypeKey(coneType, (explicitBindingType.annotations.qualifierAnnotation(session)))
+        FirTypeKey(
+          session,
+          coneType,
+          (explicitBindingType.annotations.qualifierAnnotation(session)),
+        )
       } else {
         if (!hasSupertypes) {
           reporter.reportOn(
             annotation.source,
-            MetroDiagnostics.AGGREGATION_ERROR,
+            metroDiagnostics.AGGREGATION_ERROR,
             "`@$kind`-annotated class ${declaration.symbol.classId.asSingleFqName()} has no supertypes to bind to.",
           )
           return false
@@ -435,19 +439,19 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
           is DefaultBindingResult.Ambiguous -> {
             reporter.reportOn(
               annotation.source,
-              MetroDiagnostics.AGGREGATION_ERROR,
+              metroDiagnostics.AGGREGATION_ERROR,
               "`@$kind`-annotated class @${classId.asSingleFqName()} doesn't declare an explicit `binding` type but ambiguously has multiple supertypes that declare a `@DefaultBinding` (${result.types.joinToString { it.classId!!.diagnosticString }}). You must define an explicit bound type in this scenario.",
             )
             return false
           }
-          is DefaultBindingResult.Found -> FirTypeKey(result.type, classQualifier)
+          is DefaultBindingResult.Found -> FirTypeKey(session, result.type, classQualifier)
           DefaultBindingResult.None -> {
             if (supertypesExcludingAny.size == 1) {
-              FirTypeKey(supertypesExcludingAny[0].coneType, classQualifier)
+              FirTypeKey(session, supertypesExcludingAny[0].coneType, classQualifier)
             } else {
               reporter.reportOn(
                 annotation.source,
-                MetroDiagnostics.AGGREGATION_ERROR,
+                metroDiagnostics.AGGREGATION_ERROR,
                 "`@$kind`-annotated class @${classId.asSingleFqName()} doesn't declare an explicit `binding` type but has multiple supertypes. You must define an explicit bound type in this scenario.",
               )
               return false
@@ -459,13 +463,13 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
     // Metro infers the class's type arguments from the requested bound type.
     if (typeParameters.isNotEmpty()) {
       val boundTypeParameters = mutableSetOf<FirTypeParameterSymbol>()
-      typeKey.type.collectTypeParameterSymbols(boundTypeParameters)
+      typeKey.type.collectTypeParameterSymbols(session, boundTypeParameters)
 
       val missingTypeParameters = typeParameters.filterNot { it in boundTypeParameters }
       for (typeParameter in missingTypeParameters) {
         reporter.reportOn(
           typeParameter.source ?: annotation.source,
-          MetroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
+          metroDiagnostics.METRO_TYPE_PARAMETERS_ERROR,
           "Type parameter `${typeParameter.name}` doesn't appear in the bound type of " +
             "`@$kind`. Metro infers type arguments from the bound type, so every type parameter " +
             "must appear in it.",
@@ -486,7 +490,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
               if (it == null) {
                 reporter.reportOn(
                   annotation.source,
-                  MetroDiagnostics.AGGREGATION_ERROR,
+                  metroDiagnostics.AGGREGATION_ERROR,
                   "`@$kind`-annotated class ${declaration.classId.asSingleFqName()} must declare a map key on the class or an explicit bound type but doesn't.",
                 )
               }
@@ -496,7 +500,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
               if (it == null) {
                 reporter.reportOn(
                   explicitBindingType.source,
-                  MetroDiagnostics.AGGREGATION_ERROR,
+                  metroDiagnostics.AGGREGATION_ERROR,
                   "`@$kind`-annotated class @${declaration.symbol.classId.asSingleFqName()} must declare a map key but doesn't. Add one on the explicit bound type or the class.",
                 )
               }
@@ -546,14 +550,14 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
     if (!added) {
       reporter.reportOn(
         annotation.source,
-        MetroDiagnostics.AGGREGATION_ERROR,
+        metroDiagnostics.AGGREGATION_ERROR,
         "Duplicate `@${kind}` annotations contributing to scope `${scope.shortClassName}`.",
       )
 
       val existing = collection.first { it == contribution }
       reporter.reportOn(
         existing.annotation.source,
-        MetroDiagnostics.AGGREGATION_ERROR,
+        metroDiagnostics.AGGREGATION_ERROR,
         "Duplicate `@${kind}` annotations contributing to scope `${scope.shortClassName}`.",
       )
 
@@ -586,7 +590,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
       }
       reporter.reportOn(
         annotation.source,
-        MetroDiagnostics.AGGREGATION_ERROR,
+        metroDiagnostics.AGGREGATION_ERROR,
         "`@${kind}` annotations only permitted on interfaces or binding containers. However ${declaration.nameOrSpecialName} is a ${declaration.classKind}.",
       )
       onError()
@@ -617,7 +621,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
     if (effectiveVisibility.privateApi) {
       reporter.reportOn(
         declaration.source,
-        MetroDiagnostics.PRIVATE_CONTRIBUTION_ERROR,
+        metroDiagnostics.PRIVATE_CONTRIBUTION_ERROR,
         "@Contributes*-annotated classes cannot be private.",
       )
       return
@@ -651,8 +655,8 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
 
     val diagnosticFactory =
       when (severity) {
-        ERROR -> MetroDiagnostics.NON_PUBLIC_CONTRIBUTION_ERROR
-        WARN -> MetroDiagnostics.NON_PUBLIC_CONTRIBUTION_WARNING
+        ERROR -> metroDiagnostics.NON_PUBLIC_CONTRIBUTION_ERROR
+        WARN -> metroDiagnostics.NON_PUBLIC_CONTRIBUTION_WARNING
         else -> return
       }
     reporter.reportOn(declaration.source, diagnosticFactory, message)

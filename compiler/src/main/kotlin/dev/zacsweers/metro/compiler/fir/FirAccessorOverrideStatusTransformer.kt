@@ -3,9 +3,8 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroAnnotations.Kind
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.descriptors.isInterface
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.classKind
@@ -39,8 +38,7 @@ import org.jetbrains.kotlin.fir.types.coneTypeOrNull
 
 internal class FirAccessorOverrideStatusTransformer(
   session: FirSession,
-  compatContext: CompatContext,
-) : FirStatusTransformerExtension(session), CompatContext by compatContext {
+) : FirStatusTransformerExtension(session) {
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.dependencyGraphPredicate)
   }
@@ -123,7 +121,7 @@ internal class FirAccessorOverrideStatusTransformer(
         if (classSymbol.isAnnotatedWithAny(session, session.classIds.contributesToAnnotations)) {
           classSymbol
         } else if (
-          classSymbol.isAnnotatedWithAny(session, setOf(Symbols.ClassIds.metroContribution))
+          classSymbol.isAnnotatedWithAny(session, setOf(MetroIds.ClassIds.metroContribution))
         ) {
           // Legacy MetroContribution marker types expose the contributed interface as their first
           // supertype.
@@ -146,7 +144,7 @@ internal class FirAccessorOverrideStatusTransformer(
 
       if (hasMatchingCallable) {
         // Found a match - immediately return transformed status
-        return status.copyWithOverrideCompat(isOverride = true)
+        return with(session.compatContext) { status.copyWithOverrideCompat(isOverride = true) }
       }
     }
 

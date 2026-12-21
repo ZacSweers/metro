@@ -2,9 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.checkers
 
-import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.reportOn
@@ -35,7 +35,7 @@ internal object DefaultBindingChecker : FirClassChecker(MppCheckerKind.Common) {
     if (!isSubclassable) {
       reporter.reportOn(
         annotation.source ?: declaration.source,
-        MetroDiagnostics.DEFAULT_BINDING_ERROR,
+        metroDiagnostics.DEFAULT_BINDING_ERROR,
         "`@DefaultBinding` is only applicable to interfaces and abstract classes.",
       )
       return
@@ -45,7 +45,7 @@ internal object DefaultBindingChecker : FirClassChecker(MppCheckerKind.Common) {
     if (typeArg == null) {
       reporter.reportOn(
         annotation.source,
-        MetroDiagnostics.DEFAULT_BINDING_ERROR,
+        metroDiagnostics.DEFAULT_BINDING_ERROR,
         "`@DefaultBinding` must have a type argument.",
       )
       return
@@ -55,14 +55,14 @@ internal object DefaultBindingChecker : FirClassChecker(MppCheckerKind.Common) {
       is FirStarProjection -> {
         reporter.reportOn(
           typeArg.source ?: annotation.source,
-          MetroDiagnostics.DEFAULT_BINDING_ERROR,
+          metroDiagnostics.DEFAULT_BINDING_ERROR,
           "`@DefaultBinding` type argument must not be a star projection (`*`).",
         )
       }
       is FirPlaceholderProjection -> {
         reporter.reportOn(
           typeArg.source ?: annotation.source,
-          MetroDiagnostics.DEFAULT_BINDING_ERROR,
+          metroDiagnostics.DEFAULT_BINDING_ERROR,
           "`@DefaultBinding` type argument must not be a placeholder (`_`).",
         )
       }
