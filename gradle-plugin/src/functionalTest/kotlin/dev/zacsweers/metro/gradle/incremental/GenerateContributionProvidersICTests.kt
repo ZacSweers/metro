@@ -38,6 +38,9 @@ class GenerateContributionProvidersICTests(target: KmpTarget) :
 
   @Test
   fun raisingRejectedProviderPriorityRecompilesDownstreamGraph() {
+    // Kotlin 2.3.21 misses annotation argument changes in the upstream classpath snapshot.
+    assumeTrue(getTestCompilerVersion().toKotlinVersion() >= KotlinVersion(2, 4, 0))
+
     fun candidate(priority: Int) =
       """
       @Inject
