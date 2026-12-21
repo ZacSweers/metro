@@ -4,7 +4,10 @@ package dev.zacsweers.metro.compiler
 
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.Path
-import kotlin.io.path.appendText
+import java.nio.file.StandardOpenOption.APPEND
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+import kotlin.io.path.bufferedWriter
 import kotlin.io.path.createDirectories
 import kotlin.io.path.createFile
 import kotlin.io.path.createParentDirectories
@@ -15,26 +18,52 @@ import kotlin.io.path.readText
 
 private const val INDEX = ".metro-report-files"
 
-/** Clears the reports recorded by the previous compilation. */
-internal fun Path.resetCompilerReports() {
-  createDirectories()
-  for (report in compilerReportFiles().orEmpty()) {
-    report.deleteIfExists()
+/**
+ * Shares a report index and output files across every FIR session and IR fragment in a compilation.
+ */
+public class CompilerReportWriter(private val directory: Path) {
+  private val lock = ReentrantLock()
+  private val index = directory.resolve(INDEX)
+  private val files = mutableMapOf<String, Path>()
+
+  init {
+    directory.createDirectories()
+    for (report in directory.compilerReportFiles().orEmpty()) {
+      report.deleteIfExists()
+    }
+
+    index.deleteIfExists()
+    index.createFile()
   }
 
-  val index = resolve(INDEX)
-  index.deleteIfExists()
-  index.createFile()
-}
+  public fun write(name: String, text: String) {
+    lock.withLock {
+      file(name).bufferedWriter().use { it.write(text) }
+    }
+  }
 
-/** Creates an empty report under this destination and records its path for the next compilation. */
-public fun Path.createCompilerReport(name: String): Path {
-  val file = requireNotNull(reportPath(name)) { "Invalid Metro report path '$name'" }
-  file.createParentDirectories()
-  synchronized(this) {
-    resolve(INDEX).appendText("$name\u0000")
-    file.deleteIfExists()
-    return file.createFile()
+  /** Appends a complete entry. Only the first entry in a compilation writes the header. */
+  public fun append(name: String, text: String, header: String = "") {
+    lock.withLock {
+      val firstEntry = name !in files
+      file(name).bufferedWriter(options = arrayOf(APPEND)).use { writer ->
+        if (firstEntry) {
+          writer.write(header)
+        }
+
+        writer.write(text)
+      }
+    }
+  }
+
+  private fun file(name: String): Path {
+    return files.getOrPut(name) {
+      val file = requireNotNull(directory.reportPath(name)) { "Invalid Metro report path '$name'" }
+      file.createParentDirectories()
+      index.bufferedWriter(options = arrayOf(APPEND)).use { it.write("$name\u0000") }
+      file.deleteIfExists()
+      file.createFile()
+    }
   }
 }
 

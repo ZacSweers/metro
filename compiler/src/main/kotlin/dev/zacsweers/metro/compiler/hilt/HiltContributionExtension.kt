@@ -7,7 +7,6 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.predicates
-import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
@@ -26,10 +25,9 @@ public class HiltContributionExtension(
   compatContext: CompatContext,
 ) : MetroContributionExtension, CompatContext by compatContext {
 
-  private val scanner by memoize { HiltAggregatedDepsScanner(session) }
+  private val scanner = HiltAggregatedDepsScanner(session)
 
-  /** Owns this extension's single-pass in-round `@InstallIn` scan. */
-  private val componentScopes by memoize { HiltComponentScopeMapping(session) }
+  private val componentScopes = HiltComponentScopeMapping(session)
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.installInPredicate)

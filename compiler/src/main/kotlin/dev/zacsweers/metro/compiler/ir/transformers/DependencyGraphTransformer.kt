@@ -19,11 +19,13 @@ import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
+import dev.zacsweers.metro.compiler.graph.AnalysisOutput
 import dev.zacsweers.metro.compiler.graph.LifecycleDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.LocationDiagnostic
 import dev.zacsweers.metro.compiler.graph.analyzePreparedGraph
 import dev.zacsweers.metro.compiler.graph.toText
 import dev.zacsweers.metro.compiler.ir.DiagnosticBatcher
+import dev.zacsweers.metro.compiler.ir.GraphToProcess
 import dev.zacsweers.metro.compiler.ir.IrBindingContainerResolver
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -70,6 +72,7 @@ import dev.zacsweers.metro.compiler.ir.implements
 import dev.zacsweers.metro.compiler.ir.irCallConstructorWithSameParameters
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.metroDumpKotlinLike
@@ -151,11 +154,31 @@ internal data class ValidationResult(
   val hasErrors: Boolean,
 )
 
+/** A reported error can stop a root and its extensions while other roots continue. */
+private class GraphTree {
+  var aborted = false
+    private set
+
+  inline fun <T> process(block: () -> T): T? {
+    if (aborted) {
+      return null
+    }
+
+    return try {
+      block()
+    } catch (_: ExitProcessingException) {
+      aborted = true
+      null
+    }
+  }
+}
+
 /**
  * One graph's state across the prepare, analyze and finish phases. Units keep compiler lookups and
  * IR changes on the main compiler thread.
  */
 private class GraphUnit(
+  val tree: GraphTree,
   val graphClassId: ClassId,
   val dependencyGraphDeclaration: IrClass,
   val parentContextReader: ParentContextReader?,
@@ -168,12 +191,16 @@ private class GraphUnit(
 ) {
   var hasErrors = false
 
-  /** Set by prepare. Only its primitive analysis input goes to a worker. */
-  lateinit var seal: IrBindingGraph.PreparedSeal
-
-  /** Set by prepare. These are this graph's [children] results in the same order. */
-  lateinit var childValidationResults: List<ValidationResult>
+  /** Set by finish before this graph's parent starts preparing its seal. */
+  lateinit var validation: ValidationResult
 }
+
+/** The seal retains the graph's adjacency and keys. Keep it only until this depth finishes. */
+private class PreparedGraph(
+  val unit: GraphUnit,
+  val seal: IrBindingGraph.PreparedSeal,
+  val childValidationResults: List<ValidationResult>,
+)
 
 /** Extension state a parent needs to merge its children's validation results. */
 private class PreparedExtensions(
@@ -199,7 +226,7 @@ private data class ExtensionValidationTask(
 internal class DependencyGraphTransformer(
   context: IrMetroContext,
   private val contributionData: IrContributionData,
-  private val forkJoinPool: ForkJoinPool?,
+  private val contributionMerger: IrContributionMerger,
   private val metroDeclarations: MetroDeclarations,
   private val bindingContainerResolver: IrBindingContainerResolver,
   private val boundTypeResolver: IrBoundTypeResolver,
@@ -210,30 +237,33 @@ internal class DependencyGraphTransformer(
 
   private val bindingLookupCache = BindingLookupCache()
 
-  private val contributionMerger: IrContributionMerger =
-    IrContributionMerger(this, contributionData)
-
   private val graphNodes =
     GraphNodes(this, metroDeclarations, bindingContainerResolver, contributionMerger)
 
   private var reportedRuntimeTracingUnavailable = false
 
-  internal fun processGraph(
-    dependencyGraphDeclaration: IrClass,
-    dependencyGraphAnno: IrConstructorCall,
-    graphImpl: IrClass,
-  ) {
-    try {
-      @Suppress("RETURN_VALUE_NOT_USED")
-      processGraphInner(
-        dependencyGraphDeclaration,
-        dependencyGraphAnno,
-        graphImpl,
-      )
-    } catch (_: ExitProcessingException) {
-      // End processing, don't fail up because this would've been warned before
-    } finally {
-      bindingLookupCache.clearGraphTree()
+  internal fun processGraphs(graphs: List<GraphToProcess>) {
+    if (options.parallelThreads > 0) {
+      processGraphBatch(graphs)
+    } else {
+      // The default inline mode can release each tree before building the next one.
+      for (graph in graphs) {
+        processGraphBatch(listOf(graph))
+      }
+    }
+  }
+
+  private fun processGraphBatch(graphs: List<GraphToProcess>) {
+    val roots = graphs.mapNotNull(::prepareRoot)
+    analyzeGraphTrees(roots)
+
+    // Parent properties must exist before child implementations can reference them.
+    for (root in roots) {
+      root.tree.process {
+        if (!root.validation.hasErrors) {
+          generateDependencyGraph(root.validation, parentBindingContext = null)
+        }
+      }
     }
   }
 
@@ -340,50 +370,33 @@ internal class DependencyGraphTransformer(
     }
   }
 
-  /**
-   * Processes a dependency graph through validation and generation phases.
-   *
-   * Prepares the entire tree, analyzes it bottom-up, then generates parent-first so children can
-   * resolve property tokens against finalized parent properties.
-   */
-  private fun processGraphInner(
-    dependencyGraphDeclaration: IrClass,
-    dependencyGraphAnno: IrConstructorCall,
-    metroGraph: IrClass,
-  ): IrBindingGraph.BindingGraphResult? {
-    val graphClassId = dependencyGraphDeclaration.classIdOrFail
-
-    if (dependencyGraphDeclaration.isExternalParent) {
-      // Externally compiled, just use its generated class
+  /** Build the initial binding graphs for one root and its complete extension tree. */
+  private fun prepareRoot(graph: GraphToProcess): GraphUnit? {
+    val declaration = graph.declaration
+    if (declaration.isExternalParent) {
+      // An externally compiled graph already has a generated class.
       return null
     }
 
-    val tag = dependencyGraphDeclaration.kotlinFqName.shortName().asString()
-    val diagnosticTag = dependencyGraphDeclaration.diagnosticTag
-
-    // Children determine which parent bindings must be kept before the parent is analyzed.
-    return trace("[$tag] Transform dependency graph") {
-      val validationResult =
-        trace("Prepare and validate") {
-          val prepared =
-            prepareDependencyGraph(
-              graphClassId,
-              dependencyGraphDeclaration,
-              dependencyGraphAnno,
-              metroGraph,
-              parentContextReader = null,
-              diagnosticTag,
-            )
-          analyzeGraphTree(prepared)
+    val tree = GraphTree()
+    val tag = declaration.kotlinFqName.shortName().asString()
+    return try {
+      tree.process {
+        trace("[$tag] Prepare dependency graph") {
+          prepareDependencyGraph(
+            tree,
+            declaration.classIdOrFail,
+            declaration,
+            graph.dependencyGraphAnno,
+            graph.graphImpl,
+            parentContextReader = null,
+            declaration.diagnosticTag,
+          )
         }
-
-      if (validationResult.hasErrors) {
-        validationResult.sealResult
-      } else {
-        // Parent properties must exist before child implementations can reference them.
-        generateDependencyGraph(validationResult, parentBindingContext = null)
-        validationResult.sealResult
       }
+    } finally {
+      // Each child has collected its inherited bindings. Another root can use the same extension.
+      bindingLookupCache.clearGraphTree()
     }
   }
 
@@ -510,6 +523,7 @@ internal class DependencyGraphTransformer(
    */
   context(traceScope: TraceScope)
   private fun prepareDependencyGraph(
+    tree: GraphTree,
     graphClassId: ClassId,
     dependencyGraphDeclaration: IrClass,
     dependencyGraphAnno: IrConstructorCall,
@@ -685,6 +699,7 @@ internal class DependencyGraphTransformer(
           childGraphs +=
             trace("[$childTag] Prepare child graph") {
               prepareDependencyGraph(
+                tree,
                 contributedGraph.classIdOrFail,
                 contributedGraph,
                 contributedGraph.annotationsIn(metroSymbols.dependencyGraphAnnotations).single(),
@@ -700,6 +715,7 @@ internal class DependencyGraphTransformer(
     }
 
     return GraphUnit(
+      tree = tree,
       graphClassId = graphClassId,
       dependencyGraphDeclaration = dependencyGraphDeclaration,
       parentContextReader = parentContextReader,
@@ -790,17 +806,14 @@ internal class DependencyGraphTransformer(
     }
   }
 
-  /**
-   * Merges [childValidationResults] into [unit] and prepares its seal. Runs on the main compiler
-   * thread.
-   */
-  private fun prepareGraph(unit: GraphUnit, childValidationResults: List<ValidationResult>) {
+  /** Merges child results and prepares [unit]'s seal on the main compiler thread. */
+  private fun prepareGraph(unit: GraphUnit): PreparedGraph {
     val node = unit.node
     val bindingGraph = unit.bindingGraph
     val dependencyGraphDeclaration = unit.dependencyGraphDeclaration
     val parentContextReader = unit.parentContextReader
-    unit.childValidationResults = childValidationResults
 
+    val childValidationResults = unit.children.map { it.validation }
     mergeChildResults(unit, childValidationResults)
 
     // Validate that no accessor exposes a @GraphPrivate binding
@@ -864,17 +877,14 @@ internal class DependencyGraphTransformer(
         }
         batcher.flush()
       }
-    unit.seal = preparedSeal
+
+    return PreparedGraph(unit, preparedSeal, childValidationResults)
   }
 
-  /**
-   * Finishes [unit] after its seal finishes. Runs on the main compiler thread and returns the
-   * graph's validation result.
-   */
-  private fun finishGraph(
-    unit: GraphUnit,
-    sealResult: IrBindingGraph.BindingGraphResult,
-  ): ValidationResult {
+  /** Maps the worker's result back to IR keys on the main compiler thread. */
+  private fun finishGraph(prepared: PreparedGraph, output: AnalysisOutput): ValidationResult {
+    val sealResult = prepared.seal.finish(output)
+    val unit = prepared.unit
     val node = unit.node
     val bindingGraph = unit.bindingGraph
     val parentContextReader = unit.parentContextReader
@@ -893,7 +903,7 @@ internal class DependencyGraphTransformer(
         bindingGraph = bindingGraph,
         sealResult = sealResult,
         graphExtensionGenerator = unit.graphExtensionGenerator,
-        childValidationResults = unit.childValidationResults,
+        childValidationResults = prepared.childValidationResults,
         hasErrors = unit.hasErrors,
       )
 
@@ -924,46 +934,53 @@ internal class DependencyGraphTransformer(
     return validationResult
   }
 
+  /**
+   * Children determine which parent bindings to keep. Each depth must finish before we prepare the
+   * next one. Independent trees can share a batch at every depth, including their roots.
+   */
+  private fun analyzeGraphTrees(roots: List<GraphUnit>) {
+    val levels = mutableListOf<List<GraphUnit>>()
+    var current = roots
+    while (current.isNotEmpty()) {
+      levels.add(current)
+      current = current.flatMap { it.children }
+    }
+
+    val pool = irLazy { ForkJoinPool(options.parallelThreads) }
+    try {
+      for (level in levels.asReversed()) {
+        analyzeLevel(level, pool)
+      }
+    } finally {
+      if (pool.isInitialized()) {
+        pool.value.shutdown()
+      }
+    }
+  }
+
   /** Every batch joins before the pipeline can populate more bindings or touch compiler state. */
-  private fun analyzeGraphTree(root: GraphUnit): ValidationResult {
-    val levels = mutableListOf<MutableList<GraphUnit>>()
-    val pending = ArrayDeque<Pair<GraphUnit, Int>>()
-    pending.addLast(root to 0)
-    while (pending.isNotEmpty()) {
-      val (graph, depth) = pending.removeFirst()
-      if (depth == levels.size) {
-        levels.add(mutableListOf())
-      }
-      levels[depth].add(graph)
-      for (child in graph.children) {
-        pending.addLast(child to depth + 1)
-      }
-    }
+  private fun analyzeLevel(level: List<GraphUnit>, pool: Lazy<ForkJoinPool>) {
+    val prepared = level.mapNotNull { unit -> unit.tree.process { prepareGraph(unit) } }
 
-    val results = mutableMapOf<GraphUnit, ValidationResult>()
-    for (level in levels.asReversed()) {
-      for (unit in level) {
-        prepareGraph(unit, unit.children.map(results::getValue))
-      }
-
-      // Only primitive inputs go to the pool. Seals, units, and keys stay on this thread.
-      val inputs = level.map { it.seal.analysisInput }
-      // This transformer is the ambient trace scope, so workers get a copy without it.
-      val workerTraceScope = TraceScope(tracer, category)
-      val outputs =
-        if (forkJoinPool != null) {
-          inputs.parallelMap(forkJoinPool) { input ->
-            with(workerTraceScope) { analyzePreparedGraph(input) }
-          }
-        } else {
-          inputs.map { analyzePreparedGraph(it) }
+    // A sibling may have aborted the tree after another sibling prepared its seal.
+    val active = prepared.filterNot { it.unit.tree.aborted }
+    val inputs = active.map { it.seal.analysisInput }
+    val outputs =
+      if (inputs.size > 1 && options.parallelThreads > 0) {
+        // The ambient trace scope is this transformer. Workers get only tracing and primitive
+        // inputs.
+        val workerTraceScope = TraceScope(tracer, category)
+        inputs.parallelMap(pool.value) { input ->
+          with(workerTraceScope) { analyzePreparedGraph(input) }
         }
-
-      for ((index, unit) in level.withIndex()) {
-        results[unit] = finishGraph(unit, unit.seal.finish(outputs[index]))
+      } else {
+        inputs.map { analyzePreparedGraph(it) }
       }
+
+    for ((index, graph) in active.withIndex()) {
+      val unit = graph.unit
+      unit.tree.process { unit.validation = finishGraph(graph, outputs[index]) }
     }
-    return results.getValue(root)
   }
 
   private fun IrBindingGraph.BindingGraphResult.reportUnusedInputs(graphDeclaration: IrClass) {

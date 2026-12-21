@@ -24,6 +24,8 @@ internal data class Shard(
   var graphProperty: IrProperty?,
   /** True if this shard is the graph class itself (no nested shard class). */
   val isGraphAsShard: Boolean,
+  /** Shared by binding properties and their initializer getters. */
+  val propertyNameAllocator: NameAllocator,
   /** Name allocator for nested classes in this shard (e.g., SwitchingProvider). */
   val classNameAllocator: NameAllocator,
 )

@@ -12,7 +12,6 @@ import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.generators.ContributionsFirGenerator
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.resolveClassId
-import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
@@ -41,8 +40,7 @@ public class HiltFirDeclarationExtension(
   MetroContributionHintExtension,
   CompatContext by compatContext {
 
-  /** Owns this extension's single-pass in-round `@InstallIn` scan. */
-  private val componentScopes by memoize { HiltComponentScopeMapping(session) }
+  private val componentScopes = HiltComponentScopeMapping(session)
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.installInPredicate)
@@ -83,7 +81,10 @@ public class HiltFirDeclarationExtension(
       options: MetroOptions,
       compatContext: CompatContext,
     ): MetroFirDeclarationGenerationExtension? {
-      if (!options.enableHiltInterop || options.generateClassesInIr) return null
+      if (!options.enableHiltInterop || options.generateClassesInIr) {
+        return null
+      }
+
       return HiltFirDeclarationExtension(session, options, compatContext)
     }
   }
@@ -94,7 +95,11 @@ public class HiltFirDeclarationExtension(
       options: MetroOptions,
       compatContext: CompatContext,
     ): MetroContributionHintExtension? {
-      if (!options.enableHiltInterop) return null
+      // FIR declaration generation already supplies the same hint provider through Factory.
+      if (!options.enableHiltInterop || !options.generateClassesInIr) {
+        return null
+      }
+
       return HiltFirDeclarationExtension(session, options, compatContext)
     }
   }

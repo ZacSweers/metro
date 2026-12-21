@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.CompilerReportWriter
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
@@ -16,7 +17,6 @@ import dev.zacsweers.metro.compiler.circuit.CircuitSymbols
 import dev.zacsweers.metro.compiler.circuit.generateCircuitSerializerRegistrationsInFir
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
-import dev.zacsweers.metro.compiler.createCompilerReport
 import dev.zacsweers.metro.compiler.fir.generators.AssistedFactoryFirGenerator
 import dev.zacsweers.metro.compiler.fir.generators.BindingMirrorClassFirGenerator
 import dev.zacsweers.metro.compiler.fir.generators.CompositeMetroFirDeclarationGenerationExtension
@@ -35,7 +35,6 @@ import dev.zacsweers.metro.compiler.fir.generators.kotlinOnly
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import java.util.ServiceLoader
-import kotlin.io.path.appendText
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
@@ -47,6 +46,7 @@ public class MetroFirExtensionRegistrar(
   private val isIde: Boolean,
   private val compatContext: CompatContext,
   private val traceContext: TraceContext,
+  private val reports: CompilerReportWriter?,
   private val loadExternalDeclarationExtensions:
     (FirSession, MetroOptions, CompatContext) -> List<MetroFirDeclarationGenerationExtension> =
     ::loadExternalDeclarationExtensions,
@@ -58,11 +58,13 @@ public class MetroFirExtensionRegistrar(
     ::loadExternalContributionExtensions,
 ) : FirExtensionRegistrar() {
   override fun ExtensionRegistrarContext.configurePlugin() {
+    +::MetroFirCaches
     +MetroFirBuiltIns.getFactory(
       classIds,
       options,
       compatContext,
       traceContext,
+      reports,
       loadExternalContributionExtensions,
     )
     +{ session: FirSession -> MetroFirCheckers(session, options, compatContext) }
@@ -242,28 +244,23 @@ public class MetroFirExtensionRegistrar(
   }
 
   private fun loggerFor(type: MetroLogger.Type, tag: String): MetroLogger {
-    return if (type in options.enabledLoggers) {
-      val reportsDir = options.reportsDir
-      val output: (String) -> Unit =
-        if (options.reportsEnabled) {
-          val outputFile =
-            reportsDir.value!!.createCompilerReport("fir-${type.name.lowercase()}-$tag.txt")
-          val lambda: (String) -> Unit = { text: String ->
-            if (options.debug) {
-              println(text)
-            }
-            outputFile.appendText("\n$text")
-          }
-          lambda
-        } else if (options.debug) {
-          System.out::println
-        } else {
-          return MetroLogger.NONE
-        }
-      MetroLogger(type, output, tag)
-    } else {
-      MetroLogger.NONE
+    if (type !in options.enabledLoggers) {
+      return MetroLogger.NONE
     }
+
+    if (reports == null && !options.debug) {
+      return MetroLogger.NONE
+    }
+
+    val name = "fir-${type.name.lowercase()}-$tag.txt"
+    val output: (String) -> Unit = { text ->
+      if (options.debug) {
+        println(text)
+      }
+
+      reports?.append(name, "\n$text")
+    }
+    return MetroLogger(type, output, tag)
   }
 
   private fun supertypeGenerator(

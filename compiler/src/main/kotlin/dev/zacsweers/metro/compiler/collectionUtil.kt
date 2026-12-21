@@ -50,11 +50,9 @@ internal fun <T, R> Iterable<T>.mapToSetWithDupes(transform: (T) -> R): Pair<Set
 }
 
 /**
- * Maps items in parallel using a [ForkJoinPool]. Each item is forked as a [ForkJoinTask], and the
- * caller thread participates via [ForkJoinTask.join] which uses work-stealing rather than blocking.
- * This means nested `parallelMap` calls (e.g. recursive graph extension validation) work correctly
- * without thread starvation — a joining thread will execute other queued tasks while waiting,
- * keeping the thread count bounded to the pool's parallelism.
+ * Maps items in parallel using the supplied [ForkJoinPool]. A nested call in the same pool can
+ * use [ForkJoinTask.join] to help with queued work and avoid thread starvation. A caller in another
+ * pool must submit tasks to the supplied pool so its parallelism limit applies.
  *
  * Results are returned in the same order as the input.
  * Failed calls join every task before rethrowing the first failure in input order.
@@ -67,10 +65,8 @@ internal fun <T, R> List<T>.parallelMap(
     return map(transform)
   }
 
-  // Submit all items as ForkJoinTasks to our pool.
-  // If we're already on a ForkJoinPool worker thread (nested call), fork() submits to the
-  // current pool automatically via work-stealing. Otherwise, use pool.submit() explicitly.
-  val onPoolThread = ForkJoinTask.inForkJoinPool()
+  // fork() queues work on the caller's pool.
+  val onPoolThread = ForkJoinTask.getPool() === forkJoinPool
   val tasks =
     map { item ->
       val task = ForkJoinTask.adapt<R> { transform(item) }
