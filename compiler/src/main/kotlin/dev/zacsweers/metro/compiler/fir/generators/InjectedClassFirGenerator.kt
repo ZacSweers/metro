@@ -371,7 +371,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
             }
             // Handle injected fields from java supertypes (i.e. Dagger-processed)
             is FirFieldSymbol -> {
-              val isJava = injectedMember.hasOrigin(FirDeclarationOrigin.Java.Library)
+              val isJava = injectedMember.hasOrigin(session, FirDeclarationOrigin.Java.Library)
               if (!isJava) {
                 reportCompilerBug(
                   "Unexpected non-java FIR field ${injectedMember.callableId}. Please report a " +
@@ -407,6 +407,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
   ): Set<Name> {
     return if (
       classSymbol.hasOrigin(
+        session,
         Keys.InjectConstructorFactoryCompanionDeclaration,
         Keys.MembersInjectorCompanionDeclaration,
       )
@@ -415,6 +416,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
       emptySet()
     } else if (
       classSymbol.hasOrigin(
+        session,
         Keys.InjectConstructorFactoryClassDeclaration,
         Keys.MembersInjectorClassDeclaration,
       )
@@ -432,7 +434,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
       if (classSymbol.classKind != ClassKind.CLASS) return emptySet()
 
       val injectedClass =
-        if (classSymbol.hasOrigin(Keys.TopLevelInjectFunctionClass)) {
+        if (classSymbol.hasOrigin(session, Keys.TopLevelInjectFunctionClass)) {
           val function = functionFor(classSymbol.classId)
           val params =
             function.contextParameterSymbols
@@ -463,7 +465,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
 
       val generateHiddenNestedClassesInFir =
         !session.metroFirBuiltIns.options.generateClassesInIr ||
-          classSymbol.hasOrigin(Keys.TopLevelInjectFunctionClass)
+          classSymbol.hasOrigin(session, Keys.TopLevelInjectFunctionClass)
 
       if (!generateHiddenNestedClassesInFir) {
         return emptySet()
@@ -491,9 +493,9 @@ internal class InjectedClassFirGenerator(session: FirSession) :
     return when (name) {
       SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT -> {
         val companionKey =
-          if (owner.hasOrigin(Keys.InjectConstructorFactoryClassDeclaration)) {
+          if (owner.hasOrigin(session, Keys.InjectConstructorFactoryClassDeclaration)) {
             Keys.InjectConstructorFactoryCompanionDeclaration
-          } else if (owner.hasOrigin(Keys.MembersInjectorClassDeclaration)) {
+          } else if (owner.hasOrigin(session, Keys.MembersInjectorClassDeclaration)) {
             Keys.MembersInjectorCompanionDeclaration
           } else {
             return null
@@ -569,17 +571,19 @@ internal class InjectedClassFirGenerator(session: FirSession) :
     classSymbol: FirClassSymbol<*>,
     context: MemberGenerationContext,
   ): Set<Name> {
-    if (classSymbol.hasOrigin(Keys.TopLevelInjectFunctionClass)) {
+    if (classSymbol.hasOrigin(session, Keys.TopLevelInjectFunctionClass)) {
       return setOf(SpecialNames.INIT, MetroIds.Names.invoke)
     }
 
-    val isFactoryClass = classSymbol.hasOrigin(Keys.InjectConstructorFactoryClassDeclaration)
+    val isFactoryClass =
+      classSymbol.hasOrigin(session, Keys.InjectConstructorFactoryClassDeclaration)
     val isObject = classSymbol.classKind == ClassKind.OBJECT
     val isFactoryCreatorClass =
       (isFactoryClass && isObject) ||
-        classSymbol.hasOrigin(Keys.InjectConstructorFactoryCompanionDeclaration)
-    val isInjectorClass = classSymbol.hasOrigin(Keys.MembersInjectorClassDeclaration)
-    val isInjectorCreatorClass = classSymbol.hasOrigin(Keys.MembersInjectorCompanionDeclaration)
+        classSymbol.hasOrigin(session, Keys.InjectConstructorFactoryCompanionDeclaration)
+    val isInjectorClass = classSymbol.hasOrigin(session, Keys.MembersInjectorClassDeclaration)
+    val isInjectorCreatorClass =
+      classSymbol.hasOrigin(session, Keys.MembersInjectorCompanionDeclaration)
 
     if (!isFactoryClass && !isFactoryCreatorClass && !isInjectorCreatorClass && !isInjectorClass) {
       return emptySet()
@@ -611,7 +615,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
   }
 
   override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
-    if (context.owner.hasOrigin(Keys.TopLevelInjectFunctionClass)) {
+    if (context.owner.hasOrigin(session, Keys.TopLevelInjectFunctionClass)) {
       val function = functionFor(context.owner.classId)
       val nonAssistedParams =
         function.contextParameterSymbols
@@ -658,7 +662,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
     val constructor =
       if (context.owner.classKind == ClassKind.OBJECT) {
         createDefaultPrivateConstructor(context.owner, Keys.Default)
-      } else if (context.owner.hasOrigin(Keys.MembersInjectorClassDeclaration)) {
+      } else if (context.owner.hasOrigin(session, Keys.MembersInjectorClassDeclaration)) {
         val injectedClass =
           injectedClasses.getValueIfComputed(context.owner.classId) ?: return emptyList()
 
@@ -675,7 +679,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
   ): List<FirNamedFunctionSymbol> {
     val nonNullContext = context ?: return emptyList()
 
-    if (nonNullContext.owner.hasOrigin(Keys.TopLevelInjectFunctionClass)) {
+    if (nonNullContext.owner.hasOrigin(session, Keys.TopLevelInjectFunctionClass)) {
       check(callableId.callableName == MetroIds.Names.invoke)
       val function = functionFor(context.owner.classId)
       val typeParamSubstitutor = typeParameterSubstitutor(function, nonNullContext.owner)
@@ -750,7 +754,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
     val targetClassId = targetClass.classId
 
     val functions = mutableListOf<FirNamedFunctionSymbol>()
-    if (targetClass.hasOrigin(Keys.MembersInjectorClassDeclaration)) {
+    if (targetClass.hasOrigin(session, Keys.MembersInjectorClassDeclaration)) {
       val injectedClass = injectedClasses.getValueIfComputed(targetClassId) ?: return emptyList()
 
       functions +=

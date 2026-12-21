@@ -62,6 +62,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
@@ -1143,6 +1144,40 @@ public interface CompatContext {
     typeRef: FirTypeRef,
     configuration: TypeResolutionConfiguration,
   ): ConeKotlinType
+
+  /** Whether compiler plugins can share a generated companion object. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.COMPAT,
+    message = "Kotlin added support for sharing a companion object across compiler plugins.",
+  )
+  public val supportsSharedCompanions: Boolean
+    get() = false
+
+  /**
+   * Returns an extension that requests a shared companion on each class that [needsCompanion]
+   * accepts. Kotlin adds [key] to that companion's origin. Returns null if
+   * [supportsSharedCompanions] is false.
+   */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.COMPAT,
+    message = "Kotlin added FirDeclarationGenerationExtension.needsCompanionObject.",
+  )
+  public fun sharedCompanionGenerator(
+    key: GeneratedDeclarationKey,
+    needsCompanion: (FirSession, FirRegularClassSymbol) -> Boolean,
+  ): FirDeclarationGenerationExtension.Factory? = null
+
+  /** The keys of the plugins that requested this shared companion. Empty for other origins. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.COMPAT,
+    message =
+      "Kotlin records the requesting plugins in FirDeclarationOrigin.Plugin.SharedCompanion.",
+  )
+  public val FirDeclarationOrigin.sharedCompanionKeys: Set<GeneratedDeclarationKey>
+    get() = emptySet()
 }
 
 private class FactoryData(val factory: CompatContext.Factory) {

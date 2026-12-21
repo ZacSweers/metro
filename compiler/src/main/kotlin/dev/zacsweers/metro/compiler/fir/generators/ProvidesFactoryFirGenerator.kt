@@ -72,8 +72,8 @@ internal class ProvidesFactoryFirGenerator(session: FirSession) :
   ): Set<Name> {
     val shouldHandle =
       // Is it one of our factories or their companion objects?
-      (classSymbol.hasOrigin(Keys.ProviderFactoryCompanionDeclaration) ||
-        classSymbol.hasOrigin(Keys.ProviderFactoryClassDeclaration)) &&
+      (classSymbol.hasOrigin(session, Keys.ProviderFactoryCompanionDeclaration) ||
+        classSymbol.hasOrigin(session, Keys.ProviderFactoryClassDeclaration)) &&
         // Only if it's an object class type. Regular constructors will be generated in IR
         classSymbol.classKind == ClassKind.OBJECT
     return if (shouldHandle) {
@@ -99,10 +99,10 @@ internal class ProvidesFactoryFirGenerator(session: FirSession) :
     classSymbol: FirClassSymbol<*>,
     context: NestedClassGenerationContext,
   ): Set<Name> {
-    return if (classSymbol.hasOrigin(Keys.ProviderFactoryCompanionDeclaration)) {
+    return if (classSymbol.hasOrigin(session, Keys.ProviderFactoryCompanionDeclaration)) {
       // It's a factory's companion object
       emptySet()
-    } else if (classSymbol.hasOrigin(Keys.ProviderFactoryClassDeclaration)) {
+    } else if (classSymbol.hasOrigin(session, Keys.ProviderFactoryClassDeclaration)) {
       // It's a generated factory, give it a companion object if it isn't going to be an object
       if (classSymbol.classKind.isObject) {
         emptySet()

@@ -796,6 +796,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     for (function in candidates) {
       val isGeneratedCreator =
         function.hasOrigin(
+          session,
           Keys.MetroGraphCreatorsObjectInvokeDeclaration,
           Keys.MetroGraphFactoryCompanionGetter,
         )

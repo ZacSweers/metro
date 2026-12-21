@@ -881,22 +881,38 @@ internal fun FirClassSymbol<*>.constructType(
 }
 
 // Annoyingly, FirDeclarationOrigin.Plugin does not implement equals()
-internal fun FirBasedSymbol<*>.hasOrigin(vararg keys: GeneratedDeclarationKey): Boolean {
+internal fun FirBasedSymbol<*>.hasOrigin(
+  session: FirSession,
+  vararg keys: GeneratedDeclarationKey,
+): Boolean {
   for (key in keys) {
-    if (hasOrigin(key.origin)) return true
+    if (hasOrigin(session, key.origin)) return true
   }
   return false
 }
 
-internal fun FirBasedSymbol<*>.hasOrigin(o: FirDeclarationOrigin): Boolean {
+internal fun FirBasedSymbol<*>.hasOrigin(session: FirSession, o: FirDeclarationOrigin): Boolean {
   val thisOrigin = origin
 
-  if (thisOrigin == o) return true
-  if (thisOrigin is FirDeclarationOrigin.Plugin && o is FirDeclarationOrigin.Plugin) {
+  if (thisOrigin == o) {
+    return true
+  }
+
+  if (o !is FirDeclarationOrigin.Plugin) {
+    return false
+  }
+
+  if (thisOrigin is FirDeclarationOrigin.Plugin) {
     return thisOrigin.key == o.key
   }
-  return false
+
+  // A shared companion's origin carries the key of every plugin that requested it.
+  return with(session.compatContext) { o.key in thisOrigin.sharedCompanionKeys }
 }
+
+/** True if Kotlin created this class as a companion that compiler plugins share. */
+internal fun FirClassSymbol<*>.isSharedCompanion(session: FirSession): Boolean =
+  with(session.compatContext) { origin.sharedCompanionKeys.isNotEmpty() }
 
 /** Properties can store annotations in SO many places */
 internal fun FirCallableSymbol<*>.findAnnotation(
