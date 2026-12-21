@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797838514941,
+  "lastUpdate": 1797839504920,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31080,6 +31080,62 @@ window.BENCHMARK_DATA = {
             "value": 14038.307,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -0.51%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "SebastianHeil",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "SebastianHeil",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "8ae0bbb0~1",
+          "message": "[before] Fix priority support for repeated Contributes* bin",
+          "timestamp": "2026-12-21T06:54:40Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/8ae0bbb0f6d785a4c8c0969e94c95d5a800282cf"
+        },
+        "date": 1797839504920,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 16851.563000000002,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "SebastianHeil",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "SebastianHeil",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "8ae0bbb0f6d785a4c8c0969e94c95d5a800282cf",
+          "message": "[after] Fix priority support for repeated Contributes* bin",
+          "timestamp": "2026-12-21T06:54:40Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/8ae0bbb0f6d785a4c8c0969e94c95d5a800282cf"
+        },
+        "date": 1797839504921,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 16429.542,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -2.50%"
           }
         ]
       }
