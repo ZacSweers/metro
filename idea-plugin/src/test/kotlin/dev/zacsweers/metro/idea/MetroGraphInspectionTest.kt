@@ -15,6 +15,7 @@ import com.intellij.psi.PsiElementVisitor
 import com.intellij.psi.util.PsiTreeUtil
 import com.intellij.testFramework.DumbModeTestUtils
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
+import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.diagnostics.MetroSeverity
 import dev.zacsweers.metro.idea.diagnostics.MetroGraphInspection
 import dev.zacsweers.metro.idea.diagnostics.MetroGraphWarningInspection
@@ -175,6 +176,31 @@ class MetroGraphInspectionTest : BasePlatformTestCase() {
       )
     validate(file)
     assertEquals(setOf("first", "second"), inspect(file).map { it.psiElement.text }.toSet())
+  }
+
+  fun testDependencyCycleHighlightsItsGraph() {
+    val dependencies =
+      myFixture.addFileToProject(
+        "Dependencies.kt",
+        """
+        package test
+
+        import dev.zacsweers.metro.Inject
+
+        @Inject class A(val b: B)
+        @Inject class B(val a: A)
+        """
+          .trimIndent(),
+      ) as KtFile
+    val graph = myFixture.configureMetroFile("@DependencyGraph interface AppGraph { val a: A }")
+    val result = validate(graph) as KaGraphValidationResult.Completed
+
+    // The cycle keeps its bindings for navigation while only the graph gets a highlight.
+    val cycle = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.DEPENDENCY_CYCLE, cycle.id)
+    assertEquals(2, cycle.related.size)
+    assertEmpty(inspect(dependencies))
+    assertEquals("AppGraph", inspect(graph).single().psiElement.text)
   }
 
   fun testEditsHideStaleDiagnosticsBeforeAnotherValidation() {

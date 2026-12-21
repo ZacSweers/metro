@@ -7,6 +7,7 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPsiElementPointer
+import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.diagnostics.MetroSeverity
 import dev.zacsweers.metro.idea.compilationContextName
 import dev.zacsweers.metro.idea.graph.CachedValidation
@@ -50,8 +51,12 @@ internal fun metroDiagnosticsForFile(
       ProgressManager.checkCanceled()
       if (diagnostic.severity != severity) continue
       val related = diagnostic.related.map { it.pointer }.filter(::isProjectSource).distinct()
+      // A cycle belongs to the graph, and the tool window links to its related bindings.
+      val isCycle = diagnostic.id == MetroDiagnosticId.DEPENDENCY_CYCLE
       val pointers =
-        if (related.isNotEmpty()) {
+        if (isCycle) {
+          listOfNotNull(fallback)
+        } else if (related.isNotEmpty()) {
           related
         } else {
           val request = diagnostic.stack.firstOrNull { isProjectSource(it.pointer) }?.pointer
