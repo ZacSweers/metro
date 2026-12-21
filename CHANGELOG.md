@@ -57,6 +57,7 @@ Changelog
 - **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
 - **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.
 - **[IR]** Fix scoped dependencies getting separate instances when they're only reachable through a `@Provides` function returning a map of providers.
+- **[IR]** Fix missing bindings inherited by a contributed interface when Metro generates graph classes in IR.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.

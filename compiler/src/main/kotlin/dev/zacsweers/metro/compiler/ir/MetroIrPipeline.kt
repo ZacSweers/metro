@@ -78,6 +78,7 @@ internal class MetroIrPipeline(
               }
             }
           }
+        classHierarchy.startGraphAnalysis()
         lockableTransformers.forEach { it.lock() }
 
         trace("Graph transformers") { dependencyGraphTransformer.processGraphs(graphs) }

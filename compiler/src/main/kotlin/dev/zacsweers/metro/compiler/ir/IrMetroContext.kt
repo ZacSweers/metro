@@ -86,7 +86,7 @@ internal interface IrMetroContext : IrPluginContext, IrAnnotationContext {
   fun loggerFor(type: MetroLogger.Type): MetroLogger
 
   /** Backs [IrClass.supertypes] and [IrClass.supertypeClassIds]. */
-  val classSupertypeCache: ClassSupertypeCache
+  val classHierarchy: ClassHierarchy
 
   fun onErrorReported()
 
@@ -224,7 +224,7 @@ internal class IrMetroContextImpl(
     }
   }
 
-  override val classSupertypeCache = ClassSupertypeCache(pluginContext.irBuiltIns)
+  override val classHierarchy = ClassHierarchy(pluginContext.irBuiltIns)
 }
 
 /**
