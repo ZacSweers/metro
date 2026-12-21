@@ -22,6 +22,7 @@ import dev.zacsweers.metro.compiler.graph.analyzePreparedGraph
 import dev.zacsweers.metro.compiler.graph.privateBindingAccessorDiagnostic
 import dev.zacsweers.metro.compiler.graph.toText
 import dev.zacsweers.metro.compiler.ir.DiagnosticBatcher
+import dev.zacsweers.metro.compiler.ir.GraphProcessingScope
 import dev.zacsweers.metro.compiler.ir.GraphToProcess
 import dev.zacsweers.metro.compiler.ir.IrBindingContainerResolver
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
@@ -29,7 +30,6 @@ import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrContributionData
 import dev.zacsweers.metro.compiler.ir.IrContributionMerger
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
-import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
@@ -170,7 +170,7 @@ private data class ExtensionValidationTask(
 )
 
 @Inject
-@SingleIn(IrScope::class)
+@SingleIn(GraphProcessingScope::class)
 internal class DependencyGraphTransformer(
   context: IrMetroContext,
   private val contributionData: IrContributionData,

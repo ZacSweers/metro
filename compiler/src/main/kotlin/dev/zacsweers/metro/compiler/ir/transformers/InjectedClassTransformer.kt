@@ -2,17 +2,12 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.transformers
 
-import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
-import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.fir.generators.firInjectedConstructor
-import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.ClassFactory
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -23,7 +18,6 @@ import dev.zacsweers.metro.compiler.ir.addHiddenFromObjCAnnotation
 import dev.zacsweers.metro.compiler.ir.addMetadataVisibleHiddenCompanionObject
 import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
-import dev.zacsweers.metro.compiler.ir.checkSignatureCarrierParamMismatches
 import dev.zacsweers.metro.compiler.ir.contextParameters
 import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
@@ -41,9 +35,7 @@ import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isExternalParent
-import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.metroAnnotationsOf
-import dev.zacsweers.metro.compiler.ir.metroMetadata
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.dedupeParameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
@@ -51,19 +43,13 @@ import dev.zacsweers.metro.compiler.ir.parameters.toFactoryProviderKey
 import dev.zacsweers.metro.compiler.ir.parametersAsProviderArguments
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.remapType
-import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.reportMissingRuntimeCoroutines
-import dev.zacsweers.metro.compiler.ir.requireDeclarationMirrorFunction
-import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
-import dev.zacsweers.metro.compiler.ir.toCompanionMode
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import java.util.Optional
-import kotlin.jvm.optionals.getOrNull
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
 import org.jetbrains.kotlin.ir.builders.declarations.addFunction
@@ -84,7 +70,6 @@ import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.TypeRemapper
-import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.functions
@@ -93,182 +78,52 @@ import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.primaryConstructor
-import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
 @Inject
 @SingleIn(IrScope::class)
-@ContributesIntoSet(IrScope::class, binding<Lockable>())
 internal class InjectedClassTransformer(
   context: IrMetroContext,
+  private val externalFactories: ExternalClassFactoryLoader,
   private val membersInjectorTransformer: MembersInjectorTransformer,
-) : IrMetroContext by context, Lockable by Lockable() {
+) : IrMetroContext by context {
 
-  private val generatedFactories = mutableMapOf<ClassId, Optional<ClassFactory>>()
+  private val factories = mutableMapOf<IrClass, ClassFactory>()
 
-  fun visitClass(declaration: IrClass): Boolean {
-    val injectableConstructor =
-      declaration.findInjectableConstructor(onlyUsePrimaryConstructor = false) ?: return false
+  fun generate(classes: List<IrClass>): Map<IrClass, ClassFactory> {
+    for (declaration in classes) {
+      val constructor =
+        declaration.findInjectableConstructor(onlyUsePrimaryConstructor = false) ?: continue
 
-    // Contribution providers handle construction in both class generation modes.
-    // @ExposeImplBinding opts out of this skip.
-    if (declaration.usesContributionProviderPath(options, metroSymbols.classIds)) {
-      // Cache absence so later binding lookups remain valid after the transformers lock.
-      generatedFactories[declaration.classIdOrFail] = Optional.empty()
-
-      // Constructor-injected classes rely on this transformer to publish member-injector metadata.
-      val memberInjections = membersInjectorTransformer.getOrGenerateInjector(declaration)
-      if (memberInjections != null) {
-        declaration.writeInjectedClassMetadata(
-          classFactory = null,
-          memberInjectClass = memberInjections,
-        )
+      // Contribution providers handle construction in both generation modes.
+      // @ExposeImplBinding opts out of this skip.
+      if (declaration.usesContributionProviderPath(options, metroSymbols.classIds)) {
+        continue
       }
-      return false
+
+      val factory = generateFactory(declaration, constructor) ?: continue
+      factories[declaration] = factory
     }
 
-    val _ = getOrGenerateFactory(declaration, injectableConstructor, doNotErrorOnMissing = false)
-    return true
+    return factories
   }
 
-  @IgnorableReturnValue
-  fun getOrGenerateFactory(
+  fun findFactory(
     declaration: IrClass,
-    previouslyFoundConstructor: IrConstructor?,
-    doNotErrorOnMissing: Boolean,
+    previouslyFoundConstructor: IrConstructor? = null,
   ): ClassFactory? {
-    val injectedClassId: ClassId = declaration.classIdOrFail
-    generatedFactories[injectedClassId]?.let { cached ->
-      return cached.getOrNull()
+    return if (declaration.isExternalParent) {
+      externalFactories.load(declaration, previouslyFoundConstructor, doNotErrorOnMissing = false)
+    } else {
+      factories[declaration]
     }
+  }
 
-    val isExternal = declaration.isExternalParent
-
-    fun targetConstructor(): IrConstructor? {
-      return previouslyFoundConstructor
-        ?: declaration.findInjectableConstructor(onlyUsePrimaryConstructor = false)
-    }
-
-    if (isExternal) {
-      // For external: read class name from metadata and match by name
-      val metadata = declaration.metroMetadata?.injected_class
-
-      fun reportAndReturn(): ClassFactory? {
-        val message = buildString {
-          append("[${MetroDiagnosticId.UNPROCESSED_UPSTREAM_DECLARATION.fullId}] ")
-          append("Cannot use injected declaration `${declaration.kotlinFqName}` because ")
-          appendLine("the upstream declaration was not processed by Metro.")
-          appendLine()
-          append("Run Metro's compiler for the upstream module")
-          if (options.enableDaggerRuntimeInterop) {
-            append(
-              ". If Dagger owns that upstream declaration instead, run Dagger's compiler there",
-            )
-          }
-          appendLine(".")
-        }
-        reportCompat(declaration, metroDiagnostics.UNPROCESSED_UPSTREAM_DECLARATION, message)
-        return null
-      }
-
-      return when {
-        metadata != null && metadata.factory_class_name != null -> {
-          val factoryClassName = metadata.factory_class_name.asName()
-          val factoryCls =
-            declaration.nestedClasses.singleOrNull { it.name == factoryClassName }
-              ?: reportCompilerBug(
-                "Expected nested class '$factoryClassName' not found in '${declaration.kotlinFqName}'.",
-              )
-          val producerCompanionMode = metadata.companion_mode.toCompanionMode()
-          val helperOwner = factoryCls.factoryHelperDeclarationContainer(producerCompanionMode)
-          val signatureCarrier = metadata.signature_carrier
-          val signatureFunction =
-            when (signatureCarrier) {
-              SignatureCarrier.MIRROR_FUNCTION -> factoryCls.requireDeclarationMirrorFunction()
-              SignatureCarrier.CREATOR_FUNCTION ->
-                helperOwner.requireSimpleFunction(MetroIds.StringNames.NEW_INSTANCE).owner
-            }
-          val parameters = signatureFunction.parameters()
-
-          // Look up the injectable constructor for direct invocation optimization
-          val externalTargetConstructor = targetConstructor()
-
-          // Validate and optionally patch parameter types due to
-          // https://github.com/ZacSweers/metro/issues/1556
-          val hadUnpatchedMismatch =
-            checkSignatureCarrierParamMismatches(
-              factoryClass = factoryCls,
-              helperOwner = helperOwner,
-              newInstanceFunctionName = MetroIds.StringNames.NEW_INSTANCE,
-              signatureFunction = signatureFunction,
-              signatureParams = { parameters.nonDispatchParameters.filterNot { it.isAssisted } },
-              reportingFunction = externalTargetConstructor,
-              primaryConstructorParamOffset = 0,
-            ) {
-              it.parameters().allParameters
-            }
-
-          if (hadUnpatchedMismatch) {
-            return null
-          }
-
-          val wrapper =
-            ClassFactory.MetroFactory(
-              factoryCls,
-              parameters,
-              externalTargetConstructor,
-              signatureCarrier,
-              producerCompanionMode,
-            )
-          // If it's from another module, we're done!
-          generatedFactories[injectedClassId] = Optional.of(wrapper)
-          wrapper
-        }
-
-        options.enableDaggerRuntimeInterop -> {
-          val targetConstructor =
-            targetConstructor()
-              // Not injectable if we reach here
-              // TODO is it an error if we ever hit this?
-              ?: return null
-          // Look up where dagger would generate one
-          val daggerFactoryClassId = injectedClassId.generatedClass("_Factory")
-          val daggerFactoryClass = declaration.lookupClass(daggerFactoryClassId)?.owner
-          if (daggerFactoryClass != null) {
-            val wrapper =
-              ClassFactory.DaggerFactory(
-                metroContext,
-                daggerFactoryClass,
-                targetConstructor,
-                targetConstructor.parameters(),
-              )
-            generatedFactories[injectedClassId] = Optional.of(wrapper)
-            wrapper
-          } else {
-            reportAndReturn()
-          }
-        }
-
-        doNotErrorOnMissing -> {
-          // Store an empty here because it's absent
-          generatedFactories[injectedClassId] = Optional.empty()
-          null
-        }
-
-        else -> {
-          reportAndReturn()
-        }
-      }
-    }
-
-    // For in-compilation: match by FIR-generated origin (metadata not written yet)
-    val targetConstructor =
-      targetConstructor()
-        // Not injectable if we reach here
-        ?: return null
-
-    checkNotLocked()
-
+  private fun generateFactory(
+    declaration: IrClass,
+    targetConstructor: IrConstructor,
+  ): ClassFactory? {
+    // Match the FIR-generated origin before metadata is written.
     val injection = targetConstructor.firInjectedConstructor
     val isAssistedInject =
       if (injection != null) {
@@ -301,7 +156,7 @@ internal class InjectedClassTransformer(
     class Example_Factory<T>(private val valueProvider: Provider<T>) : Factory<Example_Factory<T>>
     */
 
-    val injectors = membersInjectorTransformer.getOrGenerateAllInjectorsFor(declaration)
+    val injectors = membersInjectorTransformer.findAllInjectorsFor(declaration)
     val memberInjectParameters = injectors.flatMap { it.requiredParametersByClass.values.flatten() }
 
     val constructorParameters = targetConstructor.parameters()
@@ -465,10 +320,6 @@ internal class InjectedClassTransformer(
         options.companionMode,
       )
 
-    // Write metadata to indicate Metro generated this factory
-    cacheFactoryInMetadata(declaration, wrapper)
-
-    generatedFactories[injectedClassId] = Optional.of(wrapper)
     return wrapper
   }
 
@@ -522,17 +373,6 @@ internal class InjectedClassTransformer(
           addMetadataVisibleHiddenCompanionObject()
         }
       }
-  }
-
-  private fun cacheFactoryInMetadata(declaration: IrClass, classFactory: ClassFactory) {
-    if (classFactory.factoryClass.isExternalParent) {
-      return
-    }
-
-    val memberInjections = membersInjectorTransformer.getOrGenerateInjector(declaration)
-
-    // Store the metadata for this class
-    declaration.writeInjectedClassMetadata(classFactory, memberInjections)
   }
 
   private fun implementFactoryInvokeOrGetBody(

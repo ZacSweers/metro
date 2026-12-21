@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.transformers
 
-import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -35,7 +35,6 @@ import dev.zacsweers.metro.compiler.ir.declaredCallableMembers
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
-import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedClass
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
@@ -111,67 +110,66 @@ import org.jetbrains.kotlin.ir.util.superClass
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 
-@Inject
-@SingleIn(IrScope::class)
-@ContributesIntoSet(IrScope::class, binding<Lockable>())
-internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: TraceScope) :
-  IrMetroContext by context, TraceScope by traceScope, Lockable by Lockable() {
+internal fun interface ExternalInjectorLoader {
+  fun loadExternalInjector(declaration: IrClass): MemberInjectClass?
+}
 
-  private val generatedInjectors = mutableMapOf<ClassId, Optional<MemberInjectClass>>()
+@Inject
+@ContributesBinding(IrScope::class, binding<ExternalInjectorLoader>())
+@SingleIn(IrScope::class)
+internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: TraceScope) :
+  IrMetroContext by context, TraceScope by traceScope, ExternalInjectorLoader {
+
+  private val injectors = mutableMapOf<IrClass, MemberInjectClass>()
+  private val externalInjectors = mutableMapOf<ClassId, Optional<MemberInjectClass>>()
   private val injectorParamsByClass = mutableMapOf<ClassId, List<Parameters>>()
 
-  fun visitClass(declaration: IrClass): Boolean {
-    return getOrGenerateInjector(declaration) != null
+  fun generate(classes: List<IrClass>): Map<IrClass, MemberInjectClass> {
+    // A subclass calls the helpers on its base classes. Generate those helpers first,
+    // even if their source files come later.
+    val remaining = classes.toMutableSet()
+    fun generateInOrder(declaration: IrClass) {
+      if (!remaining.remove(declaration)) {
+        return
+      }
+
+      declaration.superClass?.let(::generateInOrder)
+      val injector = resolveInjector(declaration) ?: return
+      injectors[declaration] = injector
+    }
+
+    classes.forEach(::generateInOrder)
+    return injectors
   }
 
+  override fun loadExternalInjector(declaration: IrClass): MemberInjectClass? {
+    val classId = declaration.classId ?: return null
+    return externalInjectors
+      .getOrPut(classId) {
+        Optional.ofNullable(resolveInjector(declaration))
+      }
+      .getOrNull()
+  }
+
+  private fun findInjector(declaration: IrClass): MemberInjectClass? {
+    return if (declaration.isExternalParent) {
+      loadExternalInjector(declaration)
+    } else {
+      injectors[declaration]
+    }
+  }
+
+  fun findAllInjectorsFor(declaration: IrClass): List<MemberInjectClass> =
+    declaration.allMemberInjectors(::findInjector)
+
   private fun requireInjector(declaration: IrClass): MemberInjectClass {
-    return getOrGenerateInjector(declaration)
+    return findInjector(declaration)
       ?: reportCompilerBug("No members injector found for ${declaration.kotlinFqName}.")
   }
 
-  fun getOrGenerateAllInjectorsFor(declaration: IrClass): List<MemberInjectClass> {
-    return declaration
-      .allSupertypesSequence(excludeSelf = false, excludeAny = true)
-      .mapNotNull { it.classOrNull?.owner }
-      .filterNot { it.isInterface }
-      .mapNotNull { clazz ->
-        val injector = getOrGenerateInjector(clazz)
-        if (injector != null) {
-          injector
-        } else if (
-          (clazz == declaration) &&
-            (clazz.superClass?.hasAnnotation(MetroIds.ClassIds.HasMemberInjections) == true)
-        ) {
-          // This is a class with no member injections that does extend a parent that has them.
-          // Create a binding for linking
-          MemberInjectClass(
-            sourceClass = clazz,
-            injectorClass = null,
-            helperOwner = null,
-            typeKey =
-              IrTypeKey(clazz.defaultType.wrapInMembersInjector(), clazz.qualifierAnnotation()),
-            requiredParametersByClass = emptyMap(),
-            declaredInjectFunctions = emptyMap(),
-            isDagger = false,
-          )
-        } else {
-          null
-        }
-      }
-      .toList()
-      .asReversed() // Base types go first
-  }
-
-  fun getOrGenerateInjector(declaration: IrClass): MemberInjectClass? {
-    val injectedClassId: ClassId = declaration.classId ?: return null
-    val cachedInjector = generatedInjectors[injectedClassId]
-    if (cachedInjector != null) {
-      // Empty entries record completed lookups for classes without injectable members.
-      return cachedInjector.getOrNull()
-    }
-
+  private fun resolveInjector(declaration: IrClass): MemberInjectClass? {
+    val injectedClassId = declaration.classId ?: return null
     val isExternal = declaration.isExternalParent
-
     val typeKey =
       IrTypeKey(declaration.defaultType.wrapInMembersInjector(), declaration.qualifierAnnotation())
 
@@ -218,15 +216,13 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
             // Dagger records no helper owner, so this reads the injector's shape.
             val daggerCreatorsClass = daggerInjector.owner.staticIshDeclarationContainerOrNull()
             return computeMemberInjectClass(
-                daggerInjector.owner,
-                daggerCreatorsClass,
-                isDagger = true,
-              )
-              .also { generatedInjectors[injectedClassId] = Optional.of(it) }
+              daggerInjector.owner,
+              daggerCreatorsClass,
+              isDagger = true,
+            )
           }
         }
         // No Metro metadata and no Dagger injector found - assume no members to inject
-        generatedInjectors[injectedClassId] = Optional.empty()
         return null
       }
     }
@@ -257,13 +253,11 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
               val injectedMembersByClass = declaration.getOrComputeMemberInjectParameters()
               if (injectedMembersByClass.values.all { it.isEmpty() }) {
                 // For in-compilation classes, assume no members to inject
-                generatedInjectors[injectedClassId] = Optional.empty()
                 return null
               }
               createMembersInjectorShell(declaration, injectedMembersByClass)
             } else {
               // For in-compilation classes, assume no members to inject
-              generatedInjectors[injectedClassId] = Optional.empty()
               return null
             }
           }
@@ -274,9 +268,8 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
       val producerCompanionMode = lazyInjectedClassMetadata.value!!.companion_mode.toCompanionMode()
       val creatorsClass = injectorClass.factoryHelperDeclarationContainer(producerCompanionMode)
       return trace("computeMemberInjectClass") {
-          computeMemberInjectClass(injectorClass, creatorsClass, isDagger = false)
-        }
-        .also { generatedInjectors[injectedClassId] = Optional.of(it) }
+        computeMemberInjectClass(injectorClass, creatorsClass, isDagger = false)
+      }
     }
 
     val helperOwner = injectorClass.factoryHelperDeclarationContainer()
@@ -284,8 +277,6 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
       trace("computeMemberInjectClass") {
         computeMemberInjectClass(injectorClass, helperOwner, isDagger = false)
       }
-
-    checkNotLocked()
 
     val ctor = injectorClass.primaryConstructor!!
 
@@ -420,9 +411,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
       }
     }
 
-    // Build up the inject functions map recursively from supertypes. The `requireInjector` call
-    // may recurse into this whole flow for each supertype, so this span naturally contains those
-    // nested injector generations too — useful for seeing hierarchy-induced cost.
+    // Source helpers are ready. Binary helpers are loaded the first time they're needed.
     val inheritedInjectFunctions: Map<IrSimpleFunction, Parameters> =
       trace("Collect inherited inject funcs") {
         buildMap {
@@ -431,7 +420,6 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
             if (classId == injectedClassId) continue
             if (injectedMembers.isEmpty()) continue
 
-            // This is what generates supertypes lazily as needed
             val functions =
               requireInjector(memberInjectClass.sourceClass.lookupClass(classId)!!.owner)
                 .declaredInjectFunctions
@@ -470,10 +458,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     generateCompatibilityBridges(injectorClass)
     injectorClass.dumpToMetroLog()
 
-    // Write metadata to indicate Metro generated this injector
-    trace("Write injector metadata") { declaration.writeMetadata(memberInjectClass) }
-
-    return memberInjectClass.also { generatedInjectors[injectedClassId] = Optional.of(it) }
+    return memberInjectClass
   }
 
   /** Resolves the helpers declared by FIR or creates them for an IR-generated injector. */
@@ -716,19 +701,6 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
       nameAllocator,
       sourceMemberParametersMap,
     )
-  }
-
-  private fun IrClass.writeMetadata(mic: MemberInjectClass) {
-    if (isExternalParent) {
-      return
-    } else if (findInjectableConstructor(false) != null) {
-      // InjectConstructorTransformer will handle writing metadata for these
-      // TODO maybe better to abstract metadata writing somewhere higher level
-      return
-    }
-
-    // Store the metadata for this class only
-    writeInjectedClassMetadata(classFactory = null, memberInjectClass = mic)
   }
 
   /**
@@ -1049,4 +1021,39 @@ internal fun IrStatementsBuilder<*>.addMemberInjection(
         },
     )
   }
+}
+
+context(context: IrMetroContext)
+internal fun IrClass.allMemberInjectors(
+  findInjector: (IrClass) -> MemberInjectClass?,
+): List<MemberInjectClass> {
+  return this.allSupertypesSequence(excludeSelf = false, excludeAny = true)
+    .mapNotNull { it.classOrNull?.owner }
+    .filterNot { it.isInterface }
+    .mapNotNull { clazz ->
+      val injector = findInjector(clazz)
+      if (injector != null) {
+        injector
+      } else if (
+        (clazz == this) &&
+          (clazz.superClass?.hasAnnotation(MetroIds.ClassIds.HasMemberInjections) == true)
+      ) {
+        // This is a class with no member injections that does extend a parent that has them.
+        // Create a binding for linking
+        MemberInjectClass(
+          sourceClass = clazz,
+          injectorClass = null,
+          helperOwner = null,
+          typeKey =
+            IrTypeKey(clazz.defaultType.wrapInMembersInjector(), clazz.qualifierAnnotation()),
+          requiredParametersByClass = emptyMap(),
+          declaredInjectFunctions = emptyMap(),
+          isDagger = false,
+        )
+      } else {
+        null
+      }
+    }
+    .toList()
+    .asReversed() // Base types go first
 }

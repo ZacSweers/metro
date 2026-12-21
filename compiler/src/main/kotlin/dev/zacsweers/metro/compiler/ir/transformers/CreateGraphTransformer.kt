@@ -7,9 +7,9 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
+import dev.zacsweers.metro.compiler.ir.GraphProcessingScope
 import dev.zacsweers.metro.compiler.ir.GraphToProcess
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
-import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
 import dev.zacsweers.metro.compiler.ir.getOrCreateGraphFactoryImplClassShell
@@ -70,7 +70,7 @@ internal class CallSiteContext(
  * Rewrites graph creation and contribution casts once the fragment's contributions are complete.
  */
 @Inject
-@SingleIn(IrScope::class)
+@SingleIn(GraphProcessingScope::class)
 internal class CreateGraphTransformer(
   metroContext: IrMetroContext,
   private val dynamicGraphGenerator: IrDynamicGraphGenerator,

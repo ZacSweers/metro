@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.transformers
 
-import dev.zacsweers.metro.ContributesIntoSet
+import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
+import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.AssistedFactoryImpl
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -19,7 +20,6 @@ import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
 import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
-import dev.zacsweers.metro.compiler.ir.createMetroMetadata
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
@@ -27,7 +27,6 @@ import dev.zacsweers.metro.compiler.ir.instanceFactory
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
-import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.metroMetadata
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
@@ -81,145 +80,149 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
 
+internal fun interface ExternalAssistedFactoryLoader {
+  fun loadExternalImpl(declaration: IrClass): AssistedFactoryImpl
+}
+
+internal class GeneratedAssistedFactory(
+  val implementation: AssistedFactoryImpl,
+  val metadata: AssistedFactoryImplProto,
+)
+
 @Inject
+@ContributesBinding(IrScope::class, binding<ExternalAssistedFactoryLoader>())
 @SingleIn(IrScope::class)
-@ContributesIntoSet(IrScope::class, binding<Lockable>())
 internal class AssistedFactoryTransformer(
   context: IrMetroContext,
   private val injectedClassTransformer: InjectedClassTransformer,
-) : IrMetroContext by context, Lockable by Lockable() {
+) : IrMetroContext by context, ExternalAssistedFactoryLoader {
 
-  private val implsCache = mutableMapOf<ClassId, AssistedFactoryImpl>()
+  private val externalImpls = mutableMapOf<ClassId, AssistedFactoryImpl>()
+  private val implementations = mutableMapOf<IrClass, GeneratedAssistedFactory>()
 
-  fun visitClass(declaration: IrClass): Boolean {
-    val isAssistedFactory = declaration.isAnnotatedWithAny(metroSymbols.assistedFactoryAnnotations)
-    if (isAssistedFactory) {
-      @Suppress("RETURN_VALUE_NOT_USED") getOrGenerateImplClass(declaration)
+  fun generate(classes: List<IrClass>): Map<IrClass, GeneratedAssistedFactory> {
+    for (declaration in classes) {
+      if (declaration.isAnnotatedWithAny(metroSymbols.assistedFactoryAnnotations)) {
+        implementations[declaration] = generateImplClass(declaration)
+      }
     }
-    return isAssistedFactory
+
+    return implementations
   }
 
-  internal fun getOrGenerateImplClass(declaration: IrClass): AssistedFactoryImpl {
-    val classId: ClassId = declaration.classIdOrFail
-    implsCache[classId]?.let {
+  fun localImpl(declaration: IrClass): AssistedFactoryImpl =
+    implementations.getValue(declaration).implementation
+
+  override fun loadExternalImpl(declaration: IrClass): AssistedFactoryImpl {
+    val classId = declaration.classIdOrFail
+    externalImpls[classId]?.let {
       return it
     }
 
-    val isExternal = declaration.isExternalParent
+    // Check if Metro generated an impl by looking at metadata
+    val metadata = declaration.metroMetadata?.assisted_factory_impl
+    if (metadata != null) {
+      val name = metadata.impl_class_name.asName()
+      // Metro impl data exists in metadata - generate header stub
+      // Since impl classes are generated in IR only, they won't show up in metadata,
+      // so we need to generate the header stub rather than look up a nested class
+      val samFunction = declaration.singleAbstractFunction()
 
-    // For external declarations, check for Metro impl first, then Dagger
-    if (isExternal) {
-      // Check if Metro generated an impl by looking at metadata
-      val metadata = declaration.metroMetadata?.assisted_factory_impl
-      if (metadata != null) {
-        val name = metadata.impl_class_name.asName()
-        // Metro impl data exists in metadata - generate header stub
-        // Since impl classes are generated in IR only, they won't show up in metadata,
-        // so we need to generate the header stub rather than look up a nested class
-        val samFunction = declaration.singleAbstractFunction()
+      val implClass = generateImplClassHeader(declaration, name, isExternal = true)
 
-        val implClass = generateImplClassHeader(declaration, name, isExternal = true)
+      val returnType = samFunction.returnType
+      val targetType = returnType.rawType()
 
-        val returnType = samFunction.returnType
-        val targetType = returnType.rawType()
+      // The producer's metadata determines where its create() helper lives.
+      val createFunction =
+        generateCreateFunction(
+          implClass,
+          declaration,
+          targetType,
+          isExternal = true,
+          samFunction,
+          companionMode = metadata.companion_mode.toCompanionMode(),
+        )
 
-        // The producer's metadata determines where its create() helper lives.
-        val createFunction =
-          generateCreateFunction(
-            implClass,
-            declaration,
-            targetType,
-            isExternal = true,
-            samFunction,
-            companionMode = metadata.companion_mode.toCompanionMode(),
-          )
-
-        val metroImpl = AssistedFactoryImpl.Metro(createFunction)
-        implsCache[classId] = metroImpl
-        return metroImpl
-      } else if (options.enableDaggerRuntimeInterop) {
-        // Fall back to Dagger (if enabled) and Metro impl not found
-        // Don't gate on Java source because Anvil may have generated this in Kotlin too
-        val daggerImplClassId = classId.generatedClass("_Impl")
-        val daggerImplClass = declaration.lookupClass(daggerImplClassId)?.owner
-        if (daggerImplClass != null) {
-          val daggerImpl = AssistedFactoryImpl.Dagger(daggerImplClass)
-          implsCache[classId] = daggerImpl
-          return daggerImpl
-        }
+      val metroImpl = AssistedFactoryImpl.Metro(createFunction)
+      externalImpls[classId] = metroImpl
+      return metroImpl
+    } else if (options.enableDaggerRuntimeInterop) {
+      // Fall back to Dagger (if enabled) and Metro impl not found
+      // Don't gate on Java source because Anvil may have generated this in Kotlin too
+      val daggerImplClassId = classId.generatedClass("_Impl")
+      val daggerImplClass = declaration.lookupClass(daggerImplClassId)?.owner
+      if (daggerImplClass != null) {
+        val daggerImpl = AssistedFactoryImpl.Dagger(daggerImplClass)
+        externalImpls[classId] = daggerImpl
+        return daggerImpl
       }
-
-      val message = buildString {
-        append("Could not find a generated Metro ")
-        if (options.enableDaggerRuntimeInterop) {
-          append("or Dagger ")
-        }
-        append("impl class for external factory ")
-        append(classId.asFqNameString())
-      }
-      reportCompat(declaration, metroDiagnostics.METRO_ERROR, message)
     }
 
-    checkNotLocked()
+    val message = buildString {
+      append("Could not find a generated Metro ")
+      if (options.enableDaggerRuntimeInterop) {
+        append("or Dagger ")
+      }
+      append("impl class for external factory ")
+      append(classId.asFqNameString())
+    }
+    reportCompat(declaration, metroDiagnostics.METRO_ERROR, message)
+    exitProcessing()
+  }
 
-    // Find the SAM function - for external use metadata as hint, for in-compilation get directly
+  private fun generateImplClass(declaration: IrClass): GeneratedAssistedFactory {
     val samFunction = declaration.singleAbstractFunction()
 
     // Generate impl class header (same for both external and in-compilation)
-    val implClass = generateImplClassHeader(declaration, name = MetroIds.Names.Impl, isExternal)
+    val implClass =
+      generateImplClassHeader(declaration, name = MetroIds.Names.Impl, isExternal = false)
 
     val returnType = samFunction.returnType
     val targetType = returnType.rawType()
 
     // Both external and in-compilation implementations need a create() declaration.
     val createFunction =
-      generateCreateFunction(implClass, declaration, targetType, isExternal, samFunction)
+      generateCreateFunction(implClass, declaration, targetType, isExternal = false, samFunction)
 
-    val implementation =
-      if (isExternal) {
-        // For external declarations, generate stubs only (no bodies, no constructor)
-        AssistedFactoryImpl.Metro(createFunction)
-      } else {
-        // For in-compilation, add constructor and implement bodies
-        val injectConstructor =
-          targetType.findInjectableConstructor(onlyUsePrimaryConstructor = false)!!
+    // For in-compilation, add constructor and implement bodies
+    val injectConstructor =
+      targetType.findInjectableConstructor(onlyUsePrimaryConstructor = false)!!
 
-        // Add constructor
-        implClass
-          .addConstructor {
-            visibility = DescriptorVisibilities.PRIVATE
-            isPrimary = true
-          }
-          .apply {
-            injectedClassTransformer.getOrGenerateFactory(
-              targetType,
-              null,
-              doNotErrorOnMissing = false,
-            )
-            val factoryTypeArguments =
-              samFunction.returnType.targetTypeArguments(
-                remapper = declaration.typeParameterRemapperTo(implClass),
-              )
-            val factoryParamType = targetType.metroFactoryType(factoryTypeArguments)
-            addValueParameter(MetroIds.Names.delegateFactory, factoryParamType)
-            body = generateDefaultConstructorBody()
-          }
-
-        // Implement the body in a second pass since we need the full structure
-        implementImplClass(
-          implClass,
-          declaration,
-          samFunction,
-          targetType,
-          injectConstructor,
-          createFunction,
-        )
-
-        AssistedFactoryImpl.Metro(createFunction)
+    // Add constructor
+    implClass
+      .addConstructor {
+        visibility = DescriptorVisibilities.PRIVATE
+        isPrimary = true
+      }
+      .apply {
+        val factoryTypeArguments =
+          samFunction.returnType.targetTypeArguments(
+            remapper = declaration.typeParameterRemapperTo(implClass),
+          )
+        val factoryParamType = targetType.metroFactoryType(factoryTypeArguments)
+        addValueParameter(MetroIds.Names.delegateFactory, factoryParamType)
+        body = generateDefaultConstructorBody()
       }
 
-    implsCache[classId] = implementation
-    return implementation
+    // Implement the body in a second pass since we need the full structure
+    implementImplClass(
+      implClass,
+      declaration,
+      samFunction,
+      targetType,
+      injectConstructor,
+      createFunction,
+    )
+
+    return GeneratedAssistedFactory(
+      AssistedFactoryImpl.Metro(createFunction),
+      AssistedFactoryImplProto(
+        sam_function_name = samFunction.name.asString(),
+        impl_class_name = implClass.name.asString(),
+        companion_mode = options.companionMode.toProto(),
+      ),
+    )
   }
 
   private fun generateImplClassHeader(
@@ -294,11 +297,7 @@ internal class AssistedFactoryTransformer(
             )
 
           val targetFactory =
-            injectedClassTransformer.getOrGenerateFactory(
-              targetType,
-              null,
-              doNotErrorOnMissing = false,
-            )
+            injectedClassTransformer.findFactory(targetType, null)
               ?: reportCompilerBug(
                 "Could not find generated Metro factory ${targetType.classIdOrFail.createNestedClassId(MetroIds.Names.MetroFactory)}",
               )
@@ -410,11 +409,7 @@ internal class AssistedFactoryTransformer(
     val creatorFunction = samFunction.toAssistedFactoryFunction(implSamFunction, remapper)
 
     val generatedFactory =
-      injectedClassTransformer.getOrGenerateFactory(
-        targetType,
-        injectConstructor,
-        doNotErrorOnMissing = false,
-      ) ?: return
+      injectedClassTransformer.findFactory(targetType, injectConstructor) ?: return
 
     val constructorParams = injectConstructor.parameters()
     val assistedParameters =
@@ -501,23 +496,7 @@ internal class AssistedFactoryTransformer(
       registerAsMetadataVisible = false,
     )
 
-    // Write metadata to indicate Metro generated this impl
-    writeMetadata(declaration, implClass, samFunction.name.asString())
-
     implClass.dumpToMetroLog()
-  }
-
-  private fun writeMetadata(factoryClass: IrClass, implClass: IrClass, samFunctionName: String) {
-    if (factoryClass.isExternalParent) return
-    val assistedFactoryImpl =
-      AssistedFactoryImplProto(
-        sam_function_name = samFunctionName,
-        impl_class_name = implClass.name.asString(),
-        companion_mode = options.companionMode.toProto(),
-      )
-
-    // Store the metadata for this factory class
-    factoryClass.metroMetadata = createMetroMetadata(assisted_factory_impl = assistedFactoryImpl)
   }
 
   /** Represents a parsed function in an `@AssistedFactory`-annotated interface. */

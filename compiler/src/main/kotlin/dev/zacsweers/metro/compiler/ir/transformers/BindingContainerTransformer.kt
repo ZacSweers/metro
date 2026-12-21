@@ -2,10 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.transformers
 
-import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.MetroIds
@@ -38,7 +36,6 @@ import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
-import dev.zacsweers.metro.compiler.ir.createMetroMetadata
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.dispatchReceiverFor
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
@@ -55,7 +52,6 @@ import dev.zacsweers.metro.compiler.ir.isCompanionObject
 import dev.zacsweers.metro.compiler.ir.metroAnnotationsOf
 import dev.zacsweers.metro.compiler.ir.metroDumpKotlinLike
 import dev.zacsweers.metro.compiler.ir.metroFunctionOf
-import dev.zacsweers.metro.compiler.ir.metroMetadata
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.dedupeParameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
@@ -68,7 +64,6 @@ import dev.zacsweers.metro.compiler.ir.reportMissingRuntimeCoroutines
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.stubExpression
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
-import dev.zacsweers.metro.compiler.ir.toProto
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isPlatformType
@@ -78,8 +73,6 @@ import dev.zacsweers.metro.compiler.providerFactoryClassId
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
-import java.util.Optional
-import kotlin.jvm.optionals.getOrNull
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
@@ -130,46 +123,41 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
-import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.platform.jvm.isJvm
 
 @Inject
 @SingleIn(IrScope::class)
-@ContributesIntoSet(IrScope::class, binding<Lockable>())
 internal class BindingContainerTransformer(
   context: IrMetroContext,
   private val bindsMirrorClassTransformer: BindsMirrorClassTransformer,
   traceScope: TraceScope,
-) : IrMetroContext by context, TraceScope by traceScope, Lockable by Lockable() {
+) : IrMetroContext by context, TraceScope by traceScope {
 
   private val references = mutableMapOf<CallableId, CallableReference>()
   private val generatedFactories = mutableMapOf<CallableId, ProviderFactory>()
 
-  /**
-   * A cache of binding container fqnames to a [BindingContainer] representation of them. If the key
-   * is present but the value is an empty optional, it means this is just not a binding container.
-   */
-  private val cache = mutableMapOf<FqName, Optional<BindingContainer>>()
+  private val containers = mutableMapOf<IrClass, BindingContainer>()
 
-  @IgnorableReturnValue
-  fun findContainer(declaration: IrClass): BindingContainer? {
-    val declarationFqName = declaration.kotlinFqName
-    cache[declarationFqName]?.let {
-      return it.getOrNull()
+  // Empty contributed graphs still publish metadata for downstream graph merging.
+  private val metadataOnly = mutableMapOf<IrClass, BindingContainer>()
+  val emptyContributedGraphs: Map<IrClass, BindingContainer>
+    get() = metadataOnly
+
+  fun generate(declarations: Iterable<IrClass>): Map<IrClass, BindingContainer> {
+    for (declaration in declarations) {
+      trace("BindingContainer lookup ${declaration.name}") { generateContainer(declaration) }
     }
 
-    // Platform types (java.*, kotlin.*, android.*, etc.) can never be binding containers.
-    // Short-circuit before we start iterating declarations / computing binds mirrors / etc.
-    // This matters in callers that walk class hierarchies or module declarations, where
-    // platform classes show up repeatedly and each first-touch would otherwise do real work.
+    return containers
+  }
+
+  private fun generateContainer(declaration: IrClass): BindingContainer? {
     if (declaration.classId?.isPlatformType() == true) {
-      cache.putIfAbsent(declarationFqName, Optional.empty())
       return null
     }
 
     if (declaration.name == MetroIds.Names.BindsMirrorClass) {
-      cache.putIfAbsent(declarationFqName, Optional.empty())
       return null
     }
 
@@ -226,7 +214,7 @@ internal class BindingContainerTransformer(
              -> {
               // Include companion object refs
               trace("Companion recursion ${nestedDeclaration.name}") {
-                findContainer(nestedDeclaration)?.providerFactories?.let {
+                generateContainer(nestedDeclaration)?.providerFactories?.let {
                   providerFactories.putAll(it.values.associateBy { it.callableId })
                 }
               }
@@ -259,45 +247,18 @@ internal class BindingContainerTransformer(
         bindsMirror = bindsMirror,
       )
 
-    // If it's got providers but _not_ a @DependencyGraph, generate factory information onto this
-    // class's metadata. This allows consumers in downstream compilations to know if there are
-    // providers to consume here even if they are private.
-    // We always generate metadata for binding containers because they can be included in graphs
-    // without inheritance
-    val shouldGenerateMetadata =
-      bindingContainerAnnotation != null || isContributedGraph || !container.isEmpty()
-    val injectedClassMetadata = declaration.pendingInjectedClassMetadata
-    val shouldRegisterMetadata = shouldGenerateMetadata || injectedClassMetadata != null
-
-    if (shouldRegisterMetadata) {
-      trace("Generate metadata") {
-        checkNotLocked()
-        val metroMetadata =
-          createMetroMetadata(
-            dependency_graph =
-              if (shouldGenerateMetadata) {
-                container.toProto(
-                  generateClassesInIr = options.generateClassesInIr,
-                  companionMode = options.companionMode,
-                )
-              } else {
-                null
-              },
-            injected_class = injectedClassMetadata,
-          )
-        declaration.metroMetadata = metroMetadata
+    // Explicit containers can be included without inheritance. A downstream graph also needs
+    // to know about providers that aren't visible from its source.
+    if (container.isEmpty() && bindingContainerAnnotation == null) {
+      if (isContributedGraph) {
+        metadataOnly[declaration] = container
       }
+
+      return null
     }
 
-    return if (container.isEmpty() && bindingContainerAnnotation == null) {
-      cache.putIfAbsent(declarationFqName, Optional.empty())
-      null
-    } else {
-      // putIfAbsent keeps an entry that is already stored for this name.
-      val existing = cache.putIfAbsent(declarationFqName, Optional.of(container))
-      generatedFactories.putAll(providerFactories)
-      existing?.getOrNull() ?: container
-    }
+    containers[declaration] = container
+    return container
   }
 
   private fun IrClass.indexProviderFactoryClasses(): MutableMap<ClassId, IrClass?> {
@@ -356,8 +317,6 @@ internal class BindingContainerTransformer(
     generatedFactories[reference.callableId]?.let {
       return it
     }
-
-    checkNotLocked()
 
     reportMissingRuntimeCoroutinesIfNeeded(reference)
 

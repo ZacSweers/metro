@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.ir.transformers
 
 import dev.zacsweers.metro.ContributesBinding
-import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
@@ -18,6 +17,7 @@ import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.findAnnotations
 import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedClass
+import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
 import dev.zacsweers.metro.compiler.ir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.ir.stubExpressionBody
@@ -43,9 +43,8 @@ import org.jetbrains.kotlin.name.ClassId
 @Inject
 @SingleIn(IrScope::class)
 @ContributesBinding(IrScope::class, binding<DefaultBindingLookup>())
-@ContributesIntoSet(IrScope::class, binding<Lockable>())
 internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
-  IrMetroContext by context, Lockable by Lockable(), DefaultBindingLookup {
+  IrMetroContext by context, DefaultBindingLookup {
   private val cache = mutableMapOf<ClassId, Optional<Pair<IrSimpleFunction, IrTypeKey>>>()
 
   /** Generates the mirror for a `@DefaultBinding` class so downstream compilations can read it. */
@@ -54,7 +53,20 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
   }
 
   override fun lookupBinding(declaration: IrDeclarationWithName, clazz: IrClass): IrTypeKey? {
-    val (function, key) = getOrComputeDefaultBinding(clazz) ?: return null
+    val entry =
+      if (clazz.isExternalParent) {
+        cache.getOrPut(clazz.classIdOrFail) {
+          val mirror = clazz.nestedClassOrNull(MetroIds.Names.DefaultBindingMirrorClass)
+          val function =
+            mirror?.getSimpleFunction(MetroIds.Names.defaultBindingFunction.asString())?.owner
+              ?: return@getOrPut Optional.empty()
+          Optional.of(function to IrContextualTypeKey.from(function).typeKey)
+        }
+      } else {
+        cache[clazz.classIdOrFail]
+      }
+
+    val (function, key) = entry?.getOrNull() ?: return null
     with(metroContext) { trackFunctionCall(declaration, function) }
     return key
   }
@@ -101,8 +113,6 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
     }
 
     val bindingType = defaultBindingAnnotation.typeArguments.single()!! // Checked in FIR
-
-    checkNotLocked()
 
     // Copy qualifier annotation from the type arg or the @DefaultBinding-annotated class
     val qualifier =

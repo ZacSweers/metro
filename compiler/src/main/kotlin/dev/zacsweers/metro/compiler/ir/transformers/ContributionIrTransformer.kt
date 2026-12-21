@@ -14,7 +14,6 @@ import dev.zacsweers.metro.compiler.contributionSimpleName
 import dev.zacsweers.metro.compiler.fir.generators.contributionTarget
 import dev.zacsweers.metro.compiler.fir.generators.isContributionProviderWrapper
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
-import dev.zacsweers.metro.compiler.ir.IrContributionData
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
@@ -23,25 +22,19 @@ import dev.zacsweers.metro.compiler.ir.addAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
 import dev.zacsweers.metro.compiler.ir.addDeprecatedHiddenAnnotation
 import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
-import dev.zacsweers.metro.compiler.ir.allSupertypesSequence
 import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
-import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
-import dev.zacsweers.metro.compiler.ir.contributionMarkerScopeOrNull
 import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
-import dev.zacsweers.metro.compiler.ir.getOrCreateGraphImplClassShell
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
-import dev.zacsweers.metro.compiler.ir.isBindingContainer
-import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.isImplicitClassKeySentinel
 import dev.zacsweers.metro.compiler.ir.isKiaIntoMultibinding
 import dev.zacsweers.metro.compiler.ir.kClassReference
@@ -54,10 +47,8 @@ import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.populateImplicitClassKey
 import dev.zacsweers.metro.compiler.ir.priority
 import dev.zacsweers.metro.compiler.ir.rawType
-import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.replaceAnnotationsCompat
-import dev.zacsweers.metro.compiler.ir.requireNestedClass
 import dev.zacsweers.metro.compiler.ir.requireScope
 import dev.zacsweers.metro.compiler.ir.scopeAnnotations
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
@@ -95,12 +86,10 @@ import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
-import org.jetbrains.kotlin.ir.overrides.isEffectivelyPrivate
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.isMarkedNullable
 import org.jetbrains.kotlin.ir.util.addChild
-import org.jetbrains.kotlin.ir.util.addFakeOverrides
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
@@ -123,18 +112,14 @@ import org.jetbrains.kotlin.types.Variance
 private const val SCOPED_PROVIDER_PREFIX = "metro_scoped_"
 
 /**
- * A transformer that does three things:
- * 1. Generates `@Binds` properties into FIR-generated `MetroContribution` interfaces.
- * 2. Transforms extenders of these generated interfaces _in this compilation_ to add new fake
- *    overrides of them.
- * 3. Collects contribution data while transforming for use by the dependency graph.
+ * Generates binding functions on FIR markers, IR-only contribution classes and provider holders.
+ * Collection finishes before graph classes receive fake overrides for those functions.
  */
 @Inject
 @SingleIn(IrScope::class)
 internal class ContributionIrTransformer(
   private val context: IrMetroContext,
   private val boundTypeResolver: IrBoundTypeResolver,
-  private val bindingContainerTransformer: BindingContainerTransformer,
   private val assistedFactoryTransformer: AssistedFactoryTransformer,
   private val injectedClassTransformer: InjectedClassTransformer,
   private val membersInjectorTransformer: MembersInjectorTransformer,
@@ -157,178 +142,67 @@ internal class ContributionIrTransformer(
    */
   private val contributionsByClass = mutableMapOf<ClassId, Map<ClassId, Set<Contribution>>>()
 
-  fun processClass(declaration: IrClass, data: IrContributionData) {
-    trace("Visit ${declaration.name}") {
-      trace("Transform ${declaration.name} bindings") {
-        val isBindingContainer by irLazy { declaration.isBindingContainer() }
+  fun completeFirMarker(declaration: IrClass, scope: ClassId) {
+    val isContributionProviderNested =
+      context.options.generateContributionProviders &&
+        declaration.parentClassOrNull?.origin == Origins.ContributionProviderHolderDeclaration
 
-        // First, perform transformations
-        if (declaration.origin == Origins.MetroContributionClassDeclaration) {
-          trace("Transform and collect contribution") {
-            val scope = declaration.contributionMarkerScopeOrNull()
-            if (scope != null) {
-              val isContributionProviderNested =
-                context.options.generateContributionProviders &&
-                  declaration.parentClassOrNull?.origin ==
-                    Origins.ContributionProviderHolderDeclaration
-
-              if (isContributionProviderNested) {
-                trace("Transform contribution provider") provider@{
-                  if (declaration.classIdOrFail in transformedContributions) {
-                    return@provider
-                  }
-
-                  // Keep the lookup on the container so IC tracks its dependency on the source.
-                  val originId =
-                    declaration.contributionTarget?.contributingClassId
-                      ?: declaration.originClassId()
-                      ?: return@provider
-                  val origin = declaration.lookupClass(originId)?.owner ?: return@provider
-                  transformTopLevelContributionProvider(declaration, origin)
-                }
-              } else {
-                // Nested contribution: generate @Binds functions
-                trace("Transform class") { transformContributionClass(declaration, scope) }
-              }
-              trace("Collect contribution data") {
-                collectContributionDataFromContribution(
-                  declaration,
-                  data,
-                  scope,
-                  isBindingContainer,
-                )
-              }
-            }
-          }
-        } else if (
-          declaration.isAnnotatedWithAny(context.metroSymbols.classIds.graphLikeAnnotations)
-        ) {
-          trace("Transform graphlike") { transformGraphLike(declaration) }
-        } else if (isBindingContainer) {
-          trace("Collect contributions from container") {
-            collectContributionDataFromContainer(declaration, data)
-          }
-        } else if (options.generateClassesInIr) {
-          trace("Collect contributions from source class") {
-            collectContributionDataFromSourceClass(declaration, data)
-          }
+    if (isContributionProviderNested) {
+      // FIR has already declared @Provides functions on this container.
+      trace("Transform contribution provider") provider@{
+        if (declaration.classIdOrFail in transformedContributions) {
+          return@provider
         }
-      }
-    }
-  }
 
-  private fun collectContributionDataFromContribution(
-    declaration: IrClass,
-    data: IrContributionData,
-    scope: ClassId,
-    isBindingContainer: Boolean,
-  ) {
-    if (declaration.isEffectivelyPrivate()) {
-      // Should be caught in FIR but just in case
-      return
-    }
-    if (isBindingContainer) {
-      val container = bindingContainerTransformer.findContainer(declaration)
-      if (container != null) {
-        data.addBindingContainerContribution(scope, declaration)
+        // Keep the lookup on the container so IC tracks its dependency on the source.
+        val originId =
+          declaration.contributionTarget?.contributingClassId
+            ?: declaration.originClassId()
+            ?: return@provider
+        val origin = declaration.lookupClass(originId)?.owner ?: return@provider
+        transformTopLevelContributionProvider(declaration, origin)
       }
     } else {
-      data.addContribution(scope, declaration.defaultType)
+      trace("Transform class") { transformContributionClass(declaration, scope) }
     }
   }
 
-  private fun collectContributionDataFromContainer(declaration: IrClass, data: IrContributionData) {
-    if (declaration.isBindingContainer()) {
-      for (contributesToAnno in
-        declaration.annotationsIn(metroSymbols.classIds.contributesToAnnotations)) {
-        val scope = contributesToAnno.requireScope()
-        data.addBindingContainerContribution(scope, declaration)
-      }
-    }
-  }
-
-  /**
-   * IR-only class generation skips hidden FIR marker classes, so the contribution transformer has
-   * to collect and create the generated contribution declarations from the annotated source class.
-   */
-  private fun collectContributionDataFromSourceClass(
+  /** Creates the declaration that carries a source class's binding contributions for one scope. */
+  fun generateIrMarker(
     declaration: IrClass,
-    data: IrContributionData,
-  ) {
-    if (declaration.isEffectivelyPrivate()) return
+    scope: ClassId,
+    scopedContributions: List<Contribution>,
+  ): IrClass? {
+    val bindings = scopedContributions.filterIsInstance<Contribution.BindingContribution>()
+    if (bindings.isEmpty()) {
+      return null
+    }
 
-    val contributions = findContributions(declaration).orEmpty()
-    if (contributions.isEmpty()) return
+    if (declaration.usesContributionProviderPath(options, metroSymbols.classIds)) {
+      // Contribution providers live on a generated @BindingContainer object.
+      val container = declaration.getOrCreateContributionProviderContainer(scope)
+      if (container.classIdOrFail !in transformedContributions) {
+        generateContributionProviderFunctions(container, declaration, scope, bindings)
+        transformTopLevelContributionProvider(container, declaration)
 
-    val contributionsByScope = contributions.groupBy { it.annotation.requireScope() }
-    for ((scope, scopedContributions) in contributionsByScope) {
-      val container = bindingContainerTransformer.findContainer(declaration)
-      if (container != null) {
-        data.addBindingContainerContribution(scope, declaration)
-      }
-      val contributesDirectSupertype =
-        declaration.shouldContributeDirectSupertype(scopedContributions)
-      if (contributesDirectSupertype) {
-        // Preserve user-visible @ContributesTo interfaces as graph supertypes. Hidden
-        // MetroContribution markers are generated below for metadata and replacement logic.
-        data.addDirectSupertypeContribution(scope, declaration)
-      }
-
-      val bindingContributions =
-        scopedContributions.filterIsInstance<Contribution.BindingContribution>()
-      if (bindingContributions.isNotEmpty()) {
-        val useContributionProviderPath =
-          declaration.usesContributionProviderPath(options, metroSymbols.classIds)
-        if (useContributionProviderPath) {
-          // Contribution-provider mode represents binding contributions as a generated
-          // @BindingContainer object instead of nested MetroContribution marker functions.
-          val container = declaration.getOrCreateContributionProviderContainer(scope)
-          if (container.classIdOrFail !in transformedContributions) {
-            generateContributionProviderFunctions(
-              container,
-              declaration,
-              scope,
-              bindingContributions,
-            )
-            transformTopLevelContributionProvider(container, declaration)
-
-            // The provider body transformation copies constructor defaults onto the parameters.
-            for (function in container.functions) {
-              if (function.origin == Origins.MetroContributionCallableDeclaration) {
-                addStaticAnnotations(function)
-                metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(function)
-              }
-            }
-          }
-          bindingContainerTransformer.findContainer(container)
-          data.addBindingContainerContribution(scope, container)
-        } else {
-          // Regular IR-only contribution markers mirror the old FIR-generated declarations. They
-          // are metadata-visible but hidden from users with Deprecated(HIDDEN).
-          val generateAsContainer = scopedContributions.none { it is Contribution.ContributesTo }
-          val marker =
-            declaration.getOrCreateIrContributionMarker(
-              scope,
-              bindingContainer = generateAsContainer,
-            )
-          transformContributionClass(marker, scope)
-          if (generateAsContainer) {
-            bindingContainerTransformer.findContainer(marker)
-            data.addBindingContainerContribution(scope, marker)
-          } else {
-            data.addContribution(scope, marker.defaultType)
+        // The provider body transformation copies constructor defaults onto the parameters.
+        for (function in container.functions) {
+          if (function.origin == Origins.MetroContributionCallableDeclaration) {
+            addStaticAnnotations(function)
+            metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(function)
           }
         }
       }
-    }
-  }
 
-  private fun IrClass.shouldContributeDirectSupertype(
-    scopedContributions: List<Contribution>,
-  ): Boolean {
-    if (kind != ClassKind.INTERFACE) return false
-    if (isBindingContainer()) return false
-    return scopedContributions.any { it is Contribution.ContributesTo }
+      return container
+    }
+
+    // Regular IR-only markers are metadata-visible and hidden from users with Deprecated(HIDDEN).
+    val generateAsContainer = scopedContributions.none { it is Contribution.ContributesTo }
+    val marker =
+      declaration.getOrCreateIrContributionMarker(scope, bindingContainer = generateAsContainer)
+    transformContributionClass(marker, scope)
+    return marker
   }
 
   /** Creates the IR-only equivalent of FIR's generated contribution-provider holder/container. */
@@ -691,7 +565,7 @@ internal class ContributionIrTransformer(
 
       // Collect each class's declared members once in ancestor-first injection order.
       val memberParameters =
-        membersInjectorTransformer.getOrGenerateAllInjectorsFor(originClass).flatMap { injector ->
+        membersInjectorTransformer.findAllInjectorsFor(originClass).flatMap { injector ->
           injector.declaredInjectFunctions.values.flatMap { it.regularParameters }
         }
 
@@ -803,7 +677,7 @@ internal class ContributionIrTransformer(
       if (originClass.isObject || isAssistedFactory) {
         emptyList()
       } else {
-        membersInjectorTransformer.getOrGenerateAllInjectorsFor(originClass)
+        membersInjectorTransformer.findAllInjectorsFor(originClass)
       }
     }
 
@@ -923,24 +797,24 @@ internal class ContributionIrTransformer(
     )
 
     val delegateFactory =
-      injectedClassTransformer
-        .getOrGenerateFactory(targetClass, targetConstructor, doNotErrorOnMissing = false)
-        ?.invokeCreateExpression(IrTypeKey(targetClass.defaultType)) { _, _ ->
-          targetParameters.map { parameter ->
-            val functionParam =
-              functionParams[parameter.name]
-                ?: reportCompilerBug(
-                  "No contribution provider parameter ${parameter.name} in ${function.name}. Available: ${functionParams.keys}",
-                )
-            irGet(functionParam)
-          }
+      injectedClassTransformer.findFactory(targetClass, targetConstructor)?.invokeCreateExpression(
+        IrTypeKey(targetClass.defaultType),
+      ) { _, _ ->
+        targetParameters.map { parameter ->
+          val functionParam =
+            functionParams[parameter.name]
+              ?: reportCompilerBug(
+                "No contribution provider parameter ${parameter.name} in ${function.name}. Available: ${functionParams.keys}",
+              )
+          irGet(functionParam)
         }
+      }
         ?: reportCompilerBug(
           "No generated target factory found for assisted factory contribution ${originClass.classIdOrFail}",
         )
 
     val factoryProvider =
-      with(assistedFactoryTransformer.getOrGenerateImplClass(originClass)) {
+      with(assistedFactoryTransformer.localImpl(originClass)) {
         scope.invokeCreate(delegateFactory, function.returnType)
       }
     return scope.irInvoke(
@@ -948,35 +822,6 @@ internal class ContributionIrTransformer(
       callee = metroSymbols.providerInvoke,
       typeHint = function.returnType,
     )
-  }
-
-  private fun transformGraphLike(declaration: IrClass) {
-    // Find Contribution supertypes
-    // Transform them if necessary
-    // and add new fake overrides
-    declaration
-      .allSupertypesSequence()
-      .filterNot { it.rawTypeOrNull()?.isExternalParent == true }
-      .mapNotNull { it.rawTypeOrNull() }
-      .forEach {
-        val scope = it.contributionMarkerScopeOrNull() ?: return@forEach
-        transformContributionClass(it, scope)
-      }
-
-    // Add fake overrides. This should only add missing ones
-    declaration.addFakeOverrides(irTypeSystemContext)
-    if (!declaration.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionAnnotations)) {
-      // Only DependencyGraph classes have an FIR-generated graph impl. Contributed GraphExtensions
-      // will get implemented later in IR
-      val graphImpl =
-        if (options.generateClassesInIr) {
-          declaration.getOrCreateGraphImplClassShell()
-        } else {
-          declaration.requireNestedClass(Origins.GraphImplClassDeclaration)
-        }
-      graphImpl.addFakeOverrides(irTypeSystemContext)
-    }
-    declaration.dumpToMetroLog()
   }
 
   sealed interface Contribution {
@@ -1124,7 +969,7 @@ internal class ContributionIrTransformer(
     return contributionsByClass[contributorClassId]?.get(scope)
   }
 
-  private fun findContributions(contributingSymbol: IrClass): Set<Contribution>? {
+  fun findContributions(contributingSymbol: IrClass): Set<Contribution>? {
     val contributesToAnnotations = metroSymbols.classIds.contributesToAnnotations
     val contributesBindingAnnotations = metroSymbols.classIds.contributesBindingAnnotations
     val contributesIntoSetAnnotations = metroSymbols.classIds.contributesIntoSetAnnotations

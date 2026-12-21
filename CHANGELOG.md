@@ -59,7 +59,8 @@ Changelog
 - **[IR]** Fix scoped dependencies getting separate instances when they're only reachable through a `@Provides` function returning a map of providers.
 - **[IR]** Fix missing bindings inherited by a contributed interface when Metro generates graph classes in IR.
 - **[IR]** Dynamic graphs and their factories now see contributions declared later in the same module.
-- **[IR]** Fix a crash when a dynamic graph has enough contributions to split its supertypes into chunks.
+- **[IR]** Fix a missing binding error when injecting a `@BindingContainer` that a library uses in a dynamic graph.
+- **[IR]** Fix a compiler crash for dynamic graphs with many contributions.
 - **[IR]** Fix nested graph creation calls throwing `UnsupportedOperationException` at runtime.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.

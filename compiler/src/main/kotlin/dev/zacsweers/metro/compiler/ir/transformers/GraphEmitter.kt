@@ -12,8 +12,8 @@ import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
+import dev.zacsweers.metro.compiler.ir.GraphProcessingScope
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
-import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
 import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.RuntimeTracingAvailability
@@ -72,7 +72,7 @@ import org.jetbrains.kotlin.ir.util.remapTypes
 
 /** Emits graph bodies on the compiler thread. A child needs its parent's generated properties. */
 @Inject
-@SingleIn(IrScope::class)
+@SingleIn(GraphProcessingScope::class)
 internal class GraphEmitter(
   context: IrMetroContext,
   private val metroDeclarations: MetroDeclarations,
