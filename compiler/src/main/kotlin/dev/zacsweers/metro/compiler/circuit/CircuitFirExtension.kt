@@ -40,6 +40,7 @@ import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataRegistry
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
+import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
@@ -66,6 +67,7 @@ import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.fir.types.isUnit
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
@@ -284,6 +286,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
         InstantiationType.ASSISTED_FACTORY -> null
       }
     val parameters = parameterOwner?.valueParameterSymbols.orEmpty()
+    val sources = ArrayList<CircuitParameterSource>(parameters.size)
 
     val constructor =
       createConstructor(
@@ -316,6 +319,10 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
             ) { supertype ->
               classId != null && symbols?.isOrImplements(classId, supertype) == true
             }
+
+          // Keep runtime arguments in source order even though the factory stores only
+          // dependencies.
+          sources.add(source)
           val parameterType =
             source.factoryParameterType(type) {
               MetroIds.ClassIds.metroProvider.constructClassLikeType(arrayOf(it))
@@ -324,6 +331,8 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
           valueParameter(param.name, parameterType)
         }
       }
+
+    constructor.circuitParameterSources = sources
 
     // Copy qualifiers from the same parameters that supplied the factory's types.
     val originalParamsByName = parameters.associateBy { it.name }
@@ -613,3 +622,11 @@ internal var FirClass.circuitFactoryTargetData: CircuitFactoryTarget? by
 
 internal val IrClass.circuitFactoryTargetData: CircuitFactoryTarget?
   get() = (metadata as? FirMetadataSource.Class)?.fir?.circuitFactoryTargetData
+
+private object CircuitParameterSourcesKey : FirDeclarationDataKey()
+
+private var FirFunction.circuitParameterSources: List<CircuitParameterSource>? by
+  FirDeclarationDataRegistry.data(CircuitParameterSourcesKey)
+
+internal val IrConstructor.circuitParameterSources: List<CircuitParameterSource>?
+  get() = (metadata as? FirMetadataSource.Function)?.fir?.circuitParameterSources
