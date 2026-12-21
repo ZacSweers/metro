@@ -69,7 +69,7 @@ Metro treats kotlin-inject-anvil’s `@ContributesBinding(multibinding = true)` 
 
 Metro’s `binding` supports generic types. Anvil’s `boundType: KClass<*>` is also supported through interop.
 
-Metro's `@ContributesBinding` and `@ContributesIntoMap` use `priority` to choose between conflicting contributions. When Anvil interop is enabled for the consuming graph, Anvil's numeric `rank` argument is interpreted as the same priority. Anvil's unrelated enum-valued `priority` argument is ignored.
+Metro's `@ContributesBinding` and `@ContributesIntoMap` use `priority` to choose between conflicting contributions. When the module declaring the contribution enables Anvil interop, Metro uses Anvil's numeric `rank` as the priority. Anvil's unrelated enum-valued `priority` argument is ignored.
 
 ## Components
 
