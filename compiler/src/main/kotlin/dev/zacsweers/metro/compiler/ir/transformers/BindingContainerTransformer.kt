@@ -95,7 +95,6 @@ import dev.zacsweers.metro.compiler.isPlatformType
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
-import dev.zacsweers.metro.compiler.proto.DependencyGraphProto
 import dev.zacsweers.metro.compiler.proto.ProviderFactoryProto
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.providerFactoryClassId
@@ -188,7 +187,6 @@ internal class BindingContainerTransformer(
   fun findContainer(
     declaration: IrClass,
     declarationFqName: FqName = declaration.kotlinFqName,
-    graphProto: DependencyGraphProto? = null,
   ): BindingContainer? {
     cache[declarationFqName]?.let {
       return it.getOrNull()
@@ -204,7 +202,7 @@ internal class BindingContainerTransformer(
     }
 
     if (declaration.isExternalParent) {
-      return loadExternalBindingContainer(declaration, declarationFqName, graphProto)
+      return loadExternalBindingContainer(declaration, declarationFqName)
     } else if (declaration.name == MetroIds.Names.BindsMirrorClass) {
       cache.putIfAbsent(declarationFqName, Optional.empty())
       return null
@@ -1128,14 +1126,13 @@ internal class BindingContainerTransformer(
   private fun loadExternalBindingContainer(
     declaration: IrClass,
     declarationFqName: FqName,
-    graphProto: DependencyGraphProto?,
   ): BindingContainer? {
     // Cache check intentionally omitted: the only caller ([findContainer]) has already looked
     // up the cache before delegating here.
 
     // Look up the external class metadata
     val metadataDeclaration = declaration.metroGraphOrNull ?: declaration
-    val graphProto = graphProto ?: metadataDeclaration.metroMetadata?.dependency_graph
+    val graphProto = metadataDeclaration.metroMetadata?.dependency_graph
 
     if (graphProto == null) {
       if (options.enableDaggerRuntimeInterop) {

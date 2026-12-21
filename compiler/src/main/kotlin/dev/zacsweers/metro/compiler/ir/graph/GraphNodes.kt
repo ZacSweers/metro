@@ -140,8 +140,6 @@ internal class GraphNodes(
   // Source declarations are indexed on the main compiler thread.
   private val graphNodesByClass = MutableScatterMap<ClassId, GraphNode>()
 
-  operator fun get(classId: ClassId) = graphNodesByClass[classId]
-
   fun requirePreviouslyComputed(classId: ClassId) = graphNodesByClass.getValue(classId)
 
   context(traceScope: TraceScope)

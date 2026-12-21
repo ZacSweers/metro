@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import androidx.collection.MutableScatterMap
 import dev.zacsweers.metro.compiler.BitFieldBuilder
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.METADATA_VERSION
@@ -55,47 +56,71 @@ internal fun CompanionModeProto.toCompanionMode(): CompanionMode =
     CompanionModeProto.NONE -> CompanionMode.NONE
   }
 
-// TODO cache lookups of injected_class since it's checked multiple times
+/** Owns the metadata for one module fragment. Local writes replace earlier misses. */
+internal class IrMetroMetadata(private val context: IrMetroContext) {
+  private val classes = MutableScatterMap<IrClass, MetroMetadata?>()
+
+  operator fun get(declaration: IrClass): MetroMetadata? {
+    if (declaration in classes) {
+      return classes[declaration]
+    }
+
+    val metadata = read(declaration)
+    classes[declaration] = metadata
+    return metadata
+  }
+
+  operator fun set(declaration: IrClass, metadata: MetroMetadata) {
+    context.metadataDeclarationRegistrarCompat.addCustomMetadataExtension(
+      declaration,
+      PLUGIN_ID,
+      metadata.encode(),
+    )
+    classes[declaration] = metadata
+  }
+
+  private fun read(declaration: IrClass): MetroMetadata? {
+    val bytes =
+      context.metadataDeclarationRegistrarCompat.getCustomMetadataExtension(declaration, PLUGIN_ID)
+        ?: return null
+    val metadata =
+      try {
+        MetroMetadata.ADAPTER.decode(bytes)
+      } catch (e: Exception) {
+        context.reportCompat(
+          declaration,
+          context.metroDiagnostics.METRO_ERROR,
+          "Failed to decode Metro metadata for '${declaration.classIdOrFail}'. " +
+            "The metadata format may be incompatible with this Metro version. " +
+            "Please recompile the upstream module with a compatible Metro version. " +
+            "Error: ${e.message}",
+        )
+        return null
+      }
+
+    if (metadata.version != METADATA_VERSION) {
+      context.reportCompat(
+        declaration,
+        context.metroDiagnostics.METRO_ERROR,
+        "Metro metadata version mismatch for '${declaration.classIdOrFail}'. " +
+          "Metadata was generated with version ${metadata.version}, " +
+          "but the current compiler expects version $METADATA_VERSION. " +
+          "Please recompile the upstream module with a compatible Metro version.",
+      )
+      return null
+    }
+
+    return metadata
+  }
+}
+
 context(context: IrMetroContext)
 internal var IrClass.metroMetadata: MetroMetadata?
-  get() {
-    return context.metadataDeclarationRegistrarCompat
-      .getCustomMetadataExtension(this, PLUGIN_ID)
-      ?.let {
-        val metadata =
-          try {
-            MetroMetadata.ADAPTER.decode(it)
-          } catch (e: Exception) {
-            context.reportCompat(
-              this,
-              context.metroDiagnostics.METRO_ERROR,
-              "Failed to decode Metro metadata for '${classIdOrFail}'. " +
-                "The metadata format may be incompatible with this Metro version. " +
-                "Please recompile the upstream module with a compatible Metro version. " +
-                "Error: ${e.message}",
-            )
-            return null
-          }
-        if (metadata.version != METADATA_VERSION) {
-          context.reportCompat(
-            this,
-            context.metroDiagnostics.METRO_ERROR,
-            "Metro metadata version mismatch for '${classIdOrFail}'. " +
-              "Metadata was generated with version ${metadata.version}, " +
-              "but the current compiler expects version $METADATA_VERSION. " +
-              "Please recompile the upstream module with a compatible Metro version.",
-          )
-        }
-        metadata
-      }
-  }
+  get() = context.classMetadata[this]
   set(value) {
-    if (value == null) return
-    context.metadataDeclarationRegistrarCompat.addCustomMetadataExtension(
-      this,
-      PLUGIN_ID,
-      value.encode(),
-    )
+    if (value != null) {
+      context.classMetadata[this] = value
+    }
   }
 
 internal fun GraphNode.toProto(

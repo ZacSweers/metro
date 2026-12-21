@@ -113,7 +113,6 @@ import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeWith
-import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.isSubtypeOf
@@ -125,7 +124,6 @@ import org.jetbrains.kotlin.ir.util.properties
 import org.jetbrains.kotlin.ir.util.statements
 import org.jetbrains.kotlin.load.java.JavaDescriptorVisibilities
 import org.jetbrains.kotlin.load.java.JvmAbi
-import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.platform.jvm.isJvm
 
@@ -142,7 +140,6 @@ internal class IrGraphGenerator(
   metroContext: IrMetroContext,
   traceScope: TraceScope,
   private val diagnosticTag: String,
-  private val graphNodesByClass: (ClassId) -> GraphNode?,
   private val node: GraphNode.Local,
   private val graphClass: IrClass,
   private val bindingGraph: IrBindingGraph,
@@ -479,9 +476,6 @@ internal class IrGraphGenerator(
           // Write the metadata to the metroGraph class, as that's what downstream readers are
           // looking at and is the most complete view
           graphClass.metroMetadata = metroMetadata
-          (graphNodesByClass(node.sourceGraph.classIdOrFail) as? GraphNode.Local)?.let {
-            it.proto = graphProto
-          }
         }
       }
       graphMetadataReporter.write(node, bindingGraph, sealResult, codegenStats)

@@ -1155,7 +1155,6 @@ internal class DependencyGraphTransformer(
               metroContext = metroContext,
               traceScope = this,
               diagnosticTag = metroGraph.diagnosticTag,
-              graphNodesByClass = graphNodes::get,
               node = node,
               graphClass = metroGraph,
               bindingGraph = validationResult.bindingGraph,

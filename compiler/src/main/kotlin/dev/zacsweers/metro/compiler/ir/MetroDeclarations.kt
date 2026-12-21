@@ -10,7 +10,6 @@ import dev.zacsweers.metro.compiler.ir.transformers.AssistedFactoryTransformer
 import dev.zacsweers.metro.compiler.ir.transformers.BindingContainerTransformer
 import dev.zacsweers.metro.compiler.ir.transformers.InjectedClassTransformer
 import dev.zacsweers.metro.compiler.ir.transformers.MembersInjectorTransformer
-import dev.zacsweers.metro.compiler.proto.DependencyGraphProto
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.util.kotlinFqName
@@ -24,7 +23,6 @@ internal interface MetroDeclarations {
   fun findBindingContainer(
     declaration: IrClass,
     fqName: FqName = declaration.kotlinFqName,
-    graphProto: DependencyGraphProto? = null,
   ): BindingContainer?
 
   fun providerFactoriesFor(parent: IrClass): List<Pair<IrTypeKey, ProviderFactory>>
@@ -57,8 +55,7 @@ internal class DefaultMetroDeclarations(
   override fun findBindingContainer(
     declaration: IrClass,
     fqName: FqName,
-    graphProto: DependencyGraphProto?,
-  ): BindingContainer? = bindingContainerTransformer.findContainer(declaration, fqName, graphProto)
+  ): BindingContainer? = bindingContainerTransformer.findContainer(declaration, fqName)
 
   override fun providerFactoriesFor(parent: IrClass): List<Pair<IrTypeKey, ProviderFactory>> =
     bindingContainerTransformer.factoryClassesFor(parent)

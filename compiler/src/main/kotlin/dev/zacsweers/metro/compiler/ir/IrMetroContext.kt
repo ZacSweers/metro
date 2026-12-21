@@ -48,6 +48,7 @@ internal interface IrMetroContext : IrPluginContext, IrAnnotationContext {
 
   val pluginContext: IrPluginContext
   val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat
+  val classMetadata: IrMetroMetadata
   val metroSymbols: Symbols
 
   /** Metro-owned because Kotlin 2.5 no longer exposes a collector through [IrPluginContext]. */
@@ -173,6 +174,7 @@ internal class IrMetroContextImpl(
   override val reports: CompilerReportWriter?,
 ) : IrMetroContext, IrPluginContext by pluginContext {
   override val metroSymbols: Symbols = symbols
+  override val classMetadata = IrMetroMetadata(this)
 
   private var reportedErrors = 0
 
