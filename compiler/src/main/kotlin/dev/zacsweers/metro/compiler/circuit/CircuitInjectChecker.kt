@@ -27,6 +27,7 @@ import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
 import org.jetbrains.kotlin.fir.declarations.hasAnnotation
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
+import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.classLikeLookupTagIfAny
@@ -206,66 +207,64 @@ internal object CircuitInjectClassChecker : FirClassChecker(MppCheckerKind.Commo
       )
     }
 
-    // @CircuitInject classes must use @Inject (or be objects)
-    if (declaration.classKind != ClassKind.OBJECT) {
-      val hasInject = declaration.isAnnotatedWithAny(session, classIds.injectAnnotations)
-      @OptIn(DirectDeclarationsAccess::class)
-      val hasInjectConstructor =
-        declaration.declarations.filterIsInstance<FirConstructor>().any {
-          it.isAnnotatedWithAny(session, classIds.allInjectAnnotations)
-        }
-      if (!hasInject && !hasInjectConstructor) {
-        // Check if the constructor has circuit-provided params to give a more specific message
-        @OptIn(DirectDeclarationsAccess::class)
-        val hasCircuitParams =
-          declaration.declarations.filterIsInstance<FirConstructor>().any { ctor ->
-            ctor.valueParameters.any { param ->
-              val paramClassId = param.returnTypeRef.coneType.classId ?: return@any false
-              when (target) {
-                CircuitCodegenTarget.CIRCUIT ->
-                  circuitSymbols.isNavigatorType(paramClassId) ||
-                    circuitSymbols.isScreenType(paramClassId, target) ||
-                    circuitSymbols.isModifierType(paramClassId) ||
-                    circuitSymbols.isUiStateType(paramClassId, target)
-                CircuitCodegenTarget.SUBCIRCUIT -> circuitSymbols.isScreenType(paramClassId, target)
-              }
-            }
-          }
-        val message =
-          when (target) {
-            CircuitCodegenTarget.CIRCUIT ->
-              if (hasCircuitParams) {
-                "@$annotationName-annotated class must also be annotated with @Inject. " +
-                  "Circuit-provided parameters (Screen, Navigator, etc.) should use @AssistedInject with @Assisted annotations, " +
-                  "or consider using a presenter function instead."
-              } else {
-                "@$annotationName-annotated class must also be annotated with @Inject. " +
-                  "If no dependencies are needed, consider using a presenter function instead."
-              }
-            CircuitCodegenTarget.SUBCIRCUIT ->
-              if (hasCircuitParams) {
-                "@$annotationName-annotated class must also be annotated with @Inject. " +
-                  "SubCircuit-provided screen parameters should use @AssistedInject with @Assisted annotations."
-              } else {
-                "@$annotationName-annotated class must also be annotated with @Inject."
-              }
-          }
-        reporter.reportOn(source, circuitDiagnostics.CIRCUIT_INJECT_ERROR, message)
-        return
-      }
+    if (declaration.classKind == ClassKind.OBJECT) {
+      return
     }
 
-    @OptIn(DirectDeclarationsAccess::class)
-    for (constructor in declaration.declarations.filterIsInstance<FirConstructor>()) {
-      validateCircuitInjectParams(
-        target,
-        siteType,
-        constructor.valueParameters,
-        source,
-        circuitSymbols,
-        "classes",
-      )
+    val constructors = declaration.symbol.circuitInjectConstructors(session)
+    if (constructors.isEmpty()) {
+      // Check if the constructor has circuit-provided params to give a more specific message
+      @OptIn(DirectDeclarationsAccess::class)
+      val hasCircuitParams =
+        declaration.declarations.filterIsInstance<FirConstructor>().any { ctor ->
+          ctor.valueParameters.any { param ->
+            val paramClassId = param.returnTypeRef.coneType.classId ?: return@any false
+            when (target) {
+              CircuitCodegenTarget.CIRCUIT ->
+                circuitSymbols.isNavigatorType(paramClassId) ||
+                  circuitSymbols.isScreenType(paramClassId, target) ||
+                  circuitSymbols.isModifierType(paramClassId) ||
+                  circuitSymbols.isUiStateType(paramClassId, target)
+              CircuitCodegenTarget.SUBCIRCUIT -> circuitSymbols.isScreenType(paramClassId, target)
+            }
+          }
+        }
+
+      val message =
+        when (target) {
+          CircuitCodegenTarget.CIRCUIT ->
+            if (hasCircuitParams) {
+              "@$annotationName-annotated class must also be annotated with @Inject. " +
+                "Circuit-provided parameters (Screen, Navigator, etc.) should use @AssistedInject with @Assisted annotations, " +
+                "or consider using a presenter function instead."
+            } else {
+              "@$annotationName-annotated class must also be annotated with @Inject. " +
+                "If no dependencies are needed, consider using a presenter function instead."
+            }
+          CircuitCodegenTarget.SUBCIRCUIT ->
+            if (hasCircuitParams) {
+              "@$annotationName-annotated class must also be annotated with @Inject. " +
+                "SubCircuit-provided screen parameters should use @AssistedInject with @Assisted annotations."
+            } else {
+              "@$annotationName-annotated class must also be annotated with @Inject."
+            }
+        }
+
+      reporter.reportOn(source, circuitDiagnostics.CIRCUIT_INJECT_ERROR, message)
+      return
     }
+
+    // Metro reports ambiguous injection separately. Other overloads aren't called by the factory.
+    @OptIn(SymbolInternals::class)
+    val constructor = constructors.singleOrNull()?.constructor?.fir ?: return
+    validateCircuitInjectParams(
+      target,
+      siteType,
+      constructor.valueParameters,
+      source,
+      circuitSymbols,
+      "classes",
+    )
   }
 
   @OptIn(DirectDeclarationsAccess::class)
