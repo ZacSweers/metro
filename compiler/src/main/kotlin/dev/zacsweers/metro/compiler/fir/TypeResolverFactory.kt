@@ -5,6 +5,8 @@ package dev.zacsweers.metro.compiler.fir
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.caches.FirCache
+import org.jetbrains.kotlin.fir.caches.firCachesFactory
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.diagnostics.ConeSimpleDiagnostic
@@ -56,7 +58,7 @@ public sealed interface MetroFirTypeResolver {
     public fun create(functionSymbol: FirFunctionSymbol<*>): MetroFirTypeResolver?
 
     public companion object {
-      /** Use the cached factory provided by the API if possible. */
+      /** Returns the factory that [session] shares with every caller. */
       operator fun invoke(session: FirSession): Factory = session.metroFirCaches.typeResolverFactory
     }
   }
@@ -65,7 +67,10 @@ public sealed interface MetroFirTypeResolver {
     private val session: FirSession,
     private val enclosingScopes: FirSupertypeLookup? = null,
   ) : Factory {
-    private val typeResolverCache = session.firValues<FirClassLikeSymbol<*>, MetroFirTypeResolver>()
+    /** Caches a missing resolver too, so a class with no containing file is looked up once. */
+    private val typeResolverCache:
+      FirCache<FirClassLikeSymbol<*>, MetroFirTypeResolver?, Nothing?> =
+      session.firCachesFactory.createCache { classSymbol, _ -> resolveClass(classSymbol) }
     private val externalResolver by lazy { ExternalMetroFirTypeResolver(session) }
     private val allSessions: List<FirSession> by lazy { session.allSessions }
 
@@ -74,7 +79,7 @@ public sealed interface MetroFirTypeResolver {
         return externalResolver
       }
 
-      return typeResolverCache.getOrCompute(classSymbol) { resolveClass(classSymbol) }
+      return typeResolverCache.getValue(classSymbol, null)
     }
 
     private fun resolveClass(classSymbol: FirClassLikeSymbol<*>): MetroFirTypeResolver? {
