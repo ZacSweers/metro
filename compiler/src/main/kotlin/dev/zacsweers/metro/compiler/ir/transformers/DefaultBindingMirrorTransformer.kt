@@ -45,73 +45,66 @@ import org.jetbrains.kotlin.name.ClassId
 @ContributesBinding(IrScope::class, binding<DefaultBindingLookup>())
 internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
   IrMetroContext by context, DefaultBindingLookup {
-  private val cache = mutableMapOf<ClassId, Optional<Pair<IrSimpleFunction, IrTypeKey>>>()
+  private val local = mutableMapOf<IrClass, Pair<IrSimpleFunction, IrTypeKey>>()
+  private val external = mutableMapOf<ClassId, Optional<Pair<IrSimpleFunction, IrTypeKey>>>()
 
   /** Generates the mirror for a `@DefaultBinding` class so downstream compilations can read it. */
   fun visitClass(declaration: IrClass) {
-    val _ = getOrComputeDefaultBinding(declaration)
+    val annotation = declaration.defaultBindingAnnotation() ?: return
+    val mirror = declaration.nestedClassOrNull(MetroIds.Names.DefaultBindingMirrorClass)
+    if (mirror != null) {
+      local[declaration] =
+        mirror.readBinding() ?: generateDefaultBindingFunction(mirror, annotation)
+      return
+    }
+
+    if (options.generateClassesInIr) {
+      val generated =
+        declaration.getOrCreateMetadataVisibleHiddenNestedClass(
+          name = MetroIds.Names.DefaultBindingMirrorClass,
+          origin = Origins.DefaultBindingMirrorClassDeclaration,
+          copyTypeParameters = false,
+        )
+      generated.modality = Modality.ABSTRACT
+      local[declaration] = generateDefaultBindingFunction(generated, annotation)
+    }
   }
 
   override fun lookupBinding(declaration: IrDeclarationWithName, clazz: IrClass): IrTypeKey? {
     val entry =
       if (clazz.isExternalParent) {
-        cache.getOrPut(clazz.classIdOrFail) {
-          val mirror = clazz.nestedClassOrNull(MetroIds.Names.DefaultBindingMirrorClass)
-          val function =
-            mirror?.getSimpleFunction(MetroIds.Names.defaultBindingFunction.asString())?.owner
-              ?: return@getOrPut Optional.empty()
-          Optional.of(function to IrContextualTypeKey.from(function).typeKey)
-        }
+        external
+          .getOrPut(clazz.classIdOrFail) {
+            if (clazz.defaultBindingAnnotation() == null) {
+              return@getOrPut Optional.empty()
+            }
+
+            val mirror = clazz.nestedClassOrNull(MetroIds.Names.DefaultBindingMirrorClass)
+            Optional.ofNullable(mirror?.readBinding())
+          }
+          .getOrNull()
       } else {
-        cache[clazz.classIdOrFail]
+        local[clazz]
       }
 
-    val (function, key) = entry?.getOrNull() ?: return null
+    val (function, key) = entry ?: return null
     with(metroContext) { trackFunctionCall(declaration, function) }
     return key
   }
 
-  /**
-   * Resolves the mirror function and its binding type for a class with a `@DefaultBinding`
-   * annotation.
-   */
-  private fun getOrComputeDefaultBinding(
-    declaration: IrClass,
-  ): Pair<IrSimpleFunction, IrTypeKey>? {
-    return cache
-      .getOrPut(declaration.classIdOrFail) {
-        val defaultBindingAnnotation =
-          declaration.findAnnotations(metroSymbols.classIds.defaultBindingAnnotation).singleOrNull()
-            ?: return@getOrPut Optional.empty()
+  private fun IrClass.defaultBindingAnnotation() =
+    findAnnotations(metroSymbols.classIds.defaultBindingAnnotation).singleOrNull()
 
-        val mirrorClass =
-          declaration.nestedClassOrNull(MetroIds.Names.DefaultBindingMirrorClass)
-            ?: if (options.generateClassesInIr) {
-              declaration
-                .getOrCreateMetadataVisibleHiddenNestedClass(
-                  name = MetroIds.Names.DefaultBindingMirrorClass,
-                  origin = Origins.DefaultBindingMirrorClassDeclaration,
-                  copyTypeParameters = false,
-                )
-                .apply { modality = Modality.ABSTRACT }
-            } else {
-              return@getOrPut Optional.empty()
-            }
-
-        Optional.of(resolveDefaultBindingFunction(mirrorClass, defaultBindingAnnotation))
-      }
-      .getOrNull()
+  private fun IrClass.readBinding(): Pair<IrSimpleFunction, IrTypeKey>? {
+    val function =
+      getSimpleFunction(MetroIds.Names.defaultBindingFunction.asString())?.owner ?: return null
+    return function to IrContextualTypeKey.from(function).typeKey
   }
 
-  private fun resolveDefaultBindingFunction(
+  private fun generateDefaultBindingFunction(
     mirrorClass: IrClass,
     defaultBindingAnnotation: IrConstructorCall,
   ): Pair<IrSimpleFunction, IrTypeKey> {
-    mirrorClass.getSimpleFunction(MetroIds.Names.defaultBindingFunction.asString())?.owner?.let {
-      // External or already generated
-      return it to IrContextualTypeKey.from(it).typeKey
-    }
-
     val bindingType = defaultBindingAnnotation.typeArguments.single()!! // Checked in FIR
 
     // Copy qualifier annotation from the type arg or the @DefaultBinding-annotated class

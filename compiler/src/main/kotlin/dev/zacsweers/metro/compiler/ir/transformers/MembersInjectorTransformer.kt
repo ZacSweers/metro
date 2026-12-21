@@ -13,7 +13,6 @@ import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
-import dev.zacsweers.metro.compiler.escapeIfNull
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.FactoryParameterField
@@ -134,7 +133,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
       }
 
       declaration.superClass?.let(::generateInOrder)
-      val injector = resolveInjector(declaration) ?: return
+      val injector = generateInjector(declaration) ?: return
       injectors[declaration] = injector
     }
 
@@ -146,7 +145,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     val classId = declaration.classId ?: return null
     return externalInjectors
       .getOrPut(classId) {
-        Optional.ofNullable(resolveInjector(declaration))
+        Optional.ofNullable(readInjector(declaration))
       }
       .getOrNull()
   }
@@ -167,115 +166,94 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
       ?: reportCompilerBug("No members injector found for ${declaration.kotlinFqName}.")
   }
 
-  private fun resolveInjector(declaration: IrClass): MemberInjectClass? {
-    val injectedClassId = declaration.classId ?: return null
-    val isExternal = declaration.isExternalParent
-    val typeKey =
-      IrTypeKey(declaration.defaultType.wrapInMembersInjector(), declaration.qualifierAnnotation())
-
-    fun computeMemberInjectClass(
-      injectorClass: IrClass,
-      creatorsClass: IrClass?,
-      isDagger: Boolean,
-    ): MemberInjectClass {
-      // Use cached member inject parameters if available, otherwise fall back to fresh lookup
-      val injectedMembersByClass = declaration.getOrComputeMemberInjectParameters()
-      // This map is sparse: classes with no direct injected members are omitted, even if inherited
-      // members still require an injector for this class.
-      val directInjectedMembers = injectedMembersByClass[injectedClassId].orEmpty()
-
-      val declaredInjectFunctions =
-        when {
-          creatorsClass == null -> emptyMap()
-          // Binary parameter lists already carry their resolved Metro or Dagger helper.
-          isExternal -> directInjectedMembers.associateBy { it.ir as IrSimpleFunction }
-          else -> creatorsClass.getOrCreateInjectHelpers(declaration, directInjectedMembers)
-        }
-
-      return MemberInjectClass(
-        declaration,
-        injectorClass,
-        creatorsClass,
-        typeKey,
-        injectedMembersByClass,
-        declaredInjectFunctions,
-        isDagger,
-      )
-    }
-
-    val lazyInjectedClassMetadata = irLazy { declaration.metroMetadata?.injected_class }
-    val lazyClassMetadata = irLazy { lazyInjectedClassMetadata.value?.member_injections }
-
-    // For external classes with no Metro metadata, the only option is Dagger (if enabled)
-    if (isExternal) {
-      if (lazyClassMetadata.value == null) {
-        if (options.enableDaggerRuntimeInterop) {
-          val daggerInjector =
-            declaration.lookupClass(declaration.classIdOrFail.generatedClass("_MembersInjector"))
-          if (daggerInjector != null) {
-            // Dagger records no helper owner, so this reads the injector's shape.
-            val daggerCreatorsClass = daggerInjector.owner.staticIshDeclarationContainerOrNull()
-            return computeMemberInjectClass(
-              daggerInjector.owner,
-              daggerCreatorsClass,
-              isDagger = true,
-            )
-          }
-        }
-        // No Metro metadata and no Dagger injector found - assume no members to inject
+  private fun readInjector(declaration: IrClass): MemberInjectClass? {
+    val metadata = declaration.metroMetadata?.injected_class
+    val memberInjections = metadata?.member_injections
+    val injectorClass: IrClass
+    val helperOwner: IrClass?
+    if (memberInjections != null) {
+      val name = memberInjections.injector_class_name.asName()
+      val nested = declaration.nestedClasses.singleOrNull { it.name == name }
+      if (nested == null) {
+        reportCompat(
+          declaration,
+          metroDiagnostics.METRO_ERROR,
+          "Found Metro metadata for members injector on ${declaration.kotlinFqName} but could not find the nested class '$name'",
+        )
         return null
       }
+
+      injectorClass = nested
+      val companionMode = metadata.companion_mode.toCompanionMode()
+      helperOwner = injectorClass.factoryHelperDeclarationContainer(companionMode)
+    } else {
+      if (!options.enableDaggerRuntimeInterop) {
+        return null
+      }
+
+      val daggerId = declaration.classIdOrFail.generatedClass("_MembersInjector")
+      injectorClass = declaration.lookupClass(daggerId)?.owner ?: return null
+      // Dagger records no helper owner. Read it from the generated injector.
+      helperOwner = injectorClass.staticIshDeclarationContainerOrNull()
     }
 
-    // Look for Metro-generated injector
-    // For external: read class name from metadata and match by name
-    // For in-compilation: match by origin (metadata not written yet)
-    val injectorClass =
-      if (isExternal) {
-        val injectorClassName = lazyClassMetadata.value!!.injector_class_name.asName()
-        declaration.nestedClasses
-          .singleOrNull { it.name == injectorClassName }
-          .escapeIfNull {
-            // If we're external with Metro metadata but no nested class, that's an error
-            reportCompat(
-              declaration,
-              metroDiagnostics.METRO_ERROR,
-              "Found Metro metadata for members injector on ${declaration.kotlinFqName} but could not find the nested class '$injectorClassName'",
-            )
-            return null
-          }
-      } else {
-        declaration.nestedClasses.singleOrNull {
-          it.origin == Origins.MembersInjectorClassDeclaration
+    return trace("computeMemberInjectClass") {
+      declaration.memberInjector(injectorClass, helperOwner, isDagger = memberInjections == null) {
+        members ->
+        // Binary parameter lists already carry their resolved Metro or Dagger helper.
+        if (helperOwner == null) {
+          emptyMap()
+        } else {
+          members.associateBy { it.ir as IrSimpleFunction }
         }
-          ?: run {
-            if (options.generateClassesInIr) {
-              val injectedMembersByClass = declaration.getOrComputeMemberInjectParameters()
-              if (injectedMembersByClass.values.all { it.isEmpty() }) {
-                // For in-compilation classes, assume no members to inject
-                return null
-              }
-              createMembersInjectorShell(declaration, injectedMembersByClass)
-            } else {
-              // For in-compilation classes, assume no members to inject
-              return null
-            }
-          }
-      }
-
-    if (isExternal) {
-      // Binary injectors already have their helpers.
-      val producerCompanionMode = lazyInjectedClassMetadata.value!!.companion_mode.toCompanionMode()
-      val creatorsClass = injectorClass.factoryHelperDeclarationContainer(producerCompanionMode)
-      return trace("computeMemberInjectClass") {
-        computeMemberInjectClass(injectorClass, creatorsClass, isDagger = false)
       }
     }
+  }
 
+  private inline fun IrClass.memberInjector(
+    injectorClass: IrClass,
+    helperOwner: IrClass?,
+    isDagger: Boolean,
+    helpers: (List<Parameters>) -> Map<IrSimpleFunction, Parameters>,
+  ): MemberInjectClass {
+    // The map omits classes with only inherited members. They still need an injector.
+    val parameters = getOrComputeMemberInjectParameters()
+    return MemberInjectClass(
+      sourceClass = this,
+      injectorClass = injectorClass,
+      helperOwner = helperOwner,
+      typeKey = IrTypeKey(defaultType.wrapInMembersInjector(), qualifierAnnotation()),
+      requiredParametersByClass = parameters,
+      declaredInjectFunctions = helpers(parameters[classIdOrFail].orEmpty()),
+      isDagger = isDagger,
+    )
+  }
+
+  private fun IrClass.localInjectorClass(): IrClass? {
+    val fromFir = nestedClasses.singleOrNull {
+      it.origin == Origins.MembersInjectorClassDeclaration
+    }
+    if (fromFir != null || !options.generateClassesInIr) {
+      return fromFir
+    }
+
+    val parameters = getOrComputeMemberInjectParameters()
+    if (parameters.values.all { it.isEmpty() }) {
+      return null
+    }
+
+    return createMembersInjectorShell(this, parameters)
+  }
+
+  private fun generateInjector(declaration: IrClass): MemberInjectClass? {
+    val injectedClassId = declaration.classId ?: return null
+    val injectorClass = declaration.localInjectorClass() ?: return null
     val helperOwner = injectorClass.factoryHelperDeclarationContainer()
     val memberInjectClass =
       trace("computeMemberInjectClass") {
-        computeMemberInjectClass(injectorClass, helperOwner, isDagger = false)
+        declaration.memberInjector(injectorClass, helperOwner, isDagger = false) { members ->
+          helperOwner.getOrCreateInjectHelpers(declaration, members)
+        }
       }
 
     val ctor = injectorClass.primaryConstructor!!
