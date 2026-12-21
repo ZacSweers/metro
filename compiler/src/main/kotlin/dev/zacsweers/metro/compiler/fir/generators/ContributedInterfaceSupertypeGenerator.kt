@@ -297,13 +297,16 @@ internal class ContributionSupertypes(
           }
 
         for (nestedClassName in contributionNames) {
-          val nestedClass = classDeclarationContainer.getSingleClassifier(nestedClassName)
-
+          val nestedClass =
+            classDeclarationContainer.getSingleClassifier(nestedClassName) ?: continue
+          @OptIn(SymbolInternals::class)
+          val markerScope = (nestedClass as? FirClassSymbol<*>)?.fir?.contributionTarget?.scope
           val scopeId =
-            nestedClass
-              ?.annotationsIn(session, setOf(MetroIds.ClassIds.metroContribution))
-              ?.single()
-              ?.resolvedScopeClassId(session, typeResolverFactory.create(originClass))
+            markerScope
+              ?: nestedClass
+                .annotationsIn(session, setOf(MetroIds.ClassIds.metroContribution))
+                .single()
+                .resolvedScopeClassId(session, typeResolverFactory.create(originClass))
 
           if (scopeId == scopeClassId) {
             val nestedClassSymbol = nestedClass.expectAsOrNull<FirClassLikeSymbol<*>>()

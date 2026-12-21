@@ -11,7 +11,7 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
 import dev.zacsweers.metro.compiler.contributionSimpleName
-import dev.zacsweers.metro.compiler.fir.generators.contributionProviderTarget
+import dev.zacsweers.metro.compiler.fir.generators.contributionTarget
 import dev.zacsweers.metro.compiler.fir.generators.isContributionProviderWrapper
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
 import dev.zacsweers.metro.compiler.ir.IrContributionData
@@ -28,12 +28,12 @@ import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
+import dev.zacsweers.metro.compiler.ir.contributionMarkerScopeOrNull
 import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
-import dev.zacsweers.metro.compiler.ir.findAnnotations
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.getOrCreateGraphImplClassShell
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
@@ -165,13 +165,7 @@ internal class ContributionIrTransformer(
         // First, perform transformations
         if (declaration.origin == Origins.MetroContributionClassDeclaration) {
           trace("Transform and collect contribution") {
-            val target = declaration.contributionProviderTarget
-            val scope =
-              target?.scope
-                ?: declaration
-                  .findAnnotations(MetroIds.ClassIds.metroContribution)
-                  .firstOrNull()
-                  ?.requireScope()
+            val scope = declaration.contributionMarkerScopeOrNull()
             if (scope != null) {
               val isContributionProviderNested =
                 context.options.generateContributionProviders &&
@@ -186,7 +180,9 @@ internal class ContributionIrTransformer(
 
                   // Keep the lookup on the container so IC tracks its dependency on the source.
                   val originId =
-                    target?.contributingClassId ?: declaration.originClassId() ?: return@provider
+                    declaration.contributionTarget?.contributingClassId
+                      ?: declaration.originClassId()
+                      ?: return@provider
                   val origin = declaration.lookupClass(originId)?.owner ?: return@provider
                   transformTopLevelContributionProvider(declaration, origin)
                 }
@@ -963,9 +959,7 @@ internal class ContributionIrTransformer(
       .filterNot { it.rawTypeOrNull()?.isExternalParent == true }
       .mapNotNull { it.rawTypeOrNull() }
       .forEach {
-        val contributionMarker =
-          it.findAnnotations(MetroIds.ClassIds.metroContribution).singleOrNull() ?: return@forEach
-        val scope = contributionMarker.requireScope()
+        val scope = it.contributionMarkerScopeOrNull() ?: return@forEach
         transformContributionClass(it, scope)
       }
 

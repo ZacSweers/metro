@@ -12,10 +12,12 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.binding
 import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.MetroIds
+import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.PLUGIN_ID
 import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
+import dev.zacsweers.metro.compiler.fir.generators.contributionTarget
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.flatMapToSet
 import dev.zacsweers.metro.compiler.getAndAdd
@@ -23,7 +25,6 @@ import dev.zacsweers.metro.compiler.hilt.HiltSymbols
 import dev.zacsweers.metro.compiler.ir.transformers.Lockable
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.mapToSet
-import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -44,6 +45,18 @@ import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 
 private typealias Scope = ClassId
+
+/** Binary markers and markers generated in IR carry their scope in @MetroContribution. */
+context(context: IrAnnotationContext)
+internal fun IrClass.contributionMarkerScopeOrNull(): ClassId? {
+  if (origin == Origins.MetroContributionClassDeclaration) {
+    contributionTarget?.scope?.let {
+      return it
+    }
+  }
+
+  return findAnnotations(MetroIds.ClassIds.metroContribution).singleOrNull()?.requireScope()
+}
 
 // External contribution lookups are visibility-sensitive. The same scope can see different
 // internal hint functions depending on which graph is doing the lookup.
@@ -441,13 +454,10 @@ internal class IrContributionData(
             // annotation so pure-binding contributions land in the binding-container bucket
             // instead of being merged in as graph supertypes.
             irClass.nestedClasses.mapNotNullToSet { nestedClass ->
-              val metroContribution =
-                nestedClass.findAnnotations(MetroIds.ClassIds.metroContribution).singleOrNull()
-                  ?: return@mapNotNullToSet null
-              val contributionScope =
-                metroContribution.scopeOrNull()
-                  ?: reportCompilerBug("No scope found for @MetroContribution annotation")
-              if (contributionScope != scope) return@mapNotNullToSet null
+              if (nestedClass.contributionMarkerScopeOrNull() != scope) {
+                return@mapNotNullToSet null
+              }
+
               val isNestedContainer = nestedClass.isBindingContainer()
               if (bindingContainersOnly == isNestedContainer) {
                 nestedClass.defaultType
