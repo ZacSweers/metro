@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import com.intellij.openapi.util.TextRange
 import org.jetbrains.kotlin.cli.common.fir.SequentialPositionFinder
 import org.jetbrains.kotlin.diagnostics.KtDiagnostic
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticWithSource
@@ -94,7 +93,7 @@ class MetroFirDiagnosticsHandler(testServices: TestServices) : FirAnalysisHandle
     if (diagnostics.isEmpty()) return null
 
     data class DiagnosticData(
-      val textRanges: List<TextRange>,
+      val startOffset: Int,
       val severity: String,
       val message: String,
     )
@@ -103,17 +102,17 @@ class MetroFirDiagnosticsHandler(testServices: TestServices) : FirAnalysisHandle
       diagnostics
         .map {
           DiagnosticData(
-            textRanges =
+            startOffset =
               when (it) {
-                is KtDiagnosticWithSource -> it.textRanges
-                is KtDiagnosticWithoutSource -> listOf(it.firstRange)
+                is KtDiagnosticWithSource -> it.textRanges.first().startOffset
+                is KtDiagnosticWithoutSource -> it.firstRange.startOffset
               },
             severity = severityToStringCompat(it.severity),
             message = it.renderMessage(),
           )
         }
         .sortedWith(
-          compareBy<DiagnosticData> { it.textRanges.first().startOffset }.thenBy { it.message },
+          compareBy<DiagnosticData> { it.startOffset }.thenBy { it.message },
         )
 
     return testServices.sourceFileProvider
@@ -123,8 +122,7 @@ class MetroFirDiagnosticsHandler(testServices: TestServices) : FirAnalysisHandle
       .use { reader ->
         val finder = SequentialPositionFinder(reader)
         reported.joinToString(separator = "\n\n") { d ->
-          val pos =
-            finder.findNextPosition(d.textRanges.first().startOffset, withLineContents = false)
+          val pos = finder.findNextPosition(d.startOffset, withLineContents = false)
           "/${file.name}:${pos.line}:${pos.column}: ${d.severity}: ${d.message}"
         }
       }

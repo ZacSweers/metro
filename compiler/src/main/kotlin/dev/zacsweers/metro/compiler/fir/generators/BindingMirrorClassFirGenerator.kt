@@ -104,7 +104,7 @@ internal class BindingMirrorClassFirGenerator(
           )
         val isBinding =
           annotations.isBinds || annotations.isMultibinds || annotations.isBindsOptionalOf
-        isBinding && (!useDirectBindingDeclarations || !callable.canBeReadDirectly())
+        isBinding && (!useDirectBindingDeclarations || !callable.canBeReadDirectly(session))
       }
 
     if (needsBindingMirror) {
@@ -154,25 +154,25 @@ internal class BindingMirrorClassFirGenerator(
 
 /** Checks whether another compilation can read this binding from the owner's metadata. */
 @OptIn(SymbolInternals::class)
-private fun FirCallableSymbol<*>.canBeReadDirectly(): Boolean {
+private fun FirCallableSymbol<*>.canBeReadDirectly(session: FirSession): Boolean {
   if (fir.isAttachedExtensionMember == true) {
     return false
   }
 
-  val callableVisibility = rawStatusCompat.visibility
-  if (callableVisibility == Visibilities.Unknown && rawOverride) return false
+  val callableVisibility = rawStatusCompat(session).visibility
+  if (callableVisibility == Visibilities.Unknown && rawOverride(session)) return false
   if (callableVisibility != Visibilities.Public && callableVisibility != Visibilities.Unknown) {
     return false
   }
 
-  return getContainingClassSymbol()?.isEffectivelyPublicInRawFir() != false
+  return getContainingClassSymbol()?.isEffectivelyPublicInRawFir(session) != false
 }
 
 @OptIn(SymbolInternals::class)
-internal fun FirClassLikeSymbol<*>.isEffectivelyPublicInRawFir(): Boolean {
+internal fun FirClassLikeSymbol<*>.isEffectivelyPublicInRawFir(session: FirSession): Boolean {
   var current: FirClassLikeSymbol<*>? = this
   while (current != null) {
-    val classVisibility = current.rawStatusCompat.visibility
+    val classVisibility = current.rawStatusCompat(session).visibility
     if (classVisibility != Visibilities.Public && classVisibility != Visibilities.Unknown) {
       return false
     }

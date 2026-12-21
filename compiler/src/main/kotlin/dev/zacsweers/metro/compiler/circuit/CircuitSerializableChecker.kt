@@ -35,7 +35,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
 
     // Platform FIR sessions contain both declarations. The expect declaration owns validation and
     // generation, while Kotlin validates expect/actual annotation agreement.
-    if (declaration.symbol.rawStatusCompat.isActual) return
+    if (declaration.symbol.rawStatusCompat(session).isActual) return
 
     val annotationSource = annotation.source ?: declaration.source ?: return
     val declarationSource = declaration.source ?: annotationSource
@@ -68,8 +68,8 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
     }
 
     if (
-      declaration.symbol.rawStatusCompat.modality == Modality.ABSTRACT &&
-        !declaration.symbol.rawStatusCompat.isExpect
+      declaration.symbol.rawStatusCompat(session).modality == Modality.ABSTRACT &&
+        !declaration.symbol.rawStatusCompat(session).isExpect
     ) {
       reporter.reportOn(
         declarationSource,
@@ -79,7 +79,7 @@ internal object CircuitSerializableClassChecker : FirClassChecker(MppCheckerKind
       return
     }
 
-    if (declaration.isInner) {
+    if (declaration.isInner(session)) {
       reporter.reportOn(
         declarationSource,
         circuitDiagnostics.CIRCUIT_SERIALIZABLE_INNER_ERROR,

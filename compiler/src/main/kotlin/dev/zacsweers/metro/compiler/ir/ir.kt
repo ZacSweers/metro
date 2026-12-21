@@ -166,7 +166,6 @@ import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructors
-import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.file
@@ -318,6 +317,9 @@ internal fun IrType.rawTypeOrNull(): IrClass? {
   }
 }
 
+context(context: IrAnnotationContext)
+internal fun IrValueParameter.copyTo(owner: IrFunction, type: IrType? = null): IrValueParameter =
+  with(context.compatContext) { copyToCompat(owner, type) }
 
 /**
  * Replaces Kotlin's inline `deepCopyWithSymbols`. Kotlin's version inlines a call to the
@@ -1968,6 +1970,7 @@ internal fun <T : IrOverridableDeclaration<*>> T.resolveOverriddenTypeIfAny(): T
   return overriddenSymbols.singleOrNull()?.owner as? T? ?: this
 }
 
+context(_: IrAnnotationContext)
 internal fun IrOverridableDeclaration<*>.finalizeFakeOverride(
   dispatchReceiverParameter: IrValueParameter,
 ) {
@@ -2380,6 +2383,7 @@ internal fun typeRemapperFor(
  * Returns a (possibly new) [IrSimpleFunction] with any generic parameters and return type
  * substituted appropriately as they would be materialized in the [subtype].
  */
+context(_: IrAnnotationContext)
 internal fun IrSimpleFunction.asMemberOf(subtype: IrType): IrSimpleFunction {
   // Should be caught in FIR
   check(typeParameters.isEmpty()) { "Generic functions are not supported: ${dumpKotlinLike()}" }
@@ -2767,7 +2771,7 @@ internal fun IrAnnotation.allowEmpty(): Boolean {
   return assumeAllowEmpty
 }
 
-context(scope: IrBuilderWithScope)
+context(scope: IrBuilderWithScope, _: IrAnnotationContext)
 internal fun Collection<IrClassReference>.copyToIrVararg() = ifNotEmpty {
   scope.irVararg(first().type, map { value -> value.deepCopyWithSymbols() })
 }
@@ -2888,6 +2892,7 @@ private fun IrDeclarationWithVisibility.isPackagePrivateIsh(): Boolean {
   return false
 }
 
+context(_: IrAnnotationContext)
 internal fun IrDeclarationWithVisibility.isVisibleTo(other: IrDeclarationWithVisibility): Boolean {
   if (isPackagePrivateIsh()) {
     return object : IrDeclarationWithVisibility by this {

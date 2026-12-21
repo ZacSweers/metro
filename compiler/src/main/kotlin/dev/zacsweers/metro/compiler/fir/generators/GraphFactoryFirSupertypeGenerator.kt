@@ -68,7 +68,7 @@ internal class GraphFactoryFirSupertypeGenerator(
     if (!session.metroFirBuiltIns.options.companionMode.generatesCompanionCreators) {
       return false
     }
-    return declaration.symbol.isCompanion &&
+    return declaration.symbol.isCompanion(session) &&
       declaration.getContainingClassSymbol()?.isDependencyGraph(session) == true
   }
 

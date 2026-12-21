@@ -642,7 +642,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
     // the scope for naming, not by directly referencing it.
     val scopeSymbol = session.symbolProvider.getClassLikeSymbolByClassId(scope)
     if (scopeSymbol != null) {
-      if (!scopeSymbol.effectiveVisibility.publicApi) {
+      if (!scopeSymbol.effectiveVisibility(session).publicApi) {
         return
       }
     }

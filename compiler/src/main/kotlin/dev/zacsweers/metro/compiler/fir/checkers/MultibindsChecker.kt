@@ -129,7 +129,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
     }
 
     // Multibinds cannot be overrides
-    if (declaration.isOverride) {
+    if (declaration.isOverride(session)) {
       reporter.reportOn(source, metroDiagnostics.MULTIBINDS_OVERRIDE_ERROR)
       return
     }

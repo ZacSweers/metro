@@ -185,7 +185,7 @@ internal fun FirBasedSymbol<*>.usesContributionProviderPath(session: FirSession)
   // Can't generate a contribution provider if the inject constructor is private
   if (this is FirClassSymbol<*>) {
     val injectCtor = findInjectLikeConstructors(session).firstOrNull()
-    if (injectCtor?.constructor?.rawStatusCompat?.visibility == Visibilities.Private) {
+    if (injectCtor?.constructor?.rawStatusCompat(session)?.visibility == Visibilities.Private) {
       return false
     }
   }
@@ -292,10 +292,11 @@ internal inline fun FirMemberDeclaration.checkVisibility(
 }
 
 internal inline fun FirCallableSymbol<*>.checkVisibility(
+  session: FirSession,
   allowProtected: Boolean = false,
   onError: (source: KtSourceElement?, allowedVisibilities: String) -> Unit,
 ) {
-  visibility.checkVisibility(source, allowProtected, onError)
+  visibility(session).checkVisibility(source, allowProtected, onError)
 }
 
 internal inline fun Visibility.checkVisibility(
@@ -407,7 +408,7 @@ internal inline fun FirClass.singleAbstractFunction(
   }
 
   val function = abstractFunctions.single()
-  function.checkVisibility(allowProtected) { source, allowedVisibilities ->
+  function.checkVisibility(session, allowProtected) { source, allowedVisibilities ->
     reporter.reportOn(
       source,
       metroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
@@ -503,7 +504,7 @@ internal fun FirClassSymbol<*>.findInjectConstructorsImpl(
   checkClass: Boolean,
 ): List<FirInjectConstructor> {
   if (classKind != ClassKind.CLASS) return emptyList()
-  rawStatusCompat.modality?.let {
+  rawStatusCompat(session).modality?.let {
     if (it != Modality.FINAL && it != Modality.OPEN) return emptyList()
   }
 
@@ -677,7 +678,7 @@ internal inline fun FirClass.validateApiDeclaration(
 
 context(context: CheckerContext, reporter: DiagnosticReporter)
 internal inline fun FirConstructorSymbol.validateVisibility(type: String, onError: () -> Nothing) {
-  checkVisibility { source, allowedVisibilities ->
+  checkVisibility(context.session) { source, allowedVisibilities ->
     reporter.reportOn(
       source,
       metroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
@@ -878,7 +879,6 @@ internal fun FirClassSymbol<*>.constructType(
 ): ConeClassLikeType {
   return constructType(typeParameterRefs.mapToArray { it.symbol.toConeType() })
 }
-
 
 // Annoyingly, FirDeclarationOrigin.Plugin does not implement equals()
 internal fun FirBasedSymbol<*>.hasOrigin(vararg keys: GeneratedDeclarationKey): Boolean {
@@ -1639,7 +1639,7 @@ internal fun FirFieldSymbol.hasMetroDefault(session: FirSession): Boolean {
 }
 
 internal fun FirPropertySymbol.hasMetroDefault(session: FirSession): Boolean {
-  if (isLateInit) return false
+  if (isLateInit(session)) return false
   return computeMetroDefault(
     behavior = session.metroFirBuiltIns.options.optionalBindingBehavior,
     isAnnotatedOptionalDep = {
@@ -1661,8 +1661,8 @@ internal inline fun FirSession.isIde(): Boolean {
   return this !is FirCliSession
 }
 
-internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean {
-  if (visibility == Visibilities.Private) {
+internal fun FirCallableSymbol<*>.isEffectivelyOpen(session: FirSession): Boolean {
+  if (visibility(session) == Visibilities.Private) {
     return false
   }
 
@@ -1672,7 +1672,7 @@ internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean {
   val containingClassKind = containingClass.classKind ?: return false
   return when (containingClassKind) {
     INTERFACE -> true
-    CLASS -> !containingClass.isFinal && (isOpen || isAbstract)
+    CLASS -> !containingClass.isFinal(session) && (isOpen(session) || isAbstract(session))
     ENUM_CLASS,
     ENUM_ENTRY,
     ANNOTATION_CLASS,
@@ -1694,7 +1694,7 @@ internal fun FirClassLikeSymbol<*>.bindingContainerErrorMessage(
     "Anonymous objects cannot be binding containers."
   } else if (isLocal) {
     "Local class '${classId.shortClassName}' cannot be a binding container."
-  } else if (isInner) {
+  } else if (isInner(session)) {
     "Inner class '${classId.diagnosticString(session)}' cannot be a binding container."
   } else if (
     !alreadyCheckedAnnotation && this is FirClassSymbol<*> && !isBindingContainer(session)

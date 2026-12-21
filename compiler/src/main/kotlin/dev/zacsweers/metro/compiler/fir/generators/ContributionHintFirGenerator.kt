@@ -75,7 +75,7 @@ internal class ContributionHintFirGenerator(
 
     return (contributedClasses + nestedGraphExtensionFactories)
       .filterIsInstance<FirClassSymbol<*>>()
-      .filterNot { it.visibility == Visibilities.Private }
+      .filterNot { it.visibility(session) == Visibilities.Private }
       .distinct()
   }
 
@@ -195,7 +195,7 @@ internal class ContributionHintFirGenerator(
               session.builtinTypes.unitType.coneType,
               containingFileName = containingFileName,
             ) {
-              visibility = contributingClass.visibility
+              visibility = contributingClass.visibility(session)
               valueParameter(MetroIds.Names.contributed, { contributingClass.constructType(it) })
             }
           }

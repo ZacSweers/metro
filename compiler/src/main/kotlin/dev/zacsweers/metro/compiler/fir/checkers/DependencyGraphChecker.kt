@@ -24,9 +24,9 @@ import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.isEffectivelyOpen
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
-import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.isOverride
 import dev.zacsweers.metro.compiler.fir.isSuspend
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
@@ -292,7 +292,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         // Metro generates close() for closeable graphs, so it's neither an accessor nor user code.
         if (isCloseable && callable.hasCloseSignature()) {
           // Compiled declarations have no FIR body, so check that close() is still abstract.
-          if (!callable.isAbstract) {
+          if (!callable.isAbstract(session)) {
             reporter.reportOn(
               declaration.source,
               metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
@@ -307,7 +307,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         }
         val annotations = callable.metroAnnotations()
 
-        val isEffectivelyOpen = callable.isEffectivelyOpen()
+        val isEffectivelyOpen = callable.isEffectivelyOpen(session)
 
         if (!isEffectivelyOpen && !annotations.isOptionalBinding) continue
 
@@ -322,7 +322,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
         val suspendFunction = callable as? FirNamedFunctionSymbol
         val isSuspendAccessor =
           suspendFunction?.let {
-            it.valueParameterSymbols.isEmpty() && it.isSuspend && !it.hasBody
+            it.valueParameterSymbols.isEmpty() && it.isSuspend(session) && !it.hasBody
           } == true
         if (!session.metroFirBuiltIns.options.enableSuspendProviders && isSuspendAccessor) {
           reporter.reportOn(
@@ -355,7 +355,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
           isGraphExtension &&
             callable is FirNamedFunctionSymbol &&
             callable.valueParameterSymbols.isNotEmpty() &&
-            callable.rawStatusCompat.modality == Modality.ABSTRACT
+            callable.rawStatusCompat(session).modality == Modality.ABSTRACT
         ) {
           // Check that it's not from a @GraphExtension.Factory-annotated class.
           val isFromFactory =
@@ -367,7 +367,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
                 ?.toClassSymbolCompat(session)
                 ?.isAnnotatedWithAny(session, classIds.graphExtensionFactoryAnnotations) == true
             } else {
-              callable.isOverride &&
+              callable.isOverride(session) &&
                 callable.directOverriddenSymbolsSafe().any { overriddenSymbol ->
                   overriddenSymbol
                     .dispatchReceiverClassTypeOrNull()
@@ -399,7 +399,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
             parentAggregationScopes = aggregationScopes,
           )
           continue
-        } else if (callable.isOverride) {
+        } else if (callable.isOverride(session)) {
           // If it's an optionaldep, ensure annotations are propagated
           if (!annotations.isOptionalBinding) {
             callable.directOverriddenSymbolsSafe().forEach { overridden ->
@@ -449,7 +449,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
               creator != null -> {
                 // Final check - make sure this callable belongs to that extension
                 val belongsToExtension =
-                  callable.isOverride &&
+                  callable.isOverride(session) &&
                     creator.classId !in implementedGraphExtensionCreators &&
                     callable.directOverriddenSymbolsSafe().any {
                       it.dispatchReceiverClassLookupTagOrNull()?.classId == creator.classId
@@ -619,7 +619,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
       return
     }
     val nestedClasses = declaration.symbol.nestedClasses()
-    val companion = nestedClasses.firstOrNull { it.isCompanion } ?: return
+    val companion = nestedClasses.firstOrNull { it.isCompanion(session) } ?: return
     val creator =
       nestedClasses.firstOrNull {
         it.isAnnotatedWithAny(session, session.classIds.dependencyGraphFactoryAnnotations)
@@ -783,7 +783,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     }
 
     if (staticAnnotation != null) {
-      val companion = nestedClasses.firstOrNull { it.isCompanion }
+      val companion = nestedClasses.firstOrNull { it.isCompanion(session) }
       val functions =
         companion?.callableSymbols().orEmpty().filterIsInstance<FirNamedFunctionSymbol>()
       for (function in functions) {

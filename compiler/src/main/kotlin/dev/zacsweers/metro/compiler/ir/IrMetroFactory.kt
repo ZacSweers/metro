@@ -44,6 +44,7 @@ internal sealed interface IrMetroFactory {
   /** The class that declares [factoryClass]'s `create()` and `newInstance`-style helpers. */
   val helperOwner: IrClass
 
+  context(_: IrMetroContext)
   fun supportsDirectInvocation(from: IrDeclarationWithVisibility): Boolean
 
   val createFunctionNames: Set<Name>
@@ -305,6 +306,7 @@ internal sealed class ClassFactory : IrMetroFactory {
    * Returns true if the constructor itself can be called directly (not via factory static method).
    * This requires the constructor to be public and accessible.
    */
+  context(_: IrMetroContext)
   override fun supportsDirectInvocation(from: IrDeclarationWithVisibility): Boolean {
     return targetConstructor?.isVisibleTo(from) == true
   }

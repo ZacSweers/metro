@@ -324,6 +324,7 @@ internal sealed class GenericBindingCandidate {
    * Creates the binding for [arguments], in [functionTypeParameters] order. It's an ordinary
    * [IrBinding.Provided] or [IrBinding.Alias] whose key is concrete.
    */
+  context(_: IrMetroContext)
   abstract fun bindingFor(arguments: List<IrType>): IrBinding
 
   /**
@@ -378,6 +379,7 @@ internal sealed class GenericBindingCandidate {
     override val containerTypeRemapper: TypeRemapper?
       get() = providerFactory.containerTypeRemapper
 
+    context(_: IrMetroContext)
     override fun bindingFor(arguments: List<IrType>): IrBinding {
       return providerFactory.withFunctionTypeArguments(arguments).providedBinding
     }
@@ -400,6 +402,7 @@ internal sealed class GenericBindingCandidate {
     override val containerTypeRemapper: TypeRemapper?
       get() = bindsCallable.containerTypeRemapper
 
+    context(_: IrMetroContext)
     override fun bindingFor(arguments: List<IrType>): IrBinding {
       if (bindsCallable.source == null) {
         reportCompilerBug("Generic binds ${function.name} has no source parameter")

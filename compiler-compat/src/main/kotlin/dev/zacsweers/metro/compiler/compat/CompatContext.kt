@@ -78,9 +78,11 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrProperty
+import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
@@ -88,6 +90,7 @@ import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
+import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
 import org.jetbrains.kotlin.ir.util.TypeRemapper
@@ -102,7 +105,7 @@ public interface CompatContext {
    * [other]. Adapters copy this check from Kotlin's IR validator in `CheckerUtils.kt`.
    */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-8861",
     reason = CompatApi.Reason.ABI_CHANGE,
     message =
       "DescriptorlessExternalPackageFragmentSymbol was removed and IrModuleFragment.canSeeInternalsOf was added",
@@ -111,7 +114,7 @@ public interface CompatContext {
 
   /** Creates an IR file for [packageName] in this module. The caller adds it to the module. */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-8861",
     reason = CompatApi.Reason.ABI_CHANGE,
     message =
       "The IrFileImpl factory's PackageFragmentDescriptor parameter became a package FqName",
@@ -121,9 +124,28 @@ public interface CompatContext {
     packageName: FqName,
   ): IrFile
 
+  /** Copies function parameters using the enclosing class's type substitutions. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The signature of IrFunction.copyParametersFrom changed",
+  )
+  public fun IrFunction.copyParametersFromCompat(
+    source: IrFunction,
+    substitution: Map<IrTypeParameterSymbol, IrType>,
+  )
+
+  /** Copies a receiver and lets Kotlin remap its type when [type] is omitted. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The default argument bridge for IrValueParameter.copyTo changed signature",
+  )
+  public fun IrValueParameter.copyToCompat(owner: IrFunction, type: IrType?): IrValueParameter
+
   /** Deep-copies this element with fresh symbols. A non-null [remapper] remaps the copy's types. */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-8861",
     reason = CompatApi.Reason.ABI_CHANGE,
     message =
       "The inline deepCopyWithSymbols calls the DeepCopySymbolRemapper constructor, which lost its DescriptorsRemapper parameter",
@@ -134,7 +156,7 @@ public interface CompatContext {
   ): IrElement
 
   /**
-   * Limits [predicate] to classes. Adapters before Kotlin 2.5.20-dev-8102 don't filter lookups by
+   * Limits [predicate] to classes. Adapters before Kotlin 2.5.20-dev-8861 don't filter lookups by
    * declaration kind, so they return [predicate] unchanged.
    */
   public fun matchingClasses(predicate: LookupPredicate): LookupPredicate = predicate
@@ -174,7 +196,7 @@ public interface CompatContext {
 
   /** Sets these flags on the function being built. A flag that isn't passed is set to false. */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-8861",
     reason = CompatApi.Reason.ABI_CHANGE,
     message =
       "The status builder lambda's receiver changed to FirResolvedCallableDeclarationStatusImpl",
@@ -187,7 +209,7 @@ public interface CompatContext {
 
   /** Marks the class being built as a `fun interface`. */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-8861",
     reason = CompatApi.Reason.ABI_CHANGE,
     message =
       "The status builder lambda's receiver changed to FirResolvedClassLikeDeclarationStatusImpl",
@@ -195,7 +217,7 @@ public interface CompatContext {
   public fun ClassBuildingContext.markFunInterfaceCompat()
 
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-8861",
     reason = CompatApi.Reason.ABI_CHANGE,
     message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
   )
@@ -206,7 +228,7 @@ public interface CompatContext {
   )
 
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-8861",
     reason = CompatApi.Reason.ABI_CHANGE,
     message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
   )
@@ -218,7 +240,7 @@ public interface CompatContext {
   )
 
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-8861",
     reason = CompatApi.Reason.ABI_CHANGE,
     message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
   )
@@ -262,7 +284,7 @@ public interface CompatContext {
 
   /** Resolves [typeRef] to a cone type. It allows bare types and leaves type aliases unexpanded. */
   @CompatApi(
-    since = "2.5.20-dev-8102",
+    since = "2.5.20-dev-8861",
     reason = CompatApi.Reason.ABI_CHANGE,
     message = "FirTypeResolver.resolveType added an expandUnionComponents parameter",
   )

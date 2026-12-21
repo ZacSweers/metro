@@ -13,8 +13,8 @@ import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isDependencyGraph
 import dev.zacsweers.metro.compiler.fir.isFinal
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
-import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.isSuspend
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.reportOn
 import dev.zacsweers.metro.compiler.fir.resolvedCallableStatus
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
@@ -81,9 +81,9 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
           "Only regular classes can have member injections but containing class was ${declaration.classKind}.",
         )
         continue
-      } else if (callable.isAbstract) {
+      } else if (callable.isAbstract(session)) {
         reporter.reportOn(
-          callable.resolvedCallableStatus.source ?: callable.source,
+          callable.resolvedCallableStatus(session).source ?: callable.source,
           metroDiagnostics.MEMBERS_INJECT_STATUS_ERROR,
           "Injected members cannot be abstract.",
         )
@@ -123,7 +123,7 @@ internal object MembersInjectChecker : FirClassChecker(MppCheckerKind.Common) {
         )
       }
 
-      if (callable.isSuspend) {
+      if (callable.isSuspend(session)) {
         reporter.reportOn(
           callable.source,
           metroDiagnostics.MEMBERS_INJECT_ERROR,

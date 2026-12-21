@@ -107,7 +107,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     annotatedSymbols
       .filterIsInstance<FirRegularClassSymbol>()
       // Only read actual declarations to avoid duplicate, plus that's what IR sees
-      .filterNot { it.rawStatusCompat.isExpect }
+      .filterNot { it.rawStatusCompat(session).isExpect }
       .flatMapTo(mutableSetOf()) { symbol ->
         CircuitCodegenTarget.entries.mapNotNull { target ->
           val annotation =
@@ -121,7 +121,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     annotatedSymbols
       .filterIsInstance<FirNamedFunctionSymbol>()
       .filter { it.callableId.classId == null } // Only top-level functions
-      .filterNot { it.rawStatusCompat.isExpect }
+      .filterNot { it.rawStatusCompat(session).isExpect }
       .flatMap { symbol ->
         CircuitCodegenTarget.entries.mapNotNull { target ->
           val annotation =
@@ -604,7 +604,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
       return annotatedSymbols
         .filterIsInstance<FirNamedFunctionSymbol>()
         .filter { it.callableId.classId == null } // Only top-level functions
-        .filterNot { it.rawStatusCompat.isExpect }
+        .filterNot { it.rawStatusCompat(session).isExpect }
         .filter {
           it.annotationsIn(session, setOf(target.injectAnnotation)).firstOrNull() != null
         }

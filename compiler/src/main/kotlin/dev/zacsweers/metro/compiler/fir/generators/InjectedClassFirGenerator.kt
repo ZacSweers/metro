@@ -314,7 +314,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
         )
         .filter { callable ->
           if (callable is FirPropertySymbol) {
-            if (!(callable.isVar || callable.isLateInit)) {
+            if (!(callable.isVar || callable.isLateInit(session))) {
               return@filter false
             }
           }
@@ -619,7 +619,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
           .filterNot { it.isAnnotatedWithAny(session, session.classIds.assistedAnnotations) }
           .map { MetroFirValueParameter(session, it) }
       val typeParamSubstitutor = typeParameterSubstitutor(function, context.owner)
-      val defaultUsesSuspendProvider = function.isSuspend
+      val defaultUsesSuspendProvider = function.isSuspend(session)
       return createConstructor(
           context.owner,
           Keys.Default,
@@ -681,14 +681,14 @@ internal class InjectedClassFirGenerator(session: FirSession) :
       val typeParamSubstitutor = typeParameterSubstitutor(function, nonNullContext.owner)
       return with(session.compatContext) {
           createMemberFunction(
-          nonNullContext.owner,
-          Keys.TopLevelInjectFunctionClassFunction,
-          callableId.callableName,
-          returnTypeProvider = {
-            typeParamSubstitutor.substituteOrSelf(function.resolvedReturnType)
-          },
-        ) {
-          setFunctionFlagsCompat(operator = true, suspend = function.isSuspend)
+            nonNullContext.owner,
+            Keys.TopLevelInjectFunctionClassFunction,
+            callableId.callableName,
+            returnTypeProvider = {
+              typeParamSubstitutor.substituteOrSelf(function.resolvedReturnType)
+            },
+          ) {
+            setFunctionFlagsCompat(operator = true, suspend = function.isSuspend(session))
 
             for (param in function.valueParameterSymbols) {
               if (!param.isAnnotatedWithAny(session, session.classIds.assistedAnnotations)) {
@@ -742,7 +742,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
     }
 
     val targetClass =
-      if (nonNullContext.owner.isCompanion) {
+      if (nonNullContext.owner.isCompanion(session)) {
         nonNullContext.owner.getContainingClassSymbol() ?: return emptyList()
       } else {
         nonNullContext.owner

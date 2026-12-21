@@ -14,8 +14,8 @@ import dev.zacsweers.metro.compiler.fir.implementsAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
 import dev.zacsweers.metro.compiler.fir.isIntrinsicType
 import dev.zacsweers.metro.compiler.fir.isResolved
-import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.isSuspend
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.render
 import dev.zacsweers.metro.compiler.fir.reportOn
@@ -114,7 +114,7 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
     // support.
     val createsCloseableGraph =
       targetGraph?.implementsAny(session, MetroClassIds.lifecycleGraphs) == true
-    val suspendCreatesCloseableGraph = createFunction.isSuspend && createsCloseableGraph
+    val suspendCreatesCloseableGraph = createFunction.isSuspend(session) && createsCloseableGraph
     val suspendProvidersDisabled = !session.metroFirBuiltIns.options.enableSuspendProviders
     if (suspendCreatesCloseableGraph && suspendProvidersDisabled) {
       reporter.reportOn(

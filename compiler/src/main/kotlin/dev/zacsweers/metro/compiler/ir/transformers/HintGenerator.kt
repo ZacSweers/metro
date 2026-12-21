@@ -126,15 +126,14 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
     */
     val fakeNewPath = Path(metadataSourceClass.fileEntry.name).parent.resolve(fileName)
     val hintFile =
-      moduleFragment
-        .createFileCompat(
+      with(compatContext) {
+        moduleFragment.createFileCompat(
           fileEntry = NaiveSourceBasedFileEntryImpl(fakeNewPath.absolutePathString()),
           packageName = MetroIds.FqNames.metroHintsPackage,
         )
-        .also {
-          it.metadata = FirMetadataSource.File(firFile)
-          moduleFragment.addFile(it)
-        }
+      }
+    hintFile.metadata = FirMetadataSource.File(firFile)
+    moduleFragment.addFile(hintFile)
     hintFile.addChild(function)
     metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(function)
     // Link the hint back to the source class so source class changes in IC also mark this hint

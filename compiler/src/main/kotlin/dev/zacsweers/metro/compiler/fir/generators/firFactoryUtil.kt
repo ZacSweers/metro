@@ -144,7 +144,7 @@ internal fun FirDeclarationGenerationExtension.buildFactoryCreateFunction(
 
         val containingClassSymbol = context.owner.getContainingClassSymbol()!!
         val ownerToCopyTypeParametersFrom: FirClassSymbol<*> =
-          if (context.owner.isCompanion) {
+          if (context.owner.isCompanion(session)) {
             // companion -> class factory -> original class
             containingClassSymbol.getContainingClassSymbol()!!
           } else {
@@ -256,11 +256,11 @@ internal fun FirClassSymbol<*>.collectAbstractFunctions(
 ): Collection<FirNamedFunctionSymbol>? {
   val scope = factoryScope(session)
   if (exitOnAbstractProperties) {
-    if (scope.collectAllProperties().any { it.isAbstractBeforeStatus() }) {
+    if (scope.collectAllProperties().any { it.isAbstractBeforeStatus(session) }) {
       return null
     }
   }
-  return scope.collectAllFunctions().filter { it.isAbstractBeforeStatus() }
+  return scope.collectAllFunctions().filter { it.isAbstractBeforeStatus(session) }
 }
 
 /**
@@ -269,9 +269,9 @@ internal fun FirClassSymbol<*>.collectAbstractFunctions(
  * factory's members may not have a resolved status yet.
  */
 @OptIn(SymbolInternals::class)
-private fun FirCallableSymbol<*>.isAbstractBeforeStatus(): Boolean {
+private fun FirCallableSymbol<*>.isAbstractBeforeStatus(session: FirSession): Boolean {
   // Resolved statuses and explicit modifiers both set a modality.
-  val modality = rawStatusCompat.modality
+  val modality = rawStatusCompat(session).modality
   if (modality != null) {
     return modality == Modality.ABSTRACT
   }

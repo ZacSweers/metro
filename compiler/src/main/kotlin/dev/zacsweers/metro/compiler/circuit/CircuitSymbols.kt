@@ -106,7 +106,7 @@ internal sealed interface CircuitSymbols {
     fun serializerFunction(serializedClass: FirClassSymbol<*>): FirFunctionSymbol<*>? {
       val serializerOwners = buildList {
         add(serializedClass)
-        addAll(serializedClass.nestedClasses().filter { it.isCompanion })
+        addAll(serializedClass.nestedClasses().filter { it.isCompanion(session) })
       }
       return serializerOwners
         .asSequence()
@@ -218,5 +218,5 @@ internal fun FirSession.findCircuitSerializableClasses(): List<FirRegularClassSy
     .getSymbolsByPredicate(predicates.circuitSerializablePredicate)
     .filterIsInstance<FirRegularClassSymbol>()
     // Platform FIR sessions contain both declarations. The expect owns code generation.
-    .filterNot { it.rawStatusCompat.isActual }
+    .filterNot { it.rawStatusCompat(this).isActual }
 }

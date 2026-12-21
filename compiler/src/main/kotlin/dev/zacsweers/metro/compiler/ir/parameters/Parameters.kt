@@ -6,6 +6,7 @@ import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.compareTo
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
+import dev.zacsweers.metro.compiler.ir.IrAnnotationContext
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
@@ -270,6 +271,7 @@ internal fun IrFunction.parameters(
   )
 }
 
+context(_: IrAnnotationContext)
 internal fun Parameters.remapTypes(remapper: TypeRemapper): Parameters {
   if (remapper == NOOP_TYPE_REMAPPER) return this
   return Parameters(

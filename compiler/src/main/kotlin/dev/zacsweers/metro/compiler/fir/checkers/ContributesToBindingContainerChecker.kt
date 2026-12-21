@@ -67,7 +67,7 @@ internal object ContributesToBindingContainerChecker : FirClassChecker(MppChecke
       val annotations = callable.metroAnnotations()
       if (annotations.isBindingOnlyDeclaration) {
         hasBinding = true
-      } else if (callable.isEffectivelyOpen() || annotations.isOptionalBinding) {
+      } else if (callable.isEffectivelyOpen(context.session) || annotations.isOptionalBinding) {
         // Use the accessor checker's visibility rules to retain helpers and parameterized APIs too.
         return
       }
@@ -106,7 +106,7 @@ internal object ContributesToBindingContainerChecker : FirClassChecker(MppChecke
       }
       for (callable in ancestor.directCallableSymbols()) {
         if (callable.hasBindingAnnotations()) return false
-        if (callable.isEffectivelyOpen()) return false
+        if (callable.isEffectivelyOpen(session)) return false
       }
       if (ancestor.hasCompanionBindings()) return false
       pending.addAll(ancestor.resolvedSuperTypes)
@@ -118,7 +118,8 @@ internal object ContributesToBindingContainerChecker : FirClassChecker(MppChecke
   context(context: CheckerContext)
   private fun FirClassSymbol<*>.hasCompanionBindings(): Boolean {
     return nestedClasses().any { nested ->
-      nested.isCompanion && nested.directCallableSymbols().any { it.hasBindingAnnotations() }
+      nested.isCompanion(context.session) &&
+        nested.directCallableSymbols().any { it.hasBindingAnnotations() }
     }
   }
 

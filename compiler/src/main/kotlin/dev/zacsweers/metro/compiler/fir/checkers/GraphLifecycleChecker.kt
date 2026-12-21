@@ -9,10 +9,10 @@ import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.generators.collectAbstractFunctions
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
-import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.isFinal
 import dev.zacsweers.metro.compiler.fir.isOverride
 import dev.zacsweers.metro.compiler.fir.isSuspend
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.fir.reportOn
@@ -66,14 +66,14 @@ internal object GraphLifecycleChecker : FirCallableDeclarationChecker(MppChecker
     val session = context.session
     val function = declaration.symbol
     val phases = function.lifecyclePhases()
-    if (phases.isEmpty() && !declaration.isOverride) {
+    if (phases.isEmpty() && !declaration.isOverride(session)) {
       return
     }
 
     // An override must repeat each inherited lifecycle annotation or it would stop being a
     // callback.
     val inheritedPhases =
-      if (declaration.isOverride) {
+      if (declaration.isOverride(session)) {
         function.directOverriddenSymbolsSafe().flatMapTo(mutableSetOf()) { it.lifecyclePhases() }
       } else {
         emptySet()
@@ -133,7 +133,7 @@ internal object GraphLifecycleChecker : FirCallableDeclarationChecker(MppChecker
     }
 
     val suspendProvidersDisabled = !session.metroFirBuiltIns.options.enableSuspendProviders
-    if (declaration.isSuspend && suspendProvidersDisabled) {
+    if (declaration.isSuspend(session) && suspendProvidersDisabled) {
       reporter.reportOn(
         declaration.source,
         metroDiagnostics.SUSPEND_PROVIDERS_NOT_ENABLED,
@@ -168,7 +168,7 @@ private fun FirClassLikeSymbol<*>.callbackOwnerError(session: FirSession): Strin
   if (isBindingContainer(session)) {
     return LifecycleDiagnosticMessages.callbackOwnerIsBindingContainer(owner)
   }
-  if (isFinal) {
+  if (isFinal(session)) {
     return LifecycleDiagnosticMessages.callbackOwnerIsFinal(owner)
   }
   return null
@@ -242,7 +242,9 @@ internal fun checkGraphLifecycle(
   val suspendProvidersDisabled = !session.metroFirBuiltIns.options.enableSuspendProviders
   val isReportedForGraph = closeability.isSuspendCloseable
   if (suspendProvidersDisabled && !isReportedForGraph) {
-    val inheritsSuspendCallback = callbacks.any { it.isSuspend && it.isDeclaredOutside(graph) }
+    val inheritsSuspendCallback = callbacks.any {
+      it.isSuspend(session) && it.isDeclaredOutside(graph)
+    }
     if (inheritsSuspendCallback) {
       reporter.reportOn(
         graph.source,
@@ -254,7 +256,7 @@ internal fun checkGraphLifecycle(
 
   val factoryFunction = graph.symbol.graphFactoryFunction()
   for (callback in callbacks) {
-    if (!callback.isSuspend) {
+    if (!callback.isSuspend(session)) {
       continue
     }
     val callbackName = callback.name.asString()
@@ -281,7 +283,7 @@ internal fun checkGraphLifecycle(
     if (GraphLifecyclePhase.INIT !in phases) {
       continue
     }
-    if (factoryFunction?.isSuspend != true) {
+    if (factoryFunction?.isSuspend(session) != true) {
       reporter.reportOn(
         source,
         metroDiagnostics.DEPENDENCY_GRAPH_ERROR,

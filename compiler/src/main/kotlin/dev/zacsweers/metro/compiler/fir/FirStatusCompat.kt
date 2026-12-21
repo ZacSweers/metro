@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import org.jetbrains.kotlin.descriptors.Modality
+import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirClassLikeDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirMemberDeclaration
@@ -23,78 +24,75 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 //
 // Use these for symbols and declarations. Don't import Kotlin's helpers with the same names.
 
-internal val FirClassLikeSymbol<*>.isCompanion: Boolean
-  get() = with(firCompatContext) { isCompanionCompat }
+internal fun FirClassLikeSymbol<*>.isCompanion(session: FirSession): Boolean =
+  with(session.compatContext) { isCompanionCompat }
 
-internal val FirClassLikeSymbol<*>.rawStatusCompat
-  get() = with(firCompatContext) { rawClassStatusCompat }
+internal fun FirClassLikeSymbol<*>.rawStatusCompat(session: FirSession) =
+  with(session.compatContext) { rawClassStatusCompat }
 
-internal val FirCallableSymbol<*>.rawStatusCompat
-  get() = with(firCompatContext) { rawCallableStatusCompat }
+internal fun FirCallableSymbol<*>.rawStatusCompat(session: FirSession) =
+  with(session.compatContext) { rawCallableStatusCompat }
 
 /** Reads `isOverride` from the raw status, which is available before status resolution. */
-internal val FirCallableSymbol<*>.rawOverride
-  get() = with(firCompatContext) { isRawOverrideCompat }
+internal fun FirCallableSymbol<*>.rawOverride(session: FirSession) =
+  with(session.compatContext) { isRawOverrideCompat }
 
-internal val FirCallableSymbol<*>.resolvedCallableStatus
-  get() = with(firCompatContext) { resolvedStatusCompat }
+internal fun FirCallableSymbol<*>.resolvedCallableStatus(session: FirSession) =
+  with(session.compatContext) { resolvedStatusCompat }
 
-internal val FirClassLikeSymbol<*>.visibility
-  get() = rawStatusCompat.visibility
+internal fun FirClassLikeSymbol<*>.visibility(session: FirSession) =
+  rawStatusCompat(session).visibility
 
-internal val FirCallableSymbol<*>.visibility
-  get() = resolvedCallableStatus.visibility
+internal fun FirCallableSymbol<*>.visibility(session: FirSession) =
+  resolvedCallableStatus(session).visibility
 
 internal val FirMemberDeclaration.visibility
   get() = status.visibility
 
-internal val FirClassLikeSymbol<*>.modality
-  get() = with(firCompatContext) { modalityCompat }
+internal fun FirClassLikeSymbol<*>.modality(session: FirSession) =
+  with(session.compatContext) { modalityCompat }
 
 internal val FirMemberDeclaration.modality
   get() = status.modality
 
-internal val FirClassLikeSymbol<*>.effectiveVisibility
-  get() = with(firCompatContext) { effectiveVisibilityCompat }
+internal fun FirClassLikeSymbol<*>.effectiveVisibility(session: FirSession) =
+  with(session.compatContext) { effectiveVisibilityCompat }
 
 internal val FirMemberDeclaration.effectiveVisibility
   get() = nativeEffectiveVisibility
 
-internal val FirClassLikeSymbol<*>.isInner
-  get() = with(firCompatContext) { isInnerCompat }
+internal fun FirClassLikeSymbol<*>.isInner(session: FirSession) =
+  with(session.compatContext) { isInnerCompat }
 
-internal val FirClassLikeDeclaration.isInner
-  get() = symbol.isInner
+internal fun FirClassLikeDeclaration.isInner(session: FirSession) = symbol.isInner(session)
 
-internal val FirCallableSymbol<*>.isOverride
-  get() = with(firCompatContext) { isOverrideCompat }
+internal fun FirCallableSymbol<*>.isOverride(session: FirSession) =
+  with(session.compatContext) { isOverrideCompat }
 
-internal val FirCallableDeclaration.isOverride
-  get() = symbol.rawOverride
+internal fun FirCallableDeclaration.isOverride(session: FirSession) = symbol.rawOverride(session)
 
-internal val FirCallableSymbol<*>.isSuspend
-  get() = with(firCompatContext) { isRawSuspendCompat }
+internal fun FirCallableSymbol<*>.isSuspend(session: FirSession) =
+  with(session.compatContext) { isRawSuspendCompat }
 
-internal val FirCallableDeclaration.isSuspend
-  get() = symbol.isSuspend
+internal fun FirCallableDeclaration.isSuspend(session: FirSession) = symbol.isSuspend(session)
 
-internal val FirCallableSymbol<*>.isLateInit
-  get() = with(firCompatContext) { isLateInitCompat }
+internal fun FirCallableSymbol<*>.isLateInit(session: FirSession) =
+  with(session.compatContext) { isLateInitCompat }
 
-internal val FirCallableDeclaration.isInline
-  get() = with(firCompatContext) { symbol.isInlineCompat }
+internal fun FirCallableDeclaration.isInline(session: FirSession) =
+  with(session.compatContext) { symbol.isInlineCompat }
 
-internal val FirCallableDeclaration.isConst
-  get() = with(firCompatContext) { symbol.isConstCompat }
+internal fun FirCallableDeclaration.isConst(session: FirSession) =
+  with(session.compatContext) { symbol.isConstCompat }
 
-internal val FirCallableSymbol<*>.isAbstract
-  get() = resolvedCallableStatus.modality == Modality.ABSTRACT
+internal fun FirCallableSymbol<*>.isAbstract(session: FirSession) =
+  resolvedCallableStatus(session).modality == Modality.ABSTRACT
 
-internal val FirCallableSymbol<*>.isOpen
-  get() = resolvedCallableStatus.modality == Modality.OPEN
+internal fun FirCallableSymbol<*>.isOpen(session: FirSession) =
+  resolvedCallableStatus(session).modality == Modality.OPEN
 
-internal val FirClassLikeSymbol<*>.isFinal
-  get() = modality == Modality.FINAL
+internal fun FirClassLikeSymbol<*>.isFinal(session: FirSession) =
+  modality(session) == Modality.FINAL
 
 internal val FirMemberDeclaration.isAbstract
   get() = modality == Modality.ABSTRACT

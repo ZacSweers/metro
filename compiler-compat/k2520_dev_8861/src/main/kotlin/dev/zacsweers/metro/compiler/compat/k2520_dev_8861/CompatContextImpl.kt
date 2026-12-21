@@ -1,6 +1,6 @@
 // Copyright (C) 2026 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
-package dev.zacsweers.metro.compiler.compat.k2520_dev_8102
+package dev.zacsweers.metro.compiler.compat.k2520_dev_8861
 
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
@@ -78,12 +78,19 @@ import org.jetbrains.kotlin.ir.IrFileEntry
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrExternalPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
+import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.impl.IrFileImpl
+import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.impl.IrFileSymbolImpl
+import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.classifierOrNull
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.canSeeInternalsOf
+import org.jetbrains.kotlin.ir.util.copyParametersFrom
+import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.library.KOTLIN_JS_STDLIB_NAME
 import org.jetbrains.kotlin.name.CallableId
@@ -91,7 +98,7 @@ import org.jetbrains.kotlin.name.FqName
 
 /**
  * Adapts FIR predicates and declaration statuses, diagnostics, type resolution, and IR file and
- * module APIs to Kotlin 2.5.20-dev-8102.
+ * module APIs to Kotlin 2.5.20-dev-8861.
  *
  * Some overrides repeat an older adapter's source. Each adapter is compiled against its own Kotlin
  * version, so the same source links to that version's signatures.
@@ -249,6 +256,29 @@ public class CompatContextImpl : CompatContext by DelegateType() {
     }
   }
 
+  override fun IrFunction.copyParametersFromCompat(
+    source: IrFunction,
+    substitution: Map<IrTypeParameterSymbol, IrType>,
+  ) {
+    if (substitution.isEmpty()) {
+      copyParametersFrom(source)
+    } else {
+      val parameters =
+        substitution.entries.associate { (original, copied) ->
+          original.owner to (copied.classifierOrNull as IrTypeParameterSymbol).owner
+        }
+      copyParametersFrom(source, parameters)
+    }
+  }
+
+  override fun IrValueParameter.copyToCompat(owner: IrFunction, type: IrType?): IrValueParameter {
+    return if (type == null) {
+      copyTo(owner)
+    } else {
+      copyTo(owner, type = type)
+    }
+  }
+
   override fun IrElement.deepCopyWithSymbolsCompat(
     initialParent: IrDeclarationParent?,
     remapper: TypeRemapper?,
@@ -355,7 +385,7 @@ public class CompatContextImpl : CompatContext by DelegateType() {
   }
 
   public class Factory : CompatContext.Factory {
-    override val minVersion: String = "2.5.20-dev-8102"
+    override val minVersion: String = "2.5.20-dev-8861"
 
     override fun create(): CompatContext = CompatContextImpl()
   }

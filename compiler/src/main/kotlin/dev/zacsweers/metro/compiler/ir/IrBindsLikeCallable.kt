@@ -115,6 +115,7 @@ internal class BindsCallable(
   }
 
   /** Substitutes the container's type parameters through [remapper]. */
+  context(_: IrAnnotationContext)
   fun remapTypes(remapper: TypeRemapper): BindsCallable {
     if (functionTypeArguments != null) {
       reportCompilerBug(
@@ -138,6 +139,7 @@ internal class BindsCallable(
    * [functionTypeParameters], in the same order. The view's keys, parameters, and [aliasBinding]
    * are concrete.
    */
+  context(_: IrAnnotationContext)
   fun withFunctionTypeArguments(arguments: List<IrType>): BindsCallable {
     if (!isGeneric) {
       reportCompilerBug("Can't apply function type arguments to non-generic binds $callableId")

@@ -121,7 +121,7 @@ internal class FirSupertypeLookup(private val session: FirSession) {
       if (outerClass is FirClassSymbol<*>) {
         val companion =
           outerClass.declarationSymbols.filterIsInstance<FirRegularClassSymbol>().firstOrNull {
-            it.isCompanion
+            it.isCompanion(session)
           }
         if (companion != null) {
           val companionClassifierId = nestedClassifierOrNull(companion.classId, qualifiers)

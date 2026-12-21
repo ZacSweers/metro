@@ -54,7 +54,7 @@ public class CircuitSerializableFirExtension(
   private val serializerRegistrationClassIds by session.cliCached {
     buildMap {
       for (serializedType in session.findCircuitSerializableClasses()) {
-        if (expectDeclarationsOnly && !serializedType.rawStatusCompat.isExpect) {
+        if (expectDeclarationsOnly && !serializedType.rawStatusCompat(session).isExpect) {
           continue
         }
 

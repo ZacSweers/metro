@@ -65,7 +65,7 @@ internal class FirAccessorOverrideStatusTransformer(
     }
 
     // If it's already an override, nothing needed here
-    if (declaration.symbol.rawOverride) return false
+    if (declaration.symbol.rawOverride(session)) return false
 
     // Only abstract callables
     if (

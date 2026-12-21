@@ -11,9 +11,9 @@ import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.isAbstract
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
-import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.isInner
+import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.modality
 import dev.zacsweers.metro.compiler.fir.reportOn
@@ -24,7 +24,6 @@ import dev.zacsweers.metro.compiler.fir.subcomponentsArgument
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.validateVisibility
 import dev.zacsweers.metro.compiler.fir.visibility
-import dev.zacsweers.metro.compiler.symbols.DaggerSymbols
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -107,13 +106,13 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
       } else if (declaration.classKind.isAnnotationClass) {
         report("Annotation classes")
         return
-      } else if (declaration.classKind.isObject && declaration.symbol.isCompanion) {
+      } else if (declaration.classKind.isObject && declaration.symbol.isCompanion(session)) {
         report("Companion objects")
         return
       } else if (declaration.modality == Modality.SEALED) {
         report("Sealed classes")
         return
-      } else if (declaration.isInner) {
+      } else if (declaration.isInner(session)) {
         report("Inner classes")
         return
       } else if (declaration is FirAnonymousObject) {
@@ -227,7 +226,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
         continue
       }
 
-      if (target.classKind == ClassKind.CLASS && target.modality != Modality.ABSTRACT) {
+      if (target.classKind == ClassKind.CLASS && target.modality(session) != Modality.ABSTRACT) {
         // open or final
         if (target.typeParameterSymbols.isNotEmpty()) {
           reporter.reportOn(
@@ -243,7 +242,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
           constructors
             .firstOrNull { it.valueParameterSymbols.isEmpty() }
             ?.let { constructor ->
-              if (constructor.visibility != Visibilities.Public) {
+              if (constructor.visibility(session) != Visibilities.Public) {
                 reporter.reportOn(
                   includedClassCall.source ?: source,
                   metroDiagnostics.BINDING_CONTAINER_ERROR,

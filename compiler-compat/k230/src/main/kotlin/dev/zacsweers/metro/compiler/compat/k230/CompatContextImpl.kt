@@ -138,10 +138,12 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.declarations.IrMutableAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrPackageFragment
 import org.jetbrains.kotlin.ir.declarations.IrProperty
+import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.createEmptyExternalPackageFragment as createEmptyExternalPackageFragmentNative
 import org.jetbrains.kotlin.ir.declarations.impl.IrFileImpl
 import org.jetbrains.kotlin.ir.declarations.moduleDescriptor
@@ -152,10 +154,13 @@ import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
+import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.symbols.impl.DescriptorlessExternalPackageFragmentSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.KotlinLikeDumpOptions
 import org.jetbrains.kotlin.ir.util.TypeRemapper
+import org.jetbrains.kotlin.ir.util.copyParametersFrom
+import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.getValueArgument as getValueArgumentNative
 import org.jetbrains.kotlin.library.KOTLIN_JS_STDLIB_NAME
@@ -621,6 +626,25 @@ public class CompatContextImpl : CompatContext {
     }
 
     override fun hasErrors(): Boolean = hasErrors
+  }
+
+  override fun IrFunction.copyParametersFromCompat(
+    source: IrFunction,
+    substitution: Map<IrTypeParameterSymbol, IrType>,
+  ) {
+    if (substitution.isEmpty()) {
+      copyParametersFrom(source)
+    } else {
+      copyParametersFrom(source, substitution)
+    }
+  }
+
+  override fun IrValueParameter.copyToCompat(owner: IrFunction, type: IrType?): IrValueParameter {
+    return if (type == null) {
+      copyTo(owner)
+    } else {
+      copyTo(owner, type = type)
+    }
   }
 
   override fun IrElement.deepCopyWithSymbolsCompat(
