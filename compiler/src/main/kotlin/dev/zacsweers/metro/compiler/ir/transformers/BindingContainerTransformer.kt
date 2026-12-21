@@ -84,6 +84,7 @@ import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetField
 import org.jetbrains.kotlin.ir.builders.irInt
 import org.jetbrains.kotlin.ir.builders.irString
+import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
@@ -92,6 +93,7 @@ import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrTypeParameter
+import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
@@ -138,10 +140,41 @@ internal class BindingContainerTransformer(
 
   private val containers = mutableMapOf<IrClass, BindingContainer>()
 
+  private val bindingAnnotations = options.bindingCallableAnnotations
+
   // Empty contributed graphs still publish metadata for downstream graph merging.
   private val metadataOnly = mutableMapOf<IrClass, BindingContainer>()
   val emptyContributedGraphs: Map<IrClass, BindingContainer>
     get() = metadataOnly
+
+  /**
+   * Finds binding annotations on functions and property use sites before building callable
+   * metadata.
+   */
+  fun mayDeclareBinding(declaration: IrDeclaration): Boolean {
+    if (declaration.isFakeOverride) {
+      return false
+    }
+
+    return when (declaration) {
+      is IrSimpleFunction -> declaration.hasBindingAnnotation()
+      is IrProperty -> {
+        if (declaration.hasBindingAnnotation() || declaration.getter.hasBindingAnnotation()) {
+          return true
+        }
+
+        declaration.backingField.hasBindingAnnotation() || declaration.setter.hasBindingAnnotation()
+      }
+
+      else -> false
+    }
+  }
+
+  private fun IrAnnotationContainer?.hasBindingAnnotation(): Boolean {
+    // Widen the list without copying it. Kotlin versions before 2.4 have no IrAnnotation class.
+    val calls: List<IrConstructorCall> = this?.annotations ?: return false
+    return calls.any { it.annotationClass.classId in bindingAnnotations }
+  }
 
   fun generate(declarations: Iterable<IrClass>): Map<IrClass, BindingContainer> {
     for (declaration in declarations) {

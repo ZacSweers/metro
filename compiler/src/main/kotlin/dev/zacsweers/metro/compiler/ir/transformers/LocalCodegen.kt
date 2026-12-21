@@ -10,7 +10,6 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.LocalDeclarationIndex
 import dev.zacsweers.metro.compiler.ir.LocalDeclarations
-import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.getOrCreateGraphImplClassShell
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
@@ -21,12 +20,9 @@ import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
-import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.util.addFakeOverrides
-import org.jetbrains.kotlin.ir.util.isFakeOverride
 import org.jetbrains.kotlin.ir.util.isLocal
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 
@@ -64,7 +60,7 @@ internal class LocalCodegen(
           if (nestedBindings) {
             hasBindings = true
           }
-        } else if (!hasBindings && member.mayDeclareBinding()) {
+        } else if (!hasBindings && bindingContainerTransformer.mayDeclareBinding(member)) {
           hasBindings = true
         }
       }
@@ -159,27 +155,6 @@ internal class LocalCodegen(
     }
 
     return LocalDeclarations(index, roots)
-  }
-
-  // Only annotated members need a full binding lookup. A property can also carry
-  // annotations on its accessors or backing field.
-  private fun IrDeclaration.mayDeclareBinding(): Boolean {
-    if (isFakeOverride) {
-      return false
-    }
-
-    return when (this) {
-      is IrSimpleFunction -> annotationsCompat().isNotEmpty()
-      is IrProperty -> {
-        val annotatedProperty =
-          annotationsCompat().isNotEmpty() || !backingField?.annotationsCompat().isNullOrEmpty()
-        val annotatedAccessor =
-          !getter?.annotationsCompat().isNullOrEmpty() ||
-            !setter?.annotationsCompat().isNullOrEmpty()
-        annotatedProperty || annotatedAccessor
-      }
-      else -> false
-    }
   }
 
   private fun prepareGraph(declaration: IrClass): GraphToProcess? {
