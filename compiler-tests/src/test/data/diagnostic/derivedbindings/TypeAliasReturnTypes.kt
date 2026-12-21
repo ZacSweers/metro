@@ -5,7 +5,7 @@ interface Encoder<T>
 
 class SimpleEncoder<T> : Encoder<T>
 
-// Drops its type argument.
+@Suppress("UNUSED_TYPEALIAS_PARAMETER_WARNING") // Deliberately drops T during expansion.
 typealias Ignored<T> = String
 
 // Keeps its type argument.

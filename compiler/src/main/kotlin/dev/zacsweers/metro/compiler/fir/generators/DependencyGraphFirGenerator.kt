@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.fir.copyTypeParametersFrom
 import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.implements
+import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.isDependencyGraph
 import dev.zacsweers.metro.compiler.fir.isGraphFactory
 import dev.zacsweers.metro.compiler.fir.joinToRender
@@ -42,7 +43,6 @@ import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameter
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.declarations.utils.isInterface
 import org.jetbrains.kotlin.fir.declarations.utils.isLocal
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
@@ -261,7 +261,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
       val nameAllocator = NameAllocator(mode = NameAllocator.Mode.COUNT)
       for (nested in context.nestedClasses()) {
         nameAllocator.reserveName(nested.name)
-        if (nested.isCompanion) {
+        if (nested.isCompanion(session)) {
           hasCompanion = true
         }
       }
@@ -498,7 +498,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
      * creator whose name wasn't reserved.
      */
     val isGraphCompanion =
-      if (generatesCompanionCreators && classSymbol.isCompanion) {
+      if (generatesCompanionCreators && classSymbol.isCompanion(session)) {
         classSymbol.requireContainingClassSymbol().isDependencyGraph(session)
       } else {
         false
@@ -672,7 +672,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
     }
 
     val isBlockCreator = generatesBlockCreators && owner.isDependencyGraph(session)
-    val isCompanionCreator = generatesCompanionCreators && owner.isCompanion
+    val isCompanionCreator = generatesCompanionCreators && owner.isCompanion(session)
     val isCreatorOwner = isBlockCreator || isCompanionCreator
     if (!isCreatorOwner) {
       return null
@@ -745,7 +745,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
         }
         // Companion creators are static in companion-object mode. In compatibility mode, the block
         // creator is the static entry point.
-        if (owner.isCompanion && companionMode == CompanionMode.COMPANION_OBJECT) {
+        if (owner.isCompanion(session) && companionMode == CompanionMode.COMPANION_OBJECT) {
           addAll(buildStaticAnnotations(session))
         }
       }
@@ -773,11 +773,11 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
               returnType = function.resolvedReturnType,
             ) {
               // These modifiers are syntactic, so the raw status is reliable before resolution.
-              status {
-                isOverride = !owner.isCompanion && !isBlockCreator
-                isOperator = function.rawStatus.isOperator
-                isSuspend = function.rawStatus.isSuspend
-              }
+              setFunctionFlagsCompat(
+                override = !owner.isCompanion(session) && !isBlockCreator,
+                operator = function.isRawOperatorCompat,
+                suspend = function.isRawSuspendCompat,
+              )
               for ((index, parameter) in function.valueParameterSymbols.withIndex()) {
                 valueParameter(
                   name = parameter.name,
@@ -834,7 +834,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
                 includeBounds = true,
                 ownerResolver = resolver,
               )
-              status { isOperator = true }
+              setFunctionFlagsCompat(operator = true)
             }
           }
         finishCreator(generatedFunction, marksGraphCreator = true)

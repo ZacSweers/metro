@@ -27,7 +27,6 @@ import org.jetbrains.kotlin.test.frontend.fir.handlers.FirResolvedTypesVerifier
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirScopeDumpHandler
 import org.jetbrains.kotlin.test.frontend.fir.handlers.FirVFirDumpHandler
 import org.jetbrains.kotlin.test.frontend.fir.handlers.NonSourceErrorMessagesHandler
-import org.jetbrains.kotlin.test.frontend.fir.handlers.PsiLightTreeMetaInfoProcessor
 import org.jetbrains.kotlin.test.runners.AbstractPhasedJvmDiagnosticLightTreeTest
 import org.jetbrains.kotlin.test.services.EnvironmentBasedStandardLibrariesPathProvider
 import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
@@ -68,7 +67,9 @@ open class AbstractDiagnosticTest : AbstractPhasedJvmDiagnosticLightTreeTest() {
    * Inlined copy of `AbstractFirPhasedDiagnosticTest.configure` (Kotlin 2.3.21) with the FIR and IR
    * diagnostics handlers swapped for Metro variants that point the assertion at the post-KT-85292
    * file naming (`<name>.diag.txt`, `<name>.ir.diag.txt`). Other handlers from
-   * `setupHandlersForDiagnosticTest` are inlined verbatim.
+   * `setupHandlersForDiagnosticTest` are inlined verbatim. `PsiLightTreeMetaInfoProcessor` is left
+   * out. Metro only runs LightTree tests, so it doesn't need the PSI comparison. Kotlin 2.5.20's
+   * test framework doesn't have that class.
    *
    * Active only while [NEEDS_LEGACY_GOLDEN_NAMING] is true (Kotlin < 2.4.20). Once Metro's floor
    * moves to 2.4.20+, delete this method and the two legacy handler classes.
@@ -108,7 +109,6 @@ open class AbstractDiagnosticTest : AbstractPhasedJvmDiagnosticLightTreeTest() {
         commonBackendHandlersForCodegenTest(includeNoCompilationErrorsHandler = false)
       }
 
-      useMetaInfoProcessors(::PsiLightTreeMetaInfoProcessor)
       val tagsAfter = tagsGeneratorCheckerAfterAnalysis
       if (tagsAfter != null) {
         useAfterAnalysisCheckers(::NonSourceErrorMessagesHandler, tagsAfter)

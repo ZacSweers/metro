@@ -103,7 +103,6 @@ import org.jetbrains.kotlin.ir.declarations.IrTypeParametersContainer
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.IrVariable
-import org.jetbrains.kotlin.ir.declarations.moduleDescriptor
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrBody
 import org.jetbrains.kotlin.ir.expressions.IrCall
@@ -136,7 +135,6 @@ import org.jetbrains.kotlin.ir.symbols.IrScriptSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
-import org.jetbrains.kotlin.ir.symbols.impl.DescriptorlessExternalPackageFragmentSymbol
 import org.jetbrains.kotlin.ir.types.IrDynamicType
 import org.jetbrains.kotlin.ir.types.IrErrorType
 import org.jetbrains.kotlin.ir.types.IrSimpleType
@@ -168,8 +166,6 @@ import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructors
-import org.jetbrains.kotlin.ir.util.copyTo
-import org.jetbrains.kotlin.ir.util.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.file
@@ -197,7 +193,6 @@ import org.jetbrains.kotlin.ir.util.simpleFunctions
 import org.jetbrains.kotlin.ir.util.superClass
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
-import org.jetbrains.kotlin.library.KOTLIN_JS_STDLIB_NAME
 import org.jetbrains.kotlin.load.java.JavaDescriptorVisibilities
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
@@ -319,6 +314,24 @@ internal fun IrType.rawTypeOrNull(): IrClass? {
     is IrClassSymbol -> classifier.owner
     is IrTypeParameterSymbol -> null
     else -> null
+  }
+}
+
+context(context: IrAnnotationContext)
+internal fun IrValueParameter.copyTo(owner: IrFunction, type: IrType? = null): IrValueParameter =
+  with(context.compatContext) { copyToCompat(owner, type) }
+
+/**
+ * Replaces Kotlin's inline `deepCopyWithSymbols`. Kotlin's version inlines a call to the
+ * `DeepCopySymbolRemapper` constructor, and that constructor's signature differs across compilers.
+ */
+context(context: IrAnnotationContext)
+internal inline fun <reified T : IrElement> T.deepCopyWithSymbols(
+  initialParent: IrDeclarationParent? = null,
+  remapper: TypeRemapper? = null,
+): T {
+  return with(context.compatContext) {
+    this@deepCopyWithSymbols.deepCopyWithSymbolsCompat(initialParent, remapper) as T
   }
 }
 
@@ -1957,6 +1970,7 @@ internal fun <T : IrOverridableDeclaration<*>> T.resolveOverriddenTypeIfAny(): T
   return overriddenSymbols.singleOrNull()?.owner as? T? ?: this
 }
 
+context(_: IrAnnotationContext)
 internal fun IrOverridableDeclaration<*>.finalizeFakeOverride(
   dispatchReceiverParameter: IrValueParameter,
 ) {
@@ -2369,6 +2383,7 @@ internal fun typeRemapperFor(
  * Returns a (possibly new) [IrSimpleFunction] with any generic parameters and return type
  * substituted appropriately as they would be materialized in the [subtype].
  */
+context(_: IrAnnotationContext)
 internal fun IrSimpleFunction.asMemberOf(subtype: IrType): IrSimpleFunction {
   // Should be caught in FIR
   check(typeParameters.isEmpty()) { "Generic functions are not supported: ${dumpKotlinLike()}" }
@@ -2756,7 +2771,7 @@ internal fun IrAnnotation.allowEmpty(): Boolean {
   return assumeAllowEmpty
 }
 
-context(scope: IrBuilderWithScope)
+context(scope: IrBuilderWithScope, _: IrAnnotationContext)
 internal fun Collection<IrClassReference>.copyToIrVararg() = ifNotEmpty {
   scope.irVararg(first().type, map { value -> value.deepCopyWithSymbols() })
 }
@@ -2852,39 +2867,18 @@ public fun IrConstructor.generateDefaultConstructorBody(
   }
 }
 
-// Copied from CheckerUtils.kt
+context(context: IrAnnotationContext)
 internal fun IrDeclarationWithVisibility.isVisibleAsInternal(file: IrFile): Boolean {
-  val referencedDeclarationPackageFragment = getPackageFragment()
-  val module = file.module
-  if (referencedDeclarationPackageFragment.symbol is DescriptorlessExternalPackageFragmentSymbol) {
-    // When compiling JS stdlib, intrinsic declarations are moved to a special module that doesn't
-    // have a descriptor.
-    // This happens after deserialization but before executing any lowerings, including IR
-    // validating lowering
-    // See MoveBodilessDeclarationsToSeparatePlaceLowering
-    return module.name.asString() == "<$KOTLIN_JS_STDLIB_NAME>"
-  }
-  return module.descriptor.shouldSeeInternalsOf(
-    referencedDeclarationPackageFragment.moduleDescriptor,
-  )
+  return with(context.compatContext) { file.canSeeInternalsOfCompat(getPackageFragment()) }
 }
 
+context(context: IrAnnotationContext)
 internal fun IrDeclarationWithVisibility.isVisibleAsInternalTo(
   declaration: IrDeclaration,
 ): Boolean {
-  declaration.fileOrNull?.let {
-    return isVisibleAsInternal(it)
+  return with(context.compatContext) {
+    declaration.getPackageFragment().canSeeInternalsOfCompat(getPackageFragment())
   }
-
-  val referencedDeclarationPackageFragment = getPackageFragment()
-  if (referencedDeclarationPackageFragment.symbol is DescriptorlessExternalPackageFragmentSymbol) {
-    return false
-  }
-
-  val callingDeclarationPackageFragment = declaration.getPackageFragment()
-  return callingDeclarationPackageFragment.moduleDescriptor.shouldSeeInternalsOf(
-    referencedDeclarationPackageFragment.moduleDescriptor,
-  )
 }
 
 private fun IrDeclarationWithVisibility.isPackagePrivateIsh(): Boolean {
@@ -2898,6 +2892,7 @@ private fun IrDeclarationWithVisibility.isPackagePrivateIsh(): Boolean {
   return false
 }
 
+context(_: IrAnnotationContext)
 internal fun IrDeclarationWithVisibility.isVisibleTo(other: IrDeclarationWithVisibility): Boolean {
   if (isPackagePrivateIsh()) {
     return object : IrDeclarationWithVisibility by this {

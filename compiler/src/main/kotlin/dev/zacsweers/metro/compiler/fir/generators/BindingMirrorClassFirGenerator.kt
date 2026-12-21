@@ -12,6 +12,8 @@ import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isAttachedExtensionMember
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.predicates
+import dev.zacsweers.metro.compiler.fir.rawOverride
+import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.metroAnnotations
 import java.util.EnumSet
 import org.jetbrains.kotlin.config.LanguageFeature
@@ -102,7 +104,7 @@ internal class BindingMirrorClassFirGenerator(
           )
         val isBinding =
           annotations.isBinds || annotations.isMultibinds || annotations.isBindsOptionalOf
-        isBinding && (!useDirectBindingDeclarations || !callable.canBeReadDirectly())
+        isBinding && (!useDirectBindingDeclarations || !callable.canBeReadDirectly(session))
       }
 
     if (needsBindingMirror) {
@@ -152,25 +154,25 @@ internal class BindingMirrorClassFirGenerator(
 
 /** Checks whether another compilation can read this binding from the owner's metadata. */
 @OptIn(SymbolInternals::class)
-private fun FirCallableSymbol<*>.canBeReadDirectly(): Boolean {
+private fun FirCallableSymbol<*>.canBeReadDirectly(session: FirSession): Boolean {
   if (fir.isAttachedExtensionMember == true) {
     return false
   }
 
-  val callableVisibility = fir.status.visibility
-  if (callableVisibility == Visibilities.Unknown && rawStatus.isOverride) return false
+  val callableVisibility = rawStatusCompat(session).visibility
+  if (callableVisibility == Visibilities.Unknown && rawOverride(session)) return false
   if (callableVisibility != Visibilities.Public && callableVisibility != Visibilities.Unknown) {
     return false
   }
 
-  return getContainingClassSymbol()?.isEffectivelyPublicInRawFir() != false
+  return getContainingClassSymbol()?.isEffectivelyPublicInRawFir(session) != false
 }
 
 @OptIn(SymbolInternals::class)
-internal fun FirClassLikeSymbol<*>.isEffectivelyPublicInRawFir(): Boolean {
+internal fun FirClassLikeSymbol<*>.isEffectivelyPublicInRawFir(session: FirSession): Boolean {
   var current: FirClassLikeSymbol<*>? = this
   while (current != null) {
-    val classVisibility = current.fir.status.visibility
+    val classVisibility = current.rawStatusCompat(session).visibility
     if (classVisibility != Visibilities.Public && classVisibility != Visibilities.Unknown) {
       return false
     }

@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
+import dev.zacsweers.metro.compiler.fir.visibility
 import dev.zacsweers.metro.compiler.getAndAdd
 import dev.zacsweers.metro.compiler.ir.transformers.HintGenerator
 import dev.zacsweers.metro.compiler.mapNotNullToSet
@@ -25,7 +26,6 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.caches.FirCache
 import org.jetbrains.kotlin.fir.caches.firCachesFactory
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
-import org.jetbrains.kotlin.fir.declarations.utils.visibility
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
@@ -75,7 +75,7 @@ internal class ContributionHintFirGenerator(
 
     return (contributedClasses + nestedGraphExtensionFactories)
       .filterIsInstance<FirClassSymbol<*>>()
-      .filterNot { it.visibility == Visibilities.Private }
+      .filterNot { it.visibility(session) == Visibilities.Private }
       .distinct()
   }
 
@@ -195,7 +195,7 @@ internal class ContributionHintFirGenerator(
               session.builtinTypes.unitType.coneType,
               containingFileName = containingFileName,
             ) {
-              visibility = contributingClass.visibility
+              visibility = contributingClass.visibility(session)
               valueParameter(MetroIds.Names.contributed, { contributingClass.constructType(it) })
             }
           }

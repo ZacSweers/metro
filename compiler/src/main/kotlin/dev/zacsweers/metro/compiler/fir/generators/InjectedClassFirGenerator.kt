@@ -28,7 +28,10 @@ import dev.zacsweers.metro.compiler.fir.hasMetroDefault
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.isAnnotatedInject
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.isIde
+import dev.zacsweers.metro.compiler.fir.isLateInit
+import dev.zacsweers.metro.compiler.fir.isSuspend
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.predicates
@@ -49,9 +52,6 @@ import org.jetbrains.kotlin.fir.declarations.FirValueParameter
 import org.jetbrains.kotlin.fir.declarations.hasAnnotation
 import org.jetbrains.kotlin.fir.declarations.origin
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
-import org.jetbrains.kotlin.fir.declarations.utils.isLateInit
-import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotation
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationArgumentMapping
@@ -314,7 +314,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
         )
         .filter { callable ->
           if (callable is FirPropertySymbol) {
-            if (!(callable.isVar || callable.isLateInit)) {
+            if (!(callable.isVar || callable.isLateInit(session))) {
               return@filter false
             }
           }
@@ -619,7 +619,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
           .filterNot { it.isAnnotatedWithAny(session, session.classIds.assistedAnnotations) }
           .map { MetroFirValueParameter(session, it) }
       val typeParamSubstitutor = typeParameterSubstitutor(function, context.owner)
-      val defaultUsesSuspendProvider = function.isSuspend
+      val defaultUsesSuspendProvider = function.isSuspend(session)
       return createConstructor(
           context.owner,
           Keys.Default,
@@ -688,10 +688,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
               typeParamSubstitutor.substituteOrSelf(function.resolvedReturnType)
             },
           ) {
-            status {
-              isOperator = true
-              isSuspend = function.isSuspend
-            }
+            setFunctionFlagsCompat(operator = true, suspend = function.isSuspend(session))
 
             for (param in function.valueParameterSymbols) {
               if (!param.isAnnotatedWithAny(session, session.classIds.assistedAnnotations)) {
@@ -745,7 +742,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
     }
 
     val targetClass =
-      if (nonNullContext.owner.isCompanion) {
+      if (nonNullContext.owner.isCompanion(session)) {
         nonNullContext.owner.getContainingClassSymbol() ?: return emptyList()
       } else {
         nonNullContext.owner

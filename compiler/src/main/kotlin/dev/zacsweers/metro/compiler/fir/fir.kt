@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.descriptors.Visibility
 import org.jetbrains.kotlin.descriptors.annotations.KotlinTarget
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirAnnotationContainer
 import org.jetbrains.kotlin.fir.FirElement
 import org.jetbrains.kotlin.fir.FirSession
@@ -48,14 +47,7 @@ import org.jetbrains.kotlin.fir.declarations.toAnnotationClassId
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassLikeSymbol
 import org.jetbrains.kotlin.fir.declarations.utils.classId
-import org.jetbrains.kotlin.fir.declarations.utils.isAbstract
-import org.jetbrains.kotlin.fir.declarations.utils.isFinal
-import org.jetbrains.kotlin.fir.declarations.utils.isInner
-import org.jetbrains.kotlin.fir.declarations.utils.isLateInit
 import org.jetbrains.kotlin.fir.declarations.utils.isLocal
-import org.jetbrains.kotlin.fir.declarations.utils.isOpen
-import org.jetbrains.kotlin.fir.declarations.utils.modality
-import org.jetbrains.kotlin.fir.declarations.utils.visibility
 import org.jetbrains.kotlin.fir.deserialization.toQualifiedPropertyAccessExpression
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationCall
@@ -193,7 +185,7 @@ internal fun FirBasedSymbol<*>.usesContributionProviderPath(session: FirSession)
   // Can't generate a contribution provider if the inject constructor is private
   if (this is FirClassSymbol<*>) {
     val injectCtor = findInjectLikeConstructors(session).firstOrNull()
-    if (injectCtor?.constructor?.rawStatus?.visibility == Visibilities.Private) {
+    if (injectCtor?.constructor?.rawStatusCompat(session)?.visibility == Visibilities.Private) {
       return false
     }
   }
@@ -300,10 +292,11 @@ internal inline fun FirMemberDeclaration.checkVisibility(
 }
 
 internal inline fun FirCallableSymbol<*>.checkVisibility(
+  session: FirSession,
   allowProtected: Boolean = false,
   onError: (source: KtSourceElement?, allowedVisibilities: String) -> Unit,
 ) {
-  visibility.checkVisibility(source, allowProtected, onError)
+  visibility(session).checkVisibility(source, allowProtected, onError)
 }
 
 internal inline fun Visibility.checkVisibility(
@@ -415,7 +408,7 @@ internal inline fun FirClass.singleAbstractFunction(
   }
 
   val function = abstractFunctions.single()
-  function.checkVisibility(allowProtected) { source, allowedVisibilities ->
+  function.checkVisibility(session, allowProtected) { source, allowedVisibilities ->
     reporter.reportOn(
       source,
       metroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
@@ -511,7 +504,9 @@ internal fun FirClassSymbol<*>.findInjectConstructorsImpl(
   checkClass: Boolean,
 ): List<FirInjectConstructor> {
   if (classKind != ClassKind.CLASS) return emptyList()
-  rawStatus.modality?.let { if (it != Modality.FINAL && it != Modality.OPEN) return emptyList() }
+  rawStatusCompat(session).modality?.let {
+    if (it != Modality.FINAL && it != Modality.OPEN) return emptyList()
+  }
 
   // Look at raw declarations, otherwise we infinite loop
   @OptIn(DirectDeclarationsAccess::class)
@@ -546,12 +541,12 @@ internal data class FirInjectConstructor(
   val ctorCount: Int,
 )
 
-context(context: CheckerContext, reporter: DiagnosticReporter)
+context(_: CheckerContext, reporter: DiagnosticReporter)
 internal fun FirClass.validateInjectedClass(
   classInjectAnnotations: List<FirAnnotation>,
 ) {
   if (isLocal) {
-    reporter.reportOn(source, metroDiagnostics.LOCAL_CLASSES_CANNOT_BE_INJECTED, context)
+    reporter.reportOn(source, metroDiagnostics.LOCAL_CLASSES_CANNOT_BE_INJECTED)
     return
   }
 
@@ -568,7 +563,6 @@ internal fun FirClass.validateInjectedClass(
           reporter.reportOn(
             source,
             metroDiagnostics.ONLY_FINAL_AND_OPEN_CLASSES_CAN_BE_INJECTED,
-            context,
           )
         }
       }
@@ -580,7 +574,7 @@ internal fun FirClass.validateInjectedClass(
     }
 
     else -> {
-      reporter.reportOn(source, metroDiagnostics.ONLY_CLASSES_CAN_BE_INJECTED, context)
+      reporter.reportOn(source, metroDiagnostics.ONLY_CLASSES_CAN_BE_INJECTED)
     }
   }
 
@@ -589,7 +583,6 @@ internal fun FirClass.validateInjectedClass(
       source,
       metroDiagnostics.INJECTED_CLASSES_MUST_BE_VISIBLE,
       allowedVisibilities,
-      context,
     )
   }
 }
@@ -685,7 +678,7 @@ internal inline fun FirClass.validateApiDeclaration(
 
 context(context: CheckerContext, reporter: DiagnosticReporter)
 internal inline fun FirConstructorSymbol.validateVisibility(type: String, onError: () -> Nothing) {
-  checkVisibility { source, allowedVisibilities ->
+  checkVisibility(context.session) { source, allowedVisibilities ->
     reporter.reportOn(
       source,
       metroDiagnostics.METRO_DECLARATION_VISIBILITY_ERROR,
@@ -1646,7 +1639,7 @@ internal fun FirFieldSymbol.hasMetroDefault(session: FirSession): Boolean {
 }
 
 internal fun FirPropertySymbol.hasMetroDefault(session: FirSession): Boolean {
-  if (isLateInit) return false
+  if (isLateInit(session)) return false
   return computeMetroDefault(
     behavior = session.metroFirBuiltIns.options.optionalBindingBehavior,
     isAnnotatedOptionalDep = {
@@ -1668,8 +1661,8 @@ internal inline fun FirSession.isIde(): Boolean {
   return this !is FirCliSession
 }
 
-internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean {
-  if (visibility == Visibilities.Private) {
+internal fun FirCallableSymbol<*>.isEffectivelyOpen(session: FirSession): Boolean {
+  if (visibility(session) == Visibilities.Private) {
     return false
   }
 
@@ -1679,7 +1672,7 @@ internal fun FirCallableSymbol<*>.isEffectivelyOpen(): Boolean {
   val containingClassKind = containingClass.classKind ?: return false
   return when (containingClassKind) {
     INTERFACE -> true
-    CLASS -> !containingClass.isFinal && (isOpen || isAbstract)
+    CLASS -> !containingClass.isFinal(session) && (isOpen(session) || isAbstract(session))
     ENUM_CLASS,
     ENUM_ENTRY,
     ANNOTATION_CLASS,
@@ -1701,7 +1694,7 @@ internal fun FirClassLikeSymbol<*>.bindingContainerErrorMessage(
     "Anonymous objects cannot be binding containers."
   } else if (isLocal) {
     "Local class '${classId.shortClassName}' cannot be a binding container."
-  } else if (isInner) {
+  } else if (isInner(session)) {
     "Inner class '${classId.diagnosticString(session)}' cannot be a binding container."
   } else if (
     !alreadyCheckedAnnotation && this is FirClassSymbol<*> && !isBindingContainer(session)

@@ -17,6 +17,7 @@ import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.ProviderTypeParameterOrder
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
+import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedClass
 import dev.zacsweers.metro.compiler.ir.isEffectivelyPublic
 import dev.zacsweers.metro.compiler.ir.isExternalParent
@@ -44,8 +45,6 @@ import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.util.classIdOrFail
-import org.jetbrains.kotlin.ir.util.copyParametersFrom
-import org.jetbrains.kotlin.ir.util.copyTo
 import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.isFakeOverride
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
@@ -334,7 +333,7 @@ private fun generateMirrorFunction(
         modality = Modality.FINAL
       }
       .apply {
-        copyParametersFrom(targetFunction.ir)
+        with(context.compatContext) { copyParametersFromCompat(targetFunction.ir, emptyMap()) }
         val sourceClass = targetFunction.ir.parentAsClass
         val sourceFunctionTypeParameters = targetFunction.ir.typeParameters
         val hasContainerTypeParameters = sourceClass.typeParameters.isNotEmpty()

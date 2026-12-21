@@ -8,16 +8,22 @@ import dev.zacsweers.metro.compiler.fir.bindingContainerErrorMessage
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
+import dev.zacsweers.metro.compiler.fir.isAbstract
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
+import dev.zacsweers.metro.compiler.fir.isCompanion
+import dev.zacsweers.metro.compiler.fir.isInner
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
+import dev.zacsweers.metro.compiler.fir.modality
+import dev.zacsweers.metro.compiler.fir.reportOn
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.fir.resolvedBindingContainersClassIds
 import dev.zacsweers.metro.compiler.fir.resolvedIncludesClassIds
 import dev.zacsweers.metro.compiler.fir.subcomponentsArgument
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.validateVisibility
+import dev.zacsweers.metro.compiler.fir.visibility
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -27,7 +33,6 @@ import org.jetbrains.kotlin.descriptors.isAnnotationClass
 import org.jetbrains.kotlin.descriptors.isEnumEntry
 import org.jetbrains.kotlin.descriptors.isObject
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
@@ -38,13 +43,9 @@ import org.jetbrains.kotlin.fir.declarations.processAllDeclarations
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClass
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
-import org.jetbrains.kotlin.fir.declarations.utils.isAbstract
 import org.jetbrains.kotlin.fir.declarations.utils.isEnumClass
-import org.jetbrains.kotlin.fir.declarations.utils.isInner
 import org.jetbrains.kotlin.fir.declarations.utils.isInterface
-import org.jetbrains.kotlin.fir.declarations.utils.modality
 import org.jetbrains.kotlin.fir.declarations.utils.nameOrSpecialName
-import org.jetbrains.kotlin.fir.declarations.utils.visibility
 import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
 import org.jetbrains.kotlin.fir.resolve.getSuperTypes
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
@@ -105,13 +106,13 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
       } else if (declaration.classKind.isAnnotationClass) {
         report("Annotation classes")
         return
-      } else if (declaration.classKind.isObject && declaration.status.isCompanion) {
+      } else if (declaration.classKind.isObject && declaration.symbol.isCompanion(session)) {
         report("Companion objects")
         return
       } else if (declaration.modality == Modality.SEALED) {
         report("Sealed classes")
         return
-      } else if (declaration.isInner) {
+      } else if (declaration.isInner(session)) {
         report("Inner classes")
         return
       } else if (declaration is FirAnonymousObject) {
@@ -225,7 +226,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
         continue
       }
 
-      if (target.classKind == ClassKind.CLASS && target.modality != Modality.ABSTRACT) {
+      if (target.classKind == ClassKind.CLASS && target.modality(session) != Modality.ABSTRACT) {
         // open or final
         if (target.typeParameterSymbols.isNotEmpty()) {
           reporter.reportOn(
@@ -241,7 +242,7 @@ internal object BindingContainerClassChecker : FirClassChecker(MppCheckerKind.Co
           constructors
             .firstOrNull { it.valueParameterSymbols.isEmpty() }
             ?.let { constructor ->
-              if (constructor.visibility != Visibilities.Public) {
+              if (constructor.visibility(session) != Visibilities.Public) {
                 reporter.reportOn(
                   includedClassCall.source ?: source,
                   metroDiagnostics.BINDING_CONTAINER_ERROR,

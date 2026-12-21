@@ -12,19 +12,27 @@ import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.collectTypeParameterSymbols
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.diagnosticString
+import dev.zacsweers.metro.compiler.fir.effectiveVisibility
 import dev.zacsweers.metro.compiler.fir.findInjectConstructors
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
+import dev.zacsweers.metro.compiler.fir.isCompanion
+import dev.zacsweers.metro.compiler.fir.isConst
 import dev.zacsweers.metro.compiler.fir.isIde
+import dev.zacsweers.metro.compiler.fir.isInline
 import dev.zacsweers.metro.compiler.fir.isIntrinsicType
+import dev.zacsweers.metro.compiler.fir.isOverride
+import dev.zacsweers.metro.compiler.fir.isSuspend
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.render
+import dev.zacsweers.metro.compiler.fir.reportOn
 import dev.zacsweers.metro.compiler.fir.scopeAnnotations
 import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.fir.validateBindingSource
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
+import dev.zacsweers.metro.compiler.fir.visibility
 import dev.zacsweers.metro.compiler.graph.DerivedBindingDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.memoize
@@ -39,7 +47,6 @@ import org.jetbrains.kotlin.descriptors.Visibility
 import org.jetbrains.kotlin.descriptors.annotations.AnnotationUseSiteTarget
 import org.jetbrains.kotlin.descriptors.isObject
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
-import org.jetbrains.kotlin.diagnostics.reportOn
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.classKind
@@ -62,15 +69,8 @@ import org.jetbrains.kotlin.fir.declarations.hasAnnotation
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClass
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassId
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
-import org.jetbrains.kotlin.fir.declarations.utils.effectiveVisibility
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
-import org.jetbrains.kotlin.fir.declarations.utils.isConst
 import org.jetbrains.kotlin.fir.declarations.utils.isExtension
-import org.jetbrains.kotlin.fir.declarations.utils.isInline
-import org.jetbrains.kotlin.fir.declarations.utils.isOverride
-import org.jetbrains.kotlin.fir.declarations.utils.isSuspend
 import org.jetbrains.kotlin.fir.declarations.utils.nameOrSpecialName
-import org.jetbrains.kotlin.fir.declarations.utils.visibility
 import org.jetbrains.kotlin.fir.expressions.FirBlock
 import org.jetbrains.kotlin.fir.expressions.FirClassReferenceExpression
 import org.jetbrains.kotlin.fir.expressions.FirExpression
@@ -131,7 +131,7 @@ internal object BindingContainerCallableChecker :
         annotations.lazyClassKey != null ||
         // Overrides may inherit @Provides from a supertype declaration; checkImpl reports the
         // PROVIDER_OVERRIDES diagnostic on these even when this declaration isn't annotated.
-        declaration.isOverride
+        declaration.isOverride(session)
     if (declaration !is FirConstructor && !isRelevant) return
     session.trace(name = { "BindingContainerCallableChecker(${declaration.symbol.callableId})" }) {
       checkImpl(declaration, source, annotations)
@@ -179,7 +179,7 @@ internal object BindingContainerCallableChecker :
       // Check if this is overriding a provider parent here and error if so. Otherwise people could
       // sneak these by!
       // If we ever wanted to allow providers in the future, this is the check to remove
-      if (declaration.isOverride) {
+      if (declaration.isOverride(session)) {
         val overridesAProvider =
           declaration.symbol.directOverriddenSymbolsSafe().any {
             it.isAnnotatedWithAny(session, classIds.providesAnnotations)
@@ -245,7 +245,7 @@ internal object BindingContainerCallableChecker :
       }
 
       // Suspend checks: @Binds and @Multibinds cannot be suspend (no body to suspend in)
-      if (declaration is FirFunction && declaration.isSuspend) {
+      if (declaration is FirFunction && declaration.isSuspend(session)) {
         if (annotations.isProvides && !session.metroFirBuiltIns.options.enableSuspendProviders) {
           reporter.reportOn(
             source,
@@ -339,7 +339,7 @@ internal object BindingContainerCallableChecker :
       if (annotations.isProvides) {
         if (isReifiedProvider) {
           validateReifiedProviderVisibility(declaration, source)
-        } else if (declaration.isInline) {
+        } else if (declaration.isInline(session)) {
           // Inline provides cannot be scoped nor is it useful for them to be private
           if (annotations.scope != null) {
             reporter.reportOn(
@@ -376,7 +376,9 @@ internal object BindingContainerCallableChecker :
 
         containingClassSymbol?.let { containingClass ->
           if (!containingClass.isBindingContainer(session)) {
-            if (containingClass.classKind?.isObject == true && !containingClass.isCompanion) {
+            if (
+              containingClass.classKind?.isObject == true && !containingClass.isCompanion(session)
+            ) {
               // @Provides declarations can't live in non-@BindingContainer objects, this is a
               // common case hit when migrating from Dagger/Anvil and you have a non-contributed
               // @Module, e.g. `@Module object MyModule { /* provides */ }`
@@ -1021,9 +1023,9 @@ internal object BindingContainerCallableChecker :
       is FirLiteralExpression -> true
       is FirClassReferenceExpression -> true
       is FirPropertyAccessExpression ->
-        calleeReference.toResolvedCallableSymbol().isConstPropertyAccess() ||
+        calleeReference.toResolvedCallableSymbol().isConstPropertyAccess(session) ||
           resolvedType.toClassSymbolCompat(session)?.classKind?.isObject == true
-      is FirFunctionCall -> toResolvedCallableSymbol().isConstPropertyAccess()
+      is FirFunctionCall -> toResolvedCallableSymbol().isConstPropertyAccess(session)
       is FirBlock -> {
         val singleStatement = statements.singleOrNull() as? FirReturnExpression ?: return false
         singleStatement.result.isInlineableConstantProviderBody(session)
@@ -1038,12 +1040,12 @@ internal object BindingContainerCallableChecker :
    * `@PublishedApi` member of an internal class without it still isn't published.
    */
   private fun FirCallableSymbol<*>.isPublishedApi(session: FirSession): Boolean {
-    if (isInternalWithoutPublishedApi(visibility, session)) {
+    if (isInternalWithoutPublishedApi(visibility(session), session)) {
       return false
     }
     var current: FirClassLikeSymbol<*>? = getContainingClassSymbol()
     while (current != null) {
-      if (current.isInternalWithoutPublishedApi(current.visibility, session)) {
+      if (current.isInternalWithoutPublishedApi(current.visibility(session), session)) {
         return false
       }
       current = current.getContainingClassSymbol()
@@ -1061,10 +1063,10 @@ internal object BindingContainerCallableChecker :
   }
 
   @OptIn(SymbolInternals::class)
-  private fun FirCallableSymbol<*>?.isConstPropertyAccess(): Boolean {
+  private fun FirCallableSymbol<*>?.isConstPropertyAccess(session: FirSession): Boolean {
     return when (this) {
-      is FirPropertySymbol -> fir.isConst
-      is FirPropertyAccessorSymbol -> propertySymbol.fir.isConst
+      is FirPropertySymbol -> fir.isConst(session)
+      is FirPropertyAccessorSymbol -> propertySymbol.fir.isConst(session)
       else -> false
     }
   }

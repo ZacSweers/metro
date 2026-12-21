@@ -1055,7 +1055,7 @@ internal class ContributionsFirGenerator(
         } ?: false
 
       val canReadContributionDirectly =
-        useDirectBindingDeclarations && classSymbol.isEffectivelyPublicInRawFir()
+        useDirectBindingDeclarations && classSymbol.isEffectivelyPublicInRawFir(session)
       return if (!isSupertypeContribution && !canReadContributionDirectly) {
         mirrorClassesToGenerate.getValue(
           classSymbol.classId.createNestedClassId(MetroIds.Names.BindsMirrorClass),

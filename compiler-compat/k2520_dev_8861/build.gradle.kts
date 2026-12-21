@@ -6,8 +6,8 @@ plugins {
 }
 
 metroArtifact {
-  artifactId.set("compiler-compat-k2520_dev_6103")
-  name.set("Metro Compiler Compat (Kotlin 2.5.20-dev-6103)")
+  artifactId.set("compiler-compat-k2520_dev_8861")
+  name.set("Metro Compiler Compat (Kotlin 2.5.20-dev-8861)")
 }
 
 dependencies {
@@ -17,5 +17,7 @@ dependencies {
   compileOnly(libs.kotlin.stdlib)
   api(project(":compiler-compat"))
   implementation(project(":compiler-compat:k230"))
+  implementation(project(":compiler-compat:k2320"))
+  implementation(project(":compiler-compat:k250_dev_7307"))
   implementation(project(":compiler-compat:k250"))
 }

@@ -14,6 +14,8 @@ import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.copyParameters
 import dev.zacsweers.metro.compiler.fir.generateMemberFunction
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.isCompanion
+import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import dev.zacsweers.metro.compiler.fir.wrapInProviderIfNecessary
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -29,7 +31,6 @@ import org.jetbrains.kotlin.fir.declarations.FirProperty
 import org.jetbrains.kotlin.fir.declarations.FirTypeParameterRef
 import org.jetbrains.kotlin.fir.declarations.builder.buildTypeParameterCopy
 import org.jetbrains.kotlin.fir.declarations.origin
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.plugin.createConstructor
@@ -143,7 +144,7 @@ internal fun FirDeclarationGenerationExtension.buildFactoryCreateFunction(
 
         val containingClassSymbol = context.owner.getContainingClassSymbol()!!
         val ownerToCopyTypeParametersFrom: FirClassSymbol<*> =
-          if (context.owner.isCompanion) {
+          if (context.owner.isCompanion(session)) {
             // companion -> class factory -> original class
             containingClassSymbol.getContainingClassSymbol()!!
           } else {
@@ -255,11 +256,11 @@ internal fun FirClassSymbol<*>.collectAbstractFunctions(
 ): Collection<FirNamedFunctionSymbol>? {
   val scope = factoryScope(session)
   if (exitOnAbstractProperties) {
-    if (scope.collectAllProperties().any { it.isAbstractBeforeStatus() }) {
+    if (scope.collectAllProperties().any { it.isAbstractBeforeStatus(session) }) {
       return null
     }
   }
-  return scope.collectAllFunctions().filter { it.isAbstractBeforeStatus() }
+  return scope.collectAllFunctions().filter { it.isAbstractBeforeStatus(session) }
 }
 
 /**
@@ -268,9 +269,9 @@ internal fun FirClassSymbol<*>.collectAbstractFunctions(
  * factory's members may not have a resolved status yet.
  */
 @OptIn(SymbolInternals::class)
-private fun FirCallableSymbol<*>.isAbstractBeforeStatus(): Boolean {
+private fun FirCallableSymbol<*>.isAbstractBeforeStatus(session: FirSession): Boolean {
   // Resolved statuses and explicit modifiers both set a modality.
-  val modality = rawStatus.modality
+  val modality = rawStatusCompat(session).modality
   if (modality != null) {
     return modality == Modality.ABSTRACT
   }

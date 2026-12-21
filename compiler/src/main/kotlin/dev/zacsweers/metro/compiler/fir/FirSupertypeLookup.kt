@@ -8,7 +8,6 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
-import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
@@ -122,7 +121,7 @@ internal class FirSupertypeLookup(private val session: FirSession) {
       if (outerClass is FirClassSymbol<*>) {
         val companion =
           outerClass.declarationSymbols.filterIsInstance<FirRegularClassSymbol>().firstOrNull {
-            it.isCompanion
+            it.isCompanion(session)
           }
         if (companion != null) {
           val companionClassifierId = nestedClassifierOrNull(companion.classId, qualifiers)

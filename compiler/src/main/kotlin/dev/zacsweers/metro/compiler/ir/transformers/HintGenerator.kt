@@ -19,11 +19,11 @@ import dev.zacsweers.metro.compiler.joinSimpleNames
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
 import org.jetbrains.kotlin.backend.common.extensions.IrGeneratedDeclarationsRegistrar
-import org.jetbrains.kotlin.descriptors.impl.EmptyPackageFragmentDescriptor
 import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.builder.buildPackageDirective
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.builder.buildFile
+import org.jetbrains.kotlin.fir.symbols.impl.FirFileSymbol
 import org.jetbrains.kotlin.ir.builders.declarations.buildFun
 import org.jetbrains.kotlin.ir.builders.declarations.buildValueParameter
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -105,6 +105,8 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
         )
       }
       moduleData = (metadataSourceClass.metadata as FirMetadataSource.Class).fir.moduleData
+      // Kotlin 2.5.20's builder doesn't create a default symbol.
+      symbol = FirFileSymbol()
       origin = FirDeclarationOrigin.Synthetic.PluginFile
       packageDirective = buildPackageDirective {
         packageFqName = MetroIds.FqNames.metroHintsPackage
@@ -124,19 +126,14 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
     */
     val fakeNewPath = Path(metadataSourceClass.fileEntry.name).parent.resolve(fileName)
     val hintFile =
-      IrFileImpl(
+      with(compatContext) {
+        moduleFragment.createFileCompat(
           fileEntry = NaiveSourceBasedFileEntryImpl(fakeNewPath.absolutePathString()),
-          packageFragmentDescriptor =
-            EmptyPackageFragmentDescriptor(
-              moduleFragment.descriptor,
-              MetroIds.FqNames.metroHintsPackage,
-            ),
-          module = moduleFragment,
+          packageName = MetroIds.FqNames.metroHintsPackage,
         )
-        .also {
-          it.metadata = FirMetadataSource.File(firFile)
-          moduleFragment.addFile(it)
-        }
+      }
+    hintFile.metadata = FirMetadataSource.File(firFile)
+    moduleFragment.addFile(hintFile)
     hintFile.addChild(function)
     metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(function)
     // Link the hint back to the source class so source class changes in IC also mark this hint

@@ -82,6 +82,7 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
    * Returns true if the original provides declaration can be called directly (not via factory
    * static method). This requires the function to be public and accessible.
    */
+  context(_: IrMetroContext)
   override fun supportsDirectInvocation(from: IrDeclarationWithVisibility): Boolean {
     return when (val decl = realDeclaration) {
       // For Metro factories, we need to check the actual function's visibility
