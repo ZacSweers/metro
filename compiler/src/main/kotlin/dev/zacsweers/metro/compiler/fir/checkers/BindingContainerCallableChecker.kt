@@ -1032,6 +1032,15 @@ internal object BindingContainerCallableChecker :
     owner: FirClassLikeSymbol<*>?,
     session: FirSession,
   ): Boolean {
+    if (this is FirProperty && getter?.body == null) {
+      // IR can inline the initializer only for constants and direct field reads.
+      val readsFieldDirectly =
+        backingField?.hasAnnotation(MetroIds.ClassIds.JvmField, session) == true
+      if (!readsFieldDirectly && !isConst(session)) {
+        return false
+      }
+    }
+
     val needsReceiver = owner?.classKind?.isObject != true || receiverParameter != null
     val hasValueParameters = this is FirFunction && valueParameters.isNotEmpty()
     val hasArguments = hasValueParameters || contextParameters.isNotEmpty()
@@ -1048,7 +1057,10 @@ internal object BindingContainerCallableChecker :
 
   private fun FirExpression.providerValue(session: FirSession): ProviderValue<FirExpression>? {
     fun reference(symbol: FirClassSymbol<*>?): ProviderValue<FirExpression> =
-      ProviderValue.Reference(this, symbol?.effectiveVisibility(session) == EffectiveVisibility.Public)
+      ProviderValue.Reference(
+        this,
+        symbol?.effectiveVisibility(session) == EffectiveVisibility.Public,
+      )
 
     fun resultClass() = resolvedType.toClassSymbolCompat(session)
 
