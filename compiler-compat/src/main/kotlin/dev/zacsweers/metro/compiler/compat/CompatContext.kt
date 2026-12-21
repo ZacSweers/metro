@@ -118,27 +118,6 @@ public interface CompatContext {
   public fun matchingClassesOrTopLevelFunctions(predicate: LookupPredicate): LookupPredicate =
     predicate
 
-  /**
-   * True if Kotlin can create a single companion object that all requesting compiler plugins share.
-   * Metro requests shared companions for source graphs starting with Kotlin 2.5.20-dev-8861.
-   */
-  public val supportsSharedCompanions: Boolean
-    get() = false
-
-  /**
-   * Returns an extension that requests a shared companion on each class that [needsCompanion]
-   * accepts. Kotlin adds [key] to that companion's origin. Returns null if
-   * [supportsSharedCompanions] is false.
-   */
-  public fun sharedCompanionGenerator(
-    key: GeneratedDeclarationKey,
-    needsCompanion: (FirSession, FirRegularClassSymbol) -> Boolean,
-  ): FirDeclarationGenerationExtension.Factory? = null
-
-  /** The keys of the plugins that requested this shared companion. Empty for other origins. */
-  public val FirDeclarationOrigin.sharedCompanionKeys: Set<GeneratedDeclarationKey>
-    get() = emptySet()
-
   /** Reads the FIR type parameter across lookup tag ABI changes. */
   public fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol
 
@@ -1165,6 +1144,27 @@ public interface CompatContext {
     typeRef: FirTypeRef,
     configuration: TypeResolutionConfiguration,
   ): ConeKotlinType
+
+  /**
+   * True if Kotlin can create a single companion object that all requesting compiler plugins share.
+   * Metro requests shared companions for source graphs starting with Kotlin 2.5.20-dev-8861.
+   */
+  public val supportsSharedCompanions: Boolean
+    get() = false
+
+  /**
+   * Returns an extension that requests a shared companion on each class that [needsCompanion]
+   * accepts. Kotlin adds [key] to that companion's origin. Returns null if
+   * [supportsSharedCompanions] is false.
+   */
+  public fun sharedCompanionGenerator(
+    key: GeneratedDeclarationKey,
+    needsCompanion: (FirSession, FirRegularClassSymbol) -> Boolean,
+  ): FirDeclarationGenerationExtension.Factory? = null
+
+  /** The keys of the plugins that requested this shared companion. Empty for other origins. */
+  public val FirDeclarationOrigin.sharedCompanionKeys: Set<GeneratedDeclarationKey>
+    get() = emptySet()
 }
 
 private class FactoryData(val factory: CompatContext.Factory) {
