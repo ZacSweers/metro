@@ -18,8 +18,10 @@ import dev.zacsweers.metro.compiler.ir.IrContributionData
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
 import dev.zacsweers.metro.compiler.ir.addDeprecatedHiddenAnnotation
+import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
 import dev.zacsweers.metro.compiler.ir.allSupertypesSequence
 import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
@@ -47,6 +49,7 @@ import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.dedupeParameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.populateImplicitClassKey
+import dev.zacsweers.metro.compiler.ir.priority
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
@@ -56,6 +59,7 @@ import dev.zacsweers.metro.compiler.ir.requireScope
 import dev.zacsweers.metro.compiler.ir.scopeAnnotations
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
+import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.joinSimpleNames
@@ -77,10 +81,12 @@ import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
 import org.jetbrains.kotlin.ir.builders.irImplicitCast
+import org.jetbrains.kotlin.ir.builders.irInt
 import org.jetbrains.kotlin.ir.builders.irString
 import org.jetbrains.kotlin.ir.builders.irTemporary
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
+import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
@@ -273,6 +279,14 @@ internal class ContributionIrTransformer(
           if (container.classIdOrFail !in transformedContributions) {
             generateContributionProviderFunctions(container, declaration, bindingContributions)
             transformTopLevelContributionProvider(container, declaration)
+
+            // The provider body transformation copies constructor defaults onto the parameters.
+            for (function in container.functions) {
+              if (function.origin == Origins.MetroContributionCallableDeclaration) {
+                addStaticAnnotations(function)
+                metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(function)
+              }
+            }
           }
           bindingContainerTransformer.findContainer(container)
           data.addBindingContainerContribution(scope, container)
@@ -406,17 +420,6 @@ internal class ContributionIrTransformer(
       }
   }
 
-  private fun IrClass.addMetroContributionAnnotation(scope: ClassId) {
-    addAnnotationCompat(
-      buildAnnotation(symbol, metroSymbols.metroContributionConstructor) { annotation ->
-        lookupClass(scope)?.let { scopeSymbol ->
-          annotation.arguments[0] =
-            pluginContext.createIrBuilder(symbol).kClassReference(scopeSymbol)
-        }
-      },
-    )
-  }
-
   private fun IrClass.addBindingContainerAnnotation() {
     addAnnotationCompat(buildAnnotation(symbol, metroSymbols.bindingContainerConstructor))
   }
@@ -489,6 +492,8 @@ internal class ContributionIrTransformer(
 
     val scopedInstanceType by irLazy { syntheticScopedType(originClass, contributions) }
 
+    // Kotlin metadata exposes these functions as members of the container object.
+    // Give both kinds of provider a dispatch receiver so downstream calls match the emitted code.
     if (useSyntheticScopedProvider && container.functions.none { it.name == scopedFunctionName }) {
       container
         .addFunction {
@@ -498,6 +503,7 @@ internal class ContributionIrTransformer(
           origin = Origins.MetroContributionCallableDeclaration
         }
         .apply {
+          setDispatchReceiver(container.thisReceiverOrFail.copyTo(this))
           addContributionProviderParameters(injectConstructor, isAssistedFactory)
           addAnnotationCompat(buildProvidesAnnotation())
           originClass.scopeAnnotations().firstOrNull()?.let {
@@ -563,6 +569,8 @@ internal class ContributionIrTransformer(
           origin = Origins.MetroContributionCallableDeclaration
         }
         .apply {
+          setDispatchReceiver(container.thisReceiverOrFail.copyTo(this))
+
           if (useSyntheticScopedProvider) {
             addValueParameter(Symbols.Names.instance, scopedInstanceType).apply {
               addAnnotationCompat(buildNamedAnnotation(syntheticQualifierName!!))
@@ -587,6 +595,10 @@ internal class ContributionIrTransformer(
             }
           }
           addAnnotationCompat(buildProvidesAnnotation())
+          if (contribution !is Contribution.ContributesIntoSetBinding) {
+            addMetroContributionAnnotation(scopeClassId, contribution.annotation.priority())
+          }
+
           when (contribution) {
             is Contribution.ContributesIntoSetBinding ->
               addAnnotationCompat(buildIntoSetAnnotation())
@@ -741,7 +753,12 @@ internal class ContributionIrTransformer(
           if (contribution !is Contribution.BindingContribution) continue
           with(contribution) {
             bindsFunctions +=
-              declaration.generateBindingFunction(metroContext, nameAllocator, boundTypeResolver)
+              declaration.generateBindingFunction(
+                metroContext,
+                nameAllocator,
+                boundTypeResolver,
+                scope,
+              )
           }
         }
       }
@@ -981,6 +998,7 @@ internal class ContributionIrTransformer(
         metroContext: IrMetroContext,
         nameAllocator: NameAllocator,
         boundTypeResolver: IrBoundTypeResolver,
+        scope: ClassId,
       ): IrSimpleFunction =
         with(metroContext) {
           val (bindingTypeKey, explicitBindingType) =
@@ -1035,6 +1053,10 @@ internal class ContributionIrTransformer(
           }
             .apply {
               addAnnotationsCompat(buildAnnotations())
+              if (this@BindingContribution !is ContributesIntoSetBinding) {
+                addMetroContributionAnnotation(scope, annotation.priority())
+              }
+
               setDispatchReceiver(parentAsClass.thisReceiver?.copyTo(this))
               addValueParameter(Symbols.Names.instance, annotatedType.defaultType).apply {
                 // TODO any qualifiers? What if we want to qualify the instance type but not the
@@ -1197,4 +1219,18 @@ private fun IrFunction.copyContributionTypeParameters(originClass: IrClass) {
   }
 
   remapTypes(typeRemapperFor(copied.map { it.defaultType }, originClass))
+}
+
+context(context: IrMetroContext)
+private fun IrDeclaration.addMetroContributionAnnotation(scope: ClassId, priority: Int? = null) {
+  val scopeSymbol = lookupClass(scope) ?: reportCompilerBug("Missing contribution scope $scope")
+  addAnnotationCompat(
+    buildAnnotation(symbol, context.metroSymbols.metroContributionConstructor) { annotation ->
+      annotation.arguments[0] = kClassReference(scopeSymbol)
+      // Older runtimes only declare the scope parameter.
+      if (priority != null && annotation.arguments.size > 1) {
+        annotation.arguments[1] = irInt(priority)
+      }
+    },
+  )
 }

@@ -1018,27 +1018,28 @@ internal fun FirAnnotation.isKiaIntoMultibinding(session: FirSession): Boolean =
     as? Boolean ?: false
 
 /**
- * Reads first-party contribution priority, or Anvil's numeric rank when the consuming graph enables
- * interoperability.
+ * Reads first-party contribution priority, or Anvil's numeric rank when the module compiling the
+ * contribution enables Anvil interop.
  */
-internal fun FirAnnotation.priority(
-  session: FirSession,
-  enableAnvilInterop: Boolean = session.metroFirBuiltIns.options.enableDaggerAnvilInterop,
-): Int {
-  val priority =
-    argumentAsOrNull<FirLiteralExpression>(session, Symbols.Names.priority, index = 3)?.value
-      as? Int
-  if (priority != null) return priority
+internal fun FirAnnotation.priority(session: FirSession): Int {
+  fun intArgument(name: Name, index: Int): Int? {
+    val argument = argumentAsOrNull<FirExpression>(session, name, index) ?: return null
+    return with(session.compatContext) {
+      argument.evaluateAsCompat(session, FirLiteralExpression::class)?.value as? Int
+    }
+  }
 
-  if (!enableAnvilInterop) {
+  val priority = intArgument(Symbols.Names.priority, index = 3)
+  if (priority != null) {
+    return priority
+  }
+
+  if (!session.metroFirBuiltIns.options.enableDaggerAnvilInterop) {
     return Int.MIN_VALUE
   }
 
-  return rankArgument(session)?.value as? Int ?: Int.MIN_VALUE
+  return intArgument(Symbols.Names.rank, index = 5) ?: Int.MIN_VALUE
 }
-
-private fun FirAnnotation.rankArgument(session: FirSession) =
-  argumentAsOrNull<FirLiteralExpression>(session, Symbols.Names.rank, index = 5)
 
 internal fun FirAnnotation.bindingArgument(session: FirSession) =
   annotationArgument(session, Symbols.Names.binding, index = 1)

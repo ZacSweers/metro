@@ -379,6 +379,7 @@ private fun generateMirrorFunction(
         }
         body = stubExpressionBody()
         replaceAnnotationsCompat(annotations.mirrorIrConstructorCalls(symbol))
+        copyMetroContribution(targetFunction.ir)
       }
 
   val callableMetadata =

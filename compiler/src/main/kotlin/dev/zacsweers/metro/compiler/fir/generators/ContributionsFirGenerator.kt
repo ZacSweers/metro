@@ -39,6 +39,7 @@ import dev.zacsweers.metro.compiler.fir.mapKeyClassValueExpression
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.predicates
+import dev.zacsweers.metro.compiler.fir.priority
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.fir.referencedClassId
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
@@ -63,6 +64,7 @@ import org.jetbrains.kotlin.fir.caches.FirCache
 import org.jetbrains.kotlin.fir.caches.firCachesFactory
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.builder.buildTypeParameterCopy
+import org.jetbrains.kotlin.fir.declarations.primaryConstructorIfAny
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClass
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
@@ -598,6 +600,16 @@ internal class ContributionsFirGenerator(
     val functionAnnotations = buildList {
       // @Provides
       add(buildProvidesAnnotation())
+
+      if (matchingContribution !is Contribution.ContributesIntoSetBinding) {
+        add(
+          buildMetroContributionAnnotation(
+            buildClassReference(session, scopeClassId),
+            matchingContribution.annotation.priority(session),
+          ),
+        )
+      }
+
       // @IntoSet / @IntoMap if applicable
       when (matchingContribution) {
         is Contribution.ContributesIntoSetBinding -> add(buildIntoSetAnnotation())
@@ -1185,16 +1197,7 @@ internal class ContributionsFirGenerator(
           markAsDeprecatedHidden(session)
 
           val allAnnotations = buildList {
-            // @MetroContribution(scope) - for reference
-            add(
-              buildMetroContributionAnnotation().apply {
-                replaceArgumentMapping(
-                  buildAnnotationArgumentMapping {
-                    this.mapping[Symbols.Names.scope] = scopeArg
-                  },
-                )
-              },
-            )
+            add(buildMetroContributionAnnotation(scopeArg))
             // @Origin(<ContributingClass>::class, context = "contribution_provider")
             add(
               buildOriginAnnotation(
@@ -1280,15 +1283,7 @@ internal class ContributionsFirGenerator(
     scopeArg: FirGetClassCall?,
     generateAsContainer: Boolean,
   ): List<FirAnnotation> = buildList {
-    add(
-      buildMetroContributionAnnotation().apply {
-        if (scopeArg != null) {
-          replaceArgumentMapping(
-            buildAnnotationArgumentMapping { mapping[Symbols.Names.scope] = scopeArg },
-          )
-        }
-      },
-    )
+    add(buildMetroContributionAnnotation(scopeArg))
     // Newer binding contributions are routed as @BindingContainer instead of being merged
     // into the graph as a supertype, so that graphs don't accumulate one supertype per
     // contributing class.
@@ -1315,8 +1310,37 @@ internal class ContributionsFirGenerator(
     return buildSimpleAnnotation { session.metroFirBuiltIns.providesClassSymbol }
   }
 
-  private fun buildMetroContributionAnnotation(): FirAnnotation {
-    return buildSimpleAnnotation { session.metroFirBuiltIns.metroContributionClassSymbol }
+  // Older runtimes only declare the scope parameter.
+  private val supportsContributionPriority by lazy {
+    val marker = session.metroFirBuiltIns.metroContributionClassSymbol
+    val constructor = marker.primaryConstructorIfAny(session)
+    constructor?.valueParameterSymbols.orEmpty().any { it.name == Symbols.Names.priority }
+  }
+
+  private fun buildMetroContributionAnnotation(
+    scope: FirGetClassCall?,
+    priority: Int? = null,
+  ): FirAnnotation {
+    val annotation = buildSimpleAnnotation { session.metroFirBuiltIns.metroContributionClassSymbol }
+    if (scope == null) {
+      return annotation
+    }
+
+    annotation.replaceArgumentMapping(
+      buildAnnotationArgumentMapping {
+        mapping[Symbols.Names.scope] = scope
+        if (priority != null && supportsContributionPriority) {
+          mapping[Symbols.Names.priority] =
+            buildLiteralExpression(
+              source = null,
+              kind = ConstantValueKind.Int,
+              value = priority,
+              setType = true,
+            )
+        }
+      },
+    )
+    return annotation
   }
 
   private fun buildNamedAnnotation(name: String): FirAnnotation {

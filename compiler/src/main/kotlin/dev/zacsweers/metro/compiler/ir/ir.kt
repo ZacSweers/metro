@@ -452,8 +452,7 @@ internal fun IrClass.isBindingContainer(): Boolean {
 }
 
 internal fun <T> IrConstructorCall.constArgumentOfTypeAt(position: Int): T? {
-  if (arguments.isEmpty()) return null
-  return (arguments[position] as? IrConst?)?.valueAs()
+  return (arguments.getOrNull(position) as? IrConst)?.valueAs()
 }
 
 internal fun <T> IrConst.valueAs(): T {
