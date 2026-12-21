@@ -2099,8 +2099,8 @@
 <li>For <code>@InstallIn</code> class-array arguments, use the <code>installInComponents(...)</code> helpers with either a <code>MetroFirTypeResolver</code> or <code>TypeResolveService</code>.</li>
 </ul>
 <h2 id="cache-invariant">Cache Invariant<a class="headerlink" href="#cache-invariant" title="Permanent link">&para;</a></h2>
-<p><code>HiltComponentScopeMapping</code> is intentionally not a shared session component. Each consumer creates its own instance.</p>
-<p>The scope cache only stores successful lookups. A user-defined <code>@DefineComponent</code> may be queried before its annotations are ready in an early phase; caching <code>null</code> would make later phases silently miss that component. Keeping instances local and retrying failed lookups avoids poisoning later consumers such as IR.</p>
+<p><code>HiltComponentScopeMapping</code> keeps its <code>@InstallIn</code> scan local to each consumer. The CLI reuses each scan once the compiler has indexed the declarations. The IDE repeats the scan because it may have resolved more symbols since the previous read.</p>
+<p><code>MetroFirCaches</code> shares successful component-to-scope lookups within the session. An early FIR phase can encounter a user-defined <code>@DefineComponent</code> before its annotations are ready. Leaving the cache empty in that case lets later consumers such as IR retry the lookup.</p>
 <h2 id="hint-modes">Hint Modes<a class="headerlink" href="#hint-modes" title="Permanent link">&para;</a></h2>
 <p>FIR hint generation calls <code>HiltFirDeclarationExtension.getContributionHints()</code> and supports cross-module Metro-only Hilt interop for modules and entry points.</p>
 <p>IR hint generation only visits classes with Metro contribution annotations, so plain Hilt classes do not get Metro hints in that mode. Cross-module Hilt-only inputs are still supported through Hilt&rsquo;s <code>@AggregatedDeps</code> markers. Same-module inputs are handled by the in-round scan.</p>
@@ -2145,7 +2145,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="July 21, 2026 20:10:24 UTC">July 21, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 02:20:20 UTC">December 21, 2026</span>
   </span>
 
     

@@ -9190,6 +9190,7 @@
 <li><strong>[FIR]</strong> Starting with Kotlin <code>2.5.20-dev-6103</code>, top-level function injection no longer causes incremental builds to recompile files that only use <code>@Inject</code> on classes, constructors, or members.</li>
 <li><strong>[FIR]</strong> Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.</li>
 <li><strong>[IR]</strong> <code>Metro/MissingBinding</code> now points out when a direct graph extension declares the requested binding.</li>
+<li><strong>[IR]</strong> When <code>parallel-threads</code> is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.</li>
 <li><strong>[compat]</strong> Use Kotlin&rsquo;s declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin <code>2.5.20-dev-6103</code>.</li>
 <li><strong>[compat]</strong> Use Kotlin&rsquo;s <code>PluginTypeResolver</code> to resolve types in the declaring class&rsquo;s scope starting with Kotlin <code>2.5.20-dev-6103</code>.</li>
 </ul>
@@ -9198,8 +9199,11 @@
 <li><strong>[core]</strong> Fix a bug where classes using Anvil&rsquo;s <code>@ContributesMultibinding</code> or a custom <code>@ContributesIntoSet</code> annotation still required <code>@Inject</code> even with <code>contributesAsInject</code> enabled.</li>
 <li><strong>[core]</strong> <code>contributesAsInject</code> no longer treats Dagger&rsquo;s <code>@ElementsIntoSet</code> or <code>@IntoMap</code> as <code>@Inject</code>.</li>
 <li><strong>[core]</strong> Report a <code>Metro/MultibindingConflict</code> error when <code>@Multibinds</code> declarations for the same set or map disagree on <code>allowEmpty</code>. Omitting <code>allowEmpty</code> is equivalent to setting it to <code>false</code>.</li>
+<li><strong>[Compiler]</strong> Keep separate trace files for FIR sessions and IR fragments that share a module name. Trace filenames now end in <code>-&lt;index&gt;.perfetto-trace</code>.</li>
+<li><strong>[Compiler]</strong> Keep log and lookup entries from every session and fragment in a compilation.</li>
 <li><strong>[FIR]</strong> Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like <code>kotlin.Result</code>, when a declaration or explicit import in the file has the same name.</li>
 <li><strong>[FIR]</strong> Metro incorrectly marked the generated <code>invoke()</code> method for injected composable functions with <code>@Stable</code>. It now uses <code>@NonRestartableComposable</code>.</li>
+<li><strong>[FIR]</strong> Pick up Circuit and Hilt contributions that become visible after the IDE first queries a module.</li>
 <li><strong>[FIR/IR/Circuit]</strong> Fix a <code>ClassCastException</code> when injecting a <code>Map</code> or <code>Lazy&lt;*&gt;</code> into a <code>@CircuitInject</code> class.</li>
 <li><strong>[FIR/IR/Circuit]</strong> Circuit factories now call the secondary constructor marked <code>@Inject</code> when a class has one.</li>
 <li><strong>[IR]</strong> Report duplicate bindings instead of crashing when two accessors on the same <code>@Includes</code> input supply the same binding, such as <code>Lazy&lt;T&gt;</code> and <code>T</code>.</li>
@@ -9212,15 +9216,18 @@
 <li><strong>[IR]</strong> Fix missing bindings when Java graph accessors or Java constructors injected by Dagger request a multibound <code>Set</code> or <code>Map</code>. Previously these could get interpreted as <code>MutableSet</code> or <code>MutableMap</code>.</li>
 <li><strong>[IR]</strong> Fix a <code>ClassCastException</code> when a class implements <code>javax.inject.Provider</code> of itself and is bound to another interface. For example, given <code>class SystemClock : Clock, javax.inject.Provider&lt;SystemClock&gt;</code>, requesting <code>Clock</code> caused Metro to cast the <code>SystemClock</code> instance to <code>dev.zacsweers.metro.Provider</code> and invoke it. The graph now returns the clock directly.</li>
 <li><strong>[IR]</strong> Fix a compiler crash when a graph exposes a generic <code>@GraphExtension.Factory</code> such as <code>ChildGraph.Factory&lt;String&gt;</code>.</li>
+<li><strong>[IR]</strong> Fix a bug where Metro could use more threads than <code>parallel-threads</code> allowed when the Kotlin compiler ran inside another <code>ForkJoinPool</code>.</li>
 <li><strong>[IR]</strong> Fix a compiler crash when runtime tracing is enabled on a sharded graph.</li>
 <li><strong>[IR]</strong> Fix a false <code>SuspiciousUnusedMultibinding</code> warning for collections declared with <code>@Multibinds</code>.</li>
 <li><strong>[IR]</strong> Fix <code>@IntoSet</code> contributions to <code>Set&lt;Set&lt;T&gt;&gt;</code> when the graph also declares a <code>Set&lt;T&gt;</code>.</li>
 <li><strong>[IR]</strong> Fix false duplicate binding errors when a dynamic graph replaces a binding.</li>
 <li><strong>[IR]</strong> Fix scoped dependencies getting separate instances when they&rsquo;re only reachable through a <code>@Provides</code> function returning a map of providers.</li>
+<li><strong>[IR/JS]</strong> Fix an <code>IrPropertySymbolImpl is already bound</code> crash when a multibinding initializer and another property in the same graph shard have the same name.</li>
 <li><strong>[IR/IC]</strong> Fix an <code>AbstractMethodError</code> after adding an accessor to a <code>@GraphExtension</code> in <code>main</code>. Incremental builds now regenerate the extension implementation in graphs that use it from <code>test</code>.</li>
 <li><strong>[IR/IC]</strong> Fix stale bindings after changing <code>@DefaultBinding</code> on a type with multiple implementations.</li>
 <li><strong>[IR/Circuit]</strong> Fix a <code>ClassCastException</code> when generated Circuit factories pass <code>dagger.Lazy</code> or <code>javax.inject.Provider</code> to <code>@CircuitInject</code> classes and functions.</li>
 <li><strong>[IDEA]</strong> Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.</li>
+<li><strong>[IDEA]</strong> The IDE now applies all <code>diagnostic-level</code> overrides in a module. Previously, only the last one took effect.</li>
 </ul>
 <h3 id="contributors">Contributors<a class="headerlink" href="#contributors" title="Permanent link">&para;</a></h3>
 <p>Special thanks to the following contributors for contributing to this release!</p>
@@ -12060,7 +12067,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 01:43:41 UTC">December 21, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 02:27:19 UTC">December 21, 2026</span>
   </span>
 
     

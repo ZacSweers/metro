@@ -2086,16 +2086,18 @@
 <h2 id="the-pipeline">The pipeline<a class="headerlink" href="#the-pipeline" title="Permanent link">&para;</a></h2>
 <p><a href="../../../compiler/src/main/kotlin/dev/zacsweers/metro/compiler/ir/MetroIrPipeline.kt"><code>MetroIrPipeline</code></a> runs core transformations first. These collect source contributions and generate reusable declarations such as factories and members injectors.</p>
 <p>The pipeline then finishes contribution-supertype merges for every regular root graph. An earlier graph can include a later graph. Its hierarchy lookups need to see the later graph&rsquo;s completed supertypes.</p>
-<p>Root graphs are processed one at a time. Each root owns a tree of graph extensions.</p>
+<p>Each root owns a tree of graph extensions. Enabling parallel analysis collects all trees first so that graphs at the same depth can run together. The default inline mode finishes one tree at a time to release its data before preparing the next root.</p>
 <div class="highlight"><pre><span></span><code>flowchart TD
     Core[Run core transformations] --&gt; Headers[Finish all root graph headers]
-    Headers --&gt; Tree[Prepare one root and its extension tree]
-    Tree --&gt; Analyze[Populate and analyze each depth from the bottom up]
-    Analyze --&gt; Generate[Generate code from the parent down]
-    Generate --&gt; Release[Clear inherited graph lookup data]
-    Release --&gt; More{Another root?}
+    Headers --&gt; Tree[Prepare a root and its extension tree]
+    Tree --&gt; Release[Clear inherited graph lookup data]
+    Release --&gt; More{Another root in this batch?}
     More --&gt;|Yes| Tree
-    More --&gt;|No| Flush[Flush incremental compilation tracking]
+    More --&gt;|No| Analyze[Populate and analyze each depth from the bottom up]
+    Analyze --&gt; Generate[Generate each tree from the parent down]
+    Generate --&gt; Next{More roots?}
+    Next --&gt;|Yes| Tree
+    Next --&gt;|No| Flush[Flush incremental compilation tracking]
 </code></pre></div>
 <p>The diagram shows the successful path. Root cleanup also runs after a failure.</p>
 <p><code>Lockable.lock()</code> marks the end of source collection. It&rsquo;s a boolean phase guard. It prevents later structural additions through guarded APIs. Lookup caches can still grow during graph processing on the main compiler thread.</p>
@@ -2118,12 +2120,12 @@
 <li>Prepare <code>FeedGraph</code> and <code>SettingsGraph</code>. Analyze them in parallel. Finish both.</li>
 <li>Prepare, analyze, and finish <code>AppGraph</code>.</li>
 </ol>
-<p>Each batch contains graphs at the same depth. Cousins can share a batch too. Every child finishes before its parent enters a batch.</p>
+<p>Each batch contains graphs at the same depth. Suppose the module also has a second root with a single child. In parallel mode that child runs alongside <code>FeedGraph</code> and <code>SettingsGraph</code>. The two roots then run together. Every child finishes before its parent enters a batch.</p>
 <p>Each child has a <code>UsedKeyCollector</code> for its parent requests. The parent merges those requests before populating its own graph. It also reserves the contextual keys needed by generated parent properties.</p>
 <p><code>ParentContext</code> captures available keys and their ownership. It retains ancestor readers and suspend-binding callbacks. Those callbacks can perform binding lookups. Access therefore stays on the main compiler thread.</p>
 <p>Parent suspend analysis can populate bindings before the parent&rsquo;s own preparation callback runs. Its cached answers track the parent&rsquo;s binding generation. Adding a binding invalidates answers that depended on the earlier graph state.</p>
 <h2 id="one-batch">One batch<a class="headerlink" href="#one-batch" title="Permanent link">&para;</a></h2>
-<p><a href="../../../compiler/src/main/kotlin/dev/zacsweers/metro/compiler/ir/transformers/DependencyGraphTransformer.kt"><code>analyzeGraphTree</code></a> completes three steps for every depth:</p>
+<p><a href="../../../compiler/src/main/kotlin/dev/zacsweers/metro/compiler/ir/transformers/DependencyGraphTransformer.kt"><code>analyzeGraphTrees</code></a> completes three steps for every depth:</p>
 <div class="highlight"><pre><span></span><code>sequenceDiagram
     participant P as Main compiler thread
     participant A as Worker A
@@ -2138,7 +2140,7 @@
     P-&gt;&gt;P: Prepare the next parent depth
 </code></pre></div>
 <p>Worker completion order can vary. Results are collected in the batch&rsquo;s input order. Finishing uses that same order.</p>
-<p>A batch with one graph runs inline. Disabling parallelism also runs all analysis inline. The phase boundaries stay the same.</p>
+<p>A batch with one graph runs inline. Metro creates the pool when the first batch has at least two graphs and parallelism is enabled. It reuses the pool across depths and shuts it down after analysis. Disabling parallelism runs all analysis inline with the same phase boundaries.</p>
 <h3 id="prepare">Prepare<a class="headerlink" href="#prepare" title="Permanent link">&para;</a></h3>
 <p><a href="../../../metro-common/src/main/kotlin/dev/zacsweers/metro/compiler/graph/BindingGraph.kt"><code>MutableBindingGraph.prepareSeal</code></a> uses the existing binding work queue to resolve requested dependencies. It reports missing bindings and seals the graph against further additions.</p>
 <p>Preparation builds sorted adjacency and selects the roots used by analysis. These include explicit accessors and keys kept for children. Disabling unused-binding shrinking also keeps every populated binding.</p>
@@ -2186,7 +2188,7 @@
 <tr>
 <td>Unfiltered inherited parent graph data</td>
 <td><code>BindingLookupCache</code></td>
-<td>Cleared after each root in <code>processGraph</code>&rsquo;s <code>finally</code> block</td>
+<td>Cleared in <code>prepareRoot</code> after building the initial binding graphs for one tree</td>
 </tr>
 <tr>
 <td>Cached type remappers</td>
@@ -2211,7 +2213,7 @@
 <p>External declaration lookup remains lazy. <a href="../../../compiler/src/main/kotlin/dev/zacsweers/metro/compiler/ir/MetroDeclarations.kt"><code>MetroDeclarations</code></a> can load factories and members injectors from dependencies. Its lookup methods must stay on the main compiler thread.</p>
 <p>Tracing still has its own synchronization. The graph schedule doesn&rsquo;t require a context-wide cache lock.</p>
 <h2 id="generating-code">Generating code<a class="headerlink" href="#generating-code" title="Permanent link">&para;</a></h2>
-<p>Code generation starts after the root&rsquo;s whole tree has finished validation. It runs on the main compiler thread from the parent down.</p>
+<p>Code generation starts after validation finishes for all trees in the batch. It runs on the main compiler thread in root declaration order. Each parent is generated before its children.</p>
 <p>The parent must create its binding properties before a child can reference them. A child&rsquo;s parent-context token is resolved against those completed properties. Map and provider wrappers must match the contextual key used when the property was stored.</p>
 <p>The two orders serve different dependencies:</p>
 <table>
@@ -2239,8 +2241,8 @@
 <p><a href="../../../compiler/src/main/kotlin/dev/zacsweers/metro/compiler/collectionUtil.kt"><code>parallelMap</code></a> joins every submitted task before returning or throwing. The first failure in input order is rethrown. Distinct later failures are attached as suppressed exceptions.</p>
 <p>A failing task doesn&rsquo;t immediately cancel the other tasks. They must finish or observe cancellation through their checks. The pipeline can&rsquo;t resume compiler lookups while an earlier batch is still running.</p>
 <p>A hard binding cycle is returned as analysis data. Finishing turns it into a compiler diagnostic. Other analysis failures propagate after the batch has drained.</p>
-<p><code>processGraph</code> handles <code>ExitProcessingException</code> after the error has been reported. It clears inherited graph data in <code>finally</code>. Unexpected exceptions propagate out of the pipeline.</p>
-<p>Finishing can stop early after an error. The join guarantee applies to worker completion. It doesn&rsquo;t promise a diagnostic from every remaining graph.</p>
+<p>An <code>ExitProcessingException</code> means Metro has already reported a diagnostic. The affected tree skips the rest of its work. Other roots continue through validation and generation. <code>prepareRoot</code> clears inherited graph data in <code>finally</code> even when preparation fails. Unexpected exceptions propagate out of the pipeline.</p>
+<p>All workers finish before the compiler reports a cycle. Later graphs in that tree may have no diagnostics if the compiler skips them after the error.</p>
 <h2 id="shared-code-and-future-changes">Shared code and future changes<a class="headerlink" href="#shared-code-and-future-changes" title="Permanent link">&para;</a></h2>
 <p>The phase API lives in <code>metro-common</code>. It uses generic graph types and has no dependency on IR classes. <code>MutableBindingGraph.prepareSeal()</code> is the entry point for both compiler and IDE callers. A caller that runs everything inline can use the three phases directly:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">val</span><span class="w"> </span><span class="nv">prepared</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">graph</span><span class="p">.</span><span class="na">prepareSeal</span><span class="p">(</span><span class="n">roots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">roots</span><span class="p">)</span>
@@ -2249,7 +2251,7 @@
 </code></pre></div>
 <p>The IR adapter owns compiler-specific preparation and finishing. The compiler sends each seal&rsquo;s <code>analysisInput</code> to <code>analyzePreparedGraph</code> on a worker and passes the output to <code>finish</code>.</p>
 <p>Every IR object belongs to the thread that runs the pipeline. Trace and cancellation callbacks must remain safe on workers.</p>
-<p>Parallel work is limited by the width of each tree level. A chain of extensions has one graph per level and gets no parallel analysis from this scheduler. A wide level can use more workers. Binding resolution, IR validation, and generation stay on the main compiler thread.</p>
+<p>Parallel work is limited by the number of graphs at each depth across all roots. A single chain of extensions runs inline. Two independent chains can run side by side at each depth they share. Binding resolution, IR validation, and generation stay on the main compiler thread.</p>
 <p>Compile-time performance needs measurement on representative graphs. This design doesn&rsquo;t establish a speedup by itself. Compare preparation, analysis, finishing, allocation, and total compile time when changing the boundary.</p>
 
 
@@ -2273,7 +2275,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 25, 2026 21:23:42 UTC">November 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 02:20:20 UTC">December 21, 2026</span>
   </span>
 
     
