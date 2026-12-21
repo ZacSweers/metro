@@ -95,7 +95,6 @@ public class MetroFirExtensionRegistrar(
     // Register the composite declaration generator that includes external extensions
     +compositeDeclarationGenerator()
 
-    // Ask Kotlin to create source graph companions on versions with shared companions.
     val companionGenerator =
       compatContext.sharedCompanionGenerator(
         Keys.MetroGraphCreatorsObjectDeclaration,
