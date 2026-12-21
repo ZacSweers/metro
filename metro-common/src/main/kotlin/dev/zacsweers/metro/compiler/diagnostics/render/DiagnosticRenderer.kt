@@ -635,6 +635,10 @@ public class DiagnosticRenderer(
     renderNoteLine(writer, label, style, note.text, context)
   }
 
+  /**
+   * Renders a labeled note. Line breaks in [text] start a new line under the note's text, and each
+   * of those lines keeps its own leading spaces as extra indent.
+   */
   private fun renderNoteLine(
     writer: LineWriter,
     label: String,
@@ -642,15 +646,24 @@ public class DiagnosticRenderer(
     text: Text,
     context: RenderContext,
   ) {
+    val textIndent = SECTION_INDENT + label.length + 1
+    val lines = text.resolve(context).splitLines()
+
     writer.line(
       buildList {
         add(Run(label, style))
         add(Run(" "))
-        addAll(text.resolve(context))
+        addAll(lines.first())
       },
       indent = SECTION_INDENT,
-      hangingIndent = SECTION_INDENT + label.length + 1,
+      hangingIndent = textIndent,
     )
+
+    for (line in lines.drop(1)) {
+      // The writer drops leading spaces, so a nested line carries them as indent.
+      val nestedIndent = textIndent + line.leadingSpaces()
+      writer.line(line, indent = nestedIndent)
+    }
   }
 
   /** Cycle node names render emphasized unless the span already carries a style. */
@@ -669,6 +682,42 @@ private fun MetroDiagnostic.titleRuns(severityStyle: Style, context: RenderConte
     add(Run(" "))
     addAll(title.resolve(context))
   }
+
+/** Splits runs at line breaks. Each line keeps the styles of the runs it came from. */
+private fun List<Run>.splitLines(): List<List<Run>> {
+  val lines = mutableListOf<List<Run>>()
+  var current = mutableListOf<Run>()
+
+  for (run in this) {
+    val parts = run.text.split('\n')
+    for ((index, part) in parts.withIndex()) {
+      if (index > 0) {
+        lines += current
+        current = mutableListOf()
+      }
+      if (part.isNotEmpty()) {
+        current += Run(part, run.style)
+      }
+    }
+  }
+  lines += current
+
+  return lines
+}
+
+/** Counts the spaces before a line's first visible character. */
+private fun List<Run>.leadingSpaces(): Int {
+  var count = 0
+  for (run in this) {
+    val spaces = run.text.takeWhile { it == ' ' }.length
+    count += spaces
+    if (spaces < run.text.length) {
+      break
+    }
+  }
+
+  return count
+}
 
 private data class SourceFrameItem(
   val span: DiagnosticSpan,

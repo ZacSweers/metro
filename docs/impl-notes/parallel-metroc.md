@@ -108,7 +108,7 @@ Workers receive only the `AnalysisInput` and return an `AnalysisOutput`. Both ho
 
 ### Finish
 
-`PreparedGraphSeal.finish` maps the output's ids back to keys on the main compiler thread. It runs cycle callbacks and reports any hard cycle. It validates reachable bindings and assigns binding indices.
+`PreparedGraphSeal.finish` maps the output's ids back to keys on the main compiler thread. It runs cycle callbacks and reports any hard cycle. It validates reachable bindings.
 
 `IrBindingGraph` then finishes its IR-specific validation and reporting. It computes generation data such as shard assignments. It also releases the graph's binding lookup state.
 
@@ -183,13 +183,15 @@ Finishing can stop early after an error. The join guarantee applies to worker co
 
 ## Shared code and future changes
 
-The phase API lives in `metro-common`. It uses generic graph types and has no dependency on IR classes. `MutableBindingGraph.prepareSeal()` is the entry point for both compiler and IDE callers. A caller that runs everything inline can use the three phases directly:
+The phase API lives in `metro-common`. It uses generic graph types and has no dependency on IR classes. `MutableBindingGraph.prepareSeal()` is the entry point for both compiler and IDE callers. A caller that runs everything inline can call `MutableBindingGraph.seal()` or use the three phases directly:
 
 ```kotlin
 val prepared = graph.prepareSeal(roots = roots)
 val analysis = prepared.analyze()
-val topology = prepared.finish(analysis)
+val result = prepared.finish(analysis)
 ```
+
+`finish` returns a `GraphTopology`, or a `FinishResult.HardCycle` when it reported a hard cycle.
 
 The IR adapter owns compiler-specific preparation and finishing. The compiler sends each seal's `analysisInput` to `analyzePreparedGraph` on a worker and passes the output to `finish`.
 

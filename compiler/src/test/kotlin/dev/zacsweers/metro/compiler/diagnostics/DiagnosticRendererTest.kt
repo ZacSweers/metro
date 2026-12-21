@@ -164,6 +164,30 @@ class DiagnosticRendererTest {
   }
 
   @Test
+  fun `notes with line breaks align each line under the note text`() {
+    val diagnostic =
+      MetroDiagnostic(
+        id = MetroDiagnosticId.GENERIC,
+        severity = MetroSeverity.ERROR,
+        title = textOf("Title"),
+        notes = listOf(Note.help("Either:\n  - Do one thing, or\n  - Do another.")),
+        includeDocsUrl = false,
+      )
+
+    assertThat(plain.render(diagnostic))
+      .isEqualTo(
+        """
+        [Metro/Error] Title
+
+          help: Either:
+                  - Do one thing, or
+                  - Do another.
+        """
+          .trimIndent(),
+      )
+  }
+
+  @Test
   fun `chains wrap at arrows keeping each step intact`() {
     val items = (1..12).map { textOf("SomeReasonablyLongTypeName$it") }
     val diagnostic =

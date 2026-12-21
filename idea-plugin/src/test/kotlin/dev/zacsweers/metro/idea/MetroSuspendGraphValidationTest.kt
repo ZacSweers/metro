@@ -115,6 +115,31 @@ class MetroSuspendGraphValidationTest : BasePlatformTestCase() {
     assertTrue(help, "Make the return type `suspend () -> Database`" in help)
   }
 
+  fun testNonSuspendAccessorHelpRendersEachOptionOnItsOwnLine() {
+    val result =
+      validate(
+        """
+        class Database
+
+        @DependencyGraph interface AppGraph {
+          val database: Database
+          @Provides suspend fun provideDatabase(): Database = Database()
+        }
+        """,
+      )
+
+    val lines = result.diagnostics.single().render().lines()
+    val helpStart = lines.indexOf("  help: Either:")
+    assertTrue(lines.joinToString("\n"), helpStart >= 0)
+    assertEquals(
+      listOf(
+        "          - Mark this accessor as `suspend fun` so it can await suspend dependencies, or",
+        "          - Make the return type `suspend () -> Database`.",
+      ),
+      lines.subList(helpStart + 1, helpStart + 3),
+    )
+  }
+
   fun testParentScopedBindingCarriesTransitiveSuspendIntoChild() {
     // Cache is not directly suspend. Its suspendness only exists through the parent's resolution
     // of Database, so the child's delegated node must resolve it through the parent view.
