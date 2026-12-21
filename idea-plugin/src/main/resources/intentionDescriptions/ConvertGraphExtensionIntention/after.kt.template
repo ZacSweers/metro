@@ -1,0 +1,12 @@
+import dev.zacsweers.metro.*
+
+@DependencyGraph(AppScope::class)
+interface AppGraph : ChildGraphDependencies
+
+@DependencyGraph(ChildScope::class)
+interface ChildGraph {
+  @DependencyGraph.Factory
+  fun interface Factory {
+    fun create(@Includes dependencies: ChildGraphDependencies): ChildGraph
+  }
+}

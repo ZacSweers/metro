@@ -110,6 +110,78 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
     }
   }
 
+  fun testExtensionConversionOnlyEditsParentsThatMergeItsFactory() {
+    val librarySource =
+      """
+      package lib
+      import dev.zacsweers.metro.*
+      @DependencyGraph(AppScope::class) interface LibraryGraph
+      """
+        .trimIndent()
+    val library = fixture.addFileToProject("library/lib/LibraryGraph.kt", librarySource)
+    val app =
+      fixture.addFileToProject(
+        "indirectApp/test/Graph.kt",
+        "package test\nimport dev.zacsweers.metro.*\n@DependencyGraph(AppScope::class) interface AppGraph",
+      )
+    val bridge =
+      fixture.addFileToProject(
+        "bridge/test/Child.kt",
+        """
+        package test
+        import dev.zacsweers.metro.*
+        interface ChildDependencies
+        @GraphExtension interface Child {
+          @ContributesTo(AppScope::class)
+          @GraphExtension.Factory interface Factory { fun create(): Child }
+        }
+        """
+          .trimIndent(),
+      )
+    fixture.configureFromExistingVirtualFile(bridge.virtualFile)
+    fixture.editor.caretModel.moveToOffset(bridge.text.indexOf("Child {"))
+    fixture.project.service<MetroResolutionService>().awaitIndex(bridge)
+    fixture.launchAction(fixture.findSingleIntention("Convert graph extension to standalone graph"))
+    assertTrue(app.text, "AppGraph : ChildDependencies" in app.text)
+    assertEquals(librarySource, library.text)
+  }
+
+  fun testExtensionConversionRequiresInputsVisibleFromTheExtension() {
+    val child =
+      fixture.addFileToProject(
+        "library/lib/Child.kt",
+        """
+        package lib
+        import dev.zacsweers.metro.*
+        import kotlin.reflect.KClass
+
+        @Qualifier annotation class For(val type: KClass<*>)
+        interface ChildDependencies
+        @GraphExtension interface Child
+        """
+          .trimIndent(),
+      )
+    fixture.addFileToProject(
+      "app/test/Graph.kt",
+      """
+      package test
+      import dev.zacsweers.metro.*
+      import lib.*
+
+      class Settings
+      @DependencyGraph interface AppGraph {
+        fun child(@Provides @For(Settings::class) settings: String): Child
+      }
+      """
+        .trimIndent(),
+    )
+    checkNotNull(ModuleUtilCore.findModuleForPsiElement(child)).addKotlinStdlibLibrary()
+    fixture.configureFromExistingVirtualFile(child.virtualFile)
+    fixture.editor.caretModel.moveToOffset(child.text.lastIndexOf("Child"))
+    fixture.project.service<MetroResolutionService>().awaitIndex(child)
+    assertEmpty(fixture.filterAvailableIntentions("Convert graph extension to standalone graph"))
+  }
+
   fun testModuleFacetAdditionalArgumentsOverrideProjectOptions() {
     val file =
       fixture.addFileToProject(
