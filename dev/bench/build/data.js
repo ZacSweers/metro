@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797839504920,
+  "lastUpdate": 1797843354776,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31136,6 +31136,62 @@ window.BENCHMARK_DATA = {
             "value": 16429.542,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -2.50%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "4c447b55~1",
+          "message": "[before] Use one Kotlin compiler adapter per compilation an",
+          "timestamp": "2026-12-21T07:58:42Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/4c447b550335b03a19cd1bc5aeae0f3e2cdc8ffa"
+        },
+        "date": 1797843354776,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 18237.097,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "4c447b550335b03a19cd1bc5aeae0f3e2cdc8ffa",
+          "message": "[after] Use one Kotlin compiler adapter per compilation an",
+          "timestamp": "2026-12-21T07:58:42Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/4c447b550335b03a19cd1bc5aeae0f3e2cdc8ffa"
+        },
+        "date": 1797843354777,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 18977.477000000003,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +4.06%"
           }
         ]
       }
