@@ -33,6 +33,23 @@ import org.jetbrains.kotlin.name.FqName
  * compileOnly. Consumers must provide androidx.collection (and androidx.tracing for the tracing
  * package) on their own classpath.
  */
+public interface BindingGraph<
+  Type : Any,
+  TypeKey : BaseTypeKey<Type, *, TypeKey>,
+  ContextualTypeKey : BaseContextualTypeKey<Type, TypeKey, ContextualTypeKey>,
+  Binding : BaseBinding<Type, TypeKey, ContextualTypeKey>,
+  BindingStackEntry : BaseBindingStack.BaseEntry<Type, TypeKey, ContextualTypeKey>,
+  BindingStack : BaseBindingStack<*, Type, TypeKey, BindingStackEntry, BindingStack>,
+> {
+  public val bindings: ScatterMap<TypeKey, Binding>
+
+  public operator fun get(key: TypeKey): Binding?
+
+  public operator fun contains(key: TypeKey): Boolean
+}
+
+// TODO instead of implementing BindingGraph, maybe just make this a builder and have build()
+//  produce one?
 public open class MutableBindingGraph<
   Type : Any,
   TypeKey : BaseTypeKey<Type, *, TypeKey>,
@@ -103,11 +120,11 @@ public open class MutableBindingGraph<
    * skips its missing-binding report for that key.
    */
   private val reportsMissingKeyElsewhere: (TypeKey) -> Boolean = { false },
-) {
+) : BindingGraph<Type, TypeKey, ContextualTypeKey, Binding, BindingStackEntry, BindingStack> {
   private val mutableBindings = MutableScatterMap<TypeKey, Binding>(256)
 
   /** A live view of the bindings populated during setup and [prepareSeal]. */
-  public val bindings: ScatterMap<TypeKey, Binding>
+  override val bindings: ScatterMap<TypeKey, Binding>
     get() = mutableBindings
 
   private val reportedMissingKeys = mutableSetOf<TypeKey>()
@@ -839,9 +856,9 @@ public open class MutableBindingGraph<
     errorReporter.report(diagnostic, bindingStack, directBindings + contributions)
   }
 
-  public operator fun get(key: TypeKey): Binding? = bindings[key]
+  override operator fun get(key: TypeKey): Binding? = bindings[key]
 
-  public operator fun contains(key: TypeKey): Boolean = bindings.containsKey(key)
+  override operator fun contains(key: TypeKey): Boolean = bindings.containsKey(key)
 
   public fun reportMissingBinding(typeKey: TypeKey, bindingStack: BindingStack) {
     if (reportsMissingKeyElsewhere(typeKey)) {
