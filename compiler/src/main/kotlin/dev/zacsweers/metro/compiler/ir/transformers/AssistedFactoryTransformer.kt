@@ -102,13 +102,10 @@ internal class AssistedFactoryTransformer(
 
   private val factoryClasses = mutableListOf<IrClass>()
 
-  fun collect(declaration: IrClass): Boolean {
-    if (!declaration.isAnnotatedWithAny(metroSymbols.assistedFactoryAnnotations)) {
-      return false
+  fun collect(declaration: IrClass) {
+    if (declaration.isAnnotatedWithAny(metroSymbols.assistedFactoryAnnotations)) {
+      factoryClasses += declaration
     }
-
-    factoryClasses += declaration
-    return true
   }
 
   fun generate(): Map<IrClass, GeneratedAssistedFactory> {

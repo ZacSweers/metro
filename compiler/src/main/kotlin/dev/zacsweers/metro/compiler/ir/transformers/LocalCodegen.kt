@@ -76,9 +76,9 @@ internal class LocalCodegen(
 
       log { "Reading ${declaration.kotlinFqName}" }
       trace("DefaultBindingMirror") { defaultBindingMirrorTransformer.visitClass(declaration) }
-      val hasMembers = membersInjectorTransformer.collect(declaration)
-      val hasConstructor = injectedClassTransformer.collect(declaration)
-      val isAssisted = assistedFactoryTransformer.collect(declaration)
+      membersInjectorTransformer.collect(declaration)
+      injectedClassTransformer.collect(declaration)
+      assistedFactoryTransformer.collect(declaration)
       val isGraph = declaration.isAnnotatedWithAny(metroSymbols.classIds.graphLikeAnnotations)
       val isContainer = declaration.isBindingContainer()
       collector.collect(declaration, isGraph, isContainer)
@@ -104,15 +104,8 @@ internal class LocalCodegen(
         return false
       }
 
-      val hasInjection = hasMembers || hasConstructor
-      val needsContainer =
-        when {
-          isGraph || isContainer -> true
-          !hasBindings -> false
-          isAssisted || hasInjection -> collector.hasCandidate(declaration)
-          else -> true
-        }
-      if (needsContainer) {
+      val explicitContainer = isGraph || isContainer
+      if (explicitContainer || hasBindings) {
         candidates += declaration
       }
 

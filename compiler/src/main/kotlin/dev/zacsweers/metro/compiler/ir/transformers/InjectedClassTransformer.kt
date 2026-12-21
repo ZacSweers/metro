@@ -93,18 +93,17 @@ internal class InjectedClassTransformer(
 
   private val constructors = mutableListOf<IrConstructor>()
 
-  fun collect(declaration: IrClass): Boolean {
+  fun collect(declaration: IrClass) {
     val constructor =
-      declaration.findInjectableConstructor(onlyUsePrimaryConstructor = false) ?: return false
+      declaration.findInjectableConstructor(onlyUsePrimaryConstructor = false) ?: return
 
     // Contribution providers handle construction in both generation modes.
     // @ExposeImplBinding opts out of this skip.
     if (declaration.usesContributionProviderPath(options, metroSymbols.classIds)) {
-      return false
+      return
     }
 
     constructors += constructor
-    return true
   }
 
   fun generate(): Map<IrClass, ClassFactory> {

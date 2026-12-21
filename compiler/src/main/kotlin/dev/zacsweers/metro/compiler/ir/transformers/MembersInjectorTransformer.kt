@@ -126,14 +126,13 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
   private val localInjectors = mutableMapOf<IrClass, IrClass>()
 
   /** Keep only classes that have an injector. Inherited members count in IR-only mode. */
-  fun collect(declaration: IrClass): Boolean {
+  fun collect(declaration: IrClass) {
     if (declaration.classId == null) {
-      return false
+      return
     }
 
-    val injector = declaration.localInjectorClass() ?: return false
+    val injector = declaration.localInjectorClass() ?: return
     localInjectors[declaration] = injector
-    return true
   }
 
   fun generate(): Map<IrClass, MemberInjectClass> {

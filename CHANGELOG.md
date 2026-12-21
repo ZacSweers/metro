@@ -60,6 +60,7 @@ Changelog
 - **[IR]** Fix missing bindings inherited by a contributed interface when Metro generates graph classes in IR.
 - **[IR]** Dynamic graphs and their factories now see contributions declared later in the same module.
 - **[IR]** Fix a missing binding error when injecting a `@BindingContainer` that a library uses in a dynamic graph.
+- **[IR]** Fix a compiler crash when a graph inherits a provider from a class with injected members.
 - **[IR]** Fix a missing binding when an `@AssistedFactory` uses both `@ContributesTo` and `@ContributesBinding` for the same scope with `generateClassesInIr` enabled.
 - **[IR]** Fix `createDynamicGraph()` throwing `UnsupportedOperationException` in a contributed class's default constructor argument.
 - **[IR]** Fix a compiler crash for dynamic graphs with many contributions.
