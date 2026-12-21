@@ -24,6 +24,7 @@
         "renderedKey": "Value",
         "name": "inheritedValue",
         "isProperty": false,
+        "declaringType": "BinaryParent",
         "isDeferrable": false
       },
       {
@@ -31,6 +32,7 @@
         "renderedKey": "Value",
         "name": "inherited",
         "isProperty": true,
+        "declaringType": "BinaryParent",
         "isDeferrable": false
       },
       {
@@ -38,6 +40,7 @@
         "renderedKey": "Value",
         "name": "sourceValue",
         "isProperty": true,
+        "declaringType": "SourceParent",
         "isDeferrable": false
       }
     ],

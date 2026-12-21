@@ -104,6 +104,8 @@ internal class BindingGraphGenerator(
             bindingLookupCache = bindingLookupCache,
             decisionCapture = decisionCapture,
             dynamicTypeKeys = node.dynamicTypeKeys.keys,
+            // Reports name the ancestor each inherited binding came from.
+            trackInheritedFrom = reportsDir != null && node.parentGraph != null,
           )
         }
 
@@ -131,11 +133,19 @@ internal class BindingGraphGenerator(
         }
     }
 
-    fun putBinding(typeKey: IrTypeKey, isLocallyDeclared: Boolean, binding: IrBinding) {
-      bindingLookup.putBinding(binding, isLocallyDeclared = isLocallyDeclared)
+    fun putBinding(
+      binding: IrBinding,
+      inheritedFrom: IrClass? = null,
+      isLocallyDeclared: Boolean = inheritedFrom == null,
+    ) {
+      bindingLookup.putBinding(
+        binding,
+        isLocallyDeclared = isLocallyDeclared,
+        inheritedFrom = inheritedFrom,
+      )
 
       if (options.enableFullBindingGraphValidation) {
-        graph.addBinding(typeKey, binding, bindingStack)
+        graph.addBinding(binding.typeKey, binding, bindingStack)
       }
     }
 
@@ -148,7 +158,7 @@ internal class BindingGraphGenerator(
           reportableDeclaration = node.sourceGraph,
           token = null, // indicates self-binding, code gen uses thisReceiver
         )
-      putBinding(graphInstanceBinding.typeKey, isLocallyDeclared = false, graphInstanceBinding)
+      putBinding(graphInstanceBinding, isLocallyDeclared = false)
     }
 
     // Mapping of supertypes to aliased bindings
@@ -204,7 +214,6 @@ internal class BindingGraphGenerator(
 
     // Collect all inherited data from extended nodes in a single pass
     val inheritedData = trace("Collect inherited data") { collectInheritedData(node) }
-    val inheritedProviderFactories = inheritedData.providerFactories
     bindingLookup.registerGraphLevels(
       ownKeys = node.directlyProvidedKeys,
       inheritedKeyDepths = inheritedData.keyDepths,
@@ -214,11 +223,9 @@ internal class BindingGraphGenerator(
     // Priority can compare a generated provider against an alias for the same contribution.
     val providerFactoryCandidates = buildList {
       node.providerFactories.values.flatten().forEach { factory ->
-        add(ProviderFactoryCandidate(factory, isLocallyDeclared = true))
+        add(ProviderFactoryCandidate(factory))
       }
-      inheritedProviderFactories.forEach { (_, factory) ->
-        add(ProviderFactoryCandidate(factory, isLocallyDeclared = false))
-      }
+      addAll(inheritedData.providerFactories)
     }
     // Keep local provenance when the same declaration is also inherited.
     .distinctBy { it.factory }
@@ -226,12 +233,10 @@ internal class BindingGraphGenerator(
     // Collect binds candidates (flatten from lists).
     val bindsCallableCandidates = buildList {
       node.bindsCallables.values.flatten().forEach { callable ->
-        add(BindsCallableCandidate(callable, isLocallyDeclared = true))
+        add(BindsCallableCandidate(callable))
       }
       // Add inherited from extended nodes (already collected in single pass).
-      inheritedData.bindsCallables.forEach { (_, callable) ->
-        add(BindsCallableCandidate(callable, isLocallyDeclared = false))
-      }
+      addAll(inheritedData.bindsCallables)
     }
     // Keep local provenance when the same declaration is also inherited.
     .distinctBy { it.callable }
@@ -243,7 +248,7 @@ internal class BindingGraphGenerator(
 
     // Dynamic generic candidates go in first. The loops below skip the bindings they replace.
     if (node.dynamicTypeKeys.isNotEmpty()) {
-      for ((providerFactory, isLocallyDeclared) in providerFactoryCandidates) {
+      for ((providerFactory, declaringGraph) in providerFactoryCandidates) {
         if (providerFactory !is ProviderFactory.Metro) {
           continue
         }
@@ -251,27 +256,27 @@ internal class BindingGraphGenerator(
         val isDynamicGeneric = providerFactory.isGeneric && providerFactory.isDynamic
         if (isDynamicGeneric && providerFactory !in lowerPriorityDeclarations) {
           bindingLookup.registerGenericBindingCandidate(
-            GenericBindingCandidate.Provider(providerFactory, isLocallyDeclared, isDynamic = true),
+            GenericBindingCandidate.Provider(providerFactory, declaringGraph, isDynamic = true),
           )
         }
       }
 
-      for ((bindsCallable, isLocallyDeclared) in bindsCallableCandidates) {
+      for ((bindsCallable, declaringGraph) in bindsCallableCandidates) {
         val isDynamicGeneric = bindsCallable.isGeneric && bindsCallable.isDynamic
         if (isDynamicGeneric && bindsCallable !in lowerPriorityDeclarations) {
           bindingLookup.registerGenericBindingCandidate(
-            GenericBindingCandidate.Binds(bindsCallable, isLocallyDeclared, isDynamic = true),
+            GenericBindingCandidate.Binds(bindsCallable, declaringGraph, isDynamic = true),
           )
         }
       }
     }
 
     val ownProviderFactoryCount = node.providerFactories.values.sumOf { it.size }
-    val inheritedProviderFactoryCount = inheritedProviderFactories.size
+    val inheritedProviderFactoryCount = inheritedData.providerFactories.size
     trace(
       "Collect provider factories (own=$ownProviderFactoryCount, inh=$inheritedProviderFactoryCount)",
     ) {
-      for ((providerFactory, isLocallyDeclared) in providerFactoryCandidates) {
+      for ((providerFactory, declaringGraph) in providerFactoryCandidates) {
         if (providerFactory in lowerPriorityDeclarations) {
           decisionCapture?.rejected(
             providerFactory.typeKey,
@@ -306,11 +311,7 @@ internal class BindingGraphGenerator(
           // The dynamic ones were registered before this loop.
           if (!isDynamic) {
             bindingLookup.registerGenericBindingCandidate(
-              GenericBindingCandidate.Provider(
-                providerFactory,
-                isLocallyDeclared,
-                isDynamic = false,
-              ),
+              GenericBindingCandidate.Provider(providerFactory, declaringGraph, isDynamic = false),
             )
           }
 
@@ -352,7 +353,7 @@ internal class BindingGraphGenerator(
         val binding = providerFactory.providedBinding
 
         // Add the binding to the lookup (duplicates tracked as lists)
-        putBinding(binding.typeKey, isLocallyDeclared = isLocallyDeclared, binding)
+        putBinding(binding, inheritedFrom = declaringGraph)
       }
     }
 
@@ -373,7 +374,7 @@ internal class BindingGraphGenerator(
         }
       }
 
-      for ((bindsCallable, isLocallyDeclared) in bindsCallableCandidates) {
+      for ((bindsCallable, declaringGraph) in bindsCallableCandidates) {
         if (bindsCallable in lowerPriorityDeclarations) {
           decisionCapture?.rejected(
             bindsCallable.typeKey,
@@ -402,7 +403,7 @@ internal class BindingGraphGenerator(
           // The dynamic ones were registered before the provider loop.
           if (!isDynamic) {
             bindingLookup.registerGenericBindingCandidate(
-              GenericBindingCandidate.Binds(bindsCallable, isLocallyDeclared, isDynamic = false),
+              GenericBindingCandidate.Binds(bindsCallable, declaringGraph, isDynamic = false),
             )
           }
 
@@ -451,7 +452,7 @@ internal class BindingGraphGenerator(
           }
 
         // Add the binding to the lookup (duplicates tracked as lists)
-        putBinding(binding.typeKey, isLocallyDeclared = isLocallyDeclared, binding)
+        putBinding(binding, inheritedFrom = declaringGraph)
       }
     }
 
@@ -491,7 +492,7 @@ internal class BindingGraphGenerator(
                 isGraphInput = true,
               )
 
-            putBinding(binding.typeKey, isLocallyDeclared = true, binding)
+            putBinding(binding)
             // Track as locally declared for unused key reporting
             bindingLookup.trackDeclaredKey(paramTypeKey)
 
@@ -533,7 +534,7 @@ internal class BindingGraphGenerator(
               reportableDeclaration = declaration,
               isGraphInput = isGraphInput,
             )
-          putBinding(binding.typeKey, isLocallyDeclared = isGraphInput, binding)
+          putBinding(binding, isLocallyDeclared = isGraphInput)
           // Track as locally declared for unused key reporting (only if it's a graph input)
           if (isGraphInput) {
             bindingLookup.trackDeclaredKey(typeKey)
@@ -602,7 +603,7 @@ internal class BindingGraphGenerator(
         // TODO warning?
         if (superTypeKey !in bindingLookup && superTypeKey !in node.dynamicTypeKeys) {
           val binding = IrBinding.Alias(superTypeKey, aliasedType, null, Parameters.empty())
-          putBinding(binding.typeKey, isLocallyDeclared = false, binding)
+          putBinding(binding, isLocallyDeclared = false)
         }
       }
     }
@@ -698,7 +699,7 @@ internal class BindingGraphGenerator(
                   IrTypeKey(parent.symbol.starProjectedType, parent.qualifierAnnotation()),
                 accessor = accessor.accessor.ir,
               )
-            putBinding(binding.typeKey, false, binding)
+            putBinding(binding, isLocallyDeclared = false)
           }
         }
       }
@@ -725,7 +726,7 @@ internal class BindingGraphGenerator(
                 declaration,
                 isGraphInput = true,
               )
-            putBinding(binding.typeKey, isLocallyDeclared = true, binding)
+            putBinding(binding)
             // Track as locally declared for unused key reporting
             bindingLookup.trackDeclaredKey(depNodeKey)
           }
@@ -753,7 +754,7 @@ internal class BindingGraphGenerator(
               typeKey = contextualTypeKey.typeKey,
               contextualTypeKey = contextualTypeKey,
             )
-          putBinding(binding.typeKey, isLocallyDeclared = true, binding)
+          putBinding(binding)
           // Record a lookup for IC
           trackFunctionCall(node.sourceGraph, irGetter)
           trackFunctionCall(node.sourceGraph, getterToUse)
@@ -794,7 +795,7 @@ internal class BindingGraphGenerator(
                 reportableDeclaration = parentNode.sourceGraph,
                 token = token,
               )
-            putBinding(binding.typeKey, isLocallyDeclared = false, binding)
+            putBinding(binding, isLocallyDeclared = false)
 
             // Add the original type too as an alias
             val regularGraph = parentNode.sourceGraph.sourceGraphIfMetroGraph
@@ -932,7 +933,7 @@ internal class BindingGraphGenerator(
       boundTypeKey = providerFactory.rawTypeKey,
       contributionScope = contributionScope,
       mapKey = providerFactory.annotations.mapKey,
-      isLocallyDeclared = isLocallyDeclared,
+      isLocallyDeclared = declaringGraph == null,
       priorityProcessing = priorityProcessing,
     )
   }
@@ -961,7 +962,7 @@ internal class BindingGraphGenerator(
       boundTypeKey = bindsCallable.rawTarget,
       contributionScope = contributionScope,
       mapKey = bindsCallable.callableMetadata.annotations.mapKey,
-      isLocallyDeclared = isLocallyDeclared,
+      isLocallyDeclared = declaringGraph == null,
       priorityProcessing = priorityProcessing,
     )
   }
@@ -1116,7 +1117,7 @@ internal class BindingGraphGenerator(
             val candidate =
               GenericBindingCandidate.Provider(
                 factory,
-                isLocallyDeclared = false,
+                declaringGraph = extendedNode.sourceGraph,
                 isDynamic = isDynamicInParent,
               )
 
@@ -1129,17 +1130,18 @@ internal class BindingGraphGenerator(
             }
 
             levelGenericCandidates += candidate
-            providerFactories.add(RawProviderFactoryEntry(key, factory, isDynamicInParent))
-            providerFactoryKeys.add(key)
           } else if (factory.annotations.isScoped) {
             // Scoped parent bindings live on the graph that owns their scope, but they still
             // shadow farther ancestor bindings for the same key. Graph extensions resolve them
             // through the parent context instead of inheriting the factory directly.
             providerFactoryKeys.add(key)
-          } else {
-            providerFactories.add(RawProviderFactoryEntry(key, factory, isDynamicInParent))
-            providerFactoryKeys.add(key)
+            continue
           }
+
+          providerFactories.add(
+            RawProviderFactoryEntry(key, factory, isDynamicInParent, extendedNode.sourceGraph),
+          )
+          providerFactoryKeys.add(key)
         }
       }
 
@@ -1185,7 +1187,7 @@ internal class BindingGraphGenerator(
             val candidate =
               GenericBindingCandidate.Binds(
                 callable,
-                isLocallyDeclared = false,
+                declaringGraph = extendedNode.sourceGraph,
                 isDynamic = isDynamicInParent,
               )
 
@@ -1201,7 +1203,9 @@ internal class BindingGraphGenerator(
           }
 
           bindsCallableKeys.add(key)
-          bindsCallables.add(RawBindsCallableEntry(key, callable, isDynamicInParent))
+          bindsCallables.add(
+            RawBindsCallableEntry(key, callable, isDynamicInParent, extendedNode.sourceGraph),
+          )
         }
       }
 
@@ -1287,11 +1291,11 @@ private class RawInheritedGraphData(
     directlyProvidedKeys: Set<IrTypeKey>,
     decisionCapture: BindingDecisionCapture?,
   ): InheritedGraphData {
-    val outProviderFactories = mutableSetOf<Pair<IrTypeKey, ProviderFactory>>()
-    val outBindsCallables = mutableListOf<Pair<IrTypeKey, BindsCallable>>()
-    for ((key, factory, isDynamicInParent) in providerFactories) {
+    val outProviderFactories = mutableSetOf<ProviderFactoryCandidate>()
+    val outBindsCallables = mutableListOf<BindsCallableCandidate>()
+    for ((key, factory, isDynamicInParent, declaringGraph) in providerFactories) {
       if (isDynamicInParent || key !in directlyProvidedKeys) {
-        outProviderFactories.add(key to factory)
+        outProviderFactories.add(ProviderFactoryCandidate(factory, declaringGraph))
       } else {
         decisionCapture?.rejected(
           key,
@@ -1300,9 +1304,9 @@ private class RawInheritedGraphData(
         )
       }
     }
-    for ((key, callable, isDynamicInParent) in bindsCallables) {
+    for ((key, callable, isDynamicInParent, declaringGraph) in bindsCallables) {
       if (isDynamicInParent || key !in directlyProvidedKeys) {
-        outBindsCallables.add(key to callable)
+        outBindsCallables.add(BindsCallableCandidate(callable, declaringGraph))
       } else {
         decisionCapture?.rejected(
           key,
@@ -1324,26 +1328,32 @@ private class RawInheritedGraphData(
   }
 }
 
+/** A parent provider factory. [declaringGraph] is the source graph of the ancestor that has it. */
 private data class RawProviderFactoryEntry(
   val key: IrTypeKey,
   val factory: ProviderFactory,
   val isDynamicInParent: Boolean,
+  val declaringGraph: IrClass,
 )
 
+/** A parent binds callable. [declaringGraph] is the source graph of the ancestor that has it. */
 private data class RawBindsCallableEntry(
   val key: IrTypeKey,
   val callable: BindsCallable,
   val isDynamicInParent: Boolean,
+  val declaringGraph: IrClass,
 )
 
+/** A provider factory to register. [declaringGraph] is null when this graph declares it. */
 private data class ProviderFactoryCandidate(
   val factory: ProviderFactory,
-  val isLocallyDeclared: Boolean,
+  val declaringGraph: IrClass? = null,
 )
 
+/** A binds callable to register. [declaringGraph] is null when this graph declares it. */
 private data class BindsCallableCandidate(
   val callable: BindsCallable,
-  val isLocallyDeclared: Boolean,
+  val declaringGraph: IrClass? = null,
 )
 
 private data class PriorityCandidate(
@@ -1363,8 +1373,8 @@ private data class PriorityConflictKey(
  * allParentGraphs.
  */
 private data class InheritedGraphData(
-  val providerFactories: Set<Pair<IrTypeKey, ProviderFactory>>,
-  val bindsCallables: List<Pair<IrTypeKey, BindsCallable>>,
+  val providerFactories: Set<ProviderFactoryCandidate>,
+  val bindsCallables: List<BindsCallableCandidate>,
   val multibindsCallables: Set<MultibindsCallable>,
   val optionalKeys: Map<IrTypeKey, Set<BindsOptionalOfCallable>>,
   val supertypeAliases: Map<IrTypeKey, IrTypeKey>,

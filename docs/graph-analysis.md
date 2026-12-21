@@ -17,6 +17,12 @@ metro {
 
 This enables the compiler to export graph metadata during compilation.
 
+To enable reports for one build without changing the build script, pass the `metro.reportsDestination` Gradle property. Its value is a path relative to the build directory.
+
+```bash
+./gradlew :app:compileKotlin --rerun -Pmetro.reportsDestination=metro
+```
+
 ## Binding explanations
 
 Graph metadata includes `bindingExplanations`. These use the same decision model and reason codes as the IDE's **Why this Metro binding?** action. The aggregated metadata and `analysis.json` include these records. Reports also cover generated child and dynamic graphs.
@@ -98,6 +104,10 @@ Generates interactive HTML visualizations of your dependency graphs. Each file i
 
 Open the HTML files directly in a browser. They work offline and have no external dependencies.
 
+### `generate<Target><Compilation>MetroGraphDependencies`
+
+Generates a `Dependencies` interface for a graph extension. It has no global task. See [Generating graph dependencies interfaces](#generating-graph-dependencies-interfaces).
+
 ### Updating Existing Commands
 
 Existing commands using the global task names remain valid and run all compilations. Use the scoped names above when you want to target one compilation.
@@ -105,6 +115,62 @@ Existing commands using the global task names remain valid and run all compilati
 Update report readers to use the compilation's output directory. For example, `build/reports/metro/graphMetadata.json` moves to `build/reports/metro/internalDebug/graphMetadata.json` for Android `internalDebug`. Global tasks also write separate reports for each compilation.
 
 The global names now refer to aggregate tasks. Move typed task configuration to a scoped task, such as `tasks.named<GenerateGraphHtmlTask>("generateMainMetroGraphHtml")`. To configure HTML reports for all compilations, use `tasks.withType<GenerateGraphHtmlTask>().configureEach { ... }`. The same applies to `GenerateGraphMetadataTask` and `AnalyzeGraphTask`.
+
+## Generating graph dependencies interfaces
+
+Use this task to move a [graph extension](dependency-graphs.md#graph-extensions) to a standalone `@DependencyGraph`. It reads the graph reports and generates an interface with an accessor for each binding the extension takes from its ancestor graphs. The parent graph implements the interface, and the standalone graph takes it as an [`@Includes`](dependency-graphs.md#includes) factory parameter.
+
+The task reads reports, so reports must be enabled. The compile task needs `--rerun` because the Kotlin Gradle plugin doesn't track `reportsDestination` as an input.
+
+```bash
+./gradlew :app:compileKotlin --rerun :app:generateMainMetroGraphDependencies --graph=LoggedInGraph -Pmetro.reportsDestination=metro
+```
+
+For `com.example.LoggedInGraph`, this writes `LoggedInGraphDependencies.kt` next to the file that declares `LoggedInGraph`. A nested extension like `AppGraph.LoggedInGraph` gets `AppGraphLoggedInGraphDependencies`. The task prints the path of each file it writes. It overwrites only files it generated before.
+
+| Option | Description |
+|--------|-------------|
+| `--graph=<name>` | The extension to generate for. Use its fully qualified name, or its simple or nested name when that's unambiguous. You can repeat it. |
+| `--all` | Generates for every extension in the compilation. |
+| `--output-dir=<dir>` | Writes files under this directory in package layout. A relative path resolves against the project directory. |
+| `--visibility=public\|internal` | The interface's visibility. The default is `public`. |
+| `--explicit-api`, `--no-explicit-api` | Keeps or drops explicit `public` modifiers. The default follows the project's explicit API mode. |
+| `--contribute` | Adds `@ContributesTo` with the parent graph's aggregation scope. |
+| `--preview` | Prints each file and its path. It doesn't write files. |
+
+Pass exactly one of `--graph` or `--all`.
+
+If the extension's source file isn't in the project, like an extension declared in another module, the task writes to `build/generated/metro/graphDependencies/{target}/{compilation}/`. Move the file next to the extension's source.
+
+### Converting the extension
+
+1. Make each parent graph implement the interface. With `--contribute`, the interface is contributed to the parent's scope instead. This option needs exactly one aggregation scope that every parent shares.
+2. If the interface KDoc says that a parent already declares an accessor, add `override` to that declaration.
+3. Change `@GraphExtension` to `@DependencyGraph`, and change `@GraphExtension.Factory` to `@DependencyGraph.Factory`.
+4. Add an `@Includes` parameter of the interface type to the factory's create function.
+5. Update the call sites that create the extension. Pass the parent graph to the new factory.
+
+```kotlin
+@DependencyGraph(LoggedInScope::class)
+interface LoggedInGraph {
+  @DependencyGraph.Factory
+  interface Factory {
+    fun create(@Includes dependencies: LoggedInGraphDependencies): LoggedInGraph
+  }
+}
+
+val loggedInGraph = createGraphFactory<LoggedInGraph.Factory>().create(appGraph)
+```
+
+### Manual changes
+
+The interface KDoc and the task output add notes for these cases:
+
+- A multibinding with contributions from both a parent and the extension. The interface leaves it out. Move the parent's contributions into the standalone graph.
+- An inherited `@Provides` or `@Binds` declaration that uses a binding the extension provides. The parent must provide that binding too. Otherwise, move the declaration into the standalone graph.
+- An injected parent graph. The parent exposes itself through an accessor. Consider injecting the bindings it uses instead.
+
+After the move, contributions to the extension's scope merge in the module that declares the graph. The parent also no longer closes the graph's resources when the parent closes.
 
 ## Open Reports in the Browser
 

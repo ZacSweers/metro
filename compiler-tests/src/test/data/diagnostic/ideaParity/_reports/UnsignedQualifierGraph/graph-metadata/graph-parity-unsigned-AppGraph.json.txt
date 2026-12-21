@@ -166,6 +166,9 @@
     {
       "key": "@parity/unsigned/ByteId(UByte\"255\") kotlin/String",
       "renderedKey": "@parity.unsigned.ByteId(255) kotlin.String",
+      "qualifierParameters": [
+        "value"
+      ],
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "provideByteMax",
@@ -182,6 +185,9 @@
     {
       "key": "@parity/unsigned/IntId(UInt\"4294967295\") kotlin/String",
       "renderedKey": "@parity.unsigned.IntId(4294967295) kotlin.String",
+      "qualifierParameters": [
+        "value"
+      ],
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "provideIntMax",
@@ -198,6 +204,9 @@
     {
       "key": "@parity/unsigned/LongId(ULong\"18446744073709551615\") kotlin/String",
       "renderedKey": "@parity.unsigned.LongId(18446744073709551615) kotlin.String",
+      "qualifierParameters": [
+        "value"
+      ],
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "provideLongMax",
@@ -214,6 +223,9 @@
     {
       "key": "@parity/unsigned/ShortId(UShort\"65535\") kotlin/String",
       "renderedKey": "@parity.unsigned.ShortId(65535) kotlin.String",
+      "qualifierParameters": [
+        "value"
+      ],
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "provideShortMax",

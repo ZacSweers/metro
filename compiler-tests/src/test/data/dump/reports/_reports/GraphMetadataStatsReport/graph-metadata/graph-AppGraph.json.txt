@@ -35,6 +35,7 @@
         "renderedKey": "A",
         "name": "a",
         "isProperty": true,
+        "declaringType": "ContributedA",
         "isDeferrable": false
       },
       {
@@ -42,6 +43,7 @@
         "renderedKey": "B",
         "name": "b",
         "isProperty": true,
+        "declaringType": "ContributedB",
         "isDeferrable": false
       },
       {
@@ -49,6 +51,7 @@
         "renderedKey": "C",
         "name": "c",
         "isProperty": true,
+        "declaringType": "ContributedC",
         "isDeferrable": false
       }
     ],

@@ -15,6 +15,7 @@ import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.typeIdentity
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.reportCompilerBug
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrTypeParameter
 import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
@@ -39,7 +40,14 @@ internal sealed class GenericBindingCandidate {
   abstract val patternKey: IrTypeKey
 
   /** True if the graph declares this candidate itself. Inherited candidates are false. */
-  abstract val isLocallyDeclared: Boolean
+  val isLocallyDeclared: Boolean
+    get() = declaringGraph == null
+
+  /**
+   * The source graph of the ancestor this candidate was inherited from. It's null when the graph
+   * declares the candidate itself.
+   */
+  abstract val declaringGraph: IrClass?
 
   /**
    * True if a dynamic graph got this candidate from a dynamic binding container. A dynamic
@@ -363,7 +371,7 @@ internal sealed class GenericBindingCandidate {
 
   class Provider(
     val providerFactory: ProviderFactory.Metro,
-    override val isLocallyDeclared: Boolean,
+    override val declaringGraph: IrClass?,
     override val isDynamic: Boolean,
   ) : GenericBindingCandidate() {
     override val patternKey: IrTypeKey
@@ -385,7 +393,7 @@ internal sealed class GenericBindingCandidate {
 
   class Binds(
     val bindsCallable: BindsCallable,
-    override val isLocallyDeclared: Boolean,
+    override val declaringGraph: IrClass?,
     override val isDynamic: Boolean,
   ) : GenericBindingCandidate() {
     override val patternKey: IrTypeKey
