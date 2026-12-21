@@ -14,7 +14,16 @@ import org.jetbrains.kotlin.ir.visitors.IrVisitor
  * Records the outer member containing each graph intrinsic. Lowering that member after local
  * generation restores the scopes of nested lambdas, local classes and initializers.
  */
-internal class GraphIntrinsicCalls(private val symbols: Symbols) : IrVisitor<Unit, Unit>() {
+internal class GraphIntrinsicCalls(symbols: Symbols) : IrVisitor<Unit, Unit>() {
+  private val intrinsics by irLazy {
+    setOf(
+      symbols.metroCreateGraph,
+      symbols.metroCreateGraphFactory,
+      symbols.metroCreateDynamicGraph,
+      symbols.metroCreateDynamicGraphFactory,
+      symbols.asContribution,
+    )
+  }
   private val owners = linkedSetOf<IrDeclaration>()
   private var found = false
 
@@ -37,14 +46,12 @@ internal class GraphIntrinsicCalls(private val symbols: Symbols) : IrVisitor<Uni
       return
     }
 
-    when (expression.symbol) {
-      symbols.metroCreateGraph,
-      symbols.metroCreateGraphFactory,
-      symbols.metroCreateDynamicGraph,
-      symbols.metroCreateDynamicGraphFactory,
-      symbols.asContribution -> found = true
-      else -> expression.acceptChildren(this, data)
+    if (expression.symbol in intrinsics) {
+      found = true
+      return
     }
+
+    expression.acceptChildren(this, data)
   }
 
   /** Factory helpers and compatibility bridges can copy a default before its source is lowered. */
