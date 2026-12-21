@@ -91,7 +91,6 @@ import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.declarations.IrTypeAlias
 import org.jetbrains.kotlin.ir.declarations.IrTypeParameter
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
@@ -174,53 +173,54 @@ internal class BindingContainerTransformer(
     trace("Iterate declarations") {
       // Only index nested factories when this container declares a provider.
       val factoryClasses by irLazy { declaration.indexProviderFactoryClasses() }
-      declaration.declarations
-        .toList() // Defensive copy as we may add to this list if we generate provider factories
-        .asSequence()
-        // Skip (fake) overrides, we care only about the original declaration because those have
-        // default values
-        .filterNot { it.isFakeOverride }
-        .filterNot { it is IrConstructor || it is IrTypeAlias }
-        .forEach { nestedDeclaration ->
-          when (nestedDeclaration) {
-            is IrProperty -> {
-              val getter = nestedDeclaration.getter ?: return@forEach
-              val metroFunction =
-                trace("metroFunctionOf property ${nestedDeclaration.name}") {
-                  metroFunctionOf(getter)
-                }
-              if (metroFunction.annotations.isProvides) {
-                providerFactories[nestedDeclaration.callableId] =
-                  trace("visitProperty ${nestedDeclaration.name}") {
-                    visitProperty(nestedDeclaration, metroFunction, factoryClasses)
-                  }
+
+      // Provider generation appends factories to the end of this list.
+      val members = declaration.declarations
+      for (index in members.indices) {
+        val nestedDeclaration = members[index]
+        if (nestedDeclaration.isFakeOverride) {
+          continue
+        }
+
+        when (nestedDeclaration) {
+          is IrProperty -> {
+            val getter = nestedDeclaration.getter ?: continue
+            val metroFunction =
+              trace("metroFunctionOf property ${nestedDeclaration.name}") {
+                metroFunctionOf(getter)
               }
-            }
-            is IrSimpleFunction -> {
-              val metroFunction =
-                trace("metroFunctionOf function ${nestedDeclaration.name}") {
-                  metroFunctionOf(nestedDeclaration)
+            if (metroFunction.annotations.isProvides) {
+              providerFactories[nestedDeclaration.callableId] =
+                trace("visitProperty ${nestedDeclaration.name}") {
+                  visitProperty(nestedDeclaration, metroFunction, factoryClasses)
                 }
-              if (metroFunction.annotations.isProvides) {
-                providerFactories[nestedDeclaration.callableId] =
-                  trace("visitFunction ${nestedDeclaration.name}") {
-                    visitFunction(nestedDeclaration, metroFunction, factoryClasses)
-                  }
-              }
-            }
-            is IrClass if
-              (nestedDeclaration.isCompanionObject &&
-                !(isGraph && nestedDeclaration.implements(declaration.classIdOrFail)))
-             -> {
-              // Include companion object refs
-              trace("Companion recursion ${nestedDeclaration.name}") {
-                generateContainer(nestedDeclaration)?.providerFactories?.let {
-                  providerFactories.putAll(it.values.associateBy { it.callableId })
-                }
-              }
             }
           }
+
+          is IrSimpleFunction -> {
+            val metroFunction =
+              trace("metroFunctionOf function ${nestedDeclaration.name}") {
+                metroFunctionOf(nestedDeclaration)
+              }
+            if (metroFunction.annotations.isProvides) {
+              providerFactories[nestedDeclaration.callableId] =
+                trace("visitFunction ${nestedDeclaration.name}") {
+                  visitFunction(nestedDeclaration, metroFunction, factoryClasses)
+                }
+            }
+          }
+
+          is IrClass if nestedDeclaration.isCompanionObject -> {
+            val implementsGraph = isGraph && nestedDeclaration.implements(declaration.classIdOrFail)
+            if (implementsGraph) {
+              continue
+            }
+
+            val companion = generateContainer(nestedDeclaration) ?: continue
+            providerFactories.putAll(companion.providerFactories)
+          }
         }
+      }
     }
 
     val bindingContainerAnnotation =

@@ -100,13 +100,23 @@ internal class AssistedFactoryTransformer(
   private val externalImpls = mutableMapOf<ClassId, AssistedFactoryImpl>()
   private val implementations = mutableMapOf<IrClass, GeneratedAssistedFactory>()
 
-  fun generate(classes: List<IrClass>): Map<IrClass, GeneratedAssistedFactory> {
-    for (declaration in classes) {
-      if (declaration.isAnnotatedWithAny(metroSymbols.assistedFactoryAnnotations)) {
-        implementations[declaration] = generateImplClass(declaration)
-      }
+  private val factoryClasses = mutableListOf<IrClass>()
+
+  fun collect(declaration: IrClass): Boolean {
+    if (!declaration.isAnnotatedWithAny(metroSymbols.assistedFactoryAnnotations)) {
+      return false
     }
 
+    factoryClasses += declaration
+    return true
+  }
+
+  fun generate(): Map<IrClass, GeneratedAssistedFactory> {
+    for (declaration in factoryClasses) {
+      implementations[declaration] = generateImplClass(declaration)
+    }
+
+    factoryClasses.clear()
     return implementations
   }
 

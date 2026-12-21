@@ -58,8 +58,7 @@ internal class MetroIrPipeline(
     log("Starting IR processing of ${moduleFragment.name.asString()}")
     try {
       trace("Metro compiler") {
-        val discovery = trace("Discover declarations") { ModuleDiscovery.scan(moduleFragment) }
-        val local = trace("Generate local declarations") { localCodegen.generate(discovery) }
+        val local = trace("Generate local declarations") { localCodegen.generate(moduleFragment) }
         val processing = processingFactory.create(local.index)
         val syntheticGraphs =
           trace("Lower graph intrinsics") {

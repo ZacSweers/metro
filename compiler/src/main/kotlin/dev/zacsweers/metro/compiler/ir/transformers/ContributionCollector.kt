@@ -8,7 +8,6 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.LocalContributions
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.contributionMarkerScopeOrNull
-import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isBindingContainer
 import dev.zacsweers.metro.compiler.ir.requireScope
 import dev.zacsweers.metro.compiler.ir.transformers.ContributionIrTransformer.Contribution
@@ -33,20 +32,22 @@ internal class ContributionCollector(
   private val contributions = LocalContributions.Builder()
   private val candidates = mutableMapOf<IrClass, MutableList<ClassId>>()
   val graphs = mutableListOf<IrClass>()
-  val generatedContainers = mutableListOf<IrClass>()
+  private val firMarkers = mutableListOf<IrClass>()
+  private val sources = mutableMapOf<IrClass, Set<Contribution>>()
+  private val generatedContainers = mutableListOf<IrClass>()
 
-  fun collect(declaration: IrClass) {
+  fun collect(declaration: IrClass, isGraph: Boolean, isContainer: Boolean) {
     trace("Visit ${declaration.name}") {
       when {
         declaration.origin == Origins.MetroContributionClassDeclaration -> {
-          trace("Transform and collect contribution") { collectFirMarker(declaration) }
+          firMarkers += declaration
         }
 
-        declaration.isAnnotatedWithAny(metroSymbols.classIds.graphLikeAnnotations) -> {
+        isGraph -> {
           graphs += declaration
         }
 
-        declaration.isBindingContainer() -> {
+        isContainer -> {
           trace("Collect contributions from container") {
             val annotations =
               declaration.annotationsIn(metroSymbols.classIds.contributesToAnnotations)
@@ -56,11 +57,28 @@ internal class ContributionCollector(
           }
         }
 
-        options.generateClassesInIr -> {
-          trace("Collect contributions from source class") { collectSourceClass(declaration) }
+        options.generateClassesInIr && !declaration.isEffectivelyPrivate() -> {
+          val bindings = generator.findContributions(declaration)
+          if (bindings != null) {
+            sources[declaration] = bindings
+          }
         }
       }
     }
+  }
+
+  /** Contributions can depend on mirrors, injectors and assisted factories from later files. */
+  fun generate(): List<IrClass> {
+    for (marker in firMarkers) {
+      trace("Transform and collect contribution") { collectFirMarker(marker) }
+      generatedContainers += marker
+    }
+
+    for ((declaration, bindings) in sources) {
+      trace("Collect contributions from source class") { collectSourceClass(declaration, bindings) }
+    }
+
+    return generatedContainers
   }
 
   private fun collectFirMarker(declaration: IrClass) {
@@ -77,12 +95,7 @@ internal class ContributionCollector(
     }
   }
 
-  private fun collectSourceClass(declaration: IrClass) {
-    if (declaration.isEffectivelyPrivate()) {
-      return
-    }
-
-    val bindings = generator.findContributions(declaration) ?: return
+  private fun collectSourceClass(declaration: IrClass, bindings: Set<Contribution>) {
     val byScope = bindings.groupBy { it.annotation.requireScope() }
     for ((scope, scopedContributions) in byScope) {
       // The source may also supply providers. The container pass decides whether it does.
@@ -106,7 +119,7 @@ internal class ContributionCollector(
     }
   }
 
-  fun hasCandidate(declaration: IrClass): Boolean = declaration in candidates
+  fun hasCandidate(declaration: IrClass): Boolean = declaration in sources
 
   fun finish(containers: Map<IrClass, BindingContainer>): LocalContributions {
     for ((declaration, scopes) in candidates) {

@@ -123,21 +123,41 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
   private val externalInjectors = mutableMapOf<ClassId, Optional<MemberInjectClass>>()
   private val injectorParamsByClass = mutableMapOf<ClassId, List<Parameters>>()
 
-  fun generate(classes: List<IrClass>): Map<IrClass, MemberInjectClass> {
-    // A subclass calls the helpers on its base classes. Generate those helpers first,
-    // even if their source files come later.
-    val remaining = classes.toMutableSet()
+  private val localInjectors = mutableMapOf<IrClass, IrClass>()
+
+  /** Keep only classes that have an injector. Inherited members count in IR-only mode. */
+  fun collect(declaration: IrClass): Boolean {
+    if (declaration.classId == null) {
+      return false
+    }
+
+    val injector = declaration.localInjectorClass() ?: return false
+    localInjectors[declaration] = injector
+    return true
+  }
+
+  fun generate(): Map<IrClass, MemberInjectClass> {
+    // A subclass calls helpers on its ancestors, including those declared in later files.
     fun generateInOrder(declaration: IrClass) {
-      if (!remaining.remove(declaration)) {
+      if (declaration in injectors) {
         return
       }
 
-      declaration.superClass?.let(::generateInOrder)
-      val injector = generateInjector(declaration) ?: return
-      injectors[declaration] = injector
+      val injectorClass = localInjectors[declaration] ?: return
+      var parent = declaration.superClass
+      while (parent != null && parent !in localInjectors) {
+        parent = parent.superClass
+      }
+
+      if (parent != null) {
+        generateInOrder(parent)
+      }
+
+      injectors[declaration] = generateInjector(declaration, injectorClass)
     }
 
-    classes.forEach(::generateInOrder)
+    localInjectors.keys.forEach(::generateInOrder)
+    localInjectors.clear()
     return injectors
   }
 
@@ -245,9 +265,8 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     return createMembersInjectorShell(this, parameters)
   }
 
-  private fun generateInjector(declaration: IrClass): MemberInjectClass? {
-    val injectedClassId = declaration.classId ?: return null
-    val injectorClass = declaration.localInjectorClass() ?: return null
+  private fun generateInjector(declaration: IrClass, injectorClass: IrClass): MemberInjectClass {
+    val injectedClassId = declaration.classIdOrFail
     val helperOwner = injectorClass.factoryHelperDeclarationContainer()
     val memberInjectClass =
       trace("computeMemberInjectClass") {

@@ -77,6 +77,7 @@ import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
+import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.name.Name
 
@@ -90,21 +91,30 @@ internal class InjectedClassTransformer(
 
   private val factories = mutableMapOf<IrClass, ClassFactory>()
 
-  fun generate(classes: List<IrClass>): Map<IrClass, ClassFactory> {
-    for (declaration in classes) {
-      val constructor =
-        declaration.findInjectableConstructor(onlyUsePrimaryConstructor = false) ?: continue
+  private val constructors = mutableListOf<IrConstructor>()
 
-      // Contribution providers handle construction in both generation modes.
-      // @ExposeImplBinding opts out of this skip.
-      if (declaration.usesContributionProviderPath(options, metroSymbols.classIds)) {
-        continue
-      }
+  fun collect(declaration: IrClass): Boolean {
+    val constructor =
+      declaration.findInjectableConstructor(onlyUsePrimaryConstructor = false) ?: return false
 
+    // Contribution providers handle construction in both generation modes.
+    // @ExposeImplBinding opts out of this skip.
+    if (declaration.usesContributionProviderPath(options, metroSymbols.classIds)) {
+      return false
+    }
+
+    constructors += constructor
+    return true
+  }
+
+  fun generate(): Map<IrClass, ClassFactory> {
+    for (constructor in constructors) {
+      val declaration = constructor.parentAsClass
       val factory = generateFactory(declaration, constructor) ?: continue
       factories[declaration] = factory
     }
 
+    constructors.clear()
     return factories
   }
 
