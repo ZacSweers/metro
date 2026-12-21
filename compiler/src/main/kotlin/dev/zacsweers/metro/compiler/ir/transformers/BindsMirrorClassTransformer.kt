@@ -18,7 +18,7 @@ import dev.zacsweers.metro.compiler.ir.ProviderTypeParameterOrder
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.copyTo
-import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedClass
+import dev.zacsweers.metro.compiler.ir.createMetadataVisibleHiddenNestedClass
 import dev.zacsweers.metro.compiler.ir.isEffectivelyPublic
 import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.metroFunctionOf
@@ -68,15 +68,7 @@ internal class BindsMirrorClassTransformer(context: IrMetroContext) : IrMetroCon
       .getOrPut(declaration.classIdOrFail) {
         val isExternal = declaration.isExternalParent
         val useDirectDeclarations = declaration.shouldUseDirectBindingDeclarations()
-        val createMirror =
-          if (isExternal) {
-            false
-          } else if (useDirectDeclarations) {
-            declaration.hasInaccessibleBindingCallables()
-          } else {
-            declaration.hasBindingCallables()
-          }
-        val mirrorClass = declaration.bindsMirrorClassOrNull(createIfMissing = createMirror)
+        val mirrorClass = declaration.bindsMirrorClassOrNull(useDirectDeclarations)
 
         // External declarations may have been produced with redundant mirrors omitted even when
         // the current compilation still generates them. Read their visible originals alongside
@@ -105,31 +97,28 @@ internal class BindsMirrorClassTransformer(context: IrMetroContext) : IrMetroCon
       icCapabilities.readableAnnotationMetadata
   }
 
-  private fun IrClass.bindsMirrorClassOrNull(createIfMissing: Boolean): IrClass? {
+  private fun IrClass.bindsMirrorClassOrNull(useDirectDeclarations: Boolean): IrClass? {
     nestedClassOrNull(MetroIds.Names.BindsMirrorClass)?.let {
       return it
     }
 
-    if (!options.generateClassesInIr || !createIfMissing) return null
+    if (!options.generateClassesInIr || isExternalParent) {
+      return null
+    }
 
     // Avoid empty mirror noise and mirrors inside Metro's own IR-generated classes (e.g. assisted
     // factory impls and their companions), which aren't metadata-visible themselves and so can't
     // be resolved back to FIR when registering the mirror.
+    if (!hasBindingCallables(inaccessibleOnly = useDirectDeclarations)) {
+      return null
+    }
 
-    return getOrCreateMetadataVisibleHiddenNestedClass(
+    return createMetadataVisibleHiddenNestedClass(
         name = MetroIds.Names.BindsMirrorClass,
         origin = Origins.BindingMirrorClassDeclaration,
         copyTypeParameters = false,
       )
       .apply { modality = Modality.ABSTRACT }
-  }
-
-  private fun IrClass.hasBindingCallables(): Boolean {
-    return hasBindingCallables(inaccessibleOnly = false)
-  }
-
-  private fun IrClass.hasInaccessibleBindingCallables(): Boolean {
-    return hasBindingCallables(inaccessibleOnly = true)
   }
 
   private fun IrClass.hasBindingCallables(inaccessibleOnly: Boolean): Boolean {
