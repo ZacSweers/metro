@@ -11,6 +11,7 @@ import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.constructType
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
+import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
@@ -100,7 +101,7 @@ internal class ContributionHintFirGenerator(
         }
 
         val typeResolver =
-          builtIns.contributionResolverFactory.create(contributingClass) ?: continue
+          session.metroFirCaches.contributionResolverFactory.create(contributingClass) ?: continue
 
         val contributionScopes: Set<ClassId> = contributions.mapNotNullToSet { annotation ->
           annotation.resolvedScopeClassId(session, typeResolver)

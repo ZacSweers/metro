@@ -1091,7 +1091,7 @@ private fun FirTypeAliasSymbol.expandedClassId(session: FirSession): ClassId? {
     return it
   }
 
-  val typeResolver = session.metroFirBuiltIns.typeAliasResolverFactory.create(this) ?: return null
+  val typeResolver = session.metroFirCaches.typeResolverFactory.create(this) ?: return null
   val source = expandedTypeRef.source ?: return null
   val userTypeRef = expandedTypeRef as? FirUserTypeRef ?: return null
   // Contribution discovery runs before generic arguments have resolved. Class identity only needs

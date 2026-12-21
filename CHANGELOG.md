@@ -11,6 +11,7 @@ Changelog
 - **[FIR]** Starting with Kotlin `2.5.20-dev-6103`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[IR]** `Metro/MissingBinding` now points out when a direct graph extension declares the requested binding.
+- **[IR]** When `parallel-threads` is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-6103`.
 - **[compat]** Use Kotlin's `PluginTypeResolver` to resolve types in the declaring class's scope starting with Kotlin `2.5.20-dev-6103`.
 
@@ -19,8 +20,11 @@ Changelog
 - **[core]** Fix a bug where classes using Anvil's `@ContributesMultibinding` or a custom `@ContributesIntoSet` annotation still required `@Inject` even with `contributesAsInject` enabled.
 - **[core]** `contributesAsInject` no longer treats Dagger's `@ElementsIntoSet` or `@IntoMap` as `@Inject`.
 - **[core]** Report a `Metro/MultibindingConflict` error when `@Multibinds` declarations for the same set or map disagree on `allowEmpty`. Omitting `allowEmpty` is equivalent to setting it to `false`.
+- **[Compiler]** Keep separate trace files for FIR sessions and IR fragments that share a module name. Trace filenames now end in `-<index>.perfetto-trace`.
+- **[Compiler]** Keep log and lookup entries from every session and fragment in a compilation.
 - **[FIR]** Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like `kotlin.Result`, when a declaration or explicit import in the file has the same name.
 - **[FIR]** Metro incorrectly marked the generated `invoke()` method for injected composable functions with `@Stable`. It now uses `@NonRestartableComposable`.
+- **[FIR]** Pick up Circuit and Hilt contributions that become visible after the IDE first queries a module.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
@@ -34,18 +38,21 @@ Changelog
 - **[IR]** Fix missing bindings when Java graph accessors or Java constructors injected by Dagger request a multibound `Set` or `Map`. Previously these could get interpreted as `MutableSet` or `MutableMap`.
 - **[IR]** Fix a `ClassCastException` when a class implements `javax.inject.Provider` of itself and is bound to another interface. For example, given `class SystemClock : Clock, javax.inject.Provider<SystemClock>`, requesting `Clock` caused Metro to cast the `SystemClock` instance to `dev.zacsweers.metro.Provider` and invoke it. The graph now returns the clock directly.
 - **[IR]** Fix a compiler crash when a graph exposes a generic `@GraphExtension.Factory` such as `ChildGraph.Factory<String>`.
+- **[IR]** Fix a bug where Metro could use more threads than `parallel-threads` allowed when the Kotlin compiler ran inside another `ForkJoinPool`.
 - **[IR]** Fix a compiler crash when runtime tracing is enabled on a sharded graph.
 - **[IR]** Preserve individual priorities when a class in another module repeats `@ContributesBinding` or `@ContributesIntoMap` in the same scope. This fixes false duplicate binding and map key errors.
 - **[IR]** Fix a false `SuspiciousUnusedMultibinding` warning for collections declared with `@Multibinds`.
 - **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
 - **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.
 - **[IR]** Fix scoped dependencies getting separate instances when they're only reachable through a `@Provides` function returning a map of providers.
+- **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
 - **[IDEA]** Resolve contribution priorities using the declaring module's Anvil settings and the priorities recorded on compiled bindings.
 - **[IDEA]** Fix missing bindings from compiled libraries that use `generateContributionProviders`, including bindings for internal implementations.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
+- **[IDEA]** The IDE now applies all `diagnostic-level` overrides in a module. Previously, only the last one took effect.
 
 ### Changes
 

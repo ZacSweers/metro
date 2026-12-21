@@ -4,9 +4,12 @@ package dev.zacsweers.metro.compiler.hilt
 
 import dev.zacsweers.metro.compiler.HiltBuiltInComponents
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
+import dev.zacsweers.metro.compiler.fir.cliCached
+import dev.zacsweers.metro.compiler.fir.getOrCompute
+import dev.zacsweers.metro.compiler.fir.isCli
+import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.mapNotNullToSet
-import dev.zacsweers.metro.compiler.memoize
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
@@ -21,8 +24,8 @@ import org.jetbrains.kotlin.name.ClassId
  * Standard Android Hilt components are mapped directly. Custom `@DefineComponent` interfaces are
  * mapped by looking for a scope annotation on the component interface itself.
  *
- * Instances are intentionally consumer-local. Failed custom-component lookups are not cached, so an
- * early FIR phase cannot poison later queries after annotations are more fully resolved.
+ * The session shares successful lookups. Failed lookups can be retried once a later FIR phase has
+ * resolved the annotations.
  */
 internal class HiltComponentScopeMapping(private val session: FirSession) {
 
@@ -30,38 +33,38 @@ internal class HiltComponentScopeMapping(private val session: FirSession) {
    * Successful component-to-scope lookups. Null results are retried because custom component
    * annotations may not be ready in every FIR phase.
    */
-  private val cache = mutableMapOf<ClassId, ClassId>()
+  private val cache
+    get() = session.metroFirCaches.hiltComponentScopes
 
   /** Returns the Metro scope ClassId for [componentClassId], or null if no mapping is known. */
   fun resolveScope(componentClassId: ClassId): ClassId? {
-    cache[componentClassId]?.let {
+    BUILT_INS[componentClassId]?.let {
       return it
     }
-    val resolved = BUILT_INS[componentClassId] ?: resolveDefineComponentScope(componentClassId)
-    if (resolved != null) cache[componentClassId] = resolved
-    return resolved
+    return cache.getOrCompute(componentClassId) { resolveDefineComponentScope(componentClassId) }
   }
 
-  /** Single-pass in-round `@InstallIn` scan. Computed once for this mapping instance. */
-  val inRoundInstallIns: List<InRoundInstallIn> by memoize {
+  /** The IDE may discover new @InstallIn declarations between queries. */
+  val inRoundInstallIns by session.cliCached {
     scanInRoundInstallIns(MetroFirTypeResolver.Factory(session))
   }
 
-  private val inRoundByClassId: Map<ClassId, InRoundInstallIn> by memoize {
-    inRoundInstallIns.associateBy { it.classId }
-  }
+  private val inRoundByClassId by session.cliCached { inRoundInstallIns.associateBy { it.classId } }
 
   /**
-   * Reads `@InstallIn`'s components for [classSymbol]. In-round classes hit the single-pass scan;
-   * upstream classpath classes fall through to a direct annotation read.
+   * Reads `@InstallIn`'s components for [classSymbol]. CLI source declarations share a scan. IDE
+   * requests and upstream classes read the annotation directly.
    */
   fun installInComponents(
     classSymbol: FirRegularClassSymbol,
     typeResolver: MetroFirTypeResolver?,
   ): List<ClassId> {
-    inRoundByClassId[classSymbol.classId]?.let {
-      return it.components
+    if (session.isCli()) {
+      inRoundByClassId[classSymbol.classId]?.let {
+        return it.components
+      }
     }
+
     val rawAnnotations = @OptIn(SymbolInternals::class) classSymbol.fir.annotations
     val installIn =
       rawAnnotations.firstOrNull { it.toAnnotationClassIdSafe(session) == HiltSymbols.InstallIn }

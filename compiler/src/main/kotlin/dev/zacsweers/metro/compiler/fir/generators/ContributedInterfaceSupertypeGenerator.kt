@@ -12,14 +12,14 @@ import dev.zacsweers.metro.compiler.computeOriginClassIdChain
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.annotationsIn
-import dev.zacsweers.metro.compiler.fir.caching
 import dev.zacsweers.metro.compiler.fir.classIds
+import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.forOwner
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
-import dev.zacsweers.metro.compiler.fir.isCli
 import dev.zacsweers.metro.compiler.fir.isExtensionGenerated
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
+import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import dev.zacsweers.metro.compiler.fir.originClassId
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.resolvedAdditionalScopesClassIds
@@ -136,15 +136,14 @@ internal class ContributionSupertypes(
     loadExternalContributionExtensions(session, options, this)
   }
 
-  private val typeResolverFactory by lazy {
-    session.metroFirBuiltIns.contributionResolverFactory.caching()
-  }
+  private val typeResolverFactory
+    get() = session.metroFirCaches.contributionResolverFactory
 
   /**
-   * Lazy component-to-scope mapping for Hilt interop. Null when interop is disabled so we skip the
-   * `@InstallIn` lookup entirely on the hot path. Owns this generator's single-pass in-round scan.
+   * Keep this generator's @InstallIn scan separate from later phases. Skip the scan entirely when
+   * Hilt interop is disabled.
    */
-  private val hiltComponentScopes: HiltComponentScopeMapping? by lazy {
+  private val hiltComponentScopes by lazy {
     if (session.metroFirBuiltIns.options.enableHiltInterop) {
       HiltComponentScopeMapping(session)
     } else {
@@ -152,9 +151,9 @@ internal class ContributionSupertypes(
     }
   }
 
-  private val inCompilationContributingClasses:
-    FirCache<Unit, List<FirRegularClassSymbol>, Nothing?> =
-    session.firCachesFactory.createCache { _, _ -> findInCompilationContributingClasses() }
+  private val inCompilationContributingClasses by session.cliCached {
+    findInCompilationContributingClasses()
+  }
 
   private fun findInCompilationContributingClasses(): List<FirRegularClassSymbol> {
     val allSessions =
@@ -180,12 +179,7 @@ internal class ContributionSupertypes(
         // annotations are indexed during COMPILER_REQUIRED_ANNOTATIONS, so the index is complete
         // before supertypes resolve and one query can serve every scope. The IDE resolves lazily,
         // so it queries per scope. Generated contributions are resolved separately for each scope.
-        val contributingClasses =
-          if (session.isCli()) {
-            inCompilationContributingClasses.getValue(Unit, null)
-          } else {
-            findInCompilationContributingClasses()
-          }
+        val contributingClasses = inCompilationContributingClasses
         val visibleContributingClasses = contributingClasses.filterNot {
           it.visibility == Visibilities.Private
         }

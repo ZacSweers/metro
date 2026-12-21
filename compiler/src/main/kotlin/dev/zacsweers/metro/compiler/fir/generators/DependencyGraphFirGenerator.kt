@@ -10,9 +10,9 @@ import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
 import dev.zacsweers.metro.compiler.fir.buildStaticAnnotations
-import dev.zacsweers.metro.compiler.fir.caching
 import dev.zacsweers.metro.compiler.fir.constructType
 import dev.zacsweers.metro.compiler.fir.copyTypeParametersFrom
+import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.implements
 import dev.zacsweers.metro.compiler.fir.isDependencyGraph
@@ -21,6 +21,7 @@ import dev.zacsweers.metro.compiler.fir.joinToRender
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.markImpl
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
+import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
@@ -31,6 +32,7 @@ import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.reserveName
 import dev.zacsweers.metro.compiler.symbols.Symbols
+import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
@@ -215,12 +217,13 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
     private val PLACEHOLDER_SAM_FUNCTION = $$$"$$PLACEHOLDER_FOR_SAM".asName()
   }
 
-  private val typeResolverFactory by lazy { MetroFirTypeResolver.Factory(session).caching() }
+  private val typeResolverFactory
+    get() = session.metroFirCaches.typeResolverFactory
 
   // The graph's Impl may need a signature that only resolves in the factory's own scope.
-  private val factoryReturnTypes = mutableMapOf<FirFunctionSymbol<*>, ConeKotlinType>()
-  private val graphImpls = mutableSetOf<ClassId>()
-  private val factoryImpls = mutableSetOf<ClassId>()
+  private val factoryReturnTypes = session.firValues<FirFunctionSymbol<*>, ConeKotlinType>()
+  private val generatedImpls = session.firValues<ClassId, GeneratedDeclarationKey>()
+
   // Block creators reserve these names for every name lookup, so walk each factory's hierarchy
   // once.
   private val factoryFunctionNames: FirCache<FirClassSymbol<*>, Set<Name>, Unit> =
@@ -266,7 +269,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
       if (!session.metroFirBuiltIns.options.generateClassesInIr) {
         val classId =
           classSymbol.classId.createNestedClassId(nameAllocator.newName(Symbols.Names.Impl))
-        graphImpls += classId
+        generatedImpls.getValue(classId, Keys.GraphImplClassDeclaration)
         names += classId.shortClassName
       }
 
@@ -286,7 +289,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
         }
 
         val classId = classSymbol.classId.createNestedClassId(Symbols.Names.Impl)
-        factoryImpls += classId
+        generatedImpls.getValue(classId, Keys.GraphFactoryImplClassDeclaration)
         // Always generate this impl though we may not use it. It's just easier to do it this way in
         // FIR unfortunately due to lifecycles
         names += classId.shortClassName
@@ -337,8 +340,8 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
 
       else -> {
         val classId = owner.classId.createNestedClassId(name)
-        when (classId) {
-          in graphImpls -> {
+        when (generatedImpls.getValueIfComputed(classId)) {
+          Keys.GraphImplClassDeclaration -> {
             log("Generating graph class")
             createNestedClass(owner, name, Keys.GraphImplClassDeclaration) {
                 val factorySupertype = graphFactorySupertype(owner)
@@ -356,7 +359,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
               .symbol
           }
 
-          in factoryImpls -> {
+          Keys.GraphFactoryImplClassDeclaration -> {
             log("Generating factory impl")
             createNestedClass(
                 owner,
@@ -393,7 +396,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
       factory.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>().singleOrNull() ?: return
 
     val resolved = function.fir.returnTypeRef.resolveInOwner(resolver) ?: return
-    factoryReturnTypes[function] = resolved.coneType
+    factoryReturnTypes.getValue(function, resolved.coneType)
   }
 
   /** A concrete factory fixes the graph's type arguments before its accessors are generated. */
@@ -429,7 +432,7 @@ internal class DependencyGraphFirGenerator(session: FirSession, compatContext: C
   ): ConeKotlinType? {
     // Nested headers can be requested before Kotlin has resolved the factory signature.
     val ref = sam.fir.returnTypeRef
-    val knownType = ref.coneTypeOrNull ?: factoryReturnTypes[sam]
+    val knownType = ref.coneTypeOrNull ?: factoryReturnTypes.getValueIfComputed(sam)
     if (knownType != null) {
       return knownType
     }

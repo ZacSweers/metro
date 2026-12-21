@@ -228,7 +228,7 @@ internal class IrContributionMerger(
             val originToContributions = mutableMapOf<ClassId, MutableSet<ClassId>>()
             // Reuse the resolved origin chains to name authored declarations in reports.
             val contributionSources =
-              if (reportsDir != null) mutableMapOf<ClassId, ClassId>() else null
+              if (reports != null) mutableMapOf<ClassId, ClassId>() else null
 
             // Check regular contributions (with nested `MetroContribution` classes)
             for ((contributionClassId, contributions) in allContributions) {
@@ -294,7 +294,7 @@ internal class IrContributionMerger(
       val mutableExternalSupertypes = scopedContributions.externalSupertypes.toMutableMap()
 
       val decisionCapture =
-        if (reportsDir != null) {
+        if (reports != null) {
           ContributionDecisionCapture(
             scopedContributions.allContributions.keys +
               scopedContributions.bindingContainers.keys +

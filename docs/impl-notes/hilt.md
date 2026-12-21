@@ -69,9 +69,9 @@ The working pattern here is:
 
 ## Cache Invariant
 
-`HiltComponentScopeMapping` is intentionally not a shared session component. Each consumer creates its own instance.
+`HiltComponentScopeMapping` keeps its `@InstallIn` scan local to each consumer. The CLI reuses each scan once the compiler has indexed the declarations. The IDE repeats the scan because it may have resolved more symbols since the previous read.
 
-The scope cache only stores successful lookups. A user-defined `@DefineComponent` may be queried before its annotations are ready in an early phase; caching `null` would make later phases silently miss that component. Keeping instances local and retrying failed lookups avoids poisoning later consumers such as IR.
+`MetroFirCaches` shares successful component-to-scope lookups within the session. An early FIR phase can encounter a user-defined `@DefineComponent` before its annotations are ready. Leaving the cache empty in that case lets later consumers such as IR retry the lookup.
 
 ## Hint Modes
 

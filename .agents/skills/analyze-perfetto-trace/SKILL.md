@@ -15,14 +15,15 @@ description: Query and analyze Metro's perfetto compiler traces to find real hot
 Metro writes perfetto traces into the configured `traceDestination` directory. As of the FIR + IR tracing rework, **one compilation produces multiple files** — one per FIR session and one per IR module fragment — all sharing a common id prefix:
 
 ```
-<traceDestination>/<id>-<phase>-<moduleName>.perfetto-trace
+<traceDestination>/<id>-<phase>-<moduleName>-<index>.perfetto-trace
 ```
 
-- `<id>` is a `yyMMdd-HHmmss` timestamp generated once per compilation. Every file from the same compilation invocation shares it, so you can group them by prefix.
+- `<id>` is a version 7 UUID generated once per compilation. Every file from the same compilation invocation shares it, so you can group them by prefix. Later compilations sort after earlier ones.
 - `<phase>` is `fir` or `ir`.
 - `<moduleName>` is the FIR session name (`commonMain`, `jvmMain`, etc.) or the IR `IrModuleFragment.name` (often `main`). Filesystem-unsafe characters in module names are replaced with `_`.
+- `<index>` starts at `0` and increases as Metro opens each file. It separates sessions or fragments that share a module name.
 
-Examples: `260505-133503-fir-commonMain.perfetto-trace`, `260505-133503-ir-main.perfetto-trace`.
+Examples: `019b3a52-7c1e-7d3a-9f4b-2a6c8e1d5b70-fir-commonMain-0.perfetto-trace`, `019b3a52-7c1e-7d3a-9f4b-2a6c8e1d5b70-ir-main-1.perfetto-trace`.
 
 When asked "look at the trace", first decide which phase the user is asking about. FIR-side time (checkers, generators, supertype computation) lives in the `fir-*` files; IR-side time (graph processing, transformers) lives in the `ir-*` files. They are **separate timelines** — not a unified trace — so you cannot directly compare durations across files. If multiple older invocations exist in the directory, pick the freshest `<id>` group unless the user points at a specific file.
 
