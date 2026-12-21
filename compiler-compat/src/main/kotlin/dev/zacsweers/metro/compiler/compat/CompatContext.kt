@@ -100,60 +100,6 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 public interface CompatContext {
-  /**
-   * Returns true if declarations in this package fragment can see `internal` declarations in
-   * [other]. Adapters copy this check from Kotlin's IR validator in `CheckerUtils.kt`.
-   */
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message =
-      "DescriptorlessExternalPackageFragmentSymbol was removed and IrModuleFragment.canSeeInternalsOf was added",
-  )
-  public fun IrPackageFragment.canSeeInternalsOfCompat(other: IrPackageFragment): Boolean
-
-  /** Creates an IR file for [packageName] in this module. The caller adds it to the module. */
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message =
-      "The IrFileImpl factory's PackageFragmentDescriptor parameter became a package FqName",
-  )
-  public fun IrModuleFragment.createFileCompat(
-    fileEntry: IrFileEntry,
-    packageName: FqName,
-  ): IrFile
-
-  /** Copies function parameters using the enclosing class's type substitutions. */
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message = "The signature of IrFunction.copyParametersFrom changed",
-  )
-  public fun IrFunction.copyParametersFromCompat(
-    source: IrFunction,
-    substitution: Map<IrTypeParameterSymbol, IrType>,
-  )
-
-  /** Copies a receiver and lets Kotlin remap its type when [type] is omitted. */
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message = "The default argument bridge for IrValueParameter.copyTo changed signature",
-  )
-  public fun IrValueParameter.copyToCompat(owner: IrFunction, type: IrType?): IrValueParameter
-
-  /** Deep-copies this element with fresh symbols. A non-null [remapper] remaps the copy's types. */
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message =
-      "The inline deepCopyWithSymbols calls the DeepCopySymbolRemapper constructor, which lost its DescriptorsRemapper parameter",
-  )
-  public fun IrElement.deepCopyWithSymbolsCompat(
-    initialParent: IrDeclarationParent?,
-    remapper: TypeRemapper?,
-  ): IrElement
 
   /**
    * Limits [predicate] to classes. Adapters before Kotlin 2.5.20-dev-8861 don't filter lookups by
@@ -173,84 +119,6 @@ public interface CompatContext {
 
   /** Reads the FIR type parameter across lookup tag ABI changes. */
   public fun typeParameterSymbol(type: ConeTypeParameterType): FirTypeParameterSymbol
-
-  // Kotlin 2.5.20 split FIR statuses by declaration kind and changed the symbol getter signatures.
-  // Kotlin's inline status helpers call those getters, so Metro reads statuses through these.
-  // modalityCompat, effectiveVisibilityCompat, isOverrideCompat, and resolvedStatusCompat read the
-  // resolved status. The others read the raw status, which is available before status resolution.
-  public val FirClassLikeSymbol<*>.rawClassStatusCompat: FirDeclarationStatus
-  public val FirClassLikeSymbol<*>.isCompanionCompat: Boolean
-  public val FirClassLikeSymbol<*>.isInnerCompat: Boolean
-  public val FirClassLikeSymbol<*>.modalityCompat: Modality
-  public val FirClassLikeSymbol<*>.effectiveVisibilityCompat: EffectiveVisibility
-
-  public val FirCallableSymbol<*>.rawCallableStatusCompat: FirDeclarationStatus
-  public val FirCallableSymbol<*>.resolvedStatusCompat: FirDeclarationStatus
-  public val FirCallableSymbol<*>.isLateInitCompat: Boolean
-  public val FirCallableSymbol<*>.isConstCompat: Boolean
-  public val FirCallableSymbol<*>.isInlineCompat: Boolean
-  public val FirCallableSymbol<*>.isOverrideCompat: Boolean
-  public val FirCallableSymbol<*>.isRawOverrideCompat: Boolean
-  public val FirCallableSymbol<*>.isRawOperatorCompat: Boolean
-  public val FirCallableSymbol<*>.isRawSuspendCompat: Boolean
-
-  /** Sets these flags on the function being built. A flag that isn't passed is set to false. */
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message =
-      "The status builder lambda's receiver changed to FirResolvedCallableDeclarationStatusImpl",
-  )
-  public fun SimpleFunctionBuildingContext.setFunctionFlagsCompat(
-    override: Boolean = false,
-    operator: Boolean = false,
-    suspend: Boolean = false,
-  )
-
-  /** Marks the class being built as a `fun interface`. */
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message =
-      "The status builder lambda's receiver changed to FirResolvedClassLikeDeclarationStatusImpl",
-  )
-  public fun ClassBuildingContext.markFunInterfaceCompat()
-
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
-  )
-  context(_: DiagnosticContext)
-  public fun DiagnosticReporter.reportOnCompat(
-    element: AbstractKtSourceElement?,
-    factory: KtDiagnosticFactory0,
-  )
-
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
-  )
-  context(_: DiagnosticContext)
-  public fun <A : Any> DiagnosticReporter.reportOnCompat(
-    element: AbstractKtSourceElement?,
-    factory: KtDiagnosticFactory1<A>,
-    a: A,
-  )
-
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
-  )
-  context(_: DiagnosticContext)
-  public fun <A : Any, B : Any> DiagnosticReporter.reportOnCompat(
-    element: AbstractKtSourceElement?,
-    factory: KtDiagnosticFactory2<A, B>,
-    a: A,
-    b: B,
-  )
 
   public fun KtDiagnosticsContainer.diagnosticFactory0Compat(
     severity: Severity,
@@ -281,18 +149,6 @@ public interface CompatContext {
     session: FirSession,
     generator: FirSupertypeGenerator,
   ): FirSupertypeGenerationExtension
-
-  /** Resolves [typeRef] to a cone type. It allows bare types and leaves type aliases unexpanded. */
-  @CompatApi(
-    since = "2.5.20-dev-8861",
-    reason = CompatApi.Reason.ABI_CHANGE,
-    message = "FirTypeResolver.resolveType added an expandUnionComponents parameter",
-  )
-  public fun resolveTypeCompat(
-    session: FirSession,
-    typeRef: FirTypeRef,
-    configuration: TypeResolutionConfiguration,
-  ): ConeKotlinType
 
   /** Creates a file type-resolution configuration across Kotlin constructor signature changes. */
   public fun createTypeResolutionConfigurationCompat(
@@ -1060,6 +916,151 @@ public interface CompatContext {
   public fun FirFunction.markAsCompanionBlockMemberCompat(owner: FirClassSymbol<*>): FirFunction {
     error("Companion-block generation requires Kotlin 2.5.0-dev-6460 or later.")
   }
+
+  /**
+   * Returns true if declarations in this package fragment can see `internal` declarations in
+   * [other]. Adapters copy this check from Kotlin's IR validator in `CheckerUtils.kt`.
+   */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message =
+      "DescriptorlessExternalPackageFragmentSymbol was removed and IrModuleFragment.canSeeInternalsOf was added",
+  )
+  public fun IrPackageFragment.canSeeInternalsOfCompat(other: IrPackageFragment): Boolean
+
+  /** Creates an IR file for [packageName] in this module. The caller adds it to the module. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message =
+      "The IrFileImpl factory's PackageFragmentDescriptor parameter became a package FqName",
+  )
+  public fun IrModuleFragment.createFileCompat(
+    fileEntry: IrFileEntry,
+    packageName: FqName,
+  ): IrFile
+
+  /** Copies function parameters using the enclosing class's type substitutions. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The signature of IrFunction.copyParametersFrom changed",
+  )
+  public fun IrFunction.copyParametersFromCompat(
+    source: IrFunction,
+    substitution: Map<IrTypeParameterSymbol, IrType>,
+  )
+
+  /** Copies a receiver and lets Kotlin remap its type when [type] is omitted. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The default argument bridge for IrValueParameter.copyTo changed signature",
+  )
+  public fun IrValueParameter.copyToCompat(owner: IrFunction, type: IrType?): IrValueParameter
+
+  /** Deep-copies this element with fresh symbols. A non-null [remapper] remaps the copy's types. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message =
+      "The inline deepCopyWithSymbols calls the DeepCopySymbolRemapper constructor, which lost its DescriptorsRemapper parameter",
+  )
+  public fun IrElement.deepCopyWithSymbolsCompat(
+    initialParent: IrDeclarationParent?,
+    remapper: TypeRemapper?,
+  ): IrElement
+
+  // Kotlin 2.5.20 split FIR statuses by declaration kind and changed the symbol getter signatures.
+  // Kotlin's inline status helpers call those getters, so Metro reads statuses through these.
+  // modalityCompat, effectiveVisibilityCompat, isOverrideCompat, and resolvedStatusCompat read the
+  // resolved status. The others read the raw status, which is available before status resolution.
+  public val FirClassLikeSymbol<*>.rawClassStatusCompat: FirDeclarationStatus
+  public val FirClassLikeSymbol<*>.isCompanionCompat: Boolean
+  public val FirClassLikeSymbol<*>.isInnerCompat: Boolean
+  public val FirClassLikeSymbol<*>.modalityCompat: Modality
+  public val FirClassLikeSymbol<*>.effectiveVisibilityCompat: EffectiveVisibility
+
+  public val FirCallableSymbol<*>.rawCallableStatusCompat: FirDeclarationStatus
+  public val FirCallableSymbol<*>.resolvedStatusCompat: FirDeclarationStatus
+  public val FirCallableSymbol<*>.isLateInitCompat: Boolean
+  public val FirCallableSymbol<*>.isConstCompat: Boolean
+  public val FirCallableSymbol<*>.isInlineCompat: Boolean
+  public val FirCallableSymbol<*>.isOverrideCompat: Boolean
+  public val FirCallableSymbol<*>.isRawOverrideCompat: Boolean
+  public val FirCallableSymbol<*>.isRawOperatorCompat: Boolean
+  public val FirCallableSymbol<*>.isRawSuspendCompat: Boolean
+
+  /** Sets these flags on the function being built. A flag that isn't passed is set to false. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message =
+      "The status builder lambda's receiver changed to FirResolvedCallableDeclarationStatusImpl",
+  )
+  public fun SimpleFunctionBuildingContext.setFunctionFlagsCompat(
+    override: Boolean = false,
+    operator: Boolean = false,
+    suspend: Boolean = false,
+  )
+
+  /** Marks the class being built as a `fun interface`. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message =
+      "The status builder lambda's receiver changed to FirResolvedClassLikeDeclarationStatusImpl",
+  )
+  public fun ClassBuildingContext.markFunInterfaceCompat()
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
+  )
+  context(_: DiagnosticContext)
+  public fun DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory0,
+  )
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
+  )
+  context(_: DiagnosticContext)
+  public fun <A : Any> DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory1<A>,
+    a: A,
+  )
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "reportOn's optional positioning parameter changed to PositioningStrategyKind",
+  )
+  context(_: DiagnosticContext)
+  public fun <A : Any, B : Any> DiagnosticReporter.reportOnCompat(
+    element: AbstractKtSourceElement?,
+    factory: KtDiagnosticFactory2<A, B>,
+    a: A,
+    b: B,
+  )
+
+  /** Resolves [typeRef] to a cone type. It allows bare types and leaves type aliases unexpanded. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "FirTypeResolver.resolveType added an expandUnionComponents parameter",
+  )
+  public fun resolveTypeCompat(
+    session: FirSession,
+    typeRef: FirTypeRef,
+    configuration: TypeResolutionConfiguration,
+  ): ConeKotlinType
 }
 
 private class FactoryData(val factory: CompatContext.Factory) {
