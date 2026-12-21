@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797820064681,
+  "lastUpdate": 1797823307460,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -30968,6 +30968,62 @@ window.BENCHMARK_DATA = {
             "value": 0.07406436490107986,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: -2.45%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ae82ab40~1",
+          "message": "[before] Make FIR caches session-safe and batch graph analy",
+          "timestamp": "2026-12-21T02:20:20Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ae82ab4026d65fa69ecdb5b53f8f0dd72672b0d9"
+        },
+        "date": 1797823307460,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.09502288630552677,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ae82ab4026d65fa69ecdb5b53f8f0dd72672b0d9",
+          "message": "[after] Make FIR caches session-safe and batch graph analy",
+          "timestamp": "2026-12-21T02:20:20Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ae82ab4026d65fa69ecdb5b53f8f0dd72672b0d9"
+        },
+        "date": 1797823307461,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.09450804687402163,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: -0.54%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }

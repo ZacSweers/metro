@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797820064894,
+  "lastUpdate": 1797823307637,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30968,6 +30968,62 @@ window.BENCHMARK_DATA = {
             "value": 13683.717999999999,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +1.12%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ae82ab40~1",
+          "message": "[before] Make FIR caches session-safe and batch graph analy",
+          "timestamp": "2026-12-21T02:20:20Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ae82ab4026d65fa69ecdb5b53f8f0dd72672b0d9"
+        },
+        "date": 1797823307637,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14922.694,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ae82ab4026d65fa69ecdb5b53f8f0dd72672b0d9",
+          "message": "[after] Make FIR caches session-safe and batch graph analy",
+          "timestamp": "2026-12-21T02:20:20Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ae82ab4026d65fa69ecdb5b53f8f0dd72672b0d9"
+        },
+        "date": 1797823307638,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14942.395,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +0.13%"
           }
         ]
       }
