@@ -36,6 +36,64 @@ class GenerateContributionProvidersICTests(target: KmpTarget) :
     assumeTrue(getTestCompilerVersion().toKotlinVersion() >= KotlinVersion(2, 3, 20))
   }
 
+  @Test
+  fun raisingRejectedProviderPriorityRecompilesDownstreamGraph() {
+    fun candidate(priority: Int) =
+      """
+      @Inject
+      @ContributesBinding(AppScope::class, priority = $priority)
+      internal class Candidate : Service
+      """
+        .trimIndent()
+
+    val fixture =
+      object :
+        MetroProject(metroOptions = MetroOptionOverrides(generateContributionProviders = true)) {
+        val service = source("interface Service")
+        val impl = source(candidate(1))
+        val fallback =
+          source(
+            """
+            @Inject
+            @ContributesBinding(AppScope::class, priority = 2)
+            internal class Fallback : Service
+            """
+              .trimIndent(),
+          )
+        val graph =
+          source(
+            """
+            @DependencyGraph(AppScope::class)
+            interface AppGraph {
+              val service: Service
+            }
+            """
+              .trimIndent(),
+          )
+        val main =
+          source("fun main(): String = createGraph<AppGraph>().service::class.simpleName!!")
+
+        override fun buildGradleProject() = multiModuleProject {
+          root {
+            sources(graph, main)
+            dependencies(implementation(":lib"))
+          }
+          subproject("lib") { sources(service, impl, fallback) }
+        }
+      }
+
+    val project = fixture.gradleProject
+    val lib = project.subprojects.single { it.name == "lib" }
+    project.compileKotlin()
+    ifJvmTarget { assertThat(project.invokeMain<String>()).isEqualTo("Fallback") }
+
+    // Only the losing provider changes. The graph must reconsider it on the next build.
+    lib.modify(project.rootDir, fixture.impl, candidate(3))
+    val rebuild = project.compileKotlin()
+    assertThat(rebuild.task(compileTaskFor())?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    ifJvmTarget { assertThat(project.invokeMain<String>()).isEqualTo("Candidate") }
+  }
+
   /**
    * Tests that `generateContributionProviders` allows an implementation class to be `internal`
    * without causing recompilation of downstream modules when its ABI changes.
