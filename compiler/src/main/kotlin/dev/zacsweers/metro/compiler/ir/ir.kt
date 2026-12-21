@@ -15,6 +15,7 @@ import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.filterToSet
 import dev.zacsweers.metro.compiler.fir.annotationsIn
+import dev.zacsweers.metro.compiler.fir.generators.firInjectedConstructor
 import dev.zacsweers.metro.compiler.fir.injectedFunctionSource
 import dev.zacsweers.metro.compiler.fir.isExtensionGenerated
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
@@ -2650,6 +2651,19 @@ internal fun IrClass.findInjectableConstructor(onlyUsePrimaryConstructor: Boolea
   } else if (modality != Modality.FINAL && modality != Modality.OPEN) {
     return null
   }
+
+  // FIR uses the full set of inject-like annotations. Narrower lookups select independently.
+  if (!onlyUsePrimaryConstructor && !context.options.generateClassesInIr) {
+    val selected = firInjectedConstructor
+    if (selected != null) {
+      constructors
+        .firstOrNull { selected.matches(it) }
+        ?.let {
+          return it
+        }
+    }
+  }
+
   return findInjectableConstructor(
     onlyUsePrimaryConstructor,
     if (onlyUsePrimaryConstructor) {

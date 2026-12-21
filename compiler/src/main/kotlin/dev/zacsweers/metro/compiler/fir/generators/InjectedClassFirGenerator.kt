@@ -29,6 +29,7 @@ import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.injectedFunctionSource
 import dev.zacsweers.metro.compiler.fir.isAnnotatedInject
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.isCli
 import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.isIde
 import dev.zacsweers.metro.compiler.fir.isLateInit
@@ -403,6 +404,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
     }
   }
 
+  @OptIn(SymbolInternals::class)
   override fun getNestedClassifiersNames(
     classSymbol: FirClassSymbol<*>,
     context: NestedClassGenerationContext,
@@ -432,11 +434,20 @@ internal class InjectedClassFirGenerator(session: FirSession) :
         setOf(SpecialNames.DEFAULT_NAME_FOR_COMPANION_OBJECT)
       }
     } else {
-      // Checkers don't run first so we need to do superficial ones here before proceeding
-      if (classSymbol.classKind != ClassKind.CLASS) return emptySet()
+      // Checkers run later, so rule out other class kinds before inspecting constructors.
+      if (classSymbol.classKind != ClassKind.CLASS) {
+        return emptySet()
+      }
+
+      val isInjectedFunction = classSymbol.hasOrigin(session, Keys.TopLevelInjectFunctionClass)
+      val generateHiddenNestedClassesInFir =
+        !session.metroFirBuiltIns.options.generateClassesInIr || isInjectedFunction
+      if (!generateHiddenNestedClassesInFir) {
+        return emptySet()
+      }
 
       val injectedClass =
-        if (classSymbol.hasOrigin(session, Keys.TopLevelInjectFunctionClass)) {
+        if (isInjectedFunction) {
           val function = functionFor(classSymbol.classId)
           val params =
             function.contextParameterSymbols
@@ -445,15 +456,23 @@ internal class InjectedClassFirGenerator(session: FirSession) :
               .map { symbol -> MetroFirValueParameter(session, symbol) }
           InjectedClass(session, classSymbol, true, params, false)
         } else {
-          // If the class is annotated with @Inject, look for its primary constructor
+          // A class-level injection annotation selects the primary constructor by default.
           val injectConstructor = classSymbol.findInjectLikeConstructors(session).singleOrNull()
+          val constructor = injectConstructor?.constructor
           val params =
-            injectConstructor?.constructor?.valueParameterSymbols.orEmpty().map {
+            constructor?.valueParameterSymbols.orEmpty().map {
               MetroFirValueParameter(session, it)
             }
           val isAssistedInject =
             injectConstructor?.annotation?.toAnnotationClassIdSafe(session) in
               session.classIds.assistedInjectAnnotations || params.any { it.isAssisted }
+
+          val localSource = session.isCli() && classSymbol.origin is FirDeclarationOrigin.Source
+          if (constructor != null && localSource) {
+            classSymbol.fir.injectedConstructor =
+              InjectedConstructor(constructor, isAssistedInject, params)
+          }
+
           InjectedClass(session, classSymbol, injectConstructor != null, params, isAssistedInject)
         }
 
@@ -463,17 +482,9 @@ internal class InjectedClassFirGenerator(session: FirSession) :
       // has binding contributions — the contribution provider generates its own provides function
       // and factory. The inject factory would be redundant and leak internal types.
       // @ExposeImplBinding opts out of this skip.
-      val skipFactory = classSymbol.usesContributionProviderPath(session)
-
-      val generateHiddenNestedClassesInFir =
-        !session.metroFirBuiltIns.options.generateClassesInIr ||
-          classSymbol.hasOrigin(session, Keys.TopLevelInjectFunctionClass)
-
-      if (!generateHiddenNestedClassesInFir) {
-        return emptySet()
-      }
-
-      if (injectedClass.isConstructorInjected && !skipFactory) {
+      val generateFactory =
+        injectedClass.isConstructorInjected && !classSymbol.usesContributionProviderPath(session)
+      if (generateFactory) {
         val classId = classSymbol.classId.createNestedClassId(MetroIds.Names.MetroFactory)
         injectedClasses.getValue(classId, injectedClass)
         classesToGenerate += classId.shortClassName

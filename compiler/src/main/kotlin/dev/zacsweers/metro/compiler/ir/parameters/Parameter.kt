@@ -232,9 +232,14 @@ private constructor(
 context(context: IrMetroContext)
 internal fun List<IrValueParameter>.mapToConstructorParameters(
   remapper: TypeRemapper = NOOP_TYPE_REMAPPER,
+  assistedParameters: Set<Name>? = null,
 ): List<Parameter> {
   return map { valueParameter ->
-    valueParameter.toConstructorParameter(valueParameter.kind, remapper)
+    valueParameter.toConstructorParameter(
+      valueParameter.kind,
+      remapper,
+      assistedParameters?.contains(valueParameter.name),
+    )
   }
 }
 
@@ -242,6 +247,7 @@ context(context: IrMetroContext)
 internal fun IrValueParameter.toConstructorParameter(
   kind: IrParameterKind = IrParameterKind.Regular,
   remapper: TypeRemapper = NOOP_TYPE_REMAPPER,
+  isAssistedInFir: Boolean? = null,
 ): Parameter {
   // Remap type parameters in underlying types to the new target container. This is important for
   // type mangling
@@ -255,13 +261,19 @@ internal fun IrValueParameter.toConstructorParameter(
       declaration = this,
     )
 
+  // Only interop annotations can override the parameter name with an explicit identifier.
+  val needsIdentifier = isAssistedInFir == true && context.metroSymbols.assistedAnnotations.size > 1
   val assistedAnnotation =
-    annotationsIn(context.metroSymbols.assistedAnnotations)
-      .singleOrNullUnlessMultiple(
-        {
-          reportCompilerBug("Multiple @Assisted annotations on parameter $this")
-        },
-      )
+    if (isAssistedInFir == null || needsIdentifier) {
+      annotationsIn(context.metroSymbols.assistedAnnotations)
+        .singleOrNullUnlessMultiple(
+          {
+            reportCompilerBug("Multiple @Assisted annotations on parameter $this")
+          },
+        )
+    } else {
+      null
+    }
 
   var isProvides = false
   var isIncludes = false
@@ -300,7 +312,7 @@ internal fun IrValueParameter.toConstructorParameter(
     kind = kind,
     name = adjustedName,
     contextualTypeKey = contextKey,
-    isAssisted = assistedAnnotation != null,
+    isAssisted = isAssistedInFir ?: (assistedAnnotation != null),
     assistedIdentifier = assistedIdentifier,
     isGraphInstance = false,
     isBindsInstance = isProvides,

@@ -11,6 +11,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
+import dev.zacsweers.metro.compiler.fir.generators.firInjectedConstructor
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.ClassFactory
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -268,9 +269,14 @@ internal class InjectedClassTransformer(
 
     checkNotLocked()
 
+    val injection = targetConstructor.firInjectedConstructor
     val isAssistedInject =
-      listOf(declaration, targetConstructor).any {
-        it.isAnnotatedWithAny(metroSymbols.classIds.assistedInjectAnnotations)
+      if (injection != null) {
+        injection.isAssistedInject
+      } else {
+        val annotations = metroSymbols.classIds.assistedInjectAnnotations
+        declaration.isAnnotatedWithAny(annotations) ||
+          targetConstructor.isAnnotatedWithAny(annotations)
       }
 
     val factoryCls =
