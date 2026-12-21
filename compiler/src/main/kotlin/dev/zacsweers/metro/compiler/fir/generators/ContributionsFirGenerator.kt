@@ -444,7 +444,8 @@ internal class ContributionsFirGenerator(
 
     // Generate provides function names for nested contribution interfaces inside holder classes
     if (
-      generateContributionProviders && classSymbol.hasOrigin(Keys.MetroContributionClassDeclaration)
+      generateContributionProviders &&
+        classSymbol.hasOrigin(session, Keys.MetroContributionClassDeclaration)
     ) {
       val holderClassId = classSymbol.classId.outerClassId ?: return emptySet()
       val holderInfo = getHolder(holderClassId) ?: return emptySet()
@@ -494,7 +495,7 @@ internal class ContributionsFirGenerator(
     // Private constructor for nested contribution interfaces inside holder classes
     if (
       generateContributionProviders &&
-        context.owner.hasOrigin(Keys.MetroContributionClassDeclaration) &&
+        context.owner.hasOrigin(session, Keys.MetroContributionClassDeclaration) &&
         getHolder(context.owner.classId.outerClassId ?: return emptyList()) != null
     ) {
       return listOf(createDefaultPrivateConstructor(context.owner, Keys.Default).symbol)
@@ -509,7 +510,8 @@ internal class ContributionsFirGenerator(
   ): List<FirNamedFunctionSymbol> {
     if (context == null) return emptyList()
     if (!generateContributionProviders) return emptyList()
-    if (!context.owner.hasOrigin(Keys.MetroContributionClassDeclaration)) return emptyList()
+    if (!context.owner.hasOrigin(session, Keys.MetroContributionClassDeclaration))
+      return emptyList()
 
     val holderClassId = context.owner.classId.outerClassId ?: return emptyList()
     val holderInfo = getHolder(holderClassId) ?: return emptyList()
@@ -1035,7 +1037,7 @@ internal class ContributionsFirGenerator(
     classSymbol: FirClassSymbol<*>,
     context: NestedClassGenerationContext,
   ): Set<Name> {
-    if (context.owner.hasOrigin(Keys.MetroContributionClassDeclaration)) {
+    if (context.owner.hasOrigin(session, Keys.MetroContributionClassDeclaration)) {
       // Contribution provider objects inside holder classes don't need a binding mirror
       val parentClassId = classSymbol.classId.outerClassId
       if (parentClassId != null && getHolder(parentClassId) != null) {

@@ -120,7 +120,7 @@ public interface CompatContext {
 
   /**
    * True if Kotlin can create a single companion object that all requesting compiler plugins share.
-   * Metro requests shared companions for source graphs starting with Kotlin 2.5.20-dev-8102.
+   * Metro requests shared companions for source graphs starting with Kotlin 2.5.20-dev-8861.
    */
   public val supportsSharedCompanions: Boolean
     get() = false

@@ -86,7 +86,7 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
       return null
     }
 
-    if (!classSymbol.hasOrigin(Keys.Default)) {
+    if (!classSymbol.hasOrigin(session, Keys.Default)) {
       return null
     }
 

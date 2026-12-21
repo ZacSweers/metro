@@ -1,5 +1,5 @@
 // MIN_COMPILER_VERSION: 2.4
-// MAX_COMPILER_VERSION: 2.5.20-dev-8101
+// MAX_COMPILER_VERSION: 2.5.20-dev-8860
 
 abstract class LoggedInScope
 
