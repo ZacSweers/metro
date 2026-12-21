@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir.transformers
 
 import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
@@ -13,6 +14,7 @@ import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.isAttachedExtensionMember
 import dev.zacsweers.metro.compiler.ir.BindsMirror
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
+import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.ProviderTypeParameterOrder
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
@@ -59,6 +61,7 @@ import org.jetbrains.kotlin.platform.jvm.isJvm
  * directly readable from another compilation.
  */
 @Inject
+@SingleIn(IrScope::class)
 internal class BindsMirrorClassTransformer(context: IrMetroContext) : IrMetroContext by context {
   private val cache = mutableMapOf<ClassId, Optional<BindsMirror>>()
 

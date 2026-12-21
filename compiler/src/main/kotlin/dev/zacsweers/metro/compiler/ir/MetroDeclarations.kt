@@ -5,29 +5,22 @@ package dev.zacsweers.metro.compiler.ir
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.transformers.AssistedFactoryTransformer
 import dev.zacsweers.metro.compiler.ir.transformers.BindingContainerTransformer
+import dev.zacsweers.metro.compiler.ir.transformers.ExternalBindingContainerLoader
 import dev.zacsweers.metro.compiler.ir.transformers.InjectedClassTransformer
 import dev.zacsweers.metro.compiler.ir.transformers.MembersInjectorTransformer
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
-import org.jetbrains.kotlin.ir.util.kotlinFqName
-import org.jetbrains.kotlin.name.FqName
 
 /**
  * Looks up declarations produced during core transformations. External declarations are loaded
  * lazily, so callers must stay on the main compiler thread.
  */
 internal interface MetroDeclarations {
-  fun findBindingContainer(
-    declaration: IrClass,
-    fqName: FqName = declaration.kotlinFqName,
-  ): BindingContainer?
+  fun findBindingContainer(declaration: IrClass): BindingContainer?
 
   fun providerFactoriesFor(parent: IrClass): List<Pair<IrTypeKey, ProviderFactory>>
-
-  fun lookupProviderFactory(binding: IrBinding.Provided): ProviderFactory?
 
   fun findClassFactory(
     declaration: IrClass,
@@ -46,22 +39,24 @@ internal interface MetroDeclarations {
 @ContributesBinding(IrScope::class)
 @SingleIn(IrScope::class)
 internal class DefaultMetroDeclarations(
+  private val externalContainers: ExternalBindingContainerLoader,
   private val bindingContainerTransformer: BindingContainerTransformer,
   private val injectedClassTransformer: InjectedClassTransformer,
   private val membersInjectorTransformer: MembersInjectorTransformer,
   private val assistedFactoryTransformer: AssistedFactoryTransformer,
 ) : MetroDeclarations {
 
-  override fun findBindingContainer(
-    declaration: IrClass,
-    fqName: FqName,
-  ): BindingContainer? = bindingContainerTransformer.findContainer(declaration, fqName)
+  override fun findBindingContainer(declaration: IrClass): BindingContainer? =
+    if (declaration.isExternalParent) {
+      externalContainers.load(declaration)
+    } else {
+      bindingContainerTransformer.findContainer(declaration)
+    }
 
   override fun providerFactoriesFor(parent: IrClass): List<Pair<IrTypeKey, ProviderFactory>> =
-    bindingContainerTransformer.factoryClassesFor(parent)
-
-  override fun lookupProviderFactory(binding: IrBinding.Provided): ProviderFactory? =
-    bindingContainerTransformer.getOrLookupProviderFactory(binding)
+    findBindingContainer(parent)?.providerFactories.orEmpty().values.map { factory ->
+      factory.typeKey to factory
+    }
 
   override fun findClassFactory(
     declaration: IrClass,
