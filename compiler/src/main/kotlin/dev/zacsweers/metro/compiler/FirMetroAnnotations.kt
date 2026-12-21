@@ -7,13 +7,18 @@ import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.allAnnotations
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.findInjectConstructorsImpl
-import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
+import dev.zacsweers.metro.compiler.fir.isCli
 import dev.zacsweers.metro.compiler.fir.isResolved
 import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
+import org.jetbrains.kotlin.fir.declarations.FirClass
+import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
+import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataRegistry
+import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.isBodyResolve
 import org.jetbrains.kotlin.fir.declarations.resolvePhase
+import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
 import org.jetbrains.kotlin.fir.resolve.toClassSymbol
@@ -28,6 +33,36 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeClassLikeType
 import org.jetbrains.kotlin.fir.types.resolvedType
+import org.jetbrains.kotlin.name.ClassId
+
+private object MetroMarkerIndex : FirDeclarationDataKey()
+
+/** A scope, qualifier or map key marker that IR can check first on this annotation class. */
+internal var FirClass.metroMarkerIndex: Int? by FirDeclarationDataRegistry.data(MetroMarkerIndex)
+  private set
+
+@OptIn(SymbolInternals::class)
+private fun FirClassSymbol<*>.hasMetroMarker(session: FirSession, names: Set<ClassId>): Boolean {
+  val marker =
+    resolvedCompilerAnnotationsWithClassIds.firstOrNull {
+      it.isResolved && it.toAnnotationClassIdSafe(session) in names
+    } ?: return false
+
+  // An early FIR query can miss a marker that's still being resolved.
+  if (!session.isCli() || origin !is FirDeclarationOrigin.Source) {
+    return true
+  }
+
+  val declaration = fir
+  if (declaration.annotations.size > 1 && declaration.metroMarkerIndex == null) {
+    val index = declaration.annotations.indexOf(marker)
+    if (index >= 0) {
+      declaration.metroMarkerIndex = index
+    }
+  }
+
+  return true
+}
 
 internal fun FirBasedSymbol<*>.metroAnnotations(
   session: FirSession,
@@ -52,7 +87,7 @@ internal fun FirBasedSymbol<*>.metroAnnotations(
     val annotationClass = annotationType.toClassSymbol(session) ?: return
     val kind =
       ids.annotationClassifier.classify(site, annotationClass.classId, kinds) { metaAnnotations ->
-        annotationClass.isAnnotatedWithAny(session, metaAnnotations)
+        annotationClass.hasMetroMarker(session, metaAnnotations)
       } ?: return
 
     collector.add(kind) { MetroFirAnnotation(annotation, session) }
