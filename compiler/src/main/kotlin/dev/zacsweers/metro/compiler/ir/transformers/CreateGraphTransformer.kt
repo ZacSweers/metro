@@ -38,7 +38,6 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrFunction
-import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrVararg
@@ -49,6 +48,7 @@ import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.constructors
+import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isObject
@@ -81,10 +81,19 @@ internal class CreateGraphTransformer(
   private val IrCall.targetGraphType: IrType
     get() = typeArguments[0] ?: reportCompilerBug("Missing type argument for ${symbol.owner.name}")
 
-  fun lower(module: IrModuleFragment): List<GraphToProcess> {
-    // Local generation copies defaults into factories. Walk the finished bodies so each copy
-    // uses its own scope and receiver.
-    module.transform(this, null)
+  fun lower(): List<GraphToProcess> {
+    graphIntrinsics.lowerEach { member ->
+      // A copied default must use the scope and receiver of its new owner.
+      withinScope(member.file) {
+        val owner = member.parent
+        if (owner is IrClass) {
+          withinScope(owner) { member.transform(this, null) }
+        } else {
+          member.transform(this, null)
+        }
+      }
+    }
+
     return dynamicGraphGenerator.generatedGraphs
   }
 

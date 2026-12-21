@@ -60,8 +60,11 @@ internal class LocalCodegen(
           if (nestedBindings) {
             hasBindings = true
           }
-        } else if (!hasBindings && bindingContainerTransformer.mayDeclareBinding(member)) {
-          hasBindings = true
+        } else {
+          graphIntrinsics.collect(member)
+          if (!hasBindings && bindingContainerTransformer.mayDeclareBinding(member)) {
+            hasBindings = true
+          }
         }
       }
 
@@ -122,6 +125,8 @@ internal class LocalCodegen(
           is IrSimpleFunction if declaration.origin == Origins.ContributionHint -> {
             contributionHintIrTransformer.value.visitFunction(declaration)
           }
+
+          else -> graphIntrinsics.collect(declaration)
         }
       }
     }

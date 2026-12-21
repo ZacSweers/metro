@@ -68,6 +68,7 @@ internal interface IrMetroContext :
   /** Backs [IrClass.supertypes] and [IrClass.supertypeClassIds]. */
   val classHierarchy: ClassHierarchy
 
+  val graphIntrinsics: GraphIntrinsicCalls
   val classMetadata: IrMetroMetadata
   val reports: IrReportSink?
   val traceDriver: AbstractTraceDriver
@@ -138,6 +139,7 @@ internal class IrMetroContextImpl(
   reportWriter: CompilerReportWriter?,
 ) : IrMetroContext, IrPluginContext by pluginContext {
   override val metroSymbols: Symbols = symbols
+  override val graphIntrinsics = GraphIntrinsicCalls(symbols)
   override val classMetadata = IrMetroMetadata(this)
   override val reports = reportWriter?.let(::IrReportSink)
 

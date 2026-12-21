@@ -62,7 +62,7 @@ internal class MetroIrPipeline(
         val processing = processingFactory.create(local.index)
         val syntheticGraphs =
           trace("Lower graph intrinsics") {
-            processing.createGraphTransformer.lower(moduleFragment)
+            processing.createGraphTransformer.lower()
           }
 
         // An early graph can include a later graph, so finish every root's supertypes before
