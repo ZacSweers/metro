@@ -265,6 +265,13 @@ internal class BindingGraphGenerator(
       "Collect provider factories (own=$ownProviderFactoryCount, inh=$inheritedProviderFactoryCount)",
     ) {
       for ((providerFactory, isLocallyDeclared) in providerFactoryCandidates) {
+        // A rejected provider can win after an upstream priority change.
+        trackClassLookup(node.sourceGraph, providerFactory.factoryClass)
+        trackFunctionCall(node.sourceGraph, providerFactory.function)
+        if (providerFactory is ProviderFactory.Metro) {
+          trackFunctionCall(node.sourceGraph, providerFactory.signatureFunction)
+        }
+
         if (providerFactory in lowerPriorityDeclarations) {
           decisionCapture?.rejected(
             providerFactory.typeKey,
@@ -275,13 +282,6 @@ internal class BindingGraphGenerator(
         }
 
         val typeKey = providerFactory.typeKey
-        // Track IC lookups but don't add bindings yet - they'll be added lazily
-        trackClassLookup(node.sourceGraph, providerFactory.factoryClass)
-        trackFunctionCall(node.sourceGraph, providerFactory.function)
-        if (providerFactory is ProviderFactory.Metro) {
-          trackFunctionCall(node.sourceGraph, providerFactory.signatureFunction)
-        }
-
         val isDynamic = providerFactory.isDynamic
 
         // Skip non-dynamic bindings that have dynamic replacements

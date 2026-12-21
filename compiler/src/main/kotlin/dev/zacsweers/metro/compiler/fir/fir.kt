@@ -1024,8 +1024,16 @@ internal fun FirAnnotation.isKiaIntoMultibinding(session: FirSession): Boolean =
 internal fun FirAnnotation.priority(session: FirSession): Int {
   fun intArgument(name: Name, index: Int): Int? {
     val argument = argumentAsOrNull<FirExpression>(session, name, index) ?: return null
-    return with(session.compatContext) {
-      argument.evaluateAsCompat(session, FirLiteralExpression::class)?.value as? Int
+    val literal =
+      with(session.compatContext) {
+        argument.evaluateAsCompat(session, FirLiteralExpression::class)
+      } ?: return null
+
+    // Older FIR versions store Int literals as Long values.
+    return when (literal.kind) {
+      ConstantValueKind.Int,
+      ConstantValueKind.IntegerLiteral -> (literal.value as? Number)?.toInt()
+      else -> null
     }
   }
 
