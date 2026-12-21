@@ -12,6 +12,7 @@ import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
@@ -20,6 +21,9 @@ import org.jetbrains.kotlin.fir.types.FirUserTypeRef
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
+
+/** Each entry pairs an enclosing class with the name we've already looked up there. */
+internal typealias VisitedClassifiers = MutableSet<Pair<ClassId, List<Name>>>
 
 /**
  * Finds supertypes and enclosing-scope classifiers by their written names. Generators use it when
@@ -33,12 +37,12 @@ internal class FirSupertypeLookup(private val session: FirSession) {
   /**
    * Returns the classes that [classSymbol] directly extends or implements. Unresolved source
    * supertypes are looked up by their written names. [visited] is passed to
-   * [unresolvedSuperClassOrNull]. [ownerResolver] is Kotlin's resolver for [classSymbol]'s scope,
-   * and it's tried before the written-name lookup.
+   * [writtenClassifierOrNull]. [ownerResolver] is Kotlin's resolver for [classSymbol]'s scope, and
+   * it's tried before the written-name lookup.
    */
   fun directSuperClasses(
     classSymbol: FirClassSymbol<*>,
-    visited: MutableSet<Pair<ClassId, List<Name>>> = mutableSetOf(),
+    visited: VisitedClassifiers = mutableSetOf(),
     ownerResolver: CompatTypeResolver? = null,
   ): List<FirRegularClassSymbol> {
     val sourceClass =
@@ -59,7 +63,12 @@ internal class FirSupertypeLookup(private val session: FirSession) {
     return superTypeRefs.mapNotNull { superTypeRef ->
       val resolved = superTypeRef.resolveInOwner(ownerResolver)
       if (resolved == null) {
-        return@mapNotNull unresolvedSuperClassOrNull(superTypeRef, classSymbol, visited)
+        val classifierId =
+          writtenClassifierOrNull(superTypeRef, classSymbol, visited) ?: return@mapNotNull null
+        val classId = classifierId.expandedClassId(session, visited) ?: return@mapNotNull null
+
+        return@mapNotNull session.symbolProvider.getClassLikeSymbolByClassId(classId)
+          as? FirRegularClassSymbol
       }
 
       if (superTypeRef is FirResolvedTypeRef) {
@@ -74,44 +83,48 @@ internal class FirSupertypeLookup(private val session: FirSession) {
   }
 
   /**
-   * Finds an unresolved supertype from its written name. Like Kotlin, this checks each enclosing
-   * class before the file's imports. At each enclosing class, it checks the class's nested
-   * classifiers, then its companion's, then those inherited from its superclasses. Typealiases are
-   * expanded.
+   * Looks up a supertype or typealias target by its written name. Kotlin checks each enclosing
+   * class before the file's imports. It checks the class's nested classifiers first, then its
+   * companion's, then those inherited from its superclasses.
    *
-   * Enclosing classes' supertypes can be unresolved too, so this looks them up recursively.
-   * [visited] holds each class and written name already searched, which stops cycles in invalid
-   * code.
+   * Enclosing classes can have unresolved supertypes too. Keep [visited] across alias expansion so
+   * a cyclic supertype like `class A : A.Alias()` can't restart the same lookup.
    */
-  private fun unresolvedSuperClassOrNull(
-    superTypeRef: FirTypeRef,
-    owner: FirClassSymbol<*>,
-    visited: MutableSet<Pair<ClassId, List<Name>>>,
-  ): FirRegularClassSymbol? {
-    val source = superTypeRef.source
-    val userTypeRef = superTypeRef as? FirUserTypeRef ?: return null
+  fun writtenClassifierOrNull(
+    typeRef: FirTypeRef,
+    owner: FirClassLikeSymbol<*>,
+    visited: VisitedClassifiers,
+  ): ClassId? {
+    val source = typeRef.source
+    val userTypeRef = typeRef as? FirUserTypeRef ?: return null
     val qualifiers = userTypeRef.qualifier.map { it.name }
 
     val nested = enclosingClassifierOrNull(owner.classId, qualifiers, visited)
     if (nested != null) {
-      return expandedRegularClassOrNull(nested)
+      return nested
     }
 
     if (source == null) {
       return null
     }
 
-    // Finding the class only needs its qualified name, so type arguments can stay unresolved.
+    // Contribution discovery only needs the name. Kotlin checks the original type arguments later.
     val classifierTypeRef =
       typeRefFromQualifierParts(userTypeRef.isMarkedNullable, source) {
         for (name in qualifiers) {
           part(name)
         }
       }
+
     // Re-entering the enclosing scopes here would start a new search without the cycle guard.
-    val typeResolver = session.metroFirCaches.fileResolverFor(owner) ?: return null
-    val classifierId = typeResolver.resolveType(classifierTypeRef).classId ?: return null
-    return expandedRegularClassOrNull(classifierId)
+    val resolver =
+      if (owner.origin is FirDeclarationOrigin.Source) {
+        session.metroFirCaches.fileResolverFor(owner)
+      } else {
+        session.metroFirCaches.typeResolverFactory.create(owner)
+      }
+
+    return resolver?.resolveType(classifierTypeRef)?.classId
   }
 
   /**
@@ -123,7 +136,7 @@ internal class FirSupertypeLookup(private val session: FirSession) {
   fun enclosingClassifierOrNull(
     owner: ClassId,
     qualifiers: List<Name>,
-    visited: MutableSet<Pair<ClassId, List<Name>>> = mutableSetOf(),
+    visited: VisitedClassifiers = mutableSetOf(),
   ): ClassId? {
     var outerClassId = owner.outerClassId
     while (outerClassId != null) {
@@ -176,7 +189,7 @@ internal class FirSupertypeLookup(private val session: FirSession) {
   private fun inheritedClassifierOrNull(
     classSymbol: FirClassSymbol<*>,
     qualifiers: List<Name>,
-    visited: MutableSet<Pair<ClassId, List<Name>>>,
+    visited: VisitedClassifiers,
   ): ClassId? {
     if (!visited.add(classSymbol.classId to qualifiers)) {
       return null
@@ -195,14 +208,5 @@ internal class FirSupertypeLookup(private val session: FirSession) {
       }
     }
     return null
-  }
-
-  /**
-   * Expands [classifierId] if it's a typealias. The alias's expansion can still be unresolved, so
-   * this reads its written name.
-   */
-  private fun expandedRegularClassOrNull(classifierId: ClassId): FirRegularClassSymbol? {
-    val classId = classifierId.expandedClassId(session) ?: return null
-    return session.symbolProvider.getClassLikeSymbolByClassId(classId) as? FirRegularClassSymbol
   }
 }
