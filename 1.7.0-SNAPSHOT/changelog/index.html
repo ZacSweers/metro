@@ -9227,6 +9227,9 @@
 <li><strong>[IR/IC]</strong> Fix stale bindings after changing <code>@DefaultBinding</code> on a type with multiple implementations.</li>
 <li><strong>[IR/Circuit]</strong> Fix a <code>ClassCastException</code> when generated Circuit factories pass <code>dagger.Lazy</code> or <code>javax.inject.Provider</code> to <code>@CircuitInject</code> classes and functions.</li>
 <li><strong>[IDEA]</strong> Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.</li>
+<li><strong>[IDEA]</strong> Dependency cycle diagnostics now link to each binding in the cycle.</li>
+<li><strong>[IDEA]</strong> Duplicate map key diagnostics list contributions in source order, matching the compiler.</li>
+<li><strong>[IDEA]</strong> When an accessor or lifecycle callback requests a suspend binding, the diagnostic now shows how to make the request suspend or defer it.</li>
 <li><strong>[IDEA]</strong> The IDE now applies all <code>diagnostic-level</code> overrides in a module. Previously, only the last one took effect.</li>
 </ul>
 <h3 id="contributors">Contributors<a class="headerlink" href="#contributors" title="Permanent link">&para;</a></h3>
@@ -12067,7 +12070,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 06:22:10 UTC">December 21, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 06:45:52 UTC">December 21, 2026</span>
   </span>
 
     

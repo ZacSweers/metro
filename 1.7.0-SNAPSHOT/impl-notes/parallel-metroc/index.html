@@ -2150,7 +2150,7 @@
 <p><a href="../../../metro-common/src/main/kotlin/dev/zacsweers/metro/compiler/graph/PreparedGraphSeal.kt"><code>analyzePreparedGraph</code></a> computes reachability, topological order, and cycle paths. It selects the bindings that need deferred initialization. A hard cycle is recorded for later reporting.</p>
 <p>Workers receive only the <code>AnalysisInput</code> and return an <code>AnalysisOutput</code>. Both hold only ids and bit sets. The worker&rsquo;s trace scope holds only the tracer. A worker can&rsquo;t reach a key or other compiler object. Ties break by id, which matches sorted key order. Workers also emit trace spans.</p>
 <h3 id="finish">Finish<a class="headerlink" href="#finish" title="Permanent link">&para;</a></h3>
-<p><code>PreparedGraphSeal.finish</code> maps the output&rsquo;s ids back to keys on the main compiler thread. It runs cycle callbacks and reports any hard cycle. It validates reachable bindings and assigns binding indices.</p>
+<p><code>PreparedGraphSeal.finish</code> maps the output&rsquo;s ids back to keys on the main compiler thread. It runs cycle callbacks and reports any hard cycle. It validates reachable bindings.</p>
 <p><code>IrBindingGraph</code> then finishes its IR-specific validation and reporting. It computes generation data such as shard assignments. It also releases the graph&rsquo;s binding lookup state.</p>
 <p>The scheduler uses the finished child results to determine the next parent batch&rsquo;s roots. Compiler caches can grow again during that batch&rsquo;s preparation. All analysis tasks from the previous batch have already joined.</p>
 <h2 id="capturing-deferrals">Capturing deferrals<a class="headerlink" href="#capturing-deferrals" title="Permanent link">&para;</a></h2>
@@ -2244,11 +2244,12 @@
 <p>An <code>ExitProcessingException</code> means Metro has already reported a diagnostic. The affected tree skips the rest of its work. Other roots continue through validation and generation. <code>prepareRoot</code> clears inherited graph data in <code>finally</code> even when preparation fails. Unexpected exceptions propagate out of the pipeline.</p>
 <p>All workers finish before the compiler reports a cycle. Later graphs in that tree may have no diagnostics if the compiler skips them after the error.</p>
 <h2 id="shared-code-and-future-changes">Shared code and future changes<a class="headerlink" href="#shared-code-and-future-changes" title="Permanent link">&para;</a></h2>
-<p>The phase API lives in <code>metro-common</code>. It uses generic graph types and has no dependency on IR classes. <code>MutableBindingGraph.prepareSeal()</code> is the entry point for both compiler and IDE callers. A caller that runs everything inline can use the three phases directly:</p>
+<p>The phase API lives in <code>metro-common</code>. It uses generic graph types and has no dependency on IR classes. <code>MutableBindingGraph.prepareSeal()</code> is the entry point for both compiler and IDE callers. A caller that runs everything inline can call <code>MutableBindingGraph.seal()</code> or use the three phases directly:</p>
 <div class="highlight"><pre><span></span><code><span class="kd">val</span><span class="w"> </span><span class="nv">prepared</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">graph</span><span class="p">.</span><span class="na">prepareSeal</span><span class="p">(</span><span class="n">roots</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">roots</span><span class="p">)</span>
 <span class="kd">val</span><span class="w"> </span><span class="nv">analysis</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">prepared</span><span class="p">.</span><span class="na">analyze</span><span class="p">()</span>
-<span class="kd">val</span><span class="w"> </span><span class="nv">topology</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">prepared</span><span class="p">.</span><span class="na">finish</span><span class="p">(</span><span class="n">analysis</span><span class="p">)</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">result</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">prepared</span><span class="p">.</span><span class="na">finish</span><span class="p">(</span><span class="n">analysis</span><span class="p">)</span>
 </code></pre></div>
+<p><code>finish</code> returns a <code>GraphTopology</code>, or a <code>FinishResult.HardCycle</code> when it reported a hard cycle.</p>
 <p>The IR adapter owns compiler-specific preparation and finishing. The compiler sends each seal&rsquo;s <code>analysisInput</code> to <code>analyzePreparedGraph</code> on a worker and passes the output to <code>finish</code>.</p>
 <p>Every IR object belongs to the thread that runs the pipeline. Trace and cancellation callbacks must remain safe on workers.</p>
 <p>Parallel work is limited by the number of graphs at each depth across all roots. A single chain of extensions runs inline. Two independent chains can run side by side at each depth they share. Binding resolution, IR validation, and generation stay on the main compiler thread.</p>
@@ -2275,7 +2276,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 02:20:20 UTC">December 21, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 06:37:17 UTC">December 21, 2026</span>
   </span>
 
     
