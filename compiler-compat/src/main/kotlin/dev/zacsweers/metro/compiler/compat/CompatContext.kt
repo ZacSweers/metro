@@ -976,20 +976,102 @@ public interface CompatContext {
   // Kotlin's inline status helpers call those getters, so Metro reads statuses through these.
   // modalityCompat, effectiveVisibilityCompat, isOverrideCompat, and resolvedStatusCompat read the
   // resolved status. The others read the raw status, which is available before status resolution.
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirClassLikeSymbol.rawStatus changed",
+  )
   public val FirClassLikeSymbol<*>.rawClassStatusCompat: FirDeclarationStatus
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirClassLikeSymbol.rawStatus changed",
+  )
   public val FirClassLikeSymbol<*>.isCompanionCompat: Boolean
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirClassLikeSymbol.rawStatus changed",
+  )
   public val FirClassLikeSymbol<*>.isInnerCompat: Boolean
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirClassLikeSymbol.resolvedStatus changed",
+  )
   public val FirClassLikeSymbol<*>.modalityCompat: Modality
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirClassLikeSymbol.resolvedStatus changed",
+  )
   public val FirClassLikeSymbol<*>.effectiveVisibilityCompat: EffectiveVisibility
 
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirCallableSymbol.rawStatus changed",
+  )
   public val FirCallableSymbol<*>.rawCallableStatusCompat: FirDeclarationStatus
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirCallableSymbol.resolvedStatus changed",
+  )
   public val FirCallableSymbol<*>.resolvedStatusCompat: FirDeclarationStatus
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirCallableSymbol.rawStatus changed",
+  )
   public val FirCallableSymbol<*>.isLateInitCompat: Boolean
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirCallableSymbol.rawStatus changed",
+  )
   public val FirCallableSymbol<*>.isConstCompat: Boolean
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirCallableSymbol.rawStatus changed",
+  )
   public val FirCallableSymbol<*>.isInlineCompat: Boolean
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirCallableSymbol.resolvedStatus changed",
+  )
   public val FirCallableSymbol<*>.isOverrideCompat: Boolean
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirCallableSymbol.rawStatus changed",
+  )
   public val FirCallableSymbol<*>.isRawOverrideCompat: Boolean
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirCallableSymbol.rawStatus changed",
+  )
   public val FirCallableSymbol<*>.isRawOperatorCompat: Boolean
+
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.ABI_CHANGE,
+    message = "The return type of FirCallableSymbol.rawStatus changed",
+  )
   public val FirCallableSymbol<*>.isRawSuspendCompat: Boolean
 
   /** Sets these flags on the function being built. A flag that isn't passed is set to false. */
