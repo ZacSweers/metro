@@ -7,6 +7,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
+import dev.zacsweers.metro.compiler.ir.GraphToProcess
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
@@ -26,6 +27,7 @@ import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.withIrBuilder
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
+import org.jetbrains.kotlin.backend.common.IrElementTransformerVoidWithContext
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irBlock
 import org.jetbrains.kotlin.ir.builders.irCall
@@ -34,10 +36,13 @@ import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrFunction
+import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrVararg
+import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.typeOrFail
@@ -53,9 +58,16 @@ import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 
+/** The enclosing declarations of an intrinsic, including calls in property initializers. */
+internal class CallSiteContext(
+  val file: IrFile,
+  val enclosingClass: IrClass?,
+  val declaration: IrDeclaration,
+  val scopeOwner: IrSymbol,
+)
+
 /**
- * Covers replacing `createGraph()` and `createGraphFactory()` compiler intrinsics with calls to the
- * real graphs or graph factories.
+ * Rewrites graph creation and contribution casts once the fragment's contributions are complete.
  */
 @Inject
 @SingleIn(IrScope::class)
@@ -63,17 +75,26 @@ internal class CreateGraphTransformer(
   metroContext: IrMetroContext,
   private val dynamicGraphGenerator: IrDynamicGraphGenerator,
   traceScope: TraceScope,
-) : IrMetroContext by metroContext, TraceScope by traceScope {
+) :
+  IrElementTransformerVoidWithContext(), IrMetroContext by metroContext, TraceScope by traceScope {
 
   private val IrCall.targetGraphType: IrType
     get() = typeArguments[0] ?: reportCompilerBug("Missing type argument for ${symbol.owner.name}")
 
-  context(context: TransformerContextAccess)
-  fun visitCall(expression: IrCall): IrExpression? {
-    val callee = expression.symbol.owner
-    return when (callee.symbol) {
+  fun lower(module: IrModuleFragment): List<GraphToProcess> {
+    // Local generation copies defaults into factories. Walk the finished bodies so each copy
+    // uses its own scope and receiver.
+    module.transform(this, null)
+    return dynamicGraphGenerator.generatedGraphs
+  }
+
+  override fun visitCall(expression: IrCall): IrExpression {
+    // A container argument or the receiver of asContribution() can itself create a graph.
+    super.visitExpression(expression)
+
+    return when (expression.symbol) {
       metroSymbols.metroCreateDynamicGraphFactory -> {
-        handleDynamicGraphCreation(expression, isFactory = true, context = context)
+        handleDynamicGraphCreation(expression, isFactory = true, context = callSite())
       }
       metroSymbols.metroCreateGraphFactory -> {
         // Get the called type
@@ -129,7 +150,7 @@ internal class CreateGraphTransformer(
         }
       }
       metroSymbols.metroCreateDynamicGraph -> {
-        handleDynamicGraphCreation(expression, isFactory = false, context = context)
+        handleDynamicGraphCreation(expression, isFactory = false, context = callSite())
       }
       metroSymbols.metroCreateGraph -> {
         // Get the called type
@@ -180,15 +201,25 @@ internal class CreateGraphTransformer(
           }
         }
       }
-      else -> null
+      else -> AsContributionTransformer.visitCall(expression, metroContext) ?: expression
     }
   }
+
+  private fun callSite() =
+    CallSiteContext(
+      file = currentFile,
+      enclosingClass = currentClass?.irElement as? IrClass,
+      declaration =
+        currentScope?.irElement as? IrDeclaration
+          ?: reportCompilerBug("Dynamic graph creation has no containing declaration"),
+      scopeOwner = currentScope?.scope?.scopeOwnerSymbol ?: currentFile.symbol,
+    )
 
   /** Matches shared constructor layouts while preserving the call site's argument evaluation. */
   private fun handleDynamicGraphCreation(
     expression: IrCall,
     isFactory: Boolean,
-    context: TransformerContextAccess,
+    context: CallSiteContext,
   ): IrExpression {
     // Get the target type from type argument
     val targetType = expression.targetGraphType
@@ -202,10 +233,6 @@ internal class CreateGraphTransformer(
     val containerExpressions = varargArg.elements.map { it.expectAs<IrExpression>() }
     val containerTypeKeys = containerExpressions.map { IrTypeKey(it.type) }
 
-    val callingDeclaration =
-      context.currentScopeAccess?.irElement as? IrDeclaration
-        ?: reportCompilerBug("Dynamic graph creation has no containing declaration")
-
     // Generate or retrieve the dynamic graph class
     val dynamicGraph =
       dynamicGraphGenerator.getOrBuildDynamicGraph(
@@ -213,7 +240,6 @@ internal class CreateGraphTransformer(
         containerTypeKeys = containerTypeKeys,
         isFactory = isFactory,
         context = context,
-        callingDeclaration = callingDeclaration,
         sourceExpression = expression,
       )
 
@@ -229,8 +255,7 @@ internal class CreateGraphTransformer(
     val constructor = implementation.primaryConstructor!!.symbol
     val needsReordering = containerTypeKeys != graphData.containerTypeKeys
     // Temporary variables belong to the caller's scope, including property initializers.
-    val scopeOwner =
-      context.currentScopeAccess?.scope?.scopeOwnerSymbol ?: context.currentFileAccess.symbol
+    val scopeOwner = context.scopeOwner
 
     return withIrBuilder(scopeOwner) {
       if (needsReordering) {
@@ -258,7 +283,6 @@ internal class CreateGraphTransformer(
     }
   }
 
-  context(context: TransformerContextAccess)
   /**
    * Returns the dispatch receiver for calls to functions on [companion].
    *
@@ -269,10 +293,9 @@ internal class CreateGraphTransformer(
    * access inside the companion body.
    */
   private fun IrBuilderWithScope.companionReceiver(companion: IrClass): IrExpression {
-    val currentClass = context.currentClassAccess?.irElement as? IrClass
-    val currentFunction = context.currentFunctionAccess?.irElement as? IrFunction
-    return if (currentClass == companion) {
-      irGet(currentFunction?.dispatchReceiverParameter ?: companion.thisReceiverOrFail)
+    return if (currentClass?.irElement == companion) {
+      val function = currentFunction?.irElement as? IrFunction
+      irGet(function?.dispatchReceiverParameter ?: companion.thisReceiverOrFail)
     } else {
       irGetObject(companion.symbol)
     }

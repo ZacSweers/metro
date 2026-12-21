@@ -6,9 +6,10 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.ir.GraphToProcess
+import dev.zacsweers.metro.compiler.ir.IrContributionData
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
-import dev.zacsweers.metro.compiler.ir.allScopes
+import dev.zacsweers.metro.compiler.ir.ModuleDiscovery
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.getOrCreateGraphImplClassShell
 import dev.zacsweers.metro.compiler.ir.isBindingContainer
@@ -17,96 +18,47 @@ import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
-import org.jetbrains.kotlin.backend.common.IrElementTransformerVoidWithContext
-import org.jetbrains.kotlin.backend.common.ScopeWithIr
-import org.jetbrains.kotlin.descriptors.ClassKind
-import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrFile
-import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.expressions.IrCall
-import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.util.classIdOrFail
-import org.jetbrains.kotlin.ir.util.isLocal
 import org.jetbrains.kotlin.ir.util.kotlinFqName
-import org.jetbrains.kotlin.ir.visitors.IrTransformer
 
-/**
- * An [IrTransformer] that runs all of Metro's core transformers _before_ Graph validation. This
- * covers
- */
+/** Generates local declarations before graph creation can resolve any scope's contributions. */
 @Inject
 @SingleIn(IrScope::class)
-internal class CoreTransformers(
+internal class LocalCodegen(
   private val context: IrMetroContext,
-  private val data: MutableMetroGraphData,
+  private val contributionData: IrContributionData,
   private val contributionTransformer: ContributionIrTransformer,
   private val membersInjectorTransformer: MembersInjectorTransformer,
   private val injectedClassTransformer: InjectedClassTransformer,
   private val assistedFactoryTransformer: AssistedFactoryTransformer,
   private val bindingContainerTransformer: BindingContainerTransformer,
   private val contributionHintIrTransformer: Lazy<ContributionHintIrTransformer>,
-  private val createGraphTransformer: CreateGraphTransformer,
   private val defaultBindingMirrorTransformer: DefaultBindingMirrorTransformer,
   traceScope: TraceScope,
-) :
-  IrElementTransformerVoidWithContext(),
-  TransformerContextAccess,
-  IrMetroContext by context,
-  TraceScope by traceScope {
-
-  override val currentFileAccess: IrFile
-    get() = currentFile
-
-  override val currentClassAccess: ScopeWithIr?
-    get() = currentClass
-
-  override val currentFunctionAccess: ScopeWithIr?
-    get() = currentFunction
-
-  override val currentScopeAccess: ScopeWithIr?
-    get() = currentScope
-
-  override fun visitCall(expression: IrCall): IrExpression {
-    return with(this) { createGraphTransformer.visitCall(expression) }
-      ?: AsContributionTransformer.visitCall(expression, metroContext)
-      // Optimization: skip intermediate visit methods (visitFunctionAccessExpression, etc.)
-      // since we don't override them. Call visitExpression directly to save stack frames.
-      ?: super.visitExpression(expression)
-  }
-
-  override fun visitSimpleFunction(declaration: IrSimpleFunction): IrStatement {
-    if (options.generateContributionHintsInFir) {
-      contributionHintIrTransformer.value.visitFunction(declaration)
-    }
-    return super.visitSimpleFunction(declaration)
-  }
-
-  override fun visitClassNew(declaration: IrClass): IrStatement {
-    visitClassInner(declaration)
-    return super.visitClassNew(declaration)
-  }
-
-  private fun visitClassInner(declaration: IrClass) {
-    val shouldNotProcess =
-      declaration.isLocal ||
-        declaration.kind == ClassKind.ENUM_CLASS ||
-        declaration.kind == ClassKind.ENUM_ENTRY
-
-    if (shouldNotProcess) {
-      return
+) : IrMetroContext by context, TraceScope by traceScope {
+  fun generate(discovery: ModuleDiscovery): List<GraphToProcess> {
+    for (hint in discovery.hints) {
+      contributionHintIrTransformer.value.visitFunction(hint)
     }
 
+    val roots = mutableListOf<GraphToProcess>()
+    for (declaration in discovery.classes) {
+      generateClass(declaration, roots)
+    }
+
+    return roots
+  }
+
+  private fun generateClass(declaration: IrClass, roots: MutableList<GraphToProcess>) {
     log { "Reading ${declaration.kotlinFqName}" }
 
     // Populate DefaultBindingMirror for classes with @DefaultBinding (for cross-module use)
     trace("DefaultBindingMirror") { defaultBindingMirrorTransformer.visitClass(declaration) }
 
     // The contribution transformer opens its own "Visit" span for the class.
-    contributionTransformer.processClass(declaration, data.contributionData)
+    contributionTransformer.processClass(declaration, contributionData)
 
-    // TODO need to better divvy these
-    // TODO can we eagerly check for known metro types and skip?
     // Native/Wasm/JS compilation hint gen can't be done in IR
     // https://youtrack.jetbrains.com/issue/KT-75865
     val generateHints = options.generateContributionHints && !options.generateContributionHintsInFir
@@ -154,9 +106,6 @@ internal class CoreTransformers(
           }
       }
 
-    data.graphs +=
-      GraphToProcess(declaration, dependencyGraphAnno, graphImpl, dependencyGraphAnno.allScopes())
-
-    return
+    roots += GraphToProcess(declaration, dependencyGraphAnno, graphImpl)
   }
 }

@@ -14,22 +14,18 @@ import dev.zacsweers.metro.compiler.ir.IrContributionMerger
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
-import dev.zacsweers.metro.compiler.ir.SyntheticGraphs
-import dev.zacsweers.metro.compiler.ir.allScopes
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
-import dev.zacsweers.metro.compiler.ir.transformers.TransformerContextAccess
+import dev.zacsweers.metro.compiler.ir.transformers.CallSiteContext
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationContainer
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
-import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.classIdOrFail
@@ -44,13 +40,13 @@ internal class IrDynamicGraphGenerator(
   metroContext: IrMetroContext,
   private val bindingContainerResolver: IrBindingContainerResolver,
   private val contributionMerger: IrContributionMerger,
-  @SyntheticGraphs syntheticGraphs: MutableList<GraphToProcess>,
 ) : IrMetroContext by metroContext {
 
-  private val onGraphGenerated: (graphImpl: IrClass, graphAnno: IrConstructorCall) -> Unit =
-    { impl, anno ->
-      syntheticGraphs += GraphToProcess(impl, anno, impl, anno.allScopes())
-    }
+  private val graphs = mutableListOf<GraphToProcess>()
+
+  val generatedGraphs: List<GraphToProcess>
+    get() = graphs
+
   private val generatedClassesCache = mutableMapOf<CacheKey, IrClass>()
   private val classNameAllocators = mutableMapOf<IrDeclarationContainer, NameAllocator>()
   // This generator belongs to one IR module. Its package names are seeded on first use.
@@ -71,8 +67,7 @@ internal class IrDynamicGraphGenerator(
     targetType: IrType,
     containerTypeKeys: List<IrTypeKey>,
     isFactory: Boolean,
-    context: TransformerContextAccess,
-    callingDeclaration: IrDeclaration,
+    context: CallSiteContext,
     sourceExpression: IrCall,
   ): IrClass {
     val cacheKey =
@@ -80,7 +75,7 @@ internal class IrDynamicGraphGenerator(
         targetTypeKey = IrTypeKey(targetType),
         containerKeys = containerTypeKeys.toSet(),
         isFactory = isFactory,
-        callerFile = context.currentFileAccess,
+        callerFile = context.file,
       )
 
     return generatedClassesCache
@@ -91,13 +86,12 @@ internal class IrDynamicGraphGenerator(
           cacheKey = cacheKey,
           isFactory = isFactory,
           context = context,
-          callingDeclaration = callingDeclaration,
           sourceExpression = sourceExpression,
         )
       }
       .also {
         // link for IC
-        trackClassLookup(callingDeclaration, it)
+        trackClassLookup(context.declaration, it)
       }
   }
 
@@ -107,8 +101,7 @@ internal class IrDynamicGraphGenerator(
     containerTypeKeys: List<IrTypeKey>,
     cacheKey: CacheKey,
     isFactory: Boolean,
-    context: TransformerContextAccess,
-    callingDeclaration: IrDeclaration,
+    context: CallSiteContext,
     sourceExpression: IrCall,
   ): IrClass {
     val rawType = targetType.rawType()
@@ -124,8 +117,7 @@ internal class IrDynamicGraphGenerator(
 
     // Add the generated class as a nested class in the call site's parent class,
     // or as a file-level class if no parent exists
-    val containerToAddTo: IrDeclarationContainer =
-      context.currentClassAccess?.irElement as? IrClass ?: context.currentFileAccess
+    val containerToAddTo: IrDeclarationContainer = context.enclosingClass ?: context.file
 
     val graphName = allocateGraphName(targetClass.classIdOrFail, cacheKey, containerToAddTo)
 
@@ -141,7 +133,7 @@ internal class IrDynamicGraphGenerator(
         bindingContainerResolver = bindingContainerResolver,
         sourceAnnotation = targetGraphAnno,
         parentGraph = null,
-        originDeclaration = callingDeclaration,
+        originDeclaration = context.declaration,
         containerToAddTo = containerToAddTo,
         traceScope = traceScope,
       )
@@ -178,8 +170,7 @@ internal class IrDynamicGraphGenerator(
         sourceExpression = sourceExpression,
       )
 
-    // Process the new graph
-    onGraphGenerated(graphImpl, newGraphAnno)
+    graphs += GraphToProcess(graphImpl, newGraphAnno, graphImpl)
 
     return graphImpl
   }

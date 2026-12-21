@@ -5,7 +5,6 @@ package dev.zacsweers.metro.compiler.ir
 import androidx.tracing.AbstractTraceDriver
 import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.Provides
-import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.CompilerReportWriter
@@ -34,17 +33,10 @@ import org.jetbrains.kotlin.ir.types.IrTypeSystemContextImpl
 
 internal abstract class IrScope private constructor()
 
-@Qualifier internal annotation class SyntheticGraphs
-
 @DependencyGraph(IrScope::class)
 internal interface IrDependencyGraph {
 
   val pipeline: MetroIrPipeline
-
-  @Provides
-  @SyntheticGraphs
-  @SingleIn(IrScope::class)
-  fun provideSyntheticGraphs(): MutableList<GraphToProcess> = mutableListOf()
 
   @Provides
   @SingleIn(IrScope::class)

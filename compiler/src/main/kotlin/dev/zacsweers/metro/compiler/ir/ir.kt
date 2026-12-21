@@ -1622,12 +1622,6 @@ internal fun IrConstructorCall.scopeClassOrNull(): IrClass? {
   return classReferenceArgument(MetroIds.Names.scope, fallbackIndex = 0)?.classType?.rawTypeOrNull()
 }
 
-context(context: IrAnnotationContext)
-internal fun IrConstructorCall.allScopes(): Set<ClassId> = buildSet {
-  scopeOrNull()?.let { add(it) }
-  addAll(additionalScopes().mapToClassIds())
-}
-
 context(context: IrMetroContext)
 internal fun IrClass.originClassId(): ClassId? {
   return annotationsIn(context.metroSymbols.classIds.originAnnotations)
