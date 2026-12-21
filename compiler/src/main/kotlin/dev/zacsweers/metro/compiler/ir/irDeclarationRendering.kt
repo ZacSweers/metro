@@ -70,11 +70,11 @@ internal fun IrDeclaration.humanReadableDiagnosticMetadata(): DiagnosticMetadata
     }
   val metadata = mutableListOf<String>()
 
-  // MetroContribution has one required argument. Reading it by position also works when rendering
-  // a binding outside the IR generation context.
+  // MetroContribution's scope is its first argument. Reading it by position also works when
+  // rendering a binding outside the IR generation context.
   fun IrClass.contributionScope(): Name {
     val marker = getAnnotation(MetroIds.FqNames.MetroContribution)!!
-    val scope = marker.arguments.single() as IrClassReference
+    val scope = marker.arguments[0] as IrClassReference
     return scope.classType.rawType().classIdOrFail.shortClassName
   }
 
