@@ -312,11 +312,14 @@ internal class BindingPropertyCollector(
             }
           }
         } else {
-          // Graph dependency accessors may declare a wrapper type that differs from the binding's
-          // canonical key. Property collection and lookup use the canonical key; markAccess
-          // classifies requests based on whether that declared value can pass through unchanged.
           val contextKey =
-            if (binding is IrBinding.GraphDependency) {
+            if (binding.isDirectMap) {
+              // Match the map value wrappers that markAccess preserved on the request.
+              context(metroContext) { binding.declaredMapType().canonicalize() }
+            } else if (binding is IrBinding.GraphDependency) {
+              // Graph dependency accessors may declare a wrapper type that differs from the
+              // binding's canonical key. Collection and lookup use the canonical key. markAccess
+              // checks whether the declared value can pass through unchanged.
               context(metroContext) { binding.contextualTypeKey.canonicalize() }
             } else {
               binding.contextualTypeKey
