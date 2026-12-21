@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.MetroIds
+import dev.zacsweers.metro.compiler.ProviderValue
 import dev.zacsweers.metro.compiler.fir.FirContextualTypeKey
 import dev.zacsweers.metro.compiler.fir.FirTypeKey
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
@@ -11,6 +12,7 @@ import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.collectTypeParameterSymbols
 import dev.zacsweers.metro.compiler.fir.compatContext
+import dev.zacsweers.metro.compiler.fir.coneTypeIfResolved
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.findInjectConstructors
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
@@ -27,6 +29,7 @@ import dev.zacsweers.metro.compiler.fir.validateBindingSource
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
 import dev.zacsweers.metro.compiler.graph.DerivedBindingDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
+import dev.zacsweers.metro.compiler.inlineUnscopedProviderValue
 import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -76,8 +79,10 @@ import org.jetbrains.kotlin.fir.expressions.FirBlock
 import org.jetbrains.kotlin.fir.expressions.FirClassReferenceExpression
 import org.jetbrains.kotlin.fir.expressions.FirExpression
 import org.jetbrains.kotlin.fir.expressions.FirFunctionCall
+import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
 import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
 import org.jetbrains.kotlin.fir.expressions.FirPropertyAccessExpression
+import org.jetbrains.kotlin.fir.expressions.FirResolvedQualifier
 import org.jetbrains.kotlin.fir.expressions.FirReturnExpression
 import org.jetbrains.kotlin.fir.expressions.FirThisReceiverExpression
 import org.jetbrains.kotlin.fir.expressions.toResolvedCallableSymbol
@@ -89,6 +94,7 @@ import org.jetbrains.kotlin.fir.symbols.SymbolInternals
 import org.jetbrains.kotlin.fir.symbols.impl.FirCallableSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirEnumEntrySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertyAccessorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
@@ -498,14 +504,11 @@ internal object BindingContainerCallableChecker :
           else -> return
         }
 
+      val isScopedProvider = annotations.isProvides && annotations.isScoped
+      val checkInlining =
+        isScopedProvider && session.metroFirBuiltIns.options.enableProviderInlining
       if (
-        annotations.isProvides &&
-          annotations.isScoped &&
-          session.metroFirBuiltIns.options.enableProviderInlining &&
-          containingClassSymbol?.classKind?.isObject == true &&
-          declaration.receiverParameter == null &&
-          (declaration as? FirFunction)?.valueParameters?.isEmpty() != false &&
-          bodyExpression?.isInlineableConstantProviderBody(session) == true
+        checkInlining && declaration.canInlineBody(bodyExpression, containingClassSymbol, session)
       ) {
         reporter.reportOn(
           annotations.scope?.fir?.source ?: source,
@@ -1022,19 +1025,70 @@ internal object BindingContainerCallableChecker :
     return false
   }
 
-  private fun FirExpression.isInlineableConstantProviderBody(session: FirSession): Boolean {
-    return when (this) {
-      is FirLiteralExpression -> true
-      is FirClassReferenceExpression -> true
-      is FirPropertyAccessExpression ->
-        calleeReference.toResolvedCallableSymbol().isConstPropertyAccess() ||
-          resolvedType.toClassSymbolCompat(session)?.classKind?.isObject == true
-      is FirFunctionCall -> toResolvedCallableSymbol().isConstPropertyAccess()
-      is FirBlock -> {
-        val singleStatement = statements.singleOrNull() as? FirReturnExpression ?: return false
-        singleStatement.result.isInlineableConstantProviderBody(session)
+  private fun FirCallableDeclaration.canInlineBody(
+    body: FirExpression?,
+    owner: FirClassLikeSymbol<*>?,
+    session: FirSession,
+  ): Boolean {
+    val needsReceiver = owner?.classKind?.isObject != true || receiverParameter != null
+    val hasValueParameters = this is FirFunction && valueParameters.isNotEmpty()
+    val hasArguments = hasValueParameters || contextParameters.isNotEmpty()
+    val value =
+      inlineUnscopedProviderValue(
+        hasParameters = needsReceiver || hasArguments,
+        hasTypeParameters = symbol.typeParameterSymbols.isNotEmpty(),
+      ) {
+        body?.providerValue(session)
       }
-      else -> false
+
+    return value != null
+  }
+
+  private fun FirExpression.providerValue(session: FirSession): ProviderValue<FirExpression>? {
+    fun reference(symbol: FirClassSymbol<*>?): ProviderValue<FirExpression> =
+      ProviderValue.Reference(this, symbol?.effectiveVisibility == EffectiveVisibility.Public)
+
+    fun resultClass() = resolvedType.toClassSymbolCompat(session)
+
+    return when (this) {
+      is FirLiteralExpression -> ProviderValue.Constant(this)
+      is FirGetClassCall -> reference(coneTypeIfResolved()?.toClassSymbolCompat(session))
+      is FirClassReferenceExpression ->
+        reference(classTypeRef.coneTypeOrNull?.toClassSymbolCompat(session))
+
+      // Use the complete return expression because older Kotlin lacks accessedObjectSymbol.
+      is FirResolvedQualifier -> {
+        val result = resultClass()
+        if (result?.classKind?.isObject == true) {
+          reference(result)
+        } else {
+          null
+        }
+      }
+
+      is FirPropertyAccessExpression -> {
+        val symbol = calleeReference.toResolvedCallableSymbol()
+        when {
+          symbol is FirEnumEntrySymbol -> reference(resultClass())
+          symbol.isConstPropertyAccess() -> ProviderValue.Constant(this)
+          else -> null
+        }
+      }
+
+      is FirFunctionCall -> {
+        if (toResolvedCallableSymbol().isConstPropertyAccess()) {
+          ProviderValue.Constant(this)
+        } else {
+          null
+        }
+      }
+
+      is FirBlock -> {
+        val statement = statements.singleOrNull() as? FirReturnExpression ?: return null
+        statement.result.providerValue(session)
+      }
+
+      else -> null
     }
   }
 
