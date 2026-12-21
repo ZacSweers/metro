@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797823307637,
+  "lastUpdate": 1797838514941,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31024,6 +31024,62 @@ window.BENCHMARK_DATA = {
             "value": 14942.395,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +0.13%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "82102fc3~1",
+          "message": "[before] Simplify graph validation and preserve diagnostic ",
+          "timestamp": "2026-12-21T06:37:17Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/82102fc37820b5be3a14379f5a5f856aaca7b44b"
+        },
+        "date": 1797838514941,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14110.539,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "82102fc37820b5be3a14379f5a5f856aaca7b44b",
+          "message": "[after] Simplify graph validation and preserve diagnostic ",
+          "timestamp": "2026-12-21T06:37:17Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/82102fc37820b5be3a14379f5a5f856aaca7b44b"
+        },
+        "date": 1797838514942,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14038.307,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -0.51%"
           }
         ]
       }
