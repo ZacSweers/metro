@@ -664,7 +664,7 @@ internal class BindingContainerTransformer(
           signatureFunction = signatureFunction,
           signatureCarrier = signatureCarrier,
           companionMode = options.companionMode,
-          sourceAnnotations = reference.annotations,
+          annotationOwner = callableMetadata.function,
           callableMetadata = callableMetadata,
           realDeclaration = realDeclaration,
           inlinedValue = inlinedValue,
@@ -1071,7 +1071,7 @@ internal class BindingContainerTransformer(
       signatureFunction,
       signatureCarrier,
       producerCompanionMode,
-      sourceAnnotations,
+      signatureFunction,
       callableMetadata,
       inlinedValue = entry.inlinedValueIfEnabled(),
       computeInlinedValue = false,
@@ -1205,7 +1205,8 @@ internal class BindingContainerTransformer(
                   cache.putIfAbsent(declarationFqName, Optional.empty())
                   return null
                 }
-                val transformedTypeKey = contextKey.typeKey.transformIfIntoMultibinding(annotations)
+                val transformedTypeKey =
+                  contextKey.typeKey.transformIfIntoMultibinding(annotations, function)
 
                 providerFactories[callableId] =
                   ProviderFactory.Dagger(
@@ -1451,7 +1452,7 @@ internal class BindingContainerTransformer(
       signatureFunction = mirrorFunction,
       signatureCarrier = SignatureCarrier.MIRROR_FUNCTION,
       companionMode = producerCompanionMode,
-      sourceAnnotations = sourceAnnotations,
+      annotationOwner = sourceFunction,
       callableMetadata = callableMetadata,
       realDeclaration = originClass ?: providesFunction,
       inlinedValue = entry.inlinedValueIfEnabled(),

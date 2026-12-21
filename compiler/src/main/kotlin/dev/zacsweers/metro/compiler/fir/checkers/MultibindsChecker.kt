@@ -27,7 +27,9 @@ import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirCallableDeclarationChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.fullyExpandedClassId
+import org.jetbrains.kotlin.fir.declarations.FirBackingField
 import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
+import org.jetbrains.kotlin.fir.declarations.FirConstructor
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirPropertyAccessor
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
@@ -54,10 +56,15 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
 
   context(context: CheckerContext, reporter: DiagnosticReporter)
   override fun check(declaration: FirCallableDeclaration) {
-    if (declaration is FirPropertyAccessor) return // Handled by FirProperty checks
-    // Skip value params we only really care about member callables here
-    // tbh not sure why these come through here
-    if (declaration is FirValueParameter) return
+    // A constructor can inherit a class-level contribution key without @IntoMap.
+    if (declaration is FirConstructor || declaration is FirValueParameter) {
+      return
+    }
+
+    if (declaration is FirPropertyAccessor || declaration is FirBackingField) {
+      return
+    }
+
     val source = declaration.source ?: return
     val session = context.session
     // Single-pass annotation extraction. checkImpl reuses this so we don't walk the annotation

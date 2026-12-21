@@ -50,6 +50,7 @@ import org.jetbrains.kotlin.fir.analysis.checkers.fullyExpandedClassId
 import org.jetbrains.kotlin.fir.containingClassLookupTag
 import org.jetbrains.kotlin.fir.correspondingProperty
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
+import org.jetbrains.kotlin.fir.declarations.FirBackingField
 import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirConstructor
 import org.jetbrains.kotlin.fir.declarations.FirFunction
@@ -108,9 +109,12 @@ internal object BindingContainerCallableChecker :
   FirCallableDeclarationChecker(MppCheckerKind.Common) {
   context(context: CheckerContext, reporter: DiagnosticReporter)
   override fun check(declaration: FirCallableDeclaration) {
-    // Skip value params we only really care about member callables here
-    // tbh not sure why these come through here
-    if (declaration is FirValueParameter) return
+    // Properties include annotations on their accessors and backing fields.
+    val isPropertyPart = declaration is FirPropertyAccessor || declaration is FirBackingField
+    if (declaration is FirValueParameter || isPropertyPart) {
+      return
+    }
+
     val source = declaration.source ?: return
     val session = context.session
     // Single-pass annotation extraction. checkImpl reuses this so we don't walk the annotation
@@ -190,11 +194,9 @@ internal object BindingContainerCallableChecker :
       }
 
       // Dagger's @LazyClassKey isn't supported
-      if (declaration !is FirPropertyAccessor) {
-        annotations.lazyClassKey?.let {
-          reporter.reportOn(it.fir.source ?: source, metroDiagnostics.DAGGER_LAZY_CLASS_KEY_ERROR)
-          return
-        }
+      annotations.lazyClassKey?.let {
+        reporter.reportOn(it.fir.source ?: source, metroDiagnostics.DAGGER_LAZY_CLASS_KEY_ERROR)
+        return
       }
 
       declaration.symbol.validateBindingSource(annotations)
@@ -272,7 +274,11 @@ internal object BindingContainerCallableChecker :
         }
       }
 
-      declaration.getAnnotationByClassId(MetroIds.ClassIds.daggerReusable, session)?.let {
+      val reusable = MetroIds.ClassIds.daggerReusable
+      val reusableAnnotation =
+        declaration.getAnnotationByClassId(reusable, session)
+          ?: (declaration as? FirProperty)?.getter?.getAnnotationByClassId(reusable, session)
+      reusableAnnotation?.let {
         reporter.reportOn(it.source ?: source, metroDiagnostics.DAGGER_REUSABLE_ERROR)
         return
       }

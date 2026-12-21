@@ -3,15 +3,12 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
-import dev.zacsweers.metro.compiler.MetroIds
-import dev.zacsweers.metro.compiler.fir.allAnnotations
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.directCallableSymbols
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
 import dev.zacsweers.metro.compiler.fir.isEffectivelyOpen
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
-import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -24,7 +21,6 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.fullyExpandedClassId
 import org.jetbrains.kotlin.fir.declarations.FirClass
-import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.declarations.utils.isCompanion
 import org.jetbrains.kotlin.fir.declarations.utils.modality
@@ -122,21 +118,10 @@ internal object ContributesToBindingContainerChecker : FirClassChecker(MppChecke
     }
   }
 
-  /** Binary ancestors have plain FIR annotations, which metroAnnotations() currently skips. */
   context(context: CheckerContext)
   private fun FirCallableSymbol<*>.hasBindingAnnotations(): Boolean {
-    val session = context.session
-    val classIds = session.classIds
-    return allAnnotations().any { annotation ->
-      when (annotation.toAnnotationClassIdSafe(session)) {
-        in classIds.providesAnnotations,
-        in classIds.bindsAnnotations,
-        in classIds.multibindsAnnotations -> true
-        MetroIds.ClassIds.daggerBindsOptionalOf ->
-          session.metroFirBuiltIns.options.enableDaggerRuntimeInterop
-        else -> false
-      }
-    }
+    val annotations = metroAnnotations()
+    return annotations.isBindingOnlyDeclaration || annotations.isMultibinds
   }
 
   /** These roles already select container or graph behavior for the declaration. */
