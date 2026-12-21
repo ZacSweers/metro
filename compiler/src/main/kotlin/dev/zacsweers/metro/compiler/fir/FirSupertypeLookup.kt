@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
+import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.FirUserTypeRef
 import org.jetbrains.kotlin.fir.types.classId
@@ -25,6 +26,10 @@ import org.jetbrains.kotlin.name.Name
  * they run before Kotlin has resolved a class's supertypes.
  */
 internal class FirSupertypeLookup(private val session: FirSession) {
+  // Kotlin replaces written references as it resolves a class. Cache successful lookups by
+  // reference so a later callback sees new supertypes and can retry incomplete lookups.
+  private val resolvedClasses = session.firValues<FirResolvedTypeRef, FirRegularClassSymbol>()
+
   /**
    * Returns the classes that [classSymbol] directly extends or implements. Unresolved source
    * supertypes are looked up by their written names. [visited] is passed to
@@ -52,11 +57,18 @@ internal class FirSupertypeLookup(private val session: FirSession) {
       }
 
     return superTypeRefs.mapNotNull { superTypeRef ->
-      val resolvedSuperType = superTypeRef.resolveInOwner(ownerResolver)
-      if (resolvedSuperType != null) {
-        resolvedSuperType.coneType.toRegularClassSymbol(session)
+      val resolved = superTypeRef.resolveInOwner(ownerResolver)
+      if (resolved == null) {
+        return@mapNotNull unresolvedSuperClassOrNull(superTypeRef, classSymbol, visited)
+      }
+
+      if (superTypeRef is FirResolvedTypeRef) {
+        resolvedClasses.getOrCompute(superTypeRef) {
+          resolved.coneType.toRegularClassSymbol(session)
+        }
       } else {
-        unresolvedSuperClassOrNull(superTypeRef, classSymbol, visited)
+        // The owner resolver can supply a temporary reference during this callback.
+        resolved.coneType.toRegularClassSymbol(session)
       }
     }
   }
@@ -96,7 +108,8 @@ internal class FirSupertypeLookup(private val session: FirSession) {
           part(name)
         }
       }
-    val typeResolver = session.metroFirCaches.typeResolverFactory.create(owner) ?: return null
+    // Re-entering the enclosing scopes here would start a new search without the cycle guard.
+    val typeResolver = session.metroFirCaches.fileResolverFor(owner) ?: return null
     val classifierId = typeResolver.resolveType(classifierTypeRef).classId ?: return null
     return expandedRegularClassOrNull(classifierId)
   }

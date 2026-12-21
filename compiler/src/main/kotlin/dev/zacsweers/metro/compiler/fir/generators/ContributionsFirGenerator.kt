@@ -188,7 +188,7 @@ internal class ContributionsFirGenerator(
     size > 1 && first().annotatedType.isScoped()
 
   private val typeResolverFactory
-    get() = session.metroFirCaches.contributionResolverFactory
+    get() = session.metroFirCaches.typeResolverFactory
 
   // A holder's name follows directly from the contributing class ID without resolving its scope.
   private val topLevelContributionHolders = session.firValues<ClassId, ContributionsHolder>()

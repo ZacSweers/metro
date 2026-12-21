@@ -10,22 +10,39 @@ import org.jetbrains.kotlin.fir.caches.FirCache
 import org.jetbrains.kotlin.fir.caches.firCachesFactory
 import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
+import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.name.ClassId
 
 /** Shares lookups across Metro's generators and checkers for the lifetime of one FIR session. */
 internal class MetroFirCaches(session: FirSession) : FirExtensionSessionComponent(session) {
-  val resolversByFile: FirCache<FirFile, MetroFirTypeResolver, Nothing?> =
+  private val resolversByFile: FirCache<FirFile, MetroFirTypeResolver, Nothing?> =
     session.firCachesFactory.createCache { file, _ -> MetroFirTypeResolver.forFile(session, file) }
 
-  /**
-   * Resolve typealias right-hand sides in the alias declaration's own file and importing scopes.
-   */
   val typeResolverFactory = MetroFirTypeResolver.createFactory(session)
 
-  /** Contribution arguments can also refer to declarations in enclosing classes. */
-  val contributionResolverFactory by session.firCached {
-    MetroFirTypeResolver.createFactory(session, session.metroFirBuiltIns.supertypeLookup)
+  private val allSessions by lazy { session.allSessions }
+
+  /** Supertype lookup falls back to file imports after it has searched enclosing classes. */
+  fun fileResolverFor(symbol: FirClassLikeSymbol<*>): MetroFirTypeResolver? {
+    // Each FirProviderImpl can look up a file in O(1). KMP can have several providers.
+    val file =
+      allSessions.firstNotNullOfOrNull {
+        it.firProvider.getFirClassifierContainerFileIfAny(symbol)
+      } ?: return null
+
+    return resolversByFile.getValue(file, null)
+  }
+
+  fun fileResolverFor(symbol: FirFunctionSymbol<*>): MetroFirTypeResolver? {
+    val file =
+      allSessions.firstNotNullOfOrNull {
+        it.firProvider.getFirCallableContainerFile(symbol)
+      } ?: return null
+
+    return resolversByFile.getValue(file, null)
   }
 
   val annotations: FirCache<FirBasedSymbol<*>, MetroAnnotations<MetroFirAnnotation>, Nothing?> =

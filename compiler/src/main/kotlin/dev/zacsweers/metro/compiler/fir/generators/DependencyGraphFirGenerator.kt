@@ -62,6 +62,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeErrorType
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
@@ -409,7 +410,9 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
       return null
     }
     // Use the common FIR function type because Kotlin 2.3.0 uses a different named subtype.
-    val sam: FirFunctionSymbol<*> = factory.findSamFunction(session) ?: return null
+    val sam: FirFunctionSymbol<*> =
+      factory.findSamFunction(session) ?: inheritedFactoryFunction(factory) ?: return null
+
     if (sam.typeParameterSymbols.isNotEmpty()) {
       return null
     }
@@ -423,6 +426,27 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
       return null
     }
     return owner.constructType(arguments.mapToArray { it })
+  }
+
+  /**
+   * A nested factory's scope can be empty while Kotlin resolves the graph header. Read its parent
+   * by name. Generic parents need substitutions that only the resolved scope can supply.
+   */
+  @OptIn(DirectDeclarationsAccess::class)
+  private fun inheritedFactoryFunction(factory: FirClassSymbol<*>): FirFunctionSymbol<*>? {
+    val declaresMembers =
+      factory.declarationSymbols.any { it is FirNamedFunctionSymbol || it is FirPropertySymbol }
+    if (declaresMembers) {
+      return null
+    }
+
+    val lookup = session.metroFirBuiltIns.supertypeLookup
+    val parent = lookup.directSuperClasses(factory).singleOrNull() ?: return null
+    if (parent.typeParameterSymbols.isNotEmpty()) {
+      return null
+    }
+
+    return parent.findSamFunction(session)
   }
 
   @OptIn(SymbolInternals::class)

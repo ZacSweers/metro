@@ -137,7 +137,7 @@ internal class ContributionSupertypes(
   }
 
   private val typeResolverFactory
-    get() = session.metroFirCaches.contributionResolverFactory
+    get() = session.metroFirCaches.typeResolverFactory
 
   /**
    * Keep this generator's @InstallIn scan separate from later phases. Skip the scan entirely when

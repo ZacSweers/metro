@@ -100,7 +100,7 @@ internal class ContributionHintFirGenerator(
         }
 
         val typeResolver =
-          session.metroFirCaches.contributionResolverFactory.create(contributingClass) ?: continue
+          session.metroFirCaches.typeResolverFactory.create(contributingClass) ?: continue
 
         val contributionScopes: Set<ClassId> = contributions.mapNotNullToSet { annotation ->
           annotation.resolvedScopeClassId(session, typeResolver)
