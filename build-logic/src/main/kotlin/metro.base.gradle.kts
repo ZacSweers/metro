@@ -57,6 +57,35 @@ val metroExtension =
     )
   }
 
+val bcutil = catalog.findLibrary("bcutil").get()
+
+configurations.configureEach {
+  resolutionStrategy {
+    failOnDynamicVersions()
+
+    // The range from bcpkix makes Gradle query every repository for metadata.
+    force(bcutil)
+  }
+}
+
+pluginManager.withPlugin("org.jetbrains.intellij.platform") {
+  configurations.configureEach {
+    withDependencies {
+      for (dependency in withType<ExternalModuleDependency>()) {
+        if (!dependency.group.startsWith("com.jetbrains.intellij.")) {
+          continue
+        }
+
+        // The IntelliJ plugin prefers the target IDE build but allows older builds on its branch.
+        val preferredVersion = dependency.versionConstraint.preferredVersion
+        if (preferredVersion.isNotEmpty()) {
+          dependency.version { strictly(preferredVersion) }
+        }
+      }
+    }
+  }
+}
+
 // Java configuration
 pluginManager.withPlugin("java") {
   extensions.configure<JavaPluginExtension> {
