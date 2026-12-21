@@ -6,6 +6,7 @@ import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.annotationArgumentOrDefault
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.buildBlockBody
 import dev.zacsweers.metro.compiler.ir.copyTo
@@ -633,8 +634,8 @@ internal class MultibindingExpressionGenerator(
         val implicitClassType = bindingGraph.implicitClassKeyType(binding)
         createKClassReference(implicitClassType)
       } else {
-        // We can just copy the expression!
-        mapKey.arguments[0]!!.deepCopyWithSymbols()
+        // The value may belong to the annotation constructor in another module.
+        checkNotNull(mapKey.annotationArgumentOrDefault(0)).deepCopyWithSymbols()
       }
 
     return expression

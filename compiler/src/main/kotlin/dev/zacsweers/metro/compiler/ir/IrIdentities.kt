@@ -112,13 +112,8 @@ private class IrAnnotationReader(override val isJvm: Boolean) :
   override fun classId(annotation: IrConstructorCall): String =
     annotation.annotationClass.classIdOrFail.asString()
 
-  override fun arguments(annotation: IrConstructorCall): List<IrElement?> {
-    val parameters = annotation.symbol.owner.parameters
-    return annotation.arguments.mapIndexed { index, argument ->
-      // Available defaults give explicit and omitted arguments the same identity.
-      argument ?: annotation.annotationDefaultValue(parameters[index])
-    }
-  }
+  override fun arguments(annotation: IrConstructorCall): List<IrElement?> =
+    annotation.arguments.indices.map { annotation.annotationArgumentOrDefault(it) }
 
   /**
    * IR gives an unsigned constant a signed [IrConst.kind] and signed bits. A constant read from a
@@ -179,8 +174,15 @@ private val unsignedKindsByClassId: Map<ClassId?, ConstantKind> = buildMap {
   }
 }
 
-/** Reads constructor or property defaults when the compiler makes them available. */
-private fun IrConstructorCall.annotationDefaultValue(parameter: IrValueParameter): IrExpression? {
+/** Use the same argument for annotation identity and for unwrapped map keys. */
+internal fun IrConstructorCall.annotationArgumentOrDefault(index: Int): IrExpression? {
+  val argument = arguments[index]
+  if (argument != null) {
+    return argument
+  }
+
+  // Read constructor or property defaults when the compiler makes them available.
+  val parameter = symbol.owner.parameters[index]
   val parameterDefault = parameter.defaultValue?.expression
   if (parameterDefault != null && parameterDefault !is IrErrorExpression) {
     return parameterDefault

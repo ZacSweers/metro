@@ -1,0 +1,35 @@
+// Copyright (C) 2026 Zac Sweers
+// SPDX-License-Identifier: Apache-2.0
+package dev.zacsweers.metro.compiler
+
+/** FIR keeps the source expression. IR keeps the value to copy into the consuming graph. */
+internal sealed interface ProviderValue<out T> {
+  val value: T
+
+  class Constant<T>(override val value: T) : ProviderValue<T>
+
+  /** An object, an enum entry or a class literal requires access to its class. */
+  class Reference<T>(override val value: T, val isPublic: Boolean) : ProviderValue<T>
+}
+
+/**
+ * FIR checks whether removing a scope would allow inlining. IR calls this for unscoped providers. A
+ * generic provider's body can mention its type parameters. Only a call can supply them.
+ */
+internal inline fun <T : Any> inlineUnscopedProviderValue(
+  hasParameters: Boolean,
+  hasTypeParameters: Boolean,
+  readValue: () -> ProviderValue<T>?,
+): T? {
+  if (hasParameters || hasTypeParameters) {
+    return null
+  }
+
+  val result = readValue() ?: return null
+  // A consuming graph can live in a different module.
+  if (result is ProviderValue.Reference && !result.isPublic) {
+    return null
+  }
+
+  return result.value
+}

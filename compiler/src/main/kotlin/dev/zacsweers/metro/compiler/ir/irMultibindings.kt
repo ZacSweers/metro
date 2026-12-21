@@ -5,7 +5,7 @@ package dev.zacsweers.metro.compiler.ir
 import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
-import dev.zacsweers.metro.compiler.expectAsOrNull
+import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.graph.computeMultibindingId
 import dev.zacsweers.metro.compiler.graph.createMapBindingId
 import dev.zacsweers.metro.compiler.graph.generatedMultibindingElementId
@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.impl.IrClassReferenceImpl
-import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.removeAnnotations
@@ -36,27 +35,34 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.name.StandardClassIds
 
 /**
- * [sourceFunction] restores the contributor's declaration when [annotations] came from a mirror.
+ * [declaration] owns the annotations and determines the collection order. [sourceFunction] restores
+ * the contributor's declaration when [declaration] is a mirror.
  */
 context(context: IrMetroContext)
 internal fun IrTypeKey.transformIfIntoMultibinding(
   annotations: MetroAnnotations<IrAnnotation>,
-  sourceFunction: IrSimpleFunction? = null,
+  declaration: IrSimpleFunction,
+  sourceFunction: IrSimpleFunction = declaration,
 ): IrTypeKey {
   if (!annotations.isIntoMultibinding) {
     return this
   }
 
-  val rawSymbol =
-    annotations.symbol ?: reportCompilerBug("No symbol found for multibinding annotation")
-  val declaration =
-    rawSymbol.expectAsOrNull<IrSymbol>()?.owner?.expectAsOrNull<IrOverridableDeclaration<*>>()
-      ?: reportCompilerBug(
-        "Expected symbol to be an IrSymbol but was ${rawSymbol::class.simpleName}",
-      )
+  // A compiled declaration's map key can be missing from the consumer's classpath. Check only
+  // after merging all sites because the key and @IntoMap can be on different parts of a property.
+  if (annotations.isIntoMap && annotations.mapKey == null) {
+    context.reportCompat(
+      declaration.correspondingPropertySymbol?.owner ?: declaration,
+      context.metroDiagnostics.METRO_ERROR,
+      "Found an @IntoMap annotation without any @MapKey annotations. " +
+        "This may happen if this is an external declaration that has a map " +
+        "key annotation that is not visible to this compilation. " +
+        "Please check the original source.",
+    )
+    exitProcessing()
+  }
 
-  val function = sourceFunction ?: declaration as? IrSimpleFunction
-  val source = function?.correspondingPropertySymbol?.owner ?: function ?: declaration
+  val source = sourceFunction.correspondingPropertySymbol?.owner ?: sourceFunction
   val callableId = declaration.callableElementId()
   val generatedId = source.generatedElementId(annotations.mapKey)
   val elementId =
@@ -85,7 +91,7 @@ internal fun IrTypeKey.transformIfIntoMultibinding(
     }
 
   val annotation =
-    buildAnnotation(rawSymbol, context.metroSymbols.multibindingElement) {
+    buildAnnotation(declaration.symbol, context.metroSymbols.multibindingElement) {
       it.arguments[0] = irString(bindingId)
       it.arguments[1] = irString(elementId)
     }

@@ -29,9 +29,16 @@ Changelog
 - **[FIR]** Metro incorrectly marked the generated `invoke()` method for injected composable functions with `@Stable`. It now uses `@NonRestartableComposable`.
 - **[FIR]** Pick up Circuit and Hilt contributions that become visible after the IDE first queries a module.
 - **[FIR]** Fix `SUPERTYPE_APPEARS_TWICE` when a graph's companion object already implements its factory interface.
+- **[FIR]** Fix missing bindings when a contribution uses a nested type alias for its scope.
+- **[FIR]** Fix missing bindings when a generic graph's factory inherits its creation method from a nested interface.
+- **[FIR]** Fix false positives in `INLINABLE_PROVIDES_WARNING` for scoped providers.
+- **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
+- **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.
+- **[IR]** Fix a compiler crash when an unwrapped map key uses its default value.
+- **[IR]** Ignore Dagger's `@BindsOptionalOf` when Dagger interop is disabled so Metro generates the graph accessor.
 - **[IR]** Report duplicate bindings instead of crashing when two accessors on the same `@Includes` input supply the same binding, such as `Lazy<T>` and `T`.
 - **[IR]** Fix a `ClassCastException` when a generated factory uses a default value for a `Provider<T>`, `Lazy<T>` or `Provider<Lazy<T>>` constructor parameter.
 - **[IR]** Default arguments in `@Inject` constructors can now refer to earlier `Provider` and `Lazy` parameters.

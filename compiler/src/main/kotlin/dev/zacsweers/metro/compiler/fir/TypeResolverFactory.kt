@@ -5,8 +5,6 @@ package dev.zacsweers.metro.compiler.fir
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import org.jetbrains.kotlin.fir.FirSession
-import org.jetbrains.kotlin.fir.caches.FirCache
-import org.jetbrains.kotlin.fir.caches.firCachesFactory
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
 import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.diagnostics.ConeSimpleDiagnostic
@@ -14,7 +12,6 @@ import org.jetbrains.kotlin.fir.diagnostics.DiagnosticKind
 import org.jetbrains.kotlin.fir.resolve.ScopeSession
 import org.jetbrains.kotlin.fir.resolve.TypeResolutionConfiguration
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
-import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.scopes.createImportingScopes
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
@@ -61,38 +58,24 @@ public sealed interface MetroFirTypeResolver {
     }
   }
 
-  private class FactoryImpl(
-    private val session: FirSession,
-    private val enclosingScopes: FirSupertypeLookup? = null,
-  ) : Factory {
-    /** Caches a missing resolver too, so a class with no containing file is looked up once. */
-    private val typeResolverCache:
-      FirCache<FirClassLikeSymbol<*>, MetroFirTypeResolver?, Nothing?> =
-      session.firCachesFactory.createCache { classSymbol, _ -> resolveClass(classSymbol) }
+  private class FactoryImpl(private val session: FirSession) : Factory {
+    private val classResolvers = session.firValues<FirClassLikeSymbol<*>, MetroFirTypeResolver>()
     private val externalResolver by lazy { ExternalMetroFirTypeResolver(session) }
-    private val allSessions: List<FirSession> by lazy { session.allSessions }
 
     override fun create(classSymbol: FirClassLikeSymbol<*>): MetroFirTypeResolver? {
       if (classSymbol.origin !is FirDeclarationOrigin.Source) {
         return externalResolver
       }
 
-      return typeResolverCache.getValue(classSymbol, null)
-    }
-
-    private fun resolveClass(classSymbol: FirClassLikeSymbol<*>): MetroFirTypeResolver? {
-      // Each FirProviderImpl can look up a file in O(1). KMP can have several providers.
-      val file: FirFile =
-        allSessions.firstNotNullOfOrNull {
-          it.firProvider.getFirClassifierContainerFileIfAny(classSymbol)
-        } ?: return null
-
-      val fileResolver = create(file)
-      if (enclosingScopes == null || !classSymbol.classId.isNestedClass) {
-        return fileResolver
+      return classResolvers.getOrCompute(classSymbol) {
+        val fileResolver = session.metroFirCaches.fileResolverFor(classSymbol) ?: return null
+        val owner = classSymbol.classId
+        if (owner.isNestedClass) {
+          EnclosingTypeResolver(owner, session.metroFirBuiltIns.supertypeLookup, fileResolver)
+        } else {
+          fileResolver
+        }
       }
-
-      return ContributionTypeResolver(classSymbol.classId, enclosingScopes, fileResolver)
     }
 
     context(compatContext: CompatContext)
@@ -107,27 +90,19 @@ public sealed interface MetroFirTypeResolver {
         return create(enclosingClass)
       }
 
-      // Look up through all firProviders as we may be a KMP compilation
-      val file: FirFile =
-        allSessions.firstNotNullOfOrNull {
-          it.firProvider.getFirCallableContainerFile(functionSymbol)
-        } ?: return null
-
-      return create(file)
+      return session.metroFirCaches.fileResolverFor(functionSymbol)
     }
-
-    private fun create(file: FirFile): MetroFirTypeResolver =
-      session.metroFirCaches.resolversByFile.getValue(file, null)
   }
 
   /**
-   * Looks for a written name in [owner]'s enclosing classes before the file's imports. Contribution
-   * class literals can refer to a sibling of any enclosing class.
+   * Looks for a written name in [owner]'s enclosing classes before the file's imports. Factory
+   * signatures, type aliases and contribution arguments can all name siblings of an enclosing
+   * class.
    *
    * A type found in an enclosing class keeps its written type arguments and nullability. It doesn't
    * get the implicit arguments of an inner class's outer class.
    */
-  private class ContributionTypeResolver(
+  private class EnclosingTypeResolver(
     private val owner: ClassId,
     private val lookup: FirSupertypeLookup,
     private val fileResolver: MetroFirTypeResolver,
@@ -194,10 +169,7 @@ public sealed interface MetroFirTypeResolver {
   }
 
   public companion object {
-    internal fun createFactory(
-      session: FirSession,
-      enclosingScopes: FirSupertypeLookup? = null,
-    ): Factory = FactoryImpl(session, enclosingScopes)
+    internal fun createFactory(session: FirSession): Factory = FactoryImpl(session)
 
     internal fun forFile(session: FirSession, file: FirFile): MetroFirTypeResolver {
       // Kotlin builds importing scopes from lowest to highest priority.

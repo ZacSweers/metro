@@ -1088,25 +1088,18 @@ internal fun FirAnnotation.getAnnotationKClassArgument(
 }
 
 @OptIn(SymbolInternals::class)
-private fun FirTypeAliasSymbol.expandedClassId(session: FirSession): ClassId? {
+private fun FirTypeAliasSymbol.expandedClassId(
+  session: FirSession,
+  visited: VisitedClassifiers?,
+): ClassId? {
   val expandedTypeRef = fir.expandedTypeRef
   expandedTypeRef.coneTypeOrNull?.classId.usableClassIdOrNull()?.let {
     return it
   }
 
-  val typeResolver = session.metroFirCaches.typeResolverFactory.create(this) ?: return null
-  val source = expandedTypeRef.source ?: return null
-  val userTypeRef = expandedTypeRef as? FirUserTypeRef ?: return null
-  // Contribution discovery runs before generic arguments have resolved. Class identity only needs
-  // the qualifier names, and kotlinc supports resolving bare types at this phase. Use a fresh ref
-  // so normal type resolution still validates the original arguments later.
-  val classifierTypeRef =
-    typeRefFromQualifierParts(userTypeRef.isMarkedNullable, source) {
-      for (qualifier in userTypeRef.qualifier) {
-        part(qualifier.name)
-      }
-    }
-  return typeResolver.resolveType(classifierTypeRef).classId.usableClassIdOrNull()
+  return session.metroFirBuiltIns.supertypeLookup
+    .writtenClassifierOrNull(expandedTypeRef, this, visited ?: mutableSetOf())
+    .usableClassIdOrNull()
 }
 
 private fun ClassId?.usableClassIdOrNull(): ClassId? {
@@ -1119,13 +1112,19 @@ private fun ClassId?.usableClassIdOrNull(): ClassId? {
 }
 
 /** Expands typealiases without forcing their declarations into a later FIR phase. */
-internal fun ClassId.expandedClassId(session: FirSession): ClassId? {
+internal fun ClassId.expandedClassId(
+  session: FirSession,
+  visited: VisitedClassifiers? = null,
+): ClassId? {
   var currentClassId = usableClassIdOrNull() ?: return null
   val visitedAliases = mutableSetOf<ClassId>()
   while (true) {
     val typeAlias = currentClassId.toSymbol(session) as? FirTypeAliasSymbol ?: return currentClassId
-    if (!visitedAliases.add(currentClassId)) return null
-    currentClassId = typeAlias.expandedClassId(session) ?: return null
+    if (!visitedAliases.add(currentClassId)) {
+      return null
+    }
+
+    currentClassId = typeAlias.expandedClassId(session, visited) ?: return null
   }
 }
 

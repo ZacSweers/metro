@@ -394,7 +394,8 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
       signatureCarrier: SignatureCarrier,
       /** The producer's mode, read from Metro metadata for external factories. */
       companionMode: CompanionMode,
-      sourceAnnotations: MetroAnnotations<IrAnnotation>?,
+      /** The source function or the signature carrier that supplied the binding annotations. */
+      annotationOwner: IrSimpleFunction,
       callableMetadata: IrCallableMetadata,
       /** Pre-computed real declaration for in-compilation case. If null, will be looked up. */
       realDeclaration: IrDeclaration? = null,
@@ -416,6 +417,7 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
       val typeKey =
         rawTypeKey.transformIfIntoMultibinding(
           callableMetadata.annotations,
+          annotationOwner,
           callableMetadata.function,
         )
       val hasInstanceDependency =

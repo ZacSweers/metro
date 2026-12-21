@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
+import dev.zacsweers.metro.compiler.MetroAnnotations.Kind
 import org.jetbrains.kotlin.name.ClassId
 
 public class ClassIds(private val options: MetroOptions = MetroOptions()) {
@@ -141,6 +142,55 @@ public class ClassIds(private val options: MetroOptions = MetroOptions()) {
   internal val lazyTypes = options.lazyTypes
 
   internal val includes = setOf(MetroClassIds.includes)
+
+  /** Build the site-specific annotation tables once for these compiler options. */
+  internal val annotationClassifier =
+    AnnotationClassifier(
+      classes =
+        buildMap {
+          register(Kind.AssistedFactory, assistedFactoryAnnotations)
+          register(Kind.DependencyGraph, dependencyGraphAnnotations)
+          register(Kind.DependencyGraphFactory, dependencyGraphFactoryAnnotations)
+        },
+      callables =
+        buildMap {
+          register(Kind.Binds, bindsAnnotations)
+          register(Kind.Provides, providesAnnotations)
+          register(Kind.IntoSet, intoSetAnnotations)
+          register(Kind.ElementsIntoSet, elementsIntoSetAnnotations)
+          register(Kind.IntoMap, intoMapAnnotations)
+          register(Kind.Multibinds, multibindsAnnotations)
+          register(Kind.OptionalBinding, optionalBindingAnnotations)
+          put(graphPrivateAnnotation, Kind.GraphPrivate)
+          put(MetroIds.ClassIds.Composable, Kind.Composable)
+
+          if (options.enableDaggerRuntimeInterop) {
+            put(MetroIds.ClassIds.daggerBindsOptionalOf, Kind.BindsOptionalOf)
+            put(MetroIds.ClassIds.daggerLazyClassKey, Kind.LazyClassKey)
+          }
+        },
+      parameters =
+        buildMap {
+          register(Kind.BindsInstance, providesAnnotations)
+          register(Kind.Assisted, assistedAnnotations)
+          register(Kind.OptionalBinding, optionalBindingAnnotations)
+          put(graphPrivateAnnotation, Kind.GraphPrivate)
+        },
+      shared =
+        buildMap {
+          register(Kind.Inject, injectAnnotations)
+          register(Kind.AssistedInject, assistedInjectAnnotations)
+        },
+      scopes = scopeAnnotations,
+      qualifiers = qualifierAnnotations,
+      mapKeys = mapKeyAnnotations,
+    )
+
+  private fun MutableMap<ClassId, Kind>.register(kind: Kind, ids: Set<ClassId>) {
+    for (id in ids) {
+      putIfAbsent(id, kind)
+    }
+  }
 
   internal val allCustomAnnotations = options.allCustomClassIds
 }

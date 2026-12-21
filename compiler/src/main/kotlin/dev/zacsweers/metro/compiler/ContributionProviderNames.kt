@@ -2,6 +2,11 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
+import dev.zacsweers.metro.compiler.graph.identity.AnnotationIdentity
+import dev.zacsweers.metro.compiler.graph.identity.AnnotationValueIdentity
+import dev.zacsweers.metro.compiler.graph.identity.Nullability
+import dev.zacsweers.metro.compiler.graph.identity.TypeArgumentIdentity
+import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity as TypeSignature
 import okio.utf8Size
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
@@ -19,36 +24,37 @@ internal fun generatedNameIdentity(vararg parts: String?): String = buildString 
   }
 }
 
-internal fun generatedAnnotationNameIdentity(
-  classId: ClassId,
-  arguments: List<Pair<String, String>>,
-): String =
-  generatedNameIdentity(
-    "annotation",
-    classId.asString(),
-    *arguments
-      .sortedBy { it.first }
-      .map { (name, value) ->
-        generatedNameIdentity(name, value)
-      }
-      .toTypedArray(),
-  )
-
-internal fun generatedConstantNameIdentity(value: Any?): String =
-  when (value) {
-    null -> "null"
-    is Float -> generatedNameIdentity("float", value.toRawBits().toString())
-    is Double -> generatedNameIdentity("double", value.toRawBits().toString())
-    is Char -> generatedNameIdentity("char", value.code.toString())
-    else -> generatedNameIdentity(value.javaClass.name, value.toString())
+/** Implicit class keys use the contributing class in place of the annotation's sentinel. */
+internal fun AnnotationIdentity.withImplicitClassKey(classId: String?): AnnotationIdentity {
+  if (classId == null) {
+    return this
   }
 
-internal fun generatedTypeNameIdentity(
-  classifier: String,
-  nullable: Boolean,
-  arguments: List<String>,
-): String =
-  generatedNameIdentity("type", classifier, nullable.toString(), *arguments.toTypedArray())
+  return copy(
+    arguments = listOf(AnnotationValueIdentity.ClassLiteral(TypeSignature.Class(classId))),
+  )
+}
+
+/** Keep the original digest input for class types so existing factory names stay stable. */
+private fun TypeSignature.encodeForProviderName(): String {
+  if (this !is TypeSignature.Class) {
+    return encoded
+  }
+
+  val projections = arguments.map { argument ->
+    when (argument) {
+      TypeArgumentIdentity.Star -> "*"
+      is TypeArgumentIdentity.Projection ->
+        generatedNameIdentity(
+          argument.variance.name.lowercase(),
+          argument.type.encodeForProviderName(),
+        )
+    }
+  }
+
+  val nullable = nullability == Nullability.Nullable
+  return generatedNameIdentity("type", classId, nullable.toString(), *projections.toTypedArray())
+}
 
 /** Descriptive only: the complete, unflattened ClassId is separately included in the digest. */
 internal fun ClassId.contributionSimpleName(): String =
@@ -67,9 +73,9 @@ internal fun contributionProviderFunctionName(
   kind: String,
   boundClassId: ClassId?,
   nullable: Boolean,
-  boundTypeIdentity: () -> String?,
-  qualifierIdentity: (() -> String)?,
-  mapKeyIdentity: (() -> String)?,
+  boundType: () -> TypeSignature?,
+  qualifier: (() -> AnnotationIdentity)?,
+  mapKey: (() -> AnnotationIdentity)?,
   maxBytes: Int,
 ): Name {
   val factorySuffix = MetroIds.StringNames.METRO_FACTORY
@@ -104,8 +110,8 @@ internal fun contributionProviderFunctionName(
     if (kind == "scoped") {
       0
     } else {
-      (if (qualifierIdentity != null) 10 else 0) +
-        (if (mapKeyIdentity != null) 10 else 0) +
+      (if (qualifier != null) 10 else 0) +
+        (if (mapKey != null) 10 else 0) +
         10 +
         (if (kind == "binding") 1 else 0)
     }
@@ -122,9 +128,9 @@ internal fun contributionProviderFunctionName(
       contributingClassId.asString(),
       scopeClassId.asString(),
       kind,
-      boundTypeIdentity(),
-      qualifierIdentity?.invoke(),
-      mapKeyIdentity?.invoke(),
+      boundType()?.encodeForProviderName(),
+      qualifier?.invoke()?.encoded,
+      mapKey?.invoke()?.encoded,
       "${contributingClassId.asString()}#${if (kind == "scoped") "scoped-instance" else "<init>"}",
     )
   val factoryName =

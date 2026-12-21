@@ -9,9 +9,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.asName
-import dev.zacsweers.metro.compiler.contributionProviderAnnotationIdentity
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
-import dev.zacsweers.metro.compiler.contributionProviderTypeIdentity
 import dev.zacsweers.metro.compiler.contributionSimpleName
 import dev.zacsweers.metro.compiler.fir.generators.isContributionProviderWrapper
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
@@ -64,6 +62,7 @@ import dev.zacsweers.metro.compiler.ir.scopeAnnotations
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
+import dev.zacsweers.metro.compiler.ir.typeIdentity
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.joinSimpleNames
@@ -71,6 +70,7 @@ import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.reserveName
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
+import dev.zacsweers.metro.compiler.withImplicitClassKey
 import java.util.Objects
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -549,14 +549,14 @@ internal class ContributionIrTransformer(
             },
           boundClassId = bindingTypeKey.originalType.rawType().classIdOrFail,
           nullable = bindingTypeKey.originalType.isMarkedNullable(),
-          boundTypeIdentity = { bindingTypeKey.originalType.contributionProviderTypeIdentity() },
-          qualifierIdentity =
+          boundType = { bindingTypeKey.originalType.typeIdentity() },
+          qualifier =
             qualifier?.let { annotation ->
-              { annotation.contributionProviderAnnotationIdentity() }
+              { annotation.identity }
             },
-          mapKeyIdentity =
+          mapKey =
             mapKey?.let { annotation ->
-              { annotation.contributionProviderAnnotationIdentity(implicitMapKeyClass) }
+              { annotation.identity.withImplicitClassKey(implicitMapKeyClass?.asString()) }
             },
           maxBytes = options.maxGeneratedClassNameLength,
         )
@@ -723,9 +723,9 @@ internal class ContributionIrTransformer(
       kind = "scoped",
       boundClassId = null,
       nullable = false,
-      boundTypeIdentity = { null },
-      qualifierIdentity = null,
-      mapKeyIdentity = null,
+      boundType = { null },
+      qualifier = null,
+      mapKey = null,
       maxBytes = options.maxGeneratedClassNameLength,
     )
 

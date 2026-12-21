@@ -3,12 +3,15 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.ProviderValue
+import dev.zacsweers.metro.compiler.inlineUnscopedProviderValue
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.proto.EnumEntryProto
 import dev.zacsweers.metro.compiler.proto.InlinedProviderProto
 import dev.zacsweers.metro.compiler.proto.InlinedValueProto
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irGetObject
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrEnumEntry
 import org.jetbrains.kotlin.ir.declarations.IrField
@@ -29,6 +32,7 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrGetEnumValueImpl
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
+import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.name.ClassId
@@ -196,24 +200,31 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
       parameters: Parameters,
       realDeclaration: IrDeclaration?,
     ): IrInlinedProvider? {
-      if (!parameters.allParameters.isEmpty()) return null
-      if (annotations.isScoped) return null
-
-      // A generic provider's body can mention its type parameters, which only a call can supply.
-      if (realDeclaration is IrFunction && realDeclaration.typeParameters.isNotEmpty()) {
+      if (annotations.isScoped || realDeclaration == null) {
         return null
       }
 
-      val value = realDeclaration?.inlinedProviderValue() ?: return null
+      val generic = realDeclaration is IrFunction && realDeclaration.typeParameters.isNotEmpty()
+      val value =
+        inlineUnscopedProviderValue(
+          hasParameters = parameters.allParameters.isNotEmpty(),
+          hasTypeParameters = generic,
+        ) {
+          realDeclaration.inlinedProviderValue()
+        } ?: return null
+
       return IrInlinedProvider(value)
     }
 
-    private fun IrDeclaration.inlinedProviderValue(): Value? {
+    private fun IrDeclaration.inlinedProviderValue(): ProviderValue<Value>? {
       return when (this) {
         is IrFunction ->
           when (val body = body) {
-            is IrExpressionBody -> body.inlinedProviderValue()
-            is IrBlockBody -> body.inlinedProviderValue()
+            is IrExpressionBody -> body.expression.toInlinedProviderValue()
+            is IrBlockBody -> {
+              val statement = body.statements.singleOrNull() as? IrReturn ?: return null
+              statement.value.toInlinedProviderValue()
+            }
             else -> null
           }
         is IrField -> initializer?.expression?.toInlinedProviderValue()
@@ -221,47 +232,35 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
       }
     }
 
-    private fun IrExpressionBody?.inlinedProviderValue(): Value? =
-      this?.expression?.toInlinedProviderValue()
-
-    private fun IrBlockBody?.inlinedProviderValue(): Value? {
-      val returnExpression = this?.statements?.singleOrNull() as? IrReturn ?: return null
-      return returnExpression.value.toInlinedProviderValue()
-    }
-
-    private fun IrExpression.toInlinedProviderValue(): Value? {
+    private fun IrExpression.toInlinedProviderValue(): ProviderValue<Value>? {
       return when (this) {
-        is IrConst -> toInlinedProviderValue()
-        // Class-referencing values are materialized as direct references at consuming graph sites,
-        // possibly in other modules, so the referenced class must be effectively public
-        is IrClassReference ->
-          classType.classOrNull
-            ?.owner
-            ?.takeIf { it.isEffectivelyPublic() }
-            ?.let { ClassLiteralValue(it.classIdOrFail) }
-        is IrGetObjectValue ->
-          symbol.owner.takeIf { it.isEffectivelyPublic() }?.let { ObjectValue(it.classIdOrFail) }
+        is IrConst -> ProviderValue.Constant(toInlinedProviderValue())
+        is IrClassReference -> classType.classOrNull?.owner?.reference(::ClassLiteralValue)
+        is IrGetObjectValue -> symbol.owner.reference(::ObjectValue)
         is IrGetEnumValue ->
-          symbol.owner.parentAsClass
-            .takeIf { it.isEffectivelyPublic() }
-            ?.let { EnumValue(it.classIdOrFail, symbol.owner.name) }
+          symbol.owner.parentAsClass.reference { EnumValue(it, symbol.owner.name) }
         is IrGetField -> constPropertyInitializerValue()
         is IrCall -> constPropertyInitializerValue()
         else -> null
       }
     }
 
-    private fun IrGetField.constPropertyInitializerValue(): Value? {
+    private inline fun IrClass.reference(value: (ClassId) -> Value): ProviderValue<Value>? {
+      val id = classId ?: return null
+      return ProviderValue.Reference(value(id), isEffectivelyPublic())
+    }
+
+    private fun IrGetField.constPropertyInitializerValue(): ProviderValue<Value>? {
       val property = symbol.owner.correspondingPropertySymbol?.owner?.takeIf { it.isConst }
       return property?.backingField?.initializer?.expression?.toInlinedProviderValue()
     }
 
-    private fun IrCall.constPropertyInitializerValue(): Value? {
+    private fun IrCall.constPropertyInitializerValue(): ProviderValue<Value>? {
       val property = symbol.owner.correspondingPropertySymbol?.owner?.takeIf { it.isConst }
       return property?.backingField?.initializer?.expression?.toInlinedProviderValue()
     }
 
-    private fun IrConst.toInlinedProviderValue(): Value? {
+    private fun IrConst.toInlinedProviderValue(): Value {
       return when (kind) {
         IrConstKind.Byte -> IntValue((value as Byte).toInt())
         IrConstKind.Short -> IntValue((value as Short).toInt())
