@@ -8,9 +8,7 @@ import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtensi
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
-import dev.zacsweers.metro.compiler.contributionProviderAnnotationIdentity
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
-import dev.zacsweers.metro.compiler.contributionProviderTypeIdentity
 import dev.zacsweers.metro.compiler.contributionSimpleName
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.FirRefTypeKey
@@ -58,8 +56,10 @@ import dev.zacsweers.metro.compiler.fir.scopeAnnotations
 import dev.zacsweers.metro.compiler.fir.scopeArgument
 import dev.zacsweers.metro.compiler.fir.substitutor
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
+import dev.zacsweers.metro.compiler.graph.identity.typeIdentity
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.reportCompilerBug
+import dev.zacsweers.metro.compiler.withImplicitClassKey
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Modality
@@ -950,14 +950,14 @@ internal class ContributionsFirGenerator(
         },
       boundClassId = effectiveBoundClassId,
       nullable = effectiveBoundType.isMarkedNullable,
-      boundTypeIdentity = { effectiveBoundType.contributionProviderTypeIdentity() },
+      boundTypeIdentity = { session.metroFirBuiltIns.typeReader.typeIdentity(effectiveBoundType) },
       qualifierIdentity =
         contribution.qualifier?.let { qualifier ->
-          { qualifier.contributionProviderAnnotationIdentity(session) }
+          { qualifier.identity }
         },
       mapKeyIdentity =
         mapKey?.let { key ->
-          { key.contributionProviderAnnotationIdentity(session, implicitMapKeyClass) }
+          { key.identity.withImplicitClassKey(implicitMapKeyClass?.asString()) }
         },
       maxBytes = maxGeneratedClassNameLength,
     )

@@ -61,6 +61,7 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
+import dev.zacsweers.metro.compiler.ir.annotationArgumentOrDefault
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.getAnnotation
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
@@ -1621,7 +1622,7 @@ internal class IrBindingGraph(
       } else if (isImplicitClassKeySentinel(mapKey)) {
         mapClassKey(resolveImplicitClassKeyType(binding))
       } else {
-        when (val value = mapKey.arguments[0]) {
+        when (val value = mapKey.annotationArgumentOrDefault(0)) {
           is IrConst -> checkNotNull(value.value)
           is IrClassReference -> mapClassKey(value.classType)
           is IrGetEnumValue ->
