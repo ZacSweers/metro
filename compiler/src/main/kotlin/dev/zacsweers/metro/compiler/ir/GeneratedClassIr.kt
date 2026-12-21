@@ -16,6 +16,7 @@ import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.IrTypeProjection
@@ -87,6 +88,18 @@ internal fun IrClass.createMetadataVisibleHiddenNestedClass(
     }
 }
 
+/** The factory method whose parameters were copied to this graph's IR-generated constructor. */
+internal var IrClass.graphFactoryFunction: IrSimpleFunction? by irAttribute(copyByDefault = false)
+  private set
+
+context(context: IrMetroContext)
+internal fun IrClass.findGraphFactoryFunction(): IrSimpleFunction? {
+  val factory = nestedClasses.singleOrNull {
+    it.isAnnotatedWithAny(context.metroSymbols.dependencyGraphFactoryAnnotations)
+  }
+  return factory?.singleAbstractFunction()
+}
+
 context(context: IrMetroContext)
 internal fun IrClass.getOrCreateGraphImplClassShell(): IrClass {
   metroGraphOrNull?.let {
@@ -97,12 +110,7 @@ internal fun IrClass.getOrCreateGraphImplClassShell(): IrClass {
   for (nested in nestedClasses) {
     nameAllocator.reserveName(nested.name.asString())
   }
-  val creatorFunction =
-    nestedClasses
-      .singleOrNull {
-        it.isAnnotatedWithAny(context.metroSymbols.dependencyGraphFactoryAnnotations)
-      }
-      ?.singleAbstractFunction()
+  val creatorFunction = findGraphFactoryFunction()
 
   val parentClass = this
   return context.irFactory
@@ -114,6 +122,7 @@ internal fun IrClass.getOrCreateGraphImplClassShell(): IrClass {
       modality = Modality.FINAL
     }
     .apply {
+      graphFactoryFunction = creatorFunction
       val factorySupertype = parentClass.graphFactorySupertype(creatorFunction)
       if (factorySupertype == null) {
         typeParameters = copyTypeParametersFrom(parentClass)

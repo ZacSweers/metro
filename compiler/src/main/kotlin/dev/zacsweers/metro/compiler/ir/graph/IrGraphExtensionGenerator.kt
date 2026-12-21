@@ -64,6 +64,7 @@ internal class IrGraphExtensionGenerator(
     typeKey: IrTypeKey,
     parentGraph: IrClass,
     contributedAccessor: MetroSimpleFunction,
+    factoryFunction: IrSimpleFunction? = null,
   ): IrClass {
     return generatedClassesCache.getOrPut(CacheKey(typeKey, parentGraph.classIdOrFail)) {
       val sourceGraph = typeKey.type.rawType()
@@ -91,17 +92,10 @@ internal class IrGraphExtensionGenerator(
         val returnIsGraphExtension =
           returnType.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionAnnotations)
         if (returnIsGraphExtensionFactory) {
-          val sourceSam = returnType.singleAbstractFunction()
-          if (returnType.typeParameters.isEmpty()) {
-            generateImplFromFactory(sourceSam, typeKey)
-          } else {
-            val factorySupertype = contributedAccessor.ir.returnType
-            val samFunction =
-              sourceSam.deepCopyWithSymbols(returnType).apply {
-                remapTypes(returnType.typeRemapperFor(factorySupertype))
-              }
-            generateImplFromFactory(samFunction, typeKey, factorySupertype)
-          }
+          val sourceSam = factoryFunction ?: returnType.singleAbstractFunction()
+          val factorySupertype =
+            contributedAccessor.ir.returnType.takeIf { returnType.typeParameters.isNotEmpty() }
+          generateImplFromFactory(sourceSam, typeKey, factorySupertype)
         } else if (returnIsGraphExtension) {
           // Simple case with no creator
           generateImpl(returnType, creatorFunction = null, typeKey)
@@ -170,13 +164,24 @@ internal class IrGraphExtensionGenerator(
       )
     }
 
+    // Specialize a copy for the implementation so diagnostics can use the original parameters.
+    val implementationMethod =
+      if (creatorFunction != null && factorySupertype != null) {
+        val factory = creatorFunction.parentAsClass
+        creatorFunction.deepCopyWithSymbols(factory).apply {
+          remapTypes(factory.typeRemapperFor(factorySupertype))
+        }
+      } else {
+        creatorFunction
+      }
+
     // Source is a `@GraphExtension`-annotated class, we want to generate a header impl class
     val (_, graphImpl, factoryImpl) =
       syntheticGraphGenerator.generateImpl(
         name = name,
         origin = Origins.GeneratedGraphExtension,
         supertype = sourceGraph.defaultType,
-        creatorFunction = creatorFunction,
+        creatorFunction = implementationMethod,
         factorySupertype = factorySupertype,
       )
 
@@ -184,6 +189,7 @@ internal class IrGraphExtensionGenerator(
       GeneratedGraphExtensionData(
         typeKey = typeKey,
         parentGraph = parentGraph,
+        factoryFunction = creatorFunction,
         factoryImpl = factoryImpl,
       )
 
@@ -253,6 +259,7 @@ private inline fun firstUnusedName(base: Name, isTaken: (Name) -> Boolean): Name
 internal class GeneratedGraphExtensionData(
   val typeKey: IrTypeKey,
   val parentGraph: IrClass,
+  val factoryFunction: IrSimpleFunction?,
   val factoryImpl: IrClass? = null,
 )
 

@@ -27,6 +27,7 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationContainer
 import org.jetbrains.kotlin.ir.declarations.IrFile
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.irAttribute
@@ -172,6 +173,7 @@ internal class IrDynamicGraphGenerator(
     graphImpl.generatedDynamicGraphData =
       GeneratedDynamicGraphData(
         containerTypeKeys = containerTypeKeys,
+        factoryFunction = factorySamFunction,
         factoryImpl = factoryImpl,
         sourceExpression = sourceExpression,
       )
@@ -235,6 +237,7 @@ internal class IrDynamicGraphGenerator(
 /** Keeps the constructor layout so calls sharing an implementation can reorder their arguments. */
 internal class GeneratedDynamicGraphData(
   val containerTypeKeys: List<IrTypeKey>,
+  val factoryFunction: IrSimpleFunction?,
   val factoryImpl: IrClass? = null,
   val sourceExpression: IrCall? = null,
 )

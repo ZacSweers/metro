@@ -254,9 +254,13 @@ internal sealed class GraphNode {
 internal data class GraphExtensionAccessor(
   val accessor: MetroSimpleFunction,
   val key: IrContextualTypeKey,
-  val isFactory: Boolean,
+  /** The abstract method of the factory returned by this accessor. */
+  val factoryFunction: IrSimpleFunction?,
   val isFactorySAM: Boolean,
 ) {
+  val isFactory: Boolean
+    get() = factoryFunction != null
+
   val isSimpleAccessor: Boolean
     get() = !isFactorySAM && !isFactory
 }
