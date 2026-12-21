@@ -343,7 +343,9 @@ internal class BindingContainerTransformer(
       trace("getOrPutCallableReference") {
         getOrPutCallableReference(declaration, metroFunction.annotations)
       }
-    return trace("getOrLookupProviderFactory") { getOrLookupProviderFactory(reference) }
+    return trace("getOrLookupProviderFactory") {
+      getOrLookupProviderFactory(reference, metroFunction.ir)
+    }
   }
 
   private fun visitFunction(
@@ -354,7 +356,9 @@ internal class BindingContainerTransformer(
       trace("getOrPutCallableReference") {
         getOrPutCallableReference(declaration, declaration.parentAsClass, metroFunction.annotations)
       }
-    return trace("getOrLookupProviderFactory") { getOrLookupProviderFactory(reference) }
+    return trace("getOrLookupProviderFactory") {
+      getOrLookupProviderFactory(reference, metroFunction.ir)
+    }
   }
 
   fun getOrLookupProviderFactory(binding: IrBinding.Provided): ProviderFactory? {
@@ -381,7 +385,10 @@ internal class BindingContainerTransformer(
     return generatedFactories[binding.providerFactory.callableId]
   }
 
-  fun getOrLookupProviderFactory(reference: CallableReference): ProviderFactory {
+  private fun getOrLookupProviderFactory(
+    reference: CallableReference,
+    annotationOwner: IrSimpleFunction,
+  ): ProviderFactory {
     generatedFactories[reference.callableId]?.let {
       return it
     }
@@ -664,7 +671,8 @@ internal class BindingContainerTransformer(
           signatureFunction = signatureFunction,
           signatureCarrier = signatureCarrier,
           companionMode = options.companionMode,
-          annotationOwner = callableMetadata.function,
+          // A @JvmField provider still uses the original getter for multibinding order.
+          annotationOwner = annotationOwner,
           callableMetadata = callableMetadata,
           realDeclaration = realDeclaration,
           inlinedValue = inlinedValue,
