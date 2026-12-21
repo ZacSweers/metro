@@ -7,6 +7,7 @@ import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.PLUGIN_ID
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
+import dev.zacsweers.metro.compiler.fir.generators.contributionHintBindingScope
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
@@ -124,20 +125,10 @@ internal class ContributionHintIrTransformer(
   }
 
   private fun writeContributionProviderContainer(hint: IrSimpleFunction) {
-    if (!options.generateClassesInIr) return
-
+    // FIR cannot name an IR-only container in the hint's parameter. Publish the producer's
+    // exact container ID using the binding scope that FIR resolved for this hint.
+    val scope = hint.contributionHintBindingScope ?: return
     val contributingClass = hint.regularParameters.single().type.classOrFail.owner
-    if (!contributingClass.usesContributionProviderPath(options, metroSymbols.classIds)) return
-
-    // FIR cannot name an IR-only container in the hint's parameter. Record the producer's exact
-    // ID on that hint instead. Only binding scopes get containers; a pure @ContributesTo scope does
-    // not, even when another annotation on this class uses contribution providers.
-    val scope =
-      contributingClass
-        .annotationsIn(metroSymbols.classIds.contributesBindingLikeAnnotationsWithContainers)
-        .mapNotNull { it.scopeOrNull() }
-        .distinct()
-        .singleOrNull { it.scopeHintFunctionName() == hint.name } ?: return
     val containerClassId =
       MetroContributions.containerObjectClassId(
         contributingClass.classIdOrFail,
