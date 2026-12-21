@@ -3,11 +3,10 @@
 package dev.zacsweers.metro.compiler.fir
 
 import com.intellij.psi.PsiElement
+import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.DiagnosticPosition
 import dev.zacsweers.metro.compiler.compat.DiagnosticPosition.DEFAULT
 import org.jetbrains.kotlin.AbstractKtSourceElement
-import dev.zacsweers.metro.compiler.compat.CompatContext
-import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory0
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
@@ -15,7 +14,7 @@ import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory2
 import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
 import org.jetbrains.kotlin.diagnostics.Severity.ERROR
 import org.jetbrains.kotlin.diagnostics.Severity.WARNING
-
+import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 
 // These helpers build Kotlin diagnostic factories with the adapter chosen for this compilation.
 // Call them on that adapter from a property initializer in a KtDiagnosticsContainer, like
