@@ -23,6 +23,9 @@ poko {
 kotlin {
   compilerOptions {
     freeCompilerArgs.addAll("-Xreturn-value-checker=full", "-Xcontext-parameters")
+    // This module compiles at language version 2.3.
+    // Explicit backing fields need this flag before 2.4.
+    freeCompilerArgs.add("-Xexplicit-backing-fields")
     optIn.add("kotlin.contracts.ExperimentalContracts")
     optIn.add("dev.zacsweers.metro.graph.ExperimentalMetroGraphApi")
   }

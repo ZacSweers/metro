@@ -46,7 +46,8 @@ Metro uses AndroidX scatter collections for graph indexes and contribution data 
 Each binding graph keeps its bindings in a compact map:
 
 ```kotlin
-private val mutableBindings = MutableScatterMap<TypeKey, Binding>(256)
+final override val bindings: ScatterMap<TypeKey, Binding>
+  field = MutableScatterMap<TypeKey, Binding>(256)
 ```
 
 Compilation-wide contribution data also uses scatter maps and sets:

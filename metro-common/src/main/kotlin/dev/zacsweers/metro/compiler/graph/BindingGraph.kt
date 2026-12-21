@@ -121,11 +121,9 @@ public open class MutableBindingGraph<
    */
   private val reportsMissingKeyElsewhere: (TypeKey) -> Boolean = { false },
 ) : BindingGraph<Type, TypeKey, ContextualTypeKey, Binding, BindingStackEntry, BindingStack> {
-  private val mutableBindings = MutableScatterMap<TypeKey, Binding>(256)
-
   /** A live view of the bindings populated during setup and [prepareSeal]. */
-  override val bindings: ScatterMap<TypeKey, Binding>
-    get() = mutableBindings
+  final override val bindings: ScatterMap<TypeKey, Binding>
+    field = MutableScatterMap<TypeKey, Binding>(256)
 
   private val reportedMissingKeys = mutableSetOf<TypeKey>()
 
@@ -492,7 +490,7 @@ public open class MutableBindingGraph<
         val binding = bindingQueue.removeFirst()
         val typeKey = binding.typeKey
         if (typeKey !in bindings && !binding.isTransient) {
-          mutableBindings[typeKey] = binding
+          bindings[typeKey] = binding
         }
 
         if (!visited.add(typeKey)) continue
@@ -715,7 +713,7 @@ public open class MutableBindingGraph<
   }
 
   public fun replace(binding: Binding) {
-    mutableBindings[binding.typeKey] = binding
+    bindings[binding.typeKey] = binding
   }
 
   /**
@@ -732,7 +730,7 @@ public open class MutableBindingGraph<
       val existing = bindings.getValue(key)
       reportDuplicateBindings(key, listOf(existing, binding), bindingStack)
     } else {
-      mutableBindings[key] = binding
+      bindings[key] = binding
     }
   }
 
