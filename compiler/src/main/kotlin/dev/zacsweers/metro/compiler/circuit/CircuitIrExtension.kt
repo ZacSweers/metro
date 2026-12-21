@@ -69,6 +69,7 @@ import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.impl.IrFunctionExpressionImpl
+import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.IrType
@@ -147,7 +148,6 @@ private constructor(
  * transforms.
  */
 public class CircuitIrExtension(
-  private val generateClassesInIr: Boolean,
   private val wrapperTypes: Set<ClassId>,
   private val assistedFactoryAnnotations: Set<ClassId>,
   private val injectAnnotations: Set<ClassId>,
@@ -156,12 +156,10 @@ public class CircuitIrExtension(
 ) : IrGenerationExtension {
   public companion object {
     public fun create(
-      generateClassesInIr: Boolean,
       classIds: ClassIds,
       compatContext: CompatContext,
     ): CircuitIrExtension {
       return CircuitIrExtension(
-        generateClassesInIr = generateClassesInIr,
         wrapperTypes = classIds.circuitWrapperTypes,
         assistedFactoryAnnotations = classIds.assistedFactoryAnnotations,
         injectAnnotations = classIds.circuitInjectAnnotations,
@@ -189,7 +187,6 @@ public class CircuitIrExtension(
       CircuitIrFactoryTransformer(
         pluginContext = pluginContext,
         symbols = symbols,
-        generateClassesInIr = generateClassesInIr,
         targetResolver = targetResolver,
         compatContext = compatContext,
       )
@@ -481,6 +478,7 @@ private class CircuitIrFactoryDeclarationGenerator(
 
     val factoryType = requireNotNull(target.factoryType)
     factoryClass.apply {
+      irFactoryTarget = target
       superTypes += target.codegenTarget.factoryClassId(factoryType).type()
       addFactoryAnnotations(target)
       generationSupport.markAsDeprecatedHidden(this)
@@ -535,7 +533,6 @@ private class CircuitIrFactoryDeclarationGenerator(
 private class CircuitIrFactoryTransformer(
   private val pluginContext: IrPluginContext,
   private val symbols: CircuitSymbols.Ir,
-  private val generateClassesInIr: Boolean,
   private val targetResolver: CircuitIrFactoryTargetResolver,
   override val compatContext: CompatContext,
 ) : IrElementTransformerVoid(), IrAnnotationContext {
@@ -559,14 +556,25 @@ private class CircuitIrFactoryTransformer(
     val generatedOrigin =
       declaration.origin.expectAsOrNull<IrDeclarationOrigin.GeneratedByPlugin>()?.pluginKey
     if (generatedOrigin is CircuitOrigins.FactoryClass) {
-      // Find the target info from the factory class annotations
-      val circuitTargetInfo = declaration.circuitFactoryTargetData()
+      val firTarget = declaration.circuitFactoryTargetData
+      val circuitTargetInfo =
+        if (firTarget != null) {
+          firTarget.toCircuitIrFactoryTarget()
+        } else {
+          val target =
+            checkNotNull(declaration.irFactoryTarget) {
+              "Circuit factory class ${declaration.classId} is missing target data."
+            }
+          declaration.irFactoryTarget = null
+          target
+        }
+
       val screenClass =
         with(compatContext) {
           pluginContext.finderFor(declaration).findClass(circuitTargetInfo.screenType)
         }!!
 
-      if (declaration.circuitFactoryTargetData != null) {
+      if (firTarget != null) {
         // FIR-generated Circuit factories cannot safely receive @Origin in FIR, so keep adding it
         // here. IR-generated factories already get it as part of shell creation.
         circuitTargetInfo.originClassId?.let { originClassId ->
@@ -591,35 +599,7 @@ private class CircuitIrFactoryTransformer(
     return super.visitClass(declaration)
   }
 
-  /** Produces the unified target model for the body generator without cross-extension state. */
-  private fun IrClass.circuitFactoryTargetData(): CircuitIrFactoryTarget {
-    circuitFactoryTargetData?.let {
-      return it.toCircuitIrFactoryTarget()
-    }
-
-    if (generateClassesInIr) {
-      val origin =
-        origin.expectAsOrNull<IrDeclarationOrigin.GeneratedByPlugin>()?.pluginKey
-          as? CircuitOrigins.FactoryClass
-          ?: error("Circuit factory class $classId is missing its generated origin.")
-      val target =
-        when (val factoryParent = parent) {
-          is IrClass -> targetResolver.resolve(factoryParent, origin.target)
-          is IrFile ->
-            factoryParent.declarations
-              .asSequence()
-              .filterIsInstance<IrSimpleFunction>()
-              .mapNotNull { targetResolver.resolve(it, origin.target) }
-              .singleOrNull { it.factoryClassId == classIdOrFail }
-          else -> null
-        }
-      return target ?: error("Circuit factory class ${classId} is missing target data.")
-    }
-
-    error("Circuit factory class ${classId} is missing target data.")
-  }
-
-  /** Adapts the legacy FIR target object to the smaller IR-only data needed after FIR2IR. */
+  /** Adapt the FIR declaration data for the IR body generator. */
   private fun CircuitFactoryTarget.toCircuitIrFactoryTarget(): CircuitIrFactoryTarget {
     return CircuitIrFactoryTarget(
       originClassId = originClassId,
@@ -1136,6 +1116,11 @@ private data class CircuitIrConstructorParam(
   val type: IrType,
   val qualifier: IrConstructorCall? = null,
 )
+
+/**
+ * Keep the exact target picked when generating the IR factory until we build its create function.
+ */
+private var IrClass.irFactoryTarget: CircuitIrFactoryTarget? by irAttribute(copyByDefault = false)
 
 private data class CircuitIrFactoryTarget(
   val originClassId: ClassId?,
