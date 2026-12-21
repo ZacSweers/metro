@@ -127,18 +127,19 @@ internal class FirSupertypeLookup(private val session: FirSession) {
   ): ClassId? {
     var outerClassId = owner.outerClassId
     while (outerClassId != null) {
-      val nestedClassifierId = nestedClassifierOrNull(outerClassId, qualifiers)
-      if (nestedClassifierId != null) {
-        return nestedClassifierId
-      }
       val outerClass = session.symbolProvider.getClassLikeSymbolByClassId(outerClassId)
       if (outerClass is FirClassSymbol<*>) {
+        val nestedClassifierId = nestedClassifierOrNull(outerClass, qualifiers)
+        if (nestedClassifierId != null) {
+          return nestedClassifierId
+        }
+
         val companion =
           outerClass.declarationSymbols.filterIsInstance<FirRegularClassSymbol>().firstOrNull {
             it.isCompanion
           }
         if (companion != null) {
-          val companionClassifierId = nestedClassifierOrNull(companion.classId, qualifiers)
+          val companionClassifierId = nestedClassifierOrNull(companion, qualifiers)
           if (companionClassifierId != null) {
             return companionClassifierId
           }
@@ -154,11 +155,18 @@ internal class FirSupertypeLookup(private val session: FirSession) {
     return null
   }
 
-  /** Returns the ID of the classifier at [qualifiers] inside [classId], or null if none exists. */
-  private fun nestedClassifierOrNull(classId: ClassId, qualifiers: List<Name>): ClassId? {
-    val nestedClassId = qualifiers.fold(classId) { id, name -> id.createNestedClassId(name) }
-    val nestedClassifier = session.symbolProvider.getClassLikeSymbolByClassId(nestedClassId)
-    return nestedClassifier?.classId
+  /** Returns the ID of the classifier at [qualifiers] inside [owner], or null if none exists. */
+  private fun nestedClassifierOrNull(owner: FirClassSymbol<*>, qualifiers: List<Name>): ClassId? {
+    val nestedClassId = qualifiers.fold(owner.classId) { id, name -> id.createNestedClassId(name) }
+
+    // Asking the symbol provider for a missing nested name triggers declaration generation.
+    // A Hilt component lookup could then start the same annotation scan again.
+    if (owner.origin is FirDeclarationOrigin.Source) {
+      val provider = owner.moduleData.session.firProvider
+      return provider.getFirClassifierByFqName(nestedClassId)?.symbol?.classId
+    }
+
+    return session.symbolProvider.getClassLikeSymbolByClassId(nestedClassId)?.classId
   }
 
   /**
@@ -177,7 +185,7 @@ internal class FirSupertypeLookup(private val session: FirSession) {
       if (superClass.classKind != ClassKind.CLASS) {
         continue
       }
-      val nestedClassifierId = nestedClassifierOrNull(superClass.classId, qualifiers)
+      val nestedClassifierId = nestedClassifierOrNull(superClass, qualifiers)
       if (nestedClassifierId != null) {
         return nestedClassifierId
       }
