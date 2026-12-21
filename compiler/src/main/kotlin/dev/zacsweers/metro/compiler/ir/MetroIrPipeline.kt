@@ -25,6 +25,15 @@ internal class MetroIrPipeline(
   traceScope: TraceScope,
 ) : IrMetroContext by metroContext, TraceScope by traceScope {
   fun run() {
+    try {
+      runFragment()
+    } finally {
+      // IC tracking and the trace notification can both append report entries.
+      reports?.flush()
+    }
+  }
+
+  private fun runFragment() {
     // FIR is done by the time IR begins, so finalize any FIR-side trace files now. Idempotent
     // across multi-fragment IR runs.
     traceContext.close()

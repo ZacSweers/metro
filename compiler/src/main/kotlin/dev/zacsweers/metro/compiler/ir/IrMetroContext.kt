@@ -21,14 +21,11 @@ import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.symbols.Symbols
-import java.io.File
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 import org.jetbrains.kotlin.incremental.components.LookupTracker
-import org.jetbrains.kotlin.incremental.components.Position
-import org.jetbrains.kotlin.incremental.components.ScopeKind
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.types.IrTypeSystemContext
@@ -39,23 +36,28 @@ internal interface IrAnnotationContext {
   val compatContext: CompatContext
 }
 
-internal interface IrMetroContext : IrPluginContext, IrAnnotationContext {
+/** Renders diagnostics and enforces the error limit for one fragment. */
+internal interface IrDiagnosticSink {
   val metroDiagnostics: MetroDiagnostics
+  val diagnosticRenderer: DiagnosticRenderer
 
-  // TODO inline extension?
+  /** Metro-owned because Kotlin 2.5 no longer exposes a collector through [IrPluginContext]. */
+  val metroMessageCollector: MessageCollector
+
+  fun onErrorReported()
+}
+
+internal interface IrMetroContext :
+  IrPluginContext, IrAnnotationContext, IrDiagnosticSink, IcTracker {
   val metroContext
     get() = this
 
   val pluginContext: IrPluginContext
   val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat
-  val classMetadata: IrMetroMetadata
   val metroSymbols: Symbols
-
-  /** Metro-owned because Kotlin 2.5 no longer exposes a collector through [IrPluginContext]. */
-  val metroMessageCollector: MessageCollector
   val options: MetroOptions
-  val icCapabilities: IcCapabilities
   val coroutinesRuntimeAvailability: CoroutinesRuntimeAvailability
+  val irTypeSystemContext: IrTypeSystemContext
 
   /**
    * Base namer for generated graph/factory/members-injector members. Nested-shard generation may
@@ -63,38 +65,22 @@ internal interface IrMetroContext : IrPluginContext, IrAnnotationContext {
    */
   val memberNamer: MemberNamer
 
-  val debug: Boolean
-    get() = options.debug
-
-  val lookupTracker: LookupTracker?
-  val expectActualTracker: ExpectActualTracker
-
-  /**
-   * Flushes any buffered IC tracking (lookups + expect/actual links) to the underlying trackers.
-   * No-op unless [MetroOptions.bufferedIcTracking] is on. Call once after IR/graph validation
-   * completes.
-   */
-  fun flushIcTracking()
-
-  val diagnosticRenderer: DiagnosticRenderer
-
-  val irTypeSystemContext: IrTypeSystemContext
-
-  val reports: CompilerReportWriter?
-
-  val traceDriver: AbstractTraceDriver
-
-  fun loggerFor(type: MetroLogger.Type): MetroLogger
-
   /** Backs [IrClass.supertypes] and [IrClass.supertypeClassIds]. */
   val classHierarchy: ClassHierarchy
 
-  fun onErrorReported()
+  val classMetadata: IrMetroMetadata
+  val reports: IrReportSink?
+  val traceDriver: AbstractTraceDriver
+
+  val debug: Boolean
+    get() = options.debug
+
+  fun loggerFor(type: MetroLogger.Type): MetroLogger
 
   fun log(message: String) {
     @Suppress("DEPRECATION")
     metroMessageCollector.report(CompilerMessageSeverity.LOGGING, "$LOG_PREFIX $message")
-    reports?.append("log.txt", "$message\n")
+    reports?.log(message)
   }
 
   /**
@@ -106,28 +92,6 @@ internal interface IrMetroContext : IrPluginContext, IrAnnotationContext {
     if (reports != null) {
       log(message())
     }
-  }
-
-  fun logLookup(
-    filePath: String,
-    position: Position,
-    scopeFqName: String,
-    scopeKind: ScopeKind,
-    name: String,
-  ) {
-    reports?.append(
-      "lookups.csv",
-      "\n${filePath.substringAfterLast(File.separatorChar)},${position.line}:${position.column},$scopeFqName,$scopeKind,$name",
-      header = "file,position,scopeFqName,scopeKind,name",
-    )
-  }
-
-  fun logExpectActualReport(expectedFile: File, actualFile: File?) {
-    reports?.append(
-      "expectActualReports.csv",
-      "\n${expectedFile.name},${actualFile?.name}",
-      header = "expected,actual",
-    )
   }
 
   fun IrClass.dumpToMetroLog() {
@@ -171,10 +135,11 @@ internal class IrMetroContextImpl(
   override val diagnosticRenderer: DiagnosticRenderer,
   override val irTypeSystemContext: IrTypeSystemContext,
   override val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat,
-  override val reports: CompilerReportWriter?,
+  reportWriter: CompilerReportWriter?,
 ) : IrMetroContext, IrPluginContext by pluginContext {
   override val metroSymbols: Symbols = symbols
   override val classMetadata = IrMetroMetadata(this)
+  override val reports = reportWriter?.let(::IrReportSink)
 
   private var reportedErrors = 0
 
@@ -187,7 +152,7 @@ internal class IrMetroContextImpl(
   }
 
   override val lookupTracker: LookupTracker? = rawLookupTracker?.let { raw ->
-    val recording = if (options.reportsEnabled) RecordingLookupTracker(this, raw) else raw
+    val recording = reports?.let { RecordingLookupTracker(it, raw) } ?: raw
     if (options.bufferedIcTracking) {
       BufferingLookupTracker(recording)
     } else {
@@ -197,11 +162,9 @@ internal class IrMetroContextImpl(
 
   override val expectActualTracker: ExpectActualTracker = run {
     val recording =
-      if (options.reportsEnabled) {
-        RecordingExpectActualTracker(this, rawExpectActualTracker)
-      } else {
-        rawExpectActualTracker
-      }
+      reports?.let { RecordingExpectActualTracker(it, rawExpectActualTracker) }
+        ?: rawExpectActualTracker
+
     if (options.bufferedIcTracking) {
       BufferingExpectActualTracker(recording)
     } else {
@@ -233,7 +196,7 @@ internal class IrMetroContextImpl(
  * Renders a single structured [MetroDiagnostic] with the context's configured console mode. For
  * call sites that report immediately rather than through a batched pending-diagnostics queue.
  */
-internal fun IrMetroContext.render(diagnostic: MetroDiagnostic): String {
+internal fun IrDiagnosticSink.render(diagnostic: MetroDiagnostic): String {
   val prepared = DiagnosticBatch.prepare(listOf(diagnostic)).single()
   return diagnosticRenderer.render(prepared.diagnostic, prepared.renderContext)
 }

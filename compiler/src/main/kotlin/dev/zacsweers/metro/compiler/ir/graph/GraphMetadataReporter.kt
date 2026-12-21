@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
+import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.graph.WrappedType.Canonical
@@ -9,7 +10,7 @@ import dev.zacsweers.metro.compiler.graph.WrappedType.Provider
 import dev.zacsweers.metro.compiler.graph.reporting.graphReportFileName
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
-import dev.zacsweers.metro.compiler.ir.IrMetroContext
+import dev.zacsweers.metro.compiler.ir.IrReportSink
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.renderSourceLocation
@@ -25,7 +26,8 @@ import kotlinx.serialization.json.encodeToJsonElement
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 
 internal class GraphMetadataReporter(
-  private val context: IrMetroContext,
+  private val sink: IrReportSink?,
+  private val options: MetroOptions,
   private val json: Json = Json {
     prettyPrint = true
     encodeDefaults = true
@@ -42,7 +44,7 @@ internal class GraphMetadataReporter(
     sealResult: IrBindingGraph.BindingGraphResult,
     codegenStats: CodegenStats?,
   ) {
-    val reports = context.reports ?: return
+    val reports = sink ?: return
 
     val bindings =
       bindingGraph
@@ -209,7 +211,7 @@ internal class GraphMetadataReporter(
       )
       put("roots", rootsJson)
       put("extensions", extensionsJson)
-      put("config", json.encodeToJsonElement(context.options))
+      put("config", json.encodeToJsonElement(options))
       codegenStats?.let { put("stats", buildStatsJson(node, bindingGraph, sealResult, it)) }
       put("bindings", JsonArray(bindings))
       bindingGraph.decisionCapture?.let { capture ->
@@ -262,7 +264,6 @@ internal class GraphMetadataReporter(
     codegenStats: CodegenStats,
   ): JsonObject {
     val bindings = bindingGraph.bindingsSnapshot().asMap().values
-    val options = context.options
     val shardedSupertypes =
       node.supertypes.count { it.rawTypeOrNull()?.origin == Origins.ContributionSupertypeChunk }
     return buildJsonObject {

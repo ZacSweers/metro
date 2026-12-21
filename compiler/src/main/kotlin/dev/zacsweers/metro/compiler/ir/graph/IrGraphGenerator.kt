@@ -220,7 +220,7 @@ internal class IrGraphGenerator(
     }
 
   private val graphMetadataReporter =
-    trace("Init graphMetadataReporter") { GraphMetadataReporter(this@IrGraphGenerator) }
+    trace("Init graphMetadataReporter") { GraphMetadataReporter(reports, options) }
 
   private val codegenStats = if (reports != null) GraphMetadataReporter.CodegenStats() else null
 

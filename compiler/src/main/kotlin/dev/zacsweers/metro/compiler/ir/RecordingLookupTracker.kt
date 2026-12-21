@@ -7,7 +7,7 @@ import org.jetbrains.kotlin.incremental.components.Position
 import org.jetbrains.kotlin.incremental.components.ScopeKind
 
 internal class RecordingLookupTracker(
-  private val context: IrMetroContext,
+  private val reports: IrReportSink,
   private val delegate: LookupTracker,
 ) : LookupTracker by delegate {
   override fun record(
@@ -18,6 +18,6 @@ internal class RecordingLookupTracker(
     name: String,
   ) {
     delegate.record(filePath, position, scopeFqName, scopeKind, name)
-    context.logLookup(filePath, position, scopeFqName, scopeKind, name)
+    reports.logLookup(filePath, position, scopeFqName, scopeKind, name)
   }
 }

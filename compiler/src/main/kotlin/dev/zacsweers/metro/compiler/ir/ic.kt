@@ -28,6 +28,20 @@ import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.doNotAnalyze
 import org.jetbrains.kotlin.resolve.sam.SAM_LOOKUP_NAME
 
+/** Records the dependencies that Kotlin needs to invalidate callers in the next compilation. */
+internal interface IcTracker {
+  val icCapabilities: IcCapabilities
+  val lookupTracker: LookupTracker?
+  val expectActualTracker: ExpectActualTracker
+
+  /**
+   * Flushes any buffered IC tracking (lookups + expect/actual links) to the underlying trackers.
+   * No-op unless [MetroOptions.bufferedIcTracking] is on. Call once after IR/graph validation
+   * completes.
+   */
+  fun flushIcTracking()
+}
+
 /**
  * Recompile [callingDeclaration] when [calleeClass] gains or loses members.
  *
@@ -49,10 +63,9 @@ internal fun trackClassMemberChanges(callingDeclaration: IrDeclaration, calleeCl
 }
 
 /**
- * This is a hack for IC using the [IrMetroContext.expectActualTracker] to link the
- * [callingDeclaration] file's compilation to the [calleeDeclaration]. This (ab)uses the
- * expect/actual IC support for cases where the standard [IrMetroContext.lookupTracker] would not
- * suffice.
+ * This is a hack for IC using the [IcTracker.expectActualTracker] to link the [callingDeclaration]
+ * file's compilation to the [calleeDeclaration]. This (ab)uses the expect/actual IC support for
+ * cases where the standard [IcTracker.lookupTracker] would not suffice.
  *
  * The standard example for this is binding containers, where we may reference a class from a graph
  * but we also want to recompile the graph if _new_ binding declarations are added to the container.
@@ -71,7 +84,10 @@ context(context: IrMetroContext)
 internal fun linkDeclarationsInCompilation(callingFile: IrFile?, calleeDeclaration: IrClass) {
   val actualFile = callingFile?.getIoFile() ?: return
   val expectedFile = calleeDeclaration.fileOrNull?.getIoFile() ?: return
-  if (expectedFile == actualFile) return
+  if (expectedFile == actualFile) {
+    return
+  }
+
   if (!expectedFile.isAbsolute) {
     // This is a generated declaration!
     // Does it have an origin?
@@ -92,7 +108,7 @@ internal fun linkDeclarationsInCompilation(callingFile: IrFile?, calleeDeclarati
 /**
  * Tracks a call from one [callingDeclaration] to a [calleeClass] to inform incremental compilation.
  */
-context(context: IrMetroContext)
+context(context: IcTracker)
 internal fun trackClassLookup(callingDeclaration: IrDeclaration, calleeClass: IrClass) {
   trackClassLookup(callingDeclaration, calleeClass.classId!!)
 }
@@ -101,7 +117,7 @@ internal fun trackClassLookup(callingDeclaration: IrDeclaration, calleeClass: Ir
  * Tracks a call from one [callingDeclaration] to a [calleeClassId] to inform incremental
  * compilation.
  */
-context(context: IrMetroContext)
+context(context: IcTracker)
 internal fun trackClassLookup(callingDeclaration: IrDeclaration, calleeClassId: ClassId) {
   val container = calleeClassId.outerClassId?.asSingleFqName() ?: calleeClassId.packageFqName
   trackClassLookup(callingDeclaration, container, calleeClassId.shortClassName.asString())
@@ -111,7 +127,7 @@ internal fun trackClassLookup(callingDeclaration: IrDeclaration, calleeClassId: 
  * Tracks a call from one [callingDeclaration] to a [declarationName] in [container] to inform
  * incremental compilation.
  */
-context(context: IrMetroContext)
+context(context: IcTracker)
 internal fun trackClassLookup(
   callingDeclaration: IrDeclaration,
   container: FqName,
@@ -132,7 +148,7 @@ internal fun trackClassLookup(
 }
 
 /** Records the legacy fallback for a source-aware callable lookup. */
-context(context: IrMetroContext)
+context(context: IcTracker)
 internal fun trackCallableLookup(callingDeclaration: IrDeclaration, callableId: CallableId) {
   val classId = callableId.classId
   val container = classId?.asSingleFqName() ?: callableId.packageName
@@ -158,7 +174,7 @@ internal fun trackCallableLookup(callingDeclaration: IrDeclaration, callableId: 
  * If the [calleeFunction] is a property getter, the corresponding property will be recorded
  * instead.
  */
-context(context: IrMetroContext)
+context(context: IcTracker)
 internal fun trackFunctionCall(callingDeclaration: IrDeclaration, calleeFunction: IrFunction) {
   callingDeclaration.withAnalyzableKtFile { filePath ->
     val callee =
@@ -183,7 +199,7 @@ internal fun trackFunctionCall(callingDeclaration: IrDeclaration, calleeFunction
   }
 }
 
-context(context: IrMetroContext)
+context(context: IcTracker)
 internal fun trackLookup(
   container: FqName,
   declarationName: String,
@@ -201,12 +217,12 @@ internal fun trackLookup(
   }
 }
 
-context(context: IrMetroContext)
+context(context: IcTracker)
 internal inline fun withLookupTracker(body: LookupTracker.() -> Unit) {
   context.lookupTracker?.body()
 }
 
-context(context: IrMetroContext)
+context(context: IcTracker)
 internal inline fun withExpectActualTracker(body: ExpectActualTracker.() -> Unit) {
   context.expectActualTracker.body()
 }
@@ -215,7 +231,7 @@ internal inline fun withExpectActualTracker(body: ExpectActualTracker.() -> Unit
  * Run [body] with a [BindsTrackerScope] that has resolved [callingDeclaration]'s file path once for
  * a tight loop of lookups.
  */
-context(context: IrMetroContext)
+context(context: IcTracker)
 internal inline fun batchTrackForCallingDeclaration(
   callingDeclaration: IrDeclaration,
   body: BindsTrackerScope.() -> Unit,
