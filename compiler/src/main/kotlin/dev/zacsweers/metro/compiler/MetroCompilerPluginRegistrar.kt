@@ -215,7 +215,6 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
           // Register Circuit's body transformers before Metro's main IR pipeline.
           registerIrExtensionCompat(
             CircuitIrExtension.create(
-              generateClassesInIr = options.generateClassesInIr,
               classIds = classIds,
               compatContext = compatContext,
             ),

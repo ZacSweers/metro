@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.ir.parameters
 import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.compareTo
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
+import dev.zacsweers.metro.compiler.fir.generators.firInjectedConstructor
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrAnnotationContext
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -252,6 +253,8 @@ internal fun IrFunction.parameters(
   remapper: TypeRemapper = NOOP_TYPE_REMAPPER,
   includeObjectDispatchReceivers: Boolean = false,
 ): Parameters {
+  val assistedParameters = (this as? IrConstructor)?.firInjectedConstructor?.assistedParameters
+
   return Parameters(
     callableId = callableId,
     instance =
@@ -265,7 +268,7 @@ internal fun IrFunction.parameters(
         IrParameterKind.ExtensionReceiver,
         remapper = remapper,
       ),
-    regularParameters = regularParameters.mapToConstructorParameters(remapper),
+    regularParameters = regularParameters.mapToConstructorParameters(remapper, assistedParameters),
     contextParameters = contextParameters.mapToConstructorParameters(remapper),
     ir = this,
   )

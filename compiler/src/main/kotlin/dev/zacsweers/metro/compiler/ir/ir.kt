@@ -15,6 +15,8 @@ import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.filterToSet
 import dev.zacsweers.metro.compiler.fir.annotationsIn
+import dev.zacsweers.metro.compiler.fir.generators.firInjectedConstructor
+import dev.zacsweers.metro.compiler.fir.injectedFunctionSource
 import dev.zacsweers.metro.compiler.fir.isExtensionGenerated
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.WrappedType
@@ -52,6 +54,7 @@ import org.jetbrains.kotlin.descriptors.DescriptorVisibility
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.descriptors.isObject
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.lazy.AbstractFir2IrLazyDeclaration
 import org.jetbrains.kotlin.ir.IrBuiltIns
@@ -125,6 +128,7 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrFunctionExpressionImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetEnumValueImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrInstanceInitializerCallImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrTypeOperatorCallImpl
+import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.overrides.isEffectivelyPrivate
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
@@ -2647,6 +2651,19 @@ internal fun IrClass.findInjectableConstructor(onlyUsePrimaryConstructor: Boolea
   } else if (modality != Modality.FINAL && modality != Modality.OPEN) {
     return null
   }
+
+  // FIR uses the full set of inject-like annotations. Narrower lookups select independently.
+  if (!onlyUsePrimaryConstructor && !context.options.generateClassesInIr) {
+    val selected = firInjectedConstructor
+    if (selected != null) {
+      constructors
+        .firstOrNull { selected.matches(it) }
+        ?.let {
+          return it
+        }
+    }
+  }
+
   return findInjectableConstructor(
     onlyUsePrimaryConstructor,
     if (onlyUsePrimaryConstructor) {
@@ -3050,18 +3067,42 @@ internal fun IrDeclaration.lookupFunctions(
   }
 }
 
+/** The generated class owns the tracked lookup and any replacement made by Compose. */
+internal var IrClass.injectedFunctionTarget: IrSimpleFunctionSymbol? by
+  irAttribute(copyByDefault = false)
+
 context(context: IrMetroContext)
 internal fun IrClass.injectedFunctionOrNull(): IrSimpleFunctionSymbol? {
+  val source = injectedFunctionSource
+  if (source != null) {
+    injectedFunctionTarget?.let {
+      return it
+    }
+
+    // Use the generated class's file for incremental tracking even when FIR picked the overload.
+    val candidates = lookupFunctions(source.callableId)
+    val match = candidates.firstOrNull {
+      (it.owner.metadata as? FirMetadataSource.Function)?.fir?.symbol == source
+    }
+    val target = match ?: candidates.singleInjectedFunction()
+    injectedFunctionTarget = target
+    return target
+  }
+
+  // Compiled dependencies only carry the function name.
   val annotation =
     getAnnotation(MetroIds.ClassIds.metroInjectedFunctionClass.asSingleFqName()) ?: return null
   val callableName =
     annotation.getAnnotationStringValue()?.asName()
       ?: reportCompilerBug("Injected function class annotation is missing its callable name")
-  val callableId = CallableId(packageFqName!!, callableName)
-  return lookupFunctions(callableId).single {
+  return lookupFunctions(CallableId(packageFqName!!, callableName)).singleInjectedFunction()
+}
+
+context(context: IrMetroContext)
+private fun Collection<IrSimpleFunctionSymbol>.singleInjectedFunction(): IrSimpleFunctionSymbol =
+  single {
     it.owner.isAnnotatedWithAny(context.metroSymbols.classIds.topLevelFunctionInjectAnnotations)
   }
-}
 
 context(context: IrMetroContext)
 internal fun IrDeclaration.lookupProperties(callableId: CallableId): Collection<IrPropertySymbol> {

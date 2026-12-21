@@ -6,12 +6,13 @@ import dev.zacsweers.metro.compiler.MetroAnnotations.Kind
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.allAnnotations
+import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.asIrAnnotation
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
-import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
+import org.jetbrains.kotlin.fir.backend.FirMetadataSource
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
@@ -24,6 +25,18 @@ import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.parentAsClass
+import org.jetbrains.kotlin.name.ClassId
+
+/** Other plugins can move, replace or remove the marker after FIR. */
+private fun IrClass.markerFromFir(annotations: List<IrConstructorCall>): ClassId? {
+  if (annotations.size < 2) {
+    return null
+  }
+
+  val source = (metadata as? FirMetadataSource.Class)?.fir ?: return null
+  val index = source.metroMarkerIndex ?: return null
+  return annotations.getOrNull(index)?.annotationClass?.classId
+}
 
 context(context: IrMetroContext)
 internal fun IrAnnotationContainer.metroAnnotations(
@@ -44,9 +57,22 @@ internal fun IrAnnotationContainer.metroAnnotations(
     for (annotation in annotations) {
       val annotationClass = annotation.type.classOrNull?.owner ?: continue
       val classId = annotationClass.classId ?: continue
+
+      // Kotlin 2.4+ copies the annotation list when we read it through annotationsCompat().
+      var markers: List<IrConstructorCall>? = null
+      var firstMarker: ClassId? = null
       val kind =
-        ids.annotationClassifier.classify(site, classId, kinds) { metaAnnotations ->
-          annotationClass.isAnnotatedWithAny(metaAnnotations)
+        ids.annotationClassifier.classify(site, classId, kinds) { requested ->
+          val current =
+            markers
+              ?: annotationClass.annotationsCompat().also {
+                markers = it
+                firstMarker = annotationClass.markerFromFir(it)
+              }
+
+          val knownMarker = firstMarker
+          val matches = knownMarker != null && knownMarker in requested
+          matches || current.any { it.annotationClass.classId in requested }
         } ?: continue
 
       collector.add(kind) { annotation.asIrAnnotation() }

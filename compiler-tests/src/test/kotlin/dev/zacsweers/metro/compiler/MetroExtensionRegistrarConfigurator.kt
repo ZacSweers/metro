@@ -427,7 +427,6 @@ class MetroExtensionRegistrarConfigurator(
       }
       IrGenerationExtension.registerExtension(
         CircuitIrExtension.create(
-          generateClassesInIr = options.generateClassesInIr,
           classIds = classIds,
           compatContext = compatContext,
         ),

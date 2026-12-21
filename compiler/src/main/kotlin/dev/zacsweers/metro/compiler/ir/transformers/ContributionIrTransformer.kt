@@ -11,6 +11,7 @@ import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.contributionProviderFunctionName
 import dev.zacsweers.metro.compiler.contributionSimpleName
+import dev.zacsweers.metro.compiler.fir.generators.contributionProviderTarget
 import dev.zacsweers.metro.compiler.fir.generators.isContributionProviderWrapper
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
 import dev.zacsweers.metro.compiler.ir.IrContributionData
@@ -164,21 +165,30 @@ internal class ContributionIrTransformer(
         // First, perform transformations
         if (declaration.origin == Origins.MetroContributionClassDeclaration) {
           trace("Transform and collect contribution") {
-            val metroContributionAnno =
-              declaration.findAnnotations(MetroIds.ClassIds.metroContribution).firstOrNull()
-            if (metroContributionAnno != null) {
-              val scope = metroContributionAnno.requireScope()
-
+            val target = declaration.contributionProviderTarget
+            val scope =
+              target?.scope
+                ?: declaration
+                  .findAnnotations(MetroIds.ClassIds.metroContribution)
+                  .firstOrNull()
+                  ?.requireScope()
+            if (scope != null) {
               val isContributionProviderNested =
                 context.options.generateContributionProviders &&
                   declaration.parentClassOrNull?.origin ==
                     Origins.ContributionProviderHolderDeclaration
 
               if (isContributionProviderNested) {
-                // Contribution interface inside a provider holder class: @Provides functions are
-                // already declared in FIR, just need to add bodies
-                trace("Transform contribution provider") {
-                  transformTopLevelContributionProvider(declaration)
+                trace("Transform contribution provider") provider@{
+                  if (declaration.classIdOrFail in transformedContributions) {
+                    return@provider
+                  }
+
+                  // Keep the lookup on the container so IC tracks its dependency on the source.
+                  val originId =
+                    target?.contributingClassId ?: declaration.originClassId() ?: return@provider
+                  val origin = declaration.lookupClass(originId)?.owner ?: return@provider
+                  transformTopLevelContributionProvider(declaration, origin)
                 }
               } else {
                 // Nested contribution: generate @Binds functions
@@ -278,7 +288,12 @@ internal class ContributionIrTransformer(
           // @BindingContainer object instead of nested MetroContribution marker functions.
           val container = declaration.getOrCreateContributionProviderContainer(scope)
           if (container.classIdOrFail !in transformedContributions) {
-            generateContributionProviderFunctions(container, declaration, bindingContributions)
+            generateContributionProviderFunctions(
+              container,
+              declaration,
+              scope,
+              bindingContributions,
+            )
             transformTopLevelContributionProvider(container, declaration)
 
             // The provider body transformation copies constructor defaults onto the parameters.
@@ -456,13 +471,12 @@ internal class ContributionIrTransformer(
   private fun generateContributionProviderFunctions(
     container: IrClass,
     originClass: IrClass,
+    scopeClassId: ClassId,
     contributions: List<Contribution.BindingContribution>,
   ) {
     // Mirrors ContributionsFirGenerator's provider functions for classes that no longer get FIR
     // generated contribution-provider containers in IR-only mode.
     val useSyntheticScopedProvider = originClass.scopeAnnotations().any() && contributions.size > 1
-    val scopeClassId =
-      container.findAnnotations(MetroIds.ClassIds.metroContribution).single().requireScope()
     val scopedFunctionName =
       syntheticScopedFunctionName(originClass, container.classIdOrFail, scopeClassId)
     val syntheticQualifierName =
@@ -769,26 +783,13 @@ internal class ContributionIrTransformer(
   }
 
   /**
-   * Transforms a top-level contribution provider class by adding bodies to its `@Provides`
-   * functions. The function reads `@Origin` to find the contributing class, then generates a
-   * constructor call body for each provides function.
+   * Adds bodies to a contribution container's `@Provides` functions using the contributing class.
    */
   private fun transformTopLevelContributionProvider(
     declaration: IrClass,
-    knownOriginClass: IrClass? = null,
+    originClass: IrClass,
   ) {
     val classId = declaration.classIdOrFail
-    if (classId in transformedContributions) return
-
-    val originClass =
-      if (knownOriginClass != null) {
-        knownOriginClass
-      } else {
-        // @Origin is on the nested contribution interface itself
-        val originClassId = declaration.originClassId() ?: return
-        declaration.lookupClass(originClassId)?.owner ?: return
-      }
-
     val isAssistedFactory by irLazy {
       originClass.isAnnotatedWithAny(metroSymbols.classIds.assistedFactoryAnnotations)
     }

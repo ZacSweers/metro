@@ -11,6 +11,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
+import dev.zacsweers.metro.compiler.fir.generators.firInjectedConstructor
 import dev.zacsweers.metro.compiler.generatedClass
 import dev.zacsweers.metro.compiler.ir.ClassFactory
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -35,6 +36,7 @@ import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedClass
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.injectedFunctionOrNull
+import dev.zacsweers.metro.compiler.ir.injectedFunctionTarget
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
@@ -82,7 +84,6 @@ import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.TypeRemapper
-import org.jetbrains.kotlin.ir.util.callableId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.file
@@ -268,9 +269,14 @@ internal class InjectedClassTransformer(
 
     checkNotLocked()
 
+    val injection = targetConstructor.firInjectedConstructor
     val isAssistedInject =
-      listOf(declaration, targetConstructor).any {
-        it.isAnnotatedWithAny(metroSymbols.classIds.assistedInjectAnnotations)
+      if (injection != null) {
+        injection.isAssistedInject
+      } else {
+        val annotations = metroSymbols.classIds.assistedInjectAnnotations
+        declaration.isAnnotatedWithAny(annotations) ||
+          targetConstructor.isAnnotatedWithAny(annotations)
       }
 
     val factoryCls =
@@ -632,7 +638,6 @@ internal class InjectedClassTransformer(
   private fun possiblyImplementInvoke(declaration: IrClass, constructorParameters: Parameters) {
     declaration.injectedFunctionOrNull()?.let { initialTargetCallable ->
       var targetCallable = initialTargetCallable
-      val targetCallableId = targetCallable.owner.callableId
 
       // Assign fields
       val constructorFields =
@@ -656,13 +661,24 @@ internal class InjectedClassTransformer(
         options.pluginOrderSet?.let { !it }
           ?: (invokeFunction.regularParameters.lastOrNull()?.name?.asString() == $$"$changed")
       if (hasComposeCompilerRun) {
-        val originalParent = targetCallable.owner.file
+        val original = targetCallable.owner
         targetCallable =
-          originalParent.declarations
+          original.file.declarations
+            .asSequence()
             .filterIsInstance<IrSimpleFunction>()
-            .first { it.callableId == targetCallableId }
+            .first { function ->
+              if (function.name != original.name) {
+                return@first false
+              }
+
+              val sameSource = original.metadata != null && function.metadata === original.metadata
+              sameSource ||
+                function.isAnnotatedWithAny(metroSymbols.classIds.topLevelFunctionInjectAnnotations)
+            }
             .symbol
+        declaration.injectedFunctionTarget = targetCallable
       }
+
       val sourceParameters = targetCallable.owner.parameters()
       val functionTypeRemapper = targetCallable.owner.typeRemapperFor(declaration.defaultType)
 

@@ -1201,7 +1201,10 @@ internal class ContributionsFirGenerator(
         ) {}
         .apply {
           markAsDeprecatedHidden(session)
+          contributionProviderTarget =
+            ContributionProviderTarget(contributionHolder.contributingClassId, containerScope)
 
+          // Downstream compilations read these annotations from the binary.
           val allAnnotations = buildList {
             add(buildMetroContributionAnnotation(scopeArg))
             // @Origin(<ContributingClass>::class, context = "contribution_provider")

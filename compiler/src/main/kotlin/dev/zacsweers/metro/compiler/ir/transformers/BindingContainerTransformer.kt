@@ -221,6 +221,8 @@ internal class BindingContainerTransformer(
     val isGraph = graphAnnotation != null
 
     trace("Iterate declarations") {
+      // Only index nested factories when this container declares a provider.
+      val factoryClasses by irLazy { declaration.indexProviderFactoryClasses() }
       declaration.declarations
         .toList() // Defensive copy as we may add to this list if we generate provider factories
         .asSequence()
@@ -239,7 +241,7 @@ internal class BindingContainerTransformer(
               if (metroFunction.annotations.isProvides) {
                 providerFactories[nestedDeclaration.callableId] =
                   trace("visitProperty ${nestedDeclaration.name}") {
-                    visitProperty(nestedDeclaration, metroFunction)
+                    visitProperty(nestedDeclaration, metroFunction, factoryClasses)
                   }
               }
             }
@@ -251,7 +253,7 @@ internal class BindingContainerTransformer(
               if (metroFunction.annotations.isProvides) {
                 providerFactories[nestedDeclaration.callableId] =
                   trace("visitFunction ${nestedDeclaration.name}") {
-                    visitFunction(nestedDeclaration, metroFunction)
+                    visitFunction(nestedDeclaration, metroFunction, factoryClasses)
                   }
               }
             }
@@ -335,29 +337,51 @@ internal class BindingContainerTransformer(
     }
   }
 
+  private fun IrClass.indexProviderFactoryClasses(): MutableMap<ClassId, IrClass?> {
+    val factories = HashMap<ClassId, IrClass?>()
+    for (factory in nestedClasses) {
+      if (factory.origin != Origins.ProviderFactoryClassDeclaration) {
+        continue
+      }
+
+      // A duplicate ID is ambiguous, just like a missing factory.
+      val id = factory.classIdOrFail
+      factories[id] =
+        if (id in factories) {
+          null
+        } else {
+          factory
+        }
+    }
+
+    return factories
+  }
+
   private fun visitProperty(
     declaration: IrProperty,
     metroFunction: MetroSimpleFunction,
+    factoryClasses: MutableMap<ClassId, IrClass?>,
   ): ProviderFactory {
     val reference =
       trace("getOrPutCallableReference") {
         getOrPutCallableReference(declaration, metroFunction.annotations)
       }
     return trace("getOrLookupProviderFactory") {
-      getOrLookupProviderFactory(reference, metroFunction.ir)
+      getOrLookupProviderFactory(reference, metroFunction.ir, factoryClasses)
     }
   }
 
   private fun visitFunction(
     declaration: IrSimpleFunction,
     metroFunction: MetroSimpleFunction,
+    factoryClasses: MutableMap<ClassId, IrClass?>,
   ): ProviderFactory {
     val reference =
       trace("getOrPutCallableReference") {
         getOrPutCallableReference(declaration, declaration.parentAsClass, metroFunction.annotations)
       }
     return trace("getOrLookupProviderFactory") {
-      getOrLookupProviderFactory(reference, metroFunction.ir)
+      getOrLookupProviderFactory(reference, metroFunction.ir, factoryClasses)
     }
   }
 
@@ -388,6 +412,7 @@ internal class BindingContainerTransformer(
   private fun getOrLookupProviderFactory(
     reference: CallableReference,
     annotationOwner: IrSimpleFunction,
+    factoryClasses: MutableMap<ClassId, IrClass?>,
   ): ProviderFactory {
     generatedFactories[reference.callableId]?.let {
       return it
@@ -401,20 +426,21 @@ internal class BindingContainerTransformer(
 
     val factoryCls =
       trace("Find factory class") {
-        reference.parent.owner.nestedClasses.singleOrNull {
-          it.origin == Origins.ProviderFactoryClassDeclaration &&
-            it.classIdOrFail == generatedClassId
+        val existing = factoryClasses[generatedClassId]
+        if (existing != null) {
+          return@trace existing
         }
-          ?: run {
-            val parentClass = reference.parent.owner
-            if (parentClass.shouldGenerateProviderFactoryInIr()) {
-              createContributionProviderFactory(parentClass, generatedClassId, reference)
-            } else {
-              reportCompilerBug(
-                "No expected factory class generated for ${reference.callableId}. Report this bug with a repro case at https://github.com/zacsweers/metro/issues/new",
-              )
-            }
-          }
+
+        val parentClass = reference.parent.owner
+        if (!parentClass.shouldGenerateProviderFactoryInIr()) {
+          reportCompilerBug(
+            "No expected factory class generated for ${reference.callableId}. Report this bug with a repro case at https://github.com/zacsweers/metro/issues/new",
+          )
+        }
+
+        val generated = createContributionProviderFactory(parentClass, generatedClassId, reference)
+        factoryClasses[generatedClassId] = generated
+        generated
       }
 
     val factoryTypeRemapper =
