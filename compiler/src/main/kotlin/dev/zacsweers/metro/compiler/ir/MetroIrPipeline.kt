@@ -6,6 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.compiler.ExitProcessingException
 import dev.zacsweers.metro.compiler.ir.transformers.CreateGraphTransformer
 import dev.zacsweers.metro.compiler.ir.transformers.DependencyGraphTransformer
+import dev.zacsweers.metro.compiler.ir.transformers.GraphHeaderMerger
 import dev.zacsweers.metro.compiler.ir.transformers.LocalCodegen
 import dev.zacsweers.metro.compiler.ir.transformers.Lockable
 import dev.zacsweers.metro.compiler.tracing.TraceContext
@@ -19,6 +20,7 @@ internal class MetroIrPipeline(
   private val moduleFragment: IrModuleFragment,
   private val localCodegen: LocalCodegen,
   private val createGraphTransformer: CreateGraphTransformer,
+  private val graphHeaderMerger: GraphHeaderMerger,
   private val dependencyGraphTransformer: DependencyGraphTransformer,
   private val lockableTransformers: Set<Lockable>,
   private val traceContext: TraceContext,
@@ -72,22 +74,7 @@ internal class MetroIrPipeline(
 
         // An early graph can include a later graph, so finish every root's supertypes before
         // graph preparation caches their hierarchies.
-        val graphs =
-          trace("Prepare graph headers") {
-            roots.filter { (declaration, annotation, impl) ->
-              try {
-                dependencyGraphTransformer.applyIrContributionMergeIfNeeded(
-                  declaration,
-                  annotation,
-                  impl,
-                )
-                true
-              } catch (_: ExitProcessingException) {
-                // This graph already reported its error. Other roots can still be processed.
-                false
-              }
-            }
-          }
+        val graphs = trace("Prepare graph headers") { graphHeaderMerger.merge(roots) }
         classHierarchy.startGraphAnalysis()
         lockableTransformers.forEach { it.lock() }
 
