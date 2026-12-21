@@ -23,6 +23,18 @@ import org.junit.Test
 class DependencyGraphTransformerTest : MetroCompilerTest() {
 
   @Test
+  fun `reading the report directory preserves the previous compilation's reports`() {
+    val destination = temporaryFolder.newFolder()
+    val builder = optionsBuilder.reportsDestination(destination.toPath())
+    compile(source("@DependencyGraph interface AppGraph"), optionsBuilder = builder)
+
+    val report = destination.resolve("graph-metadata/graph-test-AppGraph.json")
+    val metadata = report.readText()
+    assertThat(builder.build().reportsDir.value).isEqualTo(destination.toPath())
+    assertThat(report.readText()).isEqualTo(metadata)
+  }
+
+  @Test
   fun `a new compilation clears only compiler reports`() {
     val destination = temporaryFolder.newFolder()
     val builder = optionsBuilder.reportsDestination(destination.toPath())

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.symbols
 
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -23,15 +24,15 @@ internal abstract class MapFactorySymbols {
   abstract val emptyFunction: IrSimpleFunctionSymbol?
   abstract val singletonFunction: IrSimpleFunctionSymbol?
 
-  val builderClass: IrClassSymbol by lazy {
+  val builderClass: IrClassSymbol by irLazy {
     factoryClass.owner.nestedClasses.first { it.name.asString() == "Builder" }.symbol
   }
 
-  val builderPutFunction: IrSimpleFunctionSymbol by lazy {
+  val builderPutFunction: IrSimpleFunctionSymbol by irLazy {
     builderClass.requireSimpleFunction("put")
   }
 
-  val builderBuildFunction: IrSimpleFunctionSymbol by lazy {
+  val builderBuildFunction: IrSimpleFunctionSymbol by irLazy {
     builderClass.requireSimpleFunction("build")
   }
 }

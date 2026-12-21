@@ -1718,11 +1718,8 @@ public class MetroOptions(
   public val reportsEnabled: Boolean
     get() = rawReportsDestination != null
 
-  /** The configured report directory. Its first use clears the previous compilation's reports. */
-  @Transient
-  public val reportsDir: Lazy<Path?> = lazy {
-    rawReportsDestination?.apply { resetCompilerReports() }
-  }
+  /** Only [CompilerReportWriter] clears previous reports when a compilation starts. */
+  @Transient public val reportsDir: Lazy<Path?> = lazyOf(rawReportsDestination)
 
   public val traceEnabled: Boolean
     get() = rawTraceDestination != null
@@ -2084,10 +2081,13 @@ public class MetroOptions(
     }
 
     public fun applyRawOptions(optionsByName: Map<String, String>) {
-      for (option in MetroOption.entries) {
-        optionsByName[option.raw.name]?.let { value ->
-          applyOptionValue(option, option.raw.valueMapper(value))
-        }
+      applyRawOptions(optionsByName.toList())
+    }
+
+    /** Preserves repeated plugin arguments such as `diagnostic-level`. */
+    public fun applyRawOptions(options: List<Pair<String, String>>) {
+      for ((name, value) in options) {
+        applyRawOption(name, value)
       }
     }
 
@@ -2247,9 +2247,6 @@ public class MetroOptions(
     }
 
     public fun build(): MetroOptions {
-      if (debug) {
-        enabledLoggers += MetroLogger.Type.entries
-      }
       return MetroOptions(
         debug = debug,
         enabled = enabled,
@@ -2257,7 +2254,7 @@ public class MetroOptions(
         rawTraceDestination = traceDestination,
         generateAssistedFactories = generateAssistedFactories,
         enableTopLevelFunctionInjection = enableTopLevelFunctionInjection,
-        functionInjectAnnotationsOverride = functionInjectAnnotationsOverride,
+        functionInjectAnnotationsOverride = functionInjectAnnotationsOverride?.toSet(),
         generateContributionHints = generateContributionHints,
         generateContributionHintsInFir = generateContributionHintsInFir,
         generateClassesInIr = generateClassesInIr,
@@ -2279,45 +2276,50 @@ public class MetroOptions(
         interopAnnotationsNamedArgSeverity = interopAnnotationsNamedArgSeverity,
         unusedGraphInputsSeverity = unusedGraphInputsSeverity,
         derivedBindingOverlapSeverity = derivedBindingOverlapSeverity,
-        enabledLoggers = enabledLoggers,
+        enabledLoggers =
+          if (debug) {
+            MetroLogger.Type.entries.toSet()
+          } else {
+            enabledLoggers.toSet()
+          },
         enableDaggerRuntimeInterop = enableDaggerRuntimeInterop,
         enableGuiceRuntimeInterop = enableGuiceRuntimeInterop,
         maxIrErrorsCount = maxIrErrorsCount,
-        customProviderTypes = customProviderTypes,
-        customLazyTypes = customLazyTypes,
-        customAssistedAnnotations = customAssistedAnnotations,
-        customAssistedFactoryAnnotations = customAssistedFactoryAnnotations,
-        customAssistedInjectAnnotations = customAssistedInjectAnnotations,
-        customBindsAnnotations = customBindsAnnotations,
-        customContributesToAnnotations = customContributesToAnnotations,
-        customContributesBindingAnnotations = customContributesBindingAnnotations,
-        customContributesIntoSetAnnotations = customContributesIntoSetAnnotations,
-        customGraphExtensionAnnotations = customGraphExtensionAnnotations,
-        customGraphExtensionFactoryAnnotations = customGraphExtensionFactoryAnnotations,
-        customElementsIntoSetAnnotations = customElementsIntoSetAnnotations,
-        customGraphAnnotations = customGraphAnnotations,
-        customGraphFactoryAnnotations = customGraphFactoryAnnotations,
-        customInjectAnnotations = customInjectAnnotations,
-        customIntoMapAnnotations = customIntoMapAnnotations,
-        customIntoSetAnnotations = customIntoSetAnnotations,
-        customMapKeyAnnotations = customMapKeyAnnotations,
-        customMultibindsAnnotations = customMultibindsAnnotations,
-        customProvidesAnnotations = customProvidesAnnotations,
-        customQualifierAnnotations = customQualifierAnnotations,
-        customScopeAnnotations = customScopeAnnotations,
-        customBindingContainerAnnotations = customBindingContainerAnnotations,
+        customProviderTypes = customProviderTypes.toSet(),
+        customLazyTypes = customLazyTypes.toSet(),
+        customAssistedAnnotations = customAssistedAnnotations.toSet(),
+        customAssistedFactoryAnnotations = customAssistedFactoryAnnotations.toSet(),
+        customAssistedInjectAnnotations = customAssistedInjectAnnotations.toSet(),
+        customBindsAnnotations = customBindsAnnotations.toSet(),
+        customContributesToAnnotations = customContributesToAnnotations.toSet(),
+        customContributesBindingAnnotations = customContributesBindingAnnotations.toSet(),
+        customContributesIntoSetAnnotations = customContributesIntoSetAnnotations.toSet(),
+        customGraphExtensionAnnotations = customGraphExtensionAnnotations.toSet(),
+        customGraphExtensionFactoryAnnotations = customGraphExtensionFactoryAnnotations.toSet(),
+        customElementsIntoSetAnnotations = customElementsIntoSetAnnotations.toSet(),
+        customGraphAnnotations = customGraphAnnotations.toSet(),
+        customGraphFactoryAnnotations = customGraphFactoryAnnotations.toSet(),
+        customInjectAnnotations = customInjectAnnotations.toSet(),
+        customIntoMapAnnotations = customIntoMapAnnotations.toSet(),
+        customIntoSetAnnotations = customIntoSetAnnotations.toSet(),
+        customMapKeyAnnotations = customMapKeyAnnotations.toSet(),
+        customMultibindsAnnotations = customMultibindsAnnotations.toSet(),
+        customProvidesAnnotations = customProvidesAnnotations.toSet(),
+        customQualifierAnnotations = customQualifierAnnotations.toSet(),
+        customScopeAnnotations = customScopeAnnotations.toSet(),
+        customBindingContainerAnnotations = customBindingContainerAnnotations.toSet(),
         enableDaggerAnvilInterop = enableDaggerAnvilInterop,
         enableFullBindingGraphValidation = enableFullBindingGraphValidation,
         enableGraphImplClassAsReturnType = enableGraphImplClassAsReturnType,
-        customOriginAnnotations = customOriginAnnotations,
-        customOptionalBindingAnnotations = customOptionalBindingAnnotations,
+        customOriginAnnotations = customOriginAnnotations.toSet(),
+        customOptionalBindingAnnotations = customOptionalBindingAnnotations.toSet(),
         contributesAsInject = contributesAsInject,
         enableKlibParamsCheck = enableKlibParamsCheck,
         patchKlibParams = patchKlibParams,
         forceEnableFirInIde = forceEnableFirInIde,
         pluginOrderSet = pluginOrderSet,
         compilerVersion = compilerVersion,
-        compilerVersionAliases = compilerVersionAliases,
+        compilerVersionAliases = compilerVersionAliases.toMap(),
         parallelThreads = parallelThreads,
         bufferedIcTracking = bufferedIcTracking,
         omitRedundantMirrors = omitRedundantMirrors,
@@ -2341,7 +2343,7 @@ public class MetroOptions(
         enableRuntimeTracing = enableRuntimeTracing,
         memberNamingStrategy = memberNamingStrategy,
         maxGeneratedClassNameLength = maxGeneratedClassNameLength,
-        diagnosticLevels = diagnosticLevels,
+        diagnosticLevels = diagnosticLevels.toMap(),
         companionMode = companionMode,
       )
     }

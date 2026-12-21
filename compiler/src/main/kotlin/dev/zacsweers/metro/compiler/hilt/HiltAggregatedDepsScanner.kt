@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.hilt
 
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
+import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.compatContext
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
@@ -34,7 +35,7 @@ internal class HiltAggregatedDepsScanner(private val session: FirSession) {
     val replaces: List<ClassId>,
   )
 
-  private val cached: List<AggregatedDep> by lazy { scan() }
+  private val cached by session.cliCached { scan() }
 
   fun getAllDeps(): List<AggregatedDep> = cached
 
@@ -54,6 +55,19 @@ internal class HiltAggregatedDepsScanner(private val session: FirSession) {
         .getTopLevelClassifierNamesInPackage(HiltSymbols.aggregatedDepsPackage)
         .orEmpty()
     if (names.isEmpty()) return emptyList()
+
+    // Keep name lookups local to the scan so later IDE reads can resolve new classes.
+    val canonicalNames = mutableMapOf<String, ClassId?>()
+    fun resolveCanonicalName(name: String): ClassId? {
+      if (name.isBlank()) {
+        return null
+      }
+
+      if (name !in canonicalNames) {
+        canonicalNames[name] = lookupCanonicalName(name)
+      }
+      return canonicalNames[name]
+    }
 
     val result = mutableListOf<AggregatedDep>()
     for (name in names) {
@@ -102,18 +116,6 @@ internal class HiltAggregatedDepsScanner(private val session: FirSession) {
    *
    * This mirrors Dagger's own lookup through `env.findTypeElement(canonicalName)`.
    */
-  private val canonicalNameCache = mutableMapOf<String, ClassId?>()
-
-  private fun resolveCanonicalName(canonicalName: String): ClassId? {
-    if (canonicalName.isBlank()) return null
-    if (canonicalName in canonicalNameCache) {
-      return canonicalNameCache[canonicalName]
-    }
-    val resolved = lookupCanonicalName(canonicalName)
-    canonicalNameCache[canonicalName] = resolved
-    return resolved
-  }
-
   private fun lookupCanonicalName(canonicalName: String): ClassId? {
     val parts = canonicalName.split('.')
     if (parts.isEmpty()) return null

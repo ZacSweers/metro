@@ -188,8 +188,8 @@ popd > /dev/null
 # -- Locate the freshest trace produced ------------------------------------
 # Metro now emits one trace file per FIR session and one per IR fragment, all
 # sharing a compilation ID in the basename:
-#   <id>-fir-<moduleName>.perfetto-trace
-#   <id>-ir-<moduleName>.perfetto-trace
+#   <id>-fir-<moduleName>-<index>.perfetto-trace
+#   <id>-ir-<moduleName>-<index>.perfetto-trace
 # The target dir lives at <projectOrSubmodule>/build/metro/trace/<variant>/
 # but the submodule + variant segments vary with $GRADLE_TASK, so we find by
 # mtime: take the freshest `.perfetto-trace` produced after the sentinel,

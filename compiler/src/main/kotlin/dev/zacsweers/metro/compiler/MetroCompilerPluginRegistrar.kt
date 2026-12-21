@@ -178,10 +178,16 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
     }
 
     val traceContext = TraceContext(options)
+    val reports =
+      if (isIde) {
+        null
+      } else {
+        options.reportsDir.value?.let(::CompilerReportWriter)
+      }
 
     with(compatContext) {
       registerFirExtensionCompat(
-        MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext),
+        MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext, reports),
       )
     }
 
@@ -232,6 +238,7 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
             expectActualTracker = expectActualTracker,
             compatContext = compatContext,
             traceContext = traceContext,
+            reports = reports,
           ),
         )
       }
