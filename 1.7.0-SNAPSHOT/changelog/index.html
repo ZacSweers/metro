@@ -9223,6 +9223,7 @@
 <li><strong>[core]</strong> Report a <code>Metro/MultibindingConflict</code> error when <code>@Multibinds</code> declarations for the same set or map disagree on <code>allowEmpty</code>. Omitting <code>allowEmpty</code> is equivalent to setting it to <code>false</code>.</li>
 <li><strong>[Compiler]</strong> Keep separate trace files for FIR sessions and IR fragments that share a module name. Trace filenames now end in <code>-&lt;index&gt;.perfetto-trace</code>.</li>
 <li><strong>[Compiler]</strong> Keep log and lookup entries from every session and fragment in a compilation.</li>
+<li><strong>[Compiler]</strong> Fix a crash when the IDE reported a different Kotlin version. Metro ignored <code>compiler-version</code> and <code>compiler-version-aliases</code> when creating diagnostics and reading IR annotations.</li>
 <li><strong>[FIR]</strong> Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like <code>kotlin.Result</code>, when a declaration or explicit import in the file has the same name.</li>
 <li><strong>[FIR]</strong> Metro incorrectly marked the generated <code>invoke()</code> method for injected composable functions with <code>@Stable</code>. It now uses <code>@NonRestartableComposable</code>.</li>
 <li><strong>[FIR]</strong> Pick up Circuit and Hilt contributions that become visible after the IDE first queries a module.</li>
@@ -12101,7 +12102,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 07:00:15 UTC">December 21, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 08:08:30 UTC">December 21, 2026</span>
   </span>
 
     
