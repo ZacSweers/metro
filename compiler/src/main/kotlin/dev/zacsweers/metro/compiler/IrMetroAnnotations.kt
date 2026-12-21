@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.ir.allAnnotations
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.asIrAnnotation
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
+import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
@@ -22,7 +23,6 @@ import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.classId
-import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import org.jetbrains.kotlin.ir.util.parentAsClass
 
 context(context: IrMetroContext)
