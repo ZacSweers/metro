@@ -10,10 +10,13 @@ import com.intellij.psi.PsiFile
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
 import com.intellij.psi.search.GlobalSearchScope
+import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.flatMapToSet
+import dev.zacsweers.metro.idea.PLUGIN_ID
 import dev.zacsweers.metro.idea.annotationScopeKeys
+import dev.zacsweers.metro.idea.classLiteralClassId
 import dev.zacsweers.metro.idea.hasAnyAnnotation
 import dev.zacsweers.metro.idea.index.graph.GraphMemberExtractor
 import dev.zacsweers.metro.idea.index.graph.graphExtensionFactoryTarget
@@ -29,15 +32,20 @@ import dev.zacsweers.metro.idea.model.KaGraphDeclaration
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.KaPlatformInterface
 import org.jetbrains.kotlin.analysis.api.analyze
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.components.createUseSiteVisibilityChecker
 import org.jetbrains.kotlin.analysis.api.platform.projectStructure.KaResolutionScope
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModuleProvider
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolVisibility
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
+import org.jetbrains.kotlin.analysis.decompiler.stub.file.ClsKotlinBinaryClassCache
 import org.jetbrains.kotlin.idea.stubindex.KotlinTopLevelFunctionFqnNameIndex
 import org.jetbrains.kotlin.lexer.KtTokens
+import org.jetbrains.kotlin.metadata.jvm.deserialization.JvmProtoBufUtil
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClassOrObject
@@ -163,21 +171,32 @@ internal class LibraryContributionScanner(
         dependencies.build(),
       )
     val function = hint.pointer.element ?: return empty()
-    val visibleSites = visibleUseSites(hint, function, useSites)
+    val containerId = function.providerContainerId()
+
+    // A public container can expose providers from an internal implementation.
+    val requiresVisibilityCheck = hint.isNonPublic && containerId == null
+    val visibleSites = visibleUseSites(function, useSites, requiresVisibilityCheck)
     val context = visibleSites.firstOrNull()?.context?.element ?: return empty()
     val availability =
-      if (hint.isNonPublic) {
+      if (requiresVisibilityCheck) {
         HintAvailability(visibleSites.mapTo(linkedSetOf()) { it.module })
       } else {
         null
       }
-    return processLibraryHint(function, hint.scopeId, context, availability, dependencies)
-      ?: empty()
+    return processLibraryHint(
+      function,
+      hint.scopeId,
+      containerId,
+      context,
+      availability,
+      dependencies,
+    ) ?: empty()
   }
 
   private fun processLibraryHint(
     hintFunction: KtNamedFunction,
     scopeId: ClassId,
+    containerId: ClassId?,
     context: KtElement,
     hintAvailability: HintAvailability?,
     dependencies: SourceClassDependencies.Builder,
@@ -200,8 +219,22 @@ internal class LibraryContributionScanner(
       val symbol = hintFunction.symbol as? KaNamedFunctionSymbol ?: return@analyze null
       val contributedType =
         symbol.valueParameters.singleOrNull()?.returnType?.fullyExpandedType ?: return@analyze null
-      val classSymbol = (contributedType as? KaClassType)?.symbol as? KaNamedClassSymbol
-      val ktClass = classSymbol?.psi as? KtClassOrObject ?: return@analyze null
+      val source =
+        (contributedType as? KaClassType)?.symbol as? KaNamedClassSymbol ?: return@analyze null
+      val classSymbol =
+        if (containerId == null) {
+          source
+        } else {
+          val sourceId = source.classId ?: return@analyze null
+          val container = findClass(containerId) as? KaNamedClassSymbol ?: return@analyze null
+          if (!container.isProviderContainerFor(sourceId, scopeId)) {
+            return@analyze null
+          }
+
+          container
+        }
+
+      val ktClass = classSymbol.psi as? KtClassOrObject ?: return@analyze null
       recordFile(ktClass.containingFile)
       val id =
         ContributionHintId(
@@ -274,31 +307,34 @@ internal class LibraryContributionScanner(
         }
         return@analyze captured()
       }
-      val classBindings = ktClass.bindingData(this, options, recordFile)
-      val originBindings =
-        if (originPsi != null && originPsi != ktClass) {
-          originPsi.bindingData(this, options, recordFile)
-        } else {
-          emptyList()
+
+      // Compiled annotations can lose the type arguments of binding<T>().
+      // Generated member signatures preserve those types. Provider containers hold @Provides
+      // members directly. Contributed classes hold nested interfaces with @Binds members per scope.
+      val memberHolders = mutableListOf(ktClass)
+      var hasGeneratedAliases = false
+      if (classSymbol.annotations.none { it.classId == MetroClassIds.metroContribution }) {
+        for (holder in ktClass.declarations.filterIsInstance<KtClassOrObject>()) {
+          val marker =
+            holder.symbol.annotations.firstOrNull { it.classId == MetroClassIds.metroContribution }
+          if (marker != null) {
+            if (scopeId !in annotationScopeKeys(marker)) {
+              continue
+            }
+
+            hasGeneratedAliases = true
+          }
+
+          memberHolders += holder
         }
-      val mapContributionAnnotations =
-        options.contributesIntoMapAnnotations + options.customContributesIntoSetAnnotations
-      val priorityAnnotations = options.contributesBindingAnnotations + mapContributionAnnotations
-      val scopedPriorityAnnotations =
-        originSymbol
-          ?.annotations
-          ?.filter { it.classId in priorityAnnotations }
-          ?.filter { scopeId in annotationScopeKeys(it) }
-          .orEmpty()
-      // Explicit generated @Binds members are authoritative when a binary origin has multiple
-      // supertypes and its contribution annotation's bound-type argument cannot be recovered.
-      // A single scope-matched priority still belongs to those aliases without class BindingData.
-      val classContributions =
-        (classBindings + originBindings).filter { contribution ->
-          (contribution.kind == BindingData.Kind.ALIAS ||
-            contribution.kind == BindingData.Kind.PROVIDED) && contribution.isClassContribution
+      }
+
+      // Inferring aliases again from the class can override the compiled priority.
+      for (data in ktClass.bindingData(this, options, recordFile)) {
+        if (data.isClassContribution && hasGeneratedAliases) {
+          continue
         }
-      for (data in classBindings) {
+
         bindings +=
           data.toKaBinding(
             ptr(ktClass),
@@ -308,11 +344,7 @@ internal class LibraryContributionScanner(
             hintAvailability = hintAvailability,
           )
       }
-      // Generated members hold the machine-readable binding declarations that annotation
-      // arguments in binaries can't carry, like binding<T>() type args. Contribution-provider
-      // containers hold @Provides members directly, and contributed classes hold nested
-      // MetroContribution interfaces with @Binds members.
-      val memberHolders = listOf(ktClass) + ktClass.declarations.filterIsInstance<KtClassOrObject>()
+
       for (holder in memberHolders) {
         ProgressManager.checkCanceled()
         val staticMembers =
@@ -324,44 +356,15 @@ internal class LibraryContributionScanner(
         val members =
           (holder.declarations.filterIsInstance<KtCallableDeclaration>() + staticMembers).distinct()
         for (member in members) {
-          for (data in member.bindingData(this, options, recordFile)) {
-            val matchingContribution = classContributions.firstOrNull { contribution ->
-              contribution.key == data.key &&
-                contribution.multibindingId == data.multibindingId &&
-                contribution.mapKeyValue == data.mapKeyValue &&
-                scopeId in contribution.contributionScopes
+          val marker =
+            member.symbol.annotations.singleOrNull {
+              it.classId == MetroClassIds.metroContribution
             }
-            val fallbackPriority =
-              scopedPriorityAnnotations
-                .filter { annotation ->
-                  val annotationClassId = annotation.classId
-                  val isBindingAnnotation =
-                    annotationClassId in options.contributesBindingAnnotations
-                  when {
-                    data.multibindingId == null ->
-                      isBindingAnnotation && !annotation.isMultibindingContribution()
-                    data.mapKeyValue != null -> annotationClassId in mapContributionAnnotations
-                    else -> false
-                  }
-                }
-                .map { it.priority() }
-                .singleOrNull()
-            val inheritedPriority =
-              when {
-                matchingContribution != null ->
-                  ExtractedPriority(
-                    matchingContribution.priority,
-                    matchingContribution.priorityFromAnvilRank,
-                  )
-                fallbackPriority != null -> fallbackPriority
-                else ->
-                  ExtractedPriority(
-                    data.priority,
-                    data.priorityFromAnvilRank,
-                  )
-              }
-            val isMatchedClassContribution =
-              matchingContribution != null || fallbackPriority != null
+          if (marker != null && scopeId !in annotationScopeKeys(marker)) {
+            continue
+          }
+
+          for (data in member.bindingData(this, options, recordFile)) {
             bindings +=
               data.toKaBinding(
                 ptr(member),
@@ -370,9 +373,8 @@ internal class LibraryContributionScanner(
                   data.implementationName ?: originClassId?.shortClassName?.asString(),
                 replaces = classReplaces,
                 contributionScopes = setOf(scopeId),
-                priority = inheritedPriority.value,
-                priorityFromAnvilRank = inheritedPriority.fromAnvilRank,
-                isClassContribution = isMatchedClassContribution || data.isClassContribution,
+                priority = marker?.intArgument("priority") ?: data.priority,
+                isClassContribution = marker != null || data.isClassContribution,
                 hintAvailability = hintAvailability,
               )
           }
@@ -388,9 +390,9 @@ internal class LibraryContributionScanner(
    */
   @OptIn(KaExperimentalApi::class, KaPlatformInterface::class)
   private fun visibleUseSites(
-    hint: LibraryHint,
     function: KtNamedFunction,
     useSites: List<HintUseSite>,
+    requiresVisibilityCheck: Boolean,
   ): List<HintUseSite> {
     val result = mutableListOf<HintUseSite>()
     for (site in useSites) {
@@ -400,7 +402,7 @@ internal class LibraryContributionScanner(
       if (!resolutionScope.contains(function)) {
         continue
       }
-      if (!hint.isNonPublic) {
+      if (!requiresVisibilityCheck) {
         return listOf(site)
       }
       val visible =
@@ -499,4 +501,55 @@ internal fun sourceUseSitesByModule(
   contributions.forEach { addUseSite(it.pointer.element) }
   consumers.forEach { addUseSite(it.pointer.element) }
   return result
+}
+
+/** FIR hints for IR-generated providers record the container ID on the single hint in the file. */
+private fun KtNamedFunction.providerContainerId(): ClassId? {
+  val file = containingKtFile.virtualFile ?: return null
+  if (file.extension != "class") {
+    return null
+  }
+
+  val binary = ClsKotlinBinaryClassCache.getInstance().getKotlinBinaryClass(file) ?: return null
+  val header = binary.classHeader
+  val strings = header.strings ?: return null
+  if (PLUGIN_ID !in strings) {
+    return null
+  }
+
+  val (names, pkg) = JvmProtoBufUtil.readPackageDataFrom(header.data ?: return null, strings)
+  val hint = pkg.functionList.singleOrNull() ?: return null
+  val plugin =
+    hint.compilerPluginDataList.singleOrNull { names.getString(it.pluginId) == PLUGIN_ID }
+  return plugin?.let { ClassId.fromString(it.data.toStringUtf8()) }
+}
+
+/** Mirrors the compiler's validation before bypassing the source hint's visibility. */
+private fun KaNamedClassSymbol.isProviderContainerFor(
+  sourceId: ClassId,
+  scopeId: ClassId,
+): Boolean {
+  if (
+    visibility != KaSymbolVisibility.PUBLIC ||
+      annotations.none { it.classId == MetroClassIds.bindingContainer }
+  ) {
+    return false
+  }
+
+  val contributes = annotations.any {
+    it.classId == MetroClassIds.contributesTo && scopeId in annotationScopeKeys(it)
+  }
+  if (!contributes) {
+    return false
+  }
+
+  val origin = annotations.singleOrNull { it.classId == MetroClassIds.origin } ?: return false
+  val value = origin.arguments.firstOrNull { it.name.asString() == "value" } ?: return false
+  return origin.stringArgument("context") == "contribution_provider" &&
+    classLiteralClassId(value.expression) == sourceId
+}
+
+private fun KaAnnotation.stringArgument(name: String): String? {
+  val argument = arguments.firstOrNull { it.name.asString() == name } ?: return null
+  return (argument.expression as? KaAnnotationValue.ConstantValue)?.value?.value as? String
 }

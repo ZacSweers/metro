@@ -25,6 +25,7 @@ Changelog
 - **[FIR]** Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like `kotlin.Result`, when a declaration or explicit import in the file has the same name.
 - **[FIR]** Metro incorrectly marked the generated `invoke()` method for injected composable functions with `@Stable`. It now uses `@NonRestartableComposable`.
 - **[FIR]** Pick up Circuit and Hilt contributions that become visible after the IDE first queries a module.
+- **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[IR]** Report duplicate bindings instead of crashing when two accessors on the same `@Includes` input supply the same binding, such as `Lazy<T>` and `T`.
@@ -39,6 +40,7 @@ Changelog
 - **[IR]** Fix a compiler crash when a graph exposes a generic `@GraphExtension.Factory` such as `ChildGraph.Factory<String>`.
 - **[IR]** Fix a bug where Metro could use more threads than `parallel-threads` allowed when the Kotlin compiler ran inside another `ForkJoinPool`.
 - **[IR]** Fix a compiler crash when runtime tracing is enabled on a sharded graph.
+- **[IR]** Preserve individual priorities when a class in another module repeats `@ContributesBinding` or `@ContributesIntoMap` in the same scope. This fixes false duplicate binding and map key errors.
 - **[IR]** Fix a false `SuspiciousUnusedMultibinding` warning for collections declared with `@Multibinds`.
 - **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
 - **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.
@@ -47,11 +49,17 @@ Changelog
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
+- **[IDEA]** Resolve contribution priorities using the declaring module's Anvil settings and the priorities recorded on compiled bindings.
+- **[IDEA]** Fix missing bindings from compiled libraries that use `generateContributionProviders`, including bindings for internal implementations.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
 - **[IDEA]** Dependency cycle diagnostics now link to each binding in the cycle.
 - **[IDEA]** Duplicate map key diagnostics list contributions in source order, matching the compiler.
 - **[IDEA]** When an accessor or lifecycle callback requests a suspend binding, the diagnostic now shows how to make the request suspend or defer it.
 - **[IDEA]** The IDE now applies all `diagnostic-level` overrides in a module. Previously, only the last one took effect.
+
+### Changes
+
+- **[core]** **One-time upgrade note:** When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.
 
 ### Contributors
 
@@ -59,6 +67,7 @@ Special thanks to the following contributors for contributing to this release!
 
 - [@consp1racy](https://github.com/consp1racy)
 - [@dimka-sark](https://github.com/dimka-sark)
+- [@SebastianHeil](https://github.com/SebastianHeil)
 
 ### [Consider sponsoring Metro's development](https://www.zacsweers.dev/sponsoring-metro/)
 

@@ -71,12 +71,14 @@ class FooImpl : Foo {
       }
 
       @Binds
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindsAsFoo", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindsAsFoo(instance: FooImpl): Foo {
         return error(message = "Never called")
       }
 
       @Binds
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindsAsFoo2", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindsAsFoo2(instance: FooImpl): Foo {
         return error(message = "Never called")
@@ -85,12 +87,14 @@ class FooImpl : Foo {
     }
 
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ComptimeOnly
     fun bindsAsFoo(instance: FooImpl): Foo {
       return error(message = "Never called")
     }
 
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ComptimeOnly
     fun bindsAsFoo2(instance: FooImpl): Foo {
       return error(message = "Never called")

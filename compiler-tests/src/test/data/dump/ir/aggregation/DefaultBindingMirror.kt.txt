@@ -54,6 +54,7 @@ class Impl : Base<Impl>, Other {
       }
 
       @Binds
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindsAsBase", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindsAsBase(instance: Impl): Base<*> {
         return error(message = "Never called")
@@ -62,6 +63,7 @@ class Impl : Base<Impl>, Other {
     }
 
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ComptimeOnly
     fun bindsAsBase(instance: Impl): Base<*> {
       return error(message = "Never called")

@@ -57,6 +57,7 @@ class ExplicitKeyImpl : Base {
       @Binds
       @IntoMap
       @ClassKey(value = Base::class)
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindIntoMapAsBase1608760132", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindIntoMapAsBase16087601321608760132_intomap(instance: ExplicitKeyImpl): Base {
         return error(message = "Never called")
@@ -66,6 +67,7 @@ class ExplicitKeyImpl : Base {
 
     @IntoMap
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ClassKey(value = Base::class)
     @ComptimeOnly
     fun bindIntoMapAsBase1608760132(instance: ExplicitKeyImpl): Base {
@@ -139,6 +141,7 @@ class ImplicitKeyImpl : Base {
       @Binds
       @IntoMap
       @ClassKey(value = ImplicitKeyImpl::class)
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindIntoMapAsBase3376306442", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindIntoMapAsBase33763064422881765543_intomap(instance: ImplicitKeyImpl): Base {
         return error(message = "Never called")
@@ -148,6 +151,7 @@ class ImplicitKeyImpl : Base {
 
     @IntoMap
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ClassKey(value = ImplicitKeyImpl::class)
     @ComptimeOnly
     fun bindIntoMapAsBase3376306442(instance: ImplicitKeyImpl): Base {

@@ -2037,7 +2037,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         checkCanceledEvery(index)
         binding.contributionScopes.any(graph.scopeKeys::contains)
       }
-      lowerPriority += selectLowerPriorityBindings(levelBindings, structure)
+      lowerPriority += selectLowerPriorityBindings(levelBindings)
     }
     return lowerPriority.toSet()
   }
@@ -2079,11 +2079,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     }
   }
 
-  private fun selectLowerPriorityBindings(
-    candidates: List<KaBinding>,
-    structure: GraphQueryStructure,
-  ): Set<KaBinding> {
-    val interopEnabled = structure.queryContext.graphContext.daggerAnvilInteropEnabled
+  private fun selectLowerPriorityBindings(candidates: List<KaBinding>): Set<KaBinding> {
     return computeLowerPriorityContributions(
       candidates,
       ensureActive = ProgressManager::checkCanceled,
@@ -2095,13 +2091,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
           MapPriorityKey(multibindingId, checkNotNull(binding.mapKeyValue))
         }
       },
-      prioritySelector = { binding ->
-        if (binding.priorityFromAnvilRank && !interopEnabled) {
-          Int.MIN_VALUE
-        } else {
-          binding.priority
-        }
-      },
+      prioritySelector = KaBinding::priority,
     )
   }
 

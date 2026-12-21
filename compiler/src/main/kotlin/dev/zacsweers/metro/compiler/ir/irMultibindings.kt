@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.graph.computeMultibindingId
 import dev.zacsweers.metro.compiler.graph.createMapBindingId
@@ -134,11 +135,20 @@ private fun IrOverridableDeclaration<*>.callableElementId(
       is IrSimpleFunction -> this
     }
 
+  // Including the dispatch receiver added for Kotlin metadata would change the callable ID
+  // and reorder existing multibindings.
+  val parameters =
+    if (function?.origin == Origins.MetroContributionCallableDeclaration) {
+      function.regularParameters
+    } else {
+      function?.parameters.orEmpty()
+    }
+
   return multibindingElementId(
     owner = parent.kotlinFqName,
     name = name,
     isSuspend = function?.isSuspend == true,
-    parameterTypes = function?.parameters.orEmpty().map { it.type.typeIdentity() },
+    parameterTypes = parameters.map { it.type.typeIdentity() },
     returnType = function?.returnType?.typeIdentity(),
     callableName =
       if (usePropertyName) {

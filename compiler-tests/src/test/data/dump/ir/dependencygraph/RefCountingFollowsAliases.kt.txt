@@ -172,6 +172,7 @@ class BazImpl : BazMiddle {
       }
 
       @Binds
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindsAsBazMiddle", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindsAsBazMiddle(instance: BazImpl): BazMiddle {
         return error(message = "Never called")
@@ -180,6 +181,7 @@ class BazImpl : BazMiddle {
     }
 
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ComptimeOnly
     fun bindsAsBazMiddle(instance: BazImpl): BazMiddle {
       return error(message = "Never called")
@@ -249,6 +251,7 @@ class FooImpl : Foo {
       }
 
       @Binds
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindsAsFoo", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindsAsFoo(instance: FooImpl): Foo {
         return error(message = "Never called")
@@ -257,6 +260,7 @@ class FooImpl : Foo {
     }
 
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ComptimeOnly
     fun bindsAsFoo(instance: FooImpl): Foo {
       return error(message = "Never called")

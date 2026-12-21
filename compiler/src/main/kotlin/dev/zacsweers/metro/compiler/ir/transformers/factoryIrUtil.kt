@@ -25,6 +25,7 @@ import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
+import dev.zacsweers.metro.compiler.ir.findAnnotations
 import dev.zacsweers.metro.compiler.ir.hasMetroDefault
 import dev.zacsweers.metro.compiler.ir.irCallConstructorWithSameParameters
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
@@ -657,6 +658,16 @@ private fun IrSimpleFunction.copySignatureAnnotations(
       }
       .map { it.deepCopyWithSymbols() },
   )
+  if (target != null) {
+    copyMetroContribution(target)
+  }
+}
+
+context(context: IrMetroContext)
+internal fun IrFunction.copyMetroContribution(source: IrFunction) {
+  val contribution =
+    source.findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull() ?: return
+  addAnnotationCompat(contribution.deepCopyWithSymbols())
 }
 
 context(context: IrMetroContext)

@@ -52,6 +52,10 @@ fun dev_zacsweers_metro_AppScope(contributed: LibAnalyticsImpl) {}
 
 fun dev_zacsweers_metro_AppScope(contributed: LibExplicitImpl) {}
 
+fun dev_zacsweers_metro_AppScope(contributed: libtest.LibRepeatedAliases) {}
+
+fun dev_zacsweers_metro_AppScope(contributed: libtest.LibDefaultPriorityImpl) {}
+
 fun dev_zacsweers_metro_AppScope(contributed: LibLowerRankedService) {}
 
 fun dev_zacsweers_metro_AppScope(contributed: LibHigherRankedService) {}

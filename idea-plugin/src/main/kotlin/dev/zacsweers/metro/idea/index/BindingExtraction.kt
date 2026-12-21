@@ -104,29 +104,31 @@ internal fun bindingContributionAnnotations(options: MetroOptions): Set<ClassId>
   }
 }
 
-/** The original annotation value and whether it needs the consuming graph's Anvil interop. */
-internal data class ExtractedPriority(val value: Int, val fromAnvilRank: Boolean)
+internal fun KaAnnotation.intArgument(name: String): Int? {
+  val argument = arguments.firstOrNull { it.name.asString() == name } ?: return null
+  return (argument.expression as? KaAnnotationValue.ConstantValue)?.value?.value as? Int
+}
 
-internal fun KaAnnotation.priority(): ExtractedPriority {
-  fun intArgument(name: String): Int? {
-    val value =
-      arguments
-        .firstOrNull { it.name.asString() == name }
-        ?.let { (it.expression as? KaAnnotationValue.ConstantValue)?.value?.value }
-    return value as? Int
+private fun KaAnnotation.priority(options: MetroOptions, origin: KaSymbolOrigin): Int {
+  // The library scanner reads the priority from each generated function.
+  if (origin == KaSymbolOrigin.LIBRARY) {
+    return Int.MIN_VALUE
   }
 
   val priority = intArgument("priority")
-  if (priority != null) return ExtractedPriority(priority, fromAnvilRank = false)
+  if (priority != null) {
+    return priority
+  }
 
-  val rank = intArgument("rank")
-  if (rank != null) return ExtractedPriority(rank, fromAnvilRank = true)
+  if (!options.enableDaggerAnvilInterop) {
+    return Int.MIN_VALUE
+  }
 
-  return ExtractedPriority(Int.MIN_VALUE, fromAnvilRank = false)
+  return intArgument("rank") ?: Int.MIN_VALUE
 }
 
 /** Kotlin Inject Anvil routes binding contributions with this flag into a set instead. */
-internal fun KaAnnotation.isMultibindingContribution(): Boolean {
+private fun KaAnnotation.isMultibindingContribution(): Boolean {
   return booleanArgument("multibinding")
 }
 
@@ -836,7 +838,6 @@ private fun KtClassOrObject.classBindingData(
 
       when {
         isBindingAnnotation && !isMultibindingBindingContribution -> {
-          val priority = annotation.priority()
           result +=
             BindingData(
               key = elementKey,
@@ -847,8 +848,7 @@ private fun KtClassOrObject.classBindingData(
               originClassId = originClassId,
               replaces = replaces,
               contributionScopes = contributionScopes,
-              priority = priority.value,
-              priorityFromAnvilRank = priority.fromAnvilRank,
+              priority = annotation.priority(options, classSymbol.origin),
               dependencies = providerDependencies,
               memberInjectionOwnerIds = memberInjectionOwnerIds,
               isClassContribution = true,
@@ -857,7 +857,6 @@ private fun KtClassOrObject.classBindingData(
 
         isMapContribution -> {
           val mapKeyInfo = contributionMapKeyInfo ?: continue
-          val priority = annotation.priority()
           result +=
             BindingData(
               key = elementKey,
@@ -870,8 +869,7 @@ private fun KtClassOrObject.classBindingData(
               originClassId = originClassId,
               replaces = replaces,
               contributionScopes = contributionScopes,
-              priority = priority.value,
-              priorityFromAnvilRank = priority.fromAnvilRank,
+              priority = annotation.priority(options, classSymbol.origin),
               dependencies = providerDependencies,
               memberInjectionOwnerIds = memberInjectionOwnerIds,
               mapKey = mapKeyInfo,

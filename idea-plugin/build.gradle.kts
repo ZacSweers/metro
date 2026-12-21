@@ -269,10 +269,28 @@ tasks.named<KotlinJvmCompile>("compileLibFixtureKotlin") {
   compilerOptions.freeCompilerArgs.add("-Xcompanion-blocks-and-extensions")
 }
 
+// Use the local Metro compiler for metadata that handwritten hints can't express.
+val compiledLibFixture = sourceSets.register("compiledLibFixture")
+
+tasks.named<KotlinJvmCompile>("compileCompiledLibFixtureKotlin") {
+  val pluginId = libs.versions.pluginId.get()
+  val options =
+    listOf(
+      "generate-contribution-hints-in-fir=true",
+      "generate-classes-in-ir=true",
+      "generate-contribution-providers=true",
+    )
+
+  for (option in options) {
+    compilerOptions.freeCompilerArgs.addAll("-P", "plugin:$pluginId:$option")
+  }
+}
+
 val libFixtureJar =
   tasks.register<Jar>("libFixtureJar") {
     archiveClassifier.set("lib-fixture")
     from(libFixture.map { it.output })
+    from(compiledLibFixture.map { it.output.classesDirs })
   }
 
 val shaded = configurations.dependencyScope("shaded")
@@ -314,10 +332,11 @@ dependencies {
 
   add(metroRuntime.name, "dev.zacsweers.metro:runtime:$metroBootstrapVersion")
   add(kotlinStdlib.name, libs.kotlin.stdlib)
-  add(
-    libFixture.get().compileOnlyConfigurationName,
-    "dev.zacsweers.metro:runtime:$metroBootstrapVersion",
-  )
+  add(libFixture.get().compileOnlyConfigurationName, "dev.zacsweers.metro:runtime")
+  add(compiledLibFixture.get().compileOnlyConfigurationName, "dev.zacsweers.metro:runtime")
+  add("kotlinCompilerPluginClasspathCompiledLibFixture", "dev.zacsweers.metro:compiler") {
+    isTransitive = false
+  }
   compileOnly("dev.zacsweers.metro:metro-common")
   compileOnly(libs.androidx.collection)
   compileOnly(libs.androidx.tracing)

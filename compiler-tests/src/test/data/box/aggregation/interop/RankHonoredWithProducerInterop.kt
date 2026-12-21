@@ -18,6 +18,6 @@ interface AppGraph {
 }
 
 fun box(): String {
-  assertSame(ConsumerImpl, createGraph<AppGraph>().service)
+  assertSame(ProducerImpl, createGraph<AppGraph>().service)
   return "OK"
 }

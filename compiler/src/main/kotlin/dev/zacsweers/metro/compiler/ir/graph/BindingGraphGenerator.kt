@@ -15,23 +15,18 @@ import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrContributionData
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
-import dev.zacsweers.metro.compiler.ir.IrPriorityProcessing
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
 import dev.zacsweers.metro.compiler.ir.MultibindsCallable
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
-import dev.zacsweers.metro.compiler.ir.PriorityKind
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.batchTrackForCallingDeclaration
+import dev.zacsweers.metro.compiler.ir.constArgumentOfTypeAt
 import dev.zacsweers.metro.compiler.ir.findAnnotations
-import dev.zacsweers.metro.compiler.ir.getAnnotation
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
 import dev.zacsweers.metro.compiler.ir.graph.reporting.RejectedBindingDecision
 import dev.zacsweers.metro.compiler.ir.isBindingContainer
-import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
-import dev.zacsweers.metro.compiler.ir.originContextOrNull
-import dev.zacsweers.metro.compiler.ir.originOrNull
 import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.qualifierAnnotation
@@ -56,8 +51,6 @@ import org.jetbrains.kotlin.ir.types.typeWithArguments
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentAsClass
-import org.jetbrains.kotlin.ir.util.parentClassOrNull
-import org.jetbrains.kotlin.name.ClassId
 
 /**
  * Generates an [IrBindingGraph] for the given [node]. This only constructs the graph from available
@@ -272,6 +265,13 @@ internal class BindingGraphGenerator(
       "Collect provider factories (own=$ownProviderFactoryCount, inh=$inheritedProviderFactoryCount)",
     ) {
       for ((providerFactory, isLocallyDeclared) in providerFactoryCandidates) {
+        // A rejected provider can win after an upstream priority change.
+        trackClassLookup(node.sourceGraph, providerFactory.factoryClass)
+        trackFunctionCall(node.sourceGraph, providerFactory.function)
+        if (providerFactory is ProviderFactory.Metro) {
+          trackFunctionCall(node.sourceGraph, providerFactory.signatureFunction)
+        }
+
         if (providerFactory in lowerPriorityDeclarations) {
           decisionCapture?.rejected(
             providerFactory.typeKey,
@@ -282,13 +282,6 @@ internal class BindingGraphGenerator(
         }
 
         val typeKey = providerFactory.typeKey
-        // Track IC lookups but don't add bindings yet - they'll be added lazily
-        trackClassLookup(node.sourceGraph, providerFactory.factoryClass)
-        trackFunctionCall(node.sourceGraph, providerFactory.function)
-        if (providerFactory is ProviderFactory.Metro) {
-          trackFunctionCall(node.sourceGraph, providerFactory.signatureFunction)
-        }
-
         val isDynamic = providerFactory.isDynamic
 
         // Skip non-dynamic bindings that have dynamic replacements
@@ -875,13 +868,12 @@ internal class BindingGraphGenerator(
   ): Set<Any> {
     if (providerCandidates.size + bindsCandidates.size < 2) return emptySet()
 
-    val priorityProcessing = IrPriorityProcessing(boundTypeResolver)
     val priorityCandidates = buildList {
       for (candidate in providerCandidates) {
-        candidate.priorityCandidate(priorityProcessing)?.let(::add)
+        candidate.priorityCandidate()?.let(::add)
       }
       for (candidate in bindsCandidates) {
-        candidate.priorityCandidate(priorityProcessing)?.let(::add)
+        candidate.priorityCandidate()?.let(::add)
       }
     }
     if (priorityCandidates.size < 2) return emptySet()
@@ -897,95 +889,60 @@ internal class BindingGraphGenerator(
     return lowerPriorityCandidates.mapTo(mutableSetOf()) { it.declaration }
   }
 
-  /** Resolves generated providers through their existing contribution-provider `@Origin`. */
-  private fun ProviderFactoryCandidate.priorityCandidate(
-    priorityProcessing: IrPriorityProcessing,
-  ): PriorityCandidate? {
-    val providerFactory = factory
-    if (providerFactory.isDynamic || providerFactory.typeKey in node.dynamicTypeKeys) return null
-
-    val contributionContainer = providerFactory.function.parentClassOrNull ?: return null
-    val originAnnotation =
-      contributionContainer.getAnnotation(Symbols.ClassIds.metroOrigin.asSingleFqName())
-        ?: return null
-    val isGeneratedContributionProvider =
-      originAnnotation.originContextOrNull() ==
-        Symbols.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
-    if (!isGeneratedContributionProvider) return null
-
-    // Binary provider stubs already resolve internal origins into realDeclaration. Source
-    // providers instead retain their function there, so resolve the container's origin instead.
-    val resolvedOrigin = providerFactory.realDeclaration as? IrClass
-    val contributingType =
-      if (resolvedOrigin != null) {
-        resolvedOrigin
-      } else {
-        val originClassId = originAnnotation.originOrNull() ?: return null
-        contributionContainer.lookupClass(originClassId)?.owner ?: return null
-      }
-    val contributionScope = contributionContainer.contributionScope() ?: return null
+  private fun ProviderFactoryCandidate.priorityCandidate(): PriorityCandidate? {
+    val providerFactory = factory as? ProviderFactory.Metro ?: return null
+    if (providerFactory.isDynamic || providerFactory.typeKey in node.dynamicTypeKeys) {
+      return null
+    }
 
     return priorityCandidate(
       declaration = providerFactory,
-      contributingType = contributingType,
+      function = providerFactory.function,
       transformedTypeKey = providerFactory.typeKey,
       boundTypeKey = providerFactory.rawTypeKey,
-      contributionScope = contributionScope,
       mapKey = providerFactory.annotations.mapKey,
       isLocallyDeclared = isLocallyDeclared,
-      priorityProcessing = priorityProcessing,
     )
   }
 
-  /** Resolves generated aliases through their original contributed `@Binds` declaration. */
-  private fun BindsCallableCandidate.priorityCandidate(
-    priorityProcessing: IrPriorityProcessing,
-  ): PriorityCandidate? {
+  private fun BindsCallableCandidate.priorityCandidate(): PriorityCandidate? {
     val bindsCallable = callable
-    if (bindsCallable.isDynamic || bindsCallable.typeKey in node.dynamicTypeKeys) return null
-
-    val (sourceDeclaration, isContributed) = bindsCallable.resolveSourceDeclaration()
-    if (!isContributed) return null
-    val contributingType = sourceDeclaration as? IrClass ?: return null
+    if (bindsCallable.isDynamic || bindsCallable.typeKey in node.dynamicTypeKeys) {
+      return null
+    }
 
     val sourceFunction =
       bindsCallable.function.overriddenSymbolsSequence().lastOrNull()?.owner
         ?: bindsCallable.function
-    val contributionContainer = sourceFunction.parentClassOrNull ?: return null
-    val contributionScope = contributionContainer.contributionScope() ?: return null
 
     return priorityCandidate(
       declaration = bindsCallable,
-      contributingType = contributingType,
+      function = sourceFunction,
       transformedTypeKey = bindsCallable.typeKey,
       boundTypeKey = bindsCallable.rawTarget,
-      contributionScope = contributionScope,
       mapKey = bindsCallable.callableMetadata.annotations.mapKey,
       isLocallyDeclared = isLocallyDeclared,
-      priorityProcessing = priorityProcessing,
     )
   }
 
   private fun priorityCandidate(
     declaration: Any,
-    contributingType: IrClass,
+    function: IrSimpleFunction,
     transformedTypeKey: IrTypeKey,
     boundTypeKey: IrTypeKey,
-    contributionScope: ClassId,
     mapKey: IrAnnotation?,
     isLocallyDeclared: Boolean,
-    priorityProcessing: IrPriorityProcessing,
   ): PriorityCandidate? {
-    val kind =
-      when {
-        mapKey != null -> PriorityKind.MAP
-        transformedTypeKey.multibindingKeyData != null -> return null
-        else -> PriorityKind.BINDING
-      }
+    val contribution =
+      function.findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull() ?: return null
+    val contributionScope = contribution.scopeOrNull() ?: return null
+    val priority = contribution.constArgumentOfTypeAt<Int>(1) ?: Int.MIN_VALUE
+
     val bindingConflictKey =
-      when (kind) {
-        PriorityKind.BINDING -> boundTypeKey
-        PriorityKind.MAP -> transformedTypeKey.multibindingBindingId ?: return null
+      when {
+        mapKey != null -> transformedTypeKey.multibindingBindingId ?: return null
+        transformedTypeKey.multibindingKeyData != null -> return null
+        else -> boundTypeKey
       }
 
     // Primary and additional scopes on one graph compete together. Inherited parent scopes belong
@@ -999,25 +956,11 @@ internal class BindingGraphGenerator(
           ?.sourceGraph ?: return null
       }
 
-    val priority =
-      priorityProcessing.priorityFor(
-        contributingType = contributingType,
-        boundTypeKey = boundTypeKey,
-        contributionScope = contributionScope,
-        kind = kind,
-        mapKey = mapKey,
-      ) ?: return null
-
     return PriorityCandidate(
       declaration = declaration,
       conflictKey = PriorityConflictKey(owningGraph, bindingConflictKey, mapKey),
       priority = priority,
     )
-  }
-
-  private fun IrClass.contributionScope(): ClassId? {
-    val contributionAnnotation = findAnnotations(Symbols.ClassIds.metroContribution).singleOrNull()
-    return contributionAnnotation?.scopeOrNull()
   }
 
   /** Collects all inherited data from parent nodes in a single pass. */

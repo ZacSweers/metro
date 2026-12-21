@@ -122,6 +122,7 @@ class AFragmentInjector : Injector {
       @Binds
       @IntoMap
       @ClassKey(value = AFragment::class)
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindIntoMapAsInjector1633996542", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindIntoMapAsInjector16339965421633996542_intomap(instance: AFragmentInjector): Injector {
         return error(message = "Never called")
@@ -131,6 +132,7 @@ class AFragmentInjector : Injector {
 
     @IntoMap
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ClassKey(value = AFragment::class)
     @ComptimeOnly
     fun bindIntoMapAsInjector1633996542(instance: AFragmentInjector): Injector {
@@ -204,6 +206,7 @@ class AViewModel : ViewModel {
       @Binds
       @IntoMap
       @ClassKey(value = AViewModel::class)
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindIntoMapAsViewModel1364648257", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindIntoMapAsViewModel13646482573318094294_intomap(instance: AViewModel): ViewModel {
         return error(message = "Never called")
@@ -213,6 +216,7 @@ class AViewModel : ViewModel {
 
     @IntoMap
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ClassKey(value = AViewModel::class)
     @ComptimeOnly
     fun bindIntoMapAsViewModel1364648257(instance: AViewModel): ViewModel {
@@ -360,6 +364,7 @@ class BFragmentInjector : Injector {
       @Binds
       @IntoMap
       @ClassKey(value = BFragment::class)
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindIntoMapAsInjector4132012479", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindIntoMapAsInjector41320124794132012479_intomap(instance: BFragmentInjector): Injector {
         return error(message = "Never called")
@@ -369,6 +374,7 @@ class BFragmentInjector : Injector {
 
     @IntoMap
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ClassKey(value = BFragment::class)
     @ComptimeOnly
     fun bindIntoMapAsInjector4132012479(instance: BFragmentInjector): Injector {
@@ -442,6 +448,7 @@ class BViewModel : ViewModel {
       @Binds
       @IntoMap
       @ClassKey(value = BViewModel::class)
+      @MetroContribution(scope = AppScope::class, priority = -2147483648)
       @CallableMetadata(callableName = "bindIntoMapAsViewModel3862664194", propertyName = "", startOffset = -1, endOffset = -1)
       fun bindIntoMapAsViewModel38626641943447177013_intomap(instance: BViewModel): ViewModel {
         return error(message = "Never called")
@@ -451,6 +458,7 @@ class BViewModel : ViewModel {
 
     @IntoMap
     @Binds
+    @MetroContribution(scope = AppScope::class, priority = -2147483648)
     @ClassKey(value = BViewModel::class)
     @ComptimeOnly
     fun bindIntoMapAsViewModel3862664194(instance: BViewModel): ViewModel {

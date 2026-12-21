@@ -171,7 +171,6 @@ private fun graphInterfaceLibrarySignature(
         data.replaces,
         data.contributionScopes,
         data.priority,
-        data.priorityFromAnvilRank,
         data.dependencies.map(::contextKeyLibrarySignature),
         data.constructorDependencies.map(::contextKeyLibrarySignature),
         data.memberDependencies.map(::contextKeyLibrarySignature),
@@ -203,7 +202,7 @@ private fun bindingLibrarySignature(binding: KaBinding): BindingLibrarySignature
   val isFactoryInput =
     graphInput != null && (graphInput.isGraphInput || graphInput.isBindingContainerInput)
   if (!isAssistedFactory && !isGeneratedContribution && !isFactoryInput) return null
-  val hasPriorityMetadata = binding.priority != Int.MIN_VALUE || binding.priorityFromAnvilRank
+  val hasPriorityMetadata = binding.priority != Int.MIN_VALUE
   val needsLibrarySignature =
     isFactoryInput || isAssistedFactory || binding.dependencies.isNotEmpty() || hasPriorityMetadata
   if (!needsLibrarySignature) return null
@@ -216,7 +215,6 @@ private fun bindingLibrarySignature(binding: KaBinding): BindingLibrarySignature
     binding.scope,
     binding.contributionScopes,
     binding.priority,
-    binding.priorityFromAnvilRank,
     binding.dependencies,
     binding.ownerGraphId,
     graphInput?.additionalOwnerGraphIds.orEmpty(),
@@ -359,7 +357,6 @@ private data class GraphInterfaceBindingLibrarySignature(
   val replaces: Set<ClassId>,
   val contributionScopes: Set<ClassId>,
   val priority: Int,
-  val priorityFromAnvilRank: Boolean,
   val dependencies: List<ContextKeyLibrarySignature>,
   val constructorDependencies: List<ContextKeyLibrarySignature>,
   val memberDependencies: List<ContextKeyLibrarySignature>,
@@ -383,7 +380,6 @@ private data class BindingLibrarySignature(
   val scope: KaAnnotationSnapshot?,
   val contributionScopes: Set<ClassId>,
   val priority: Int,
-  val priorityFromAnvilRank: Boolean,
   val dependencies: List<KaContextualTypeKey>,
   val ownerGraphId: GraphDeclarationId?,
   val additionalOwnerGraphIds: Set<GraphDeclarationId>,
