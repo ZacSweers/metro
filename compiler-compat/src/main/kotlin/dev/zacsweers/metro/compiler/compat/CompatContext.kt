@@ -1149,6 +1149,11 @@ public interface CompatContext {
    * True if Kotlin can create a single companion object that all requesting compiler plugins share.
    * Metro requests shared companions for source graphs starting with Kotlin 2.5.20-dev-8861.
    */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.COMPAT,
+    message = "Older adapters report false because Kotlin cannot share generated companions.",
+  )
   public val supportsSharedCompanions: Boolean
     get() = false
 
@@ -1157,12 +1162,22 @@ public interface CompatContext {
    * accepts. Kotlin adds [key] to that companion's origin. Returns null if
    * [supportsSharedCompanions] is false.
    */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.COMPAT,
+    message = "Older adapters return null because Kotlin lacks the needsCompanionObject callback.",
+  )
   public fun sharedCompanionGenerator(
     key: GeneratedDeclarationKey,
     needsCompanion: (FirSession, FirRegularClassSymbol) -> Boolean,
   ): FirDeclarationGenerationExtension.Factory? = null
 
   /** The keys of the plugins that requested this shared companion. Empty for other origins. */
+  @CompatApi(
+    since = "2.5.20-dev-8861",
+    reason = CompatApi.Reason.COMPAT,
+    message = "Older adapters return an empty set because Kotlin lacks the SharedCompanion origin.",
+  )
   public val FirDeclarationOrigin.sharedCompanionKeys: Set<GeneratedDeclarationKey>
     get() = emptySet()
 }
