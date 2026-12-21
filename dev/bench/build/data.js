@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797573817238,
+  "lastUpdate": 1797820064894,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -30912,6 +30912,62 @@ window.BENCHMARK_DATA = {
             "value": 15424.385999999999,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -3.22%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "314a46ec~1",
+          "message": "[before] Fix scoped direct maps (#3311)",
+          "timestamp": "2026-12-20T20:36:15-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/314a46ec3932d1de1967bf9f7fd4b44cf7006382"
+        },
+        "date": 1797820064894,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13532.138,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "314a46ec3932d1de1967bf9f7fd4b44cf7006382",
+          "message": "[after] Fix scoped direct maps (#3311)",
+          "timestamp": "2026-12-20T20:36:15-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/314a46ec3932d1de1967bf9f7fd4b44cf7006382"
+        },
+        "date": 1797820064895,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13683.717999999999,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +1.12%"
           }
         ]
       }
