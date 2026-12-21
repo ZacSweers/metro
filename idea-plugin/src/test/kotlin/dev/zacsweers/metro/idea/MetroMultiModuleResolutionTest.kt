@@ -1772,7 +1772,15 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
     )
   }
 
-  fun testDynamicGraphUsesCallSiteAnvilInteropForContributionRanks() {
+  fun testDynamicGraphCannotEnableRanksForLibraryContributions() {
+    checkLibraryRanks(libraryInterop = false)
+  }
+
+  fun testDynamicGraphCannotDisableRanksForLibraryContributions() {
+    checkLibraryRanks(libraryInterop = true)
+  }
+
+  private fun checkLibraryRanks(libraryInterop: Boolean) {
     val libraryFile =
       fixture.addFileToProject(
         "library/lib/LibGraph.kt",
@@ -1821,11 +1829,11 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
     val libraryModule = checkNotNull(ModuleUtilCore.findModuleForPsiElement(libraryFile))
     appModule.setModuleMetroOptions(
       "custom-contributes-binding" to "lib/RankedBinding",
-      "enable-dagger-anvil-interop" to "true",
+      "enable-dagger-anvil-interop" to (!libraryInterop).toString(),
     )
     libraryModule.setModuleMetroOptions(
       "custom-contributes-binding" to "lib/RankedBinding",
-      "enable-dagger-anvil-interop" to "false",
+      "enable-dagger-anvil-interop" to libraryInterop.toString(),
     )
     PsiDocumentManager.getInstance(fixture.project).commitAllDocuments()
     IndexingTestUtil.waitUntilIndexesAreReady(fixture.project)
@@ -1840,20 +1848,19 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
         index.consumerEntryAt(libraryFile.declarationsIncludingNested().property("service")),
       )
 
-    assertFalse(staticContext.daggerAnvilInteropEnabled)
-    assertTrue(dynamicContext.daggerAnvilInteropEnabled)
-    assertEquals(
-      setOf("LowerService", "HigherService"),
-      index.bindingsFor(consumer, index.queryContext(staticContext)!!).mapTo(mutableSetOf()) {
-        it.implementationName
-      },
-    )
-    assertEquals(
-      listOf("HigherService"),
-      index.bindingsFor(consumer, index.queryContext(dynamicContext)!!).map {
-        it.implementationName
-      },
-    )
+    assertEquals(libraryInterop, staticContext.daggerAnvilInteropEnabled)
+    assertEquals(!libraryInterop, dynamicContext.daggerAnvilInteropEnabled)
+    val expected =
+      if (libraryInterop) {
+        setOf("HigherService")
+      } else {
+        setOf("LowerService", "HigherService")
+      }
+
+    for (context in listOf(staticContext, dynamicContext)) {
+      val bindings = index.bindingsFor(consumer, index.queryContext(context)!!)
+      assertEquals(expected, bindings.mapTo(mutableSetOf()) { it.implementationName })
+    }
   }
 
   fun testRegularDependenciesAreNotRecursivelyVisible() {

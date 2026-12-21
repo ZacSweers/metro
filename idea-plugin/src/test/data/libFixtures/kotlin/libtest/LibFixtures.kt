@@ -237,6 +237,35 @@ annotation class LibMixedMultibindingBinding(
   val priority: Int = Int.MIN_VALUE,
 )
 
+interface LibFirstAlias
+interface LibSecondAlias
+
+@Inject
+@ContributesBinding(AppScope::class, binding = binding<LibFirstAlias>(), priority = 10)
+@ContributesBinding(AppScope::class, binding = binding<LibSecondAlias>(), priority = 75)
+class LibRepeatedAliases : LibFirstAlias, LibSecondAlias {
+  @MetroContribution(AppScope::class)
+  interface MetroContributionToAppScope {
+    @Binds @MetroContribution(AppScope::class, priority = 75)
+    fun bindSecond(instance: LibRepeatedAliases): LibSecondAlias
+
+    @Binds @MetroContribution(AppScope::class, priority = 10)
+    fun bindFirst(instance: LibRepeatedAliases): LibFirstAlias
+  }
+}
+
+interface LibDefaultPriorityService
+
+@Inject
+@LibRankedBinding(AppScope::class, rank = 100)
+class LibDefaultPriorityImpl : LibDefaultPriorityService {
+  @MetroContribution(AppScope::class)
+  interface MetroContributionToAppScope {
+    @Binds @MetroContribution(AppScope::class, priority = Int.MIN_VALUE)
+    fun bindDefault(instance: LibDefaultPriorityImpl): LibDefaultPriorityService
+  }
+}
+
 interface LibRankedService
 
 @Inject
@@ -245,8 +274,13 @@ interface LibRankedService
 @LibPrioritizedBinding(AppScope::class, priority = 50)
 @LibPrioritizedMapBinding(AppScope::class, boundType = LibRankedService::class, priority = 50)
 class LibLowerRankedService : LibRankedService, LibMarker {
+  @MetroContribution(AppScope::class)
   interface MetroContributionToAppScope {
-    @Binds val LibLowerRankedService.bindLibRankedService: LibRankedService
+    @Binds @MetroContribution(AppScope::class, priority = 50)
+    fun LibLowerRankedService.bindLibRankedService(): LibRankedService
+
+    @Binds @IntoMap @StringKey("shared") @MetroContribution(AppScope::class, priority = 50)
+    fun bindMap(instance: LibLowerRankedService): LibRankedService
   }
 }
 
@@ -256,8 +290,13 @@ class LibLowerRankedService : LibRankedService, LibMarker {
 @LibPrioritizedBinding(AppScope::class, priority = 100)
 @LibPrioritizedMapBinding(AppScope::class, boundType = LibRankedService::class, priority = 100)
 class LibHigherRankedService : LibRankedService, LibMarker {
+  @MetroContribution(AppScope::class)
   interface MetroContributionToAppScope {
-    @Binds val LibHigherRankedService.bindLibRankedService: LibRankedService
+    @Binds @MetroContribution(AppScope::class, priority = 100)
+    fun LibHigherRankedService.bindLibRankedService(): LibRankedService
+
+    @Binds @IntoMap @StringKey("shared") @MetroContribution(AppScope::class, priority = 100)
+    fun bindMap(instance: LibHigherRankedService): LibRankedService
   }
 }
 
@@ -265,7 +304,8 @@ class LibHigherRankedService : LibRankedService, LibMarker {
 @ContributesBinding(AppScope::class, binding = binding<LibExplicit>())
 class LibExplicitImpl : LibExplicit, LibMarker {
   interface MetroContributionToAppScope {
-    @Binds val LibExplicitImpl.bindLibExplicit: LibExplicit
+    @Binds @MetroContribution(AppScope::class, priority = Int.MIN_VALUE)
+    fun bindLibExplicit(instance: LibExplicitImpl): LibExplicit
   }
 }
 
@@ -283,7 +323,7 @@ abstract class LibContainedImplContributions {
   @BindingContainer
   @ContributesTo(AppScope::class)
   object ToAppScope {
-    @Provides fun provideLibContained(): LibContained = LibContainedImpl()
+    @Provides @MetroContribution(AppScope::class, priority = 25) fun provideLibContained(): LibContained = LibContainedImpl()
   }
 }
 
@@ -324,8 +364,8 @@ interface LibMixedMultibindingService
 @LibMixedMultibindingBinding(LibMultibindingScope::class, multibinding = true)
 class LibMixedMultibindingServiceImpl : LibMixedMultibindingService, LibMarker {
   interface MetroContributionToMultibindingScope {
-    @Binds
-    val LibMixedMultibindingServiceImpl.bindLibMixedService: LibMixedMultibindingService
+    @Binds @MetroContribution(LibMultibindingScope::class, priority = 5)
+    fun LibMixedMultibindingServiceImpl.bindLibMixedService(): LibMixedMultibindingService
 
     @Binds @IntoSet
     val LibMixedMultibindingServiceImpl.bindLibMixedSetService: LibMixedMultibindingService
@@ -349,8 +389,10 @@ interface LibPrioritizedCustomMapService
 class LibLowerPriorityCustomMapService : LibPrioritizedCustomMapService, LibMarker {
   interface MetroContributionToMultibindingScope {
     @Binds @IntoMap @StringKey("shared")
-    val LibLowerPriorityCustomMapService.bindLibPrioritizedCustomMapService:
-      LibPrioritizedCustomMapService
+    @MetroContribution(LibMultibindingScope::class, priority = 50)
+    fun bindLibPrioritizedCustomMapService(
+      instance: LibLowerPriorityCustomMapService,
+    ): LibPrioritizedCustomMapService
   }
 }
 
@@ -360,8 +402,10 @@ class LibLowerPriorityCustomMapService : LibPrioritizedCustomMapService, LibMark
 class LibHigherPriorityCustomMapService : LibPrioritizedCustomMapService, LibMarker {
   interface MetroContributionToMultibindingScope {
     @Binds @IntoMap @StringKey("shared")
-    val LibHigherPriorityCustomMapService.bindLibPrioritizedCustomMapService:
-      LibPrioritizedCustomMapService
+    @MetroContribution(LibMultibindingScope::class, priority = 100)
+    fun bindLibPrioritizedCustomMapService(
+      instance: LibHigherPriorityCustomMapService,
+    ): LibPrioritizedCustomMapService
   }
 }
 

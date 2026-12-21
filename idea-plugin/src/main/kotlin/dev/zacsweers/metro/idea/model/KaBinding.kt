@@ -82,10 +82,6 @@ internal sealed interface KaBinding :
   val priority: Int
     get() = Int.MIN_VALUE
 
-  /** Whether [priority] came from Anvil's interop-only `rank` argument. */
-  val priorityFromAnvilRank: Boolean
-    get() = false
-
   /** Module restriction inherited from a non-public compiled contribution hint. */
   val hintAvailability: HintAvailability?
     get() = null
@@ -197,7 +193,6 @@ internal sealed interface KaBinding :
     override val replaces: Set<ClassId> = emptySet(),
     override val contributionScopes: Set<ClassId> = emptySet(),
     override val priority: Int = Int.MIN_VALUE,
-    override val priorityFromAnvilRank: Boolean = false,
     /** True for a generated `@ContributesBinding` provider rather than an authored callable. */
     val isClassContribution: Boolean = false,
     override val dependencies: List<KaContextualTypeKey> = emptyList(),
@@ -231,7 +226,6 @@ internal sealed interface KaBinding :
     override val replaces: Set<ClassId> = emptySet(),
     override val contributionScopes: Set<ClassId> = emptySet(),
     override val priority: Int = Int.MIN_VALUE,
-    override val priorityFromAnvilRank: Boolean = false,
     /** True for `@ContributesBinding`-style class contributions, false for `@Binds` callables. */
     val isClassContribution: Boolean = false,
     override val hintAvailability: HintAvailability? = null,

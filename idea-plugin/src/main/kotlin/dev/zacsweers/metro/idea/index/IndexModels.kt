@@ -56,8 +56,6 @@ internal class BindingData(
   val contributionScopes: Set<ClassId> = emptySet(),
   /** See [KaBinding.priority]. */
   val priority: Int = Int.MIN_VALUE,
-  /** See [KaBinding.priorityFromAnvilRank]. */
-  val priorityFromAnvilRank: Boolean = false,
   /** See [KaBinding.dependencies]. */
   dependencies: List<KaContextualTypeKey> = emptyList(),
   /** See [KaBinding.ConstructorInjected.constructorDependencies]. */

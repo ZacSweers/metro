@@ -18,8 +18,7 @@ scan more than the original compiler implementation.
 Graph roots retain the compiler's single map-write fast path. Suspend validation stays out of
 ordinary compilations and only builds diagnostic paths after suspend behavior actually needs them.
 
-Contribution priority selection uses the same inline helper in IR and the IDE. Anvil's
-`rank` is treated as an alternative priority argument only when its interop is enabled.
+Contribution priority selection uses the same inline helper in IR and the IDE. Anvil's `rank` is treated as an alternative priority argument only when the declaring module enables Anvil interop. Compiled aliases and providers carry the priority selected by the compiler in `@MetroContribution`.
 
 The plugin is K2-only and reads Metro compiler plugin options from the IDE's Kotlin compiler
 facet configuration, so custom annotations and interop options behave like they do in builds.
@@ -130,10 +129,7 @@ their owning graph declaration and module.
   concrete constructor, object, and assisted-factory requests across source and libraries. They
   share class extraction and a bounded expansion state. Declaration dependencies include source
   files reached through library requests and owners waiting for unresolved source types.
-- `index/LibraryContributionScanner.kt`: reads generated hint functions and their binding or graph
-  interface surfaces. Generated aliases inherit their origin's contribution priority. Public hints
-  need classpath visibility; nonpublic hints use Kotlin's friend-module rules. Source and binary
-  graph members share the extractors in `index/graph/`.
+- `index/LibraryContributionScanner.kt` reads generated hint functions and their binding or graph interface surfaces. Public hints need classpath visibility. Nonpublic hints use Kotlin's friend-module rules. On the JVM, an IR-generated provider can expose an internal implementation through a public container. The scanner reads the container ID from the hint and checks its visibility, scope, and origin before indexing the generated `@Provides` functions. Source and binary graph members share the extractors in `index/graph/`.
 - `index/LibraryGraphDiscovery.kt`: follows referenced binary child graphs and scans newly reached
   contribution scopes. Requests retain their source use-site modules. Cached child metadata is
   combined with current source members and factory-input owners before graph indexing.
@@ -312,6 +308,8 @@ Most tests use `BasePlatformTestCase`, with helpers in `ktTestUtils.kt`: `config
 resolution tests). `MetroMultiModuleResolutionTest` uses a dedicated multi-module fixture instead.
 `awaitIndex` waits for the current generation outside the fixture's EDT read action.
 `awaitMetroPresentation` waits for both the file's binding results and its current source anchors.
+
+The fixture jar also includes `src/compiledLibFixture/` sources compiled with the local Metro compiler. Use this fixture when a test needs compiler-generated metadata such as the provider container ID on a contribution hint.
 
 `setMetroOptions()` always supplies `enabled=true` unless a test explicitly overrides it.
 `clearMetroOptions()` represents a module where the Metro compiler plugin is not configured.

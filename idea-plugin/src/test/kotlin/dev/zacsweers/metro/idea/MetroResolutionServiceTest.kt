@@ -42,6 +42,7 @@ import dev.zacsweers.metro.idea.model.BindingRejection
 import dev.zacsweers.metro.idea.model.ConsumerResolution
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaGraphDeclaration
+import dev.zacsweers.metro.idea.model.KaTypeKey
 import dev.zacsweers.metro.idea.tracing.IdeTraceOutput
 import dev.zacsweers.metro.idea.tracing.IdeTraceRecorder
 import dev.zacsweers.metro.idea.tracing.IdeTraceState
@@ -5650,6 +5651,210 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertTrue(restored.bindings.any { it.typeKey.renderedType == "libtest.LibHttpClient" })
   }
 
+  fun testLibraryIrProviderWithConstructorDependency() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.IrProviderScope
+          import libtest.Repository
+
+          @DependencyGraph(IrProviderScope::class)
+          interface AppGraph {
+            val repository: Repository
+          }
+          """,
+          fileName = "DependentProviderGraph.kt",
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val consumer =
+        checkNotNull(
+          index.consumerEntryAt(file.declarationsIncludingNested().property("repository")),
+        )
+      val binding = index.resolveConsumer(consumer).uniformBindings.orEmpty().single()
+
+      assertEquals("DependentRepository", binding.implementationName)
+      assertEquals(42, binding.priority)
+      assertEquals("libtest.StoreDependency", binding.dependencies.single().typeKey.renderedType)
+    }
+  }
+
+  fun testLibraryIrProvidersShareScopedInstance() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.IrProviderScope
+          import libtest.ScopedReader
+          import libtest.ScopedWriter
+
+          @DependencyGraph(IrProviderScope::class)
+          interface AppGraph {
+            val reader: ScopedReader
+            val writer: ScopedWriter
+          }
+          """,
+          fileName = "ScopedProviderGraph.kt",
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+
+      fun dependency(name: String): KaTypeKey {
+        val consumer = checkNotNull(index.consumerEntryAt(declarations.property(name)))
+        val binding = index.resolveConsumer(consumer).uniformBindings.orEmpty().single()
+        return binding.dependencies.single().typeKey
+      }
+
+      val sharedKey = dependency("reader")
+      assertEquals(sharedKey, dependency("writer"))
+      val provider = index.bindings.single { it.typeKey == sharedKey }
+      assertEquals("libtest.StoreDependency", provider.dependencies.single().typeKey.renderedType)
+    }
+  }
+
+  fun testLibraryIrProviderUsesPublicContainerForInternalSource() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.IrProviderScope
+          import libtest.Reader
+          import libtest.Writer
+
+          @Inject @ContributesBinding(IrProviderScope::class, priority = 1)
+          class DefaultWriter : Writer
+
+          @DependencyGraph(IrProviderScope::class)
+          interface AppGraph {
+            val writer: Writer
+            val reader: Reader
+          }
+          """,
+          fileName = "IrProviderGraph.kt",
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+      val writer = checkNotNull(index.consumerEntryAt(declarations.property("writer")))
+      val reader = checkNotNull(index.consumerEntryAt(declarations.property("reader")))
+      val selected = index.resolveConsumer(writer).uniformBindings.orEmpty().single()
+
+      assertEquals("SharedStore", selected.implementationName)
+      assertEquals(10, selected.priority)
+      val selectedReader = index.resolveConsumer(reader).uniformBindings.orEmpty().single()
+      assertEquals("SharedStore", selectedReader.implementationName)
+      assertEquals(Int.MIN_VALUE, selectedReader.priority)
+    }
+  }
+
+  fun testLibraryIrProviderUsesOriginForSetElementId() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.IrProviderScope
+          import libtest.Listener
+
+          @DependencyGraph(IrProviderScope::class)
+          interface AppGraph {
+            val listeners: Set<Listener>
+          }
+          """,
+          fileName = "IrSetProviderGraph.kt",
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val listeners =
+        checkNotNull(
+          index.consumerEntryAt(file.declarationsIncludingNested().property("listeners")),
+        )
+      val binding = index.resolveConsumer(listeners).uniformBindings.orEmpty().single()
+      assertEquals(
+        "libtest/StoreListener|libtest/IrProviderScope",
+        binding.multibindingContribution?.elementId,
+      )
+    }
+  }
+
+  fun testLibraryDefaultPriorityIgnoresRankEnabledByConsumer() {
+    project.setMetroOptions(
+      "custom-contributes-binding" to "libtest/LibRankedBinding",
+      "enable-dagger-anvil-interop" to "true",
+    )
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.LibDefaultPriorityService
+
+          @DependencyGraph(AppScope::class)
+          interface AppGraph {
+            val service: LibDefaultPriorityService
+          }
+          """,
+          fileName = "DefaultPriority.kt",
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val service = index.consumerEntryAt(file.declarationsIncludingNested().property("service"))!!
+      val binding = index.resolveConsumer(service).uniformBindings.orEmpty().single()
+      assertEquals(Int.MIN_VALUE, binding.priority)
+      assertEquals("bindDefault", (binding.pointer.element as KtNamedDeclaration).name)
+    }
+  }
+
+  fun testRepeatedLibraryAliasesKeepTheirOwnPriorities() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.LibFirstAlias
+          import libtest.LibSecondAlias
+
+          @DependencyGraph(AppScope::class)
+          interface AppGraph {
+            val first: LibFirstAlias
+            val second: LibSecondAlias
+          }
+          """,
+          fileName = "RepeatedAliases.kt",
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+      val first = checkNotNull(index.consumerEntryAt(declarations.property("first")))
+      val second = checkNotNull(index.consumerEntryAt(declarations.property("second")))
+
+      assertEquals(10, index.bindingsFor(first).single().priority)
+      assertEquals(75, index.bindingsFor(second).single().priority)
+    }
+  }
+
+  fun testLibraryPrioritiesApplyWithoutProducerOptions() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.LibRankedService
+          import libtest.LibContained
+
+          @DependencyGraph(AppScope::class)
+          interface AppGraph {
+            val service: LibRankedService
+            val contained: LibContained
+          }
+          """,
+          fileName = "CompiledPriorities.kt",
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+
+      fun priority(name: String): Int {
+        val consumer = checkNotNull(index.consumerEntryAt(declarations.property(name)))
+        return index.resolveConsumer(consumer).uniformBindings.orEmpty().single().priority
+      }
+
+      assertEquals(100, priority("service"))
+      assertEquals(25, priority("contained"))
+    }
+  }
+
   fun testLibraryGeneratedContributionAliasesPreserveAnvilRanks() {
     project.setMetroOptions(
       "custom-contributes-binding" to "libtest/LibRankedBinding",
@@ -5677,7 +5882,6 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
         matching.map { (it.pointer.element as? KtNamedDeclaration)?.name },
       )
       assertEquals(listOf(100), matching.map { it.priority })
-      assertTrue(matching.single().priorityFromAnvilRank)
       assertEquals(
         listOf("libtest.LibHigherRankedService"),
         matching.map { it.originClassId?.asFqNameString() },
@@ -5711,11 +5915,10 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
         },
       )
       assertEquals(listOf(100), matching.map { it.priority })
-      assertFalse(matching.single().priorityFromAnvilRank)
     }
   }
 
-  fun testLibraryContributionProviderRecoversPriorityFromOrigin() {
+  fun testLibraryContributionProviderUsesGeneratedPriority() {
     project.setMetroOptions("custom-contributes-binding" to "libtest/LibPrioritizedBinding")
     module.withMetroLibFixtureLibrary {
       val file =
@@ -5769,7 +5972,6 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
         matching.map { it.originClassId?.asFqNameString() },
       )
       assertEquals(listOf(100), matching.map { it.priority })
-      assertFalse(matching.single().priorityFromAnvilRank)
     }
   }
 
@@ -5803,7 +6005,6 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
         matching.mapTo(mutableSetOf()) { it.originClassId?.asFqNameString() },
       )
       assertEquals(setOf(Int.MIN_VALUE), matching.mapTo(mutableSetOf()) { it.priority })
-      assertTrue(matching.none { it.priorityFromAnvilRank })
     }
   }
 
@@ -7914,6 +8115,56 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
         (it.pointer.element as? KtNamedDeclaration)?.name
       },
     )
+  }
+
+  fun testRaisingRejectedContributionPriorityRefreshesGraph() {
+    val candidate =
+      myFixture.addFileToProject(
+        "test/Candidate.kt",
+        """
+        package test
+
+        import dev.zacsweers.metro.*
+
+        @Inject
+        @ContributesBinding(AppScope::class, priority = 1)
+        class Candidate : Service
+        """
+          .trimIndent(),
+      )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        interface Service
+
+        @Inject
+        @ContributesBinding(AppScope::class, priority = 2)
+        class Fallback : Service
+
+        @DependencyGraph(AppScope::class)
+        interface AppGraph {
+          val service: Service
+        }
+        """,
+      )
+    val service = project.service<MetroResolutionService>()
+
+    fun selectedBinding(): String? {
+      val index = service.awaitIndex(file)
+      val accessor = file.declarationsIncludingNested().property("service")
+      val consumer = index.consumerEntryAt(accessor)!!
+      return index.resolveConsumer(consumer).uniformBindings.orEmpty().single().implementationName
+    }
+
+    assertEquals("Fallback", selectedBinding())
+
+    myFixture.openFileInEditor(candidate.virtualFile)
+    val offset = candidate.text.indexOf('1')
+    myFixture.editor.selectionModel.setSelection(offset, offset + 1)
+    myFixture.type("3")
+    PsiDocumentManager.getInstance(project).commitAllDocuments()
+
+    assertEquals("Candidate", selectedBinding())
   }
 
   fun testLowerPriorityBindingKeepsOtherBindingsAndSetContributions() {
