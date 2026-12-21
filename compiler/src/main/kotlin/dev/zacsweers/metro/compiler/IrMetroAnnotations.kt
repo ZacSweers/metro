@@ -45,7 +45,7 @@ internal fun IrAnnotationContainer.metroAnnotations(
       val annotationClass = annotation.type.classOrNull?.owner ?: continue
       val classId = annotationClass.classId ?: continue
       val kind =
-        ids.annotationRules.classify(site, classId, kinds) { metaAnnotations ->
+        ids.annotationClassifier.classify(site, classId, kinds) { metaAnnotations ->
           annotationClass.isAnnotatedWithAny(metaAnnotations)
         } ?: continue
 

@@ -6,7 +6,7 @@ import dev.zacsweers.metro.compiler.graph.identity.AnnotationIdentity
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationValueIdentity
 import dev.zacsweers.metro.compiler.graph.identity.Nullability
 import dev.zacsweers.metro.compiler.graph.identity.TypeArgumentIdentity
-import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity
+import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity as TypeSignature
 import okio.utf8Size
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
@@ -30,12 +30,14 @@ internal fun AnnotationIdentity.withImplicitClassKey(classId: String?): Annotati
     return this
   }
 
-  return copy(arguments = listOf(AnnotationValueIdentity.ClassLiteral(TypeIdentity.Class(classId))))
+  return copy(
+    arguments = listOf(AnnotationValueIdentity.ClassLiteral(TypeSignature.Class(classId))),
+  )
 }
 
 /** Keep the original digest input for class types so existing factory names stay stable. */
-private fun TypeIdentity.providerNameIdentity(): String {
-  if (this !is TypeIdentity.Class) {
+private fun TypeSignature.encodeForProviderName(): String {
+  if (this !is TypeSignature.Class) {
     return encoded
   }
 
@@ -45,7 +47,7 @@ private fun TypeIdentity.providerNameIdentity(): String {
       is TypeArgumentIdentity.Projection ->
         generatedNameIdentity(
           argument.variance.name.lowercase(),
-          argument.type.providerNameIdentity(),
+          argument.type.encodeForProviderName(),
         )
     }
   }
@@ -71,9 +73,9 @@ internal fun contributionProviderFunctionName(
   kind: String,
   boundClassId: ClassId?,
   nullable: Boolean,
-  boundTypeIdentity: () -> TypeIdentity?,
-  qualifierIdentity: (() -> AnnotationIdentity)?,
-  mapKeyIdentity: (() -> AnnotationIdentity)?,
+  boundType: () -> TypeSignature?,
+  qualifier: (() -> AnnotationIdentity)?,
+  mapKey: (() -> AnnotationIdentity)?,
   maxBytes: Int,
 ): Name {
   val factorySuffix = MetroIds.StringNames.METRO_FACTORY
@@ -108,8 +110,8 @@ internal fun contributionProviderFunctionName(
     if (kind == "scoped") {
       0
     } else {
-      (if (qualifierIdentity != null) 10 else 0) +
-        (if (mapKeyIdentity != null) 10 else 0) +
+      (if (qualifier != null) 10 else 0) +
+        (if (mapKey != null) 10 else 0) +
         10 +
         (if (kind == "binding") 1 else 0)
     }
@@ -126,9 +128,9 @@ internal fun contributionProviderFunctionName(
       contributingClassId.asString(),
       scopeClassId.asString(),
       kind,
-      boundTypeIdentity()?.providerNameIdentity(),
-      qualifierIdentity?.invoke()?.encoded,
-      mapKeyIdentity?.invoke()?.encoded,
+      boundType()?.encodeForProviderName(),
+      qualifier?.invoke()?.encoded,
+      mapKey?.invoke()?.encoded,
       "${contributingClassId.asString()}#${if (kind == "scoped") "scoped-instance" else "<init>"}",
     )
   val factoryName =

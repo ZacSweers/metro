@@ -51,7 +51,7 @@ internal fun FirBasedSymbol<*>.metroAnnotations(
     val annotationType = annotation.resolvedType as? ConeClassLikeType ?: return
     val annotationClass = annotationType.toClassSymbol(session) ?: return
     val kind =
-      ids.annotationRules.classify(site, annotationClass.classId, kinds) { metaAnnotations ->
+      ids.annotationClassifier.classify(site, annotationClass.classId, kinds) { metaAnnotations ->
         annotationClass.isAnnotatedWithAny(session, metaAnnotations)
       } ?: return
 

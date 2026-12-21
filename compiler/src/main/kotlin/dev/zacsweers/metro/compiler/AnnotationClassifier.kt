@@ -17,7 +17,7 @@ internal enum class AnnotationSite {
  * Matches configured annotation IDs at each declaration site. The same ID can have different
  * meanings, such as `@Provides` on a function and on a graph factory parameter.
  */
-internal class AnnotationRules<Id>(
+internal class AnnotationClassifier<Id>(
   private val classes: Map<Id, Kind>,
   private val callables: Map<Id, Kind>,
   private val parameters: Map<Id, Kind>,

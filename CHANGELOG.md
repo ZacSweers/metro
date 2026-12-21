@@ -31,7 +31,7 @@ Changelog
 - **[FIR]** Fix `SUPERTYPE_APPEARS_TWICE` when a graph's companion object already implements its factory interface.
 - **[FIR]** Fix missing bindings when a contribution uses a nested type alias for its scope.
 - **[FIR]** Fix missing bindings when a generic graph's factory inherits its creation method from a nested interface.
-- **[FIR]** Suggest removing a provider's scope only when its value can be inlined.
+- **[FIR]** Fix false positives in `INLINABLE_PROVIDES_WARNING` for scoped providers.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.

@@ -549,12 +549,12 @@ internal class ContributionIrTransformer(
             },
           boundClassId = bindingTypeKey.originalType.rawType().classIdOrFail,
           nullable = bindingTypeKey.originalType.isMarkedNullable(),
-          boundTypeIdentity = { bindingTypeKey.originalType.typeIdentity() },
-          qualifierIdentity =
+          boundType = { bindingTypeKey.originalType.typeIdentity() },
+          qualifier =
             qualifier?.let { annotation ->
               { annotation.identity }
             },
-          mapKeyIdentity =
+          mapKey =
             mapKey?.let { annotation ->
               { annotation.identity.withImplicitClassKey(implicitMapKeyClass?.asString()) }
             },
@@ -723,9 +723,9 @@ internal class ContributionIrTransformer(
       kind = "scoped",
       boundClassId = null,
       nullable = false,
-      boundTypeIdentity = { null },
-      qualifierIdentity = null,
-      mapKeyIdentity = null,
+      boundType = { null },
+      qualifier = null,
+      mapKey = null,
       maxBytes = options.maxGeneratedClassNameLength,
     )
 

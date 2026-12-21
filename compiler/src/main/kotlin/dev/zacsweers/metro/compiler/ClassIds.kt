@@ -144,8 +144,8 @@ public class ClassIds(private val options: MetroOptions = MetroOptions()) {
   internal val includes = setOf(MetroClassIds.includes)
 
   /** Build the site-specific annotation tables once for these compiler options. */
-  internal val annotationRules =
-    AnnotationRules(
+  internal val annotationClassifier =
+    AnnotationClassifier(
       classes =
         buildMap {
           register(Kind.AssistedFactory, assistedFactoryAnnotations)

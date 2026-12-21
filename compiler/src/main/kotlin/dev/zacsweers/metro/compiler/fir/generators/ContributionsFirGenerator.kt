@@ -177,9 +177,9 @@ internal class ContributionsFirGenerator(
       kind = "scoped",
       boundClassId = null,
       nullable = false,
-      boundTypeIdentity = { null },
-      qualifierIdentity = null,
-      mapKeyIdentity = null,
+      boundType = { null },
+      qualifier = null,
+      mapKey = null,
       maxBytes = maxGeneratedClassNameLength,
     )
 
@@ -952,12 +952,12 @@ internal class ContributionsFirGenerator(
         },
       boundClassId = effectiveBoundClassId,
       nullable = effectiveBoundType.isMarkedNullable,
-      boundTypeIdentity = { session.metroFirBuiltIns.typeReader.typeIdentity(effectiveBoundType) },
-      qualifierIdentity =
+      boundType = { session.metroFirBuiltIns.typeReader.typeIdentity(effectiveBoundType) },
+      qualifier =
         contribution.qualifier?.let { qualifier ->
           { qualifier.identity }
         },
-      mapKeyIdentity =
+      mapKey =
         mapKey?.let { key ->
           { key.identity.withImplicitClassKey(implicitMapKeyClass?.asString()) }
         },
