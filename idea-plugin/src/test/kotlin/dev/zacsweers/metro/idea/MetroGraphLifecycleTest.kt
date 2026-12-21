@@ -94,6 +94,27 @@ class MetroGraphLifecycleTest : BasePlatformTestCase() {
     assertTrue(diagnostics.toString(), diagnostics.isEmpty())
   }
 
+  fun testNonSuspendCallbackSuggestsDeferringTheParameter() {
+    val diagnostics =
+      validate(
+        """
+        class Database
+        @DependencyGraph interface AppGraph : CloseableGraph {
+          @Provides suspend fun provideDatabase(): Database = Database()
+          @OnGraphInit fun start(database: Database) {}
+        }
+        """,
+      )
+
+    val diagnostic = diagnostics.single {
+      it.contains(MetroDiagnosticId.SUSPEND_BINDING_FROM_NON_SUSPEND_ACCESSOR.fullId)
+    }
+    assertTrue(
+      diagnostic,
+      "Mark this callback as suspend or request `suspend () -> Database`" in diagnostic,
+    )
+  }
+
   fun testEagerSuspendParametersRequireSuspendCallback() {
     val diagnostics =
       validate(

@@ -40,10 +40,25 @@ private constructor(
 
   fun location(binding: KaBinding): String? = declaration(binding.pointer)?.location
 
+  /** The captured text offset orders declarations by line and column without reading PSI. */
+  fun inSourceOrder(bindings: List<KaBinding>): List<KaBinding> {
+    fun identity(binding: KaBinding): SourcePointerIdentity? = declarations.firstNotNullOfOrNull {
+      it.sourceIdentity(binding.pointer)
+    }
+
+    return bindings.sortedWith(
+      compareBy(
+        { identity(it)?.file?.path ?: location(it) },
+        { identity(it)?.startOffset ?: Int.MAX_VALUE },
+        { it.mapKey?.annotationRender },
+      ),
+    )
+  }
+
   fun locationDiagnostic(binding: KaBinding): LocationDiagnostic {
     return LocationDiagnostic(
       location(binding) ?: binding.typeKey.render(short = true),
-      binding.renderDescriptionDiagnostic(short = true, underlineTypeKey = true),
+      "${binding.typeKey.render(short = true)} (${binding.label})",
     )
   }
 

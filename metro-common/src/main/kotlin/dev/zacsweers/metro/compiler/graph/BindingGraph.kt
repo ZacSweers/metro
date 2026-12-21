@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.graph
 
-import androidx.collection.MutableObjectIntMap
 import androidx.collection.MutableScatterMap
 import androidx.collection.ScatterMap
 import dev.zacsweers.metro.compiler.allElementsAreEqual
@@ -47,8 +46,6 @@ public interface BindingGraph<
   public operator fun get(key: TypeKey): Binding?
 
   public operator fun contains(key: TypeKey): Boolean
-
-  public fun TypeKey.dependsOn(other: TypeKey): Boolean
 }
 
 // TODO instead of implementing BindingGraph, maybe just make this a builder and have build()
@@ -82,7 +79,7 @@ public open class MutableBindingGraph<
     { _, _, _ ->
       emptySet()
     },
-  private val errorReporter: ErrorReporter<BindingStack> = ErrorReporter.throwing(),
+  private val errorReporter: ErrorReporter<Binding, BindingStack> = ErrorReporter.throwing(),
   private val missingBindingDiagnosticDetails:
     (key: TypeKey, requester: TypeKey?) -> MissingBindingHints =
     { _, _ ->
@@ -99,7 +96,7 @@ public open class MutableBindingGraph<
     },
   /** Renders duplicate-binding locations from the caller's captured source information. */
   private val bindingLocationDiagnostic: (Binding) -> LocationDiagnostic = {
-    it.renderLocationDiagnostic(short = true)
+    LocationDiagnostic(it.typeKey.render(short = true), null)
   },
   /**
    * Observes requests satisfied by bindings already in the graph. Dependency entries are created
@@ -124,13 +121,43 @@ public open class MutableBindingGraph<
    */
   private val reportsMissingKeyElsewhere: (TypeKey) -> Boolean = { false },
 ) : BindingGraph<Type, TypeKey, ContextualTypeKey, Binding, BindingStackEntry, BindingStack> {
-  // Populated by initial graph setup and prepareSeal().
-  override val bindings: MutableScatterMap<TypeKey, Binding> = MutableScatterMap(256)
-  private val bindingIndices = MutableObjectIntMap<TypeKey>()
+  /** A live view of the bindings populated during setup and [prepareSeal]. */
+  final override val bindings: ScatterMap<TypeKey, Binding>
+    field = MutableScatterMap<TypeKey, Binding>(256)
+
   private val reportedMissingKeys = mutableSetOf<TypeKey>()
 
   public var sealed: Boolean = false
     private set
+
+  /** Seals the graph on this thread. Use [prepareSeal] to run analysis on a worker. */
+  context(traceScope: TraceScope)
+  public fun seal(
+    roots: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
+    keep: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
+    shrinkUnusedBindings: Boolean = true,
+    ensureActive: () -> Unit = {},
+    validateBindings:
+      (
+        bindings: ScatterMap<TypeKey, Binding>,
+        stack: BindingStack,
+        roots: Map<ContextualTypeKey, BindingStackEntry>,
+        adjacency: GraphAdjacency<TypeKey>,
+      ) -> Unit =
+      { _, _, _, _ ->
+      },
+  ): FinishResult<TypeKey, BindingStackEntry> {
+    val prepared =
+      prepareSeal(
+        roots = roots,
+        keep = keep,
+        shrinkUnusedBindings = shrinkUnusedBindings,
+        ensureActive = ensureActive,
+        validateBindings = validateBindings,
+      )
+
+    return prepared.finish(prepared.analyze())
+  }
 
   /**
    * Resolves bindings and captures the graph data needed by worker analysis.
@@ -145,8 +172,7 @@ public open class MutableBindingGraph<
    * generation.
    *
    * [PreparedGraphSeal.finish] reports strict cycles to [errorReporter] and validates the reachable
-   * bindings. It also computes [bindingIndices] from the sorted order. A dependency whose index is
-   * later than its consumer requires deferred initialization.
+   * bindings. It then visits the sorted keys if the caller supplied [onSortedKey].
    *
    * @param onPopulated a callback for when the graph is fully populated but not yet validated.
    * @param validateBindings a callback to perform optional extra validation during finalization.
@@ -171,7 +197,7 @@ public open class MutableBindingGraph<
       { _, _, _, _ ->
         /* noop */
       },
-  ): PreparedGraphSeal<TypeKey> {
+  ): PreparedGraphSeal<TypeKey, BindingStackEntry> {
     val stack = newBindingStack()
 
     // Roots take precedence over matching keeps because their entries have more information.
@@ -288,7 +314,7 @@ public open class MutableBindingGraph<
       indexed.topologyOf(output, ensureActive)
     }
 
-    return object : PreparedGraphSeal<TypeKey>() {
+    return object : PreparedGraphSeal<TypeKey, BindingStackEntry>() {
       override val analysisInput: AnalysisInput = input
 
       context(traceScope: TraceScope)
@@ -296,39 +322,79 @@ public open class MutableBindingGraph<
         GraphAnalysis(analyzePreparedGraph(input, ensureActive), keysOf, topologyOf)
 
       context(traceScope: TraceScope)
-      override fun finish(output: AnalysisOutput): GraphTopology<TypeKey> =
+      override fun finish(output: AnalysisOutput): FinishResult<TypeKey, BindingStackEntry> =
         finish(GraphAnalysis(output, keysOf, topologyOf))
 
       context(traceScope: TraceScope)
-      override fun finish(analysis: GraphAnalysis<TypeKey>): GraphTopology<TypeKey> {
+      override fun finish(
+        analysis: GraphAnalysis<TypeKey>,
+      ): FinishResult<TypeKey, BindingStackEntry> {
         for (cycle in analysis.sortedCycles) {
           ensureActive()
           onSortedCycle(cycle)
         }
+
         val hardCycle = analysis.hardCycle
         if (hardCycle != null) {
-          reportHardCycle(hardCycle, stack, roots, ensureActive)
+          return reportHardCycle(hardCycle, roots, ensureActive)
         }
+
         val topo = checkNotNull(analysis.topology)
 
         // Validate bindings using the reachable adjacency from analysis.
         // This is more efficient as it only includes reachable bindings/edges.
         validateBindings(bindings, stack, roots, topo.adjacency)
 
-        trace("Compute binding indices") {
-          // If it depends itself or something that comes later in the topo sort, it
-          // must be deferred. This is how we handle cycles that are broken by deferrable
-          // types like Provider/Lazy/...
-          // O(1) ("does A depend on B?")
-          topo.sortedKeys.forEachIndexed { i, key ->
+        if (onSortedKey != null) {
+          for (key in topo.sortedKeys) {
             ensureActive()
-            bindingIndices.put(key, i)
-            onSortedKey?.invoke(key)
+            onSortedKey(key)
           }
         }
 
         return topo
       }
+    }
+  }
+
+  /**
+   * Builds a separate stack for each diagnostic. An unreachable binding has no path from a root, so
+   * it keeps the caller's [fallback] request when available.
+   */
+  public fun buildStackToRoot(
+    key: TypeKey,
+    routes: DiagnosticRoutes<Type, TypeKey, ContextualTypeKey, BindingStackEntry>,
+    fallback: BindingStack? = null,
+    ensureActive: () -> Unit = {},
+  ): BindingStack {
+    val stack = newBindingStack()
+    val route = stack.entriesToRoot(key, routes, ensureActive)
+    if (route.isEmpty() && fallback != null) {
+      return fallback.copy()
+    }
+
+    route.forEach(stack::push)
+    return stack
+  }
+
+  private fun BindingStack.entriesToRoot(
+    key: TypeKey,
+    routes: DiagnosticRoutes<Type, TypeKey, ContextualTypeKey, BindingStackEntry>,
+    ensureActive: () -> Unit,
+    missingEdges: Map<TypeKey, Map<TypeKey, ContextualTypeKey>> = emptyMap(),
+  ): List<BindingStackEntry> {
+    return routes.routeToRoot(key, ensureActive) { source, target ->
+      val binding = bindings.getValue(source)
+
+      // A missing edge records the required request when another request has a default.
+      val request =
+        missingEdges[source]?.get(target)
+          ?: binding.dependencies.first {
+            ensureActive()
+            it.typeKey == target
+          }
+
+      newBindingStackEntry(request, binding, routes.roots)
     }
   }
 
@@ -355,18 +421,7 @@ public open class MutableBindingGraph<
     for ((missing, fallback) in missingBindings) {
       ensureActive()
       val stack = newBindingStack()
-      val route =
-        routes.routeToRoot(missing, ensureActive) { source, target ->
-          val binding = bindings.getValue(source)
-          val request =
-            missingEdges[source]?.get(target)
-              ?: binding.dependencies.first {
-                ensureActive()
-                it.typeKey == target
-              }
-          stack.newBindingStackEntry(request, binding, roots)
-        }
-
+      val route = stack.entriesToRoot(missing, routes, ensureActive, missingEdges)
       if (route.isEmpty()) {
         stack.push(fallback)
       } else {
@@ -555,54 +610,32 @@ public open class MutableBindingGraph<
   /** Rebuilds diagnostic entries after worker analysis has found a strict cycle. */
   private fun reportHardCycle(
     cyclePath: List<TypeKey>,
-    stack: BindingStack,
     roots: Map<ContextualTypeKey, BindingStackEntry>,
     ensureActive: () -> Unit,
-  ): Nothing {
-    val entriesInCycle = buildList {
-      val size = cyclePath.size
-      for (i in 0..size) {
-        ensureActive()
-        val currentDep = cyclePath[i % size]
-        val prevReq =
-          if (i == 0) {
-            cyclePath.last()
-          } else {
-            cyclePath[i - 1]
-          }
-        val callingBinding = bindings.getValue(prevReq)
-        val contextKey =
-          callingBinding.dependencies.firstOrNull {
-            it.typeKey == currentDep && !it.isDeferrable
-          }
-            ?: reportCompilerBug(
-              "Found a hard cycle, but no scalar dependency exists from " +
-                "${prevReq.render(short = true)} to ${currentDep.render(short = true)}.",
-            )
-        add(stack.newBindingStackEntry(contextKey, callingBinding, roots))
-      }
+  ): FinishResult.HardCycle<BindingStackEntry> {
+    val stack = newBindingStack()
+    val nodeEntries = cyclePath.mapIndexed { index, currentDep ->
+      ensureActive()
+      val prevReq =
+        if (index == 0) {
+          cyclePath.last()
+        } else {
+          cyclePath[index - 1]
+        }
+      val callingBinding = bindings.getValue(prevReq)
+      val contextKey =
+        callingBinding.dependencies.firstOrNull {
+          it.typeKey == currentDep && !it.isDeferrable
+        }
+          ?: reportCompilerBug(
+            "Found a hard cycle, but no scalar dependency exists from " +
+              "${prevReq.render(short = true)} to ${currentDep.render(short = true)}.",
+          )
+
+      stack.newBindingStackEntry(contextKey, callingBinding, roots)
     }
 
     val suspendCycleKey = findSuspendCycleKey(cyclePath, bindings)
-    reportCycle(entriesInCycle, stack, suspendCycleKey)
-  }
-
-  private fun reportCycle(
-    fullCycle: List<BindingStackEntry>,
-    stack: BindingStack,
-    suspendCycleKey: TypeKey?,
-  ): Nothing {
-    // The cycle list closes back on its first key; the loop drawing makes that explicit, so drop
-    // the repeated final node.
-    val isSelfCycle = fullCycle.size == 2
-    val nodeEntries =
-      when {
-        isSelfCycle -> fullCycle.take(1)
-        fullCycle.size > 1 && fullCycle.last().typeKey == fullCycle.first().typeKey ->
-          fullCycle.dropLast(1)
-        else -> fullCycle
-      }
-
     val nodes = nodeEntries.map { entry ->
       CycleNode(
         name = entry.contextKey.toText(),
@@ -610,7 +643,17 @@ public open class MutableBindingGraph<
       )
     }
 
-    val entriesToReport = if (isSelfCycle) fullCycle.take(1) else fullCycle
+    // Close the trace on the first key. The cycle drawing already shows the loop.
+    val entriesToReport =
+      if (nodeEntries.size == 1) {
+        nodeEntries
+      } else {
+        nodeEntries + nodeEntries.first()
+      }
+
+    // Stacks put the latest request first. Match the trace order for navigation.
+    entriesToReport.asReversed().forEach(stack::push)
+
     val trace =
       DiagnosticSection.BindingTrace(
         graphName = stack.graphFqName.asString(),
@@ -663,7 +706,10 @@ public open class MutableBindingGraph<
             )
           },
       )
-    errorReporter.reportFatal(diagnostic, stack)
+
+    errorReporter.report(diagnostic, stack, cyclePath.map { bindings.getValue(it) })
+
+    return FinishResult.HardCycle(entriesToReport, diagnostic)
   }
 
   public fun replace(binding: Binding) {
@@ -693,6 +739,10 @@ public open class MutableBindingGraph<
     bindings: List<Binding>,
     bindingStack: BindingStack,
   ) {
+    if (bindings.size < 2) {
+      reportCompilerBug("Must have at least two locations to report duplicate bindings")
+    }
+
     val locations = bindings.map(bindingLocationDiagnostic)
     val notes = buildList {
       addAll(bindings.flatMap { it.diagnosticNotes }.distinct())
@@ -703,23 +753,7 @@ public open class MutableBindingGraph<
         add(Note.note("the duplicate bindings are all equal"))
       }
     }
-    reportDuplicateBindings(
-      key,
-      locations,
-      bindingStack,
-      notes,
-    )
-  }
 
-  public fun reportDuplicateBindings(
-    key: TypeKey,
-    locations: List<LocationDiagnostic>,
-    bindingStack: BindingStack,
-    extraNotes: List<Note> = emptyList(),
-  ) {
-    if (locations.size < 2) {
-      reportCompilerBug("Must have at least two locations to report duplicate bindings")
-    }
     val diagnostic =
       MetroDiagnostic(
         id = MetroDiagnosticId.DUPLICATE_BINDING,
@@ -740,13 +774,13 @@ public open class MutableBindingGraph<
             bindingStack.toTraceSection()?.let(::add)
           },
         notes =
-          extraNotes +
+          notes +
             Note.help(
               "remove or disambiguate the duplicate bindings (e.g. with distinct qualifiers), " +
                 "or use @IntoSet/@IntoMap if you intended a multibinding",
             ),
       )
-    errorReporter.report(diagnostic, bindingStack)
+    errorReporter.report(diagnostic, bindingStack, bindings)
   }
 
   /**
@@ -817,17 +851,12 @@ public open class MutableBindingGraph<
               },
             ),
       )
-    errorReporter.report(diagnostic, bindingStack)
+    errorReporter.report(diagnostic, bindingStack, directBindings + contributions)
   }
 
   override operator fun get(key: TypeKey): Binding? = bindings[key]
 
   override operator fun contains(key: TypeKey): Boolean = bindings.containsKey(key)
-
-  // Binding indices support constant-time checks after finalization.
-  override fun TypeKey.dependsOn(other: TypeKey): Boolean {
-    return bindingIndices[this] >= bindingIndices[other]
-  }
 
   public fun reportMissingBinding(typeKey: TypeKey, bindingStack: BindingStack) {
     if (reportsMissingKeyElsewhere(typeKey)) {

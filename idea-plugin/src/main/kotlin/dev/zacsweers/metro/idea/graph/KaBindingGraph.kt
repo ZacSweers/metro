@@ -22,7 +22,9 @@ import dev.zacsweers.metro.compiler.graph.BindingGraphValidator
 import dev.zacsweers.metro.compiler.graph.DerivedBindingDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.DiagnosticRoutes
 import dev.zacsweers.metro.compiler.graph.ErrorReporter
+import dev.zacsweers.metro.compiler.graph.FinishResult
 import dev.zacsweers.metro.compiler.graph.GraphAdjacency
+import dev.zacsweers.metro.compiler.graph.GraphTopology
 import dev.zacsweers.metro.compiler.graph.GraphValidationIssue
 import dev.zacsweers.metro.compiler.graph.MAX_DERIVED_BINDING_DEPTH
 import dev.zacsweers.metro.compiler.graph.MissingBindingHints
@@ -85,7 +87,7 @@ internal class KaBindingGraph(
 ) :
   // The TraceScope delegation supplies a no-op tracer for the shared graph phases.
   TraceScope by TraceScope.noop(),
-  ErrorReporter<KaBindingStack> {
+  ErrorReporter<KaBinding, KaBindingStack> {
 
   private val index = session.index
   private val context = queryContext.graphContext
@@ -120,7 +122,7 @@ internal class KaBindingGraph(
   private val bindingLookup
     get() = _bindingLookup ?: error("Binding lookup already cleared")
 
-  private val realGraph =
+  private val realGraph: KaMutableBindingGraph =
     KaMutableBindingGraph(
       newBindingStack = { KaBindingStack(graph) },
       newBindingStackEntry = { contextKey, callingBinding, roots ->
@@ -143,7 +145,7 @@ internal class KaBindingGraph(
             requestingKey,
             onMultibindingConflict = { conflict -> reportMultibindingConflict(conflict, stack) },
           ) { key, bindings ->
-            reportDuplicateBindings(key, bindings, stack)
+            realGraph.reportDuplicateBindings(key, bindings, stack)
           }
         for (binding in resolved) {
           ProgressManager.checkCanceled()
@@ -252,74 +254,46 @@ internal class KaBindingGraph(
       reportLazyAssistedFactory(factory, contextKey, null, diagnosticStack, sourcePointer)
     }
 
-    var reservedParentBindings: Map<KaTypeKey, KaBinding> = emptyMap()
-    var sealCompleted = false
-    val topology =
-      try {
-        val prepared =
-          realGraph.prepareSeal(
-            roots = roots,
-            keep = keeps,
-            shrinkUnusedBindings = options.shrinkUnusedBindings,
-            ensureActive = ProgressManager::checkCanceled,
-            validateBindings = ::validateBindings,
-          )
-        val topo = prepared.finish(prepared.analyze())
-        // The compiler stops before empty-multibinding reporting when the seal produced errors.
-        if (diagnostics.none { it.severity == MetroSeverity.ERROR }) {
-          reportEmptyMultibindings()
+    try {
+      val result =
+        realGraph.seal(
+          roots = roots,
+          keep = keeps,
+          shrinkUnusedBindings = options.shrinkUnusedBindings,
+          ensureActive = ProgressManager::checkCanceled,
+          validateBindings = ::validateBindings,
+        )
+      val topology =
+        when (result) {
+          is GraphTopology -> result
+          is FinishResult.HardCycle -> null
         }
-        sealCompleted = true
-        topo
-      } catch (_: SealAborted) {
-        sealCompleted = true
-        null
-      } finally {
-        // Skip copying parent reservations when cancellation interrupts the seal.
-        if (sealCompleted) {
-          reservedParentBindings = _bindingLookup?.reservedParentBindings?.toMap().orEmpty()
-        }
-        _bindingLookup = null
+
+      // The compiler stops before empty-multibinding reporting when the seal produced errors.
+      if (topology != null && diagnostics.none { it.severity == MetroSeverity.ERROR }) {
+        reportEmptyMultibindings()
       }
 
-    // The seal's ScatterMap is handed off directly. The graph adapter is discarded after seal,
-    // so nothing else can mutate it.
-    return KaGraphValidationResult.Completed(
-      context,
-      diagnostics.toList(),
-      topology,
-      realGraph.bindings,
-      suspendKeys,
-      reservedParentBindings,
-    )
-  }
-
-  // The bindings the in-flight report is about, attached to the next reported diagnostic. The
-  // shared core builds the diagnostic itself, so this is the only seam to carry them through.
-  private var pendingRelated: List<KaBinding> = emptyList()
-
-  override fun report(diagnostic: MetroDiagnostic, stack: KaBindingStack) {
-    diagnostics += KaGraphDiagnostic(diagnostic, stack.entries.toList(), pendingRelated)
-  }
-
-  override fun reportFatal(diagnostic: MetroDiagnostic, stack: KaBindingStack): Nothing {
-    report(diagnostic, stack)
-    throw SealAborted()
-  }
-
-  override fun flush() {}
-
-  private fun reportDuplicateBindings(
-    key: KaTypeKey,
-    bindings: List<KaBinding>,
-    stack: KaBindingStack,
-  ) {
-    pendingRelated = bindings
-    try {
-      realGraph.reportDuplicateBindings(key, bindings, stack)
+      // The graph adapter is discarded after sealing. Hand off its bindings without copying.
+      return KaGraphValidationResult.Completed(
+        context,
+        diagnostics.toList(),
+        topology,
+        realGraph.bindings,
+        suspendKeys,
+        bindingLookup.reservedParentBindings.toMap(),
+      )
     } finally {
-      pendingRelated = emptyList()
+      _bindingLookup = null
     }
+  }
+
+  override fun report(
+    diagnostic: MetroDiagnostic,
+    stack: KaBindingStack,
+    relatedBindings: List<KaBinding>,
+  ) {
+    diagnostics += KaGraphDiagnostic(diagnostic, stack.entries.toList(), relatedBindings)
   }
 
   /** Keys already reported as multibinding conflicts, so each key is reported once. */
@@ -341,7 +315,7 @@ internal class KaBindingGraph(
         sources.locationDiagnostic(requiresEntries),
       )
 
-    reportWithRelatedBindings(
+    report(
       diagnostic,
       KaBindingStack(graph),
       listOf(allowsEmpty, requiresEntries),
@@ -354,30 +328,24 @@ internal class KaBindingGraph(
     }
 
     // The IDE can locate parent contributions, so none are counted as unlocated.
-    pendingRelated = conflict.directBindings + conflict.contributions
-    try {
-      realGraph.reportMultibindingConflict(
-        key = conflict.key,
-        directBindings = conflict.directBindings,
-        contributions = conflict.contributions,
-        unlocatedContributionCount = 0,
-        isMap = conflict.isMap,
-        bindingStack = stack,
-      )
-    } finally {
-      pendingRelated = emptyList()
-    }
+    realGraph.reportMultibindingConflict(
+      key = conflict.key,
+      directBindings = conflict.directBindings,
+      contributions = conflict.contributions,
+      unlocatedContributionCount = 0,
+      isMap = conflict.isMap,
+      bindingStack = stack,
+    )
   }
 
   private fun reportEmptyMultibindings() {
     for (multibinding in pendingEmptyMultibindings) {
       ProgressManager.checkCanceled()
-      pendingRelated = listOf(multibinding)
-      try {
-        report(emptyMultibindingDiagnostic(multibinding.typeKey), KaBindingStack(graph))
-      } finally {
-        pendingRelated = emptyList()
-      }
+      report(
+        emptyMultibindingDiagnostic(multibinding.typeKey),
+        KaBindingStack(graph),
+        listOf(multibinding),
+      )
     }
   }
 
@@ -430,8 +398,9 @@ internal class KaBindingGraph(
           sources = sources,
           graphConsumers = graphConsumers,
           bindings = bindings,
+          reachableKeys = adjacency.forward.keys,
           runtimeCoroutinesAvailable = graph.runtimeCoroutinesAvailable,
-          report = ::reportWithRelatedBindings,
+          report = ::report,
         )
         .validate()
   }
@@ -521,13 +490,7 @@ internal class KaBindingGraph(
     related: List<KaBinding>,
   ) {
     val diagnostic = MetroDiagnostic(id = id, severity = MetroSeverity.ERROR, title = textOf(text))
-    pendingRelated = related.map { it.declarationBinding() }
-
-    try {
-      report(diagnostic, KaBindingStack(graph))
-    } finally {
-      pendingRelated = emptyList()
-    }
+    report(diagnostic, KaBindingStack(graph), related.map { it.declarationBinding() })
   }
 
   /** Fully qualified provider names, sorted so messages are stable. */
@@ -578,52 +541,37 @@ internal class KaBindingGraph(
       else -> null
     }
 
-  private fun reportWithRelatedBindings(
-    diagnostic: MetroDiagnostic,
-    stack: KaBindingStack,
-    related: List<KaBinding>,
-  ) {
-    pendingRelated = related
-    try {
-      report(diagnostic, stack)
-    } finally {
-      pendingRelated = emptyList()
-    }
-  }
-
   private fun reportDuplicateMapKey(
     binding: KaBinding.Multibinding,
     contributions: List<KaBinding>,
     stack: KaBindingStack,
     diagnosticRoutes: KaDiagnosticRoutes,
   ) {
-    val mapKeys = contributions.map { checkNotNull(it.mapKey) }
+    // Match the compiler's file and source order for the key, locations and navigation targets.
+    val ordered = sources.inSourceOrder(contributions)
+    val mapKeys = ordered.map { checkNotNull(it.mapKey) }
     val representative = mapKeys.first()
 
     val diagnosticStack = buildStackToRoot(binding.typeKey, diagnosticRoutes, stack)
-    val locationDiagnostics = contributions.map(sources::locationDiagnostic)
+    val locationDiagnostics = ordered.map(sources::locationDiagnostic)
     val locations = locationDiagnostics.map { it.toLocatedItem() }
-    pendingRelated = contributions
-    try {
-      report(
-        duplicateMapKeysDiagnostic(
-          typeKey = binding.typeKey,
-          mapKeyRender = representative.annotationRender,
-          locations = locations,
-          trace = diagnosticStack.toTraceSection(),
-          extraNotes =
-            buildList {
-              addAll(locationDiagnostics.flatMap { it.notes }.distinct())
-              if (mapKeys.all { it.unwrapValue }) {
-                add(unwrappedMapKeysNote(mapKeys.map { it.annotationRender }.distinct()))
-              }
-            },
-        ),
-        diagnosticStack,
-      )
-    } finally {
-      pendingRelated = emptyList()
-    }
+    report(
+      duplicateMapKeysDiagnostic(
+        typeKey = binding.typeKey,
+        mapKeyRender = representative.annotationRender,
+        locations = locations,
+        trace = diagnosticStack.toTraceSection(),
+        extraNotes =
+          buildList {
+            addAll(locationDiagnostics.flatMap { it.notes }.distinct())
+            if (mapKeys.all { it.unwrapValue }) {
+              add(unwrappedMapKeysNote(mapKeys.map { it.annotationRender }.distinct()))
+            }
+          },
+      ),
+      diagnosticStack,
+      ordered,
+    )
   }
 
   private fun reportIncompatibleScope(
@@ -669,20 +617,15 @@ internal class KaBindingGraph(
       requestingBinding?.typeKey?.toText()
         ?: roots[binding.typeKey]?.graphContext?.let { textOf(it, Style.EMPHASIS) }
     val assistedFactory = index.assistedFactoriesForTarget(binding.typeKey).firstOrNull()
-    val related = listOfNotNull(binding, requestingBinding, assistedFactory)
-    pendingRelated = related
-    try {
-      report(
-        invalidAssistedBindingDiagnostic(
-          assistedType = binding.typeKey.toText(),
-          injectionSite = injectionSite,
-          assistedFactory = assistedFactory?.typeKey?.toText(),
-        ),
-        diagnosticStack,
-      )
-    } finally {
-      pendingRelated = emptyList()
-    }
+    report(
+      invalidAssistedBindingDiagnostic(
+        assistedType = binding.typeKey.toText(),
+        injectionSite = injectionSite,
+        assistedFactory = assistedFactory?.typeKey?.toText(),
+      ),
+      diagnosticStack,
+      listOfNotNull(binding, requestingBinding, assistedFactory),
+    )
   }
 
   /** Inspect original assisted-target dependencies before their synthetic Provider wrapping. */
@@ -819,12 +762,7 @@ internal class KaBindingGraph(
       diagnosticStack.pop()
       diagnosticStack.push(firstEntry.withPointer(sourcePointer))
     }
-    pendingRelated = listOfNotNull(factory, requestingBinding)
-    try {
-      report(diagnostic, diagnosticStack)
-    } finally {
-      pendingRelated = emptyList()
-    }
+    report(diagnostic, diagnosticStack, listOfNotNull(factory, requestingBinding))
   }
 
   private data class LazyFactorySite(
@@ -836,31 +774,8 @@ internal class KaBindingGraph(
     key: KaTypeKey,
     diagnosticRoutes: KaDiagnosticRoutes,
     fallback: KaBindingStack,
-  ): KaBindingStack {
-    val route =
-      diagnosticRoutes.routeToRoot(
-        key,
-        createDependencyEntry = { callingKey, dependencyKey ->
-          val callingBinding = checkNotNull(realGraph.bindings[callingKey])
-          val contextKey =
-            callingBinding.dependencies.first { dependency ->
-              dependency.typeKey == dependencyKey
-            }
-          KaBindingStack.Entry.injectedAt(
-            contextKey,
-            callingBinding,
-            sources.location(callingBinding),
-          )
-        },
-        ensureActive = ProgressManager::checkCanceled,
-      )
-    if (route.isEmpty()) return fallback.copy()
-    val result = KaBindingStack(graph)
-    for (entry in route) {
-      result.push(entry)
-    }
-    return result
-  }
+  ): KaBindingStack =
+    realGraph.buildStackToRoot(key, diagnosticRoutes, fallback, ProgressManager::checkCanceled)
 
   private fun missingBindingDiagnosticDetails(typeKey: KaTypeKey): MissingBindingHints {
     val notes = mutableListOf<Note>()
@@ -921,9 +836,3 @@ internal class ReservedParentKey(
   val pointer: SmartPsiElementPointer<out PsiElement>,
   val binding: KaBinding,
 )
-
-/** Thrown by [KaBindingGraph.reportFatal] and caught by [KaBindingGraph.seal]. */
-private class SealAborted : RuntimeException() {
-  // Control flow only, so skip the expensive stack trace capture
-  override fun fillInStackTrace(): Throwable = this
-}

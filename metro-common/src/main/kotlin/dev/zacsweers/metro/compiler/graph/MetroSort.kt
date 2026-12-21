@@ -31,7 +31,7 @@ public data class GraphTopology<T>(
   val adjacency: GraphAdjacency<T>,
   val components: List<Component<T>>,
   val componentOf: ObjectIntMap<T>,
-)
+) : FinishResult<T, Nothing>
 
 /**
  * Result of building adjacency maps, containing both forward and reverse mappings.

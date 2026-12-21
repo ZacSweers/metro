@@ -43,11 +43,11 @@ Graph population uses a work queue instead of recursively resolving every depend
 
 Metro uses AndroidX scatter collections for graph indexes and contribution data that remain live throughout graph analysis and generation. These collections store entries in compact arrays rather than allocating a separate node for every entry.
 
-Each binding graph keeps its bindings and topological indexes in compact maps:
+Each binding graph keeps its bindings in a compact map:
 
 ```kotlin
-override val bindings = MutableScatterMap<TypeKey, Binding>(256)
-private val bindingIndices = MutableObjectIntMap<TypeKey>()
+final override val bindings: ScatterMap<TypeKey, Binding>
+  field = MutableScatterMap<TypeKey, Binding>(256)
 ```
 
 Compilation-wide contribution data also uses scatter maps and sets:

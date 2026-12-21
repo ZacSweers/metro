@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.graph
 
-import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticSpan
 import dev.zacsweers.metro.compiler.diagnostics.LocatedItem
 import dev.zacsweers.metro.compiler.diagnostics.Note
@@ -42,17 +41,6 @@ public interface BaseBinding<
    */
   public val isImplicitlyDeferrable: Boolean
     get() = contextualTypeKey.isDeferrable
-
-  public fun renderLocationDiagnostic(
-    short: Boolean = false,
-    shortLocation: Boolean = short || MetroOptions.SystemProperties.SHORTEN_LOCATIONS,
-    underlineTypeKey: Boolean = true,
-  ): LocationDiagnostic
-
-  public fun renderDescriptionDiagnostic(
-    short: Boolean = false,
-    underlineTypeKey: Boolean = false,
-  ): String
 }
 
 public data class LocationDiagnostic(

@@ -48,6 +48,9 @@ Changelog
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
+- **[IDEA]** Dependency cycle diagnostics now link to each binding in the cycle.
+- **[IDEA]** Duplicate map key diagnostics list contributions in source order, matching the compiler.
+- **[IDEA]** When an accessor or lifecycle callback requests a suspend binding, the diagnostic now shows how to make the request suspend or defer it.
 - **[IDEA]** The IDE now applies all `diagnostic-level` overrides in a module. Previously, only the last one took effect.
 
 ### Contributors

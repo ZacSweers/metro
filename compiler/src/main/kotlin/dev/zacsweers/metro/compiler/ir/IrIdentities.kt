@@ -107,8 +107,7 @@ private fun Variance.toProjectionVariance(): ProjectionVariance =
   }
 
 private class IrAnnotationReader(override val isJvm: Boolean) :
-  AnnotationReader<IrConstructorCall, IrElement, IrType> {
-  override val typeReader = IrTypeReader
+  AnnotationReader<IrConstructorCall, IrElement> {
 
   override fun classId(annotation: IrConstructorCall): String =
     annotation.annotationClass.classIdOrFail.asString()
@@ -128,13 +127,13 @@ private class IrAnnotationReader(override val isJvm: Boolean) :
   override fun unsignedKinds(annotation: IrConstructorCall): List<ConstantKind?> =
     annotation.symbol.owner.parameters.map { it.type.unsignedKindOrNull() }
 
-  override fun value(value: IrElement): AnnotationValueNode<IrConstructorCall, IrElement, IrType> =
+  override fun value(value: IrElement): AnnotationValueNode<IrConstructorCall, IrElement> =
     when (value) {
       is IrConst ->
         AnnotationValueNode.Constant(ConstantKind.valueOf(value.kind.asString), value.value)
       is IrConstructorCall -> AnnotationValueNode.Nested(value)
       is IrVararg -> AnnotationValueNode.Array(value.elements)
-      is IrClassReference -> AnnotationValueNode.ClassLiteral(value.classType)
+      is IrClassReference -> AnnotationValueNode.ClassLiteral(value.classType.typeIdentity())
       is IrGetEnumValue ->
         AnnotationValueNode.EnumEntry(
           value.symbol.owner.parentAsClass.classIdOrFail.asString(),
