@@ -26,6 +26,7 @@ import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.forOwner
 import dev.zacsweers.metro.compiler.fir.hasMetroDefault
 import dev.zacsweers.metro.compiler.fir.hasOrigin
+import dev.zacsweers.metro.compiler.fir.injectedFunctionSource
 import dev.zacsweers.metro.compiler.fir.isAnnotatedInject
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isCompanion
@@ -191,6 +192,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
         }
       }
       .apply {
+        injectedFunctionSource = function
         replaceAnnotationsSafe(
           session,
           buildList {

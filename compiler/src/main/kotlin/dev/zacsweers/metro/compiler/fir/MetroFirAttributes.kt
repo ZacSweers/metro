@@ -8,6 +8,7 @@ import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataRegistry
+import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 
@@ -27,6 +28,9 @@ internal object MetroFirAttributes {
    * members from metadata, so Metro publishes their bindings through a mirror.
    */
   object IsAttachedExtensionMember : FirDeclarationDataKey()
+
+  /** The exact top-level function represented by a generated injectable class. */
+  object InjectedFunctionSource : FirDeclarationDataKey()
 }
 
 internal var FirClass.isExtensionGenerated: Boolean? by
@@ -58,3 +62,9 @@ internal val IrSimpleFunction.isAttachedExtensionMember: Boolean
 
 internal val IrClass.isExtensionGenerated: Boolean
   get() = (metadata as? FirMetadataSource.Class)?.fir?.isExtensionGenerated == true
+
+internal var FirClass.injectedFunctionSource: FirNamedFunctionSymbol? by
+  FirDeclarationDataRegistry.data(MetroFirAttributes.InjectedFunctionSource)
+
+internal val IrClass.injectedFunctionSource: FirNamedFunctionSymbol?
+  get() = (metadata as? FirMetadataSource.Class)?.fir?.injectedFunctionSource
