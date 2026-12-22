@@ -4,28 +4,34 @@ package dev.zacsweers.metro.compiler.ir.graph.sharding
 
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
+import dev.zacsweers.metro.compiler.ir.graph.ShardLayout
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 
-/** Models a generated shard class. */
-internal data class Shard(
+/** A shard's declarations. Small graphs store all properties on the graph itself. */
+internal class Shard(
   val index: Int,
   val shardClass: IrClass,
-  val bindings: List<ShardBinding>,
+  val layout: ShardLayout,
+  /** The field on the graph that holds this shard. Null when the graph is the shard. */
+  val field: IrProperty? = null,
   /** Properties owned by this shard, keyed by binding contextual type key. */
   val properties: Map<IrContextualTypeKey, ShardProperty>,
   /** Graph parameter in the shard constructor. Null for graph-as-shard and independent shards. */
-  var graphParam: IrValueParameter?,
+  val graphParam: IrValueParameter? = null,
   /**
-   * Graph property field on the shard class for storing the graph reference. Null for
-   * graph-as-shard and for nested shards that don't need the graph after construction.
+   * Allocate the graph field when a route outside the constructor first needs it. A constructor can
+   * pass its parameter to a helper without storing it on the shard.
    */
-  var graphProperty: IrProperty?,
-  /** True if this shard is the graph class itself (no nested shard class). */
-  val isGraphAsShard: Boolean,
+  val graphProperty: Lazy<IrProperty>? = null,
   /** Shared by binding properties and their initializer getters. */
   val propertyNameAllocator: NameAllocator,
   /** Name allocator for nested classes in this shard (e.g., SwitchingProvider). */
   val classNameAllocator: NameAllocator,
-)
+) {
+  val isGraphAsShard: Boolean = field == null
+
+  val bindings: List<ShardBinding>
+    get() = layout.bindings
+}

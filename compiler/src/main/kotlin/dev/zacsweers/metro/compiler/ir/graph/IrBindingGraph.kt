@@ -63,6 +63,7 @@ import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
 import dev.zacsweers.metro.compiler.ir.annotationArgumentOrDefault
 import dev.zacsweers.metro.compiler.ir.annotationsIn
+import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.getAnnotation
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
 import dev.zacsweers.metro.compiler.ir.hasErrorTypes
@@ -191,6 +192,19 @@ internal class IrBindingGraph(
   /** Returns true if the binding for [typeKey] transitively requires a suspend context. */
   internal fun isTransitivelySuspend(typeKey: IrTypeKey): Boolean =
     typeKey in transitivelySuspendKeys
+
+  /**
+   * Determines whether generating a binding needs a suspend context. This controls provider fields,
+   * scoping with SuspendDoubleCheck and cycle breaking with SuspendDelegateFactory.
+   */
+  internal fun isSuspend(binding: IrBinding, key: IrContextualTypeKey): Boolean {
+    // Building a map of suspend providers doesn't invoke its contributions.
+    if (binding is IrBinding.Multibinding && key.isMapSuspendProvider) {
+      return false
+    }
+
+    return binding.isSuspend || isTransitivelySuspend(binding.typeKey)
+  }
 
   internal fun dependencyRequiresSuspend(contextKey: IrContextualTypeKey): Boolean {
     if (!isTransitivelySuspend(contextKey.typeKey) || contextKey.isDeferrable) return false
@@ -405,6 +419,11 @@ internal class IrBindingGraph(
 
   /** This graph's reads grouped by dependency and the bindings that consume it. */
   private val parentReadCandidates = mutableMapOf<IrContextualTypeKey, MutableSet<IrTypeKey?>>()
+
+  // A child can reuse a run of parent contributions even when the complete collection differs.
+  private val collectionRequests = mutableSetOf<IrContextualTypeKey>()
+
+  fun requestsCollection(key: IrContextualTypeKey): Boolean = key in collectionRequests
 
   /** How many ancestors in a row declare each binding the same way, cached by key. */
   private val sharedDepths = mutableMapOf<IrTypeKey, Int>()
@@ -682,7 +701,8 @@ internal class IrBindingGraph(
       return
     }
     val isWorthSharing = binding.dependencies.isNotEmpty() && sharedDepth(binding) > 0
-    if (isWorthSharing) {
+    val mayReuseChunk = binding is IrBinding.Multibinding && binding.needsChunks(options)
+    if (isWorthSharing || mayReuseChunk) {
       parentReadCandidates.getOrPut(contextKey) { mutableSetOf() }.add(callingBinding?.typeKey)
     }
   }
@@ -694,7 +714,9 @@ internal class IrBindingGraph(
     }
     val rootKeys = buildRootKeys()
     for ((contextKey, consumers) in parentReadCandidates) {
-      val build = ancestorBuilds[contextKey.typeKey] ?: continue
+      val build = ancestorBuilds[contextKey.typeKey]
+      val binding = realGraph.bindings[contextKey.typeKey]
+      val mayReuseChunk = binding is IrBinding.Multibinding && binding.needsChunks(options)
       for (consumer in consumers) {
         // Dropped hoists aren't roots when reporting reads to the next ancestor.
         val isReachableRead =
@@ -706,6 +728,14 @@ internal class IrBindingGraph(
         if (!isReachableRead) {
           continue
         }
+        if (mayReuseChunk) {
+          collectionRequests.add(contextKey.canonicalize())
+        }
+
+        if (build == null) {
+          continue
+        }
+
         val consumerBuild = ancestorBuilds[consumer]
         parentReader!!.markShared(
           build.target,
@@ -796,7 +826,7 @@ internal class IrBindingGraph(
     val sortedKeys: List<IrTypeKey>,
     val deferredTypes: Set<IrTypeKey>,
     val reachableKeys: Set<IrTypeKey>,
-    val shardGroups: List<List<IrTypeKey>>?,
+    val componentGroups: List<List<IrTypeKey>>?,
     // Map of unused keys to graph inputs, if available
     val unusedKeys: Map<IrTypeKey, IrBinding.BoundInstance?>,
     val hasErrors: Boolean,
@@ -807,7 +837,7 @@ internal class IrBindingGraph(
           sortedKeys = emptyList(),
           deferredTypes = emptySet(),
           reachableKeys = emptySet(),
-          shardGroups = emptyList(),
+          componentGroups = null,
           unusedKeys = emptyMap(),
           hasErrors = true,
         )
@@ -1079,15 +1109,12 @@ internal class IrBindingGraph(
       unusedKeys = emptyMap()
     }
 
-    val shardGroups =
-      trace("compute shard groups") {
-        val maxPerShard = metroContext.options.keysPerGraphShard
-        val enableSharding = metroContext.options.enableGraphSharding
-        if (enableSharding && topologyResult.adjacency.forward.size > maxPerShard) {
-          topologyResult.partitionBySCCs(maxPerShard)
-        } else {
-          null
-        }
+    // Keep cycles together. Shard sizing depends on how many properties each key needs.
+    val componentGroups =
+      if (options.enableGraphSharding && topologyResult.components.any { it.vertices.size > 1 }) {
+        topologyResult.partitionBySCCs(keysPerGraphShard = 1)
+      } else {
+        null
       }
 
     // Flush any remaining collected errors
@@ -1100,7 +1127,7 @@ internal class IrBindingGraph(
       sortedKeys = sortedKeys,
       deferredTypes = deferredTypes,
       reachableKeys = reachableKeys,
-      shardGroups = shardGroups,
+      componentGroups = componentGroups,
       unusedKeys = unusedKeys,
       hasErrors = hasErrors,
     )

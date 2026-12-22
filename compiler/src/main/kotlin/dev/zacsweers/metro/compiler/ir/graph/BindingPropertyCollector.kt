@@ -56,12 +56,6 @@ internal class BindingPropertyCollector(
      * GETTER properties when accessed via Provider (e.g., multibindings with factoryRefCount > 0).
      */
     val isProviderType: Boolean = propertyKind == PropertyKind.FIELD,
-    /**
-     * The switching ID for this property when using switching providers mode. IDs are unique within
-     * the synchronous or suspend provider flavor and are only assigned to eligible FIELD
-     * properties. Null means this property does not use a switching provider.
-     */
-    val switchingId: Int? = null,
   )
 
   data class Result(
@@ -69,6 +63,8 @@ internal class BindingPropertyCollector(
     val cachedProviderContextKeys: Set<IrContextualTypeKey>,
     /** The keys of [cachedRequests] that something reads. Unread ones need no property. */
     val usedCachedRequests: Set<IrContextualTypeKey>,
+    /** A map of providers and a map of values need separate helpers even for the same entries. */
+    val chunkedCollections: Set<IrContextualTypeKey>,
   )
 
   /**
@@ -103,6 +99,7 @@ internal class BindingPropertyCollector(
    * Provider<V>>.
    */
   private val nodes = HashMap<IrContextualTypeKey, Node>(INITIAL_VALUE)
+  private val chunkedCollections = mutableSetOf<IrContextualTypeKey>()
 
   /**
    * For map multibindings, tracks which contextual variants have been accessed. This allows us to
@@ -160,10 +157,6 @@ internal class BindingPropertyCollector(
     return hasProviderValues && binding.sourceBindings.isNotEmpty()
   }
 
-  /** Counters for assigning IDs within each switching provider flavor. */
-  private var nextSwitchingProviderId = 0
-  private var nextSwitchingSuspendProviderId = 0
-
   /**
    * Plain included accessors share a provider class when ordinary factories need their values. This
    * applies with or without switching providers.
@@ -184,7 +177,7 @@ internal class BindingPropertyCollector(
    * for the initial field value, the setDelegate call will use the appropriate switching provider
    * when a switchingId is assigned.
    */
-  private fun shouldUseSwitchingProvider(binding: IrBinding, propertyKind: PropertyKind): Boolean {
+  fun shouldUseSwitchingProvider(binding: IrBinding, propertyKind: PropertyKind): Boolean {
     if (propertyKind != PropertyKind.FIELD) {
       return false
     }
@@ -217,18 +210,6 @@ internal class BindingPropertyCollector(
       is CustomWrapper,
       is ConstructorInjected,
       is Provided -> true
-    }
-  }
-
-  private fun allocateSwitchingId(
-    binding: IrBinding,
-    propertyKind: PropertyKind,
-  ): Int? {
-    if (!shouldUseSwitchingProvider(binding, propertyKind)) return null
-    return if (binding.isSuspendInGraph) {
-      nextSwitchingSuspendProviderId++
-    } else {
-      nextSwitchingProviderId++
     }
   }
 
@@ -373,7 +354,6 @@ internal class BindingPropertyCollector(
             contextualTypeKey = targetBinding.contextualTypeKey,
             // Assisted-inject factories don't implement Provider
             isProviderType = false,
-            switchingId = allocateSwitchingId(targetBinding, PropertyKind.FIELD),
           )
         keysWithBackingProperties[targetBinding.contextualTypeKey] = prop
         assistedTargetProperties += prop
@@ -407,6 +387,7 @@ internal class BindingPropertyCollector(
       initOrder = orderedProperties,
       cachedProviderContextKeys = cachedProviderContextKeys,
       usedCachedRequests = usedCachedRequests,
+      chunkedCollections = chunkedCollections,
     )
   }
 
@@ -427,6 +408,10 @@ internal class BindingPropertyCollector(
       return
     }
     val node = nodes.getOrPut(contextKey) { Node(binding) }
+
+    if (binding is IrBinding.Multibinding && binding.needsChunks(metroContext.options)) {
+      chunkedCollections += contextKey
+    }
 
     // Track assisted-inject target usage. Only targets used by multiple Assisted bindings
     // need FIELD properties for sharing. Single-use targets are inlined.
@@ -458,10 +443,9 @@ internal class BindingPropertyCollector(
         } else {
           knownPropertyType
         }
-      val switchingId = allocateSwitchingId(binding, propertyKind)
 
       keysWithBackingProperties[contextKey] =
-        CollectedProperty(binding, propertyKind, contextKey, isProviderType, switchingId)
+        CollectedProperty(binding, propertyKind, contextKey, isProviderType)
       // Still process dependencies even for known property types
     }
 
@@ -508,14 +492,12 @@ internal class BindingPropertyCollector(
             contextKey
           }
         val propertyKind = providerPropertyKind(binding, contextKey)
-        val switchingId = allocateSwitchingId(binding, propertyKind)
         keysWithBackingProperties[propertyContextKey] =
           CollectedProperty(
             binding,
             propertyKind,
             propertyContextKey,
             isProviderType = true,
-            switchingId = switchingId,
           )
       } else if (needsSharedGetter() || servesChildAlias) {
         if (binding.isSuspendInGraph) {
@@ -527,7 +509,6 @@ internal class BindingPropertyCollector(
               propertyKind,
               contextKey,
               isProviderType = true,
-              switchingId = allocateSwitchingId(binding, propertyKind),
             )
         } else {
           keysWithBackingProperties[contextKey] =

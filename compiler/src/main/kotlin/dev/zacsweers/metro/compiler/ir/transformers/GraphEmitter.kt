@@ -51,7 +51,6 @@ import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
-import dev.zacsweers.metro.compiler.tracing.diagnosticTag
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.ir.builders.irBlockBody
 import org.jetbrains.kotlin.ir.builders.irCallConstructor
@@ -89,17 +88,12 @@ internal class GraphEmitter(
   /**
    * Generates a dependency graph implementation from a validated [ValidationResult].
    *
-   * This phase runs after all graphs have been validated. It generates parent graphs first, then
-   * children, so that children can resolve property access tokens against the parent's finalized
-   * [BindingPropertyContext].
-   *
-   * @param validationResult The validation result to generate
-   * @param parentBindingContext Parent graph's binding property context for hierarchical lookup.
-   *   Null for root graphs.
+   * Once validation finishes, generate parents first. Children can then resolve their binding
+   * tokens against the properties declared by each ancestor.
    */
   fun generateDependencyGraph(
     validationResult: ValidationResult,
-    parentBindingContext: BindingPropertyContext?,
+    parentBindingContext: BindingPropertyContext? = null,
   ) {
     val node = validationResult.node
     val metroGraph = node.metroGraphOrFail
@@ -115,27 +109,21 @@ internal class GraphEmitter(
         // Generate this graph's implementation. The generator's constructor does non-trivial
         // work (name-allocator preallocation over graph properties/nested classes), so trace it
         // separately from generate() to keep that cost visible instead of an opaque leading gap.
-        val generator =
+        val bindings =
           trace("Construct IrGraphGenerator") {
-            IrGraphGenerator(
-              metroContext = metroContext,
-              traceScope = this,
-              diagnosticTag = metroGraph.diagnosticTag,
-              node = node,
-              graphClass = metroGraph,
-              bindingGraph = validationResult.bindingGraph,
-              sealResult = validationResult.sealResult,
-              metroDeclarations = metroDeclarations,
-              graphExtensionImpls = validationResult.graphExtensionImpls,
-              runtimeTracingAvailability = runtimeTracingAvailability,
-              parentBindingContext = parentBindingContext,
-            )
-          }
-        val bindingPropertyContext = generator.generate()
+              IrGraphGenerator(
+                metroContext = metroContext,
+                traceScope = this,
+                validationResult = validationResult,
+                metroDeclarations = metroDeclarations,
+                runtimeTracingAvailability = runtimeTracingAvailability,
+                parentBindingContext = parentBindingContext,
+              )
+            }
+            .generate()
 
-        // Generate child graphs with this graph's binding context as their parent
         for (childResult in validationResult.childValidationResults) {
-          generateDependencyGraph(childResult, parentBindingContext = bindingPropertyContext)
+          generateDependencyGraph(childResult, bindings)
         }
       } catch (e: Exception) {
         if (e is ExitProcessingException) {

@@ -41,6 +41,8 @@ Changelog
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.
 - **[IR]** Fix Hilt entry points leaking into graphs with similarly named scopes such as `Feature.Scope` and `Feature_Scope`.
+- **[IR]** Fix a compiler crash when a sharded graph exposes a factory input or a parent graph's binding as a `javax.inject.Provider`.
+- **[IR]** Fix graphs exceeding `keysPerGraphShard` when a binding needs both Metro and `javax.inject` providers.
 - **[IR]** Fix a compiler crash when an unwrapped map key uses its default value.
 - **[IR]** Ignore Dagger's `@BindsOptionalOf` when Dagger interop is disabled so Metro generates the graph accessor.
 - **[IR]** Report duplicate bindings instead of crashing when two accessors on the same `@Includes` input supply the same binding, such as `Lazy<T>` and `T`.

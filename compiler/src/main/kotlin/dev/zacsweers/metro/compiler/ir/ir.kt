@@ -103,7 +103,6 @@ import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrTypeParameter
 import org.jetbrains.kotlin.ir.declarations.IrTypeParametersContainer
-import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.IrBlockBody
@@ -115,9 +114,7 @@ import org.jetbrains.kotlin.ir.expressions.IrConstKind
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrFunctionExpression
-import org.jetbrains.kotlin.ir.expressions.IrGetField
 import org.jetbrains.kotlin.ir.expressions.IrGetObjectValue
-import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.expressions.IrMemberAccessExpression
 import org.jetbrains.kotlin.ir.expressions.IrStatementOrigin
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperator
@@ -132,7 +129,6 @@ import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.overrides.isEffectivelyPrivate
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
-import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
 import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
 import org.jetbrains.kotlin.ir.symbols.IrPropertySymbol
 import org.jetbrains.kotlin.ir.symbols.IrScriptSymbol
@@ -195,8 +191,6 @@ import org.jetbrains.kotlin.ir.util.properties
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.ir.util.simpleFunctions
 import org.jetbrains.kotlin.ir.util.superClass
-import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
-import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
 import org.jetbrains.kotlin.load.java.JavaDescriptorVisibilities
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
@@ -3234,48 +3228,3 @@ fun DescriptorVisibility.isVisibleOutside() =
   this != DescriptorVisibilities.PRIVATE &&
     this != DescriptorVisibilities.PRIVATE_TO_THIS &&
     this != DescriptorVisibilities.INVISIBLE_FAKE
-
-/** Counts how many times anything inside this element reads [value]. */
-internal fun IrElement.countValueReads(value: IrValueDeclaration): Int {
-  var count = 0
-  transformChildrenVoid(
-    object : IrElementTransformerVoid() {
-      override fun visitGetValue(expression: IrGetValue): IrExpression {
-        if (expression.symbol == value.symbol) {
-          count++
-        }
-        return super.visitGetValue(expression)
-      }
-    },
-  )
-  return count
-}
-
-/** Replaces every read of [value] inside this element with the result of [replacement]. */
-internal fun IrElement.replaceValueReads(
-  value: IrValueDeclaration,
-  replacement: () -> IrExpression,
-) {
-  transformChildrenVoid(
-    object : IrElementTransformerVoid() {
-      override fun visitGetValue(expression: IrGetValue): IrExpression {
-        if (expression.symbol == value.symbol) {
-          return replacement()
-        }
-        return super.visitGetValue(expression)
-      }
-    },
-  )
-}
-
-/** Visits every field read inside this element, including reads in nested classes. */
-internal fun IrElement.forEachFieldRead(action: (IrFieldSymbol) -> Unit) {
-  transformChildrenVoid(
-    object : IrElementTransformerVoid() {
-      override fun visitGetField(expression: IrGetField): IrExpression {
-        action(expression.symbol)
-        return super.visitGetField(expression)
-      }
-    },
-  )
-}

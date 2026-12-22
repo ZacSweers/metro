@@ -7,7 +7,7 @@ interface AppGraph {
       field = DelegateFactory<String>()
 
     private val provideLongProvider: Provider<Long>
-      field = provider<Provider<Long>, Long>(delegate = SwitchingProvider<Long>(graph = <this>, id = 1))
+      field = provider<Provider<Long>, Long>(delegate = SwitchingProvider<Long>(graph = <this>, id = 0))
 
     private class SwitchingProvider<T : Any?> : Provider<T> {
       private val graph: Impl
@@ -27,8 +27,8 @@ interface AppGraph {
           val tmp0_id: Int = <this>.#id
           val tmp1_graph: AppGraph.Impl = <this>.#graph
           when {
-            EQEQ(arg0 = tmp0_id, arg1 = 0) -> tmp1_graph.provideString(int = tmp1_graph.provideInt(), long = lazy<Provider<Long>, Long>(provider = tmp1_graph.#provideLongProvider)) /*as T */
-            EQEQ(arg0 = tmp0_id, arg1 = 1) -> tmp1_graph.provideLong(string = tmp1_graph.#provideStringProvider.invoke()) /*as T */
+            EQEQ(arg0 = tmp0_id, arg1 = 0) -> tmp1_graph.provideLong(string = tmp1_graph.#provideStringProvider.invoke()) /*as T */
+            EQEQ(arg0 = tmp0_id, arg1 = 1) -> tmp1_graph.provideString(int = tmp1_graph.provideInt(), long = lazy<Provider<Long>, Long>(provider = tmp1_graph.#provideLongProvider)) /*as T */
             else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
           }
         }
@@ -40,7 +40,7 @@ interface AppGraph {
       super/*Any*/()
       /* <init>() */
 
-      setDelegate<String>(delegateFactory = <this>.#provideStringProvider, delegate = provider<Provider<String>, String>(delegate = SwitchingProvider<String>(graph = <this>, id = 0)))
+      setDelegate<String>(delegateFactory = <this>.#provideStringProvider, delegate = provider<Provider<String>, String>(delegate = SwitchingProvider<String>(graph = <this>, id = 1)))
     }
 
     override val long: Long

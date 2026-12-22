@@ -10,9 +10,9 @@ import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
 import org.jetbrains.kotlin.ir.declarations.IrClass
 
 /**
- * Places multibinding helpers by the number of additions they generate. The property shard planner
- * counts a whole collection as one key and may omit all its inlined entries. Each helper uses the
- * space left after counting the shard's properties and earlier helpers.
+ * A collection can have one property and hundreds of inlined entries. Count a helper's additions
+ * against the space left after the class's properties and earlier helpers. Calls to an ancestor's
+ * helper use no local space.
  */
 internal class MultibindingShards(
   private val context: IrMetroContext,
@@ -27,12 +27,12 @@ internal class MultibindingShards(
     private set
 
   /** Lets helpers that don't fit in their own class go into the graph's property shards. */
-  fun registerShards(result: ShardResult) {
-    for (shard in result.shards) {
+  fun registerShards(shards: List<Shard>) {
+    for (shard in shards) {
       used[shard.shardClass] = shard.properties.size
 
       val hasRoom = shard.properties.size < context.options.keysPerGraphShard
-      if (!result.isGraphAsShard && hasRoom) {
+      if (!shard.isGraphAsShard && hasRoom) {
         available.add(shard.shardClass)
       }
     }

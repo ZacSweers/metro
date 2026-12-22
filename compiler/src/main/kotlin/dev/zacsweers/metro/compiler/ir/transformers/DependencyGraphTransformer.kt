@@ -205,7 +205,7 @@ internal class DependencyGraphTransformer(
     for (root in roots) {
       root.tree.process {
         if (!root.validation.hasErrors) {
-          emitter.generateDependencyGraph(root.validation, parentBindingContext = null)
+          emitter.generateDependencyGraph(root.validation)
         }
       }
     }

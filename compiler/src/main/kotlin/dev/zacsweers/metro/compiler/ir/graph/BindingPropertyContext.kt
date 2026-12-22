@@ -7,9 +7,16 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.canonicalize
+import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irLazy
+import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
+import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
+import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
+import dev.zacsweers.metro.compiler.reportCompilerBug
+import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.IrType
 
 /**
@@ -41,22 +48,66 @@ internal data class BindingProperty(
  * Supports hierarchical lookup through parent contexts for extension graphs. When a property is
  * found in a parent context, the returned [BindingProperty] includes the
  * [BindingProperty.ownerGraphKey] to indicate which ancestor owns the property.
- *
- * @property bindingGraph The binding graph for this context
- * @property sortedKeys This graph's keys in dependency order. Used to compare bindings with the
- *   parent graph.
- * @property graphKey The type key of the graph this context belongs to. Used to populate
- *   [BindingProperty.ownerGraphKey] when properties are found via parent lookup.
- * @property parent Optional parent context for hierarchical lookup in extension graphs
  */
 internal class BindingPropertyContext(
-  private val bindingGraph: IrBindingGraph,
-  private val sortedKeys: List<IrTypeKey>,
-  private val graphKey: IrTypeKey? = null,
+  graph: ValidationResult,
   private val parent: BindingPropertyContext? = null,
 ) {
+  private val graphKey = graph.node.typeKey
+  private val bindingGraph = graph.bindingGraph
+  private val sortedKeys = graph.sealResult.sortedKeys
+
+  private var parentProperty: IrProperty? = null
+
   private val properties = mutableMapOf<IrContextualTypeKey, IrProperty>()
   private val shardProperties = mutableMapOf<IrContextualTypeKey, IrProperty>()
+
+  // A parent's multibinding helpers need to know which children can reuse them.
+  private var pendingChildren: MutableMap<IrBindingGraph, BindingPropertyContext>? = null
+
+  fun prepareChild(graph: ValidationResult): BindingPropertyContext {
+    val children =
+      pendingChildren
+        ?: mutableMapOf<IrBindingGraph, BindingPropertyContext>().also {
+          pendingChildren = it
+        }
+
+    return children.getOrPut(graph.bindingGraph) { BindingPropertyContext(graph, this) }
+  }
+
+  /** Release the parent's reference as soon as the child starts generating its own properties. */
+  fun child(graph: ValidationResult): BindingPropertyContext =
+    pendingChildren?.remove(graph.bindingGraph) ?: BindingPropertyContext(graph, this)
+
+  /** Factory parameters can request either the parent implementation or its source interface. */
+  context(metro: IrMetroContext)
+  fun registerParent(type: IrType, property: IrProperty) {
+    parentProperty = property
+    put(IrContextualTypeKey(IrTypeKey(type)), property)
+
+    val implementation = type.rawTypeOrNull() ?: return
+    val source = implementation.sourceGraphIfMetroGraph
+    if (source != implementation) {
+      put(IrContextualTypeKey(IrTypeKey(source)), property)
+    }
+  }
+
+  /** Each extension stores its immediate parent, even when it lives outside the parent class. */
+  context(scope: IrBuilderWithScope)
+  fun ancestor(graph: IrExpression, key: IrTypeKey): IrExpression {
+    var current = this
+    var instance = graph
+    while (true) {
+      val property = current.parentProperty ?: break
+      current = current.parent ?: break
+      instance = scope.irGetProperty(instance, property)
+      if (current.graphKey == key) {
+        return instance
+      }
+    }
+
+    reportCompilerBug("No ancestor graph property chain found for $key")
+  }
 
   /** A builder helper and the graph or shard instance it reads its entries from. */
   class MultibindingChunk(
@@ -67,7 +118,8 @@ internal class BindingPropertyContext(
     val needsGraphParameter: Boolean,
   )
 
-  // The builder type distinguishes direct collections from each of the factory variants.
+  // A direct map and its provider use different builders. A child can skip an incompatible
+  // helper on its parent and still reuse one from its grandparent.
   private val chunks by irLazy { mutableMapOf<IrType, MutableMap<IrTypeKey, MultibindingChunk>>() }
 
   /** Records a helper so extension graphs can find it with [reusableChunk]. */
@@ -83,12 +135,16 @@ internal class BindingPropertyContext(
    * [start] so an insertion only invalidates the helper it splits. A child can also replace a
    * dependency of an inherited entry without changing the entry's key.
    */
-  fun reusableChunk(builderType: IrType, entries: List<IrBinding>, start: Int): MultibindingChunk? {
-    val first = entries[start].typeKey
+  fun reusableChunk(
+    builderType: IrType,
+    entries: List<IrTypeKey>,
+    start: Int,
+  ): MultibindingChunk? {
+    val first = entries[start]
     var ancestor = parent
     while (ancestor != null) {
       val chunk = ancestor.chunks[builderType]?.get(first)
-      if (chunk != null && matchesChunk(ancestor, chunk, entries, start)) {
+      if (chunk != null && matchesEntries(ancestor, chunk.keys, start, entries)) {
         return chunk
       }
 
@@ -98,18 +154,19 @@ internal class BindingPropertyContext(
     return null
   }
 
-  private fun matchesChunk(
+  /** Reuse requires the same entries in the same order with the same dependencies. */
+  fun matchesEntries(
     ancestor: BindingPropertyContext,
-    chunk: MultibindingChunk,
-    entries: List<IrBinding>,
+    keys: List<IrTypeKey>,
     start: Int,
+    entries: List<IrTypeKey>,
   ): Boolean {
-    if (start + chunk.keys.size > entries.size) {
+    if (start + keys.size > entries.size) {
       return false
     }
 
-    for ((offset, key) in chunk.keys.withIndex()) {
-      if (entries[start + offset].typeKey != key) {
+    for ((offset, key) in keys.withIndex()) {
+      if (entries[start + offset] != key) {
         return false
       }
 
@@ -248,7 +305,7 @@ internal class BindingPropertyContext(
     buildMap {
       var current: BindingPropertyContext? = parent
       while (current != null) {
-        current.graphKey?.let { put(it, current) }
+        put(current.graphKey, current)
         current = current.parent
       }
     }

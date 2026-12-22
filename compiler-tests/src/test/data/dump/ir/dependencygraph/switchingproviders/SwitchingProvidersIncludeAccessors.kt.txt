@@ -159,7 +159,7 @@ interface AppGraph {
           val tmp0_id: Int = <this>.#id
           val tmp1_graph: AppGraph.Impl = <this>.#graph
           when {
-            EQEQ(arg0 = tmp0_id, arg1 = 0) -> Consumer(service = tmp1_graph.#depsServiceProvider.invoke()) /*as T */
+            EQEQ(arg0 = tmp0_id, arg1 = 0) -> Consumer(service = tmp1_graph.#depsInstance.<get-service>()) /*as T */
             EQEQ(arg0 = tmp0_id, arg1 = 1) -> tmp1_graph.#depsInstance.<get-service>() /*as T */
             else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
           }

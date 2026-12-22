@@ -18,9 +18,11 @@ import dev.zacsweers.metro.compiler.ir.convertKClassMapToClassMap
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
 import dev.zacsweers.metro.compiler.ir.graph.BindingProperty
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext
+import dev.zacsweers.metro.compiler.ir.graph.ChildCollectionReads
 import dev.zacsweers.metro.compiler.ir.graph.GraphMetadataReporter
 import dev.zacsweers.metro.compiler.ir.graph.GraphNode
 import dev.zacsweers.metro.compiler.ir.graph.GraphSuspendFactoryGenerator
+import dev.zacsweers.metro.compiler.ir.graph.HelperAccess
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
 import dev.zacsweers.metro.compiler.ir.graph.ReceiverScope
@@ -81,19 +83,14 @@ private constructor(
   private val metroDeclarations: MetroDeclarations,
   private val graphExtensionImpls: Map<IrTypeKey, IrClass>,
   private val codegenStats: GraphMetadataReporter.CodegenStats?,
-  /**
-   * For extension graphs, maps ancestor graph type key -> list of properties to chain through. Used
-   * to access ancestor bindings in non-shard context.
-   */
-  private val ancestorGraphProperties: Map<IrTypeKey, List<IrProperty>>,
   private val receiverScope: ReceiverScope,
   tracing: RuntimeTraceEmitter?,
   private val suspendFactoryGenerator: GraphSuspendFactoryGenerator,
 ) : BindingExpressionGenerator<IrBinding>(context, traceScope, tracing) {
 
   class Factory(
-    /** Declares a multibinding helper for code in a class, given how many additions it holds. */
-    val newMultibindingChunk: (IrClass, Int) -> IrSimpleFunction,
+    val childCollections: ChildCollectionReads?,
+    val newMultibindingChunk: (IrClass, Int, HelperAccess) -> IrSimpleFunction,
     private val context: IrMetroContext,
     private val traceScope: TraceScope,
     val node: GraphNode.Local,
@@ -102,11 +99,6 @@ private constructor(
     private val metroDeclarations: MetroDeclarations,
     private val graphExtensionImpls: Map<IrTypeKey, IrClass>,
     private val codegenStats: GraphMetadataReporter.CodegenStats?,
-    /**
-     * For extension graphs, maps ancestor graph type key -> list of properties to chain through.
-     * Used to access ancestor bindings in non-shard context.
-     */
-    private val ancestorGraphProperties: Map<IrTypeKey, List<IrProperty>>,
     private val traceContextProperty: IrProperty?,
     private val suspendFactoryGenerator: GraphSuspendFactoryGenerator,
   ) {
@@ -125,7 +117,6 @@ private constructor(
         graphExtensionImpls = graphExtensionImpls,
         codegenStats = codegenStats,
         traceScope = traceScope,
-        ancestorGraphProperties = ancestorGraphProperties,
         receiverScope = receiverScope,
         tracing =
           traceContextProperty?.let {
@@ -731,11 +722,12 @@ private constructor(
       // The target binding is stored directly on the Assisted binding (not in the graph)
       val targetBinding = binding.targetBinding
 
-      val targetConsumesSuspend =
+      val needsSuspendImpl =
         targetBinding.parameters.nonDispatchParameters.any { param ->
           !param.isAssisted && bindingGraph.dependencyRequiresSuspend(param.contextualTypeKey)
         }
-      if (targetConsumesSuspend) {
+
+      if (needsSuspendImpl) {
         // The shared per-class Impl delegates to the target's plain Factory<T>, which can't
         // hold suspend deps. Generate an IR-only nested impl that holds the deps directly and
         // awaits them in its suspend SAM override. Validation guarantees the SAM is suspend.
@@ -1820,10 +1812,6 @@ private constructor(
   }
 
   context(scope: IrBuilderWithScope)
-  internal fun ancestorGraphAccess(ownerGraphKey: IrTypeKey): IrExpression {
-    val chain =
-      ancestorGraphProperties[ownerGraphKey]
-        ?: reportCompilerBug("No ancestor graph property chain found for $ownerGraphKey")
-    return receiverScope.ancestor(thisReceiver, chain)
-  }
+  internal fun ancestorGraphAccess(ownerGraphKey: IrTypeKey): IrExpression =
+    bindingPropertyContext.ancestor(receiverScope.graph(thisReceiver), ownerGraphKey)
 }

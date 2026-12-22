@@ -10,7 +10,6 @@ import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.copyTo
-import dev.zacsweers.metro.compiler.ir.countValueReads
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator
@@ -18,8 +17,8 @@ import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphExpressionGenerato
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.irTemporaryVariable
-import dev.zacsweers.metro.compiler.ir.replaceValueReads
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
@@ -122,16 +121,10 @@ internal class SwitchingProviderGenerator(
     val bindings: List<SwitchingBinding>,
   )
 
-  /**
-   * A generated switching provider class.
-   *
-   * @param localIds Maps each binding's graph-wide switching ID to the dense ID this class switches
-   *   on. Dense IDs keep each `when` compact when a shard only holds some of the graph's bindings.
-   */
+  /** A generated switching provider class. Its IDs are local to this shard and provider kind. */
   data class SwitchingProvider(
     private val irClass: IrClass,
     private val constructor: IrConstructor,
-    private val localIds: Map<Int, Int>,
   ) {
     /** Supplies the graph type arguments before the provider's result type. */
     fun construct(
@@ -143,24 +136,16 @@ internal class SwitchingProviderGenerator(
       with(builder) {
         val graphType = graphReceiver.type as IrSimpleType
         val typeArguments = graphType.arguments.map { it.typeOrFail } + resultType
-        val localId = localIds[switchingId] ?: error("No switching provider ID for $switchingId")
         irCallConstructor(constructor.symbol, typeArguments).apply {
           type = irClass.typeWith(typeArguments)
           arguments[0] = irGet(graphReceiver)
-          arguments[1] = irInt(localId)
+          arguments[1] = irInt(switchingId)
         }
       }
   }
 
-  /** The bindings this class dispatches, renumbered from zero in graph-wide ID order. */
-  private val localBindings =
-    switchingBindings.sortedBy { it.id }.mapIndexed { index, binding -> binding.copy(id = index) }
-
   /** Generates the switching provider nested class for the configured provider flavor. */
-  fun generate(): SwitchingProvider? {
-    if (switchingBindings.isEmpty()) {
-      return null
-    }
+  fun generate(): SwitchingProvider {
 
     val className = if (isSuspend) "SwitchingSuspendProvider" else "SwitchingProvider"
     val switchingClass =
@@ -203,12 +188,7 @@ internal class SwitchingProviderGenerator(
       switchingClass.remapTypes(remapper)
     }
 
-    val localIds =
-      switchingBindings
-        .sortedBy { it.id }
-        .withIndex()
-        .associate { (index, binding) -> binding.id to index }
-    return SwitchingProvider(switchingClass, constructor, localIds)
+    return SwitchingProvider(switchingClass, constructor)
   }
 
   /**
@@ -273,9 +253,9 @@ internal class SwitchingProviderGenerator(
   ) {
     val chunkSize = options.statementsPerInitFun
 
-    if (localBindings.size <= chunkSize) {
+    if (switchingBindings.size <= chunkSize) {
       addMainInvokeFunction(
-        bindings = localBindings,
+        bindings = switchingBindings,
         typeParam = typeParam,
         graphProperty = graphProperty,
         idProperty = idProperty,
@@ -284,7 +264,7 @@ internal class SwitchingProviderGenerator(
     }
 
     val bindingGroups =
-      localBindings
+      switchingBindings
         .groupBy { it.id / chunkSize }
         .map { (selector, bindings) -> SwitchingBindingGroup(selector, bindings) }
         .sortedBy { it.selector }
@@ -509,13 +489,25 @@ internal class SwitchingProviderGenerator(
           )
         +idLocal
 
-        // Read `this.graph` once for all branches when several of them use it.
+        // A no-argument constructor can run without reading the graph. Keep a lone graph
+        // read inside its branch so the other branches can still skip the field access.
+        val reader = bindings.singleOrNull { (_, binding) ->
+          binding !is IrBinding.ConstructorInjected || binding.dependencies.isNotEmpty()
+        }
+        val directRead = reader != null && reader.binding.dependencies.size <= 1
         val graphLocal =
-          irTemporaryVariable(
-            value = irGetProperty(irGet(switchingProviderThisReceiver), graphProperty),
-            nameHint = MetroIds.StringNames.GRAPH,
-          )
-        val branchContext = ReceiverScope.SwitchingProvider(shardExprContext.shard, graphLocal)
+          if (directRead) {
+            null
+          } else {
+            irLazy {
+              irTemporaryVariable(
+                value = irGetProperty(irGet(switchingProviderThisReceiver), graphProperty),
+                nameHint = MetroIds.StringNames.GRAPH,
+              )
+            }
+          }
+        val branchContext =
+          ReceiverScope.SwitchingProvider(shardExprContext.shard, graphProperty, graphLocal)
 
         val branches = ArrayList<IrBranch>(bindings.size + 1)
 
@@ -538,18 +530,11 @@ internal class SwitchingProviderGenerator(
             generateUnexpectedIdExpression(irGet(idLocal)),
           )
 
-        val switch = irWhen(typeParam.defaultType, branches)
-        when (switch.countValueReads(graphLocal)) {
-          0 -> {}
-          // A local costs more than a single field read.
-          1 -> {
-            switch.replaceValueReads(graphLocal) {
-              irGetProperty(irGet(switchingProviderThisReceiver), graphProperty)
-            }
-          }
-          else -> +graphLocal
+        if (graphLocal != null && graphLocal.isInitialized()) {
+          +graphLocal.value
         }
-        +switch
+
+        +irWhen(typeParam.defaultType, branches)
       }
     }
 
