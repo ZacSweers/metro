@@ -37,6 +37,7 @@ import org.jetbrains.kotlin.ir.declarations.IrDeclarationContainer
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.file
@@ -175,12 +176,20 @@ internal class IrGraphExtensionGenerator(
         creatorFunction
       }
 
+    val graphType =
+      when {
+        implementationMethod?.returnType?.classOrNull == sourceGraph.symbol ->
+          implementationMethod.returnType
+        typeKey.type.classOrNull == sourceGraph.symbol -> typeKey.type
+        else -> sourceGraph.defaultType
+      }
+
     // Source is a `@GraphExtension`-annotated class, we want to generate a header impl class
     val (_, graphImpl, factoryImpl) =
       syntheticGraphGenerator.generateImpl(
         name = name,
         origin = Origins.GeneratedGraphExtension,
-        supertype = sourceGraph.defaultType,
+        supertype = graphType,
         creatorFunction = implementationMethod,
         factorySupertype = factorySupertype,
       )

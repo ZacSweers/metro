@@ -37,12 +37,15 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
+import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.addChild
 import org.jetbrains.kotlin.ir.util.addFakeOverrides
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
+import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.hasAnnotation
@@ -612,9 +615,9 @@ internal fun computePromotedParents(
 
 /**
  * Groups [markers] into synthetic chunk interfaces nested under [ownerGraph]. Each chunk holds at
- * most `merged-supertype-chunk-size` markers, so the chunk count tracks the contribution count
- * rather than the raw supertype count. When [promotedParents] supplies a parent for a marker, the
- * parent goes into the same chunk as its marker.
+ * most `merged-supertype-chunk-size` markers. Promoted parents don't count toward that limit. When
+ * [promotedParents] supplies a parent for a marker, the parent goes into the same chunk as its
+ * marker.
  *
  * When the option is below 2 or the input fits in a single chunk, the input is returned flat
  * (markers and any promoted parents inline) without producing chunk classes.
@@ -634,6 +637,19 @@ internal fun IrMetroContext.chunkSupertypesIfNeeded(
   }
   return trace("Chunk merged supertypes") {
     markers.chunked(chunkSize).mapIndexed { index, chunk ->
+      val supertypes = chunk.flatMap { marker -> listOfNotNull(marker, promotedParents[marker]) }
+      val generic =
+        if (ownerGraph.typeParameters.isEmpty()) {
+          false
+        } else {
+          val referenced = mutableSetOf<IrTypeParameterSymbol>()
+          for (type in supertypes) {
+            type.collectTypeParameters(referenced)
+          }
+
+          ownerGraph.typeParameters.any { it.symbol in referenced }
+        }
+
       val chunkClass =
         irFactory
           .buildClass {
@@ -646,12 +662,25 @@ internal fun IrMetroContext.chunkSupertypesIfNeeded(
             origin = Origins.ContributionSupertypeChunk
           }
           .apply {
+            if (generic) {
+              // A nested interface can't reference the enclosing graph's type parameters directly.
+              typeParameters = copyTypeParametersFrom(ownerGraph)
+              val remapper = typeRemapperFor(typeParameters.map { it.defaultType }, ownerGraph)
+              superTypes = supertypes.map(remapper::remapType)
+            } else {
+              superTypes = supertypes
+            }
+
             createThisReceiverParameter()
-            superTypes = chunk.flatMap { marker -> listOfNotNull(marker, promotedParents[marker]) }
             ownerGraph.addChild(this)
             addFakeOverrides(irTypeSystemContext)
           }
-      chunkClass.symbol.defaultType
+
+      if (generic) {
+        chunkClass.typeWith(ownerGraph.typeParameters.map { it.defaultType })
+      } else {
+        chunkClass.symbol.defaultType
+      }
     }
   }
 }
