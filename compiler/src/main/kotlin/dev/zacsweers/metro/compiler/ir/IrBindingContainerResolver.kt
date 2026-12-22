@@ -12,7 +12,7 @@ import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.name.ClassId
 
 @Inject
-@SingleIn(IrScope::class)
+@SingleIn(GraphProcessingScope::class)
 internal class IrBindingContainerResolver(
   context: IrMetroContext,
   private val metroDeclarations: MetroDeclarations,

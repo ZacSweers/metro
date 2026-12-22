@@ -4,10 +4,7 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.compiler.ExitProcessingException
-import dev.zacsweers.metro.compiler.ir.transformers.CoreTransformers
-import dev.zacsweers.metro.compiler.ir.transformers.DependencyGraphTransformer
-import dev.zacsweers.metro.compiler.ir.transformers.Lockable
-import dev.zacsweers.metro.compiler.ir.transformers.MutableMetroGraphData
+import dev.zacsweers.metro.compiler.ir.transformers.LocalCodegen
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -17,14 +14,21 @@ import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 internal class MetroIrPipeline(
   override val metroContext: IrMetroContext,
   private val moduleFragment: IrModuleFragment,
-  private val coreTransformers: CoreTransformers,
-  private val dependencyGraphTransformer: DependencyGraphTransformer,
-  private val graphData: MutableMetroGraphData,
-  private val lockableTransformers: Set<Lockable>,
+  private val localCodegen: LocalCodegen,
+  private val processingFactory: GraphProcessing.Factory,
   private val traceContext: TraceContext,
   traceScope: TraceScope,
 ) : IrMetroContext by metroContext, TraceScope by traceScope {
   fun run() {
+    try {
+      runFragment()
+    } finally {
+      // IC tracking and the trace notification can both append report entries.
+      reports?.flush()
+    }
+  }
+
+  private fun runFragment() {
     // FIR is done by the time IR begins, so finalize any FIR-side trace files now. Idempotent
     // across multi-fragment IR runs.
     traceContext.close()
@@ -54,33 +58,23 @@ internal class MetroIrPipeline(
     log("Starting IR processing of ${moduleFragment.name.asString()}")
     try {
       trace("Metro compiler") {
-        // Create contribution data container
-        // Run non-graph transforms + aggregate contribution data in a single pass
-        trace("Core transformers") { moduleFragment.transform(coreTransformers, null) }
-
-        val data = graphData
+        val local = trace("Generate local declarations") { localCodegen.generate(moduleFragment) }
+        val processing = processingFactory.create(local.index)
+        val syntheticGraphs =
+          trace("Lower graph intrinsics") {
+            processing.createGraphTransformer.lower()
+          }
 
         // An early graph can include a later graph, so finish every root's supertypes before
         // graph preparation caches their hierarchies.
         val graphs =
-          trace("Prepare graph headers") {
-            data.allGraphs.filter { (declaration, annotation, impl) ->
-              try {
-                dependencyGraphTransformer.applyIrContributionMergeIfNeeded(
-                  declaration,
-                  annotation,
-                  impl,
-                )
-                true
-              } catch (_: ExitProcessingException) {
-                // This graph already reported its error. Other roots can still be processed.
-                false
-              }
-            }
-          }
-        lockableTransformers.forEach { it.lock() }
+          trace("Prepare graph headers") { processing.graphHeaderMerger.merge(local.roots) }
+        classHierarchy.startGraphAnalysis()
 
-        trace("Graph transformers") { dependencyGraphTransformer.processGraphs(graphs) }
+        // SyntheticGraphGenerator already merged the dynamic graph headers at their call sites.
+        trace("Graph transformers") {
+          processing.dependencyGraphTransformer.processGraphs(graphs + syntheticGraphs)
+        }
       }
     } catch (_: ExitProcessingException) {
       // Reported internally

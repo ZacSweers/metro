@@ -47,7 +47,7 @@ import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.name.ClassId
 
 @Inject
-@SingleIn(IrScope::class)
+@SingleIn(GraphProcessingScope::class)
 internal class IrContributionMerger(
   metroContext: IrMetroContext,
   private val contributionData: IrContributionData,

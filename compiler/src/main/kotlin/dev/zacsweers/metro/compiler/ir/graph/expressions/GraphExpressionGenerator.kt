@@ -522,11 +522,7 @@ private constructor(
     bindingKind: String,
   ): IrExpression =
     with(scope) {
-      val providerFactory =
-        metroDeclarations.lookupProviderFactory(binding)
-          ?: reportCompilerBug(
-            "No factory found for Provided binding ${binding.typeKey}. This is likely a bug in the Metro compiler, please report it to the issue tracker.",
-          )
+      val providerFactory = binding.providerFactory
 
       if (options.enableProviderInlining) {
         val inlinedValue = providerFactory.inlinedValue
@@ -1465,11 +1461,7 @@ private constructor(
           }
         }
         is Provided -> {
-          val providerFactory =
-            metroDeclarations.lookupProviderFactory(binding)
-              ?: reportCompilerBug(
-                "No factory found for Provided binding ${binding.typeKey}. This is likely a bug in the Metro compiler, please report it to the issue tracker.",
-              )
+          val providerFactory = binding.providerFactory
           targetParams = binding.parameters
           if (providerFactory.supportsDirectInvocation(node.metroGraphOrFail)) {
             val realFunction =

@@ -4,11 +4,8 @@ package dev.zacsweers.metro.compiler.ir.transformers
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.ExitProcessingException
-import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroLogger
-import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.diagnostics.DiagnosticSection
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
@@ -17,9 +14,7 @@ import dev.zacsweers.metro.compiler.diagnostics.MetroSeverity
 import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.buildText
 import dev.zacsweers.metro.compiler.diagnostics.factoryFor
-import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAs
-import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.graph.AnalysisOutput
 import dev.zacsweers.metro.compiler.graph.LifecycleDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.LocationDiagnostic
@@ -27,36 +22,25 @@ import dev.zacsweers.metro.compiler.graph.analyzePreparedGraph
 import dev.zacsweers.metro.compiler.graph.privateBindingAccessorDiagnostic
 import dev.zacsweers.metro.compiler.graph.toText
 import dev.zacsweers.metro.compiler.ir.DiagnosticBatcher
+import dev.zacsweers.metro.compiler.ir.GraphProcessingScope
 import dev.zacsweers.metro.compiler.ir.GraphToProcess
 import dev.zacsweers.metro.compiler.ir.IrBindingContainerResolver
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrContributionData
 import dev.zacsweers.metro.compiler.ir.IrContributionMerger
-import dev.zacsweers.metro.compiler.ir.IrContributions
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
-import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
-import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.RuntimeTracingAvailability
 import dev.zacsweers.metro.compiler.ir.UsedKeyCollector
 import dev.zacsweers.metro.compiler.ir.annotationsIn
-import dev.zacsweers.metro.compiler.ir.chunkSupertypesIfNeeded
-import dev.zacsweers.metro.compiler.ir.computePromotedParents
-import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
-import dev.zacsweers.metro.compiler.ir.copyTo
-import dev.zacsweers.metro.compiler.ir.createIrBuilder
-import dev.zacsweers.metro.compiler.ir.deepRemapperFor
-import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
-import dev.zacsweers.metro.compiler.ir.getOrCreateGraphFactoryImplClassShell
 import dev.zacsweers.metro.compiler.ir.graph.BindingGraphGenerator
 import dev.zacsweers.metro.compiler.ir.graph.BindingLookupCache
-import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext
 import dev.zacsweers.metro.compiler.ir.graph.ChildGraphScopeInfo
 import dev.zacsweers.metro.compiler.ir.graph.GraphNode
 import dev.zacsweers.metro.compiler.ir.graph.GraphNodes
@@ -64,80 +48,43 @@ import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingStack
 import dev.zacsweers.metro.compiler.ir.graph.IrGraphExtensionGenerator
-import dev.zacsweers.metro.compiler.ir.graph.IrGraphGenerator
-import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionDecorator
 import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
-import dev.zacsweers.metro.compiler.ir.graph.irInitializedGraph
 import dev.zacsweers.metro.compiler.ir.graph.originalDeclarationIfOverride
 import dev.zacsweers.metro.compiler.ir.graph.suspendInitCallback
-import dev.zacsweers.metro.compiler.ir.graphFactoryGetterOrNull
-import dev.zacsweers.metro.compiler.ir.implements
-import dev.zacsweers.metro.compiler.ir.irCallConstructorWithSameParameters
-import dev.zacsweers.metro.compiler.ir.irExprBodySafe
-import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isExternalParent
-import dev.zacsweers.metro.compiler.ir.metroDumpKotlinLike
 import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
-import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
-import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.padForConsole
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.render
 import dev.zacsweers.metro.compiler.ir.reportCompat
-import dev.zacsweers.metro.compiler.ir.requireNestedClass
 import dev.zacsweers.metro.compiler.ir.resolveOverriddenTypeIfAny
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
-import dev.zacsweers.metro.compiler.ir.stubExpressionBody
-import dev.zacsweers.metro.compiler.ir.supportsTracing
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.toDiagnosticSpan
 import dev.zacsweers.metro.compiler.ir.toUnknownLocationContext
-import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isGraphImpl
-import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.parallelMap
-import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.diagnosticTag
 import dev.zacsweers.metro.compiler.tracing.trace
 import java.util.concurrent.ForkJoinPool
-import org.jetbrains.kotlin.descriptors.ModuleDescriptor
 import org.jetbrains.kotlin.ir.IrElement
-import org.jetbrains.kotlin.ir.builders.irBlockBody
-import org.jetbrains.kotlin.ir.builders.irGet
-import org.jetbrains.kotlin.ir.builders.irGetObject
-import org.jetbrains.kotlin.ir.builders.irReturn
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
-import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
-import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
-import org.jetbrains.kotlin.ir.overrides.FakeOverrideBuilderStrategy
-import org.jetbrains.kotlin.ir.overrides.IrFakeOverrideBuilder
-import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.util.classIdOrFail
-import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.file
-import org.jetbrains.kotlin.ir.util.fileOrNull
-import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.getAllSuperclasses
-import org.jetbrains.kotlin.ir.util.hasAnnotation
-import org.jetbrains.kotlin.ir.util.isInterface
 import org.jetbrains.kotlin.ir.util.kotlinFqName
-import org.jetbrains.kotlin.ir.util.nonDispatchParameters
-import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
-import org.jetbrains.kotlin.ir.util.primaryConstructor
-import org.jetbrains.kotlin.ir.util.properties
-import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.name.ClassId
 
 /**
@@ -223,7 +170,7 @@ private data class ExtensionValidationTask(
 )
 
 @Inject
-@SingleIn(IrScope::class)
+@SingleIn(GraphProcessingScope::class)
 internal class DependencyGraphTransformer(
   context: IrMetroContext,
   private val contributionData: IrContributionData,
@@ -231,7 +178,7 @@ internal class DependencyGraphTransformer(
   private val metroDeclarations: MetroDeclarations,
   private val bindingContainerResolver: IrBindingContainerResolver,
   private val boundTypeResolver: IrBoundTypeResolver,
-  private val bindingExpressionDecorator: BindingExpressionDecorator,
+  private val emitter: GraphEmitter,
   private val runtimeTracingAvailability: RuntimeTracingAvailability,
   traceScope: TraceScope,
 ) : IrMetroContext by context, TraceScope by traceScope {
@@ -240,8 +187,6 @@ internal class DependencyGraphTransformer(
 
   private val graphNodes =
     GraphNodes(this, metroDeclarations, bindingContainerResolver, contributionMerger)
-
-  private var reportedRuntimeTracingUnavailable = false
 
   internal fun processGraphs(graphs: List<GraphToProcess>) {
     if (options.parallelThreads > 0) {
@@ -262,112 +207,9 @@ internal class DependencyGraphTransformer(
     for (root in roots) {
       root.tree.process {
         if (!root.validation.hasErrors) {
-          generateDependencyGraph(root.validation, parentBindingContext = null)
+          emitter.generateDependencyGraph(root.validation, parentBindingContext = null)
         }
       }
-    }
-  }
-
-  /**
-   * For graphs annotated with `@MergeContributionsInIr`, FIR skipped the contribution-supertype
-   * merge entirely. IR-only class generation also skips FIR-hidden contribution markers so metadata
-   * doesn't reference classes generated later. Run the merger here in IR and append the merged
-   * supertypes onto the generated `$$Impl` so the binding graph builder picks them up via
-   * `allSupertypesSequence`.
-   */
-  internal fun applyIrContributionMergeIfNeeded(
-    graphDeclaration: IrClass,
-    graphAnnotation: IrConstructorCall,
-    metroGraph: IrClass,
-  ) {
-    if (
-      !options.generateClassesInIr &&
-        !graphDeclaration.hasAnnotation(MetroIds.ClassIds.mergeContributionsInIr)
-    ) {
-      return
-    }
-
-    val contributions =
-      contributionMerger.computeContributions(graphAnnotation, graphDeclaration) ?: return
-    if (contributions.supertypes.isEmpty()) {
-      return
-    }
-
-    val promotedParents = computePromotedParents(contributions, metroGraph)
-    metroGraph.superTypes +=
-      chunkSupertypesIfNeeded(contributions.supertypes, metroGraph, promotedParents)
-    // FIR2IR populated metroGraph's fake overrides before this transformer ran, so the contribution
-    // accessors we just added through new supertypes (markers, promoted parents, or chunks) are
-    // missing. Rebuilding reconciles existing fake overrides with the new supertype hierarchy so
-    // Metro's downstream IR pipeline can discover the accessors and synthesize implementations,
-    // without producing duplicates for members like equals that already had FIR2IR overrides bound
-    // to a different supertype path.
-    IrFakeOverrideBuilder(irTypeSystemContext, MetroFakeOverrideBuilderStrategy, emptyList())
-      .buildFakeOverridesForClass(metroGraph, oldSignatures = false)
-    reconcileContributionOverrides(metroGraph, contributions)
-
-    contributions.supertypes.forEach { marker ->
-      marker.rawTypeOrNull()?.let { trackClassLookup(graphDeclaration, it) }
-    }
-    promotedParents.values.forEach { parent ->
-      parent.rawTypeOrNull()?.let { trackClassLookup(graphDeclaration, it) }
-    }
-  }
-
-  private fun reconcileContributionOverrides(metroGraph: IrClass, contributions: IrContributions) {
-    val contributionClasses = contributions.supertypes.mapNotNull { it.rawTypeOrNull() }
-    if (contributionClasses.isEmpty()) return
-
-    val graphProperties = metroGraph.properties.groupBy { it.name }
-    for (contributionProperty in contributionClasses.flatMap { it.properties }) {
-      val matchingProperties = graphProperties[contributionProperty.name] ?: continue
-      val contributionGetter = contributionProperty.getter ?: continue
-      for (graphProperty in matchingProperties) {
-        val graphGetter = graphProperty.getter ?: continue
-        if (!graphGetter.hasSameParameterSignature(contributionGetter)) {
-          // Matching properties by name alone can add an invalid overriddenSymbols link between
-          // getters with different signatures.
-          //
-          // Example:
-          // `val spaces` and `val Database.spaces` have valid overloads `getSpaces()` and
-          // `getSpaces(Database)`. The Database extension receiver becomes an extra JVM parameter.
-          //
-          // Linking these getters as overrides corrupts the IR and can make the JVM backend emit
-          // `getSpaces(Database)` twice.
-          // https://github.com/ZacSweers/metro/issues/3082
-          continue
-        }
-        graphProperty.addOverriddenSymbol(contributionProperty.symbol)
-        graphGetter.addOverriddenSymbol(contributionGetter.symbol)
-        graphProperty.setter?.let { graphSetter ->
-          contributionProperty.setter?.let { graphSetter.addOverriddenSymbol(it.symbol) }
-        }
-      }
-    }
-
-    val graphFunctions = metroGraph.functions.groupBy { it.name }
-    for (contributionFunction in contributionClasses.flatMap { it.functions }) {
-      val matchingFunctions = graphFunctions[contributionFunction.name] ?: continue
-      matchingFunctions
-        .filter { it.hasSameParameterSignature(contributionFunction) }
-        .forEach { it.addOverriddenSymbol(contributionFunction.symbol) }
-    }
-  }
-
-  private fun IrSimpleFunction.hasSameParameterSignature(other: IrSimpleFunction): Boolean {
-    val parameters = nonDispatchParameters
-    val otherParameters = other.nonDispatchParameters
-    if (parameters.size != otherParameters.size) {
-      return false
-    }
-    return parameters.zip(otherParameters).all { (parameter, otherParameter) ->
-      parameter.kind == otherParameter.kind && parameter.type == otherParameter.type
-    }
-  }
-
-  private fun <S : IrSymbol> IrOverridableDeclaration<S>.addOverriddenSymbol(symbol: S) {
-    if (symbol !in overriddenSymbols) {
-      overriddenSymbols += symbol
     }
   }
 
@@ -546,7 +388,7 @@ internal class DependencyGraphTransformer(
 
     // Generate creator functions
     trace("Implement creator functions") {
-      implementCreatorFunctions(node.sourceGraph, node.creator, metroGraph)
+      emitter.implementCreatorFunctions(node.sourceGraph, node.creator, metroGraph)
     }
 
     val bindingGraph =
@@ -1123,385 +965,4 @@ internal class DependencyGraphTransformer(
       batcher.flush()
     }
   }
-
-  /**
-   * Generates a dependency graph implementation from a validated [ValidationResult].
-   *
-   * This phase runs after all graphs have been validated. It generates parent graphs first, then
-   * children, so that children can resolve property access tokens against the parent's finalized
-   * [BindingPropertyContext].
-   *
-   * @param validationResult The validation result to generate
-   * @param parentBindingContext Parent graph's binding property context for hierarchical lookup.
-   *   Null for root graphs.
-   */
-  context(traceScope: TraceScope)
-  private fun generateDependencyGraph(
-    validationResult: ValidationResult,
-    parentBindingContext: BindingPropertyContext?,
-  ) {
-    val node = validationResult.node
-    val metroGraph = node.metroGraphOrFail
-
-    trace("[${metroGraph.kotlinFqName.shortName().asString()}] Generate graph") {
-      try {
-        reportRuntimeTracingUnavailableOnce(metroGraph)
-        // Generate this graph's implementation. The generator's constructor does non-trivial
-        // work (name-allocator preallocation over graph properties/nested classes), so trace it
-        // separately from generate() to keep that cost visible instead of an opaque leading gap.
-        val generator =
-          trace("Construct IrGraphGenerator") {
-            IrGraphGenerator(
-              metroContext = metroContext,
-              traceScope = this,
-              diagnosticTag = metroGraph.diagnosticTag,
-              graphNodesByClass = graphNodes::get,
-              node = node,
-              graphClass = metroGraph,
-              bindingGraph = validationResult.bindingGraph,
-              sealResult = validationResult.sealResult,
-              metroDeclarations = metroDeclarations,
-              graphExtensionGenerator = validationResult.graphExtensionGenerator,
-              bindingExpressionDecorator = bindingExpressionDecorator,
-              runtimeTracingAvailability = runtimeTracingAvailability,
-              parentBindingContext = parentBindingContext,
-            )
-          }
-        val bindingPropertyContext = generator.generate()
-
-        // Generate child graphs with this graph's binding context as their parent
-        for (childResult in validationResult.childValidationResults) {
-          generateDependencyGraph(childResult, parentBindingContext = bindingPropertyContext)
-        }
-      } catch (e: Exception) {
-        if (e is ExitProcessingException) {
-          // Implement unimplemented overrides to reduce noise in failure output
-          // Otherwise compiler may complain that these are invalid bytecode
-          implementCreatorFunctions(
-            node.sourceGraph,
-            node.creator,
-            node.sourceGraph.metroGraphOrFail,
-          )
-
-          node.accessors
-            .asSequence()
-            .map { it.metroFunction.ir }
-            .plus(node.injectors.map { it.metroFunction.ir })
-            .plus(node.bindsCallables.values.flatten().map { it.callableMetadata.function })
-            .plus(node.graphExtensions.flatMap { it.value }.map { it.accessor.ir })
-            .plus(listOfNotNull(node.lifecycleClose))
-            .filterNot { it.isExternalParent }
-            .forEach { function ->
-              with(function) {
-                val declarationToFinalize =
-                  propertyIfAccessorCompat.expectAs<IrOverridableDeclaration<*>>()
-                if (declarationToFinalize.isFakeOverride) {
-                  declarationToFinalize.finalizeFakeOverride(
-                    metroGraph.thisReceiverOrFail.copyTo(this),
-                  )
-                  body =
-                    if (returnType != pluginContext.irBuiltIns.unitType) {
-                      stubExpressionBody(
-                        "Graph transform failed. If you're seeing this at runtime, it means that the Metro compiler plugin reported a compiler error but kotlinc for some reason didn't fail the build!",
-                      )
-                    } else {
-                      pluginContext.createIrBuilder(symbol).run {
-                        irBlockBody { +irReturn(irGetObject(pluginContext.irBuiltIns.unitClass)) }
-                      }
-                    }
-                }
-              }
-            }
-          throw e
-        }
-        throw AssertionError(
-            "Code gen exception while processing ${node.sourceGraph.classIdOrFail}. ${e.message}",
-            e,
-          )
-          .apply {
-            // Don't fill in the stacktrace here as it's not relevant to the issue
-            setStackTrace(emptyArray())
-          }
-      }
-    }
-
-    metroGraph.dumpToMetroLog()
-
-    writeDiagnostic(
-      "graph-dumpKotlin",
-      { "${node.sourceGraph.kotlinFqName.asString().replace(".", "-")}.kt" },
-    ) {
-      with(compatContext) { metroGraph.metroDumpKotlinLike() }
-    }
-  }
-
-  private fun reportRuntimeTracingUnavailableOnce(metroGraph: IrClass) {
-    val reason = runtimeTracingAvailability.unavailableReason ?: return
-    if (!options.enableRuntimeTracing || !platform.supportsTracing()) return
-    if (!reportedRuntimeTracingUnavailable) {
-      reportCompat(metroGraph, metroDiagnostics.METRO_TRACE_ERROR, reason)
-      reportedRuntimeTracingUnavailable = true
-    }
-    exitProcessing()
-  }
-
-  /** Completes root graph creator bodies for the selected companion mode. */
-  private fun implementCreatorFunctions(
-    sourceGraph: IrClass,
-    creator: GraphNode.Creator?,
-    metroGraph: IrClass,
-  ) {
-    // Graph extensions have no static creators and may have no companion object. Dynamic graphs
-    // implement their creators elsewhere.
-    if (sourceGraph.origin.isSyntheticGeneratedGraph) {
-      return
-    }
-    val mode = options.companionMode
-    val generatesCompanionCreators = mode.generatesCompanionCreators
-    val companion =
-      if (generatesCompanionCreators) {
-        sourceGraph.companionObject()
-      } else {
-        null
-      }
-    val factoryCreator = creator?.expectAsOrNull<GraphNode.Creator.Factory>()
-
-    // The hidden factory remains available in every mode for first-class factory intrinsics.
-    val factoryImpl = factoryCreator?.type?.graphFactoryImplClass()
-    val companionCreator =
-      if (factoryCreator != null && factoryImpl != null) {
-        implementGraphFactoryCreators(factoryCreator, factoryImpl, companion, metroGraph)
-      } else if (companion != null) {
-        val invokeCreator =
-          companion.functions.single {
-            it.origin == Origins.MetroGraphCreatorsObjectInvokeDeclaration
-          }
-        implementGraphConstructorCall(invokeCreator, metroGraph)
-        invokeCreator
-      } else {
-        null
-      }
-
-    if (mode.generatesBlockCreators) {
-      implementCompanionBlockCreator(
-        sourceGraph,
-        factoryCreator,
-        factoryImpl,
-        companionCreator,
-        metroGraph,
-      )
-    }
-    companion?.dumpToMetroLog()
-  }
-
-  /** Implements the hidden factory and, when there is one, the companion's creator. */
-  private fun implementGraphFactoryCreators(
-    creator: GraphNode.Creator.Factory,
-    factoryImpl: IrClass,
-    companion: IrClass?,
-    metroGraph: IrClass,
-  ): IrSimpleFunction? {
-    // Implement the SAM in the factory's hidden `Impl` object. IR-generated factory objects inherit
-    // it as a fake override.
-    val factoryOverride =
-      factoryImpl.functions.single {
-        it.origin == Origins.MetroGraphCreatorsObjectInvokeDeclaration ||
-          creator.function.symbol in it.overriddenSymbolsSequence()
-      }
-    implementGraphConstructorCall(factoryOverride, metroGraph)
-    if (companion == null) {
-      return null
-    }
-
-    val companionImplementsFactory =
-      creator.type.isInterface && companion.implements(creator.type.classIdOrFail)
-    if (companionImplementsFactory) {
-      // Implement the interface creator function directly in this companion object
-      val companionCreator =
-        companion.functions.single {
-          it.origin == Origins.MetroGraphCreatorsObjectInvokeDeclaration
-        }
-      implementGraphConstructorCall(companionCreator, metroGraph)
-      return companionCreator
-    }
-
-    val factoryGetter =
-      companion.graphFactoryGetterOrNull(creator.type)
-        ?: reportCompilerBug("No factory() getter on ${companion.kotlinFqName}")
-    // Implement the factory() function to return the hidden factory instance. User-defined
-    // factory() bodies stay intact.
-    if (factoryGetter.origin == Origins.MetroGraphFactoryCompanionGetter) {
-      factoryGetter.body =
-        pluginContext.createIrBuilder(factoryGetter.symbol).run {
-          irExprBodySafe(irGetObject(factoryImpl.symbol))
-        }
-    }
-    return factoryGetter
-  }
-
-  /**
-   * Gives [function] a body that calls [target] on the [receiver] object. It passes its own
-   * parameters and type parameters through.
-   */
-  private fun implementForwardingCall(
-    function: IrSimpleFunction,
-    target: IrSimpleFunction,
-    receiver: IrClass,
-  ) {
-    function.body =
-      pluginContext.createIrBuilder(function.symbol).run {
-        irExprBodySafe(
-          irInvoke(
-            callee = target.symbol,
-            dispatchReceiver = irGetObject(receiver.symbol),
-            args = function.nonDispatchParameters.map { irGet(it) },
-            typeArgs = function.typeParameters.map { it.defaultType },
-          ),
-        )
-      }
-  }
-
-  /**
-   * Gives a graph creator a body that calls the graph's constructor. Inherited factory methods are
-   * finalized first. A suspend creator also runs the graph's suspend init callbacks before it
-   * returns the graph.
-   */
-  private fun implementGraphConstructorCall(function: IrSimpleFunction, metroGraph: IrClass) {
-    if (function.isFakeOverride) {
-      function.finalizeFakeOverride(function.parentAsClass.thisReceiverOrFail)
-    }
-    function.body =
-      pluginContext.createIrBuilder(function.symbol).run {
-        irExprBodySafe(
-          irInitializedGraph(
-            graph = metroGraph,
-            construction =
-              irCallConstructorWithSameParameters(function, metroGraph.primaryConstructor!!.symbol),
-            isSuspendCreator = function.isSuspend,
-          ),
-        )
-      }
-  }
-
-  /** Completes the receiverless creator declared by modes that require companion blocks. */
-  private fun implementCompanionBlockCreator(
-    sourceGraph: IrClass,
-    factoryCreator: GraphNode.Creator.Factory?,
-    factoryImpl: IrClass?,
-    companionCreator: IrSimpleFunction?,
-    metroGraph: IrClass,
-  ) {
-    val staticCreator =
-      sourceGraph.functions.single {
-        it.origin == Origins.MetroGraphCreatorsObjectInvokeDeclaration ||
-          it.origin == Origins.MetroGraphFactoryCompanionGetter
-      }
-    val constructsGraph = staticCreator.origin == Origins.MetroGraphCreatorsObjectInvokeDeclaration
-
-    // Compatibility creators delegate to a companion creator of the same kind. A companion that
-    // implements the graph only has factory(), so that graph's creator constructs it directly.
-    val canonicalFunction =
-      if (options.companionMode == CompanionMode.COMPATIBILITY) {
-        companionCreator?.takeIf { it.origin == staticCreator.origin }
-      } else {
-        null
-      }
-
-    if (canonicalFunction != null) {
-      val canonicalCompanion = canonicalFunction.parentAsClass
-      if (factoryCreator != null && constructsGraph) {
-        copyGraphCreatorDefaults(staticCreator, factoryCreator, canonicalCompanion)
-      }
-
-      implementForwardingCall(staticCreator, canonicalFunction, canonicalCompanion)
-    } else if (constructsGraph) {
-      if (factoryCreator != null) {
-        val hiddenFactory =
-          checkNotNull(factoryImpl) {
-            "No hidden factory found for ${factoryCreator.type.kotlinFqName}"
-          }
-        copyGraphCreatorDefaults(staticCreator, factoryCreator, hiddenFactory)
-      }
-      implementGraphConstructorCall(staticCreator, metroGraph)
-    } else {
-      // Abstract-class factories expose factory() and return the hidden factory singleton.
-      val hiddenFactory =
-        checkNotNull(factoryImpl) { "No hidden factory found for ${sourceGraph.kotlinFqName}" }
-      staticCreator.body =
-        pluginContext.createIrBuilder(staticCreator.symbol).run {
-          irExprBodySafe(irGetObject(hiddenFactory.symbol))
-        }
-    }
-
-    // Kotlin's class serializer omits FIR extension members in the static scope.
-    metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(staticCreator)
-  }
-
-  /** Copies factory defaults to a static creator. [receiver] replaces `this` in copied defaults. */
-  private fun copyGraphCreatorDefaults(
-    staticCreator: IrSimpleFunction,
-    factoryCreator: GraphNode.Creator.Factory,
-    receiver: IrClass,
-  ) {
-    val targetParameters = staticCreator.regularParameters
-    if (targetParameters.none { it.defaultValue != null }) {
-      return
-    }
-    val factoryFunction = factoryCreator.function
-    val declarations =
-      sequenceOf(factoryFunction) + factoryFunction.overriddenSymbolsSequence().map { it.owner }
-    for (declaration in declarations) {
-      // FIR only gives the creator defaults declared in the graph's file. Other files can come
-      // from a previous build's output during incremental compilation.
-      if (declaration.fileOrNull != staticCreator.fileOrNull) {
-        continue
-      }
-      copyParameterDefaultValues(
-        providerFunction = declaration,
-        sourceMetroParameters = factoryCreator.parameters,
-        sourceParameters = declaration.regularParameters,
-        targetParameters = targetParameters,
-        containerParameter = null,
-        preserveAllDefaults = true,
-        receiverExpression = {
-          pluginContext.createIrBuilder(staticCreator.symbol).irGetObject(receiver.symbol)
-        },
-      )
-    }
-    // Inherited defaults can use a generic supertype's type parameters, like `emptyList<T>()`.
-    // Those parameters aren't in scope on the static creator, so substitute the factory's type
-    // arguments.
-    val factoryClass = factoryCreator.type
-    val remapper = factoryClass.deepRemapperFor(factoryClass.defaultType)
-    if (remapper !== NOOP_TYPE_REMAPPER) {
-      for (parameter in targetParameters) {
-        parameter.defaultValue?.remapTypes(remapper)
-      }
-    }
-  }
-
-  private fun IrClass.graphFactoryImplClass(): IrClass {
-    nestedClassOrNull(MetroIds.Names.Impl)?.let {
-      return it
-    }
-
-    return if (options.generateClassesInIr) {
-      getOrCreateGraphFactoryImplClassShell()
-    } else {
-      requireNestedClass(MetroIds.Names.Impl)
-    }
-  }
-}
-
-private object MetroFakeOverrideBuilderStrategy :
-  FakeOverrideBuilderStrategy.BindToPrivateSymbols() {
-  override fun postProcessGeneratedFakeOverride(
-    fakeOverride: IrOverridableDeclaration<*>,
-    clazz: IrClass,
-  ) {}
-
-  override fun shouldSeeInternals(
-    thisModule: ModuleDescriptor,
-    memberModule: ModuleDescriptor,
-  ): Boolean = thisModule.shouldSeeInternalsOf(memberModule)
 }

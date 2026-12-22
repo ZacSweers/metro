@@ -759,6 +759,7 @@ internal fun generateCompatibilityBridges(
       bridge.name = receiverlessInjectHelperName(bridge.name, memberParameterCount)
     }
     factoryClass.declarations.add(bridge)
+    context.graphIntrinsics.copiedDefault(canonical, bridge)
     if (defaultReceiver != null) {
       // Copied defaults can read the canonical companion through their former dispatch receiver.
       val defaultBuilder = context.createIrBuilder(bridge.symbol)

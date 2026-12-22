@@ -22,7 +22,6 @@ import org.jetbrains.kotlin.ir.types.mergeNullability
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.classId
-import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.name.ClassId
 
 /** Creates a remapper for this class and subtype. The caller owns its mutable result cache. */
@@ -144,60 +143,61 @@ private fun IrType.substitute(substitutions: Map<IrTypeParameterSymbol, IrType>)
 }
 
 /**
- * Caches the transitive supertypes of each class for one IR run. Reads and writes stay on the main
- * compiler thread.
+ * Local generation can change a class's supertypes. Read those hierarchies directly until every
+ * graph has its final headers. Graph lookups can then reuse complete transitive results.
  */
-internal class ClassSupertypeCache(private val irBuiltIns: IrBuiltIns) {
-  private val supertypes = mutableMapOf<IrClass, Set<IrType>>()
-  private val supertypeClassIds = mutableMapOf<IrClass, Set<ClassId>>()
+internal class ClassHierarchy(private val irBuiltIns: IrBuiltIns) {
+  private class ClassSupertypeCache {
+    val supertypes = mutableMapOf<IrClass, Set<IrType>>()
+    val classIds = mutableMapOf<IrClass, Set<ClassId>>()
+  }
+
+  private var cache: ClassSupertypeCache? = null
+
+  fun startGraphAnalysis() {
+    cache = ClassSupertypeCache()
+  }
 
   fun supertypes(irClass: IrClass): Set<IrType> {
-    val cached = supertypes[irClass]
-    if (cached != null) {
-      return cached
+    val cache = cache
+    cache?.supertypes?.get(irClass)?.let {
+      return it
     }
 
-    // Store after computing. The computation reads this cache for each supertype.
-    val computed = computeSupertypes(irClass)
-    supertypes[irClass] = computed
-    return computed
-  }
-
-  fun supertypeClassIds(irClass: IrClass): Set<ClassId> {
-    val cached = supertypeClassIds[irClass]
-    if (cached != null) {
-      return cached
-    }
-
-    // Derive ClassIds from the cached IrType supertypes
-    val computed = supertypes(irClass).mapNotNullTo(mutableSetOf()) { it.rawTypeOrNull()?.classId }
-    supertypeClassIds[irClass] = computed
-    return computed
-  }
-
-  private fun computeSupertypes(irClass: IrClass): Set<IrType> {
-    // Eagerly compute all transitive supertypes (excluding self and Any)
     val result = mutableSetOf<IrType>()
-    val visitedClasses = mutableSetOf<ClassId>()
 
-    fun collectSupertypes(currentClass: IrClass) {
-      for (superType in currentClass.superTypes) {
-        // Always exclude Any from the cache
-        if (superType == irBuiltIns.anyType) {
+    fun collect(current: IrClass) {
+      for (superType in current.superTypes) {
+        if (superType == irBuiltIns.anyType || !result.add(superType)) {
           continue
         }
 
-        val clazz = superType.classifierOrFail.owner as IrClass
-        if (visitedClasses.add(clazz.classIdOrFail)) {
-          result += superType
-          val clazzSupertypes = supertypes(clazz)
-          result.addAll(clazzSupertypes)
+        val superClass = superType.classifierOrFail.owner as IrClass
+        if (cache == null) {
+          // Share the visited set across paths through a diamond before caching starts.
+          collect(superClass)
+        } else {
+          result.addAll(supertypes(superClass))
         }
       }
     }
 
-    collectSupertypes(irClass)
+    collect(irClass)
+
+    // Store after computing. The computation reads this cache for each supertype.
+    cache?.supertypes?.put(irClass, result)
     return result
+  }
+
+  fun supertypeClassIds(irClass: IrClass): Set<ClassId> {
+    val cache = cache
+    cache?.classIds?.get(irClass)?.let {
+      return it
+    }
+
+    val computed = supertypes(irClass).mapNotNullTo(mutableSetOf()) { it.rawTypeOrNull()?.classId }
+    cache?.classIds?.put(irClass, computed)
+    return computed
   }
 }
 
@@ -207,7 +207,7 @@ internal class ClassSupertypeCache(private val irBuiltIns: IrBuiltIns) {
  */
 context(context: IrMetroContext)
 internal fun IrClass.supertypes(): Set<IrType> {
-  return context.classSupertypeCache.supertypes(this)
+  return context.classHierarchy.supertypes(this)
 }
 
 /**
@@ -216,7 +216,7 @@ internal fun IrClass.supertypes(): Set<IrType> {
  */
 context(context: IrMetroContext)
 internal fun IrClass.supertypeClassIds(): Set<ClassId> {
-  return context.classSupertypeCache.supertypeClassIds(this)
+  return context.classHierarchy.supertypeClassIds(this)
 }
 
 /** Checks if this [IrClass] implements or extends the given [classId]. */

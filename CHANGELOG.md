@@ -57,6 +57,14 @@ Changelog
 - **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
 - **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.
 - **[IR]** Fix scoped dependencies getting separate instances when they're only reachable through a `@Provides` function returning a map of providers.
+- **[IR]** Fix missing bindings inherited by a contributed interface when Metro generates graph classes in IR.
+- **[IR]** Dynamic graphs and their factories now see contributions declared later in the same module.
+- **[IR]** Fix a missing binding error when injecting a `@BindingContainer` that a library uses in a dynamic graph.
+- **[IR]** Fix a compiler crash when a graph inherits a provider from a class with injected members.
+- **[IR]** Fix a missing binding when an `@AssistedFactory` uses both `@ContributesTo` and `@ContributesBinding` for the same scope with `generateClassesInIr` enabled.
+- **[IR]** Fix `createDynamicGraph()` throwing `UnsupportedOperationException` in a contributed class's default constructor argument.
+- **[IR]** Fix a compiler crash for dynamic graphs with many contributions.
+- **[IR]** Fix nested graph creation calls throwing `UnsupportedOperationException` at runtime.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
@@ -75,7 +83,7 @@ Changelog
 ### Changes
 
 - **[core]** **One-time upgrade note:** When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.
-- **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now still keeps `Feature.Bindings`. Previously Metro would sometimes excludes nested classes.
+- **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now still keeps `Feature.Bindings`. Previously Metro would sometimes exclude nested classes.
 
 ### Contributors
 

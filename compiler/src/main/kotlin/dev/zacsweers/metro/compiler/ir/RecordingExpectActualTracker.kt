@@ -6,16 +6,16 @@ import java.io.File
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 
 internal class RecordingExpectActualTracker(
-  private val context: IrMetroContext,
+  private val reports: IrReportSink,
   private val delegate: ExpectActualTracker,
 ) : ExpectActualTracker by delegate {
   override fun report(expectedFile: File, actualFile: File) {
     delegate.report(expectedFile, actualFile)
-    context.logExpectActualReport(expectedFile, actualFile)
+    reports.logExpectActualReport(expectedFile, actualFile)
   }
 
   override fun reportExpectOfLenientStub(expectedFile: File) {
     delegate.reportExpectOfLenientStub(expectedFile)
-    context.logExpectActualReport(expectedFile, null)
+    reports.logExpectActualReport(expectedFile, null)
   }
 }

@@ -5,31 +5,22 @@ package dev.zacsweers.metro.compiler.ir
 import dev.zacsweers.metro.ContributesBinding
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.compiler.ir.graph.IrBinding
-import dev.zacsweers.metro.compiler.ir.transformers.AssistedFactoryTransformer
-import dev.zacsweers.metro.compiler.ir.transformers.BindingContainerTransformer
-import dev.zacsweers.metro.compiler.ir.transformers.InjectedClassTransformer
-import dev.zacsweers.metro.compiler.ir.transformers.MembersInjectorTransformer
-import dev.zacsweers.metro.compiler.proto.DependencyGraphProto
+import dev.zacsweers.metro.compiler.ir.transformers.ExternalAssistedFactoryLoader
+import dev.zacsweers.metro.compiler.ir.transformers.ExternalBindingContainerLoader
+import dev.zacsweers.metro.compiler.ir.transformers.ExternalClassFactoryLoader
+import dev.zacsweers.metro.compiler.ir.transformers.ExternalInjectorLoader
+import dev.zacsweers.metro.compiler.ir.transformers.allMemberInjectors
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
-import org.jetbrains.kotlin.ir.util.kotlinFqName
-import org.jetbrains.kotlin.name.FqName
 
 /**
- * Looks up declarations produced during core transformations. External declarations are loaded
- * lazily, so callers must stay on the main compiler thread.
+ * Looks up the declarations produced by local generation. External declarations are loaded lazily,
+ * so callers must stay on the main compiler thread.
  */
 internal interface MetroDeclarations {
-  fun findBindingContainer(
-    declaration: IrClass,
-    fqName: FqName = declaration.kotlinFqName,
-    graphProto: DependencyGraphProto? = null,
-  ): BindingContainer?
+  fun findBindingContainer(declaration: IrClass): BindingContainer?
 
   fun providerFactoriesFor(parent: IrClass): List<Pair<IrTypeKey, ProviderFactory>>
-
-  fun lookupProviderFactory(binding: IrBinding.Provided): ProviderFactory?
 
   fun findClassFactory(
     declaration: IrClass,
@@ -45,44 +36,54 @@ internal interface MetroDeclarations {
 }
 
 @Inject
-@ContributesBinding(IrScope::class)
-@SingleIn(IrScope::class)
-internal class DefaultMetroDeclarations(
-  private val bindingContainerTransformer: BindingContainerTransformer,
-  private val injectedClassTransformer: InjectedClassTransformer,
-  private val membersInjectorTransformer: MembersInjectorTransformer,
-  private val assistedFactoryTransformer: AssistedFactoryTransformer,
+@ContributesBinding(GraphProcessingScope::class)
+@SingleIn(GraphProcessingScope::class)
+internal class DeclarationCatalog(
+  private val context: IrMetroContext,
+  private val local: LocalDeclarationIndex,
+  private val externalContainers: ExternalBindingContainerLoader,
+  private val externalFactories: ExternalClassFactoryLoader,
+  private val externalInjectors: ExternalInjectorLoader,
+  private val externalAssistedFactories: ExternalAssistedFactoryLoader,
 ) : MetroDeclarations {
 
-  override fun findBindingContainer(
-    declaration: IrClass,
-    fqName: FqName,
-    graphProto: DependencyGraphProto?,
-  ): BindingContainer? = bindingContainerTransformer.findContainer(declaration, fqName, graphProto)
+  override fun findBindingContainer(declaration: IrClass): BindingContainer? =
+    if (declaration.isExternalParent) {
+      externalContainers.load(declaration)
+    } else {
+      local.containers[declaration]
+    }
 
   override fun providerFactoriesFor(parent: IrClass): List<Pair<IrTypeKey, ProviderFactory>> =
-    bindingContainerTransformer.factoryClassesFor(parent)
-
-  override fun lookupProviderFactory(binding: IrBinding.Provided): ProviderFactory? =
-    bindingContainerTransformer.getOrLookupProviderFactory(binding)
+    findBindingContainer(parent)?.providerFactories.orEmpty().values.map { factory ->
+      factory.typeKey to factory
+    }
 
   override fun findClassFactory(
     declaration: IrClass,
     previouslyFoundConstructor: IrConstructor?,
     doNotErrorOnMissing: Boolean,
   ): ClassFactory? =
-    injectedClassTransformer.getOrGenerateFactory(
-      declaration,
-      previouslyFoundConstructor,
-      doNotErrorOnMissing,
-    )
+    if (declaration.isExternalParent) {
+      externalFactories.load(declaration, previouslyFoundConstructor, doNotErrorOnMissing)
+    } else {
+      local.factories[declaration]
+    }
 
   override fun findInjector(declaration: IrClass): MemberInjectClass? =
-    membersInjectorTransformer.getOrGenerateInjector(declaration)
+    if (declaration.isExternalParent) {
+      externalInjectors.loadExternalInjector(declaration)
+    } else {
+      local.injectors[declaration]
+    }
 
   override fun findAllInjectorsFor(declaration: IrClass): List<MemberInjectClass> =
-    membersInjectorTransformer.getOrGenerateAllInjectorsFor(declaration)
+    with(context) { declaration.allMemberInjectors(::findInjector) }
 
   override fun findAssistedFactoryImpl(declaration: IrClass): AssistedFactoryImpl =
-    assistedFactoryTransformer.getOrGenerateImplClass(declaration)
+    if (declaration.isExternalParent) {
+      externalAssistedFactories.loadExternalImpl(declaration)
+    } else {
+      local.assistedFactories.getValue(declaration).implementation
+    }
 }

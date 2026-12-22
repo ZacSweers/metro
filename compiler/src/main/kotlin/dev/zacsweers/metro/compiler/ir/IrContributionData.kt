@@ -3,13 +3,10 @@
 package dev.zacsweers.metro.compiler.ir
 
 import androidx.collection.MutableScatterMap
-import androidx.collection.MutableScatterSet
 import androidx.collection.ScatterSet
 import androidx.collection.mutableScatterSetOf
-import dev.zacsweers.metro.ContributesIntoSet
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
-import dev.zacsweers.metro.binding
 import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
@@ -20,9 +17,7 @@ import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.generators.contributionTarget
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.flatMapToSet
-import dev.zacsweers.metro.compiler.getAndAdd
 import dev.zacsweers.metro.compiler.hilt.HiltSymbols
-import dev.zacsweers.metro.compiler.ir.transformers.Lockable
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.tracing.TraceScope
@@ -63,16 +58,14 @@ internal fun IrClass.contributionMarkerScopeOrNull(): ClassId? {
 private data class ScopeLookupKey(val scope: Scope, val caller: ClassId?)
 
 @Inject
-@SingleIn(IrScope::class)
-@ContributesIntoSet(IrScope::class, binding<Lockable>())
+@SingleIn(GraphProcessingScope::class)
 internal class IrContributionData(
+  private val local: LocalDeclarationIndex,
   private val metroContext: IrMetroContext,
   private val metroDeclarations: MetroDeclarations,
   private val irContributionExtensions: List<MetroIrContributionExtension>,
-) : Lockable by Lockable() {
+) {
 
-  private val contributions = MutableScatterMap<Scope, MutableScatterSet<IrType>>()
-  private val directSupertypeContributions = MutableScatterMap<Scope, MutableScatterSet<IrClass>>()
   // The main compiler thread can populate these caches after source contribution collection ends.
   private val externalContributions = MutableScatterMap<ScopeLookupKey, Set<IrType>>()
   private val scopeHintCache = MutableScatterMap<Scope, CallableId>()
@@ -83,7 +76,6 @@ internal class IrContributionData(
   private fun lookupKey(scope: Scope, callingDeclaration: IrDeclaration): ScopeLookupKey =
     ScopeLookupKey(scope, (callingDeclaration as? IrClass)?.classId)
 
-  private val bindingContainerContributions = MutableScatterMap<Scope, MutableScatterSet<IrClass>>()
   private val externalBindingContainerContributions =
     MutableScatterMap<ScopeLookupKey, ScatterSet<IrClass>>()
 
@@ -97,25 +89,10 @@ internal class IrContributionData(
   // findExternalBindingContainerContributions are called for the same scope.
   private val visibleContributionClassesCache = MutableScatterMap<ScopeLookupKey, Set<IrClass>>()
 
-  fun addContribution(scope: Scope, contribution: IrType) {
-    checkNotLocked()
-    contributions.getAndAdd(scope, contribution)
-  }
-
-  fun addDirectSupertypeContribution(scope: Scope, contribution: IrClass) {
-    checkNotLocked()
-    directSupertypeContributions.getAndAdd(scope, contribution)
-  }
-
   context(traceScope: TraceScope)
   fun getContributions(scope: Scope, callingDeclaration: IrDeclaration): Set<IrType> = buildSet {
-    contributions[scope]?.forEach(::add)
+    local.contributions.markers(scope)?.forEach(::add)
     addAll(findExternalContributions(scope, callingDeclaration))
-  }
-
-  fun addBindingContainerContribution(scope: Scope, contribution: IrClass) {
-    checkNotLocked()
-    bindingContainerContributions.getAndAdd(scope, contribution)
   }
 
   context(traceScope: TraceScope)
@@ -123,7 +100,7 @@ internal class IrContributionData(
     scope: Scope,
     callingDeclaration: IrDeclaration,
   ): Set<IrClass> = buildSet {
-    bindingContainerContributions[scope]?.forEach(::add)
+    local.contributions.containers(scope)?.forEach(::add)
     findExternalBindingContainerContributions(scope, callingDeclaration).forEach(::add)
   }
 
@@ -143,7 +120,7 @@ internal class IrContributionData(
       trace("Look up extension supertypes for $scope") {
         buildSet {
           // Interfaces contributed in this compilation are collected before metadata hint lookup.
-          directSupertypeContributions[scope]?.forEach(::add)
+          local.contributions.supertypes(scope)?.forEach(::add)
 
           if (metroContext.options.generateClassesInIr) {
             // Cross-module direct interfaces are discovered from regular contribution hints. Hidden

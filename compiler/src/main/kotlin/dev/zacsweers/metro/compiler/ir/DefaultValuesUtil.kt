@@ -130,6 +130,7 @@ internal fun copyParameterDefaultValues(
     // Reparent after wrapping so nested functions belong to their new enclosing declarations.
     copiedDefault.patchDeclarationParents(targetParameter.parent)
     targetParameter.defaultValue = copiedDefault
+    context.graphIntrinsics.copiedDefault(parameter.parent, targetParameter.parent)
   }
 }
 

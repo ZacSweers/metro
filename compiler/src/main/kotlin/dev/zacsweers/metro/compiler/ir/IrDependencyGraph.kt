@@ -4,8 +4,8 @@ package dev.zacsweers.metro.compiler.ir
 
 import androidx.tracing.AbstractTraceDriver
 import dev.zacsweers.metro.DependencyGraph
+import dev.zacsweers.metro.GraphExtension
 import dev.zacsweers.metro.Provides
-import dev.zacsweers.metro.Qualifier
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.CompilerReportWriter
@@ -21,6 +21,9 @@ import dev.zacsweers.metro.compiler.diagnostics.render.resolveDiagnosticsRenderM
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionDecorator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.RuntimeTracingBindingExpressionDecorator
+import dev.zacsweers.metro.compiler.ir.transformers.CreateGraphTransformer
+import dev.zacsweers.metro.compiler.ir.transformers.DependencyGraphTransformer
+import dev.zacsweers.metro.compiler.ir.transformers.GraphHeaderMerger
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import java.util.ServiceLoader
@@ -34,17 +37,12 @@ import org.jetbrains.kotlin.ir.types.IrTypeSystemContextImpl
 
 internal abstract class IrScope private constructor()
 
-@Qualifier internal annotation class SyntheticGraphs
-
 @DependencyGraph(IrScope::class)
 internal interface IrDependencyGraph {
 
   val pipeline: MetroIrPipeline
 
-  @Provides
-  @SyntheticGraphs
-  @SingleIn(IrScope::class)
-  fun provideSyntheticGraphs(): MutableList<GraphToProcess> = mutableListOf()
+  val graphProcessingFactory: GraphProcessing.Factory
 
   @Provides
   @SingleIn(IrScope::class)
@@ -173,5 +171,20 @@ internal interface IrDependencyGraph {
       @Provides traceContext: TraceContext,
       @Provides reports: CompilerReportWriter?,
     ): IrDependencyGraph
+  }
+}
+
+internal abstract class GraphProcessingScope private constructor()
+
+/** Graph services share one completed set of local declarations for this fragment. */
+@GraphExtension(GraphProcessingScope::class)
+internal interface GraphProcessing {
+  val createGraphTransformer: CreateGraphTransformer
+  val graphHeaderMerger: GraphHeaderMerger
+  val dependencyGraphTransformer: DependencyGraphTransformer
+
+  @GraphExtension.Factory
+  interface Factory {
+    fun create(@Provides local: LocalDeclarationIndex): GraphProcessing
   }
 }

@@ -1,0 +1,68 @@
+// Copyright (C) 2026 Zac Sweers
+// SPDX-License-Identifier: Apache-2.0
+package dev.zacsweers.metro.compiler.ir
+
+import dev.zacsweers.metro.compiler.symbols.Symbols
+import org.jetbrains.kotlin.ir.IrElement
+import org.jetbrains.kotlin.ir.declarations.IrDeclaration
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
+import org.jetbrains.kotlin.ir.declarations.IrFunction
+import org.jetbrains.kotlin.ir.expressions.IrCall
+import org.jetbrains.kotlin.ir.visitors.IrVisitor
+
+/**
+ * Records the outer member containing each graph intrinsic. Lowering that member after local
+ * generation restores the scopes of nested lambdas, local classes and initializers.
+ */
+internal class GraphIntrinsicCalls(symbols: Symbols) : IrVisitor<Unit, Unit>() {
+  private val intrinsics by irLazy {
+    setOf(
+      symbols.metroCreateGraph,
+      symbols.metroCreateGraphFactory,
+      symbols.metroCreateDynamicGraph,
+      symbols.metroCreateDynamicGraphFactory,
+      symbols.asContribution,
+    )
+  }
+  private val owners = linkedSetOf<IrDeclaration>()
+  private var found = false
+
+  fun collect(member: IrDeclaration) {
+    found = false
+    member.acceptChildren(this, Unit)
+    if (found) {
+      owners += member
+    }
+  }
+
+  override fun visitElement(element: IrElement, data: Unit) {
+    if (!found) {
+      element.acceptChildren(this, data)
+    }
+  }
+
+  override fun visitCall(expression: IrCall, data: Unit) {
+    if (found) {
+      return
+    }
+
+    if (expression.symbol in intrinsics) {
+      found = true
+      return
+    }
+
+    expression.acceptChildren(this, data)
+  }
+
+  /** Factory helpers and compatibility bridges can copy a default before its source is lowered. */
+  fun copiedDefault(source: IrDeclarationParent, target: IrDeclarationParent) {
+    if (source is IrFunction && source in owners) {
+      owners += target as IrFunction
+    }
+  }
+
+  fun lowerEach(lower: (IrDeclaration) -> Unit) {
+    owners.forEach(lower)
+    owners.clear()
+  }
+}

@@ -17,7 +17,6 @@ import org.jetbrains.kotlin.incremental.components.LookupTracker
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
-import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.platform.jvm.isJvm
 
 public class MetroIrGenerationExtension
@@ -84,5 +83,4 @@ internal data class GraphToProcess(
   val declaration: IrClass,
   val dependencyGraphAnno: IrConstructorCall,
   val graphImpl: IrClass,
-  val scopes: Set<ClassId>,
 )

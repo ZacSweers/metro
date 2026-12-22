@@ -20,7 +20,6 @@ import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.mapToSet
-import dev.zacsweers.metro.compiler.proto.DependencyGraphProto
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -206,7 +205,6 @@ internal sealed class GraphNode {
     override val typeKey: IrTypeKey = IrTypeKey(sourceGraph.typeWith()),
     override val graphPrivateKeys: Set<IrTypeKey> = emptySet(),
     override val publishedBindsKeys: Set<IrTypeKey> = emptySet(),
-    var proto: DependencyGraphProto? = null,
     /** Actual contribution removals retained for this graph's optional report. */
     val contributionDecisions: List<BindingExplanationCandidate> = emptyList(),
   ) : GraphNode() {

@@ -293,6 +293,8 @@ internal class SyntheticGraphGenerator(
       // Add a @DependencyGraph(...) annotation
       addAnnotationCompat(graphAnno)
 
+      // Chunk interfaces and factory implementations need a parent with a class ID.
+      containerToAddTo.addChild(this)
       superTypes += supertype
 
       // Add only non-binding-container contributions as supertypes
@@ -305,8 +307,6 @@ internal class SyntheticGraphGenerator(
         }
       }
 
-      // Must be added to the container before we generate a factory impl
-      containerToAddTo.addChild(this)
       if (options.generateClassesInIr) {
         metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(this)
       }
