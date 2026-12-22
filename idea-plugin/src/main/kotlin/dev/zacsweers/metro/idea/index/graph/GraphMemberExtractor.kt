@@ -15,14 +15,13 @@ import dev.zacsweers.metro.idea.index.CallableBindingView
 import dev.zacsweers.metro.idea.index.GraphInterfaceBinding
 import dev.zacsweers.metro.idea.index.GraphInterfaceSurface
 import dev.zacsweers.metro.idea.index.bindingData
-import dev.zacsweers.metro.idea.index.bindsOptionalOfAnnotations
 import dev.zacsweers.metro.idea.index.callableBindingView
 import dev.zacsweers.metro.idea.index.consumedSite
 import dev.zacsweers.metro.idea.index.dependencyConsumer
+import dev.zacsweers.metro.idea.index.hasBindingAnnotation
 import dev.zacsweers.metro.idea.index.isOptionalConsumer
 import dev.zacsweers.metro.idea.index.memberInjectOwners
 import dev.zacsweers.metro.idea.index.memberInjectSites
-import dev.zacsweers.metro.idea.index.nonAccessorCallableAnnotations
 import dev.zacsweers.metro.idea.index.toKaBinding
 import dev.zacsweers.metro.idea.index.typeKey
 import dev.zacsweers.metro.idea.index.typeSnapshot
@@ -73,6 +72,9 @@ internal class GraphMemberExtractor(
   private val recordAnnotations: KaSession.(KaAnnotated, PsiElement?) -> Unit,
   private val recordRequestedType: KaSession.(KaType) -> Unit,
 ) {
+  private val nonAccessorAnnotations =
+    options.bindsAnnotations + options.providesAnnotations + options.multibindsAnnotations
+
   private val processedInheritedBindingCallables = HashSet<InheritedBindingIdentity>()
   private var cancellationWorkIndex = 0
 
@@ -238,11 +240,7 @@ internal class GraphMemberExtractor(
       if (target.bindingTemplates != null || isLibrary) {
         indexStaticBindings(this, superClass, target)
       }
-      val bindingCallableIds =
-        options.providesAnnotations +
-          options.bindsAnnotations +
-          options.multibindsAnnotations +
-          bindsOptionalOfAnnotations(options)
+
       for (signature in scope.getCallableSignatures()) {
         checkCanceled()
         val view = callableBindingView(signature) ?: continue
@@ -252,13 +250,13 @@ internal class GraphMemberExtractor(
         recordAnnotations(this, callable, callable.psi)
         val psi = callable.psi as? KtElement ?: continue
         recordGraphMemberOverride(view, psi, target)
-        if (callable.hasAnyAnnotation(bindingCallableIds)) {
+        if (callable.hasBindingAnnotation(options.bindingCallableAnnotations)) {
           if (target.bindingTemplates != null || isLibrary || hasSpecializedTypes(view)) {
             (callable.psi as? KtDeclaration)?.let { declaration ->
               processInheritedBindingCallable(declaration, view, target)
             }
           }
-          if (!callable.hasAnyAnnotation(options.multibindsAnnotations)) {
+          if (!callable.hasBindingAnnotation(options.multibindsAnnotations)) {
             continue
           }
         }
@@ -376,11 +374,10 @@ internal class GraphMemberExtractor(
     }
     val isOptionalAccessor = callable.isOptionalConsumer(options)
     if (callable.modality != KaSymbolModality.ABSTRACT && !isOptionalAccessor) return
-    val isMultibindingAccessor = callable.hasAnyAnnotation(options.multibindsAnnotations)
-    if (
-      !isMultibindingAccessor && callable.hasAnyAnnotation(nonAccessorCallableAnnotations(options))
-    )
+    val isMultibindingAccessor = callable.hasBindingAnnotation(options.multibindsAnnotations)
+    if (!isMultibindingAccessor && callable.hasBindingAnnotation(nonAccessorAnnotations)) {
       return
+    }
 
     // A contributed factory's create(parameters) creates a child graph.
     val returnType = view.returnType.fullyExpandedType as? KaClassType
@@ -560,7 +557,10 @@ internal class GraphMemberExtractor(
     if (symbol.modality != KaSymbolModality.ABSTRACT) return
     val returnType = callable?.returnType ?: symbol.returnType
     if (!returnType.isUnitType) return
-    if (symbol.hasAnyAnnotation(nonAccessorCallableAnnotations(options))) return
+    if (symbol.hasAnyAnnotation(nonAccessorAnnotations)) {
+      return
+    }
+
     val targetParameterType =
       callable?.valueParameters?.singleOrNull()?.returnType
         ?: symbol.valueParameters.single().returnType

@@ -23,7 +23,6 @@ internal object MetroIds {
     const val AS_METRO_PROVIDER = "asMetroProvider"
     const val BINDING = "binding"
     const val BOUND_TYPE = "boundType"
-    const val COMPOSABLE = "Composable"
     const val CONTEXT = "context"
     const val CONTRIBUTED = "contributed"
     const val CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT = "contribution_provider"
@@ -93,7 +92,7 @@ internal object MetroIds {
   }
 
   object ClassIds {
-    val Composable = ClassId(FqNames.composeRuntime, StringNames.COMPOSABLE.asName())
+    val Composable = MetroClassIds.composable
     val ExposeImplBinding = MetroClassIds.exposeImplBinding
     val HiddenFromObjC = ClassId(FqName("kotlin.native"), "HiddenFromObjC".asName())
     val GraphFactoryInvokeFunctionMarkerClass =
@@ -177,7 +176,7 @@ internal object MetroIds {
     val daggerLazy = ClassId(daggerRuntimePackageFqName, "Lazy".asName())
     val daggerModule = ClassId(daggerRuntimePackageFqName, "Module".asName())
     val daggerReusable = ClassId(daggerRuntimePackageFqName, "Reusable".asName())
-    val daggerBindsOptionalOf = ClassId(daggerRuntimePackageFqName, "BindsOptionalOf".asName())
+    val daggerBindsOptionalOf = MetroClassIds.daggerBindsOptionalOf
     val daggerMembersInjector = ClassId(daggerRuntimePackageFqName, "MembersInjector".asName())
     val daggerInternalProvider = ClassId(FqNames.daggerRuntimeInternal, Names.ProviderClass)
     val daggerInternalSetFactory = ClassId(FqNames.daggerRuntimeInternal, "SetFactory".asName())
@@ -186,7 +185,6 @@ internal object MetroIds {
     val daggerInternalMapFactory = ClassId(FqNames.daggerRuntimeInternal, "MapFactory".asName())
     val daggerMultibinds = ClassId(daggerMultibindsPackageFqName, "Multibinds".asName())
     val daggerAssistedInject = ClassId(daggerAssistedPackageFqName, "AssistedInject".asName())
-    val daggerLazyClassKey = ClassId(daggerMultibindsPackageFqName, "LazyClassKey".asName())
     val daggerInjectedFieldSignature =
       ClassId(FqNames.daggerRuntimeInternal, "InjectedFieldSignature".asName())
 

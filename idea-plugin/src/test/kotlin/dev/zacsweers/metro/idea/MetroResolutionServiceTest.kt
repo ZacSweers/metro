@@ -3641,6 +3641,46 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
   }
 
+  fun testBackingFieldQualifierDefaultChangesRefreshProviderKey() {
+    val qualifier =
+      myFixture.addFileToProject(
+        "test/Endpoint.kt",
+        """
+        package test
+
+        import dev.zacsweers.metro.Qualifier
+
+        @Qualifier
+        @Target(AnnotationTarget.FIELD)
+        annotation class Endpoint(val name: String = "main")
+        """
+          .trimIndent(),
+      )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @BindingContainer
+        object Providers {
+          @Provides @field:Endpoint val service: String = "service"
+        }
+        """,
+      )
+    val service = project.service<MetroResolutionService>()
+    val initial = service.awaitIndex(file).bindings.single().typeKey
+    assertEquals("@Endpoint(name = \"main\") String", initial.render(short = true))
+
+    val documents = PsiDocumentManager.getInstance(project)
+    val document = checkNotNull(documents.getDocument(qualifier))
+    val offset = document.text.indexOf("\"main\"")
+    WriteCommandAction.runWriteCommandAction(project) {
+      document.replaceString(offset, offset + "\"main\"".length, "\"other\"")
+    }
+    documents.commitAllDocuments()
+
+    val updated = service.awaitIndex(file).bindings.single().typeKey
+    assertEquals("@Endpoint(name = \"other\") String", updated.render(short = true))
+  }
+
   fun testGetterQualifierDefaultChangesRefreshDependentGraphKeys() {
     val qualifier =
       myFixture.addFileToProject(
@@ -7807,6 +7847,38 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
       otherResolution.uniformBindings.orEmpty().map { it.implementationName },
     )
     assertEquals(listOf("OtherGraph"), otherResolution.perContext.keys.map { it.graph.name })
+  }
+
+  fun testBackingFieldQualifiersMatchForMemberInjection() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @BindingContainer
+        object Providers {
+          @Provides @field:Named("service") val provided: String = "service"
+        }
+
+        class Screen {
+          @field:Inject @field:Named("service") lateinit var service: String
+        }
+
+        @DependencyGraph(bindingContainers = [Providers::class])
+        interface AppGraph {
+          fun inject(screen: Screen)
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val member = checkNotNull(index.consumerEntryAt(declarations.property("service")))
+    val provider = index.bindingEntriesAt(declarations.property("provided")).single()
+    val context = index.contextsFor(index.graphs.single()).single()
+    val result =
+      project.service<MetroGraphValidationService>().validate(file, context).requireCompleted()
+
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+    assertEquals("@Named(name = \"service\") String", member.key.render(short = true))
+    assertEquals(listOf(provider), index.resolveConsumer(member).uniformBindings)
   }
 
   fun testMemberInjectionSitesOnlyBelongToGraphsThatInjectTheirOwner() {

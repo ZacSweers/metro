@@ -6,6 +6,7 @@ import com.intellij.openapi.roots.ProjectFileIndex
 import com.intellij.psi.PsiFile
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
+import dev.zacsweers.metro.compiler.AnnotationSite
 import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.graph.BoundTypeResolution
@@ -20,6 +21,7 @@ import dev.zacsweers.metro.compiler.graph.resolveImplicitBoundType
 import dev.zacsweers.metro.idea.annotationScopeKeys
 import dev.zacsweers.metro.idea.checkCanceledEvery
 import dev.zacsweers.metro.idea.classLiteralClassId
+import dev.zacsweers.metro.idea.forEachBindingAnnotation
 import dev.zacsweers.metro.idea.hasAnyAnnotation
 import dev.zacsweers.metro.idea.model.ContributionEntry
 import dev.zacsweers.metro.idea.model.GenericBindingSignature
@@ -73,19 +75,8 @@ import org.jetbrains.kotlin.psi.KtProperty
 import org.jetbrains.kotlin.psi.KtPropertyAccessor
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 
-// Dagger interop: `@BindsOptionalOf fun foo(): Foo` makes `java.util.Optional<Foo>` available,
-// mirroring the compiler's IrBinding.CustomWrapper. Only active when Dagger runtime interop is on.
-private val DAGGER_BINDS_OPTIONAL_OF = ClassId.fromString("dagger/BindsOptionalOf")
 private val DAGGER_MULTIBINDS = ClassId.fromString("dagger.multibindings/Multibinds")
 internal val JAVA_OPTIONAL_CLASS_ID = ClassId.fromString("java/util/Optional")
-
-internal fun bindsOptionalOfAnnotations(options: MetroOptions): Set<ClassId> {
-  return if (options.enableDaggerRuntimeInterop) {
-    setOf(DAGGER_BINDS_OPTIONAL_OF)
-  } else {
-    emptySet()
-  }
-}
 
 private val COLLECTION_LIKE_CLASS_IDS =
   setOf(
@@ -141,14 +132,6 @@ private fun KaAnnotation.booleanArgument(name: String): Boolean {
   val argument = arguments.firstOrNull { it.name.asString() == name } ?: return false
   val value = (argument.expression as? KaAnnotationValue.ConstantValue)?.value?.value
   return value == true
-}
-
-internal fun nonAccessorCallableAnnotations(options: MetroOptions): Set<ClassId> {
-  return buildSet {
-    addAll(options.bindsAnnotations)
-    addAll(options.providesAnnotations)
-    addAll(options.multibindsAnnotations)
-  }
 }
 
 /** Only ordinary contributed interfaces become generated graph supertypes. */
@@ -320,31 +303,43 @@ internal fun KaSession.mapKeyInfo(
 ): KaMapKey? {
   for ((index, annotation) in annotated.annotations.withIndex()) {
     checkCanceledEvery(index)
-    val classId = annotation.classId ?: continue
-    val annotationClass = findClass(classId) as? KaNamedClassSymbol ?: continue
-    val mapKeyMeta =
-      annotationClass.annotations.firstOrNull { it.classId in options.mapKeyAnnotations }
-        ?: continue
-    val unwrapValue =
-      mapKeyMeta.arguments
-        .firstOrNull { it.name.asString() == "unwrapValue" }
-        ?.let { (it.expression as? KaAnnotationValue.ConstantValue)?.value?.value } != false
-    val keyType =
-      if (unwrapValue) {
-        val constructor =
-          annotationClass.memberScope.constructors.firstOrNull { it.isPrimary } ?: continue
-        constructor.valueParameters.firstOrNull()?.returnType ?: continue
-      } else {
-        annotationClass.defaultType
-      }
-    val snapshot = toKaAnnotationSnapshot(annotation) ?: continue
-    return KaMapKey(
-      keyType = typeIdentity(keyType),
-      annotation = snapshot.resolveImplicitClassKey(mapKeyMeta, implicitClassId),
-      unwrapValue = unwrapValue,
-    )
+    val key = mapKeyInfo(annotation, options, implicitClassId)
+    if (key != null) {
+      return key
+    }
   }
+
   return null
+}
+
+private fun KaSession.mapKeyInfo(
+  annotation: KaAnnotation,
+  options: MetroOptions,
+  implicitClassId: ClassId? = null,
+): KaMapKey? {
+  val classId = annotation.classId ?: return null
+  val annotationClass = findClass(classId) as? KaNamedClassSymbol ?: return null
+  val mapKeyMeta =
+    annotationClass.annotations.firstOrNull { it.classId in options.mapKeyAnnotations }
+      ?: return null
+  val unwrapValue =
+    mapKeyMeta.arguments
+      .firstOrNull { it.name.asString() == "unwrapValue" }
+      ?.let { (it.expression as? KaAnnotationValue.ConstantValue)?.value?.value } != false
+  val keyType =
+    if (unwrapValue) {
+      val constructor =
+        annotationClass.memberScope.constructors.firstOrNull { it.isPrimary } ?: return null
+      constructor.valueParameters.firstOrNull()?.returnType ?: return null
+    } else {
+      annotationClass.defaultType
+    }
+  val snapshot = toKaAnnotationSnapshot(annotation) ?: return null
+  return KaMapKey(
+    keyType = typeIdentity(keyType),
+    annotation = snapshot.resolveImplicitClassKey(mapKeyMeta, implicitClassId),
+    unwrapValue = unwrapValue,
+  )
 }
 
 private fun KaAnnotationSnapshot.resolveImplicitClassKey(
@@ -434,26 +429,13 @@ internal fun CallableBindingView.bindingData(
   with(session) {
     val callable = this@bindingData
     val symbol = callable.symbol
-    val getterSymbol = (symbol as? KaPropertySymbol)?.getter
-    val fieldSymbol = (symbol as? KaPropertySymbol)?.backingFieldSymbol
-
-    fun has(classIds: Set<ClassId>): Boolean {
-      return symbol.hasAnyAnnotation(classIds) ||
-        getterSymbol?.hasAnyAnnotation(classIds) == true ||
-        fieldSymbol?.hasAnyAnnotation(classIds) == true
-    }
-
-    val qualifier = qualifierAnnotation(symbol, options)
-    val scope = scopeAnnotation(symbol, options)
+    val annotations = metroAnnotations(symbol, options, AnnotationSite.Callable)
+    val qualifier = annotations.qualifier?.let { toKaAnnotationSnapshot(it) }
+    val scope = annotations.scope?.let { toKaAnnotationSnapshot(it) }
     val returnType = callable.returnType
-    val isGraphPrivate =
-      symbol.annotations.any { it.classId == MetroClassIds.graphPrivate } ||
-        getterSymbol?.annotations?.any { it.classId == MetroClassIds.graphPrivate } == true ||
-        fieldSymbol?.annotations?.any { it.classId == MetroClassIds.graphPrivate } == true
-
     val mapKeyInfo =
-      if (has(options.intoMapAnnotations)) {
-        mapKeyInfo(symbol, options) ?: getterSymbol?.let { mapKeyInfo(it, options) }
+      if (annotations.isIntoMap) {
+        annotations.mapKey?.let { mapKeyInfo(it, options) }
       } else {
         null
       }
@@ -463,10 +445,10 @@ internal fun CallableBindingView.bindingData(
     // `Provider<V>`, and `() -> V` contributions join the same multibinding as any accessor
     // spelling.
     fun multibindingContribution(elementKey: KaTypeKey): MultibindingContribution? {
-      val isIntoMap = has(options.intoMapAnnotations)
-      val isElementsIntoSet = has(options.elementsIntoSetAnnotations)
+      val isIntoMap = annotations.isIntoMap
+      val isElementsIntoSet = annotations.isElementsIntoSet
       val contributesCollection = isIntoMap || isElementsIntoSet
-      if (!contributesCollection && !has(options.intoSetAnnotations)) {
+      if (!contributesCollection && !annotations.isIntoSet) {
         return null
       }
 
@@ -494,7 +476,7 @@ internal fun CallableBindingView.bindingData(
     }
 
     when {
-      has(options.bindsAnnotations) -> {
+      annotations.isBinds -> {
         val source = callable.receiver ?: callable.valueParameters.singleOrNull()
         if (source == null) return@with emptyList()
         val sourceType = source.returnType
@@ -513,13 +495,13 @@ internal fun CallableBindingView.bindingData(
             consumedKey,
             multibindingContribution = contribution,
             mapKey = mapKeyInfo,
-            isGraphPrivate = isGraphPrivate,
+            isGraphPrivate = annotations.isGraphPrivate,
             genericSignature =
               genericBindingSignature(symbol, elementKey, contribution?.bindingId, options),
           ),
         )
       }
-      has(bindsOptionalOfAnnotations(options)) -> {
+      annotations.isBindsOptionalOf -> {
         // `@BindsOptionalOf fun foo(): Foo` exposes `Optional<Foo>`, present when Foo is bound and
         // absent otherwise. Mirrors the compiler's IrBinding.CustomWrapper. Wrappers carry no
         // scope.
@@ -533,16 +515,12 @@ internal fun CallableBindingView.bindingData(
             null,
             implementationName,
             dependencies = listOf(wrappedContextKey),
-            isGraphPrivate = isGraphPrivate,
+            isGraphPrivate = annotations.isGraphPrivate,
           ),
         )
       }
-      has(options.multibindsAnnotations) -> {
-        val annotations =
-          (symbol.annotations + listOfNotNull(getterSymbol).flatMap { it.annotations }).filter {
-            it.classId in options.multibindsAnnotations
-          }
-        val multibinds = annotations.firstOrNull()
+      annotations.isMultibinds -> {
+        val multibinds = annotations.multibinds
         val explicitAllowEmpty =
           multibinds
             ?.arguments
@@ -558,14 +536,14 @@ internal fun CallableBindingView.bindingData(
             scope,
             null,
             allowEmpty = explicitAllowEmpty ?: daggerDefault,
-            metroMultibindsAnnotation = sourceMetroMultibindsAnnotation(annotations),
-            isGraphPrivate = isGraphPrivate,
+            metroMultibindsAnnotation = sourceMetroMultibindsAnnotation(symbol, options),
+            isGraphPrivate = annotations.isGraphPrivate,
           ),
         )
       }
-      has(options.providesAnnotations) -> {
+      annotations.isProvides -> {
         val elementType =
-          if (has(options.elementsIntoSetAnnotations)) {
+          if (annotations.isElementsIntoSet) {
             val expanded = returnType.fullyExpandedType as? KaClassType ?: return@with emptyList()
             if (expanded.classId !in COLLECTION_LIKE_CLASS_IDS) return@with emptyList()
             expanded.typeArguments.firstOrNull()?.type ?: return@with emptyList()
@@ -595,7 +573,7 @@ internal fun CallableBindingView.bindingData(
             dependencies = dependencies,
             isSuspend = (symbol as? KaNamedFunctionSymbol)?.isSuspend == true,
             mapKey = mapKeyInfo,
-            isGraphPrivate = isGraphPrivate,
+            isGraphPrivate = annotations.isGraphPrivate,
             genericSignature =
               genericBindingSignature(symbol, elementKey, contribution?.bindingId, options),
           ),
@@ -961,8 +939,17 @@ internal fun KaSession.implicitContributedBoundType(
 
 /** Retains an edit target only when the declaration has one resolved Metro source annotation. */
 private fun sourceMetroMultibindsAnnotation(
-  annotations: List<KaAnnotation>,
+  symbol: KaCallableSymbol,
+  options: MetroOptions,
 ): SmartPsiElementPointer<KtAnnotationEntry>? {
+  val annotations = buildList {
+    symbol.forEachBindingAnnotation {
+      if (it.classId in options.multibindsAnnotations) {
+        add(it)
+      }
+    }
+  }
+
   val annotation = annotations.distinctBy { it.psi ?: it }.singleOrNull() ?: return null
   if (annotation.classId != MetroClassIds.multibinds) return null
   val entry = annotation.psi as? KtAnnotationEntry ?: return null

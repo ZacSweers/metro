@@ -583,6 +583,46 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     assertTrue(result.diagnostics.toString(), result.diagnostics.isEmpty())
   }
 
+  fun testGetterScopedProviderInUnscopedGraph() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val text: String
+
+          @Provides @get:SingleIn(AppScope::class)
+          val greeting: String get() = "hello"
+        }
+        """,
+      )
+
+    assertEquals(
+      listOf(MetroDiagnosticId.INCOMPATIBLY_SCOPED_BINDINGS),
+      result.diagnostics.map { it.id },
+    )
+  }
+
+  fun testPropertyScopedProviderInUnscopedGraph() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val text: String
+
+          @Provides @SingleIn(AppScope::class)
+          val greeting: String get() = "hello"
+        }
+        """,
+      )
+
+    assertEquals(
+      listOf(MetroDiagnosticId.INCOMPATIBLY_SCOPED_BINDINGS),
+      result.diagnostics.map { it.id },
+    )
+  }
+
   fun testChildDeclaredParentScopedProvidesReportsIncompatibleScope() {
     // The scope names an ancestor but the declaration is the child's own, so it stays local and
     // must fail scope validation like the compiler's node scopes, which exclude parent scopes.
@@ -1139,6 +1179,23 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
       )
 
     assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
+  fun testDuplicateMapKeysSplitBetweenPropertiesAndGetters() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val values: Map<String, Int>
+
+          @Provides @IntoMap @get:StringKey("same") val first: Int get() = 1
+          @Provides @get:IntoMap @StringKey("same") val second: Int get() = 2
+        }
+        """,
+      )
+
+    assertEquals(listOf(MetroDiagnosticId.DUPLICATE_MAP_KEYS), result.diagnostics.map { it.id })
   }
 
   fun testDuplicateMapKeysAreReported() {
