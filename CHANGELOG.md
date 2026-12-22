@@ -75,7 +75,7 @@ Changelog
 ### Changes
 
 - **[core]** **One-time upgrade note:** When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.
-- **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now keeps `Feature.Bindings`.
+- **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now still keeps `Feature.Bindings`. Previously Metro would sometimes excludes nested classes.
 
 ### Contributors
 
