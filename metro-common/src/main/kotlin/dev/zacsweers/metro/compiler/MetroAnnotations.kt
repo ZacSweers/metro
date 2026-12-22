@@ -6,53 +6,54 @@ import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.MetroAnnotations.Kind
 import java.util.EnumSet
 
+/** The binding annotations found across all sites of a declaration. */
 @Poko
-internal class MetroAnnotations<T>(
-  val isDependencyGraph: Boolean = false,
-  val isDependencyGraphFactory: Boolean = false,
-  val isInject: Boolean = false,
-  val isAssistedInject: Boolean = false,
-  val isProvides: Boolean = false,
-  val isBinds: Boolean = false,
-  val isBindsInstance: Boolean = false,
-  val isIntoSet: Boolean = false,
-  val isElementsIntoSet: Boolean = false,
-  val isIntoMap: Boolean = false,
-  val isAssistedFactory: Boolean = false,
-  val isComposable: Boolean = false,
-  val isBindsOptionalOf: Boolean = false,
-  val isOptionalBinding: Boolean = false,
-  val isGraphPrivate: Boolean = false,
-  val multibinds: T? = null,
-  val assisted: T? = null,
-  val scope: T? = null,
-  val qualifier: T? = null,
-  val mapKey: T? = null,
-  val lazyClassKey: T? = null,
+public class MetroAnnotations<T>(
+  public val isDependencyGraph: Boolean = false,
+  public val isDependencyGraphFactory: Boolean = false,
+  public val isInject: Boolean = false,
+  public val isAssistedInject: Boolean = false,
+  public val isProvides: Boolean = false,
+  public val isBinds: Boolean = false,
+  public val isBindsInstance: Boolean = false,
+  public val isIntoSet: Boolean = false,
+  public val isElementsIntoSet: Boolean = false,
+  public val isIntoMap: Boolean = false,
+  public val isAssistedFactory: Boolean = false,
+  public val isComposable: Boolean = false,
+  public val isBindsOptionalOf: Boolean = false,
+  public val isOptionalBinding: Boolean = false,
+  public val isGraphPrivate: Boolean = false,
+  public val multibinds: T? = null,
+  public val assisted: T? = null,
+  public val scope: T? = null,
+  public val qualifier: T? = null,
+  public val mapKey: T? = null,
+  public val lazyClassKey: T? = null,
   // Only present for diagnostic reporting
-  @Poko.Skip val scopes: Set<T> = emptySet(),
-  @Poko.Skip val qualifiers: Set<T> = emptySet(),
-  @Poko.Skip val mapKeys: Set<T> = emptySet(),
+  @Poko.Skip public val scopes: Set<T> = emptySet(),
+  @Poko.Skip public val qualifiers: Set<T> = emptySet(),
+  @Poko.Skip public val mapKeys: Set<T> = emptySet(),
 ) {
-  val isMultibinds: Boolean
+  public val isMultibinds: Boolean
     get() = multibinds != null
 
-  val isAssisted
+  public val isAssisted: Boolean
     get() = assisted != null
 
-  val isScoped
+  public val isScoped: Boolean
     get() = scope != null
 
-  val isQualified
+  public val isQualified: Boolean
     get() = qualifier != null
 
-  val isLazyClassKey
+  public val isLazyClassKey: Boolean
     get() = lazyClassKey != null
 
-  val isIntoMultibinding
+  public val isIntoMultibinding: Boolean
     get() = isIntoSet || isElementsIntoSet || isIntoMap || (mapKey != null)
 
-  fun copy(
+  public fun copy(
     isDependencyGraph: Boolean = this.isDependencyGraph,
     isDependencyGraphFactory: Boolean = this.isDependencyGraphFactory,
     isInject: Boolean = this.isInject,
@@ -106,7 +107,7 @@ internal class MetroAnnotations<T>(
     )
   }
 
-  enum class Kind {
+  public enum class Kind {
     DependencyGraph,
     DependencyGraphFactory,
     Inject,
@@ -130,16 +131,18 @@ internal class MetroAnnotations<T>(
     GraphPrivate,
   }
 
-  companion object {
-    internal val ALL_KINDS = EnumSet.allOf(Kind::class.java)
+  public companion object {
+    public val ALL_KINDS: Set<Kind> =
+      java.util.Collections.unmodifiableSet(EnumSet.allOf(Kind::class.java))
 
     private val NONE = MetroAnnotations<Any>()
 
-    @Suppress("UNCHECKED_CAST") fun <T> none(): MetroAnnotations<T> = NONE as MetroAnnotations<T>
+    @Suppress("UNCHECKED_CAST")
+    public fun <T> none(): MetroAnnotations<T> = NONE as MetroAnnotations<T>
   }
 }
 
-internal fun kindSetOf(vararg kinds: Kind): Set<Kind> {
+public fun kindSetOf(vararg kinds: Kind): Set<Kind> {
   return if (kinds.isEmpty()) {
     MetroAnnotations.ALL_KINDS
   } else if (kinds.size == 1) {

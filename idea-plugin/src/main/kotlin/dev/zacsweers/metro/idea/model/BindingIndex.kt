@@ -205,6 +205,16 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     }
   }
 
+  /** Accessors expose only direct keys. Private elements of a collection keep their own keys. */
+  internal fun privateBindingsForKey(key: KaTypeKey, plan: GraphQueryPlan): List<KaBinding> {
+    val candidates = lookups.bindingsByKey[key] ?: return emptyList()
+    if (candidates.none { it.isGraphPrivate }) {
+      return emptyList()
+    }
+
+    return candidates.filter { it.isGraphPrivate && isBindingInContext(it, plan) }
+  }
+
   /** Whether any generic provider or binds declaration exists. Most projects have none. */
   internal val hasGenericBindings: Boolean
     get() = lookups.genericBindingsByRawKey.isNotEmpty()
@@ -659,9 +669,6 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       for (origin in contribution.originClassIds) {
         originToIds.getOrPut(origin, ::mutableSetOf) += contributionId
       }
-      contributionId.outerClassId?.let { parent ->
-        nestedContributions.getOrPut(parent, ::mutableSetOf) += contributionId
-      }
       contribution.graphExtension?.let { child ->
         nestedContributions.getOrPut(child.classId, ::mutableSetOf) += contributionId
       }
@@ -671,8 +678,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         presentIds = presentIds,
         excluded = excludes,
         originToIds = originToIds,
-        // Exclusions also remove immediately nested contributions, including extension factories.
-        // Replacement matching stays limited to direct IDs and origin aliases.
+        // An extension factory can live outside its graph's declaration.
         nestedChildrenOf = { nestedContributions[it].orEmpty() },
         ensureActive = ProgressManager::checkCanceled,
         replacesOf = { id ->

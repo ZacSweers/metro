@@ -188,9 +188,7 @@ class ContributionMergeTest {
 
   @Test
   fun `excluding both an origin and its generated contribution matches both`() {
-    // The compiler's in-place merge can flag the generated contribution as an unmatched exclusion
-    // depending on iteration order. The shared plan treats both targets as matched, and this test
-    // keeps the plan's answer as the reference behavior.
+    // Each exclusion matches against the contributions present before the merge.
     val plan =
       computeMergePlan(
         presentIds = setOf(id("AProvider"), id("B")),
@@ -200,6 +198,69 @@ class ContributionMergeTest {
       )
     assertThat(plan.removed).containsExactly(id("AProvider"))
     assertThat(plan.unmatchedExclusions).isEmpty()
+  }
+
+  @Test
+  fun `excluding a class keeps its independently contributed nested module`() {
+    val parent = id("Feature")
+    val nested = id("Feature.Bindings")
+    val original = id("Original")
+    val plan =
+      computeMergePlan(
+        presentIds = setOf(parent, nested, original),
+        excluded = setOf(parent),
+        replacesOf = {
+          if (it == nested) {
+            setOf(original)
+          } else {
+            emptySet()
+          }
+        },
+      )
+
+    assertThat(plan.removed).containsExactly(parent, original)
+  }
+
+  @Test
+  fun `excluding a nested factory and its graph matches both in either order`() {
+    val graph = id("ChildGraph")
+    val factory = id("ChildGraph.Factory")
+
+    for (excluded in listOf(setOf(graph, factory), setOf(factory, graph))) {
+      val plan =
+        computeMergePlan(
+          presentIds = setOf(factory),
+          excluded = excluded,
+          nestedChildrenOf = {
+            if (it == graph) {
+              setOf(factory)
+            } else {
+              emptySet()
+            }
+          },
+          replacesOf = { emptySet() },
+        )
+
+      assertThat(plan.removed).containsExactly(factory)
+      assertThat(plan.unmatchedExclusions).isEmpty()
+    }
+  }
+
+  @Test
+  fun `a replaced contribution still replaces other contributions unless excluded`() {
+    val replacements =
+      mapOf(id("First") to id("Second"), id("Second") to id("Third"), id("Excluded") to id("Kept"))
+    val plan =
+      computeMergePlan(
+        presentIds = replacements.keys + replacements.values,
+        excluded = setOf(id("Excluded")),
+        replacementsFrom = { survivors ->
+          survivors.mapNotNullTo(mutableSetOf(), replacements::get)
+        },
+      )
+
+    assertThat(plan.removed).containsExactly(id("Excluded"), id("Second"), id("Third"))
+    assertThat(plan.unmatchedReplacements).isEmpty()
   }
 
   private data class PrioritizedContribution(

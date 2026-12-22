@@ -32,6 +32,7 @@ Changelog
 - **[FIR]** Fix missing bindings when a contribution uses a nested type alias for its scope.
 - **[FIR]** Fix missing bindings when a generic graph's factory inherits its creation method from a nested interface.
 - **[FIR]** Fix false positives in `INLINABLE_PROVIDES_WARNING` for scoped providers.
+- **[FIR]** Fix an `INTERFACE_WITH_SUPERCLASS` error when a graph excludes a nested binding container.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
@@ -67,10 +68,14 @@ Changelog
 - **[IDEA]** Duplicate map key diagnostics list contributions in source order, matching the compiler.
 - **[IDEA]** When an accessor or lifecycle callback requests a suspend binding, the diagnostic now shows how to make the request suspend or defer it.
 - **[IDEA]** The IDE now applies all `diagnostic-level` overrides in a module. Previously, only the last one took effect.
+- **[IDEA]** Report graph accessors that expose a `@GraphPrivate` binding.
+- **[IDEA]** Check provider scopes declared on property getters.
+- **[IDEA]** Resolve `@field:` qualifiers on providers and injected properties.
 
 ### Changes
 
 - **[core]** **One-time upgrade note:** When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.
+- **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now still keeps `Feature.Bindings`. Previously Metro would sometimes excludes nested classes.
 
 ### Contributors
 

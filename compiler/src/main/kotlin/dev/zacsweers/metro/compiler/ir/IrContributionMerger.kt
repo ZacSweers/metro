@@ -15,6 +15,8 @@ import dev.zacsweers.metro.compiler.fir.replacesArgument
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.getAndAdd
+import dev.zacsweers.metro.compiler.graph.computeMergePlan
+import dev.zacsweers.metro.compiler.graph.explanation.BindingDeclaration
 import dev.zacsweers.metro.compiler.graph.explanation.BindingExplanationCandidate
 import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.graph.reporting.ContributionDecisionCapture
@@ -286,19 +288,15 @@ internal class IrContributionMerger(
           }
         }
 
-      val originToContributions = scopedContributions.originToContributions
-
-      // Start with copies of the contributions maps (we'll modify these)
-      val mutableAllContributions = scopedContributions.allContributions.toMutableMap()
-      val mutableContributedBindingContainers = scopedContributions.bindingContainers.toMutableMap()
-      val mutableExternalSupertypes = scopedContributions.externalSupertypes.toMutableMap()
+      val presentIds = buildSet {
+        addAll(scopedContributions.allContributions.keys)
+        addAll(scopedContributions.bindingContainers.keys)
+        addAll(scopedContributions.externalSupertypes.keys)
+      }
 
       val decisionCapture =
         if (reports != null) {
           ContributionDecisionCapture(
-            scopedContributions.allContributions.keys +
-              scopedContributions.bindingContainers.keys +
-              scopedContributions.externalSupertypes.keys,
             (callingDeclaration as? IrDeclarationWithName)?.bindingExplanationDeclaration(),
             scopedContributions.contributionSources,
           )
@@ -306,183 +304,183 @@ internal class IrContributionMerger(
           null
         }
 
-      // Process excludes FIRST - excluded classes should not have their `replaces` effect applied
-      if (excluded.isNotEmpty()) {
-        trace("Process exclusions") {
-          val unmatchedExclusions = mutableSetOf<ClassId>()
-          for (excludedClassId in excluded) {
-            // Remove excluded binding containers - they won't contribute their bindings
-            val removedContainer = mutableContributedBindingContainers.remove(excludedClassId)
+      val nestedFactories = scopedContributions.nestedFactories(presentIds, excluded)
+      val plan =
+        trace("Process exclusions and replacements") {
+          computeMergePlan(
+            presentIds = presentIds,
+            excluded = excluded,
+            originToIds = scopedContributions.originToContributions,
+            nestedChildrenOf = { nestedFactories[it].orEmpty() },
+            replacementsFrom = { survivors ->
+              decisionCapture?.excluded(presentIds - survivors)
+              scopedContributions.replacementsFrom(
+                survivors,
+                allScopes,
+                callingDeclaration,
+                decisionCapture,
+              )
+            },
+          )
+        }
 
-            // Remove contributions from excluded classes that have nested `MetroContribution`
-            // classes
-            // (binding containers don't have these, so this only affects @ContributesBinding etc.)
-            val removedContribution = mutableAllContributions.remove(excludedClassId)
-
-            // Remove excluded external supertypes (raw IR extension contributions)
-            val removedExternalSupertype = mutableExternalSupertypes.remove(excludedClassId)
-
-            // Remove contributions that have @Origin annotation pointing to the excluded class
-            val originContributions = originToContributions[excludedClassId]
-            originContributions?.forEach { contributionId ->
-              mutableAllContributions.remove(contributionId)
-              mutableContributedBindingContainers.remove(contributionId)
-              mutableExternalSupertypes.remove(contributionId)
-            }
-
-            val nestedContributions =
-              (mutableAllContributions.keys +
-                  mutableContributedBindingContainers.keys +
-                  mutableExternalSupertypes.keys)
-                .filter { it.outerClassId == excludedClassId }
-            nestedContributions.forEach { contributionId ->
-              mutableAllContributions.remove(contributionId)
-              mutableContributedBindingContainers.remove(contributionId)
-              mutableExternalSupertypes.remove(contributionId)
-            }
-            decisionCapture?.excluded(
-              excludedClassId,
-              originContributions.orEmpty(),
-              nestedContributions,
-            )
-
-            val removedDirectContribution =
-              removedContainer != null ||
-                removedContribution != null ||
-                removedExternalSupertype != null
-            val removedOriginContribution = originContributions != null
-            val removedNestedContribution = nestedContributions.isNotEmpty()
-            val wasNotMatched =
-              !removedDirectContribution && !removedOriginContribution && !removedNestedContribution
-            if (wasNotMatched) {
-              unmatchedExclusions += excludedClassId
-            }
-          }
-
-          if (unmatchedExclusions.isNotEmpty()) {
-            writeDiagnostic(
-              "merging-unmatched-exclusions-ir",
-              { "${primaryScope.safePathString}.txt" },
-            ) {
-              unmatchedExclusions.map { it.safePathString }.sorted().joinToString("\n")
-            }
-          }
+      if (plan.unmatchedExclusions.isNotEmpty()) {
+        writeDiagnostic(
+          "merging-unmatched-exclusions-ir",
+          { "${primaryScope.safePathString}.txt" },
+        ) {
+          plan.unmatchedExclusions.map { it.safePathString }.sorted().joinToString("\n")
         }
       }
 
-      // Collect replacements AFTER exclusions - only from remaining (non-excluded) contributions
-      // This ensures excluded classes don't have their `replaces` effect applied
-      val classesToReplace = mutableSetOf<ClassId>()
-      val allClassesToScan = sequence {
-        // Parent classes of regular contributions (only remaining ones after exclusions)
-        for (contributions in mutableAllContributions.values) {
-          contributions.firstOrNull()?.rawTypeOrNull()?.parentAsClass?.let { yield(it) }
-        }
-        // Binding containers (only remaining ones after exclusions)
-        yieldAll(mutableContributedBindingContainers.values)
-
-        // Direct supertype contributions (only remaining ones after exclusions)
-        yieldAll(mutableExternalSupertypes.values)
-
-        // For binding containers with @Origin (contribution providers), also scan the
-        // origin class for @ContributesBinding(replaces=...) annotations
-        for (container in mutableContributedBindingContainers.values) {
-          val originClassId = container.originClassId() ?: continue
-          // The graph owns the lookup for containers from dependencies.
-          val originClass = callingDeclaration.lookupClass(originClassId)?.owner ?: continue
-          yield(originClass)
+      if (plan.unmatchedReplacements.isNotEmpty()) {
+        writeDiagnostic(
+          "merging-unmatched-replacements-ir",
+          { "${primaryScope.safePathString}.txt" },
+        ) {
+          plan.unmatchedReplacements.map { it.safePathString }.sorted().joinToString("\n")
         }
       }
 
-      trace("Process replacements") {
-        for (irClass in allClassesToScan) {
-          // A class can contribute to several scopes with different replacements in each one.
-          val replacedClasses =
-            irClass.repeatableAnnotationsIn(
-              metroSymbols.classIds.allContributesAnnotationsWithContainers,
-              irBody = { annotations ->
-                annotations
-                  .filter { it.scopeOrNull() in allScopes }
-                  .flatMap { annotation -> annotation.replacedClasses() }
-                  .mapNotNull { replacedClass -> replacedClass.classType.rawType().classId }
-              },
-              firBody = { session, annotations ->
-                annotations
-                  .filter { it.resolvedScopeClassId(session) in allScopes }
-                  .flatMap { it.replacesArgument(session)?.argumentList?.arguments.orEmpty() }
-                  .mapNotNull {
-                    it.expectAsOrNull<FirGetClassCall>()?.resolveClassId(session)
-                  }
-              },
-            )
-          val replacingDeclaration =
-            if (decisionCapture == null) null else irClass.bindingExplanationDeclaration()
-          for (replacedClassId in replacedClasses) {
-            classesToReplace += replacedClassId
-            decisionCapture?.replaces(checkNotNull(replacingDeclaration), replacedClassId)
-          }
-        }
-
-        // Process replacements
-        if (classesToReplace.isNotEmpty()) {
-          val unmatchedReplacements = mutableSetOf<ClassId>()
-
-          for (replacedClassId in classesToReplace) {
-            val removedContribution = mutableAllContributions.remove(replacedClassId)
-            val removedContainer = mutableContributedBindingContainers.remove(replacedClassId)
-            val removedExternalSupertype = mutableExternalSupertypes.remove(replacedClassId)
-
-            // Remove contributions that have @Origin annotation pointing to the replaced class
-            val originContributions = originToContributions[replacedClassId]
-            originContributions?.forEach { contributionId ->
-              mutableAllContributions.remove(contributionId)
-              mutableContributedBindingContainers.remove(contributionId)
-              mutableExternalSupertypes.remove(contributionId)
-            }
-            decisionCapture?.replaced(replacedClassId, originContributions.orEmpty())
-
-            val removedDirectContribution =
-              removedContribution != null ||
-                removedContainer != null ||
-                removedExternalSupertype != null
-            val removedOriginContribution = originContributions != null
-            val wasNotMatched = !removedDirectContribution && !removedOriginContribution
-            if (wasNotMatched) {
-              unmatchedReplacements += replacedClassId
-            }
-          }
-
-          if (unmatchedReplacements.isNotEmpty()) {
-            writeDiagnostic(
-              "merging-unmatched-replacements-ir",
-              { "${primaryScope.safePathString}.txt" },
-            ) {
-              unmatchedReplacements.map { it.safePathString }.sorted().joinToString("\n")
-            }
-          }
+      // Supertype chunking distinguishes native markers from raw supertypes by annotation.
+      val combinedSupertypes =
+        sortedSetOf<IrType>(compareBy { it.rawType().classIdOrFail.toString() })
+      for ((id, contributions) in scopedContributions.allContributions) {
+        if (id !in plan.removed) {
+          combinedSupertypes.addAll(contributions)
         }
       }
 
-      // Build and cache the result. Combine native markers and raw supertypes into a single sorted
-      // set. The downstream supertype-chunking flow distinguishes MetroContribution markers by
-      // their annotation.
-      val combinedSupertypes = mutableSetOf<IrType>()
-      mutableAllContributions.values.forEach(combinedSupertypes::addAll)
-      mutableExternalSupertypes.values.forEach { irClass ->
-        combinedSupertypes.add(irClass.defaultType)
+      for ((id, irClass) in scopedContributions.externalSupertypes) {
+        if (id !in plan.removed) {
+          combinedSupertypes.add(irClass.defaultType)
+        }
       }
+
+      val bindingContainers = sortedMapOf<ClassId, IrClass>(compareBy { it.toString() })
+      for ((id, container) in scopedContributions.bindingContainers) {
+        if (id !in plan.removed) {
+          bindingContainers[id] = container
+        }
+      }
+
+      val decisions =
+        decisionCapture?.snapshot(plan.removed, scopedContributions.originToContributions)
       val result =
         IrContributions(
           primaryScope,
           allScopes,
-          combinedSupertypes.toSortedSet(compareBy { it.rawType().classIdOrFail.toString() }),
-          mutableContributedBindingContainers.toSortedMap(compareBy { it.toString() }),
-          decisionCapture?.snapshot().orEmpty(),
+          combinedSupertypes,
+          bindingContainers,
+          decisions.orEmpty(),
         )
 
       mergedContributionsCache[cacheKey] = result
       return@trace result
     }
+
+  private fun ScopedContributions.nestedFactories(
+    presentIds: Set<ClassId>,
+    excluded: Set<ClassId>,
+  ): Map<ClassId, Set<ClassId>> {
+    if (excluded.isEmpty()) {
+      return emptyMap()
+    }
+
+    val factories = mutableMapOf<ClassId, MutableSet<ClassId>>()
+    for (id in presentIds) {
+      val parent = id.outerClassId ?: continue
+      if (parent !in excluded) {
+        continue
+      }
+
+      // In FIR generation mode the contributed type is a marker inside the factory.
+      val direct = bindingContainers[id] ?: externalSupertypes[id]
+      val declaration =
+        direct ?: allContributions[id]?.firstOrNull()?.rawTypeOrNull()?.parentAsClass
+      if (
+        declaration?.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionFactoryAnnotations) ==
+          true
+      ) {
+        factories.getAndAdd(parent, id)
+      }
+    }
+
+    return factories
+  }
+
+  private fun ScopedContributions.replacementsFrom(
+    survivors: Set<ClassId>,
+    allScopes: Set<ClassId>,
+    callingDeclaration: IrDeclaration,
+    decisionCapture: ContributionDecisionCapture?,
+  ): Set<ClassId> {
+    val replacements = mutableSetOf<ClassId>()
+
+    fun collect(irClass: IrClass) {
+      // A class can contribute to several scopes with different replacements in each one.
+      val replacedClasses =
+        irClass.repeatableAnnotationsIn(
+          metroSymbols.classIds.allContributesAnnotationsWithContainers,
+          irBody = { annotations ->
+            annotations
+              .filter { it.scopeOrNull() in allScopes }
+              .flatMap { annotation -> annotation.replacedClasses() }
+              .mapNotNull { replacedClass -> replacedClass.classType.rawType().classId }
+          },
+          firBody = { session, annotations ->
+            annotations
+              .filter { it.resolvedScopeClassId(session) in allScopes }
+              .flatMap { it.replacesArgument(session)?.argumentList?.arguments.orEmpty() }
+              .mapNotNull {
+                it.expectAsOrNull<FirGetClassCall>()?.resolveClassId(session)
+              }
+          },
+        )
+
+      var declaration: BindingDeclaration? = null
+      for (replacedClassId in replacedClasses) {
+        replacements += replacedClassId
+        if (decisionCapture != null) {
+          val source = declaration ?: irClass.bindingExplanationDeclaration()
+          declaration = source
+          decisionCapture.replaces(source, replacedClassId)
+        }
+      }
+    }
+
+    // The contributing class owns the annotations on each nested MetroContribution marker.
+    for ((id, contributions) in allContributions) {
+      if (id in survivors) {
+        contributions.firstOrNull()?.rawTypeOrNull()?.parentAsClass?.let(::collect)
+      }
+    }
+
+    for ((id, container) in bindingContainers) {
+      if (id in survivors) {
+        collect(container)
+      }
+    }
+
+    for ((id, supertype) in externalSupertypes) {
+      if (id in survivors) {
+        collect(supertype)
+      }
+    }
+
+    // Generated provider containers carry @Origin. The graph owns the lookup when the original
+    // @ContributesBinding declaration comes from a dependency.
+    for ((id, container) in bindingContainers) {
+      if (id !in survivors) {
+        continue
+      }
+
+      val originClassId = container.originClassId() ?: continue
+      callingDeclaration.lookupClass(originClassId)?.owner?.let(::collect)
+    }
+
+    return replacements
+  }
 }
 
 internal data class IrContributions(

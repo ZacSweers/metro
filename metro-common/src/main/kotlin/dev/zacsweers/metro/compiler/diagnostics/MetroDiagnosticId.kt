@@ -27,6 +27,11 @@ public enum class MetroDiagnosticId(
     to the graph that requests the type.
     """,
   ),
+  PRIVATE_BINDING_ERROR(
+    "Metro/PrivateBinding",
+    "A graph accessor exposes a private binding.",
+    "A graph can use a `@GraphPrivate` binding to provide other bindings. To expose the private key through an accessor, remove `@GraphPrivate`. To keep the binding private, expose a public binding with a different key.",
+  ),
   DUPLICATE_BINDING(
     "Metro/DuplicateBinding",
     "Multiple bindings match the same type key.",

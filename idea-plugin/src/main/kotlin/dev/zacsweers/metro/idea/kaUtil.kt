@@ -220,6 +220,16 @@ private fun classIdForJavaName(qualifiedName: String): ClassId {
   return JavaToKotlinClassMap.mapJavaToKotlin(fqName) ?: ClassId.topLevel(fqName)
 }
 
+/** Read property sites in the same order as IR. */
+internal inline fun KaAnnotated.forEachBindingAnnotation(action: (KaAnnotation) -> Unit) {
+  annotations.forEach(action)
+  if (this is KaPropertySymbol) {
+    getter?.annotations?.forEach(action)
+    setter?.annotations?.forEach(action)
+    backingFieldSymbol?.annotations?.forEach(action)
+  }
+}
+
 /** Finds the first annotation whose class is meta-annotated with any of [metaAnnotations]. */
 internal fun KaSession.findMetaAnnotated(
   annotated: KaAnnotated,
@@ -231,30 +241,24 @@ internal fun KaSession.findAllMetaAnnotated(
   annotated: KaAnnotated,
   metaAnnotations: Set<ClassId>,
 ): List<KaAnnotationSnapshot> {
-  return annotated.annotations.mapNotNull { annotation ->
-    val classId = annotation.classId ?: return@mapNotNull null
-    val annotationClass = findClass(classId) ?: return@mapNotNull null
-    if (annotationClass.annotations.any { it.classId in metaAnnotations }) {
-      toKaAnnotationSnapshot(annotation)
-    } else {
-      null
+  return buildList {
+    annotated.forEachBindingAnnotation { annotation ->
+      val classId = annotation.classId ?: return@forEachBindingAnnotation
+      val annotationClass = findClass(classId) ?: return@forEachBindingAnnotation
+      if (annotationClass.annotations.any { it.classId in metaAnnotations }) {
+        toKaAnnotationSnapshot(annotation)?.let(::add)
+      }
     }
   }
 }
 
 /**
- * Finds the first qualifier annotation (an annotation meta-annotated with `@Qualifier`). A
- * property's own qualifier takes precedence over a getter use-site qualifier.
+ * A property's own qualifier takes precedence over qualifiers on its accessors or backing field.
  */
 internal fun KaSession.qualifierAnnotation(
   annotated: KaAnnotated,
   options: MetroOptions,
-): KaAnnotationSnapshot? {
-  val qualifier = findMetaAnnotated(annotated, options.qualifierAnnotations)
-  if (qualifier != null) return qualifier
-  val getter = (annotated as? KaPropertySymbol)?.getter ?: return null
-  return findMetaAnnotated(getter, options.qualifierAnnotations)
-}
+): KaAnnotationSnapshot? = findMetaAnnotated(annotated, options.qualifierAnnotations)
 
 /** Finds the first scope annotation (an annotation meta-annotated with `@Scope`). */
 internal fun KaSession.scopeAnnotation(

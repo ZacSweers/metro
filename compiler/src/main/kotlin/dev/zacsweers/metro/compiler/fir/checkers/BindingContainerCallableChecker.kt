@@ -291,10 +291,17 @@ internal object BindingContainerCallableChecker :
 
       // After the reusable check because reusable is technically a scope and we don't want to
       // double-report
-      if ((annotations.isBinds || annotations.isMultibinds) && annotations.scope != null) {
-        val kind = if (annotations.isBinds) "Binds" else "Multibinds"
+      val scope = annotations.scope
+      val isBindsOrMultibinds = annotations.isBinds || annotations.isMultibinds
+      if (isBindsOrMultibinds && scope != null) {
+        val kind =
+          if (annotations.isBinds) {
+            "Binds"
+          } else {
+            "Multibinds"
+          }
         reporter.reportOn(
-          annotations.scope.fir.source ?: source,
+          scope.fir.source ?: source,
           metroDiagnostics.BINDS_ERROR,
           "@$kind declarations may not have scopes.",
         )

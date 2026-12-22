@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.diagnostics.MetroSeverity
 import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.buildText
+import dev.zacsweers.metro.compiler.diagnostics.factoryFor
 import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
@@ -23,6 +24,7 @@ import dev.zacsweers.metro.compiler.graph.AnalysisOutput
 import dev.zacsweers.metro.compiler.graph.LifecycleDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.LocationDiagnostic
 import dev.zacsweers.metro.compiler.graph.analyzePreparedGraph
+import dev.zacsweers.metro.compiler.graph.privateBindingAccessorDiagnostic
 import dev.zacsweers.metro.compiler.graph.toText
 import dev.zacsweers.metro.compiler.ir.DiagnosticBatcher
 import dev.zacsweers.metro.compiler.ir.GraphToProcess
@@ -820,25 +822,25 @@ internal class DependencyGraphTransformer(
       val privateBindingErrors = DiagnosticBatcher()
       for (accessor in node.accessors) {
         val annotations = accessor.metroFunction.annotations
-        val accessorDeclaresGraphPrivateMultibinds =
-          annotations.isGraphPrivate && annotations.isMultibinds
-        if (accessorDeclaresGraphPrivateMultibinds) {
-          continue
-        }
-        if (accessor.contextKey.typeKey in node.graphPrivateKeys) {
-          // Resolve to the source declaration (the user-authored property/function in the
-          // interface, not the fake override in the generated impl class)
-          val accessorIr = accessor.metroFunction.ir
-          val sourceDeclaration: IrDeclaration =
-            accessorIr.correspondingPropertySymbol?.owner?.resolveOverriddenTypeIfAny()
-              ?: accessorIr.resolveOverriddenTypeIfAny()
-          privateBindingErrors.add(
-            factory = metroDiagnostics.PRIVATE_BINDING_ERROR,
-            candidates = sequenceOf(sourceDeclaration, dependencyGraphDeclaration),
-            message =
-              "Cannot expose @GraphPrivate binding '${accessor.contextKey.typeKey.renderForDiagnostic(short = false)}' as a graph accessor. @GraphPrivate bindings are confined to the graph they are provided in.",
-          )
-        }
+        val key = accessor.contextKey.typeKey
+        val diagnostic =
+          privateBindingAccessorDiagnostic(
+            hasPrivateBinding = key in node.graphPrivateKeys,
+            declaresPrivateMultibinds = annotations.isGraphPrivate && annotations.isMultibinds,
+          ) {
+            key.renderForDiagnostic(short = false)
+          } ?: continue
+
+        // Resolve the generated fake override to the user's property or function.
+        val accessorIr = accessor.metroFunction.ir
+        val sourceDeclaration: IrDeclaration =
+          accessorIr.correspondingPropertySymbol?.owner?.resolveOverriddenTypeIfAny()
+            ?: accessorIr.resolveOverriddenTypeIfAny()
+        privateBindingErrors.add(
+          factory = metroDiagnostics.factoryFor(diagnostic.id),
+          candidates = sequenceOf(sourceDeclaration, dependencyGraphDeclaration),
+          message = diagnostic.title.toString(),
+        )
       }
       if (!privateBindingErrors.isEmpty) {
         privateBindingErrors.flush()

@@ -50,7 +50,8 @@ internal fun IrTypeKey.transformIfIntoMultibinding(
 
   // A compiled declaration's map key can be missing from the consumer's classpath. Check only
   // after merging all sites because the key and @IntoMap can be on different parts of a property.
-  if (annotations.isIntoMap && annotations.mapKey == null) {
+  val mapKey = annotations.mapKey
+  if (annotations.isIntoMap && mapKey == null) {
     context.reportCompat(
       declaration.correspondingPropertySymbol?.owner ?: declaration,
       context.metroDiagnostics.METRO_ERROR,
@@ -64,7 +65,7 @@ internal fun IrTypeKey.transformIfIntoMultibinding(
 
   val source = sourceFunction.correspondingPropertySymbol?.owner ?: sourceFunction
   val callableId = declaration.callableElementId()
-  val generatedId = source.generatedElementId(annotations.mapKey)
+  val generatedId = source.generatedElementId(mapKey)
   val elementId =
     when {
       generatedId != null -> generatedId
@@ -75,8 +76,7 @@ internal fun IrTypeKey.transformIfIntoMultibinding(
 
   // Compute bindingId and multibindingTypeKey based on the annotation type
   val bindingId =
-    if (annotations.mapKey != null) {
-      val mapKey = annotations.mapKey
+    if (mapKey != null) {
       val mapKeyTypeIr = mapKeyType(mapKey)
       createMapBindingId(mapKeyTypeIr, this)
     } else {
@@ -112,7 +112,7 @@ internal fun IrTypeKey.transformIfIntoMultibinding(
     multibindingKeyData =
       IrTypeKey.MultibindingKeyData(
         this,
-        annotations.mapKey,
+        mapKey,
         annotations.isElementsIntoSet,
         orderQualifier,
       ),

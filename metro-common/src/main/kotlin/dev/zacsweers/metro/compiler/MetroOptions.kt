@@ -64,6 +64,10 @@ public object MetroClassIds {
   public val metroRuntimeInternalPackage: FqName =
     metroRuntimePackage.child(Name.identifier("internal"))
 
+  public val composable: ClassId = FqName("androidx.compose.runtime").classId("Composable")
+  public val daggerBindsOptionalOf: ClassId = FqName("dagger").classId("BindsOptionalOf")
+  internal val daggerLazyClassKey: ClassId = FqName("dagger.multibindings").classId("LazyClassKey")
+
   public val closeableGraph: ClassId = metroRuntimePackage.classId("CloseableGraph")
   public val suspendCloseableGraph: ClassId = metroRuntimePackage.classId("SuspendCloseableGraph")
   public val onGraphInit: ClassId = metroRuntimePackage.classId("OnGraphInit")
@@ -1629,6 +1633,21 @@ public class MetroOptions(
   @Transient
   public val multibindsAnnotations: Set<ClassId> =
     MetroClassIds.multibinds.withCustom(customMultibindsAnnotations)
+
+  /** Annotations that declare a binding on a function or property. */
+  public val bindingCallableAnnotations: Set<ClassId> by memoize {
+    buildSet {
+      addAll(providesAnnotations)
+      addAll(bindsAnnotations)
+      addAll(multibindsAnnotations)
+      if (enableDaggerRuntimeInterop) {
+        add(MetroClassIds.daggerBindsOptionalOf)
+      }
+    }
+  }
+
+  /** Reuse the annotation tables for every declaration analyzed with these options. */
+  public val annotationClassifier: AnnotationClassifier by memoize { AnnotationClassifier(this) }
 
   @Transient
   public val contributesToAnnotations: Set<ClassId> =

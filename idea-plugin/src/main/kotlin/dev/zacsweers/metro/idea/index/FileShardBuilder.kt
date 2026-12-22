@@ -18,6 +18,7 @@ import dev.zacsweers.metro.compiler.graph.generatedMultibindingElementId
 import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity
 import dev.zacsweers.metro.idea.annotationScopeKeys
 import dev.zacsweers.metro.idea.checkCanceledEvery
+import dev.zacsweers.metro.idea.forEachBindingAnnotation
 import dev.zacsweers.metro.idea.hasAnyAnnotation
 import dev.zacsweers.metro.idea.index.graph.GraphDeclarationExtractor
 import dev.zacsweers.metro.idea.index.graph.GraphMemberExtractor
@@ -167,13 +168,7 @@ internal class FileShardBuilder(
       }
     }
 
-    val bindingCallableNames =
-      annotationNames(
-        options.providesAnnotations +
-          options.bindsAnnotations +
-          options.multibindsAnnotations +
-          bindsOptionalOfAnnotations(options),
-      )
+    val bindingCallableNames = annotationNames(options.bindingCallableAnnotations)
     val injectNames =
       annotationNames(options.allInjectAnnotations + options.topLevelFunctionInjectAnnotations)
     val contributesNames = annotationNames(options.allContributesAnnotations)
@@ -971,10 +966,10 @@ internal class FileShardBuilder(
     val useSiteFile = useSite?.containingFile
     val metadataAnnotations =
       options.qualifierAnnotations + options.scopeAnnotations + options.mapKeyAnnotations
-    for (annotation in annotated.annotations) {
+    annotated.forEachBindingAnnotation { annotation ->
       checkCanceled()
-      val annotationClassId = annotation.classId ?: continue
-      val annotationClass = findClass(annotationClassId) ?: continue
+      val annotationClassId = annotation.classId ?: return@forEachBindingAnnotation
+      val annotationClass = findClass(annotationClassId) ?: return@forEachBindingAnnotation
 
       // Track constants and type aliases in annotation arguments so their edits rebuild this shard.
       val argumentList = (annotation.psi as? KtAnnotationEntry)?.valueArgumentList
@@ -994,13 +989,12 @@ internal class FileShardBuilder(
         }
       }
 
-      if (annotationClass.annotations.none { it.classId in metadataAnnotations }) continue
-      val declarationFile = annotationClass.psi?.containingFile ?: continue
+      if (annotationClass.annotations.none { it.classId in metadataAnnotations }) {
+        return@forEachBindingAnnotation
+      }
+
+      val declarationFile = annotationClass.psi?.containingFile ?: return@forEachBindingAnnotation
       if (declarationFile !== useSiteFile) cacheDependencies += declarationFile
-    }
-    if (annotated is KaPropertySymbol) {
-      val getter = annotated.getter
-      if (getter != null) recordAnnotationDependencies(getter, useSite)
     }
   }
 }

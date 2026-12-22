@@ -95,9 +95,11 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
     val isIntoMap = annotations.isIntoMap
     val isIntoSet = annotations.isIntoSet
 
+    val declaredMapKey = annotations.mapKey
+
     // Must check this early
-    if (!annotations.isIntoMap && annotations.mapKey != null) {
-      val mapKeySource = annotations.mapKey.fir.source ?: source
+    if (!annotations.isIntoMap && declaredMapKey != null) {
+      val mapKeySource = declaredMapKey.fir.source ?: source
       val isProvidesOrBinds = annotations.isProvides || annotations.isBinds
       val isMultibinding = isMultibinds || isIntoSet || isElementsIntoSet
       val isBindingDeclaration =
@@ -270,7 +272,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
     }
 
     // Check implicit class key usage on @IntoMap declarations
-    if (isIntoMap && annotations.mapKey != null) {
+    if (isIntoMap && declaredMapKey != null) {
       // For @Binds, the implicit type is the input type (receiver or value param)
       val implicitType =
         if (annotations.isBinds) {
@@ -281,7 +283,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
         } else {
           null
         }
-      checkImplicitClassKeyUsage(session, annotations.mapKey, implicitType, source)
+      checkImplicitClassKeyUsage(session, declaredMapKey, implicitType, source)
     }
 
     // @IntoSet, @IntoMap, and @ElementsIntoSet must also be provides/binds

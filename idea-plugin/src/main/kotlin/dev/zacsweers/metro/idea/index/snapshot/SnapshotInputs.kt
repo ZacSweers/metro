@@ -7,7 +7,6 @@ import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.vfs.VirtualFile
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.circuit.CircuitClassIds
-import dev.zacsweers.metro.idea.index.bindsOptionalOfAnnotations
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.psi.KtFile
 
@@ -123,9 +122,7 @@ internal class IndexOptionsFingerprint(val options: MetroOptions) {
 /** Annotation types used to discover source files that may contribute to the index. */
 internal fun sweepAnnotationIds(options: MetroOptions): Set<ClassId> {
   return buildSet {
-    addAll(options.providesAnnotations)
-    addAll(options.bindsAnnotations)
-    addAll(options.multibindsAnnotations)
+    addAll(options.bindingCallableAnnotations)
     addAll(options.injectAnnotations)
     addAll(options.topLevelFunctionInjectAnnotations)
     addAll(options.assistedInjectAnnotations)
@@ -134,7 +131,6 @@ internal fun sweepAnnotationIds(options: MetroOptions): Set<ClassId> {
     addAll(options.graphExtensionAnnotations)
     addAll(options.assistedFactoryAnnotations)
     addAll(options.bindingContainerAnnotations)
-    addAll(bindsOptionalOfAnnotations(options))
     add(CircuitClassIds.CircuitInject)
   }
 }

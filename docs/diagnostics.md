@@ -31,6 +31,7 @@ Diagnostics rendering is controlled by the `diagnosticsRenderMode` Gradle option
 | [`Metro/MissingRuntimeCoroutines`](#missingruntimecoroutines) | Suspend codegen needs the optional runtime-coroutines artifact. |
 | [`Metro/MultibindingConflict`](#multibindingconflict) | A Set or Map has conflicting bindings or declarations. |
 | [`Metro/MultibindingOverSuspendBindings`](#multibindingoversuspendbindings) | A multibinding aggregates suspend bindings. |
+| [`Metro/PrivateBinding`](#privatebinding) | A graph accessor exposes a private binding. |
 | [`Metro/QualifierOverrideMismatch`](#qualifieroverridemismatch) | An override changes the qualifiers on a declaration. |
 | [`Metro/SuspendBindingFromNonSuspendAccessor`](#suspendbindingfromnonsuspendaccessor) | A non-suspend accessor requests a binding that needs a suspend context. |
 | [`Metro/SuspendBindingWrappedInLazy`](#suspendbindingwrappedinlazy) | A suspend binding is requested through a synchronous `Lazy`. |
@@ -206,6 +207,14 @@ If multiple `@Multibinds` declarations refer to the same collection, they must a
 **Summary:** A multibinding aggregates suspend bindings.
 
 A `Set` or `Map` multibinding aggregates suspend contributions. Aggregation code runs without a suspend context and cannot await each element. Set multibindings over suspend bindings are unsupported. A map multibinding must be consumed as a deferred-value form such as `Map<K, suspend () -> V>` or `Map<K, SuspendProvider<V>>` so each value is initialized only when its provider is invoked.
+
+## PrivateBinding
+
+**Diagnostic:** `Metro/PrivateBinding`
+
+**Summary:** A graph accessor exposes a private binding.
+
+A graph can use a `@GraphPrivate` binding to provide other bindings. To expose the private key through an accessor, remove `@GraphPrivate`. To keep the binding private, expose a public binding with a different key.
 
 ## QualifierOverrideMismatch
 

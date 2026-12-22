@@ -583,6 +583,46 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     assertTrue(result.diagnostics.toString(), result.diagnostics.isEmpty())
   }
 
+  fun testGetterScopedProviderInUnscopedGraph() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val text: String
+
+          @Provides @get:SingleIn(AppScope::class)
+          val greeting: String get() = "hello"
+        }
+        """,
+      )
+
+    assertEquals(
+      listOf(MetroDiagnosticId.INCOMPATIBLY_SCOPED_BINDINGS),
+      result.diagnostics.map { it.id },
+    )
+  }
+
+  fun testPropertyScopedProviderInUnscopedGraph() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val text: String
+
+          @Provides @SingleIn(AppScope::class)
+          val greeting: String get() = "hello"
+        }
+        """,
+      )
+
+    assertEquals(
+      listOf(MetroDiagnosticId.INCOMPATIBLY_SCOPED_BINDINGS),
+      result.diagnostics.map { it.id },
+    )
+  }
+
   fun testChildDeclaredParentScopedProvidesReportsIncompatibleScope() {
     // The scope names an ancestor but the declaration is the child's own, so it stays local and
     // must fail scope validation like the compiler's node scopes, which exclude parent scopes.
@@ -1139,6 +1179,23 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
       )
 
     assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
+  fun testDuplicateMapKeysSplitBetweenPropertiesAndGetters() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val values: Map<String, Int>
+
+          @Provides @IntoMap @get:StringKey("same") val first: Int get() = 1
+          @Provides @get:IntoMap @StringKey("same") val second: Int get() = 2
+        }
+        """,
+      )
+
+    assertEquals(listOf(MetroDiagnosticId.DUPLICATE_MAP_KEYS), result.diagnostics.map { it.id })
   }
 
   fun testDuplicateMapKeysAreReported() {
@@ -3137,6 +3194,117 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
         key.qualifier?.classId == MetroClassIds.multibindingElement && binding is KaBinding.Provided
       },
     )
+  }
+
+  fun testGraphPrivateAccessorInDeclaringGraph() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val text: String
+
+          @GraphPrivate @Provides fun provideString(): String = "hello"
+        }
+        """,
+      )
+
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.PRIVATE_BINDING_ERROR, diagnostic.id)
+    assertEquals("text", (diagnostic.stack.single().pointer?.element as? KtDeclaration)?.name)
+  }
+
+  fun testPrivateMultibindsDeclarationInDeclaringGraph() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          @GraphPrivate @Multibinds val entries: Set<String>
+
+          @Provides @IntoSet fun entry(): String = "hello"
+        }
+        """,
+      )
+
+    assertTrue(result.diagnostics.isEmpty())
+  }
+
+  fun testPrivateBindingReportsEachAccessorForTheSameKey() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val first: String
+          fun second(): String
+
+          @GraphPrivate @Provides fun secret(): String = "secret"
+        }
+        """,
+      )
+
+    val accessors =
+      result.diagnostics.map { diagnostic ->
+        assertEquals(MetroDiagnosticId.PRIVATE_BINDING_ERROR, diagnostic.id)
+        (diagnostic.stack.single().pointer?.element as? KtDeclaration)?.name
+      }
+    assertEquals(setOf("first", "second"), accessors.toSet())
+  }
+
+  fun testPrivateMultibindsCannotBeExposedByAnotherAccessor() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          @GraphPrivate @Multibinds(allowEmpty = true) val entries: Set<String>
+          val exposed: Set<String>
+        }
+        """,
+      )
+
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.PRIVATE_BINDING_ERROR, diagnostic.id)
+    assertEquals("exposed", (diagnostic.stack.single().pointer?.element as? KtDeclaration)?.name)
+  }
+
+  fun testGraphPrivateFactoryInputCannotBeExposed() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val text: String
+
+          @DependencyGraph.Factory
+          interface Factory {
+            fun create(@GraphPrivate @Provides text: String): AppGraph
+          }
+        }
+        """,
+      )
+
+    assertEquals(listOf(MetroDiagnosticId.PRIVATE_BINDING_ERROR), result.diagnostics.map { it.id })
+  }
+
+  fun testPrivateQualifiedBindingDoesNotHideAnUnqualifiedBindingOrPublicAlias() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val text: String
+          val alias: CharSequence
+
+          @GraphPrivate @Provides @Named("private") fun secret(): String = "private"
+          @Provides fun publicText(): String = "public"
+          @Binds fun alias(@Named("private") secret: String): CharSequence
+        }
+        """,
+      )
+
+    assertTrue(result.diagnostics.toString(), result.diagnostics.isEmpty())
   }
 
   fun testGraphPrivateParentBindingIsNotVisibleToChild() {
