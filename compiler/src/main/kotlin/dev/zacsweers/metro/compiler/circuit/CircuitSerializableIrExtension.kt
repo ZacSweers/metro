@@ -47,16 +47,9 @@ import org.jetbrains.kotlin.name.ClassId
 /**
  * Generates Circuit serializer registration declarations before Metro's IR pipeline consumes them.
  */
-public class CircuitSerializableIrDeclarationGenerationExtension
-private constructor(private val compatContext: CompatContext) : IrGenerationExtension {
-  public companion object {
-    public fun create(
-      compatContext: CompatContext,
-    ): CircuitSerializableIrDeclarationGenerationExtension {
-      return CircuitSerializableIrDeclarationGenerationExtension(compatContext)
-    }
-  }
-
+public class CircuitSerializableIrDeclarationGenerationExtension(
+  private val compatContext: CompatContext,
+) : IrGenerationExtension {
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
     val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
     CircuitSerializableIrDeclarationGenerator(
@@ -76,26 +69,11 @@ private constructor(private val compatContext: CompatContext) : IrGenerationExte
  * to the graph. It must also run before kotlinx-serialization so its IR extension can lower the
  * generated `Type.serializer()` call.
  */
-public class CircuitSerializableIrExtension
-private constructor(
+public class CircuitSerializableIrExtension(
   private val generateClassesInIr: Boolean,
   private val compatContext: CompatContext,
   private val headerMode: Boolean,
 ) : IrGenerationExtension {
-  public companion object {
-    public fun create(
-      generateClassesInIr: Boolean,
-      compatContext: CompatContext,
-      headerMode: Boolean,
-    ): CircuitSerializableIrExtension {
-      return CircuitSerializableIrExtension(
-        generateClassesInIr = generateClassesInIr,
-        compatContext = compatContext,
-        headerMode = headerMode,
-      )
-    }
-  }
-
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
     val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
     moduleFragment.transformChildrenVoid(

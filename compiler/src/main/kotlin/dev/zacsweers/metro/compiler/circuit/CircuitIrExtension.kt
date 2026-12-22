@@ -97,28 +97,14 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
 /** Generates Circuit factory declarations before Metro's IR pipeline consumes them. */
-public class CircuitIrDeclarationGenerationExtension
-private constructor(
-  private val wrapperTypes: Set<ClassId>,
-  private val assistedFactoryAnnotations: Set<ClassId>,
-  private val injectAnnotations: Set<ClassId>,
-  private val qualifierAnnotations: Set<ClassId>,
+public class CircuitIrDeclarationGenerationExtension(
+  classIds: ClassIds,
   private val compatContext: CompatContext,
 ) : IrGenerationExtension {
-  public companion object {
-    public fun create(
-      classIds: ClassIds,
-      compatContext: CompatContext,
-    ): CircuitIrDeclarationGenerationExtension {
-      return CircuitIrDeclarationGenerationExtension(
-        wrapperTypes = classIds.circuitWrapperTypes,
-        assistedFactoryAnnotations = classIds.assistedFactoryAnnotations,
-        injectAnnotations = classIds.circuitInjectAnnotations,
-        qualifierAnnotations = classIds.qualifierAnnotations,
-        compatContext = compatContext,
-      )
-    }
-  }
+  private val wrapperTypes = classIds.circuitWrapperTypes
+  private val assistedFactoryAnnotations = classIds.assistedFactoryAnnotations
+  private val injectAnnotations = classIds.circuitInjectAnnotations
+  private val qualifierAnnotations = classIds.qualifierAnnotations
 
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
     val targetResolver =
@@ -148,25 +134,12 @@ private constructor(
  * This extension must run before Compose because it creates composable lambdas that Compose then
  * transforms.
  */
-public class CircuitIrExtension
-private constructor(
-  private val injectAnnotations: Set<ClassId>,
+public class CircuitIrExtension(
+  classIds: ClassIds,
   private val compatContext: CompatContext,
   private val headerMode: Boolean,
 ) : IrGenerationExtension {
-  public companion object {
-    public fun create(
-      classIds: ClassIds,
-      compatContext: CompatContext,
-      headerMode: Boolean,
-    ): CircuitIrExtension {
-      return CircuitIrExtension(
-        injectAnnotations = classIds.circuitInjectAnnotations,
-        compatContext = compatContext,
-        headerMode = headerMode,
-      )
-    }
-  }
+  private val injectAnnotations = classIds.circuitInjectAnnotations
 
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
     // Circuit runs as a separate IR extension before Metro's main IR pipeline, so it cannot use
