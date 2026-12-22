@@ -6,7 +6,7 @@ import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.CompilerReportWriter
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
+import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.createDiagnosticReportPath
 import dev.zacsweers.metro.compiler.fir.generators.ContributionSupertypes
@@ -30,8 +30,7 @@ internal class MetroFirBuiltIns(
   val diagnostics: MetroDiagnostics,
   private val traceContext: TraceContext,
   private val reports: CompilerReportWriter?,
-  private val loadExternalContributionExtensions:
-    (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
+  val extensions: MetroExtensionRegistrar,
 ) : FirExtensionSessionComponent(session) {
 
   val typeReader = FirTypeReader(compatContext)
@@ -39,9 +38,11 @@ internal class MetroFirBuiltIns(
   /** Finds supertypes that Kotlin hasn't resolved yet. */
   val supertypeLookup = FirSupertypeLookup(session)
 
+  val contributionProviders by lazy { extensions.createFirProviders(session) }
+
   /** Shared so supertype generation and extension-generated graphs use the same caches. */
   val contributionSupertypes by lazy {
-    ContributionSupertypes(session, loadExternalContributionExtensions)
+    ContributionSupertypes(session, contributionProviders)
   }
 
   private val firDriver by lazy {
@@ -244,25 +245,21 @@ internal class MetroFirBuiltIns(
 
   companion object {
     fun getFactory(
-      classIds: ClassIds,
-      options: MetroOptions,
-      compatContext: CompatContext,
+      extensions: MetroExtensionRegistrar,
       diagnostics: MetroDiagnostics,
       traceContext: TraceContext,
       reports: CompilerReportWriter?,
-      loadExternalContributionExtensions:
-        (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
     ) = Factory { session ->
       MetroFirBuiltIns(
         session,
-        classIds,
-        ExtensionPredicates(classIds, compatContext),
-        options,
-        compatContext,
+        extensions.classIds,
+        ExtensionPredicates(extensions.classIds, extensions.compatContext),
+        extensions.options,
+        extensions.compatContext,
         diagnostics,
         traceContext,
         reports,
-        loadExternalContributionExtensions,
+        extensions,
       )
     }
   }

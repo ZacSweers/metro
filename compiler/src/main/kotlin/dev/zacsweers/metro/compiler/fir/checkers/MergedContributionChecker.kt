@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.diagnosticString
 import dev.zacsweers.metro.compiler.fir.effectiveVisibility
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
+import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.reportOn
 import dev.zacsweers.metro.compiler.fir.visibility
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -54,6 +55,11 @@ internal object MergedContributionChecker : FirClassChecker(MppCheckerKind.Commo
 
     if (dependencyGraphAnno.allScopeClassIds(session).isEmpty()) {
       return
+    }
+
+    val supertypes = session.metroFirBuiltIns.contributionSupertypes
+    for (message in supertypes.errorsFor(declaration.symbol)) {
+      reporter.reportOn(declaration.source, metroDiagnostics.DEPENDENCY_GRAPH_ERROR, message)
     }
 
     // Check all merged interfaces and ensure their visibilities are compatible

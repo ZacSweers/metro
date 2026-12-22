@@ -39,16 +39,6 @@ internal class HiltAggregatedDepsScanner(private val session: FirSession) {
 
   fun getAllDeps(): List<AggregatedDep> = cached
 
-  /**
-   * Returns the markers that install into [scope]. Graphs with that scope record lookups of them,
-   * so a changed or removed marker recompiles those graphs.
-   */
-  fun markerFqNames(scope: ClassId, componentScopes: HiltComponentScopeMapping): List<FqName> {
-    return getAllDeps()
-      .filter { dep -> dep.components.any { componentScopes.resolveScope(it) == scope } }
-      .map { it.markerClassId.asSingleFqName() }
-  }
-
   private fun scan(): List<AggregatedDep> {
     val names =
       session.symbolProvider.symbolNamesProvider

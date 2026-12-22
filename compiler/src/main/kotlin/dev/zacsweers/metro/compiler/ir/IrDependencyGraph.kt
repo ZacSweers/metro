@@ -11,7 +11,8 @@ import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.CompilerReportWriter
 import dev.zacsweers.metro.compiler.MemberNamingStrategy
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
+import dev.zacsweers.metro.compiler.api.ContributionProvider
+import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.IrGeneratedDeclarationsRegistrarCompat
 import dev.zacsweers.metro.compiler.diagnostics.render.DiagnosticRenderer
@@ -26,7 +27,6 @@ import dev.zacsweers.metro.compiler.ir.transformers.DependencyGraphTransformer
 import dev.zacsweers.metro.compiler.ir.transformers.GraphHeaderMerger
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.compiler.tracing.TraceScope
-import java.util.ServiceLoader
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
@@ -133,28 +133,10 @@ internal interface IrDependencyGraph {
 
   @Provides
   @SingleIn(IrScope::class)
-  fun provideIrContributionExtensions(
+  fun provideContributionProviders(
     pluginContext: IrPluginContext,
-    compatContext: CompatContext,
-    options: MetroOptions,
-  ): List<MetroIrContributionExtension> {
-    return ServiceLoader.load(
-        MetroIrContributionExtension.Factory::class.java,
-        MetroIrContributionExtension.Factory::class.java.classLoader,
-      )
-      .mapNotNull { factory ->
-        try {
-          factory.create(pluginContext, compatContext, options)
-        } catch (e: Exception) {
-          if (options.debug) {
-            System.err.println(
-              "[Metro] Failed to load external IR contribution extension from ${factory::class}: ${e.message}",
-            )
-          }
-          null
-        }
-      }
-  }
+    extensions: MetroExtensionRegistrar,
+  ): List<ContributionProvider> = extensions.createIrProviders(pluginContext)
 
   @DependencyGraph.Factory
   interface Factory {
@@ -162,6 +144,7 @@ internal interface IrDependencyGraph {
       @Provides messageCollector: MessageCollector,
       @Provides classIds: ClassIds,
       @Provides options: MetroOptions,
+      @Provides extensions: MetroExtensionRegistrar,
       @Provides lookupTracker: LookupTracker?,
       @Provides expectActualTracker: ExpectActualTracker,
       @Provides compatContext: CompatContext,

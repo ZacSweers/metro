@@ -3,9 +3,9 @@
 package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.MetroOptions
+import dev.zacsweers.metro.compiler.api.ContributionHint
+import dev.zacsweers.metro.compiler.api.fir.FirContributionHintProvider
 import dev.zacsweers.metro.compiler.api.fir.GeneratedInjectClassData
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension.ContributionHint
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroOriginData
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
@@ -13,12 +13,10 @@ import dev.zacsweers.metro.compiler.api.fir.metroOriginData
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.cliCached
-import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.getOrCompute
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirCaches
-import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -49,7 +47,10 @@ public class CircuitSerializableFirExtension(
   session: FirSession,
   compatContext: CompatContext,
   private val expectDeclarationsOnly: Boolean = false,
-) : MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
+) : MetroFirDeclarationGenerationExtension(session), FirContributionHintProvider {
+
+  override val enableFirInIde: Boolean
+    get() = expectDeclarationsOnly
 
   private val serializerRegistrationClassIds by session.cliCached {
     buildMap {
@@ -71,7 +72,7 @@ public class CircuitSerializableFirExtension(
     get() = session.metroFirCaches.typeResolverFactory
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    register(session.predicates.circuitSerializablePredicate)
+    session.circuitFirSymbols?.let { register(it.serializablePredicate) }
   }
 
   @ExperimentalTopLevelDeclarationsGenerationApi
@@ -173,18 +174,6 @@ public class CircuitSerializableFirExtension(
         registrationClassId = registrationClassId,
         scopeClassId = scopeClassId,
       )
-    }
-  }
-
-  public class Factory : MetroFirDeclarationGenerationExtension.Factory {
-    override fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension? {
-      if (!options.enableCircuitCodegen) return null
-      if (!options.generateCircuitSerializerRegistrationsInFir) return null
-      return CircuitSerializableFirExtension(session, compatContext)
     }
   }
 }

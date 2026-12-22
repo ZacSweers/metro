@@ -5,28 +5,12 @@ package dev.zacsweers.metro.compiler.fir
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.asFqNames
-import dev.zacsweers.metro.compiler.circuit.CircuitClassIds
-import dev.zacsweers.metro.compiler.circuit.CircuitCodegenTarget
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.hilt.HiltSymbols
-import dev.zacsweers.metro.compiler.mapToSet
 import org.jetbrains.kotlin.fir.extensions.predicate.DeclarationPredicate
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.annotated
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.parentAnnotated
 
 internal class ExtensionPredicates(private val classIds: ClassIds, compatContext: CompatContext) {
-
-  // Hilt and Circuit predicates live here because their declaration filters need a CompatContext.
-  internal val installInPredicate =
-    compatContext.matchingClasses(annotated(HiltSymbols.InstallIn.asSingleFqName()))
-
-  internal val circuitInjectPredicate =
-    compatContext.matchingClassesOrTopLevelFunctions(
-      annotated(CircuitCodegenTarget.entries.mapToSet { it.injectAnnotation.asSingleFqName() }),
-    )
-
-  internal val circuitSerializablePredicate =
-    compatContext.matchingClasses(annotated(CircuitClassIds.CircuitSerializable.asSingleFqName()))
 
   // Lets us register and resolve any annotations that are qualifiers
   internal val qualifiersPredicate = DeclarationPredicate.create {

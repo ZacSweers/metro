@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.expectAsOrNull
+import dev.zacsweers.metro.compiler.ir.ClassHierarchy
 import dev.zacsweers.metro.compiler.ir.IrAnnotationContext
 import dev.zacsweers.metro.compiler.ir.abstractFunctions
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
@@ -24,7 +25,6 @@ import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
-import org.jetbrains.kotlin.backend.wasm.ir2wasm.allSuperInterfaces
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
@@ -188,6 +188,7 @@ private class CircuitIrFactoryTargetResolver(
   private val qualifierAnnotations: Set<ClassId>,
   override val compatContext: CompatContext,
 ) : IrAnnotationContext {
+  private val hierarchy = ClassHierarchy(pluginContext.irBuiltIns)
   private val builtinsFinder by lazy {
     with(compatContext) { pluginContext.finderForBuiltinsCompat() }
   }
@@ -306,8 +307,7 @@ private class CircuitIrFactoryTargetResolver(
       wrapperTypes,
       hasStarArgument = type.hasStarArgument(),
     ) { supertype ->
-      paramClass.classId == supertype ||
-        paramClass.allSuperInterfaces().any { it.classId == supertype }
+      paramClass.classId == supertype || supertype in hierarchy.supertypeClassIds(paramClass)
     }
   }
 

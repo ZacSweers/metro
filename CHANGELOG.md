@@ -8,6 +8,7 @@ Changelog
 
 ### Enhancements
 
+- **[Compiler]** Compiler extensions can contribute generic interfaces such as `EntryPoint<T>` to `Graph<T>`. Migrate to [`MetroCompilerExtension`](compiler/API.md) and recompile your extension.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-7612`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-8861`, other compiler plugins can add members to Metro's generated graph companions.
@@ -39,6 +40,7 @@ Changelog
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.
+- **[IR]** Fix Hilt entry points leaking into graphs with similarly named scopes such as `Feature.Scope` and `Feature_Scope`.
 - **[IR]** Fix a compiler crash when an unwrapped map key uses its default value.
 - **[IR]** Ignore Dagger's `@BindsOptionalOf` when Dagger interop is disabled so Metro generates the graph accessor.
 - **[IR]** Report duplicate bindings instead of crashing when two accessors on the same `@Includes` input supply the same binding, such as `Lazy<T>` and `T`.

@@ -1,0 +1,1 @@
+/ExtensionMissingInterface.kt:10:11: error: Cannot resolve test.EntryPoint contributed by test.Origin.

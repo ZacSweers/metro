@@ -14,7 +14,6 @@ import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
-import org.jetbrains.kotlin.name.ClassId
 
 /** Shares lookups across Metro's generators and checkers for the lifetime of one FIR session. */
 internal class MetroFirCaches(session: FirSession) : FirExtensionSessionComponent(session) {
@@ -49,9 +48,6 @@ internal class MetroFirCaches(session: FirSession) : FirExtensionSessionComponen
     session.firCachesFactory.createCache { symbol, _ ->
       symbol.metroAnnotations(session, MetroAnnotations.ALL_KINDS)
     }
-
-  /** Share resolved scopes. Each compiler phase discovers its own @InstallIn declarations. */
-  val hiltComponentScopes = session.firValues<ClassId, ClassId>()
 }
 
 internal val FirSession.metroFirCaches: MetroFirCaches by FirSession.sessionComponentAccessor()

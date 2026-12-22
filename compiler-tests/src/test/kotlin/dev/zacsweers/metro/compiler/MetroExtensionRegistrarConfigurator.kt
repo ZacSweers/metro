@@ -4,41 +4,17 @@ package dev.zacsweers.metro.compiler
 
 import androidx.compose.compiler.plugins.kotlin.ComposePluginRegistrar
 import androidx.compose.compiler.plugins.kotlin.k2.ComposeFirExtensionRegistrar
-import dev.zacsweers.metro.compiler.api.GenerateBindsContributionExtension
-import dev.zacsweers.metro.compiler.api.GenerateBindsContributionMetroExtension
 import dev.zacsweers.metro.compiler.api.GenerateDependencyGraphExtension
-import dev.zacsweers.metro.compiler.api.GenerateGraphExtensionContributionExtension
-import dev.zacsweers.metro.compiler.api.GenerateGraphExtensionExtension
-import dev.zacsweers.metro.compiler.api.GenerateImplContributionExtension
-import dev.zacsweers.metro.compiler.api.GenerateImplExtension
-import dev.zacsweers.metro.compiler.api.GenerateImplIrExtension
-import dev.zacsweers.metro.compiler.api.GenerateProvidersInGraphIrExtension
-import dev.zacsweers.metro.compiler.api.GenerateProvidesContributionExtension
-import dev.zacsweers.metro.compiler.api.GenerateProvidesContributionIrExtension
-import dev.zacsweers.metro.compiler.api.GenerateProvidesContributionMetroExtension
-import dev.zacsweers.metro.compiler.api.GenerateProvidesInGraphExtension
+import dev.zacsweers.metro.compiler.api.SampleCompilerExtension
 import dev.zacsweers.metro.compiler.api.SharedCompanionTestRegistrar
-import dev.zacsweers.metro.compiler.circuit.CircuitContributionExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitFirExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitIrDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitIrExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitSerializableContributionExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitSerializableFirExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrExtension
 import dev.zacsweers.metro.compiler.circuit.configureCircuit
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
-import dev.zacsweers.metro.compiler.fir.MetroFirExtensionRegistrar
-import dev.zacsweers.metro.compiler.hilt.HiltContributionExtension
-import dev.zacsweers.metro.compiler.hilt.HiltFirDeclarationExtension
 import dev.zacsweers.metro.compiler.interop.configureAnvilAnnotations
 import dev.zacsweers.metro.compiler.interop.configureDaggerInterop
 import dev.zacsweers.metro.compiler.interop.configureGuiceInterop
 import dev.zacsweers.metro.compiler.interop.configureHiltAnnotations
 import dev.zacsweers.metro.compiler.interop.configureKsp
-import dev.zacsweers.metro.compiler.ir.MetroIrGenerationExtension
-import dev.zacsweers.metro.compiler.tracing.TraceContext
 import kotlin.io.path.Path
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
@@ -47,7 +23,6 @@ import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrarAdapter
-import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 import org.jetbrains.kotlin.test.TargetBackend
 import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
 import org.jetbrains.kotlin.test.cli.CliDirectives
@@ -309,159 +284,29 @@ class MetroExtensionRegistrarConfigurator(
       FirExtensionRegistrarAdapter.registerExtension(SharedCompanionTestRegistrar(compatContext))
     }
 
-    val classIds = ClassIds.fromOptions(options)
-    val traceContext = TraceContext(options)
-    val reports = options.reportsDir.value?.let(::CompilerReportWriter)
-    FirExtensionRegistrarAdapter.registerExtension(
-      MetroFirExtensionRegistrar(
-        classIds = classIds,
-        options = options,
-        isIde = false,
-        compatContext = compatContext,
-        traceContext = traceContext,
-        reports = reports,
-        loadExternalDeclarationExtensions = { session, options, compatContext ->
-          buildList {
-            if (withSampleExtensions) {
-              add(GenerateImplExtension.Factory().create(session, options, compatContext))
-              add(
-                GenerateProvidesContributionExtension.Factory()
-                  .create(session, options, compatContext),
-              )
-              add(
-                GenerateBindsContributionExtension.Factory()
-                  .create(session, options, compatContext),
-              )
-              add(
-                GenerateDependencyGraphExtension.Factory().create(session, options, compatContext),
-              )
-              add(GenerateGraphExtensionExtension.Factory().create(session, options, compatContext))
-              add(
-                GenerateProvidesInGraphExtension.Factory().create(session, options, compatContext),
-              )
-            }
-
-            if (options.enableCircuitCodegen) {
-              CircuitFirExtension.Factory().create(session, options, compatContext)?.let(::add)
-              CircuitSerializableFirExtension.Factory()
-                .create(session, options, compatContext)
-                ?.let(::add)
-            }
-            if (options.enableHiltInterop) {
-              HiltFirDeclarationExtension.Factory()
-                .create(session, options, compatContext)
-                ?.let(::add)
-            }
-          }
-        },
-        loadExternalContributionHintExtensions = { session, options, compatContext ->
-          buildList {
-            // Metro collects sample hints from the registered declaration extensions.
-            if (options.enableHiltInterop) {
-              HiltFirDeclarationExtension.HintFactory()
-                .create(session, options, compatContext)
-                ?.let(::add)
-            }
-          }
-        },
-        loadExternalContributionExtensions = { session, options, compatContext ->
-          buildList {
-            if (withSampleExtensions) {
-              add(
-                GenerateImplContributionExtension.Factory().create(session, options, compatContext),
-              )
-              add(
-                GenerateProvidesContributionMetroExtension.Factory()
-                  .create(session, options, compatContext),
-              )
-              add(
-                GenerateBindsContributionMetroExtension.Factory()
-                  .create(session, options, compatContext),
-              )
-              add(
-                GenerateGraphExtensionContributionExtension.Factory()
-                  .create(session, options, compatContext),
-              )
-            }
-
-            if (options.enableCircuitCodegen && !options.generateClassesInIr) {
-              add(CircuitContributionExtension.Factory().create(session, options, compatContext)!!)
-              add(
-                CircuitSerializableContributionExtension.Factory()
-                  .create(session, options, compatContext)!!,
-              )
-            }
-            if (options.enableHiltInterop) {
-              HiltContributionExtension.Factory()
-                .create(session, options, compatContext)
-                ?.let(::add)
-            }
-          }
-        },
-      ),
-    )
-    if (options.enableCircuitCodegen) {
-      FirExtensionRegistrarAdapter.registerExtension(ComposeFirExtensionRegistrar())
-      val circuitFactoriesGeneratedInFir =
-        !options.generateClassesInIr ||
-          (options.generateContributionHints && options.generateContributionHintsInFir)
-      val circuitSerializerRegistrationsGeneratedInFir =
-        !options.generateClassesInIr ||
-          (options.generateContributionHints && options.generateContributionHintsInFir)
-      if (options.generateClassesInIr) {
-        if (!circuitSerializerRegistrationsGeneratedInFir) {
-          IrGenerationExtension.registerExtension(
-            CircuitSerializableIrDeclarationGenerationExtension.create(
-              compatContext = compatContext,
-            ),
-          )
-        }
-        if (!circuitFactoriesGeneratedInFir) {
-          IrGenerationExtension.registerExtension(
-            CircuitIrDeclarationGenerationExtension.create(
-              classIds = classIds,
-              compatContext = compatContext,
-            ),
-          )
-        }
+    val extensions =
+      if (withSampleExtensions) {
+        listOf(SampleCompilerExtension)
+      } else {
+        emptyList()
       }
-      IrGenerationExtension.registerExtension(
-        CircuitIrExtension.create(
-          classIds = classIds,
-          compatContext = compatContext,
-        ),
-      )
-      IrGenerationExtension.registerExtension(
-        CircuitSerializableIrExtension.create(
-          generateClassesInIr = options.generateClassesInIr,
-          compatContext = compatContext,
-        ),
-      )
-    }
-    if (withSampleExtensions) {
-      IrGenerationExtension.registerExtension(GenerateImplIrExtension())
-      IrGenerationExtension.registerExtension(GenerateProvidesContributionIrExtension())
-      IrGenerationExtension.registerExtension(GenerateProvidersInGraphIrExtension())
-    }
 
-    IrGenerationExtension.registerExtension(
-      MetroIrGenerationExtension(
+    with(MetroCompilerPluginRegistrar()) {
+      registerMetro(
+        configuration = configuration,
+        options = options,
+        compatContext = compatContext,
         messageCollector =
           testServices.metroMessageCollector.wrap(
             module,
             with(compatContext) { configuration.messageCollectorCompat() },
           ),
-        classIds = classIds,
-        options = options,
-        // TODO ever support this in tests?
-        lookupTracker = null,
-        expectActualTracker = ExpectActualTracker.DoNothing,
-        compatContext = compatContext,
-        traceContext = traceContext,
-        reports = reports,
-      ),
-    )
+        additionalExtensions = extensions,
+      )
+    }
+
     if (options.enableCircuitCodegen) {
+      FirExtensionRegistrarAdapter.registerExtension(ComposeFirExtensionRegistrar())
       IrGenerationExtension.registerExtension(
         ComposePluginRegistrar.createComposeIrExtension(configuration),
       )

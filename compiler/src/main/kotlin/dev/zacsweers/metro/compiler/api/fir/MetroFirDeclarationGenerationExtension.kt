@@ -2,8 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.api.fir
 
-import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
@@ -19,16 +18,8 @@ import org.jetbrains.kotlin.name.ClassId
  * generators in the same compilation, working around the limitation that FIR declaration generators
  * normally cannot see each other's generated code.
  *
- * Extensions are loaded via [ServiceLoader][java.util.ServiceLoader] using
- * [MetroFirDeclarationGenerationExtension.Factory] implementations and processed _before_ Metro's
- * native generators, allowing generated code to be subsequently processed by Metro.
- *
- * ## Usage
- * 1. Create a class that extends [MetroFirDeclarationGenerationExtension]
- * 2. Implement a [Factory] that creates instances of your extension class
- * 3. Register your factory via ServiceLoader in
- *    `META-INF/services/dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension$Factory`
- *    or using something like AutoService.
+ * Register the generator with [MetroExtensionRegistrar.firDeclarations]. It runs before Metro's
+ * native generators in the same session.
  *
  * ## Example
  *
@@ -48,20 +39,18 @@ import org.jetbrains.kotlin.name.ClassId
  *
  *   // Implement other generation functions as needed...
  *
- *   class Factory : MetroFirDeclarationGenerationExtension.Factory {
- *     override fun create(
- *       session: FirSession,
- *       options: MetroOptions,
- *       compatContext: CompatContext,
- *     ): MetroFirDeclarationGenerationExtension = MyExtension(session)
+ * }
+ *
+ * class MyPlugin : MetroCompilerExtension {
+ *   override fun MetroExtensionRegistrar.register() {
+ *     firDeclarations(::MyExtension)
  *   }
  * }
  * ```
  *
  * ## Ordering
  *
- * External extensions (loaded via ServiceLoader) are processed BEFORE Metro's native generators.
- * This means:
+ * Metro combines external and native results in registration order.
  * - For functions returning sets (like [getNestedClassifiersNames]), results from all extensions
  *   are accumulated
  * - For functions returning single values (like [generateNestedClassLikeDeclaration]), external
@@ -94,32 +83,6 @@ public abstract class MetroFirDeclarationGenerationExtension(session: FirSession
    * the hint pipeline accordingly.
    */
   public data class ContributionTarget(val contributingClassId: ClassId, val scope: ClassId)
-
-  /**
-   * Factory for creating [MetroFirDeclarationGenerationExtension] instances.
-   *
-   * Implementations should be registered via ServiceLoader in
-   * `META-INF/services/dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension$Factory`
-   */
-  public interface Factory {
-    /**
-     * Create an extension instance for the given session.
-     *
-     * Called once per FIR session during compiler initialization.
-     *
-     * @param session The FIR session for this compilation
-     * @param options Metro configuration options, provided for extensions that need to read Metro's
-     *   configuration
-     * @param compatContext Access to version-specific Kotlin compiler APIs
-     * @return A new extension instance, or null if this extension should not participate in this
-     *   compilation
-     */
-    public fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension?
-  }
 }
 
 /** FIR attribute to store metadata about a given generated injected class. */

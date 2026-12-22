@@ -17,7 +17,7 @@ import org.jetbrains.kotlin.name.Name
  *
  * These functions allow external extensions to compute the expected `MetroContribution` class ID
  * that Metro will generate for a given contributing class and scope. This is useful for
- * [MetroContributionExtension] implementations that need to provide contribution metadata.
+ * [FirContributionProvider] implementations that need to provide contribution metadata.
  */
 public object MetroContributions {
 

@@ -4,7 +4,7 @@ package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.MetroIds
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
+import dev.zacsweers.metro.compiler.api.fir.FirContributionHintProvider
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.annotationsIn
@@ -47,7 +47,7 @@ import org.jetbrains.kotlin.name.FqName
  */
 internal class ContributionHintFirGenerator(
   session: FirSession,
-  private val externalHintExtensions: List<MetroContributionHintExtension>,
+  private val externalHintExtensions: List<FirContributionHintProvider>,
 ) : FirDeclarationGenerationExtension(session) {
 
   private fun contributedClassSymbols(): List<FirClassSymbol<*>> {

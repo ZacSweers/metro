@@ -7,20 +7,23 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
-import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
+import dev.zacsweers.metro.compiler.api.GraphContribution
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.computeOriginClassIdChain
+import dev.zacsweers.metro.compiler.contributionsFor
+import dev.zacsweers.metro.compiler.description
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.replacesArgument
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.getAndAdd
-import dev.zacsweers.metro.compiler.graph.computeMergePlan
 import dev.zacsweers.metro.compiler.graph.explanation.BindingDeclaration
 import dev.zacsweers.metro.compiler.graph.explanation.BindingExplanationCandidate
 import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.graph.reporting.ContributionDecisionCapture
 import dev.zacsweers.metro.compiler.ir.graph.reporting.bindingExplanationDeclaration
+import dev.zacsweers.metro.compiler.mergeWithNativeContributions
+import dev.zacsweers.metro.compiler.removes
 import dev.zacsweers.metro.compiler.safePathString
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -68,22 +71,23 @@ internal class IrContributionMerger(
   private data class ScopedContributions(
     val allContributions: Map<ClassId, List<IrType>>,
     val bindingContainers: Map<ClassId, IrClass>,
-    val externalSupertypes: Map<ClassId, IrClass>,
+    val directSupertypes: Map<ClassId, IrClass>,
     val originToContributions: Map<ClassId, Set<ClassId>>,
     val contributionSources: Map<ClassId, ClassId>,
   )
 
-  private data class ScopedContributionsCacheKey(val allScopes: Set<ClassId>, val caller: ClassId?)
+  private data class ScopedContributionsCacheKey(
+    val allScopes: Set<ClassId>,
+    val caller: IrDeclaration,
+  )
 
   private data class ContributionsCacheKey(
     val primaryScope: ClassId,
     val allScopes: Set<ClassId>,
     val excluded: Set<ClassId>,
-    val caller: ClassId?,
+    val caller: IrDeclaration,
+    val graph: ClassId?,
   )
-
-  private fun callerCacheKey(callingDeclaration: IrDeclaration): ClassId? =
-    (callingDeclaration as? IrClass)?.classId
 
   private fun IrClass.originClassIdChain(callingDeclaration: IrDeclaration): List<ClassId> {
     return computeOriginClassIdChain(
@@ -96,6 +100,7 @@ internal class IrContributionMerger(
   context(traceScope: TraceScope)
   fun computeContributions(
     graphLikeAnnotation: IrConstructorCall,
+    graphType: IrType,
     callingDeclaration: IrDeclaration,
     parentExclusionDeclaration: IrDeclaration = callingDeclaration,
   ): IrContributions? {
@@ -116,14 +121,45 @@ internal class IrContributionMerger(
         }
       val excluded = graphLikeAnnotation.excludedClasses().mapToClassIds()
       return computeContributions(
-        scope,
-        allScopes,
-        excluded + parentExcluded(parentExclusionDeclaration),
-        callingDeclaration,
-      )
+          scope,
+          allScopes,
+          excluded + parentExcluded(parentExclusionDeclaration),
+          callingDeclaration,
+          graphType.rawType().classId,
+        )
+        ?.withGraphType(graphType, callingDeclaration)
     } else {
       return null
     }
+  }
+
+  // Dynamic graphs can share a scope and a call site while requesting different type arguments.
+  // Only the selected descriptors belong in the cache. Bind them for each implementation.
+  private fun IrContributions.withGraphType(
+    graphType: IrType,
+    caller: IrDeclaration,
+  ): IrContributions {
+    if (extensionSupertypes.isEmpty()) {
+      return this
+    }
+
+    val resolver = IrExtensionContributions(this@IrContributionMerger, graphType, caller)
+    val combined = supertypes.toSortedSet(supertypes.comparator())
+    for (existing in supertypes) {
+      val id = existing.rawType().classIdOrFail
+      resolver.add(id, existing, id)
+      resolver.addInheritedTypes(existing, id)
+    }
+
+    for (contribution in extensionSupertypes) {
+      val type = resolver.resolve(contribution) ?: continue
+      if (resolver.add(contribution.classId, type, contribution.originClassId)) {
+        resolver.addInheritedTypes(type, contribution.originClassId)
+        combined.add(type)
+      }
+    }
+
+    return copy(supertypes = combined)
   }
 
   /**
@@ -177,6 +213,7 @@ internal class IrContributionMerger(
     allScopes: Set<ClassId>,
     excluded: Set<ClassId>,
     callingDeclaration: IrDeclaration,
+    receivingGraph: ClassId? = (callingDeclaration as? IrClass)?.classId,
   ): IrContributions? =
     trace("Compute contributions") {
       if (allScopes.isEmpty()) return@trace null
@@ -188,15 +225,17 @@ internal class IrContributionMerger(
       }
 
       // Layer 2: Check if we have a fully processed result cached
-      val callerKey = callerCacheKey(callingDeclaration)
-      val cacheKey = ContributionsCacheKey(primaryScope, allScopes, excluded, callerKey)
+      val cacheKey =
+        ContributionsCacheKey(primaryScope, allScopes, excluded, callingDeclaration, receivingGraph)
       mergedContributionsCache[cacheKey]?.let {
         return@trace it
       }
 
       // Layer 1: Get or compute scoped contributions (before exclusions/replacements)
       val scopedContributions =
-        scopeContributionsCache.getOrPut(ScopedContributionsCacheKey(allScopes, callerKey)) {
+        scopeContributionsCache.getOrPut(
+          ScopedContributionsCacheKey(allScopes, callingDeclaration),
+        ) {
           trace("Compute contributions for $allScopes") {
             // Get all contributions and binding containers
             val allContributions =
@@ -216,12 +255,10 @@ internal class IrContributionMerger(
                 }
                 .associateBy { it.classIdOrFail }
 
-            // External supertype contributions from IR extensions (e.g., Hilt entry points). These
-            // are top-level types added directly as graph supertypes, bypassing the
-            // MetroContribution-marker parent-promotion path.
-            val externalSupertypes =
+            // Direct interfaces have no generated marker to promote.
+            val directSupertypes =
               allScopes
-                .flatMap { contributionData.getExtensionSupertypes(it, callingDeclaration) }
+                .flatMap { contributionData.getDirectSupertypes(it, callingDeclaration) }
                 .associateBy { it.classIdOrFail }
 
             // Build a cache of origin class -> contribution classes mappings upfront
@@ -270,7 +307,7 @@ internal class IrContributionMerger(
             // Also check direct supertype contributions. In IR-only mode, @ContributesTo
             // interfaces can be added both as direct graph supertypes and as binding containers.
             // Replacements/exclusions need to prune both views of the same source interface.
-            for ((externalClassId, externalClass) in externalSupertypes) {
+            for ((externalClassId, externalClass) in directSupertypes) {
               val originChain = externalClass.originClassIdChain(callingDeclaration)
               for (originClassId in originChain) {
                 originToContributions.getAndAdd(originClassId, externalClassId)
@@ -281,17 +318,20 @@ internal class IrContributionMerger(
             ScopedContributions(
               allContributions,
               bindingContainers,
-              externalSupertypes,
+              directSupertypes,
               originToContributions,
               contributionSources.orEmpty(),
             )
           }
         }
 
+      val external =
+        contributionData.contributionProviders.contributionsFor(allScopes, receivingGraph)
       val presentIds = buildSet {
+        external.mapTo(this) { it.originClassId }
         addAll(scopedContributions.allContributions.keys)
         addAll(scopedContributions.bindingContainers.keys)
-        addAll(scopedContributions.externalSupertypes.keys)
+        addAll(scopedContributions.directSupertypes.keys)
       }
 
       val decisionCapture =
@@ -304,13 +344,14 @@ internal class IrContributionMerger(
           null
         }
 
+      val origins = scopedContributions.originsWithExtensions(external, callingDeclaration)
       val nestedFactories = scopedContributions.nestedFactories(presentIds, excluded)
       val plan =
         trace("Process exclusions and replacements") {
-          computeMergePlan(
+          external.mergeWithNativeContributions(
             presentIds = presentIds,
             excluded = excluded,
-            originToIds = scopedContributions.originToContributions,
+            originToIds = origins,
             nestedChildrenOf = { nestedFactories[it].orEmpty() },
             replacementsFrom = { survivors ->
               decisionCapture?.excluded(presentIds - survivors)
@@ -351,7 +392,7 @@ internal class IrContributionMerger(
         }
       }
 
-      for ((id, irClass) in scopedContributions.externalSupertypes) {
+      for ((id, irClass) in scopedContributions.directSupertypes) {
         if (id !in plan.removed) {
           combinedSupertypes.add(irClass.defaultType)
         }
@@ -364,8 +405,32 @@ internal class IrContributionMerger(
         }
       }
 
-      val decisions =
-        decisionCapture?.snapshot(plan.removed, scopedContributions.originToContributions)
+      val extensionSupertypes = buildList {
+        for (contribution in external) {
+          if (plan.removes(contribution)) {
+            continue
+          }
+
+          if (contribution is GraphContribution.BindingContainer) {
+            val container = callingDeclaration.lookupClass(contribution.classId)?.owner
+            if (container == null) {
+              reportCompat(
+                callingDeclaration,
+                metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+                "Cannot resolve ${contribution.description}.",
+              )
+              continue
+            }
+
+            trackClassLookup(callingDeclaration, container)
+            bindingContainers[contribution.classId] = container
+          } else {
+            add(contribution)
+          }
+        }
+      }
+
+      val decisions = decisionCapture?.snapshot(plan.removed, origins)
       val result =
         IrContributions(
           primaryScope,
@@ -373,11 +438,32 @@ internal class IrContributionMerger(
           combinedSupertypes,
           bindingContainers,
           decisions.orEmpty(),
+          extensionSupertypes,
         )
 
       mergedContributionsCache[cacheKey] = result
       return@trace result
     }
+
+  /** Graph-specific contributions can have their own @Origin chains outside the scope cache. */
+  private fun ScopedContributions.originsWithExtensions(
+    contributions: List<GraphContribution>,
+    caller: IrDeclaration,
+  ): Map<ClassId, Set<ClassId>> {
+    if (contributions.isEmpty()) {
+      return originToContributions
+    }
+
+    val origins = originToContributions.toMutableMap()
+    for (id in contributions.mapTo(mutableSetOf()) { it.originClassId }) {
+      val declaration = caller.lookupClass(id)?.owner ?: continue
+      for (origin in declaration.originClassIdChain(caller)) {
+        origins[origin] = origins[origin].orEmpty() + id
+      }
+    }
+
+    return origins
+  }
 
   private fun ScopedContributions.nestedFactories(
     presentIds: Set<ClassId>,
@@ -395,7 +481,7 @@ internal class IrContributionMerger(
       }
 
       // In FIR generation mode the contributed type is a marker inside the factory.
-      val direct = bindingContainers[id] ?: externalSupertypes[id]
+      val direct = bindingContainers[id] ?: directSupertypes[id]
       val declaration =
         direct ?: allContributions[id]?.firstOrNull()?.rawTypeOrNull()?.parentAsClass
       if (
@@ -462,7 +548,7 @@ internal class IrContributionMerger(
       }
     }
 
-    for ((id, supertype) in externalSupertypes) {
+    for ((id, supertype) in directSupertypes) {
       if (id in survivors) {
         collect(supertype)
       }
@@ -489,14 +575,15 @@ internal data class IrContributions(
   /**
    * All supertype contributions for the graph, sorted deterministically. Includes native nested
    * `MetroContribution` markers as well as raw supertypes from direct `@ContributesTo` interfaces
-   * and [MetroIrContributionExtension]s (e.g., Hilt entry points). Downstream code distinguishes
-   * them by annotation in [computePromotedParents].
+   * and compiler extensions (e.g., Hilt entry points). Downstream code distinguishes them by
+   * annotation in [computePromotedParents].
    */
   val supertypes: SortedSet<IrType>,
   // Deterministic sort
   val bindingContainers: SortedMap<ClassId, IrClass>,
   /** Removals captured during this merge when graph reports are enabled. */
   val contributionDecisions: List<BindingExplanationCandidate> = emptyList(),
+  val extensionSupertypes: List<GraphContribution> = emptyList(),
 )
 
 /**

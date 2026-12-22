@@ -2,21 +2,19 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
-import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
-import dev.zacsweers.metro.compiler.api.fir.MetroContributions
+import dev.zacsweers.metro.compiler.api.GraphContribution
+import dev.zacsweers.metro.compiler.api.fir.FirContributionProvider
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.allSessions
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.cliCached
-import dev.zacsweers.metro.compiler.fir.predicates
+import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
-import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.name.ClassId
 
 /**
@@ -26,12 +24,13 @@ import org.jetbrains.kotlin.name.ClassId
 public class CircuitContributionExtension(
   private val session: FirSession,
   private val compatContext: CompatContext,
-) : MetroContributionExtension {
+) : FirContributionProvider {
 
   private val annotatedSymbols by session.cliCached {
     val symbols =
       session.allSessions.flatMap {
-        it.predicateBasedProvider.getSymbolsByPredicate(it.predicates.circuitInjectPredicate)
+        val symbols = it.circuitFirSymbols ?: return@flatMap emptyList()
+        it.predicateBasedProvider.getSymbolsByPredicate(symbols.injectPredicate)
       }
     val classes = symbols.filterIsInstance<FirRegularClassSymbol>()
     val functions =
@@ -40,14 +39,14 @@ public class CircuitContributionExtension(
   }
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    register(session.predicates.circuitInjectPredicate)
+    session.circuitFirSymbols?.let { register(it.injectPredicate) }
   }
 
   override fun getContributions(
     scopeClassId: ClassId,
-    typeResolverFactory: MetroFirTypeResolver.Factory,
-  ): List<MetroContributionExtension.Contribution> {
-    val contributions = mutableListOf<MetroContributionExtension.Contribution>()
+  ): List<GraphContribution> {
+    val typeResolverFactory = session.metroFirCaches.typeResolverFactory
+    val contributions = mutableListOf<GraphContribution>()
 
     val (annotatedClasses, annotatedFunctions) = annotatedSymbols
 
@@ -83,7 +82,7 @@ public class CircuitContributionExtension(
     requestedScopeClassId: ClassId,
     typeResolver: MetroFirTypeResolver,
     target: CircuitCodegenTarget,
-  ): MetroContributionExtension.Contribution? {
+  ): GraphContribution? {
     val annotation =
       classSymbol.annotationsIn(session, setOf(target.injectAnnotation)).firstOrNull()
         ?: return null
@@ -91,23 +90,16 @@ public class CircuitContributionExtension(
     val scopeClassId =
       annotation.extractCircuitScopeClassId(session, typeResolver, argumentIndex = 1) ?: return null
 
-    // Only return contribution if scope matches
-    if (scopeClassId != requestedScopeClassId) return null
+    if (scopeClassId != requestedScopeClassId) {
+      return null
+    }
 
     val factoryClassId = classSymbol.classId.createNestedClassId(target.nestedFactoryName)
 
-    // Compute the MetroContribution ClassId and construct the type directly.
     // We can't use symbolProvider here because the MetroContribution class is itself generated
     // (by ContributionsFirGenerator) inside the circuit-generated factory class. During supertype
     // resolution, the symbol may not be resolvable yet due to the two-level generation chain.
-    val metroContributionClassId =
-      MetroContributions.metroContributionClassId(factoryClassId, scopeClassId)
-
-    return MetroContributionExtension.Contribution(
-      supertype = metroContributionClassId.constructClassLikeType(emptyArray()),
-      replaces = emptyList(),
-      originClassId = factoryClassId,
-    )
+    return GraphContribution.GeneratedMarker(factoryClassId, scopeClassId)
   }
 
   private fun computeContributionForFunction(
@@ -115,15 +107,16 @@ public class CircuitContributionExtension(
     requestedScopeClassId: ClassId,
     typeResolver: MetroFirTypeResolver,
     target: CircuitCodegenTarget,
-  ): MetroContributionExtension.Contribution? {
+  ): GraphContribution? {
     val annotation =
       function.annotationsIn(session, setOf(target.injectAnnotation)).firstOrNull() ?: return null
 
     val scopeClassId =
       annotation.extractCircuitScopeClassId(session, typeResolver, argumentIndex = 1) ?: return null
 
-    // Only return contribution if scope matches
-    if (scopeClassId != requestedScopeClassId) return null
+    if (scopeClassId != requestedScopeClassId) {
+      return null
+    }
 
     val factoryClassId =
       ClassId(
@@ -131,25 +124,7 @@ public class CircuitContributionExtension(
         target.functionFactoryName(function.name.asString()),
       )
 
-    // Construct the type directly (see comment in computeContributionForClass)
-    val metroContributionClassId =
-      MetroContributions.metroContributionClassId(factoryClassId, scopeClassId)
-
-    return MetroContributionExtension.Contribution(
-      supertype = metroContributionClassId.constructClassLikeType(emptyArray()),
-      replaces = emptyList(),
-      originClassId = factoryClassId,
-    )
-  }
-
-  public class Factory : MetroContributionExtension.Factory {
-    override fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroContributionExtension? {
-      if (!options.enableCircuitCodegen || options.generateClassesInIr) return null
-      return CircuitContributionExtension(session, compatContext)
-    }
+    // The nested marker may still be unresolved here too.
+    return GraphContribution.GeneratedMarker(factoryClassId, scopeClassId)
   }
 }

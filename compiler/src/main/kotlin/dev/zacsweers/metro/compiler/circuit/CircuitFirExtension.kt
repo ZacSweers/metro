@@ -4,9 +4,9 @@ package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
+import dev.zacsweers.metro.compiler.api.ContributionHint
+import dev.zacsweers.metro.compiler.api.fir.FirContributionHintProvider
 import dev.zacsweers.metro.compiler.api.fir.GeneratedInjectClassData
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension.ContributionHint
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroOriginData
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
@@ -92,7 +92,7 @@ internal val MetroOptions.generateCircuitFactoriesInFir: Boolean
  */
 @OptIn(ExperimentalTopLevelDeclarationsGenerationApi::class)
 public class CircuitFirExtension(session: FirSession, private val compatContext: CompatContext) :
-  MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
+  MetroFirDeclarationGenerationExtension(session), FirContributionHintProvider {
 
   private val symbols by lazy { session.circuitFirSymbols }
   private val wrapperTypes by lazy { session.classIds.circuitWrapperTypes }
@@ -149,7 +149,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     get() = session.metroFirCaches.typeResolverFactory
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    register(session.predicates.circuitInjectPredicate)
+    session.circuitFirSymbols?.let { register(it.injectPredicate) }
     register(session.predicates.assistedAnnotationPredicate)
     register(session.predicates.assistedFactoryAnnotationPredicate)
     register(session.predicates.qualifiersPredicate)
@@ -500,9 +500,8 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
 
   internal companion object {
     fun findCircuitInjectSymbols(session: FirSession): List<FirBasedSymbol<*>> {
-      return session.predicateBasedProvider.getSymbolsByPredicate(
-        session.predicates.circuitInjectPredicate,
-      )
+      val symbols = session.circuitFirSymbols ?: return emptyList()
+      return session.predicateBasedProvider.getSymbolsByPredicate(symbols.injectPredicate)
     }
 
     fun findCircuitInjectFunctions(
@@ -558,18 +557,6 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
         annotatedFunction.target,
         factoryType,
       )
-    }
-  }
-
-  public class Factory : MetroFirDeclarationGenerationExtension.Factory {
-    override fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension? {
-      if (!options.enableCircuitCodegen) return null
-      if (!options.generateCircuitFactoriesInFir) return null
-      return CircuitFirExtension(session, compatContext)
     }
   }
 }

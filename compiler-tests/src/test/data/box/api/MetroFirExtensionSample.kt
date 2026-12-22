@@ -10,7 +10,7 @@ import kotlin.reflect.KClass
 annotation class GenerateImpl(val scope: KClass<*>)
 
 // External extension will generate: class Impl : Bar with @Inject and @ContributesBinding
-// The contribution metadata is provided via MetroContributionExtension
+// The contribution metadata is provided via FirContributionProvider
 @GenerateImpl(AppScope::class)
 interface Foo
 

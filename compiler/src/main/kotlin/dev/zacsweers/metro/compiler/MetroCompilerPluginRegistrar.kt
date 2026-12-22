@@ -2,18 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.circuit.CircuitIrDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitIrExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitSerializableIrExtension
-import dev.zacsweers.metro.compiler.circuit.generateCircuitFactoriesInFir
-import dev.zacsweers.metro.compiler.circuit.generateCircuitSerializerRegistrationsInFir
+import dev.zacsweers.metro.compiler.api.MetroCompilerExtension
+import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompilerVersionAliases
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import dev.zacsweers.metro.compiler.fir.MetroFirExtensionRegistrar
 import dev.zacsweers.metro.compiler.ir.MetroIrGenerationExtension
 import dev.zacsweers.metro.compiler.tracing.TraceContext
+import java.util.ServiceLoader
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSourceLocation
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
@@ -80,8 +77,6 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
         t.printStackTrace()
         return
       }
-
-    val classIds = ClassIds.fromOptions(options)
 
     val realMessageCollector = with(compatContext) { configuration.messageCollectorCompat() }
     val messageCollector =
@@ -161,6 +156,22 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       return
     }
 
+    registerMetro(configuration, options, compatContext, messageCollector, version, isIde)
+  }
+
+  /**
+   * Register Metro with explicit options. Compiler tests supply their own options and extensions
+   * here so they use the same service loading and generator order as the CLI.
+   */
+  public fun ExtensionStorage.registerMetro(
+    configuration: CompilerConfiguration,
+    options: MetroOptions,
+    compatContext: CompatContext,
+    messageCollector: MessageCollector,
+    version: KotlinToolingVersion? = null,
+    isIde: Boolean = false,
+    additionalExtensions: List<MetroCompilerExtension> = emptyList(),
+  ) {
     val traceContext = TraceContext(options)
     val reports =
       if (isIde) {
@@ -169,8 +180,13 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
         options.reportsDir.value?.let(::CompilerReportWriter)
       }
 
-    val firRegistrar =
-      MetroFirExtensionRegistrar(classIds, options, isIde, compatContext, traceContext, reports)
+    val extensions = MetroExtensionRegistrar(options, compatContext, isIde)
+    val service = MetroCompilerExtension::class.java
+    for (extension in ServiceLoader.load(service, service.classLoader) + additionalExtensions) {
+      with(extension) { extensions.register() }
+    }
+
+    val firRegistrar = MetroFirExtensionRegistrar(extensions, traceContext, reports)
     val diagnosticLevelsAreValid =
       options.validateDiagnosticLevels(configuration, firRegistrar.diagnostics) { error ->
         messageCollector.report(CompilerMessageSeverity.ERROR, error)
@@ -194,46 +210,13 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       val expectActualTracker: ExpectActualTracker =
         configuration[CommonConfigurationKeys.EXPECT_ACTUAL_TRACKER, ExpectActualTracker.DoNothing]
       with(compatContext) {
-        if (options.enableCircuitCodegen) {
-          if (options.generateClassesInIr) {
-            if (!options.generateCircuitSerializerRegistrationsInFir) {
-              registerIrExtensionCompat(
-                CircuitSerializableIrDeclarationGenerationExtension.create(
-                  compatContext = compatContext,
-                ),
-              )
-            }
-            if (!options.generateCircuitFactoriesInFir) {
-              registerIrExtensionCompat(
-                CircuitIrDeclarationGenerationExtension.create(
-                  classIds = classIds,
-                  compatContext = compatContext,
-                ),
-              )
-            }
-          }
-          // Register Circuit's body transformers before Metro's main IR pipeline.
-          registerIrExtensionCompat(
-            CircuitIrExtension.create(
-              classIds = classIds,
-              compatContext = compatContext,
-            ),
-          )
-          registerIrExtensionCompat(
-            CircuitSerializableIrExtension.create(
-              generateClassesInIr = options.generateClassesInIr,
-              compatContext = compatContext,
-            ),
-          )
-        }
+        extensions.registerIrExtensions { registerIrExtensionCompat(it) }
         registerIrExtensionCompat(
           MetroIrGenerationExtension(
             messageCollector = messageCollector,
-            classIds = classIds,
-            options = options,
+            extensions = extensions,
             lookupTracker = lookupTracker,
             expectActualTracker = expectActualTracker,
-            compatContext = compatContext,
             traceContext = traceContext,
             reports = reports,
             diagnostics = firRegistrar.diagnostics,

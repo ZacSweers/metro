@@ -2,20 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.CompilerReportWriter
 import dev.zacsweers.metro.compiler.MetroLogger
-import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
-import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitDiagnostics
-import dev.zacsweers.metro.compiler.circuit.CircuitFirCheckers
-import dev.zacsweers.metro.compiler.circuit.CircuitSerializableFirCheckers
-import dev.zacsweers.metro.compiler.circuit.CircuitSerializableFirExtension
-import dev.zacsweers.metro.compiler.circuit.CircuitSymbols
-import dev.zacsweers.metro.compiler.circuit.generateCircuitSerializerRegistrationsInFir
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
+import dev.zacsweers.metro.compiler.api.fir.FirContributionHintProvider
 import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import dev.zacsweers.metro.compiler.fir.generators.AssistedFactoryFirGenerator
 import dev.zacsweers.metro.compiler.fir.generators.BindingMirrorClassFirGenerator
@@ -33,45 +23,25 @@ import dev.zacsweers.metro.compiler.fir.generators.TracingFirDeclarationGenerati
 import dev.zacsweers.metro.compiler.fir.generators.TracingFirSupertypeGenerationExtension
 import dev.zacsweers.metro.compiler.fir.generators.kotlinOnly
 import dev.zacsweers.metro.compiler.fir.generators.shouldUseDirectBindingDeclarations
-import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.tracing.TraceContext
-import java.util.ServiceLoader
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirSupertypeGenerationExtension
 
-public class MetroFirExtensionRegistrar(
-  private val classIds: ClassIds,
-  private val options: MetroOptions,
-  private val isIde: Boolean,
-  private val compatContext: CompatContext,
+internal class MetroFirExtensionRegistrar(
+  private val extensions: MetroExtensionRegistrar,
   private val traceContext: TraceContext,
   private val reports: CompilerReportWriter?,
-  private val loadExternalDeclarationExtensions:
-    (FirSession, MetroOptions, CompatContext) -> List<MetroFirDeclarationGenerationExtension> =
-    ::loadExternalDeclarationExtensions,
-  private val loadExternalContributionHintExtensions:
-    (FirSession, MetroOptions, CompatContext) -> List<MetroContributionHintExtension> =
-    ::loadExternalContributionHintExtensions,
-  private val loadExternalContributionExtensions:
-    (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension> =
-    ::loadExternalContributionExtensions,
 ) : FirExtensionRegistrar() {
+  private val compatContext = extensions.compatContext
+  private val options = extensions.options
   internal val diagnostics = MetroDiagnostics(compatContext)
 
   override fun ExtensionRegistrarContext.configurePlugin() {
     +::MetroFirCaches
-    +MetroFirBuiltIns.getFactory(
-      classIds,
-      options,
-      compatContext,
-      diagnostics,
-      traceContext,
-      reports,
-      loadExternalContributionExtensions,
-    )
-    +{ session: FirSession -> MetroFirCheckers(session, options, compatContext) }
+    +MetroFirBuiltIns.getFactory(extensions, diagnostics, traceContext, reports)
+    +{ session: FirSession -> MetroFirCheckers(session, extensions) }
     +supertypeGenerator("Supertypes - graph factory", ::GraphFactoryFirSupertypeGenerator, false)
     +supertypeGenerator(
       "Supertypes - contributed interfaces",
@@ -80,16 +50,20 @@ public class MetroFirExtensionRegistrar(
     )
 
     // These are types
-    if (!isIde) {
+    if (!extensions.isIde) {
       +{ session: FirSession -> FirAccessorOverrideStatusTransformer(session) }
     }
 
-    if (options.enableCircuitCodegen) {
-      val circuitDiagnostics = CircuitDiagnostics(compatContext)
-      +CircuitSymbols.Fir.getFactory(circuitDiagnostics)
-      +::CircuitFirCheckers
-      +::CircuitSerializableFirCheckers
-      registerDiagnosticContainers(circuitDiagnostics)
+    for (component in extensions.components) {
+      +component
+    }
+
+    for (checker in extensions.checkers) {
+      +checker
+    }
+
+    for (container in extensions.diagnostics) {
+      registerDiagnosticContainers(container)
     }
 
     // Register the composite declaration generator that includes external extensions
@@ -119,27 +93,11 @@ public class MetroFirExtensionRegistrar(
       // Don't use isIde as isCli() is available here and a bit more precise
       val isCli = session.isCli()
 
-      // Load external extensions via ServiceLoader
-      val firHintTargetsRequired =
-        options.generateContributionHints && options.generateContributionHintsInFir
       val externalExtensions =
-        loadExternalDeclarationExtensions(session, options, compatContext)
-          .filter { extension ->
-            !options.generateClassesInIr ||
-              (firHintTargetsRequired && extension is MetroContributionHintExtension)
-          }
-          // If we're running in the IDE, only enable extensions that opt-in to that.
-          .letIf(!isCli) { extensions -> extensions.filter { it.enableFirInIde } }
-
-      val externalHintExtensions =
-        (loadExternalContributionHintExtensions(session, options, compatContext) +
-            externalExtensions.filterIsInstance<MetroContributionHintExtension>())
-          .distinct()
-          .letIf(!isCli) {
-            // Contribution hints are only generated on the CLI. Keep this empty in the IDE so hint
-            // providers do not trigger unnecessary FIR predicate work.
-            emptyList()
-          }
+        extensions.declarationFactories.mapNotNull { factory ->
+          val generator = factory(session)
+          generator.takeIf { isCli || it.enableFirInIde }
+        }
 
       // Session components are registered after these generators are created.
       val useDirectBindingDeclarations =
@@ -148,22 +106,6 @@ public class MetroFirExtensionRegistrar(
 
       // Build list of native Metro generators
       val nativeExtensions = buildList {
-        if (
-          options.enableCircuitCodegen &&
-            options.generateClassesInIr &&
-            !options.generateCircuitSerializerRegistrationsInFir
-        ) {
-          // Metadata-only common compilations do not run IR extensions. Generate only expect-owned
-          // registrations here so platform compilations never need to fall back to their actuals.
-          add(
-            CircuitSerializableFirExtension(
-              session = session,
-              compatContext = compatContext,
-              expectDeclarationsOnly = true,
-            ),
-          )
-        }
-
         // Don't gate on isCli because this also handles top-level function gen
         add(
           wrapNativeGenerator("FirGen - InjectedClass", true, ::InjectedClassFirGenerator)(session),
@@ -209,6 +151,12 @@ public class MetroFirExtensionRegistrar(
           }
 
           if (options.generateContributionHints && options.generateContributionHintsInFir) {
+            // Reuse registered generators so their hints see the same session state.
+            val externalHintExtensions =
+              buildList<FirContributionHintProvider> {
+                extensions.hintFactories.mapTo(this) { it(session) }
+                externalExtensions.filterIsInstanceTo(this)
+              }
             add(
               wrapNativeGenerator("FirGen - ContributionHints", true) { session ->
                 ContributionHintFirGenerator(session, externalHintExtensions)
@@ -300,76 +248,4 @@ public class MetroFirExtensionRegistrar(
       compatContext.createSupertypeGenerationExtension(session, traced.kotlinOnly())
     }
   }
-}
-
-/** Loads external [MetroFirDeclarationGenerationExtension] implementations via ServiceLoader. */
-private fun loadExternalDeclarationExtensions(
-  session: FirSession,
-  options: MetroOptions,
-  compatContext: CompatContext,
-): List<MetroFirDeclarationGenerationExtension> {
-  return ServiceLoader.load(
-      MetroFirDeclarationGenerationExtension.Factory::class.java,
-      MetroFirDeclarationGenerationExtension.Factory::class.java.classLoader,
-    )
-    .mapNotNull { factory ->
-      try {
-        factory.create(session, options, compatContext)
-      } catch (e: Exception) {
-        // Log but don't fail compilation
-        if (options.debug) {
-          System.err.println(
-            "[Metro] Failed to load external FIR extension from ${factory::class}: ${e.message}",
-          )
-        }
-        null
-      }
-    }
-}
-
-/** Loads external [MetroContributionHintExtension] implementations via ServiceLoader. */
-private fun loadExternalContributionHintExtensions(
-  session: FirSession,
-  options: MetroOptions,
-  compatContext: CompatContext,
-): List<MetroContributionHintExtension> {
-  return ServiceLoader.load(
-      MetroContributionHintExtension.Factory::class.java,
-      MetroContributionHintExtension.Factory::class.java.classLoader,
-    )
-    .mapNotNull { factory ->
-      try {
-        factory.create(session, options, compatContext)
-      } catch (e: Exception) {
-        if (options.debug) {
-          System.err.println(
-            "[Metro] Failed to load external contribution hint extension from ${factory::class}: ${e.message}",
-          )
-        }
-        null
-      }
-    }
-}
-
-private fun loadExternalContributionExtensions(
-  session: FirSession,
-  options: MetroOptions,
-  compatContext: CompatContext,
-): List<MetroContributionExtension> {
-  return ServiceLoader.load(
-      MetroContributionExtension.Factory::class.java,
-      MetroContributionExtension.Factory::class.java.classLoader,
-    )
-    .mapNotNull { factory ->
-      try {
-        factory.create(session, options, compatContext)
-      } catch (e: Exception) {
-        if (options.debug) {
-          System.err.println(
-            "[Metro] Failed to load external contribution extension from ${factory::class}: ${e.message}",
-          )
-        }
-        null
-      }
-    }
 }

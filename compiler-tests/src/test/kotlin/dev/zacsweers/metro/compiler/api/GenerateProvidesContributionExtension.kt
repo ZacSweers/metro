@@ -2,14 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.api
 
-import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension.ContributionHint
-import dev.zacsweers.metro.compiler.api.fir.MetroContributions
+import dev.zacsweers.metro.compiler.api.fir.FirContributionHintProvider
+import dev.zacsweers.metro.compiler.api.fir.FirContributionProvider
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
@@ -77,7 +73,7 @@ internal class GenerateProvidesContributionExtension(
   compatContext: CompatContext,
 ) :
   MetroFirDeclarationGenerationExtension(session),
-  MetroContributionHintExtension,
+  FirContributionHintProvider,
   CompatContext by compatContext {
 
   companion object {
@@ -201,20 +197,10 @@ internal class GenerateProvidesContributionExtension(
       )
     }
   }
-
-  class Factory : MetroFirDeclarationGenerationExtension.Factory {
-    override fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension =
-      GenerateProvidesContributionExtension(session, compatContext)
-  }
 }
 
 /** Provides contribution metadata for the generated `ProvidesContribution` interfaces. */
-internal class GenerateProvidesContributionMetroExtension(private val session: FirSession) :
-  MetroContributionExtension {
+internal class ProvidesContributions(private val session: FirSession) : FirContributionProvider {
 
   private val predicate =
     LookupPredicate.BuilderContext.annotated(
@@ -234,36 +220,21 @@ internal class GenerateProvidesContributionMetroExtension(private val session: F
 
   override fun getContributions(
     scopeClassId: ClassId,
-    typeResolverFactory: MetroFirTypeResolver.Factory,
-  ): List<MetroContributionExtension.Contribution> {
-    if (scopeClassId != APP_SCOPE_CLASS_ID) return emptyList()
+  ): List<GraphContribution> {
+    if (scopeClassId != APP_SCOPE_CLASS_ID) {
+      return emptyList()
+    }
 
-    return annotatedClasses.mapNotNull { parentSymbol ->
+    return annotatedClasses.map { parentSymbol ->
       val contributionClassId =
         parentSymbol.classId.createNestedClassId(
           GenerateProvidesContributionExtension.NESTED_INTERFACE_NAME,
         )
-      val metroContributionClassId =
-        MetroContributions.metroContributionClassId(contributionClassId, scopeClassId)
-      val metroContributionSymbol =
-        session.symbolProvider.getClassLikeSymbolByClassId(metroContributionClassId)
-          as? FirRegularClassSymbol ?: return@mapNotNull null
-
-      MetroContributionExtension.Contribution(
-        supertype = metroContributionSymbol.defaultType(),
-        replaces = emptyList(),
+      GraphContribution.GeneratedMarker(
+        contributionClassId,
+        scopeClassId,
         originClassId = parentSymbol.classId,
       )
-    }
-  }
-
-  class Factory : MetroContributionExtension.Factory {
-    override fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroContributionExtension {
-      return GenerateProvidesContributionMetroExtension(session)
     }
   }
 }
