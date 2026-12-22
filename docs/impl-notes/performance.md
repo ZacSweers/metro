@@ -410,7 +410,7 @@ Provider-backed collections use matching empty and singleton factory paths. Coll
 - Provider-backed contributions stay deferred until the factory is invoked.
 - Map iteration order remains deterministic.
 
-Keep provider-valued maps distinct from instance-valued maps. They have different laziness and wrapper requirements.
+A direct request for a multibound `Map<K, Provider<V>>` builds a fresh map on each read. The graph stores the providers so each entry keeps its identity. If the graph also needs a `Provider<Map<K, Provider<V>>>`, both requests use the same map from the factory. In both cases the values stay lazy.
 
 ### Function chunking
 

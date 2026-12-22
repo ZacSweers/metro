@@ -13,6 +13,7 @@ Changelog
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-8861`, other compiler plugins can add members to Metro's generated graph companions.
 - **[IR]** `Metro/MissingBinding` now points out when a direct graph extension declares the requested binding.
+- **[IR]** Build `Map<K, Provider<V>>` on demand for direct requests.
 - **[IR]** When `parallel-threads` is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.
 - **[compat]** Add support for Kotlin `2.5.20-Beta1`.
 - **[compat]** Move Kotlin 2.5.20 dev support from `2.5.20-dev-6103` to `2.5.20-dev-8861`.

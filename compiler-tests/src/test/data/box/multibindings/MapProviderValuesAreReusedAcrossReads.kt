@@ -65,7 +65,7 @@ fun box(): String {
   val first = graph.handlers
   val second = graph.handlers
   assertEquals(0, dependencyReads)
-  assertSame(first, second)
+  assertNotSame(first, second)
   assertSame(first.getValue("alpha"), second.getValue("alpha"))
   assertSame(first.getValue("beta"), second.getValue("beta"))
   for (key in listOf("alpha", "beta")) {
@@ -88,6 +88,7 @@ fun box(): String {
   val firstSingletonMap = singletonMapProvider()
   val secondSingletonMap = singletonMapProvider()
   assertSame(firstSingletonMap, secondSingletonMap)
+  assertSame(firstSingletonMap, singletonGraph.handlers)
   assertSame(singleProvider, firstSingletonMap.getValue("single"))
   assertSame(singleProvider, secondSingletonMap.getValue("single"))
 

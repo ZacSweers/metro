@@ -182,12 +182,9 @@ interface AppGraph {
       }
  /*-> Provider<Optional<Exporter>> */)
 
-    private val mapOfStringToAdapterProvider: Provider<Map<String, Provider<Adapter>>>
-      field = asMetroProvider<Map<String, Provider<Adapter>>>(/* <this> = { // BLOCK
-        val tmp0_builder: MapProviderFactory.Builder<String, Adapter> = builder<String, Adapter>(size = 1)
-        tmp0_builder.put(key = "adapter", providerOfValue = asDaggerInternalProvider<Adapter>(/* <this> = <this>.#adapterProvider */))
-        tmp0_builder.build()
-      } */)
+    @MultibindingElement(bindingId = "kotlin/String|Adapter", elementId = "1675569860#Bindings.mappedAdapter(Bindings,Adapter): Adapter")
+    private val mappedAdapterConvertedProvider: Provider<Adapter>
+      field = asJavaxProvider<Adapter>(/* <this> = <this>.#adapterProvider */)
 
     private val setOfAdapterProvider: Provider<Set<Adapter>>
       field = singleton<Adapter>(provider = <this>.#adapterProvider)
@@ -231,12 +228,9 @@ interface AppGraph {
           }
  /*-> Provider<Optional<Exporter>> */)
 
-        private val mapOfStringToAdapterProvider: Provider<Map<String, Provider<Adapter>>>
-          field = asMetroProvider<Map<String, Provider<Adapter>>>(/* <this> = { // BLOCK
-            val tmp0_builder: MapProviderFactory.Builder<String, Adapter> = builder<String, Adapter>(size = 1)
-            tmp0_builder.put(key = "adapter", providerOfValue = asDaggerInternalProvider<Adapter>(/* <this> = <this>.#adapterProvider */))
-            tmp0_builder.build()
-          } */)
+        @MultibindingElement(bindingId = "kotlin/String|Adapter", elementId = "1675569860#Bindings.mappedAdapter(Bindings,Adapter): Adapter")
+        private val mappedAdapterConvertedProvider: Provider<Adapter>
+          field = asJavaxProvider<Adapter>(/* <this> = <this>.#adapterProvider */)
 
         private val setOfAdapterConvertedProvider: Provider<Set<@JvmSuppressWildcards Adapter>>
           field = asJavaxProvider<Set<Adapter>>(/* <this> = singleton<Adapter>(provider = <this>.#adapterProvider) */)
@@ -300,7 +294,10 @@ interface AppGraph {
 
         private val consumer2: Consumer
           private get(): Consumer {
-            return Consumer(adapters = <this>.#setOfAdapterConvertedProvider, providers = <this>.#mapOfStringToAdapterProvider.invoke())
+            return Consumer(adapters = <this>.#setOfAdapterConvertedProvider, providers = buildMap<String, Provider<Adapter>>(capacity = 1, builderAction = local fun MutableMap<String, Provider<Adapter>>.<anonymous>() {
+              $receiver.put(key = "adapter", value = <this>.#mappedAdapterConvertedProvider)
+            }
+))
           }
 
         override val unchangedFactory: UnchangedGrandchild.Factory
@@ -360,7 +357,7 @@ interface AppGraph {
 
       private val consumer2: Consumer
         private get(): Consumer {
-          return Consumer(adapters = <this>.#setOfAdapterConvertedProvider, providers = <this>.#appGraphImpl.#mapOfStringToAdapterProvider.invoke())
+          return Consumer(adapters = <this>.#setOfAdapterConvertedProvider, providers = <this>.#appGraphImpl.<get-mapOfStringToAdapter>())
         }
 
       private val factoryFactory: UnchangedGrandchild.Factory
@@ -391,9 +388,17 @@ interface AppGraph {
         return AppGraph.Impl.ChildGraphImpl.FactoryImpl(AppGraphImpl = <this>)
       }
 
+    private val mapOfStringToAdapter: Map<String, Provider<Adapter>>
+      private get(): Map<String, Provider<Adapter>> {
+        return buildMap<String, Provider<Adapter>>(capacity = 1, builderAction = local fun MutableMap<String, Provider<Adapter>>.<anonymous>() {
+          $receiver.put(key = "adapter", value = <this>.#mappedAdapterConvertedProvider)
+        }
+)
+      }
+
     override val providers: Map<String, @JvmSuppressWildcards Provider<Adapter>>
       override get(): Map<String, @JvmSuppressWildcards Provider<Adapter>> {
-        return <this>.#mapOfStringToAdapterProvider.invoke()
+        return <this>.<get-mapOfStringToAdapter>()
       }
 
   }

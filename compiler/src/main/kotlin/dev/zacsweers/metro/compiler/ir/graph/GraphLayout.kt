@@ -78,20 +78,12 @@ internal fun ValidationResult.layout(
       cachedRequests = cachedRequests,
       deferredTypes = sealResult.deferredTypes,
       reachableKeys = sealResult.reachableKeys,
-      reuseBinding = { bindings.reusableBinding(it) != null },
+      reusableBinding = { bindings.reusableBinding(it) },
       accessorsCanShareCode = !tracing,
     )
   val result = trace("Collect binding properties") { collector.collect() }
 
-  // Factories that accept the canonical provider never read a converted provider.
-  val convertedProviderKeys =
-    if (metro.options.forceProviderGetters) {
-      conversions
-    } else {
-      conversions intersect result.usedCachedRequests
-    }
-
-  val properties = shardBindings(result.initOrder, bindings, convertedProviderKeys)
+  val properties = shardBindings(result, bindings, conversions)
   val groups = groupByShard(properties)
   val nested = groups.size > 1
   val shards = groups.map { group ->
@@ -230,21 +222,21 @@ private fun ValidationResult.providerConversions(
 /** Keep a binding's provider and any adapters together in dependency order. */
 context(metro: IrMetroContext)
 private fun ValidationResult.shardBindings(
-  collected: List<BindingPropertyCollector.CollectedProperty>,
+  result: BindingPropertyCollector.Result,
   bindings: BindingPropertyContext,
   conversions: Set<IrContextualTypeKey>,
 ): List<ShardBinding> {
-  val properties = collected.filterNot { (binding, _, requestedKey) ->
-    when (binding) {
-      // Creator parameters, parent references and bound instances have dedicated storage.
-      is IrBinding.Alias,
-      is IrBinding.BoundInstance -> true
-      is IrBinding.GraphDependency -> binding.token != null || binding.getter == null
+  val properties =
+    result.initOrder.filterNot { (binding, kind, requestedKey) ->
+      when (binding) {
+        // Creator parameters, parent references and bound instances have dedicated storage.
+        is IrBinding.BoundInstance -> true
+        is IrBinding.GraphDependency -> binding.token != null || binding.getter == null
 
-      // A parent with Map<K, V> can't supply a child's Map<K, Provider<V>>.
-      else -> bindings.reusableBinding(requestedKey) != null
+        // Depth limiting can add a getter after collection. A parent getter can serve that read.
+        else -> kind == PropertyKind.GETTER && bindings.reusableBinding(requestedKey) != null
+      }
     }
-  }
 
   val tag = node.metroGraphOrFail.diagnosticTag
   writeDiagnostic("keys-providerProperties", "$tag.txt") {
@@ -260,13 +252,21 @@ private fun ValidationResult.shardBindings(
     byKey.getOrPut(key) { mutableListOf() }.add(shardBinding(property))
   }
 
-  for (key in conversions) {
+  // Factories that accept the canonical provider never read a converted provider.
+  val cached = result.usedCachedRequests
+  val adapters =
+    if (metro.options.forceProviderGetters) {
+      conversions + cached
+    } else {
+      cached
+    }
+  for (key in adapters) {
     val binding = bindingGraph.requireBinding(key)
     val kind =
-      if (metro.options.forceProviderGetters) {
-        PropertyKind.GETTER
-      } else {
+      if (key in cached) {
         PropertyKind.FIELD
+      } else {
+        PropertyKind.GETTER
       }
     val adapter =
       ShardBinding(

@@ -354,12 +354,9 @@ interface AppGraph {
     private val parentValueProvider: Provider<ParentValue>
       field = create()
 
-    private val mapOfStringToValueProvider: Provider<Map<String, Provider<Value>>>
-      field = asMetroProvider<Map<String, Provider<Value>>>(/* <this> = { // BLOCK
-        val tmp0_builder: MapProviderFactory.Builder<String, Value> = builder<String, Value>(size = 1)
-        tmp0_builder.put(key = "parent", providerOfValue = asDaggerInternalProvider<Value>(/* <this> = <this>.#parentValueProvider */))
-        tmp0_builder.build()
-      } */)
+    @MultibindingElement(bindingId = "kotlin/String|Value", elementId = "962195923#ParentBindings.value(ParentBindings,ParentValue): Value")
+    private val valueConvertedProvider: Provider<Value>
+      field = asJavaxProvider<Value>(/* <this> = <this>.#parentValueProvider */)
 
     @DependencyGraph
     private class ChildGraphImpl : ChildGraph {
@@ -388,13 +385,13 @@ interface AppGraph {
         private val childValueProvider: Provider<ChildValue>
           field = create()
 
-        private val mapOfStringToValueProvider: Provider<Map<String, Provider<Value>>>
-          field = asMetroProvider<Map<String, Provider<Value>>>(/* <this> = { // BLOCK
-            val tmp0_builder: MapProviderFactory.Builder<String, Value> = builder<String, Value>(size = 2)
-            tmp0_builder.put(key = "parent", providerOfValue = asDaggerInternalProvider<Value>(/* <this> = <this>.#childGraphImpl.#appGraphImpl.#parentValueProvider */))
-            tmp0_builder.put(key = "child", providerOfValue = asDaggerInternalProvider<Value>(/* <this> = <this>.#childValueProvider */))
-            tmp0_builder.build()
-          } */)
+        @MultibindingElement(bindingId = "kotlin/String|Value", elementId = "1012233597#ChildBindings.value(ChildBindings,ChildValue): Value")
+        private val valueConvertedProvider: Provider<Value>
+          field = asJavaxProvider<Value>(/* <this> = <this>.#childValueProvider */)
+
+        @MultibindingElement(bindingId = "kotlin/String|Value", elementId = "962195923#ParentBindings.value(ParentBindings,ParentValue): Value")
+        private val valueConvertedProvider2: Provider<Value>
+          field = asJavaxProvider<Value>(/* <this> = <this>.#childGraphImpl.#appGraphImpl.#parentValueProvider */)
 
         private class FactoryImpl : GrandchildGraph.Factory {
           package /* final field */ val ChildGraphImpl: ChildGraphImpl = ChildGraphImpl
@@ -429,7 +426,11 @@ interface AppGraph {
               $receiver.put(key = "parent", value = <this>.#childGraphImpl.#appGraphImpl.#parentValueProvider.invoke())
               $receiver.put(key = "child", value = <this>.#childValueProvider.invoke())
             }
-), providers = <this>.#mapOfStringToValueProvider.invoke())
+), providers = buildMap<String, Provider<Value>>(capacity = 2, builderAction = local fun MutableMap<String, Provider<Value>>.<anonymous>() {
+              $receiver.put(key = "parent", value = <this>.#valueConvertedProvider2)
+              $receiver.put(key = "child", value = <this>.#valueConvertedProvider)
+            }
+))
           }
 
       }
@@ -441,7 +442,7 @@ interface AppGraph {
       }
 
       override fun inject(activity: Activity) {
-        injectHandler(instance = activity, handler = TrackingHandler(adapters = <this>.#appGraphImpl.<get-setOfAdapter>(), values = <this>.#appGraphImpl.<get-mapOfStringToValue>(), providers = <this>.#appGraphImpl.#mapOfStringToValueProvider.invoke()))
+        injectHandler(instance = activity, handler = TrackingHandler(adapters = <this>.#appGraphImpl.<get-setOfAdapter>(), values = <this>.#appGraphImpl.<get-mapOfStringToValue>(), providers = <this>.#appGraphImpl.<get-mapOfStringToValue2>()))
       }
 
       override val grandchildFactory: GrandchildGraph.Factory
@@ -475,9 +476,17 @@ interface AppGraph {
 )
       }
 
+    private val mapOfStringToValue2: Map<String, Provider<Value>>
+      private get(): Map<String, Provider<Value>> {
+        return buildMap<String, Provider<Value>>(capacity = 1, builderAction = local fun MutableMap<String, Provider<Value>>.<anonymous>() {
+          $receiver.put(key = "parent", value = <this>.#valueConvertedProvider)
+        }
+)
+      }
+
     override val providers: Map<String, Provider<Value>>
       override get(): Map<String, Provider<Value>> {
-        return <this>.#mapOfStringToValueProvider.invoke()
+        return <this>.<get-mapOfStringToValue2>()
       }
 
     private val setOfAdapter: Set<Adapter>
