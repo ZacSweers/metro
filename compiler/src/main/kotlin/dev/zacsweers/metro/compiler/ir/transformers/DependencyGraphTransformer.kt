@@ -660,11 +660,13 @@ internal class DependencyGraphTransformer(
       // happen concurrently with iteration over that list during graph node construction.
       val prebuiltExtensionGraphs =
         node.graphExtensions.entries.associate { (contributedGraphKey, accessors) ->
+          val accessor = accessors.first()
           contributedGraphKey to
             graphExtensionGenerator.getOrBuildGraphExtensionImpl(
               contributedGraphKey,
               node.sourceGraph,
-              accessors.first().accessor,
+              accessor.accessor,
+              accessor.factoryFunction,
             )
         }
 

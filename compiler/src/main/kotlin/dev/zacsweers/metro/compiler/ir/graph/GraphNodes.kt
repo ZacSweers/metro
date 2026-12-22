@@ -55,8 +55,10 @@ import dev.zacsweers.metro.compiler.ir.classReferenceArrayArgument
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.excludedClasses
+import dev.zacsweers.metro.compiler.ir.findGraphFactoryFunction
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.graph.reporting.contributionDecisions
+import dev.zacsweers.metro.compiler.ir.graphFactoryFunction
 import dev.zacsweers.metro.compiler.ir.implementsAny
 import dev.zacsweers.metro.compiler.ir.isAccessorCandidate
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
@@ -387,11 +389,10 @@ internal class GraphNodes(
      * factory of the graph they replace.
      */
     private fun GraphNode.Local.creationFunction(): IrSimpleFunction? {
-      val dynamicFactory = metroGraph?.generatedDynamicGraphData?.factoryImpl
-      if (dynamicFactory != null) {
-        val factoryType = dynamicFactory.superTypes.singleOrNull()?.classOrNull?.owner
-        return factoryType?.singleAbstractFunction()
+      metroGraph?.generatedDynamicGraphData?.factoryFunction?.let {
+        return it
       }
+
       val factory = originalCreator ?: creator as? GraphNode.Creator.Factory
       return factory?.function
     }
@@ -435,6 +436,42 @@ internal class GraphNodes(
       }
     }
 
+    /** Use the original extension parameters when reporting unused inputs. */
+    private fun originalExtensionCreator(): GraphNode.Creator.Factory? {
+      val method = graphDeclaration.generatedGraphExtensionData?.factoryFunction
+      val factory =
+        method?.parentAsClass
+          ?: graphDeclaration.sourceGraphIfMetroGraph.nestedClasses.singleOrNull {
+            it.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionFactoryAnnotations)
+          }
+      if (factory == null) {
+        return null
+      }
+      factory.cachedFactoryCreator?.let {
+        return it
+      }
+
+      val createFunction = method ?: factory.singleAbstractFunction()
+      val parameters = createFunction.parameters()
+      val bindingContainerFields = BitFieldBuilder()
+      for ((i, parameter) in parameters.regularParameters.withIndex()) {
+        if (parameter.isIncludes) {
+          val parameterClass = parameter.typeKey.type.classOrNull?.owner ?: continue
+          if (parameterClass.isBindingContainer()) {
+            bindingContainerFields.set(i)
+          }
+        }
+      }
+
+      return GraphNode.Creator.Factory(
+          factory,
+          createFunction,
+          parameters,
+          bindingContainerFields.build(),
+        )
+        .also { factory.cachedFactoryCreator = it }
+    }
+
     private fun buildCreator(diagnosticTag: String): GraphNode.Creator? {
       val bindingContainerFields = BitFieldBuilder()
       fun populateBindingContainerFields(parameters: Parameters) {
@@ -464,24 +501,18 @@ internal class GraphNodes(
             bindingContainerFields.build(),
           )
         } else {
-          // TODO since we already check this in FIR can we leave a more specific breadcrumb
-          //  somewhere
-          graphDeclaration.nestedClasses
-            .singleOrNull { klass ->
-              klass.isAnnotatedWithAny(metroSymbols.dependencyGraphFactoryAnnotations)
-            }
-            ?.let { factory ->
-              // Validated in FIR so we can assume we'll find just one here
-              val createFunction = factory.singleAbstractFunction()
-              val parameters = createFunction.parameters()
-              populateBindingContainerFields(parameters)
-              GraphNode.Creator.Factory(
-                factory,
-                createFunction,
-                parameters,
-                bindingContainerFields.build(),
-              )
-            }
+          val method =
+            metroGraph?.graphFactoryFunction ?: graphDeclaration.findGraphFactoryFunction()
+          method?.let { createFunction ->
+            val parameters = createFunction.parameters()
+            populateBindingContainerFields(parameters)
+            GraphNode.Creator.Factory(
+              createFunction.parentAsClass,
+              createFunction,
+              parameters,
+              bindingContainerFields.build(),
+            )
+          }
         }
 
       creator?.let { nonNullCreator ->
@@ -1124,7 +1155,7 @@ internal class GraphNodes(
                       GraphExtensionAccessor(
                         accessor = metroFunction,
                         key = factoryContextKey,
-                        isFactory = true,
+                        factoryFunction = samMethod,
                         isFactorySAM = false,
                       ),
                     )
@@ -1154,7 +1185,7 @@ internal class GraphNodes(
                     GraphExtensionAccessor(
                       metroFunction,
                       key = contextKey,
-                      isFactory = false,
+                      factoryFunction = null,
                       isFactorySAM = isSamFunction,
                     ),
                   )
@@ -1315,7 +1346,7 @@ internal class GraphNodes(
                       GraphExtensionAccessor(
                         metroFunction,
                         key = contextKey,
-                        isFactory = true,
+                        factoryFunction = samMethod,
                         isFactorySAM = false,
                       ),
                     )
@@ -1346,7 +1377,7 @@ internal class GraphNodes(
                     GraphExtensionAccessor(
                       metroFunction,
                       key = finalContextKey,
-                      isFactory = false,
+                      factoryFunction = null,
                       isFactorySAM = isSamFunction,
                     ),
                   )
@@ -1368,42 +1399,9 @@ internal class GraphNodes(
 
       val creator = trace("Build creator") { buildCreator(diagnosticTag) }
 
-      // For synthetic graph extensions, also track the original factory creator
-      // This allows referencing original parameter declarations for reporting unused inputs
       val originalCreator =
-        if (graphDeclaration.origin.isSyntheticGeneratedGraph) {
-          trace("Look up original creator") {
-            // Find the original factory interface in the parent graph
-            graphDeclaration.sourceGraphIfMetroGraph.nestedClasses
-              .singleOrNull { klass ->
-                klass.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionFactoryAnnotations)
-              }
-              ?.let { factory ->
-                // Use cached creator if available, otherwise create and cache
-                factory.cachedFactoryCreator
-                  ?: run {
-                    val createFunction = factory.singleAbstractFunction()
-                    val parameters = createFunction.parameters()
-                    // Compute binding container fields similar to buildCreator
-                    val bindingContainerFields = BitFieldBuilder()
-                    for ((i, parameter) in parameters.regularParameters.withIndex()) {
-                      if (parameter.isIncludes) {
-                        val parameterClass = parameter.typeKey.type.classOrNull?.owner ?: continue
-                        if (parameterClass.isBindingContainer()) {
-                          bindingContainerFields.set(i)
-                        }
-                      }
-                    }
-                    GraphNode.Creator.Factory(
-                        factory,
-                        createFunction,
-                        parameters,
-                        bindingContainerFields.build(),
-                      )
-                      .also { factory.cachedFactoryCreator = it }
-                  }
-              }
-          }
+        if (graphDeclaration.origin == Origins.GeneratedGraphExtension) {
+          trace("Look up original creator") { originalExtensionCreator() }
         } else {
           null
         }

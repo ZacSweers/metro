@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.fir.generators
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
+import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension.ContributionTarget
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
@@ -269,16 +270,19 @@ internal class ContributionsFirGenerator(
   private fun externalScopesFor(classId: ClassId): Map<Name, ClassId> =
     externalScopesByClassId[classId].orEmpty()
 
-  // For each contributing class, track its nested contribution classes and their scope arguments
+  /** Keep the original scope argument when FIR can't resolve it during nested class discovery. */
+  private class MarkerScope(val classId: ClassId?, val argument: FirGetClassCall)
+
+  // For each contributing class, track its nested contribution classes and their scope arguments.
   private val contributingClassToScopedContributions:
-    FirCache<FirClassSymbol<*>, Map<Name, FirGetClassCall?>, CompatTypeResolver?> =
+    FirCache<FirClassSymbol<*>, Map<Name, MarkerScope>, CompatTypeResolver?> =
     session.firCachesFactory.createCache { contributingClassSymbol, ownerResolver ->
       val contributionAnnotations =
         contributingClassSymbol.resolvedCompilerAnnotationsWithClassIds
           .annotationsIn(session, session.classIds.allContributesAnnotations)
           .toList()
 
-      val contributionNamesToScopeArgs = mutableMapOf<Name, FirGetClassCall?>()
+      val contributionNamesToScopeArgs = mutableMapOf<Name, MarkerScope>()
 
       if (contributionAnnotations.isNotEmpty()) {
         val typeResolver = typeResolverFactory.forOwner(contributingClassSymbol, ownerResolver)
@@ -298,7 +302,10 @@ internal class ContributionsFirGenerator(
             )
 
           contributionNamesToScopeArgs[nestedContributionName] =
-            scopeClassId?.let { buildClassReference(session, it) } ?: scopeArgument
+            MarkerScope(
+              scopeClassId,
+              scopeClassId?.let { buildClassReference(session, it) } ?: scopeArgument,
+            )
         }
       }
       contributionNamesToScopeArgs
@@ -1201,8 +1208,8 @@ internal class ContributionsFirGenerator(
         ) {}
         .apply {
           markAsDeprecatedHidden(session)
-          contributionProviderTarget =
-            ContributionProviderTarget(contributionHolder.contributingClassId, containerScope)
+          contributionTarget =
+            ContributionTarget(contributionHolder.contributingClassId, containerScope)
 
           // Downstream compilations read these annotations from the binary.
           val allAnnotations = buildList {
@@ -1240,7 +1247,7 @@ internal class ContributionsFirGenerator(
       return createMetroContributionClass(
         owner,
         name,
-        scopeArg = buildClassReference(session, externalScope),
+        scope = MarkerScope(externalScope, buildClassReference(session, externalScope)),
         superTypeProviders = listOf { owner.defaultType() },
       )
     }
@@ -1250,7 +1257,7 @@ internal class ContributionsFirGenerator(
     return createMetroContributionClass(
       owner,
       name,
-      scopeArg = contributingClassToScopedContributions.getValueIfComputed(owner)?.get(name),
+      scope = contributingClassToScopedContributions.getValueIfComputed(owner)?.get(name),
       superTypeProviders =
         contributions.mapNotNull { contribution ->
           if (contribution is Contribution.ContributesTo) {
@@ -1266,7 +1273,7 @@ internal class ContributionsFirGenerator(
   private fun createMetroContributionClass(
     owner: FirClassSymbol<*>,
     name: Name,
-    scopeArg: FirGetClassCall?,
+    scope: MarkerScope?,
     superTypeProviders: List<() -> ConeKotlinType> = emptyList(),
     generateAsContainer: Boolean = false,
   ): FirClassLikeSymbol<*> {
@@ -1282,8 +1289,12 @@ internal class ContributionsFirGenerator(
       }
       .apply {
         markAsDeprecatedHidden(session)
+        scope?.classId?.let { contributionTarget = ContributionTarget(owner.classId, it) }
+
+        // Binary consumers still read the scope from @MetroContribution.
         replaceAnnotations(
-          annotations + metroContributionAnnotations(owner.classId, scopeArg, generateAsContainer),
+          annotations +
+            metroContributionAnnotations(owner.classId, scope?.argument, generateAsContainer),
         )
       }
       .symbol
