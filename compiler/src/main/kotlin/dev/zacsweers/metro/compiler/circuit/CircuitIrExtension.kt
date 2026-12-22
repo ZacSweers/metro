@@ -149,24 +149,21 @@ private constructor(
  * transforms.
  */
 public class CircuitIrExtension
-internal constructor(
+private constructor(
   private val injectAnnotations: Set<ClassId>,
   private val compatContext: CompatContext,
   private val headerMode: Boolean,
 ) : IrGenerationExtension {
-  public constructor(
-    injectAnnotations: Set<ClassId>,
-    compatContext: CompatContext,
-  ) : this(injectAnnotations, compatContext, headerMode = false)
-
   public companion object {
     public fun create(
       classIds: ClassIds,
       compatContext: CompatContext,
+      headerMode: Boolean,
     ): CircuitIrExtension {
       return CircuitIrExtension(
         injectAnnotations = classIds.circuitInjectAnnotations,
         compatContext = compatContext,
+        headerMode = headerMode,
       )
     }
   }

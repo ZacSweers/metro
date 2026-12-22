@@ -77,24 +77,21 @@ private constructor(private val compatContext: CompatContext) : IrGenerationExte
  * generated `Type.serializer()` call.
  */
 public class CircuitSerializableIrExtension
-internal constructor(
+private constructor(
   private val generateClassesInIr: Boolean,
   private val compatContext: CompatContext,
   private val headerMode: Boolean,
 ) : IrGenerationExtension {
-  public constructor(
-    generateClassesInIr: Boolean,
-    compatContext: CompatContext,
-  ) : this(generateClassesInIr, compatContext, headerMode = false)
-
   public companion object {
     public fun create(
       generateClassesInIr: Boolean,
       compatContext: CompatContext,
+      headerMode: Boolean,
     ): CircuitSerializableIrExtension {
       return CircuitSerializableIrExtension(
         generateClassesInIr = generateClassesInIr,
         compatContext = compatContext,
+        headerMode = headerMode,
       )
     }
   }
