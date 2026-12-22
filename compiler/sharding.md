@@ -66,7 +66,9 @@ IrGraphGenerator  (initializes the providers and constructs the shards)
 
 When a graph has a cycle spanning several keys, `IrBindingGraph.finishSeal()` uses `partitionBySCCs(keysPerGraphShard = 1)` to keep each strongly connected component (SCC) together in dependency order. Acyclic graphs can use the sorted keys directly.
 
-`GraphLayout.kt` groups the generated properties for each key and combines adjacent groups up to `keysPerGraphShard`. A key can have several properties. For example, a Metro provider and its adapter for another provider type each take a slot in the same shard.
+`GraphLayout.kt` keeps all the properties for a key in the same shard. For example, a Metro provider and its adapter for another provider type each take a slot toward `keysPerGraphShard`.
+
+When a group leaves space in an earlier shard, Metro can fill it with a later binding. Metro checks the most recent shard with room and only puts the binding there if all its dependencies are available by then. This includes dependencies reached through aliases and inlined bindings.
 
 The following pseudocode shows how `GraphPartitioner.kt` groups keys.
 

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
+import androidx.collection.MutableObjectIntMap
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -374,70 +375,78 @@ private fun ValidationResult.groupByShard(bindings: List<ShardBinding>): List<Li
     it.binding is IrBinding.ConstructorInjected && it.binding.isAssisted
   }
 
-  // Keep a key's contextual variants together and count each property against the limit.
-  val byKey = properties.groupByTo(mutableMapOf()) { it.typeKey }
+  val limit = options.keysPerGraphShard
   val components = sealResult.componentGroups
-  if (components == null) {
-    return rebalanceGroups(byKey.values.toList())
+
+  // A provider and its adapters must stay in the same shard.
+  val byKey = properties.groupByTo(mutableMapOf()) { it.typeKey }
+
+  if (components == null && byKey.size == properties.size) {
+    return properties.chunked(limit)
   }
 
-  val groups = buildList {
+  val shards = mutableListOf<MutableList<ShardBinding>>()
+  val available = ArrayDeque<Int>()
+  val shardByKey = MutableObjectIntMap<IrTypeKey>()
+
+  // Carry the latest dependency through aliases and inlined bindings with no property of their own.
+  fun earliestShard(key: IrTypeKey): Int {
+    val binding = bindingGraph.findBinding(key) ?: return 0
+
+    var earliest = 0
+    for (dependency in binding.dependencies) {
+      earliest = maxOf(earliest, shardByKey.getOrDefault(dependency.typeKey, 0))
+    }
+
+    return earliest
+  }
+
+  fun place(group: List<ShardBinding>, earliest: Int): Int {
+    if (group.isEmpty()) {
+      return earliest
+    }
+
+    // Checking only the most recent open shard keeps placement linear.
+    val index = available.lastOrNull()
+    if (index != null && index >= earliest) {
+      val shard = shards[index]
+      if (shard.size + group.size <= limit) {
+        shard.addAll(group)
+        if (shard.size == limit) {
+          available.removeLast()
+        }
+
+        return index
+      }
+    }
+
+    shards.add(group.toMutableList())
+    if (group.size < limit) {
+      available.addLast(shards.lastIndex)
+    }
+
+    return shards.lastIndex
+  }
+
+  if (components == null) {
+    for (key in sealResult.sortedKeys) {
+      shardByKey[key] = place(byKey.remove(key).orEmpty(), earliestShard(key))
+    }
+  } else {
+    // Keep a whole cycle together, including the keys that have no property.
     for (component in components) {
       val members = component.flatMap { byKey.remove(it).orEmpty() }
-      if (members.isNotEmpty()) {
-        add(members)
+      val index = place(members, component.maxOf(::earliestShard))
+      for (key in component) {
+        shardByKey[key] = index
       }
     }
-
-    addAll(byKey.values)
-  }
-  return rebalanceGroups(groups)
-}
-
-/** Merge adjacent keys in dependency order without splitting a cycle across shards. */
-context(metro: IrMetroContext)
-private fun rebalanceGroups(
-  groups: List<List<ShardBinding>>,
-  targetSize: Int = metro.options.keysPerGraphShard,
-): List<List<ShardBinding>> {
-  if (groups.size <= 1) {
-    return groups
   }
 
-  // Pre-size to worst-case (no merging) to avoid resizing
-  val rebalanced = ArrayList<List<ShardBinding>>(groups.size)
-  var currentBatch: ArrayList<ShardBinding>? = null
-  var pending: List<ShardBinding>? = null
-
-  for (group in groups) {
-    val p = pending
-    if (p == null) {
-      pending = group
-      continue
-    }
-
-    if (p.size + group.size <= targetSize) {
-      // Merge needed.
-      // If we don't have a mutable batch yet, create one and copy the pending group into it.
-      var batch = currentBatch
-      if (batch == null) {
-        batch = ArrayList(targetSize)
-        batch.addAll(p)
-        currentBatch = batch
-        pending = batch
-      }
-      batch.addAll(group)
-    } else {
-      // Cannot merge, flush the pending group
-      rebalanced.add(p)
-      pending = group
-      currentBatch = null
-    }
+  // Keep properties outside the sorted graph at the end.
+  for (group in byKey.values) {
+    place(group, shards.lastIndex)
   }
 
-  if (pending != null) {
-    rebalanced.add(pending)
-  }
-
-  return rebalanced
+  return shards
 }
