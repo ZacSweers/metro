@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
-import androidx.collection.MutableScatterMap
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NESTED_CLASS_BINARY_NAME_LIMIT
 import dev.zacsweers.metro.compiler.Origins
@@ -13,18 +12,12 @@ import dev.zacsweers.metro.compiler.ir.IrBindingContainerResolver
 import dev.zacsweers.metro.compiler.ir.IrContributionMerger
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
-import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.annotationsIn
-import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
-import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
-import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.reportCompat
-import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.trackClassMemberChanges
-import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.safeNestedSimpleName
 import dev.zacsweers.metro.compiler.toSafeIdentifier
@@ -44,7 +37,6 @@ import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
-import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
@@ -52,69 +44,32 @@ internal class IrGraphExtensionGenerator(
   context: IrMetroContext,
   private val contributionMerger: IrContributionMerger,
   private val bindingContainerResolver: IrBindingContainerResolver,
-  private val parentGraph: IrClass,
+  private val parent: GraphNode.Local,
 ) : IrMetroContext by context {
 
-  // The main compiler thread builds and caches extensions for this parent graph.
-  private val generatedClassesCache = MutableScatterMap<CacheKey, IrClass>()
+  private val parentGraph = parent.metroGraphOrFail
 
-  private data class CacheKey(val typeKey: IrTypeKey, val parentGraph: ClassId)
-
+  /** Declare every child before resolution starts walking the parent's declarations. */
   context(traceScope: TraceScope)
-  fun getOrBuildGraphExtensionImpl(
-    typeKey: IrTypeKey,
-    parentGraph: IrClass,
-    contributedAccessor: MetroSimpleFunction,
-    factoryFunction: IrSimpleFunction? = null,
-  ): IrClass {
-    return generatedClassesCache.getOrPut(CacheKey(typeKey, parentGraph.classIdOrFail)) {
-      val sourceGraph = typeKey.type.rawType()
-      trackClassMemberChanges(parentGraph, sourceGraph)
-
-      val sourceSamFunction =
-        contributedAccessor.ir
-          .overriddenSymbolsSequence()
-          .firstOrNull {
-            it.owner.parentAsClass.isAnnotatedWithAny(
-              metroSymbols.classIds.graphExtensionFactoryAnnotations,
-            )
-          }
-          ?.owner ?: contributedAccessor.ir
-
-      val parent = sourceSamFunction.parentClassOrNull ?: reportCompilerBug("No parent class found")
-      val isFactorySAM =
-        parent.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionFactoryAnnotations)
-      if (isFactorySAM) {
-        generateImplFromFactory(sourceSamFunction, typeKey)
-      } else {
-        val returnType = contributedAccessor.ir.returnType.rawType()
-        val returnIsGraphExtensionFactory =
-          returnType.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionFactoryAnnotations)
-        val returnIsGraphExtension =
-          returnType.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionAnnotations)
-        if (returnIsGraphExtensionFactory) {
-          val sourceSam = factoryFunction ?: returnType.singleAbstractFunction()
-          val factorySupertype =
-            contributedAccessor.ir.returnType.takeIf { returnType.typeParameters.isNotEmpty() }
-          generateImplFromFactory(sourceSam, typeKey, factorySupertype)
-        } else if (returnIsGraphExtension) {
-          // Simple case with no creator
-          generateImpl(returnType, creatorFunction = null, typeKey)
-        } else {
-          reportCompilerBug("Not a graph extension: ${returnType.kotlinFqName}")
-        }
-      }
+  fun declareExtensions(): Map<IrTypeKey, IrClass> =
+    parent.graphExtensions.mapValues { (key, accessors) ->
+      declareExtension(key, accessors.first())
     }
-  }
 
   context(traceScope: TraceScope)
-  private fun generateImplFromFactory(
-    factoryFunction: IrSimpleFunction,
-    typeKey: IrTypeKey,
-    factorySupertype: IrType? = null,
-  ): IrClass {
-    val sourceFactory = factoryFunction.parentAsClass
-    val sourceGraph = sourceFactory.parentAsClass
+  private fun declareExtension(typeKey: IrTypeKey, accessor: GraphExtensionAccessor): IrClass {
+    trackClassMemberChanges(parent.sourceGraph, typeKey.type.rawType())
+
+    val returnType = accessor.accessor.ir.returnType
+    val factoryFunction = accessor.factoryFunction
+    if (factoryFunction == null) {
+      return generateImpl(returnType.rawType(), creatorFunction = null, typeKey)
+    }
+
+    val sourceGraph = factoryFunction.parentAsClass.parentAsClass
+    val factorySupertype = returnType.takeIf {
+      accessor.isFactory && it.rawType().typeParameters.isNotEmpty()
+    }
     return trace("Generate graph extension ${sourceGraph.name}") {
       generateImpl(
         sourceGraph = sourceGraph,
@@ -165,16 +120,7 @@ internal class IrGraphExtensionGenerator(
       )
     }
 
-    // Specialize a copy for the implementation so diagnostics can use the original parameters.
-    val implementationMethod =
-      if (creatorFunction != null && factorySupertype != null) {
-        val factory = creatorFunction.parentAsClass
-        creatorFunction.deepCopyWithSymbols(factory).apply {
-          remapTypes(factory.typeRemapperFor(factorySupertype))
-        }
-      } else {
-        creatorFunction
-      }
+    val implementationMethod = creatorFunction?.let { GraphFactoryMethod(it, factorySupertype) }
 
     val graphType =
       when {
@@ -191,7 +137,6 @@ internal class IrGraphExtensionGenerator(
         origin = Origins.GeneratedGraphExtension,
         supertype = graphType,
         creatorFunction = implementationMethod,
-        factorySupertype = factorySupertype,
       )
 
     graphImpl.generatedGraphExtensionData =

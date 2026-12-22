@@ -23,21 +23,17 @@ import dev.zacsweers.metro.compiler.ir.IrBindingContainerResolver
 import dev.zacsweers.metro.compiler.ir.IrContributionMerger
 import dev.zacsweers.metro.compiler.ir.IrContributions
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
+import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.additionalScopes
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
-import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
 import dev.zacsweers.metro.compiler.ir.bindingContainerClasses
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.chunkSupertypesIfNeeded
 import dev.zacsweers.metro.compiler.ir.copyToIrVararg
-import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.excludedClasses
-import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
-import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.graph.reporting.contributionDecisions
 import dev.zacsweers.metro.compiler.ir.implements
-import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.kClassReference
 import dev.zacsweers.metro.compiler.ir.metroAnnotationsOf
 import dev.zacsweers.metro.compiler.ir.padForConsole
@@ -49,11 +45,10 @@ import dev.zacsweers.metro.compiler.ir.renderLocationDiagnostic
 import dev.zacsweers.metro.compiler.ir.replaceAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.scopeClassOrNull
-import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
-import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.toIrVararg
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
+import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.safeNestedSimpleName
 import dev.zacsweers.metro.compiler.suffixIfNot
 import dev.zacsweers.metro.compiler.tracing.TraceScope
@@ -62,12 +57,8 @@ import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.declarations.buildClass
-import org.jetbrains.kotlin.ir.builders.irCallConstructor
-import org.jetbrains.kotlin.ir.builders.irGet
-import org.jetbrains.kotlin.ir.builders.irGetField
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationContainer
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
@@ -79,6 +70,7 @@ import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.starProjectedType
+import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.addChild
 import org.jetbrains.kotlin.ir.util.addFakeOverrides
 import org.jetbrains.kotlin.ir.util.classIdOrFail
@@ -93,6 +85,26 @@ import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.properties
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
+
+/**
+ * A factory method as seen by the graph that requests it. Use the same substitution for the
+ * constructor parameters and the return type. Keep the original method for diagnostics.
+ */
+internal class GraphFactoryMethod(
+  val declaration: IrSimpleFunction,
+  val factoryType: IrType? = null,
+) {
+  val factory = declaration.parentAsClass
+  val remapper: TypeRemapper =
+    if (factoryType == null) {
+      NOOP_TYPE_REMAPPER
+    } else {
+      factory.typeRemapperFor(factoryType)
+    }
+
+  val returnType: IrType
+    get() = remapper.remapType(declaration.returnType)
+}
 
 internal data class SyntheticGraphParameter(
   val name: String,
@@ -136,18 +148,17 @@ internal class SyntheticGraphGenerator(
     )
   }
 
-  /** Generates a factory implementation class that implements a factory interface. */
-  private fun generateFactoryImpl(
+  /** Declare the factory so callers can reference its constructor before graph validation. */
+  private fun declareFactoryImpl(
     graphImpl: IrClass,
-    graphCtor: IrConstructor,
-    factoryInterface: IrClass,
-    factorySupertype: IrType?,
+    method: GraphFactoryMethod,
     storedParams: List<SyntheticGraphParameter>,
   ): IrClass {
     // Extension graphs are static nested classes with an explicit parent graph parameter
     val hasParentGraph = parentGraph != null
 
     // Create the factory implementation class
+    val factoryInterface = method.factory
     val factoryCandidate = "${factoryInterface.name}Impl"
     val factoryName =
       graphImpl.classIdOrFail.safeNestedSimpleName(factoryCandidate, factoryInterface.classIdOrFail)
@@ -161,8 +172,8 @@ internal class SyntheticGraphGenerator(
         }
         .apply {
           // An accessor returning Factory<String> fixes the type of the generated override.
-          if (factorySupertype != null) {
-            superTypes = listOf(factorySupertype)
+          if (method.factoryType != null) {
+            superTypes = listOf(method.factoryType)
           } else {
             superTypes = listOf(factoryInterface.symbol.defaultType)
             typeParameters = copyTypeParametersFrom(factoryInterface)
@@ -173,55 +184,21 @@ internal class SyntheticGraphGenerator(
           addFakeOverrides(metroContext.irTypeSystemContext)
         }
 
-    // Add a constructor with the stored parameters
-    val factoryConstructor =
-      factoryImpl
-        .addConstructor {
-          visibility = DescriptorVisibilities.PUBLIC
-          isPrimary = true
-          returnType = factoryImpl.symbol.defaultType
-        }
-        .apply {
-          if (hasParentGraph) {
-            addValueParameter(
-              name = parentGraph.parentGraphParamName,
-              type = parentGraph.symbol.starProjectedType,
-            )
-          }
-          storedParams.forEach { param -> addValueParameter(param.name, param.type) }
-          body = generateDefaultConstructorBody()
+    factoryImpl
+      .addConstructor {
+        visibility = DescriptorVisibilities.PUBLIC
+        isPrimary = true
+        returnType = factoryImpl.symbol.defaultType
+      }
+      .apply {
+        if (hasParentGraph) {
+          addValueParameter(
+            name = parentGraph.parentGraphParamName,
+            type = parentGraph.symbol.starProjectedType,
+          )
         }
 
-    // Assign constructor parameters to fields for later access
-    val paramsToFields =
-      assignConstructorParamsToFields(factoryConstructor, factoryImpl, namer = memberNamer)
-
-    // Get the SAM function that needs to be implemented
-    val samFunction = factoryImpl.singleAbstractFunction()
-    samFunction.finalizeFakeOverride(factoryImpl.thisReceiverOrFail)
-
-    // Implement the SAM method body
-    samFunction.body =
-      metroContext.createIrBuilder(samFunction.symbol).run {
-        val construction =
-          irCallConstructor(graphCtor.symbol, emptyList()).apply {
-            val storedFields = paramsToFields.values.toMutableList()
-            val samParams = samFunction.regularParameters
-
-            var paramIndex = 0
-            if (hasParentGraph) {
-              // First arg is always the parent graph instance
-              arguments[paramIndex++] =
-                irGetField(irGet(samFunction.dispatchReceiverParameter!!), storedFields.removeAt(0))
-            }
-
-            samParams.forEach { param -> arguments[paramIndex++] = irGet(param) }
-            storedFields.forEach { field ->
-              arguments[paramIndex++] =
-                irGetField(irGet(samFunction.dispatchReceiverParameter!!), field)
-            }
-          }
-        irExprBodySafe(irInitializedGraph(graphImpl, construction, samFunction.isSuspend))
+        storedParams.forEach { param -> addValueParameter(param.name, param.type) }
       }
 
     return factoryImpl
@@ -279,9 +256,8 @@ internal class SyntheticGraphGenerator(
     name: Name,
     origin: IrDeclarationOrigin,
     supertype: IrType,
-    creatorFunction: IrSimpleFunction?,
+    creatorFunction: GraphFactoryMethod?,
     storedParams: List<SyntheticGraphParameter> = emptyList(),
-    factorySupertype: IrType? = null,
   ): CreatedGraphImpl {
     val graphImpl = irFactory.buildClass {
       this.name = name
@@ -319,54 +295,51 @@ internal class SyntheticGraphGenerator(
       }
     }
 
-    val ctor =
-      graphImpl
-        .addConstructor {
-          isPrimary = true
-          this.origin = Origins.Default
-          // This will be finalized in IrGraphGenerator
-          isFakeOverride = true
+    graphImpl
+      .addConstructor {
+        isPrimary = true
+        this.origin = Origins.Default
+        // This will be finalized in IrGraphGenerator
+        isFakeOverride = true
+      }
+      .apply {
+        // Static children capture the parent instance without referencing its type parameters.
+        if (parentGraph != null) {
+          addValueParameter(
+            parentGraph.parentGraphParamName.decapitalizeUS(),
+            parentGraph.symbol.starProjectedType,
+            Origins.ParentGraphParam,
+          )
         }
-        .apply {
-          // Static children capture the parent instance without referencing its type parameters.
-          if (parentGraph != null) {
-            addValueParameter(
-              parentGraph.parentGraphParamName.decapitalizeUS(),
-              parentGraph.symbol.starProjectedType,
-              Origins.ParentGraphParam,
-            )
-          }
-          // Copy over any creator params
-          creatorFunction?.let {
-            for (param in it.regularParameters) {
-              addValueParameter(param.name, param.type).apply {
-                replaceAnnotationsCompat(param.annotationsCompat())
-              }
+
+        if (creatorFunction != null) {
+          for (param in creatorFunction.declaration.regularParameters) {
+            addValueParameter(param.name, creatorFunction.remapper.remapType(param.type)).apply {
+              replaceAnnotationsCompat(param.annotationsCompat())
             }
           }
-
-          // Then add stored parameters (for example, container params from dynamic graphs)
-          for ((name, type, origin) in storedParams) {
-            addValueParameter(name, type, origin = origin)
-          }
-
-          body = generateDefaultConstructorBody()
-        }
-        .also {
-          if (options.generateClassesInIr) {
-            metadataDeclarationRegistrarCompat.registerConstructorAsMetadataVisible(it)
-          }
         }
 
-    // If there's an extension, generate it into this impl
-    val factoryImpl = creatorFunction?.let { factory ->
-      // Don't need to do this if the parent implements the factory
-      if (parentGraph?.implements(factory.parentAsClass.classIdOrFail) == true) return@let null
-      generateFactoryImpl(
+        // Then add stored parameters (for example, container params from dynamic graphs)
+        for ((name, type, origin) in storedParams) {
+          addValueParameter(name, type, origin = origin)
+        }
+      }
+      .also {
+        if (options.generateClassesInIr) {
+          metadataDeclarationRegistrarCompat.registerConstructorAsMetadataVisible(it)
+        }
+      }
+
+    val factoryImpl = creatorFunction?.let { method ->
+      // The parent can implement the extension factory directly.
+      if (parentGraph?.implements(method.factory.classIdOrFail) == true) {
+        return@let null
+      }
+
+      declareFactoryImpl(
         graphImpl = graphImpl,
-        graphCtor = ctor,
-        factoryInterface = factory.parentAsClass,
-        factorySupertype = factorySupertype,
+        method = method,
         storedParams = storedParams,
       )
     }

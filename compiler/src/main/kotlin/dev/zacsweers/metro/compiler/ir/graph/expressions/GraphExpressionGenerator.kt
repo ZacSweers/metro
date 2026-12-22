@@ -23,7 +23,6 @@ import dev.zacsweers.metro.compiler.ir.graph.GraphNode
 import dev.zacsweers.metro.compiler.ir.graph.GraphSuspendFactoryGenerator
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
-import dev.zacsweers.metro.compiler.ir.graph.IrGraphExtensionGenerator
 import dev.zacsweers.metro.compiler.ir.graph.ReceiverScope
 import dev.zacsweers.metro.compiler.ir.graph.checkAccessorRunsInit
 import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
@@ -31,7 +30,6 @@ import dev.zacsweers.metro.compiler.ir.graph.irInitializedGraph
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.lookupClass
-import dev.zacsweers.metro.compiler.ir.metroFunctionOf
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
@@ -81,7 +79,7 @@ private constructor(
   private val bindingPropertyContext: BindingPropertyContext,
   override val bindingGraph: IrBindingGraph,
   private val metroDeclarations: MetroDeclarations,
-  private val graphExtensionGenerator: IrGraphExtensionGenerator,
+  private val graphExtensionImpls: Map<IrTypeKey, IrClass>,
   private val codegenStats: GraphMetadataReporter.CodegenStats?,
   /**
    * For extension graphs, maps ancestor graph type key -> list of properties to chain through. Used
@@ -102,7 +100,7 @@ private constructor(
     val bindingPropertyContext: BindingPropertyContext,
     private val bindingGraph: IrBindingGraph,
     private val metroDeclarations: MetroDeclarations,
-    private val graphExtensionGenerator: IrGraphExtensionGenerator,
+    private val graphExtensionImpls: Map<IrTypeKey, IrClass>,
     private val codegenStats: GraphMetadataReporter.CodegenStats?,
     /**
      * For extension graphs, maps ancestor graph type key -> list of properties to chain through.
@@ -124,7 +122,7 @@ private constructor(
         bindingPropertyContext = bindingPropertyContext,
         bindingGraph = bindingGraph,
         metroDeclarations = metroDeclarations,
-        graphExtensionGenerator = graphExtensionGenerator,
+        graphExtensionImpls = graphExtensionImpls,
         codegenStats = codegenStats,
         traceScope = traceScope,
         ancestorGraphProperties = ancestorGraphProperties,
@@ -932,14 +930,7 @@ private constructor(
     bindingKind: String,
   ): IrExpression =
     with(scope) {
-      // Generate graph extension instance
-      val extensionImpl =
-        graphExtensionGenerator.getOrBuildGraphExtensionImpl(
-          binding.typeKey,
-          node.sourceGraph,
-          // The reportableDeclaration should be the accessor function
-          metroFunctionOf(binding.reportableDeclaration as IrSimpleFunction),
-        )
+      val extensionImpl = graphExtensionImpls.getValue(binding.typeKey)
 
       if (options.enableGraphImplClassAsReturnType) {
         // This is probably not the right spot to change the return type, but the IrClass
@@ -976,15 +967,7 @@ private constructor(
     bindingKind: String,
   ): IrExpression =
     with(scope) {
-      // Get the pre-generated extension implementation that should contain the factory
-      val extensionImpl =
-        graphExtensionGenerator.getOrBuildGraphExtensionImpl(
-          binding.extensionTypeKey,
-          node.sourceGraph,
-          metroFunctionOf(binding.reportableDeclaration as IrSimpleFunction),
-        )
-
-      // Get the factory implementation that was generated alongside the extension
+      val extensionImpl = graphExtensionImpls.getValue(binding.extensionTypeKey)
       val factoryImpl =
         extensionImpl.generatedGraphExtensionData?.factoryImpl
           ?: reportCompilerBug(

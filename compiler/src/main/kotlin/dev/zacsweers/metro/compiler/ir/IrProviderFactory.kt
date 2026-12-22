@@ -33,7 +33,7 @@ import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.Name
 
 internal sealed class ProviderFactory(override val compatContext: CompatContext) :
-  IrMetroFactory, IrBindingContainerCallable, IrAnnotationContext {
+  IrMetroFactory(), IrBindingContainerCallable, IrAnnotationContext {
   /**
    * The canonical typeKey for this provider. For `@IntoSet`/`@IntoMap` bindings, this includes the
    * unique `@MultibindingElement` qualifier. For non-multibinding providers, this equals

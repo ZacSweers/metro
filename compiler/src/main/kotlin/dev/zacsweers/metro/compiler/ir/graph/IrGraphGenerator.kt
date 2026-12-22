@@ -142,7 +142,7 @@ internal class IrGraphGenerator(
   private val bindingGraph: IrBindingGraph,
   private val sealResult: IrBindingGraph.BindingGraphResult,
   private val metroDeclarations: MetroDeclarations,
-  private val graphExtensionGenerator: IrGraphExtensionGenerator,
+  private val graphExtensionImpls: Map<IrTypeKey, IrClass>,
   private val runtimeTracingAvailability: RuntimeTracingAvailability,
   /** Parent graph's binding property context for hierarchical lookup. Null for root graphs. */
   parentBindingContext: BindingPropertyContext?,
@@ -522,7 +522,7 @@ internal class IrGraphGenerator(
       traceContextProperty = traceContextProperty,
       bindingGraph = bindingGraph,
       metroDeclarations = metroDeclarations,
-      graphExtensionGenerator = graphExtensionGenerator,
+      graphExtensionImpls = graphExtensionImpls,
       codegenStats = codegenStats,
       suspendFactoryGenerator = suspendFactoryGenerator,
     )

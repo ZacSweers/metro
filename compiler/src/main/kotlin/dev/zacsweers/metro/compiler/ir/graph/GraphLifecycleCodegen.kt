@@ -102,9 +102,8 @@ private fun IrClass.unusedFunctionName(base: String): String {
  * The first suspend `@OnGraphInit` callback that this graph class inherits, or null. When there is
  * one, every init callback runs in `metroInit()` instead of the constructor.
  *
- * This is the only place that decides where init runs, so creators and [IrGraphLifecycleGenerator]
- * always agree. Creators run before the graph's node exists, and synthetic graphs don't have fake
- * overrides yet, so this reads the functions declared on the graph's supertypes.
+ * Creators and [IrGraphLifecycleGenerator] use this same check to decide where init runs. Looking
+ * at the supertypes includes inherited callbacks before their overrides have bodies.
  */
 context(context: IrMetroContext)
 internal fun IrClass.suspendInitCallback(): IrSimpleFunction? =
