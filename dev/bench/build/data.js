@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797914113176,
+  "lastUpdate": 1797915918030,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31360,6 +31360,62 @@ window.BENCHMARK_DATA = {
             "value": 20046.028,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +3.95%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "b15f5c5a~1",
+          "message": "[before] Streamline IR pipeline (#3313)",
+          "timestamp": "2026-12-22T04:11:35Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/b15f5c5a2ef23ed082ac1cbaa3bedc6c9b48194f"
+        },
+        "date": 1797915918030,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 16246.293,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "b15f5c5a2ef23ed082ac1cbaa3bedc6c9b48194f",
+          "message": "[after] Streamline IR pipeline (#3313)",
+          "timestamp": "2026-12-22T04:11:35Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/b15f5c5a2ef23ed082ac1cbaa3bedc6c9b48194f"
+        },
+        "date": 1797915918031,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15719.944,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -3.24%"
           }
         ]
       }
