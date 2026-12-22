@@ -10,7 +10,6 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import dev.zacsweers.metro.compiler.computeOriginClassIdChain
-import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -32,6 +31,7 @@ import dev.zacsweers.metro.compiler.fir.scopeArgument
 import dev.zacsweers.metro.compiler.fir.trackFqNameLookup
 import dev.zacsweers.metro.compiler.fir.visibility
 import dev.zacsweers.metro.compiler.getAndAdd
+import dev.zacsweers.metro.compiler.graph.computeMergePlan
 import dev.zacsweers.metro.compiler.hilt.HiltComponentScopeMapping
 import dev.zacsweers.metro.compiler.hilt.HiltSymbols
 import dev.zacsweers.metro.compiler.mapNotNullToSet
@@ -57,7 +57,6 @@ import org.jetbrains.kotlin.fir.moduleVisibilityChecker
 import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
-import org.jetbrains.kotlin.fir.resolve.toClassSymbol
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
 import org.jetbrains.kotlin.fir.resolve.toSymbol
 import org.jetbrains.kotlin.fir.scopes.getSingleClassifier
@@ -436,6 +435,21 @@ internal class ContributionSupertypes(
     )
   }
 
+  private fun MutableSet<ClassId>.addReplacements(
+    source: FirClassLikeSymbol<*>,
+    scopes: Set<ClassId>,
+  ) {
+    val resolver = typeResolverFactory.create(source) ?: return
+    val annotations =
+      source.annotationsIn(session, session.classIds.allContributesAnnotationsWithContainers)
+
+    for (annotation in annotations) {
+      if (annotation.resolvedScopeClassId(session, resolver) in scopes) {
+        addAll(annotation.resolvedReplacedClassIds(session, resolver))
+      }
+    }
+  }
+
   fun computeContributionSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
     ownerResolver: CompatTypeResolver?,
@@ -475,255 +489,121 @@ internal class ContributionSupertypes(
 
     val generateClassesInIr = session.metroFirBuiltIns.options.generateClassesInIr
 
-    val contributionClassLikes =
-      contributionMappingsByClassId.keys.map { classId ->
-        classId.constructClassLikeType(emptyArray())
-      }
-
-    val contributions =
-      HashMap<ClassId, ConeKotlinType>(calculateInitialCapacity(contributionClassLikes.size))
-        .apply {
-          for (contribution in contributionClassLikes) {
-            val contributionClassId = contribution.expectAs<ConeKotlinType>().classId ?: continue
-            val classId =
-              if (generateClassesInIr) {
-                // FIR only sees the original @ContributesTo interface in this mode.
-                contributionClassId
-              } else {
-                // This is always the `MetroContribution`, the contribution is its parent
-                contributionClassId.outerClassId ?: continue
-              }
-            put(classId, contribution)
-          }
-        }
-
-    // Gather contributions from external extensions
-    // These provide supertypes directly along with replacement/origin metadata
-    val externalContributions = mutableListOf<MetroContributionExtension.Contribution>()
-    for (scopeClassId in scopes) {
-      for (extension in externalContributionExtensions) {
-        externalContributions.addAll(extension.getContributions(scopeClassId, typeResolverFactory))
+    // Only generated interface markers stand in for their parent. A binding container has its
+    // own identity even when it's nested inside another class.
+    fun contributionId(classId: ClassId, isBindingContainer: Boolean): ClassId? {
+      return if (generateClassesInIr || isBindingContainer) {
+        classId
+      } else {
+        classId.outerClassId
       }
     }
 
-    // Track which external contributions replace which classes
-    val externalReplacements = mutableMapOf<ClassId, MutableSet<ClassId>>()
+    val contributions =
+      HashMap<ClassId, ConeKotlinType>(calculateInitialCapacity(contributionMappingsByClassId.size))
+    for ((classId, isBindingContainer) in contributionMappingsByClassId) {
+      val id = contributionId(classId, isBindingContainer) ?: continue
+      contributions[id] = classId.constructClassLikeType(emptyArray())
+    }
 
-    // Add external contributions to the contributions map
-    for (externalContribution in externalContributions) {
-      externalContribution.supertype.classId ?: continue
-
-      // Use the origin as the key (similar to how native contributions use parentClassId)
-      contributions[externalContribution.originClassId] = externalContribution.supertype
-
-      // Track replacements from external contributions
-      for (replacedClassId in externalContribution.replaces) {
-        externalReplacements
-          .getOrPut(replacedClassId) { mutableSetOf() }
-          .add(externalContribution.originClassId)
+    // External extensions supply their own supertypes and identify them by origin.
+    val externalContributions = mutableListOf<MetroContributionExtension.Contribution>()
+    for (scopeClassId in scopes) {
+      for (extension in externalContributionExtensions) {
+        for (external in extension.getContributions(scopeClassId, typeResolverFactory)) {
+          external.supertype.classId ?: continue
+          externalContributions.add(external)
+          contributions[external.originClassId] = external.supertype
+        }
       }
     }
 
     val excluded = graphAnnotation.resolvedExcludedClassIds(session, typeResolver)
-    if (contributions.isEmpty() && excluded.isEmpty() && externalContributions.isEmpty()) {
+    if (contributions.isEmpty() && excluded.isEmpty()) {
       return emptyList()
     }
 
-    // Containers and origin targets can lack their own supertype entry. Track their removal too
-    // so they don't supply replacements after an exclusion.
-    val removedContributionClassIds = mutableSetOf<ClassId>()
-
-    fun removeContribution(classId: ClassId, unmatched: MutableSet<ClassId>) {
-      removedContributionClassIds += classId
-      val removed = contributions.remove(classId)
-      if (removed == null) {
-        unmatched += classId
-      }
-    }
-
-    // Build a cache of origin class -> contribution classes mappings upfront
-    // This maps from an origin class to all contributions that have @Origin pointing to it
-    // TODO make this lazily computed?
     val originToContributions = mutableMapOf<ClassId, MutableSet<ClassId>>()
+    val containerOrigins = mutableMapOf<ClassId, ClassId>()
 
     session.trace({ "Build origin map" }, category = TraceCategories.FIR_SUPERTYPE) {
-      // Check regular contributions (classes with nested `MetroContribution`)
-      for ((parentClassId, _) in contributions) {
-        val parentSymbol =
-          parentClassId.toSymbol(session)?.expectAsOrNull<FirRegularClassSymbol>() ?: continue
-        for (originClassId in parentSymbol.originClassIdChain()) {
-          originToContributions.getAndAdd(originClassId, parentClassId)
+      for (id in contributions.keys) {
+        val symbol = id.toSymbol(session)?.expectAsOrNull<FirRegularClassSymbol>() ?: continue
+        val origins = symbol.originClassIdChain()
+        for (origin in origins) {
+          originToContributions.getAndAdd(origin, id)
         }
-      }
 
-      // Also check binding containers (e.g., @ContributesTo classes)
-      for ((containerClassId, isBindingContainer) in contributionMappingsByClassId) {
-        if (!isBindingContainer) continue
-        val containerSymbol =
-          containerClassId.toSymbol(session)?.expectAsOrNull<FirRegularClassSymbol>() ?: continue
-        for (originClassId in containerSymbol.originClassIdChain()) {
-          originToContributions.getAndAdd(originClassId, containerClassId)
+        if (contributionMappingsByClassId[id] == true) {
+          origins.firstOrNull()?.let { containerOrigins[id] = it }
         }
-      }
-
-      // Add external contributions' origins to the mapping
-      // External contributions provide their origin directly in the Contribution data class
-      for (externalContribution in externalContributions) {
-        // The origin maps to itself for external contributions (they are self-referential)
-        originToContributions
-          .getOrPut(externalContribution.originClassId) { mutableSetOf() }
-          .add(externalContribution.originClassId)
       }
     }
 
-    val unmatchedExclusions = mutableSetOf<ClassId>()
+    val plan =
+      session.trace(
+        { "Process exclusions and replacements" },
+        category = TraceCategories.FIR_SUPERTYPE,
+      ) {
+        computeMergePlan(
+          presentIds = contributions.keys,
+          excluded = excluded,
+          originToIds = originToContributions,
+          replacementsFrom = { survivors ->
+            buildSet {
+              for ((classId, isBindingContainer) in contributionMappingsByClassId) {
+                val id = contributionId(classId, isBindingContainer) ?: continue
+                if (id !in survivors) {
+                  continue
+                }
 
-    if (excluded.isNotEmpty()) {
-      session.trace({ "Process exclusions" }, category = TraceCategories.FIR_SUPERTYPE) {
-        for (excludedClassId in excluded) {
-          removeContribution(excludedClassId, unmatchedExclusions)
+                val source = id.toSymbol(session)?.expectAsOrNull<FirClassSymbol<*>>() ?: continue
+                addReplacements(source, scopes)
+              }
 
-          // If the target is a binding container, remove it from our mappings
-          contributionMappingsByClassId[excludedClassId]
-            ?.takeIf { it }
-            ?.let { contributionMappingsByClassId.remove(excludedClassId) }
+              // Generated provider containers carry only @Origin. Their source declares the
+              // scoped @ContributesBinding replacements and can be absent from the graph itself.
+              for ((containerId, originId) in containerOrigins) {
+                if (containerId !in survivors) {
+                  continue
+                }
 
-          // Remove contributions that have @Origin annotation pointing to the excluded class
-          originToContributions[excludedClassId]?.forEach { contributionId ->
-            removeContribution(contributionId, unmatchedExclusions)
-          }
+                if (originId in contributions && originId !in survivors) {
+                  continue
+                }
 
-          // If the target is `@GraphExtension`, also implicitly exclude its nested factory if
-          // available
-          // TODO this is finicky and the target class's annotations aren't resolved.
-          //  Ideally we also && targetClass.isAnnotatedWithAny(session,
-          //  session.classIds.graphExtensionAnnotations)
-          val targetClass =
-            excludedClassId.toSymbol(session)?.expectAsOrNull<FirRegularClassSymbol>()
-          if (targetClass != null) {
-            for (nestedClassName in
-              targetClass.declaredMemberScope(session, null).getClassifierNames()) {
-              val nestedClassId = excludedClassId.createNestedClassId(nestedClassName)
-              if (nestedClassId in contributions) {
-                nestedClassId.toSymbol(session)?.expectAsOrNull<FirRegularClassSymbol>()?.let {
-                  if (
-                    it.isAnnotatedWithAny(
-                      session,
-                      session.classIds.graphExtensionFactoryAnnotations,
-                    )
-                  ) {
-                    // Exclude its factory class too
-                    removeContribution(nestedClassId, unmatchedExclusions)
-                  }
+                val origin =
+                  originId.toSymbol(session)?.expectAsOrNull<FirClassSymbol<*>>() ?: continue
+                addReplacements(origin, scopes)
+              }
+
+              for (external in externalContributions) {
+                if (external.originClassId in survivors) {
+                  addAll(external.replaces)
                 }
               }
             }
-          }
-        }
+          },
+        )
       }
-    }
 
-    if (unmatchedExclusions.isNotEmpty()) {
+    contributions.keys.removeAll(plan.removed)
+
+    if (plan.unmatchedExclusions.isNotEmpty()) {
       session.metroFirBuiltIns.writeDiagnostic(
         "merging-unmatched-exclusions-fir",
         { "${classLikeDeclaration.classId.safePathString}.txt" },
       ) {
-        unmatchedExclusions.map { it.safePathString }.sorted().joinToString("\n")
+        plan.unmatchedExclusions.map { it.safePathString }.sorted().joinToString("\n")
       }
     }
 
-    // Process replacements from native contributions
-    val unmatchedReplacements = mutableSetOf<ClassId>()
-
-    session.trace({ "Process replacements" }, category = TraceCategories.FIR_SUPERTYPE) {
-      // Collect every replacement before removing anything. Replacements from contributions
-      // that survived exclusions still apply when another contribution replaces them.
-      val survivingExternalOrigins = contributions.keys.toSet()
-      val replacedClassIds =
-        contributionClassLikes
-          .mapNotNull {
-            val contributionClassId = it.expectAs<ConeKotlinType>().classId
-            if (contributionClassId in removedContributionClassIds) {
-              return@mapNotNull null
-            }
-            val symbol = it.toClassSymbol(session)
-            if (contributionMappingsByClassId[contributionClassId] == true) {
-              // It's a binding container, use as-is
-              symbol
-            } else if (generateClassesInIr) {
-              // IR-only mode tracks direct source interfaces, not nested MetroContribution markers.
-              symbol
-            } else {
-              // It's a contribution, get its original parent
-              symbol?.getContainingClassSymbol()
-            }
-          }
-          .filterNot { it.classId in removedContributionClassIds }
-          .plus(
-            // When generateContributionProviders is enabled, binding contributions are represented
-            // by provider-holder binding containers that only carry @Origin. Scan the origin class
-            // too so its original @ContributesBinding(replaces = ...) annotations still participate
-            // in FIR merging, matching the IR fallback logic.
-            contributionMappingsByClassId.toList().mapNotNull {
-              (containerClassId, isBindingContainer) ->
-              val isSurvivingContainer =
-                isBindingContainer && containerClassId !in removedContributionClassIds
-              if (!isSurvivingContainer) {
-                return@mapNotNull null
-              }
-
-              val containerSymbol =
-                containerClassId.toSymbol(session)?.expectAsOrNull<FirRegularClassSymbol>()
-                  ?: return@mapNotNull null
-              val localTypeResolver =
-                typeResolverFactory.create(containerSymbol) ?: return@mapNotNull null
-              val originClassId =
-                containerSymbol.originClassId(session, localTypeResolver) ?: return@mapNotNull null
-              if (originClassId in removedContributionClassIds) {
-                return@mapNotNull null
-              }
-              val originClass =
-                originClassId.toSymbol(session)?.expectAsOrNull<FirClassSymbol<*>>()
-                  ?: return@mapNotNull null
-              originClass
-            },
-          )
-          .flatMap { contributingType ->
-            val localTypeResolver =
-              typeResolverFactory.create(contributingType) ?: return@flatMap emptySequence()
-
-            contributingType
-              .annotationsIn(session, session.classIds.allContributesAnnotationsWithContainers)
-              .filter { it.resolvedScopeClassId(session, localTypeResolver) in scopes }
-              .flatMap { annotation ->
-                annotation.resolvedReplacedClassIds(session, localTypeResolver)
-              }
-          }
-          .toMutableSet()
-
-      // External contribution metadata uses its origin to identify the contribution.
-      for ((replacedClassId, replacingOrigins) in externalReplacements) {
-        if (replacingOrigins.any { it in survivingExternalOrigins }) {
-          replacedClassIds += replacedClassId
-        }
-      }
-
-      for (replacedClassId in replacedClassIds) {
-        removeContribution(replacedClassId, unmatchedReplacements)
-
-        // Remove contributions that have @Origin annotation pointing to the replaced class
-        originToContributions[replacedClassId]?.forEach { contributionId ->
-          removeContribution(contributionId, unmatchedReplacements)
-        }
-      }
-    }
-
-    if (unmatchedReplacements.isNotEmpty()) {
+    if (plan.unmatchedReplacements.isNotEmpty()) {
       session.metroFirBuiltIns.writeDiagnostic(
         "merging-unmatched-replacements-fir",
         { "${classLikeDeclaration.classId.safePathString}.txt" },
       ) {
-        unmatchedReplacements.map { it.safePathString }.sorted().joinToString("\n")
+        plan.unmatchedReplacements.map { it.safePathString }.sorted().joinToString("\n")
       }
     }
 

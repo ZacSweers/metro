@@ -5,14 +5,10 @@ package dev.zacsweers.metro.compiler.graph
 import org.jetbrains.kotlin.name.ClassId
 
 /**
- * The exclude/replace algebra used by graph aggregation in the IDE.
+ * Contributions removed during graph aggregation in the compiler and IDE.
  *
- * A contribution is removed from a graph when:
- * - its own class (or the `@Origin` class it stands in for) is explicitly excluded, or
- * - another *surviving* contribution declares it (or its origin) in `replaces`.
- *
- * Excludes are applied before replaces are collected, so an excluded contribution never gets to
- * replace anything.
+ * Exclusions match a contribution or its `@Origin`. Only contributions that survive exclusion can
+ * replace other contributions. Their replacements still apply if they're themselves replaced.
  */
 public class MergePlan(
   /** Every contribution id that should be dropped from the aggregation. */
@@ -30,8 +26,8 @@ public class MergePlan(
  * @param excluded explicitly excluded classes.
  * @param originToIds maps an `@Origin` class to the contribution ids that stand in for it, so
  *   excluding/replacing the origin removes its generated contributions too.
- * @param nestedChildrenOf returns the present ids nested under a given class (compiler-only
- *   `MetroContribution` marker shape); defaults to none.
+ * @param nestedChildrenOf additional children associated with a parent by the caller. Directly
+ *   nested classes already follow their parent when it is excluded.
  * @param ensureActive cancellation callback polled while merging contributions.
  * @param replacesOf the classes a surviving contribution replaces. Only invoked for survivors.
  */
@@ -43,9 +39,43 @@ public fun computeMergePlan(
   ensureActive: () -> Unit = {},
   replacesOf: (ClassId) -> Set<ClassId>,
 ): MergePlan {
+  return computeMergePlan(
+    presentIds = presentIds,
+    excluded = excluded,
+    originToIds = originToIds,
+    nestedChildrenOf = nestedChildrenOf,
+    ensureActive = ensureActive,
+    replacementsFrom = { survivors ->
+      val replaced = mutableSetOf<ClassId>()
+      for (survivor in survivors) {
+        ensureActive()
+        for (replacement in replacesOf(survivor)) {
+          ensureActive()
+          replaced += replacement
+        }
+      }
+
+      replaced
+    },
+  )
+}
+
+/**
+ * Collects replacements from all surviving IDs at once. The compiler reads several kinds of
+ * declarations in order and can use the same set to filter each of them.
+ */
+public fun computeMergePlan(
+  presentIds: Set<ClassId>,
+  excluded: Set<ClassId>,
+  replacementsFrom: (Set<ClassId>) -> Set<ClassId>,
+  originToIds: Map<ClassId, Set<ClassId>> = emptyMap(),
+  nestedChildrenOf: (ClassId) -> Set<ClassId> = { emptySet() },
+  ensureActive: () -> Unit = {},
+): MergePlan {
   val removed = mutableSetOf<ClassId>()
   val unmatchedExclusions = mutableSetOf<ClassId>()
 
+  // An exclusion can name both a graph and its factory. Match both against the original IDs.
   for (target in excluded) {
     ensureActive()
     val matched =
@@ -57,29 +87,39 @@ public fun computeMergePlan(
         removed,
         ensureActive,
       )
-    if (!matched) unmatchedExclusions += target
-  }
-
-  // Replaces are collected only from survivors, mirroring the compiler: excluded contributions
-  // don't get their `replaces` honored, and replacement matching is against the post-exclude set.
-  val survivors = mutableSetOf<ClassId>()
-  for (presentId in presentIds) {
-    ensureActive()
-    if (presentId !in removed) survivors += presentId
-  }
-  val replaced = mutableSetOf<ClassId>()
-  for (survivor in survivors) {
-    ensureActive()
-    for (replacement in replacesOf(survivor)) {
-      ensureActive()
-      replaced += replacement
+    if (!matched) {
+      unmatchedExclusions += target
     }
   }
 
+  // Excluding a graph also excludes its factory. A nested binding container follows the
+  // same rule, even if its parent contributes no bindings of its own.
+  if (excluded.isNotEmpty()) {
+    for (id in presentIds) {
+      ensureActive()
+      val parent = id.outerClassId ?: continue
+      if (parent in excluded) {
+        removed += id
+        unmatchedExclusions -= parent
+      }
+    }
+  }
+
+  val survivors =
+    if (removed.isEmpty()) {
+      presentIds
+    } else {
+      presentIds.filterTo(mutableSetOf()) {
+        ensureActive()
+        it !in removed
+      }
+    }
+
+  val replaced = replacementsFrom(survivors)
   val unmatchedReplacements = mutableSetOf<ClassId>()
   for (target in replaced) {
     ensureActive()
-    // Replacements don't expand through the nested-marker shape (matches the compiler).
+    // Only exclusions expand to nested contributions.
     val matched =
       removeTarget(
         target,
@@ -89,7 +129,9 @@ public fun computeMergePlan(
         removed,
         ensureActive,
       )
-    if (!matched) unmatchedReplacements += target
+    if (!matched) {
+      unmatchedReplacements += target
+    }
   }
 
   return MergePlan(removed, unmatchedExclusions, unmatchedReplacements)

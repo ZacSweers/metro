@@ -669,9 +669,6 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       for (origin in contribution.originClassIds) {
         originToIds.getOrPut(origin, ::mutableSetOf) += contributionId
       }
-      contributionId.outerClassId?.let { parent ->
-        nestedContributions.getOrPut(parent, ::mutableSetOf) += contributionId
-      }
       contribution.graphExtension?.let { child ->
         nestedContributions.getOrPut(child.classId, ::mutableSetOf) += contributionId
       }
@@ -681,8 +678,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         presentIds = presentIds,
         excluded = excludes,
         originToIds = originToIds,
-        // Exclusions also remove immediately nested contributions, including extension factories.
-        // Replacement matching stays limited to direct IDs and origin aliases.
+        // An extension factory can live outside its graph's declaration.
         nestedChildrenOf = { nestedContributions[it].orEmpty() },
         ensureActive = ProgressManager::checkCanceled,
         replacesOf = { id ->
