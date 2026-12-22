@@ -67,6 +67,16 @@ public interface BaseContextualTypeKey<
     includeQualifier: Boolean = true,
     useRelativeClassNames: Boolean = false,
   ): String
+
+  /**
+   * Renders this key for an error report. It prints the same text as [render] unless a key type
+   * overrides it. See [BaseTypeKey.renderDiagnostic].
+   */
+  public fun renderDiagnostic(
+    short: Boolean,
+    includeQualifier: Boolean = true,
+    useRelativeClassNames: Boolean = false,
+  ): String = render(short, includeQualifier, useRelativeClassNames)
 }
 
 /**

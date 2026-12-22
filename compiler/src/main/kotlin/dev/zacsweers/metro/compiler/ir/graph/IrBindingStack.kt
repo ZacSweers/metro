@@ -261,7 +261,7 @@ internal interface IrBindingStack :
                 if (param == null) {
                   "()"
                 } else if (functionToUse.isPropertyAccessor) {
-                  ": $displayTypeKey"
+                  ": ${displayTypeKey.renderDiagnostic(short = false)}"
                 } else {
                   "(…, ${param.name.asString()})"
                 }
@@ -394,6 +394,7 @@ internal interface IrBindingStack :
   }
 }
 
+/** Appends [entries] as the trace of an error report. */
 internal fun Appendable.appendBindingStackEntries(
   graphName: FqName,
   entries: Collection<BaseBindingStack.BaseEntry<*, *, *>>,
@@ -403,7 +404,8 @@ internal fun Appendable.appendBindingStackEntries(
 ) {
   if (graphName == FqName.ROOT || entries.isEmpty()) return
   for (entry in entries) {
-    entry.render(graphName, short).prependIndent(indent).lineSequence().forEach { appendLine(it) }
+    val renderedEntry = entry.render(graphName, short, forDiagnostic = true)
+    renderedEntry.prependIndent(indent).lineSequence().forEach { appendLine(it) }
   }
   if (ellipse) {
     append(indent)
@@ -473,7 +475,7 @@ internal class IrBindingStackImpl(override val graph: IrClass, private val logge
         }
       val contextHint =
         if (entry.typeKey != entry.displayTypeKey) {
-          "(${entry.typeKey.renderForDiagnostic(short = true)}) "
+          "(${entry.typeKey.renderDeclaredKey(short = true, omitDefaultedArguments = false)}) "
         } else {
           ""
         }
@@ -539,9 +541,15 @@ internal class IrBindingStackImpl(override val graph: IrClass, private val logge
             row {
               cellStyle { alignment = TextAlignment.MiddleCenter }
               cell("${stack.lastIndex - i}")
-              cell(entry.displayTypeKey.renderForDiagnostic(short = true))
+              cell(
+                entry.displayTypeKey.renderDeclaredKey(
+                  short = true,
+                  omitDefaultedArguments = false,
+                ),
+              )
               cell("${entry.usage}...")
-              val key = entry.typeKey.renderForDiagnostic(short = true)
+              val key =
+                entry.typeKey.renderDeclaredKey(short = true, omitDefaultedArguments = false)
               cell(key)
               val contextKey = entry.contextKey.render(short = true)
               cell(if (contextKey == key) "--" else contextKey)
