@@ -8,8 +8,6 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.irLazy
-import java.util.Objects
-import kotlin.reflect.KClass
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.types.IrType
@@ -115,8 +113,7 @@ internal class BindingPropertyContext(
         return false
       }
 
-      val fingerprint = fingerprints[key] ?: return false
-      if (fingerprint != ancestor.fingerprints[key]) {
+      if (!matchesBinding(ancestor, key)) {
         return false
       }
     }
@@ -124,19 +121,24 @@ internal class BindingPropertyContext(
     return true
   }
 
+  fun matchesBinding(ancestor: BindingPropertyContext, key: IrTypeKey): Boolean {
+    val signature = signatures[key] ?: return false
+    return signature == ancestor.signatures[key]
+  }
+
   /**
-   * Fingerprints of this graph's bindings, keyed by type key. Bindings that can't be compared with
+   * Signatures of this graph's bindings, keyed by type key. Bindings that can't be compared with
    * another graph's are left out.
    */
-  private val fingerprints: Map<IrTypeKey, BindingFingerprint> by irLazy {
+  private val signatures: Map<IrTypeKey, BindingSignature.Resolved> by irLazy {
     buildMap {
-      // Dependencies come before their consumers, so their fingerprints already exist.
+      // Dependencies come before their consumers, so their signatures already exist.
       for (key in sortedKeys) {
         val binding = bindingGraph.findBinding(key) ?: continue
-        val candidate = fingerprint(binding, this) ?: continue
+        val candidate = resolveSignature(binding, this) ?: continue
 
-        // Sharing equal fingerprints lets consumers compare each shared dependency by identity.
-        val ancestor = nearestAncestorWith(key)?.fingerprints?.get(key)
+        // Sharing equal signatures lets consumers compare each shared dependency by identity.
+        val ancestor = nearestAncestorWith(key)?.signatures?.get(key)
         put(
           key,
           if (ancestor != null && candidate == ancestor) {
@@ -149,37 +151,35 @@ internal class BindingPropertyContext(
     }
   }
 
-  private fun fingerprint(
+  private fun resolveSignature(
     binding: IrBinding,
-    known: Map<IrTypeKey, BindingFingerprint>,
-  ): BindingFingerprint? {
+    known: Map<IrTypeKey, BindingSignature.Resolved>,
+  ): BindingSignature.Resolved? {
     if (binding.isSuspend) {
       return null
     }
-    val owner = binding.sharedInstanceOwner(graphKey)
+    val owner = binding.sharedInstanceOwner()
     if (owner != null) {
-      return BindingFingerprint.Shared(owner)
+      return BindingSignature.Resolved.Shared(owner)
     }
-    val source = binding.sourceDeclaration() ?: return null
-    val dependencyFingerprints =
+    val signature = binding.signature() ?: return null
+    val dependencySignatures =
       binding.dependencies.map { dependency ->
-        dependencyFingerprint(dependency, known) ?: return null
+        dependencySignature(dependency, known) ?: return null
       }
-    return BindingFingerprint.Built(
-      kind = binding::class,
-      source = source,
-      dependencies = binding.dependencies,
-      dependencyFingerprints = dependencyFingerprints,
+    return BindingSignature.Resolved.Built(
+      signature = signature,
+      dependencySignatures = dependencySignatures,
     )
   }
 
-  private fun dependencyFingerprint(
+  private fun dependencySignature(
     dependency: IrContextualTypeKey,
-    known: Map<IrTypeKey, BindingFingerprint>,
-  ): BindingFingerprint? {
-    val fingerprint = known[dependency.typeKey]
-    if (fingerprint != null) {
-      return fingerprint
+    known: Map<IrTypeKey, BindingSignature.Resolved>,
+  ): BindingSignature.Resolved? {
+    val signature = known[dependency.typeKey]
+    if (signature != null) {
+      return signature
     }
     if (!dependency.hasDefault) {
       return null
@@ -187,7 +187,7 @@ internal class BindingPropertyContext(
     val binding = bindingGraph.findBinding(dependency.typeKey)
     val isAbsent = binding == null || binding is IrBinding.Absent
     return if (isAbsent) {
-      BindingFingerprint.Absent
+      BindingSignature.Resolved.Absent
     } else {
       null
     }
@@ -197,24 +197,11 @@ internal class BindingPropertyContext(
    * Returns the graph that owns this binding's shared instance, or null if each graph builds its
    * own.
    */
-  private fun IrBinding.sharedInstanceOwner(graphKey: IrTypeKey?): IrTypeKey? =
+  private fun IrBinding.sharedInstanceOwner(): IrTypeKey? =
     when (this) {
       is IrBinding.GraphDependency -> token?.ownerGraphKey
       is IrBinding.BoundInstance -> token?.ownerGraphKey ?: graphKey
       else -> graphKey.takeIf { isScoped() }
-    }
-
-  /** Returns the declaration this binding's value comes from, or null if it can't be compared. */
-  private fun IrBinding.sourceDeclaration(): Any? =
-    when (this) {
-      is IrBinding.ConstructorInjected -> classFactory.factoryClass
-      is IrBinding.Provided -> providerFactory.factoryClass
-      is IrBinding.Alias -> bindsCallable?.function ?: aliasedType
-      is IrBinding.ObjectClass -> type
-      // Contributions are the multibinding's dependencies.
-      is IrBinding.Multibinding -> typeKey
-      is IrBinding.CustomWrapper -> wrapperKey to allowsAbsent
-      else -> null
     }
 
   /**
@@ -222,8 +209,8 @@ internal class BindingPropertyContext(
    * graph.
    *
    * The nearest ancestor that has a binding for [key] decides. Its binding must build the same
-   * value, so its fingerprint has to match this graph's. Bindings an ancestor owns are shared
-   * through tokens instead.
+   * value, so its signature has to match this graph's. Bindings an ancestor owns are shared through
+   * tokens instead.
    */
   context(metroContext: IrMetroContext)
   fun reusableBinding(key: IrContextualTypeKey): BindingProperty? {
@@ -231,8 +218,8 @@ internal class BindingPropertyContext(
       return null
     }
     val ancestor = nearestAncestorWith(key.typeKey) ?: return null
-    val fingerprint = fingerprints[key.typeKey] as? BindingFingerprint.Built ?: return null
-    if (fingerprint != ancestor.fingerprints[key.typeKey]) {
+    val signature = signatures[key.typeKey] as? BindingSignature.Resolved.Built ?: return null
+    if (signature != ancestor.signatures[key.typeKey]) {
       return null
     }
     val property = ancestor.get(key.canonicalize()) ?: return null
@@ -361,39 +348,4 @@ internal class BindingPropertyContext(
 
   context(metroContext: IrMetroContext)
   operator fun contains(key: IrContextualTypeKey): Boolean = get(key) != null
-}
-
-/** How a binding's value is produced, including everything it depends on. */
-private sealed interface BindingFingerprint {
-  /** A dependency with no resolved binding. */
-  data object Absent : BindingFingerprint
-
-  /** An instance owned by [owner] and shared with its descendants. */
-  data class Shared(val owner: IrTypeKey) : BindingFingerprint
-
-  /** A value each graph builds from [source] and the given dependencies. */
-  class Built(
-    val kind: KClass<out IrBinding>,
-    val source: Any,
-    val dependencies: List<IrContextualTypeKey>,
-    val dependencyFingerprints: List<BindingFingerprint>,
-  ) : BindingFingerprint {
-    // Fingerprints nest, so compare cached hashes first to keep mismatches cheap.
-    private val hash = Objects.hash(kind, source, dependencies, dependencyFingerprints)
-
-    override fun hashCode(): Int = hash
-
-    override fun equals(other: Any?): Boolean {
-      if (this === other) {
-        return true
-      }
-      if (other !is Built || hash != other.hash) {
-        return false
-      }
-      return kind == other.kind &&
-        source == other.source &&
-        dependencies == other.dependencies &&
-        dependencyFingerprints == other.dependencyFingerprints
-    }
-  }
 }

@@ -499,34 +499,23 @@ internal class IrBindingGraph(
   fun declaresSameBindingAs(childBinding: IrBinding): Boolean {
     val key = childBinding.typeKey
     val registered = bindingLookup[key]
-    return when (childBinding) {
-      is IrBinding.Provided ->
-        registered is IrBinding.Provided &&
-          registered.providerFactory.factoryClass == childBinding.providerFactory.factoryClass
-      is IrBinding.Alias ->
-        registered is IrBinding.Alias && registered.aliasedType == childBinding.aliasedType
-      // Constructor-injected classes resolve the same way in any graph that doesn't override them.
-      is IrBinding.ConstructorInjected -> registered == null && !childBinding.isAssisted
-      is IrBinding.ObjectClass -> registered == null
-      is IrBinding.Multibinding ->
-        context(metroContext) {
-          bindingLookup.getAvailableMultibindings()[key]?.sourceBindings ==
-            childBinding.sourceBindings
-        }
-      is IrBinding.Absent -> findBinding(key, allowLookup = true) == null
-      is IrBinding.CustomWrapper -> declaresSameWrapperAs(childBinding)
-      else -> false
-    }
-  }
+    val selected =
+      when (childBinding) {
+        // Constructor-injected classes and objects resolve implicitly unless a graph overrides
+        // them.
+        is IrBinding.ConstructorInjected -> return registered == null && !childBinding.isAssisted
+        is IrBinding.ObjectClass -> return registered == null
+        is IrBinding.Absent -> return findBinding(key, allowLookup = true) == null
+        is IrBinding.CustomWrapper -> findBinding(key, allowLookup = true)
+        is IrBinding.Multibinding ->
+          context(metroContext) {
+            bindingLookup.getAvailableMultibindings()[key]
+          }
+        else -> registered
+      }
 
-  private fun declaresSameWrapperAs(childBinding: IrBinding.CustomWrapper): Boolean {
-    val parentBinding =
-      findBinding(childBinding.typeKey, allowLookup = true) as? IrBinding.CustomWrapper
-        ?: return false
-    val sameWrapper =
-      parentBinding.wrapperKey == childBinding.wrapperKey &&
-        parentBinding.allowsAbsent == childBinding.allowsAbsent
-    return sameWrapper && parentBinding.wrappedContextKey == childBinding.wrappedContextKey
+    val signature = selected?.signature() ?: return false
+    return signature == childBinding.signature()
   }
 
   fun keep(key: IrContextualTypeKey, entry: IrBindingStack.Entry) {
