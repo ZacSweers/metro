@@ -76,10 +76,17 @@ private constructor(private val compatContext: CompatContext) : IrGenerationExte
  * to the graph. It must also run before kotlinx-serialization so its IR extension can lower the
  * generated `Type.serializer()` call.
  */
-public class CircuitSerializableIrExtension(
+public class CircuitSerializableIrExtension
+internal constructor(
   private val generateClassesInIr: Boolean,
   private val compatContext: CompatContext,
+  private val headerMode: Boolean,
 ) : IrGenerationExtension {
+  public constructor(
+    generateClassesInIr: Boolean,
+    compatContext: CompatContext,
+  ) : this(generateClassesInIr, compatContext, headerMode = false)
+
   public companion object {
     public fun create(
       generateClassesInIr: Boolean,
@@ -97,6 +104,7 @@ public class CircuitSerializableIrExtension(
     moduleFragment.transformChildrenVoid(
       CircuitSerializableIrTransformer(
         pluginContext = pluginContext,
+        headerMode = headerMode,
         symbols = symbols,
         generateClassesInIr = generateClassesInIr,
         compatContext = compatContext,
@@ -219,6 +227,7 @@ private class CircuitSerializableIrDeclarationGenerator(
 
 private class CircuitSerializableIrTransformer(
   private val pluginContext: IrPluginContext,
+  private val headerMode: Boolean,
   private val symbols: CircuitSymbols.Ir,
   private val generateClassesInIr: Boolean,
   override val compatContext: CompatContext,
@@ -256,6 +265,14 @@ private class CircuitSerializableIrTransformer(
       generationSupport.addMetadataVisibleOrigin(registrationClass, serializedClass)
     }
 
+    if (registerFunction.isFakeOverride) {
+      registerFunction.finalizeFakeOverride(registrationClass.thisReceiver!!)
+    }
+    registerFunction.modality = Modality.FINAL
+    if (headerMode) {
+      return
+    }
+
     val serializerFunction =
       symbols.serializerFunction(serializedClass)
         ?: error(
@@ -278,10 +295,6 @@ private class CircuitSerializableIrTransformer(
             "its builder parameter.",
         )
 
-    if (registerFunction.isFakeOverride) {
-      registerFunction.finalizeFakeOverride(registrationClass.thisReceiver!!)
-    }
-    registerFunction.modality = Modality.FINAL
     registerFunction.body =
       pluginContext.createIrBuilder(registerFunction.symbol).irBlockBody {
         val serializerCall = irInvoke(callee = serializerFunction)

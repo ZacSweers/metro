@@ -81,6 +81,7 @@ import org.jetbrains.kotlin.ir.builders.irBlockBody
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irSetField
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
@@ -280,12 +281,8 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     val allParameters =
       injectedMembersByClass.values.flatMap { it.flatMap(Parameters::regularParameters) }
 
-    val constructorParametersToFields =
-      trace("assignConstructorParamsToFields") {
-        assignConstructorParamsToFields(ctor, injectorClass, namer = memberNamer)
-      }
-
-    val fieldCount = constructorParametersToFields.size
+    // Header builds still need one source parameter per constructor parameter to copy qualifiers.
+    val fieldCount = ctor.regularParameters.size
     val hasUnmatchedInjectorFields = fieldCount > allParameters.size
     if (hasUnmatchedInjectorFields) {
       reportUnprocessedUpstreamDeclaration(
@@ -294,6 +291,15 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
         parameterCount = allParameters.size,
       )
     }
+
+    val constructorParametersToFields: Map<IrValueParameter, IrField> =
+      trace("assignConstructorParamsToFields") {
+        if (headerMode) {
+          return@trace emptyMap()
+        }
+
+        assignConstructorParamsToFields(ctor, injectorClass, namer = memberNamer)
+      }
 
     // TODO This is ugly. Can we just source all the params directly from the FIR class now?
     val sourceParametersToFields =
@@ -358,8 +364,6 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     trace("Generate inject() functions") {
       for ((function, params) in memberInjectClass.declaredInjectFunctions) {
         function.apply {
-          val instanceParam = regularParameters[0]
-
           // Copy any qualifier annotations over to propagate them
           for ((i, param) in regularParameters.drop(1).withIndex()) {
             val injectedParam = params.regularParameters[i]
@@ -374,6 +378,11 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
             )
           }
 
+          if (!needsFactoryBody()) {
+            return@apply
+          }
+
+          val instanceParam = regularParameters[0]
           body =
             pluginContext.createIrBuilder(symbol).run {
               val bodyExpression: IrExpression =
@@ -410,6 +419,10 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     // Source helpers are ready. Binary helpers are loaded the first time they're needed.
     val inheritedInjectFunctions: Map<IrSimpleFunction, Parameters> =
       trace("Collect inherited inject funcs") {
+        if (headerMode) {
+          return@trace emptyMap()
+        }
+
         buildMap {
           // Locate function refs for supertypes
           for ((classId, injectedMembers) in injectedMembersByClass) {
@@ -433,6 +446,10 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
         finalizeFakeOverride(injectorClass.thisReceiverOrFail)
         regularParameters[0].type =
           declaration.symbol.typeWithParameters(injectorClass.typeParameters)
+        if (!needsFactoryBody()) {
+          return@apply
+        }
+
         body =
           pluginContext.createIrBuilder(symbol).irBlockBody {
             addMemberInjection(

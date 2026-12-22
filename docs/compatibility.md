@@ -70,6 +70,16 @@ Metro normally tests prereleases during their development cycle. After the stabl
 
 Some Kotlin releases introduce breaking changes that require a Metro update. Check open Metro PRs for that Kotlin version. The tested versions table below is updated with each Metro release.
 
+## Header Compilation
+
+Starting with Kotlin `2.3.20`, Metro detects `-Xheader-mode` directly. You can compile a library as a header and use that header to compile modules that depend on it. Use the fully compiled library when linking or running the application.
+
+Metro keeps the generated declarations and metadata that downstream modules need to discover contributions and resolve bindings. It defers binding graph validation to full compilation. A successful header build can still have missing bindings or dependency cycles.
+
+JVM tools can also ask the Kotlin compiler to skip method bodies through `JVMConfigurationKeys.SKIP_BODIES`. When the compiler runs Metro's IR extensions in this mode, Metro handles the compilation like a header build.
+
+Kotlin `2.4.0` added `-Xheader-mode-type`. Keep the default, `-Xheader-mode-type=any`, when other modules depend on Metro's generated declarations. Starting with Kotlin `2.4.20`, Kotlin/Native can skip IR generation for modules without inline functions when you pass `-Xheader-mode-type=compilation`. Metro warns when this happens because a FIR-only header can be missing generated declarations and metadata.
+
 ## Annotation Defaults in KLIB Dependencies
 
 Kotlin `2.3.0` and `2.3.10` can leave annotation defaults unavailable to compiler plugins when the annotation class comes from a KLIB dependency. Metro keeps these values omitted during annotation comparison. An explicit value might fail to match an equivalent omitted default, including defaults inside nested annotations. This can affect binding lookup and duplicate detection. Source annotation defaults, explicit argument values, and JVM binary defaults remain supported.

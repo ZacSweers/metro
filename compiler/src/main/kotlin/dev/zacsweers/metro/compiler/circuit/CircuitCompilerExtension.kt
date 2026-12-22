@@ -41,8 +41,8 @@ public class CircuitCompilerExtension : MetroCompilerExtension {
       irDeclarations { CircuitIrDeclarationGenerationExtension.create(classIds, compat) }
     }
 
-    irBodies { CircuitIrExtension.create(classIds, compat) }
-    irBodies { CircuitSerializableIrExtension.create(options.generateClassesInIr, compat) }
+    irBodies { CircuitIrExtension(classIds.circuitInjectAnnotations, compat, headerMode) }
+    irBodies { CircuitSerializableIrExtension(options.generateClassesInIr, compat, headerMode) }
   }
 }
 

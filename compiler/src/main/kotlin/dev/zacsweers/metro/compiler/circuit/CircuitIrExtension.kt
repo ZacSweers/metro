@@ -148,10 +148,17 @@ private constructor(
  * This extension must run before Compose because it creates composable lambdas that Compose then
  * transforms.
  */
-public class CircuitIrExtension(
+public class CircuitIrExtension
+internal constructor(
   private val injectAnnotations: Set<ClassId>,
   private val compatContext: CompatContext,
+  private val headerMode: Boolean,
 ) : IrGenerationExtension {
+  public constructor(
+    injectAnnotations: Set<ClassId>,
+    compatContext: CompatContext,
+  ) : this(injectAnnotations, compatContext, headerMode = false)
+
   public companion object {
     public fun create(
       classIds: ClassIds,
@@ -172,6 +179,7 @@ public class CircuitIrExtension(
     val transformer =
       CircuitIrFactoryTransformer(
         pluginContext = pluginContext,
+        headerMode = headerMode,
         symbols = symbols,
         injectAnnotations = injectAnnotations,
         compatContext = compatContext,
@@ -524,6 +532,7 @@ private class CircuitIrFactoryDeclarationGenerator(
 
 private class CircuitIrFactoryTransformer(
   private val pluginContext: IrPluginContext,
+  private val headerMode: Boolean,
   private val symbols: CircuitSymbols.Ir,
   private val injectAnnotations: Set<ClassId>,
   override val compatContext: CompatContext,
@@ -562,11 +571,6 @@ private class CircuitIrFactoryTransformer(
           target
         }
 
-      val screenClass =
-        with(compatContext) {
-          pluginContext.finderFor(declaration).findClass(circuitTargetInfo.screenType)
-        }!!
-
       if (firTarget != null) {
         // FIR-generated Circuit factories cannot safely receive @Origin in FIR, so keep adding it
         // here. IR-generated factories already get it as part of shell creation.
@@ -579,13 +583,20 @@ private class CircuitIrFactoryTransformer(
         }
       }
 
-      val fieldsByName = addBackingFieldsForConstructorParams(declaration, constructor)
-
       val createFunction = declaration.abstractFunctions().first { it.name.asString() == "create" }
 
       // Properly finalize the fake override with a dispatch receiver scoped to this function
       createFunction.finalizeFakeOverride(declaration.thisReceiver!!)
       createFunction.modality = Modality.FINAL
+      if (headerMode) {
+        return super.visitClass(declaration)
+      }
+
+      val screenClass =
+        with(compatContext) {
+          pluginContext.finderFor(declaration).findClass(circuitTargetInfo.screenType)
+        }!!
+      val fieldsByName = addBackingFieldsForConstructorParams(declaration, constructor)
       createFunction.body =
         generateCreateFunctionBody(createFunction, circuitTargetInfo, screenClass, fieldsByName)
     }

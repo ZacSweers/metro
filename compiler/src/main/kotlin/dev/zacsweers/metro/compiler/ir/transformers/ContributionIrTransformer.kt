@@ -84,8 +84,8 @@ import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
-import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.isMarkedNullable
@@ -466,15 +466,13 @@ internal class ContributionIrTransformer(
               }
           } else {
             addContributionProviderParameters(injectConstructor, isAssistedFactory)
-            if (isAssistedFactory) {
+            if (isAssistedFactory && !headerMode) {
               body =
                 context.createIrBuilder(symbol).run {
-                  irExprBodySafe(
-                    createAssistedFactoryContribution(
-                      originClass = originClass,
-                      targetConstructor = injectConstructor!!,
-                      function = this@apply,
-                    ),
+                  createAssistedFactoryContributionBody(
+                    originClass = originClass,
+                    targetConstructor = injectConstructor!!,
+                    function = this@apply,
                   )
                 }
             }
@@ -700,12 +698,10 @@ internal class ContributionIrTransformer(
             // Object: just reference the singleton instance
             irExprBodySafe(irGetObject(originClass.symbol))
           } else if (isAssistedFactory) {
-            irExprBodySafe(
-              createAssistedFactoryContribution(
-                originClass = originClass,
-                targetConstructor = assistedFactoryTargetConstructor!!,
-                function = function,
-              ),
+            createAssistedFactoryContributionBody(
+              originClass = originClass,
+              targetConstructor = assistedFactoryTargetConstructor!!,
+              function = function,
             )
           } else {
             val calleeCtor =
@@ -722,6 +718,10 @@ internal class ContributionIrTransformer(
               containerParameter = null,
               isTopLevelFunction = true,
             )
+
+            if (headerMode) {
+              return@run null
+            }
 
             // Constructor call (synthetic scoped or direct)
             val constructorCall =
@@ -771,21 +771,19 @@ internal class ContributionIrTransformer(
   }
 
   context(scope: IrBuilderWithScope)
-  private fun createAssistedFactoryContribution(
+  private fun createAssistedFactoryContributionBody(
     originClass: IrClass,
     targetConstructor: IrConstructor,
     function: IrSimpleFunction,
-  ): IrExpression {
+  ): IrBlockBody? {
     // A contributed assisted factory binds the factory interface, not the assisted target. Reuse
     // the target factory and then wrap it in the generated assisted-factory impl provider.
-    val targetClass = originClass.singleAbstractFunction().returnType.rawType()
     val targetParameters =
       targetConstructor
         .parameters()
         .regularParameters
         .filterNot { it.isAssisted }
         .dedupeParameters()
-    val functionParams = function.regularParameters.associateBy { it.name }
 
     copyParameterDefaultValues(
       providerFunction = targetConstructor,
@@ -796,6 +794,12 @@ internal class ContributionIrTransformer(
       isTopLevelFunction = true,
     )
 
+    if (headerMode) {
+      return null
+    }
+
+    val targetClass = originClass.singleAbstractFunction().returnType.rawType()
+    val functionParams = function.regularParameters.associateBy { it.name }
     val delegateFactory =
       injectedClassTransformer.findFactory(targetClass, targetConstructor)?.invokeCreateExpression(
         IrTypeKey(targetClass.defaultType),
@@ -817,10 +821,12 @@ internal class ContributionIrTransformer(
       with(assistedFactoryTransformer.localImpl(originClass)) {
         scope.invokeCreate(delegateFactory, function.returnType)
       }
-    return scope.irInvoke(
-      dispatchReceiver = factoryProvider,
-      callee = metroSymbols.providerInvoke,
-      typeHint = function.returnType,
+    return scope.irExprBodySafe(
+      scope.irInvoke(
+        dispatchReceiver = factoryProvider,
+        callee = metroSymbols.providerInvoke,
+        typeHint = function.returnType,
+      ),
     )
   }
 

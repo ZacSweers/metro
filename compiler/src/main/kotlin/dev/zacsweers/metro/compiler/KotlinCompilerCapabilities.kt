@@ -7,6 +7,8 @@ import dev.zacsweers.metro.compiler.internal.isTopLevelFirGenerationSupported
 
 private val MIN_KOTLIN_IDE_MODE_VERSION = KotlinToolingVersion("2.4.20")
 
+private val MIN_KOTLIN_HEADER_MODE_VERSION = KotlinToolingVersion("2.3.20-Beta1")
+
 /** Minimum Kotlin version on the 2.3.x line that supports JS IC with top-level declarations. */
 private val MIN_KOTLIN_2_3_JS_IC = KotlinToolingVersion("2.3.21-RC")
 
@@ -22,6 +24,9 @@ private val MIN_KOTLIN_OMIT_REDUNDANT_MIRRORS = KotlinToolingVersion("2.4.0")
 
 internal fun kotlinVersionSupportsIdeModeFlag(version: KotlinToolingVersion?): Boolean =
   version != null && version >= MIN_KOTLIN_IDE_MODE_VERSION
+
+internal fun kotlinVersionSupportsHeaderModeFlag(version: KotlinToolingVersion?): Boolean =
+  version != null && version >= MIN_KOTLIN_HEADER_MODE_VERSION
 
 internal fun kotlinVersionSupportsOmittingRedundantMirrors(version: KotlinToolingVersion): Boolean {
   return version >= MIN_KOTLIN_OMIT_REDUNDANT_MIRRORS

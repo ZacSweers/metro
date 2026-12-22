@@ -26,7 +26,11 @@ internal class MetroIrGenerationExtension(
   private val reports: CompilerReportWriter?,
   private val diagnostics: MetroDiagnostics,
 ) : IrGenerationExtension {
+  internal var irStarted: Boolean = false
+    private set
+
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
+    irStarted = true
     val graph =
       createGraphFactory<IrDependencyGraph.Factory>()
         .create(
@@ -42,6 +46,7 @@ internal class MetroIrGenerationExtension(
           pluginContext,
           traceContext,
           reports,
+          extensions.headerMode,
         )
     graph.pipeline.run()
 

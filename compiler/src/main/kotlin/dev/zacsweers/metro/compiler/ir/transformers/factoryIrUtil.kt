@@ -93,6 +93,10 @@ import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.platform.jvm.isJvm
 
+/** Headers need inline bodies because the consumer copies them into its own code. */
+context(context: IrMetroContext)
+internal fun IrSimpleFunction.needsFactoryBody(): Boolean = !context.headerMode || isInline
+
 /**
  * Implement a static `create()` function for a given [targetConstructor].
  *
@@ -243,6 +247,10 @@ private fun transformStaticCreateFunction(
       }
     }
 
+    if (!needsFactoryBody()) {
+      return
+    }
+
     body =
       context.createIrBuilder(symbol).run {
         irExprBodySafe(
@@ -355,6 +363,10 @@ private fun transformStaticNewInstanceFunction(
       targetParameters = valueParametersToMap,
       containerParameter = instanceParam,
     )
+
+    if (!needsFactoryBody()) {
+      return
+    }
 
     body = context.createIrBuilder(symbol).run { irExprBodySafe(buildBody(this@apply)) }
   }
@@ -777,20 +789,24 @@ internal fun generateCompatibilityBridges(
         parameter.defaultValue?.transformChildren(remapDefaultReceiver, null)
       }
     }
-    bridge.body =
-      context.createIrBuilder(bridge.symbol).run {
-        irExprBodySafe(
-          irInvoke(
-            dispatchReceiver = irGetObject(companion.symbol),
-            callee = canonical.symbol,
-            args = bridge.regularParameters.map { irGet(it) },
-            contextArgs =
-              bridge.parameters.filter { it.kind == IrParameterKind.Context }.map { irGet(it) },
-            typeArgs = bridge.typeParameters.map { it.defaultType },
-            typeHint = bridge.returnType,
-          ),
-        )
-      }
+
+    if (bridge.needsFactoryBody()) {
+      bridge.body =
+        context.createIrBuilder(bridge.symbol).run {
+          irExprBodySafe(
+            irInvoke(
+              dispatchReceiver = irGetObject(companion.symbol),
+              callee = canonical.symbol,
+              args = bridge.regularParameters.map { irGet(it) },
+              contextArgs =
+                bridge.parameters.filter { it.kind == IrParameterKind.Context }.map { irGet(it) },
+              typeArgs = bridge.typeParameters.map { it.defaultType },
+              typeHint = bridge.returnType,
+            ),
+          )
+        }
+    }
+
     if (
       registerAsMetadataVisible &&
         factoryClass.shouldRegisterGeneratedFactoryMembersAsMetadataVisible()

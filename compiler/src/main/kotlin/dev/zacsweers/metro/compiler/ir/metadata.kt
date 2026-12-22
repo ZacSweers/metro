@@ -123,12 +123,11 @@ internal var IrClass.metroMetadata: MetroMetadata?
     }
   }
 
-internal fun GraphNode.toProto(
+context(context: IrMetroContext)
+internal fun GraphNode.graphMetadata(
   bindingGraph: IrBindingGraph,
-  ownProviderFactories: Set<ProviderFactory>,
-  generateClassesInIr: Boolean,
-  companionMode: CompanionMode,
-): DependencyGraphProto {
+  declarations: MetroDeclarations,
+): MetroMetadata {
   val multibindingAccessors = BitFieldBuilder()
   val accessorNames =
     accessors
@@ -142,14 +141,33 @@ internal fun GraphNode.toProto(
       }
       .map { it.metroFunction.ir.name.asString() }
 
-  return createGraphProto(
-    isGraph = true,
-    providerFactories = ownProviderFactories,
-    generateClassesInIr = generateClassesInIr,
-    companionMode = companionMode,
-    accessorNames = accessorNames,
-    multibindingAccessorIndices = multibindingAccessors.build().toIntList(),
-  )
+  return declarations
+    .findBindingContainer(sourceGraph)
+    .graphMetadata(
+      accessorNames = accessorNames,
+      multibindingAccessorIndices = multibindingAccessors.build().toIntList(),
+    )
+}
+
+/**
+ * Downstream compilers discover accessors from the class and only need the graph's own factories.
+ */
+context(context: IrMetroContext)
+internal fun BindingContainer?.graphMetadata(
+  accessorNames: Collection<String> = emptyList(),
+  multibindingAccessorIndices: List<Int> = emptyList(),
+): MetroMetadata {
+  // Consumers resolve factories from included binding containers independently.
+  val graphProto =
+    createGraphProto(
+      isGraph = true,
+      providerFactories = this?.providerFactories?.values.orEmpty().toSet(),
+      generateClassesInIr = context.options.generateClassesInIr,
+      companionMode = context.options.companionMode,
+      accessorNames = accessorNames,
+      multibindingAccessorIndices = multibindingAccessorIndices,
+    )
+  return createMetroMetadata(dependency_graph = graphProto)
 }
 
 internal fun BindingContainer.toProto(
