@@ -9233,6 +9233,7 @@
 <li><strong>[FIR]</strong> Fix missing bindings when a contribution uses a nested type alias for its scope.</li>
 <li><strong>[FIR]</strong> Fix missing bindings when a generic graph&rsquo;s factory inherits its creation method from a nested interface.</li>
 <li><strong>[FIR]</strong> Fix false positives in <code>INLINABLE_PROVIDES_WARNING</code> for scoped providers.</li>
+<li><strong>[FIR]</strong> Fix an <code>INTERFACE_WITH_SUPERCLASS</code> error when a graph excludes a nested binding container.</li>
 <li><strong>[FIR/IR]</strong> Fix a missing map key error when a property declares <code>@IntoMap</code> and its getter declares the key, or vice versa.</li>
 <li><strong>[FIR/IR]</strong> Metro now converts Anvil&rsquo;s <code>rank</code> to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module&rsquo;s interop setting no longer affects that priority.</li>
 <li><strong>[FIR/IR/Circuit]</strong> Fix a <code>ClassCastException</code> when injecting a <code>Map</code> or <code>Lazy&lt;*&gt;</code> into a <code>@CircuitInject</code> class.</li>
@@ -9268,10 +9269,14 @@
 <li><strong>[IDEA]</strong> Duplicate map key diagnostics list contributions in source order, matching the compiler.</li>
 <li><strong>[IDEA]</strong> When an accessor or lifecycle callback requests a suspend binding, the diagnostic now shows how to make the request suspend or defer it.</li>
 <li><strong>[IDEA]</strong> The IDE now applies all <code>diagnostic-level</code> overrides in a module. Previously, only the last one took effect.</li>
+<li><strong>[IDEA]</strong> Report graph accessors that expose a <code>@GraphPrivate</code> binding.</li>
+<li><strong>[IDEA]</strong> Check provider scopes declared on property getters.</li>
+<li><strong>[IDEA]</strong> Resolve <code>@field:</code> qualifiers on providers and injected properties.</li>
 </ul>
 <h3 id="changes">Changes<a class="headerlink" href="#changes" title="Permanent link">&para;</a></h3>
 <ul>
 <li><strong>[core]</strong> <strong>One-time upgrade note:</strong> When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.</li>
+<li><strong>[core]</strong> If <code>Feature</code> and <code>Feature.Bindings</code> both contribute to a graph, excluding <code>Feature</code> now still keeps <code>Feature.Bindings</code>. Previously Metro would sometimes excludes nested classes.</li>
 </ul>
 <h3 id="contributors">Contributors<a class="headerlink" href="#contributors" title="Permanent link">&para;</a></h3>
 <p>Special thanks to the following contributors for contributing to this release!</p>
@@ -12112,7 +12117,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 22:35:48 UTC">December 21, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 03:41:39 UTC">December 22, 2026</span>
   </span>
 
     
