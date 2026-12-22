@@ -6847,6 +6847,104 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertEquals(1, index.resolveConsumer(accessor).global.size)
   }
 
+  fun testExcludingParentKeepsNestedContainerAndItsReplacements() {
+    checkNestedContainerExclusion(
+      excluded = "Feature",
+      expectedNameProvider = "originalName",
+      expectedCountProvider = "nestedCount",
+    )
+  }
+
+  fun testExcludingNestedContainerKeepsParentAndItsReplacements() {
+    checkNestedContainerExclusion(
+      excluded = "Feature.Counts",
+      expectedNameProvider = "featureName",
+      expectedCountProvider = "originalCount",
+    )
+  }
+
+  private fun checkNestedContainerExclusion(
+    excluded: String,
+    expectedNameProvider: String,
+    expectedCountProvider: String,
+  ) {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @BindingContainer @ContributesTo(AppScope::class)
+        object Names {
+          @Provides fun originalName(): String = "original"
+        }
+
+        @BindingContainer @ContributesTo(AppScope::class)
+        object OriginalCounts {
+          @Provides fun originalCount(): Int = 1
+        }
+
+        @BindingContainer @ContributesTo(AppScope::class, replaces = [Names::class])
+        object Feature {
+          @Provides fun featureName(): String = "feature"
+
+          @BindingContainer @ContributesTo(AppScope::class, replaces = [OriginalCounts::class])
+          object Counts {
+            @Provides fun nestedCount(): Int = 2
+          }
+        }
+
+        @DependencyGraph(AppScope::class, excludes = [$excluded::class])
+        interface AppGraph {
+          val name: String
+          val count: Int
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val context = index.contextsFor(index.graphs.single()).single()
+    val query = checkNotNull(index.queryContext(context))
+
+    fun assertProvider(accessor: String, expected: String) {
+      val consumer = checkNotNull(index.consumerEntryAt(declarations.property(accessor)))
+      val provider = index.bindingEntriesAt(declarations.function(expected)).single()
+      assertEquals(listOf(provider), index.bindingsFor(consumer, query))
+    }
+
+    assertProvider("name", expectedNameProvider)
+    assertProvider("count", expectedCountProvider)
+    val result =
+      project.service<MetroGraphValidationService>().validate(file, context).requireCompleted()
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
+  fun testExcludingParentKeepsNestedBindingReplacement() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        interface Service
+
+        @Inject @ContributesBinding(AppScope::class)
+        class OriginalService : Service
+
+        object Feature {
+          @Inject @ContributesBinding(AppScope::class, replaces = [OriginalService::class])
+          class FeatureService : Service
+        }
+
+        @DependencyGraph(AppScope::class, excludes = [Feature::class])
+        interface AppGraph {
+          val service: Service
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val context = index.contextsFor(index.graphs.single()).single()
+    val accessor =
+      checkNotNull(index.consumerEntryAt(file.declarationsIncludingNested().property("service")))
+
+    val bindings = index.bindingsFor(accessor, checkNotNull(index.queryContext(context)))
+    assertEquals(listOf("FeatureService"), bindings.map { it.implementationName })
+  }
+
   fun testOriginExcludedContributionDoesntReplaceOriginal() {
     val file =
       myFixture.configureMetroFile(
@@ -6899,7 +6997,6 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     for ((graphName, propertyName) in
       listOf(
         "OriginExcludedGraph" to "originValue",
-        "OuterExcludedGraph" to "outerValue",
         "DirectExcludedGraph" to "directValue",
       )) {
       val graph = index.graphEntryAt(declarations.klass(graphName))!!
@@ -6917,16 +7014,26 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
       )
     }
 
-    // The generated container still replaces the original in graphs that include it.
-    val included = index.consumerEntryAt(declarations.property("includedValue"))!!
-    val includedGraph = index.graphEntryAt(declarations.klass("IncludedOriginGraph"))!!
-    val includedContext = index.queryContext(index.contextsFor(includedGraph).single())!!
-    assertEquals(
-      listOf("replacementValue"),
-      index.bindingsFor(included, includedContext).mapNotNull {
-        (it.pointer.element as? KtNamedDeclaration)?.name
-      },
-    )
+    // Excluding the holder leaves its independently contributed container active.
+    for ((graphName, propertyName) in
+      listOf(
+        "OuterExcludedGraph" to "outerValue",
+        "IncludedOriginGraph" to "includedValue",
+      )) {
+      val graph = index.graphEntryAt(declarations.klass(graphName))!!
+      val context = index.queryContext(index.contextsFor(graph).single())!!
+      val accessor = index.consumerEntryAt(declarations.property(propertyName))!!
+      assertEquals(
+        listOf("replacementValue"),
+        index.bindingsFor(accessor, context).mapNotNull {
+          (it.pointer.element as? KtNamedDeclaration)?.name
+        },
+      )
+      assertEquals(
+        listOf("test.GeneratedOriginHolder.Bindings"),
+        index.contributionsFor(context).map { it.classId?.asFqNameString() },
+      )
+    }
   }
 
   fun testLibraryOriginExcludedContributionDoesntReplaceOriginal() {

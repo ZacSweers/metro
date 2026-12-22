@@ -525,6 +525,7 @@ internal class ContributionSupertypes(
 
     val originToContributions = mutableMapOf<ClassId, MutableSet<ClassId>>()
     val containerOrigins = mutableMapOf<ClassId, ClassId>()
+    val nestedFactories = mutableMapOf<ClassId, MutableSet<ClassId>>()
 
     session.trace({ "Build origin map" }, category = TraceCategories.FIR_SUPERTYPE) {
       for (id in contributions.keys) {
@@ -536,6 +537,20 @@ internal class ContributionSupertypes(
 
         if (contributionMappingsByClassId[id] == true) {
           origins.firstOrNull()?.let { containerOrigins[id] = it }
+        }
+
+        // Check the factory because FIR may not have resolved @GraphExtension on its parent yet.
+        if (excluded.isNotEmpty()) {
+          val parent = id.outerClassId ?: continue
+          if (parent !in excluded) {
+            continue
+          }
+
+          if (
+            symbol.isAnnotatedWithAny(session, session.classIds.graphExtensionFactoryAnnotations)
+          ) {
+            nestedFactories.getAndAdd(parent, id)
+          }
         }
       }
     }
@@ -549,6 +564,7 @@ internal class ContributionSupertypes(
           presentIds = contributions.keys,
           excluded = excluded,
           originToIds = originToContributions,
+          nestedChildrenOf = { nestedFactories[it].orEmpty() },
           replacementsFrom = { survivors ->
             buildSet {
               for ((classId, isBindingContainer) in contributionMappingsByClassId) {

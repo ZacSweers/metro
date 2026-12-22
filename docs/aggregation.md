@@ -34,6 +34,10 @@ interface TestNetworkProviders {
 }
 ```
 
+If `Feature` and `Feature.Bindings` each declare `@ContributesTo`, excluding `Feature` leaves `Feature.Bindings` and its `replaces` list active. Use `excludes = [Feature::class, Feature.Bindings::class]` to exclude both.
+
+Excluding a graph extension also excludes its contributed factory. Excluding a source class also excludes generated contributions that point to it through [`@Origin`](generating-metro-code.md).
+
 ## Checking for hidden contributions
 
 A graph can miss contributions when an upstream project's `implementation` dependencies are hidden from its compile classpath. The Metro Gradle plugin has an opt-in check for this. Run it on the project that owns the graph, including on CI:

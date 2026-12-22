@@ -466,12 +466,15 @@ internal class ContributionEntry(
 
   val declarationId: GraphReference? = classId?.let { GraphReference(it, pointer.virtualFile) }
 
-  /** Matches the direct, origin, and nested exclusions supplied to the shared merge plan. */
+  /**
+   * A factory follows its graph's exclusion. Other nested declarations contribute independently.
+   */
   fun isExcludedFrom(excludes: Set<ClassId>): Boolean {
-    return classId in excludes ||
-      originClassIds.any(excludes::contains) ||
-      classId?.outerClassId in excludes ||
-      graphExtension?.classId in excludes
+    if (classId in excludes || graphExtension?.classId in excludes) {
+      return true
+    }
+
+    return originClassIds.any(excludes::contains)
   }
 
   enum class Kind {

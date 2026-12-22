@@ -201,6 +201,27 @@ class ContributionMergeTest {
   }
 
   @Test
+  fun `excluding a class keeps its independently contributed nested module`() {
+    val parent = id("Feature")
+    val nested = id("Feature.Bindings")
+    val original = id("Original")
+    val plan =
+      computeMergePlan(
+        presentIds = setOf(parent, nested, original),
+        excluded = setOf(parent),
+        replacesOf = {
+          if (it == nested) {
+            setOf(original)
+          } else {
+            emptySet()
+          }
+        },
+      )
+
+    assertThat(plan.removed).containsExactly(parent, original)
+  }
+
+  @Test
   fun `excluding a nested factory and its graph matches both in either order`() {
     val graph = id("ChildGraph")
     val factory = id("ChildGraph.Factory")
@@ -210,6 +231,13 @@ class ContributionMergeTest {
         computeMergePlan(
           presentIds = setOf(factory),
           excluded = excluded,
+          nestedChildrenOf = {
+            if (it == graph) {
+              setOf(factory)
+            } else {
+              emptySet()
+            }
+          },
           replacesOf = { emptySet() },
         )
 

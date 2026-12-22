@@ -1,20 +1,23 @@
 @ContributesTo(AppScope::class)
-interface MessageAccessor {
-  val message: String
+@BindingContainer
+object Original {
+  @Provides fun provideMessage(): String = "original"
 }
 
 @ContributesTo(AppScope::class)
 interface Feature {
-  @ContributesTo(AppScope::class, replaces = [MessageAccessor::class])
+  val missing: Int
+
+  @ContributesTo(AppScope::class, replaces = [Original::class])
   @BindingContainer
   object Bindings {
-    @Provides fun provideFeatureMessage(): String = "excluded"
+    @Provides fun provideMessage(): String = "OK"
   }
 }
 
 @DependencyGraph(AppScope::class, excludes = [Feature::class])
 interface AppGraph {
-  @Provides fun provideMessage(): String = "OK"
+  val message: String
 }
 
 fun box(): String = createGraph<AppGraph>().message

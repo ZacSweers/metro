@@ -26,8 +26,8 @@ public class MergePlan(
  * @param excluded explicitly excluded classes.
  * @param originToIds maps an `@Origin` class to the contribution ids that stand in for it, so
  *   excluding/replacing the origin removes its generated contributions too.
- * @param nestedChildrenOf additional children associated with a parent by the caller. Directly
- *   nested classes already follow their parent when it is excluded.
+ * @param nestedChildrenOf contributions owned by an excluded declaration, such as a graph
+ *   extension's factory. Other contributions nested in that class remain independent.
  * @param ensureActive cancellation callback polled while merging contributions.
  * @param replacesOf the classes a surviving contribution replaces. Only invoked for survivors.
  */
@@ -89,19 +89,6 @@ public fun computeMergePlan(
       )
     if (!matched) {
       unmatchedExclusions += target
-    }
-  }
-
-  // Excluding a graph also excludes its factory. A nested binding container follows the
-  // same rule, even if its parent contributes no bindings of its own.
-  if (excluded.isNotEmpty()) {
-    for (id in presentIds) {
-      ensureActive()
-      val parent = id.outerClassId ?: continue
-      if (parent in excluded) {
-        removed += id
-        unmatchedExclusions -= parent
-      }
     }
   }
 

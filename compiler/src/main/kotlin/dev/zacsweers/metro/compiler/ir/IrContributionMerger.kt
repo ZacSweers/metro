@@ -304,12 +304,14 @@ internal class IrContributionMerger(
           null
         }
 
+      val nestedFactories = scopedContributions.nestedFactories(presentIds, excluded)
       val plan =
         trace("Process exclusions and replacements") {
           computeMergePlan(
             presentIds = presentIds,
             excluded = excluded,
             originToIds = scopedContributions.originToContributions,
+            nestedChildrenOf = { nestedFactories[it].orEmpty() },
             replacementsFrom = { survivors ->
               decisionCapture?.excluded(presentIds - survivors)
               scopedContributions.replacementsFrom(
@@ -376,6 +378,36 @@ internal class IrContributionMerger(
       mergedContributionsCache[cacheKey] = result
       return@trace result
     }
+
+  private fun ScopedContributions.nestedFactories(
+    presentIds: Set<ClassId>,
+    excluded: Set<ClassId>,
+  ): Map<ClassId, Set<ClassId>> {
+    if (excluded.isEmpty()) {
+      return emptyMap()
+    }
+
+    val factories = mutableMapOf<ClassId, MutableSet<ClassId>>()
+    for (id in presentIds) {
+      val parent = id.outerClassId ?: continue
+      if (parent !in excluded) {
+        continue
+      }
+
+      // In FIR generation mode the contributed type is a marker inside the factory.
+      val direct = bindingContainers[id] ?: externalSupertypes[id]
+      val declaration =
+        direct ?: allContributions[id]?.firstOrNull()?.rawTypeOrNull()?.parentAsClass
+      if (
+        declaration?.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionFactoryAnnotations) ==
+          true
+      ) {
+        factories.getAndAdd(parent, id)
+      }
+    }
+
+    return factories
+  }
 
   private fun ScopedContributions.replacementsFrom(
     survivors: Set<ClassId>,
