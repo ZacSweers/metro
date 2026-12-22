@@ -13,11 +13,9 @@ import dev.zacsweers.metro.compiler.ir.MemberNamer
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.allocateName
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
-import dev.zacsweers.metro.compiler.ir.graph.GraphPropertyData
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
 import dev.zacsweers.metro.compiler.ir.graph.ensureInitialized
-import dev.zacsweers.metro.compiler.ir.graph.graphPropertyData
 import dev.zacsweers.metro.compiler.ir.graph.runtimeTraceContextProperty
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.newName
@@ -247,7 +245,6 @@ internal class IrGraphShardGenerator(
             visibility = DescriptorVisibilities.PRIVATE
           }
           .apply {
-            graphPropertyData = GraphPropertyData(shardBinding.contextKey, shardBinding.irType)
             shardBinding.contextKey.typeKey.qualifier?.ir?.let {
               addAnnotationCompat(it.deepCopyWithSymbols())
             }
@@ -325,7 +322,6 @@ internal class IrGraphShardGenerator(
               visibility = DescriptorVisibilities.INTERNAL
             }
             .apply {
-              graphPropertyData = GraphPropertyData(shardBinding.contextKey, shardBinding.irType)
               shardBinding.contextKey.typeKey.qualifier?.ir?.let {
                 addAnnotationCompat(it.deepCopyWithSymbols())
               }

@@ -32,18 +32,15 @@ import dev.zacsweers.metro.compiler.ir.doubleCheck
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
 import dev.zacsweers.metro.compiler.ir.forEachFieldRead
-import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionDecorator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator
-import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphBindingExpressionScope
 import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphExpressionGenerator
-import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphTraceContextAccessor
 import dev.zacsweers.metro.compiler.ir.graph.expressions.ProviderExpressionOrigin
 import dev.zacsweers.metro.compiler.ir.graph.expressions.ProviderExpressionRequest
+import dev.zacsweers.metro.compiler.ir.graph.expressions.RuntimeTraceEmitter
 import dev.zacsweers.metro.compiler.ir.graph.sharding.IrGraphShardGenerator
 import dev.zacsweers.metro.compiler.ir.graph.sharding.MultibindingShards
 import dev.zacsweers.metro.compiler.ir.graph.sharding.Shard
 import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardBinding
-import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardExpressionContext
 import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardResult
 import dev.zacsweers.metro.compiler.ir.instanceFactory
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
@@ -146,7 +143,6 @@ internal class IrGraphGenerator(
   private val sealResult: IrBindingGraph.BindingGraphResult,
   private val metroDeclarations: MetroDeclarations,
   private val graphExtensionGenerator: IrGraphExtensionGenerator,
-  private val bindingExpressionDecorator: BindingExpressionDecorator,
   private val runtimeTracingAvailability: RuntimeTracingAvailability,
   /** Parent graph's binding property context for hierarchical lookup. Null for root graphs. */
   parentBindingContext: BindingPropertyContext?,
@@ -261,7 +257,6 @@ internal class IrGraphGenerator(
       this.visibility = visibility
     }
       .apply {
-        graphPropertyData = GraphPropertyData(contextKey, type)
         contextKey.typeKey.qualifier?.ir?.let { addAnnotationCompat(it.deepCopyWithSymbols()) }
       }
 
@@ -382,7 +377,6 @@ internal class IrGraphGenerator(
           processShards(
             shardResult = shardResult,
             shardFields = shardFields,
-            ancestorGraphProperties = ancestorGraphProperties,
             expressionGeneratorFactory = expressionGeneratorFactory,
             thisReceiverParameter = thisReceiverParameter,
             constructorStatements = constructorStatements,
@@ -530,7 +524,6 @@ internal class IrGraphGenerator(
       metroDeclarations = metroDeclarations,
       graphExtensionGenerator = graphExtensionGenerator,
       codegenStats = codegenStats,
-      bindingExpressionDecorator = bindingExpressionDecorator,
       suspendFactoryGenerator = suspendFactoryGenerator,
     )
   }
@@ -1069,21 +1062,20 @@ internal class IrGraphGenerator(
               irGetProperty(irGet(thisReceiverParameter), graphDepProperty),
             )
 
-          val graphDecorator =
-            bindingExpressionDecorator.forGraph(
-              GraphBindingExpressionScope(
-                GraphTraceContextAccessor(
-                  context = this@IrGraphGenerator,
-                  thisReceiver = thisReceiverParameter,
-                  traceContextProperty = traceContextProperty,
-                  shardContext = null,
-                ),
-              ),
+          if (traceContextProperty == null) {
+            return@run provider
+          }
+
+          val emitter =
+            RuntimeTraceEmitter(
+              this@IrGraphGenerator,
+              thisReceiverParameter,
+              traceContextProperty,
             )
 
           // Later reads use ProviderExpressionOrigin.ProviderProperty and intentionally skip
           // decoration, so this initializer is where the local @Includes provider gets traced.
-          graphDecorator.decorateProviderExpression(
+          emitter.traceProviderExpression(
             provider,
             ProviderExpressionRequest(
               contextualTypeKey = graphDepProviderContextKey,
@@ -1412,7 +1404,6 @@ internal class IrGraphGenerator(
   private fun processShards(
     shardResult: ShardResult,
     shardFields: IntObjectMap<IrProperty>,
-    ancestorGraphProperties: Map<IrTypeKey, List<IrProperty>>,
     expressionGeneratorFactory: GraphExpressionGenerator.Factory,
     thisReceiverParameter: IrValueParameter,
     constructorStatements: MutableList<InitStatement>,
@@ -1422,7 +1413,6 @@ internal class IrGraphGenerator(
         processShard(
           shard = shard,
           shardFields = shardFields,
-          ancestorGraphProperties = ancestorGraphProperties,
           expressionGeneratorFactory = expressionGeneratorFactory,
           thisReceiverParameter = thisReceiverParameter,
           constructorStatements = constructorStatements,
@@ -1439,25 +1429,15 @@ internal class IrGraphGenerator(
   private fun processShard(
     shard: Shard,
     shardFields: IntObjectMap<IrProperty>,
-    ancestorGraphProperties: Map<IrTypeKey, List<IrProperty>>,
     expressionGeneratorFactory: GraphExpressionGenerator.Factory,
     thisReceiverParameter: IrValueParameter,
     constructorStatements: MutableList<InitStatement>,
   ) {
-    val targetThisReceiver = shard.shardClass.thisReceiverOrFail
-
-    // Create shard expression context for property access (only for nested shards)
     val shardExprContext =
-      if (!shard.isGraphAsShard) {
-        ShardExpressionContext(
-          graphProperty = shard.graphProperty,
-          shardThisReceiver = targetThisReceiver,
-          currentShardIndex = shard.index,
-          shardFields = shardFields,
-          ancestorGraphProperties = ancestorGraphProperties,
-        )
+      if (shard.isGraphAsShard) {
+        ReceiverScope.Graph
       } else {
-        null
+        ReceiverScope.Shard(checkNotNull(shardFields[shard.index]), shard.graphProperty)
       }
 
     // Collected IDs also cover shared included-accessor providers in normal mode.
@@ -1512,7 +1492,7 @@ internal class IrGraphGenerator(
     // separate init functions.
     val shardGraphParam = shard.graphParam
     val constructorExprContext =
-      if (shardExprContext != null && shardGraphParam != null) {
+      if (shardGraphParam != null) {
         shardExprContext.withGraphValue(shardGraphParam)
       } else {
         shardExprContext
@@ -1612,8 +1592,8 @@ internal class IrGraphGenerator(
   /** Collects property initializers for a single shard. */
   private fun collectShardPropertyInitializers(
     shard: Shard,
-    shardExprContext: ShardExpressionContext?,
-    fieldInitContext: ShardExpressionContext?,
+    shardExprContext: ReceiverScope,
+    fieldInitContext: ReceiverScope,
     expressionGeneratorFactory: GraphExpressionGenerator.Factory,
     shardPropertyInitializers: MutableList<Pair<IrProperty, PropertyInitializer>>,
     shardPropertiesToTypeKeys: MutableMap<IrProperty, IrTypeKey>,
@@ -1671,7 +1651,7 @@ internal class IrGraphGenerator(
             }
           val provider =
             expressionGeneratorFactory
-              .create(thisReceiver, shardContext = expressionContext)
+              .create(thisReceiver, receiverScope = expressionContext)
               .generateBindingCode(
                 binding,
                 providerKey,
@@ -1711,7 +1691,7 @@ internal class IrGraphGenerator(
               createIrBuilder(symbol).run {
                 val initExpr =
                   expressionGeneratorFactory
-                    .create(dispatchReceiverParameter!!, shardContext = shardExprContext)
+                    .create(dispatchReceiverParameter!!, receiverScope = shardExprContext)
                     .generateBindingCode(
                       binding = binding,
                       contextualTypeKey = contextKey,
@@ -1762,7 +1742,7 @@ internal class IrGraphGenerator(
           } else {
             { thisReceiver: IrValueParameter, fieldInitKey: IrTypeKey ->
               expressionGeneratorFactory
-                .create(thisReceiver, shardContext = fieldInitContext)
+                .create(thisReceiver, receiverScope = fieldInitContext)
                 .generateBindingCode(
                   binding,
                   contextualTypeKey = contextKey,
@@ -1790,7 +1770,7 @@ internal class IrGraphGenerator(
             createIrBuilder(getter.symbol).run {
               val expression =
                 expressionGeneratorFactory
-                  .create(getter.dispatchReceiverParameter!!, shardContext = shardExprContext)
+                  .create(getter.dispatchReceiverParameter!!, receiverScope = shardExprContext)
                   .generateBindingCode(binding, contextKey, accessType, contextKey.typeKey)
                   .applyScoping()
               irExprBodySafe(expression)
@@ -1810,7 +1790,7 @@ internal class IrGraphGenerator(
   /** Applies chunking logic to shard property initializers. */
   private fun generateShardChunking(
     shard: Shard,
-    shardExprContext: ShardExpressionContext?,
+    shardExprContext: ReceiverScope,
     expressionGeneratorFactory: GraphExpressionGenerator.Factory,
     shardPropertyInitializers: List<Pair<IrProperty, PropertyInitializer>>,
     shardPropertiesToTypeKeys: Map<IrProperty, IrTypeKey>,
@@ -2033,7 +2013,7 @@ internal class IrGraphGenerator(
                   switchingId = switchingId,
                   switchingProviders = switchingProviders,
                   thisReceiver = thisReceiver,
-                  shardExprContext = null,
+                  shardExprContext = ReceiverScope.Graph,
                   expressionGeneratorFactory = expressionGeneratorFactory,
                   fieldInitKey = deferredTypeKey,
                   applyScoping = binding.isScoped(),
@@ -2178,7 +2158,7 @@ internal class IrGraphGenerator(
     switchingId: Int?,
     switchingProviders: GeneratedSwitchingProviders,
     thisReceiver: IrValueParameter,
-    shardExprContext: ShardExpressionContext?,
+    shardExprContext: ReceiverScope,
     expressionGeneratorFactory: GraphExpressionGenerator.Factory,
     fieldInitKey: IrTypeKey,
     applyScoping: Boolean,
@@ -2197,7 +2177,7 @@ internal class IrGraphGenerator(
               BindingExpressionGenerator.AccessType.PROVIDER
             }
           expressionGeneratorFactory
-            .create(thisReceiver, shardContext = shardExprContext)
+            .create(thisReceiver, receiverScope = shardExprContext)
             .generateBindingCode(
               binding = binding,
               contextualTypeKey = contextKey,

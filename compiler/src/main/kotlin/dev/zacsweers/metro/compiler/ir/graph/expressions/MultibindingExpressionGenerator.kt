@@ -16,7 +16,7 @@ import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext.MultibindingChunk
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
-import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardExpressionContext
+import dev.zacsweers.metro.compiler.ir.graph.ReceiverScope
 import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLambda
@@ -75,12 +75,12 @@ import org.jetbrains.kotlin.types.Variance
 internal class MultibindingExpressionGenerator(
   private val parentGenerator: GraphExpressionGenerator,
   private val factory: GraphExpressionGenerator.Factory,
-  private val shardContext: ShardExpressionContext?,
+  private val receiverScope: ReceiverScope,
 ) :
   BindingExpressionGenerator<IrBinding.Multibinding>(
     parentGenerator,
     parentGenerator,
-    parentGenerator.expressionDecorator,
+    parentGenerator.tracing,
   ) {
   override val thisReceiver: IrValueParameter
     get() = parentGenerator.thisReceiver
@@ -115,7 +115,7 @@ internal class MultibindingExpressionGenerator(
         contextualTypeKey.stripIfLazy().wrapInProvider()
       }
 
-    if (accessType == AccessType.INSTANCE && expressionDecorator.decoratesExpressions) {
+    if (accessType == AccessType.INSTANCE && tracing != null) {
       // Runtime tracing decorates provider expressions with TracedProvider. Use that route for
       // direct multibinding access too, so aggregate and element spans are traced by providers
       // instead of nesting trace lambdas around generated buildSet/buildMap lambdas.
@@ -203,17 +203,13 @@ internal class MultibindingExpressionGenerator(
 
   private fun canReuseAncestorChunks(): Boolean {
     // Traced entries must record spans against the graph that requested the collection.
-    if (factory.node.parentGraph == null || expressionDecorator.decoratesExpressions) {
+    if (factory.node.parentGraph == null || tracing != null) {
       return false
     }
 
     // A self-contained shard has no path to the parent graph.
-    val context = shardContext ?: return true
-    if (context.parentShardIndex != null) {
-      return context.shardGraphProperty != null
-    }
-
-    return context.graphProperty != null
+    val shard = receiverScope.shard ?: return true
+    return shard.graphProperty != null
   }
 
   /** Calls an ancestor's helper with the graph or shard instance it reads its entries from. */
@@ -296,12 +292,12 @@ internal class MultibindingExpressionGenerator(
       }
     val target = helper.addValueParameter("builder", builder.type)
 
-    val graphValue = shardContext?.graphValue
+    val graphValue = receiverScope.graphValue
     val context =
       if (graphValue != null) {
-        shardContext.withGraphValue(helper.addValueParameter("graph", graphValue.type))
+        receiverScope.withGraphValue(helper.addValueParameter("graph", graphValue.type))
       } else {
-        shardContext
+        receiverScope
       }
 
     helper.buildBlockBody {
@@ -323,7 +319,7 @@ internal class MultibindingExpressionGenerator(
     }
 
     // Children hold their parent graph and its shards. A switching provider is a local receiver.
-    val isSwitchingProvider = shardContext?.isSwitchingProvider == true
+    val isSwitchingProvider = receiverScope is ReceiverScope.SwitchingProvider
     val canUseAncestorReceiver = helper.typeParameters.isEmpty() && !isSwitchingProvider
     if (factory.node.hasExtensions && canUseAncestorReceiver) {
       factory.bindingPropertyContext.registerChunk(
@@ -332,7 +328,7 @@ internal class MultibindingExpressionGenerator(
           function = helper,
           keys = chunk.map { it.typeKey },
           ownerGraphKey = factory.node.typeKey,
-          shardProperty = shardContext?.shardFields?.get(shardContext.currentShardIndex),
+          shardProperty = receiverScope.shard?.field,
           needsGraphParameter = graphValue != null,
         ),
       )
@@ -1238,10 +1234,6 @@ internal class MultibindingExpressionGenerator(
 
     return listOf(key, value)
   }
-
-  /** True when generated expressions should flow through decorator hooks before being returned. */
-  private val GraphBindingExpressionDecorator.decoratesExpressions: Boolean
-    get() = this !== GraphBindingExpressionDecorator.None
 
   /**
    * Function symbols needed to materialize an empty `Map*Factory`. [empty] is null when the

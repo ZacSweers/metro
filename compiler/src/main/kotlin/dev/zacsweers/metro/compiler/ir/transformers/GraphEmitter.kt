@@ -26,7 +26,6 @@ import dev.zacsweers.metro.compiler.ir.getOrCreateGraphFactoryImplClassShell
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext
 import dev.zacsweers.metro.compiler.ir.graph.GraphNode
 import dev.zacsweers.metro.compiler.ir.graph.IrGraphGenerator
-import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionDecorator
 import dev.zacsweers.metro.compiler.ir.graph.irInitializedGraph
 import dev.zacsweers.metro.compiler.ir.graphFactoryGetterOrNull
 import dev.zacsweers.metro.compiler.ir.implements
@@ -76,7 +75,6 @@ import org.jetbrains.kotlin.ir.util.remapTypes
 internal class GraphEmitter(
   context: IrMetroContext,
   private val metroDeclarations: MetroDeclarations,
-  private val bindingExpressionDecorator: BindingExpressionDecorator,
   private val runtimeTracingAvailability: RuntimeTracingAvailability,
   traceScope: TraceScope,
 ) : IrMetroContext by context, TraceScope by traceScope {
@@ -118,7 +116,6 @@ internal class GraphEmitter(
               sealResult = validationResult.sealResult,
               metroDeclarations = metroDeclarations,
               graphExtensionGenerator = validationResult.graphExtensionGenerator,
-              bindingExpressionDecorator = bindingExpressionDecorator,
               runtimeTracingAvailability = runtimeTracingAvailability,
               parentBindingContext = parentBindingContext,
             )

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
-import androidx.collection.MutableObjectIntMap
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
@@ -25,7 +24,6 @@ import org.jetbrains.kotlin.ir.types.IrType
  *   dependency.
  * @property shardProperty If non-null, the property lives in a shard class and must be accessed
  *   through this shard property (e.g., `graph.shard1.providerProperty`)
- * @property shardIndex If non-null, the index of the shard containing this property
  * @property ownerGraphKey If non-null, this property was found in an ancestor context with this
  *   graph key. Used to determine if ancestor chain access is needed.
  */
@@ -34,7 +32,6 @@ internal data class BindingProperty(
   val storedKey: IrContextualTypeKey,
   val isIncludedAccessor: Boolean,
   val shardProperty: IrProperty? = null,
-  val shardIndex: Int? = null,
   val ownerGraphKey: IrTypeKey? = null,
 )
 
@@ -62,7 +59,6 @@ internal class BindingPropertyContext(
 ) {
   private val properties = mutableMapOf<IrContextualTypeKey, IrProperty>()
   private val shardProperties = mutableMapOf<IrContextualTypeKey, IrProperty>()
-  private val shardIndices = MutableObjectIntMap<IrContextualTypeKey>()
 
   /** A builder helper and the graph or shard instance it reads its entries from. */
   class MultibindingChunk(
@@ -275,14 +271,10 @@ internal class BindingPropertyContext(
     key: IrContextualTypeKey,
     property: IrProperty,
     shardProperty: IrProperty? = null,
-    shardIndex: Int? = null,
   ) {
     properties[key] = property
     if (shardProperty != null) {
       shardProperties[key] = shardProperty
-    }
-    if (shardIndex != null) {
-      shardIndices[key] = shardIndex
     }
   }
 
@@ -311,7 +303,6 @@ internal class BindingPropertyContext(
         storedKey = storedKey,
         isIncludedAccessor = binding is IrBinding.GraphDependency && binding.getter != null,
         shardProperty = shardProperties[storedKey],
-        shardIndex = shardIndices.getOrDefault(storedKey, -1).takeUnless { it == -1 },
       )
     }
 

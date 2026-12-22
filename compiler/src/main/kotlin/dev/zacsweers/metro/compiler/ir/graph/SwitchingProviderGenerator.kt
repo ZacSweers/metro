@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
-import androidx.collection.emptyIntObjectMap
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.NameAllocator
@@ -16,7 +15,6 @@ import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphExpressionGenerator
-import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardExpressionContext
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
@@ -96,7 +94,7 @@ internal class SwitchingProviderGenerator(
   private val switchingBindings: List<SwitchingBinding>,
   private val isSuspend: Boolean,
   private val expressionGeneratorFactory: GraphExpressionGenerator.Factory,
-  private val shardExprContext: ShardExpressionContext?,
+  private val shardExprContext: ReceiverScope,
   private val classNameAllocator: NameAllocator,
 ) : IrMetroContext by metroContext {
 
@@ -501,23 +499,6 @@ internal class SwitchingProviderGenerator(
     typeParam: IrTypeParameter,
   ): IrExpression =
     with(scope) {
-      // Create a ShardExpressionContext for SwitchingProvider that ensures all property access
-      // goes through the graph property
-      val switchingProviderContext =
-        ShardExpressionContext(
-          graphProperty = graphProperty,
-          shardThisReceiver = switchingProviderThisReceiver,
-          currentShardIndex = ShardExpressionContext.SWITCHING_PROVIDER_SHARD_INDEX,
-          // Inherit shard fields from the parent context if we're in a shard
-          shardFields = shardExprContext?.shardFields ?: emptyIntObjectMap(),
-          ancestorGraphProperties = shardExprContext?.ancestorGraphProperties ?: emptyMap(),
-          // For SwitchingProvider inside a shard, include the shard's graph property for
-          // cross-shard access (this.graph.shardGraphProperty.shardField.property)
-          shardGraphProperty = shardExprContext?.graphProperty,
-          // Track which shard we're inside for same-shard optimization
-          parentShardIndex = shardExprContext?.currentShardIndex,
-        )
-
       // Hoist `this.id` into a local so the JVM backend recognises the dense int-equals branches
       // and lowers them to `tableswitch` instead of a chain of `if_icmpne` re-fetches.
       return irBlock(resultType = typeParam.defaultType) {
@@ -534,7 +515,7 @@ internal class SwitchingProviderGenerator(
             value = irGetProperty(irGet(switchingProviderThisReceiver), graphProperty),
             nameHint = MetroIds.StringNames.GRAPH,
           )
-        val branchContext = switchingProviderContext.withGraphValue(graphLocal)
+        val branchContext = ReceiverScope.SwitchingProvider(shardExprContext.shard, graphLocal)
 
         val branches = ArrayList<IrBranch>(bindings.size + 1)
 
@@ -584,21 +565,21 @@ internal class SwitchingProviderGenerator(
   private fun IrBuilderWithScope.generateBindingExpression(
     switchingBinding: SwitchingBinding,
     switchingProviderThisReceiver: IrValueParameter,
-    switchingProviderContext: ShardExpressionContext,
+    switchingProviderContext: ReceiverScope.SwitchingProvider,
   ): IrExpression {
     // Use the expression generator to create the binding code
     // For SwitchingProvider, we always want INSTANCE access type since we're creating the
     // binding instance directly (the Provider wrapping is handled by the SwitchingProvider itself)
-    //
-    // We pass the SwitchingProvider's dispatch receiver and a ShardExpressionContext configured
-    // with isSwitchingProvider=true so that all property access goes through this.graph
     //
     // Strip outer scalar wrapping from contextKey since the property stores Provider<T> but
     // we want to generate the T instance (the SwitchingProvider itself provides the Provider
     // wrapper)
     val instanceContextKey = switchingBinding.contextKey.canonicalize()
     return expressionGeneratorFactory
-      .create(thisReceiver = switchingProviderThisReceiver, shardContext = switchingProviderContext)
+      .create(
+        thisReceiver = switchingProviderThisReceiver,
+        receiverScope = switchingProviderContext,
+      )
       .generateBindingCode(
         binding = switchingBinding.binding,
         contextualTypeKey = instanceContextKey,

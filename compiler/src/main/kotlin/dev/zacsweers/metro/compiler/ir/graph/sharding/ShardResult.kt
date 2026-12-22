@@ -36,7 +36,6 @@ internal data class ShardResult(
           key = shardProperty.contextKey,
           property = shardProperty.property,
           shardProperty = shardField,
-          shardIndex = if (shard.isGraphAsShard) null else shard.index,
         )
       }
     }
