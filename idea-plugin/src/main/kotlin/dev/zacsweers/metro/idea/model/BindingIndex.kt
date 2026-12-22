@@ -205,6 +205,16 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     }
   }
 
+  /** Accessors expose only direct keys. Private elements of a collection keep their own keys. */
+  internal fun privateBindingsForKey(key: KaTypeKey, plan: GraphQueryPlan): List<KaBinding> {
+    val candidates = lookups.bindingsByKey[key] ?: return emptyList()
+    if (candidates.none { it.isGraphPrivate }) {
+      return emptyList()
+    }
+
+    return candidates.filter { it.isGraphPrivate && isBindingInContext(it, plan) }
+  }
+
   /** Whether any generic provider or binds declaration exists. Most projects have none. */
   internal val hasGenericBindings: Boolean
     get() = lookups.genericBindingsByRawKey.isNotEmpty()

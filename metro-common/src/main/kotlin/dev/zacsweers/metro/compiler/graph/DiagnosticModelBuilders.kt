@@ -84,6 +84,26 @@ public fun BaseBindingStack<*, *, *, *, *>.toChainSection(): DiagnosticSection.C
   return if (items.size < 2) null else DiagnosticSection.Chain(items)
 }
 
+/** A private `@Multibinds` declaration can request its own collection inside the graph. */
+public inline fun privateBindingAccessorDiagnostic(
+  hasPrivateBinding: Boolean,
+  declaresPrivateMultibinds: Boolean,
+  renderKey: () -> String,
+): MetroDiagnostic? {
+  if (!hasPrivateBinding || declaresPrivateMultibinds) {
+    return null
+  }
+
+  return MetroDiagnostic(
+    id = MetroDiagnosticId.PRIVATE_BINDING_ERROR,
+    severity = MetroSeverity.ERROR,
+    title =
+      textOf(
+        "Cannot expose @GraphPrivate binding '${renderKey()}' as a graph accessor. @GraphPrivate bindings are confined to the graph they are provided in.",
+      ),
+  )
+}
+
 /** Shows the two declarations that disagree about whether a collection may be empty. */
 public fun conflictingMultibindsDiagnostic(
   typeKey: BaseTypeKey<*, *, *>,

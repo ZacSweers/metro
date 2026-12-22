@@ -14,6 +14,7 @@ import org.jetbrains.kotlin.diagnostics.KtDiagnosticFactory1
 internal fun MetroDiagnostics.factoryFor(id: MetroDiagnosticId): KtDiagnosticFactory1<String> =
   when (id) {
     MetroDiagnosticId.MISSING_BINDING -> MISSING_BINDING
+    MetroDiagnosticId.PRIVATE_BINDING_ERROR -> PRIVATE_BINDING_ERROR
     MetroDiagnosticId.DUPLICATE_BINDING -> DUPLICATE_BINDING
     MetroDiagnosticId.DEPENDENCY_CYCLE -> GRAPH_DEPENDENCY_CYCLE
     MetroDiagnosticId.DUPLICATE_MAP_KEYS -> DUPLICATE_MAP_KEY

@@ -35,12 +35,14 @@ import dev.zacsweers.metro.compiler.graph.disambiguateIncompatibleScopes
 import dev.zacsweers.metro.compiler.graph.duplicateMapKeysDiagnostic
 import dev.zacsweers.metro.compiler.graph.emptyMultibindingDiagnostic
 import dev.zacsweers.metro.compiler.graph.incompatibleScopeDiagnostic
+import dev.zacsweers.metro.compiler.graph.privateBindingAccessorDiagnostic
 import dev.zacsweers.metro.compiler.graph.putGraphRoot
 import dev.zacsweers.metro.compiler.graph.toText
 import dev.zacsweers.metro.compiler.graph.toTraceSection
 import dev.zacsweers.metro.compiler.graph.unwrappedMapKeysNote
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.idea.model.BindingResolutionSession
+import dev.zacsweers.metro.idea.model.ConsumerEntry
 import dev.zacsweers.metro.idea.model.GraphContext
 import dev.zacsweers.metro.idea.model.GraphQueryContext
 import dev.zacsweers.metro.idea.model.KaAnnotationSnapshot
@@ -232,10 +234,13 @@ internal class KaBindingGraph(
       // Union with any default already on the key so a defaulted context key never turns required.
       val contextKey =
         consumer.contextKey.withDefault(consumer.isOptional || consumer.contextKey.hasDefault)
-      roots.putGraphRoot(
-        contextKey,
-        KaBindingStack.Entry.requestedAt(contextKey, consumer, graphName, sources.name(consumer)),
-      )
+      val request =
+        KaBindingStack.Entry.requestedAt(contextKey, consumer, graphName, sources.name(consumer))
+      if (consumer.graphRequestKind == ConsumerEntry.GraphRequestKind.ACCESSOR) {
+        checkPrivateBindingAccessor(consumer, request)
+      }
+
+      roots.putGraphRoot(contextKey, request)
     }
 
     // FIR checks graph request sites independently, before missing-binding resolution. Keep each
@@ -286,6 +291,26 @@ internal class KaBindingGraph(
     } finally {
       _bindingLookup = null
     }
+  }
+
+  /** Check every accessor before multiple requests for a key share a graph root. */
+  private fun checkPrivateBindingAccessor(consumer: ConsumerEntry, request: KaBindingStack.Entry) {
+    val bindings = index.privateBindingsForKey(consumer.key, bindingLookup.queryPlan)
+    val source = consumer.sourceIdentity
+    val declaresPrivateMultibinds =
+      source != null &&
+        bindings.any {
+          it is KaBinding.Multibinding && index.sourceIdentityFor(it) == source
+        }
+    val diagnostic =
+      privateBindingAccessorDiagnostic(
+        hasPrivateBinding = bindings.isNotEmpty(),
+        declaresPrivateMultibinds = declaresPrivateMultibinds,
+      ) {
+        consumer.key.render(short = false)
+      } ?: return
+
+    diagnostics += KaGraphDiagnostic(diagnostic, listOf(request))
   }
 
   override fun report(

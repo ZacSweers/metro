@@ -3196,6 +3196,117 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     )
   }
 
+  fun testGraphPrivateAccessorInDeclaringGraph() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val text: String
+
+          @GraphPrivate @Provides fun provideString(): String = "hello"
+        }
+        """,
+      )
+
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.PRIVATE_BINDING_ERROR, diagnostic.id)
+    assertEquals("text", (diagnostic.stack.single().pointer?.element as? KtDeclaration)?.name)
+  }
+
+  fun testPrivateMultibindsDeclarationInDeclaringGraph() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          @GraphPrivate @Multibinds val entries: Set<String>
+
+          @Provides @IntoSet fun entry(): String = "hello"
+        }
+        """,
+      )
+
+    assertTrue(result.diagnostics.isEmpty())
+  }
+
+  fun testPrivateBindingReportsEachAccessorForTheSameKey() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val first: String
+          fun second(): String
+
+          @GraphPrivate @Provides fun secret(): String = "secret"
+        }
+        """,
+      )
+
+    val accessors =
+      result.diagnostics.map { diagnostic ->
+        assertEquals(MetroDiagnosticId.PRIVATE_BINDING_ERROR, diagnostic.id)
+        (diagnostic.stack.single().pointer?.element as? KtDeclaration)?.name
+      }
+    assertEquals(setOf("first", "second"), accessors.toSet())
+  }
+
+  fun testPrivateMultibindsCannotBeExposedByAnotherAccessor() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          @GraphPrivate @Multibinds(allowEmpty = true) val entries: Set<String>
+          val exposed: Set<String>
+        }
+        """,
+      )
+
+    val diagnostic = result.diagnostics.single()
+    assertEquals(MetroDiagnosticId.PRIVATE_BINDING_ERROR, diagnostic.id)
+    assertEquals("exposed", (diagnostic.stack.single().pointer?.element as? KtDeclaration)?.name)
+  }
+
+  fun testGraphPrivateFactoryInputCannotBeExposed() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val text: String
+
+          @DependencyGraph.Factory
+          interface Factory {
+            fun create(@GraphPrivate @Provides text: String): AppGraph
+          }
+        }
+        """,
+      )
+
+    assertEquals(listOf(MetroDiagnosticId.PRIVATE_BINDING_ERROR), result.diagnostics.map { it.id })
+  }
+
+  fun testPrivateQualifiedBindingDoesNotHideAnUnqualifiedBindingOrPublicAlias() {
+    val result =
+      validate(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          val text: String
+          val alias: CharSequence
+
+          @GraphPrivate @Provides @Named("private") fun secret(): String = "private"
+          @Provides fun publicText(): String = "public"
+          @Binds fun alias(@Named("private") secret: String): CharSequence
+        }
+        """,
+      )
+
+    assertTrue(result.diagnostics.toString(), result.diagnostics.isEmpty())
+  }
+
   fun testGraphPrivateParentBindingIsNotVisibleToChild() {
     val result =
       validate(
