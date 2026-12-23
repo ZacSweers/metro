@@ -143,6 +143,37 @@ class ClassIdUtilsTest {
   }
 
   @Test
+  fun shortenedScopedWrappersKeepDistinctFactoryNames() {
+    val limit = 96
+    val source = classId("Store".repeat(40))
+    val scope = classId("AppScope")
+    val container = MetroContributions.containerObjectClassId(source, scope, limit)
+
+    // The suffix can disappear when the complete factory name exceeds the class name limit.
+    fun factory(wrapsSingleBinding: Boolean): ClassId {
+      val function =
+        contributionProviderFunctionName(
+          parentClassId = container,
+          legacyName = "provide${source.shortClassName}AsReader",
+          contributingClassId = source,
+          scopeClassId = scope,
+          kind = "binding",
+          boundClassId = classId("Reader"),
+          nullable = false,
+          boundType = { null },
+          qualifier = null,
+          mapKey = null,
+          maxBytes = limit,
+          wrapsSingleBinding = wrapsSingleBinding,
+        )
+
+      return providerFactoryClassId(container, function, limit)
+    }
+
+    assertThat(factory(wrapsSingleBinding = true)).isNotEqualTo(factory(wrapsSingleBinding = false))
+  }
+
+  @Test
   fun `shortened nested holders distinguish names with equal String hashes`() {
     val outer = "Outer".repeat(30)
     val first = classId("$outer.Aa")
