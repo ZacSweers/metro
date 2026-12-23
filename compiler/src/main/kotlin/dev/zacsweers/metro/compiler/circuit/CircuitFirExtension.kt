@@ -560,9 +560,12 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
   }
 }
 
-/** Use the same injectable constructor for parameter validation and factory generation. */
+/**
+ * Use the same injectable constructor for parameter validation and factory generation. Circuit
+ * requires explicit injection even when contributions imply injection elsewhere.
+ */
 internal fun FirClassSymbol<*>.circuitInjectConstructors(session: FirSession) =
-  findInjectConstructorsImpl(session, session.classIds.circuitInjectAnnotations, checkClass = true)
+  findInjectConstructorsImpl(session, session.classIds.allInjectAnnotations, checkClass = true)
 
 private data class AnnotatedCircuitClass(
   val symbol: FirRegularClassSymbol,

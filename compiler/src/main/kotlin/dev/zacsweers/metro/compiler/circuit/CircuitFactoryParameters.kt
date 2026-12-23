@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
-import dev.zacsweers.metro.compiler.ClassIds
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
@@ -29,10 +28,6 @@ internal enum class InstantiationType {
     }
   }
 }
-
-/** Circuit requires explicit injection even when contributions imply injection elsewhere. */
-internal val ClassIds.circuitInjectAnnotations: Set<ClassId>
-  get() = allInjectAnnotations
 
 /** Where a generated factory gets an argument for the source constructor or function. */
 internal enum class CircuitParameterSource(val runtimeName: Name? = null) {

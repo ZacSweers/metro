@@ -333,7 +333,7 @@ context(context: IrAnnotationContext)
 private fun IrClass.circuitInjectConstructor(classIds: ClassIds): IrConstructor? =
   findInjectableConstructor(
     onlyUsePrimaryConstructor = false,
-    injectAnnotations = classIds.circuitInjectAnnotations,
+    injectAnnotations = classIds.allInjectAnnotations,
   )
 
 private class CircuitIrFactoryDeclarationGenerator(
