@@ -28,6 +28,7 @@ import dev.zacsweers.metro.idea.index.LibraryGraphDiscovery
 import dev.zacsweers.metro.idea.index.LibraryIndexPostProcessor
 import dev.zacsweers.metro.idea.index.SourceClassBindingPostProcessor
 import dev.zacsweers.metro.idea.index.SourceClassDependencies
+import dev.zacsweers.metro.idea.index.dynamicGraphCallNames
 import dev.zacsweers.metro.idea.model.BindingIndex
 import dev.zacsweers.metro.idea.model.BindingIndexBuilder
 import dev.zacsweers.metro.idea.model.ClassBindingIdentity
@@ -700,18 +701,7 @@ internal class ResolutionSnapshotBuilder(
     }
     if (hasRelevantAnnotation) return true
 
-    val dynamicGraphNames = buildSet {
-      for (callableId in DYNAMIC_GRAPH_CALLABLES.keys) {
-        ProgressManager.checkCanceled()
-        add(callableId.callableName.asString())
-        for (directive in file.importDirectives) {
-          ProgressManager.checkCanceled()
-          if (directive.importedFqName == callableId.asSingleFqName()) {
-            directive.aliasName?.let(::add)
-          }
-        }
-      }
-    }
+    val dynamicGraphNames = file.dynamicGraphCallNames()
     var hasDynamicGraphCall = false
     PsiTreeUtil.processElements(file) { element ->
       ProgressManager.checkCanceled()
