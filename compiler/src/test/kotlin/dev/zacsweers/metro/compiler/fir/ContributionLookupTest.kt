@@ -11,10 +11,16 @@ import dev.zacsweers.metro.compiler.circuit.CircuitDiagnostics
 import dev.zacsweers.metro.compiler.circuit.CircuitFirExtension
 import dev.zacsweers.metro.compiler.circuit.CircuitSymbols
 import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
+import dev.zacsweers.metro.compiler.fir.generators.InjectedClassFirGenerator.InjectedClass
 import dev.zacsweers.metro.compiler.hilt.HiltSessionComponent
 import dev.zacsweers.metro.compiler.hilt.hilt
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.test.assertFails
+import kotlin.test.assertSame
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
 import org.jetbrains.kotlin.config.CompilerConfiguration
+import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.SessionConfiguration
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
@@ -26,6 +32,10 @@ import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.resolve.providers.impl.FirProviderImpl
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.scopes.kotlinScopeProvider
+import org.jetbrains.kotlin.fir.symbols.SymbolInternals
+import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
+import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
+import org.jetbrains.kotlin.fir.types.FirUserTypeRef
 import org.jetbrains.kotlin.name.ClassId
 import org.junit.Test
 
@@ -119,6 +129,69 @@ class ContributionLookupTest : MetroCompilerTest() {
     session.register(FirSymbolProvider::class, symbols)
     assertThat(hilt.getContributions(scope))
       .containsExactly(GraphContribution.Supertype(ClassId.fromString("test/UserEntryPoint")))
+  }
+
+  @Test
+  fun canceledParentLookupRetriesInTheSameSession() {
+    val retry = factoryLookup()
+
+    // Kotlin compile testing only exposes the unshaded IntelliJ API at runtime.
+    val processCanceled =
+      Class.forName("com.intellij.openapi.progress.ProcessCanceledException")
+        .getConstructor()
+        .newInstance() as Exception
+
+    for (cancellation in listOf(processCanceled, CancellationException("Canceled"))) {
+      assertSame(cancellation, assertFails { retry { throw cancellation } })
+    }
+
+    val fresh = factoryLookup()
+    val expected = fresh(null)
+    assertThat(expected).isEqualTo(ClassKind.CLASS)
+    assertThat(retry(null)).isEqualTo(expected)
+  }
+
+  @Test
+  fun incompleteParentDuringIndexingDoesNotPreventFactoryGeneration() {
+    val lookup = factoryLookup()
+    assertThat(lookup { error("Incomplete supertype") }).isEqualTo(ClassKind.OBJECT)
+    assertThat(lookup(null)).isEqualTo(ClassKind.CLASS)
+  }
+
+  /** Restore the written supertype so the IDE lookup runs before FIR resolves the parent. */
+  @OptIn(SymbolInternals::class)
+  private fun factoryLookup(): (CompatTypeResolver?) -> ClassKind {
+    val session =
+      compileForLookup(
+        source(
+          """
+          @HasMemberInjections
+          abstract class Parent {
+            @Inject lateinit var value: String
+          }
+
+          @Inject class Child : Parent()
+          """
+            .trimIndent(),
+        ),
+      )
+    val child =
+      session.symbolProvider.getClassLikeSymbolByClassId(ClassId.fromString("test/Child"))
+        as FirRegularClassSymbol
+    val injected =
+      InjectedClass(
+        session,
+        child,
+        isConstructorInjected = true,
+        constructorParameters = emptyList(),
+        isAssistedInject = false,
+      )
+
+    val parent = child.fir.superTypeRefs.single() as FirResolvedTypeRef
+    child.fir.replaceSuperTypeRefs(listOf(parent.delegatedTypeRef as FirUserTypeRef))
+
+    val resolved = CompatTypeResolver { parent }
+    return { resolver -> injected.factoryKind(session, resolver ?: resolved, isIde = true) }
   }
 
   private fun compileForLookup(vararg sources: SourceFile): FirSession {
