@@ -16,6 +16,7 @@ import dev.zacsweers.metro.idea.index.SourceClassDependencies
 import dev.zacsweers.metro.idea.index.restoreClassType
 import dev.zacsweers.metro.idea.index.typeSnapshot
 import dev.zacsweers.metro.idea.model.DeclarationResolutionScope
+import dev.zacsweers.metro.idea.model.GraphPath
 import dev.zacsweers.metro.idea.model.GraphQueryContext
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaTypeArgumentSnapshot
@@ -733,6 +734,114 @@ class MetroIndexDependenciesTest : BasePlatformTestCase() {
         resolution.perContext.values.map { bindings -> bindings.map { it.label } },
       )
       assertFalse(session.hasComputedContextsFor(unrelatedGraph))
+    }
+  }
+
+  fun testExactGraphPathChecksOnlyTheRequestedChain() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @GraphExtension interface Leaf
+        @GraphExtension interface Left { val leaf: Leaf }
+        @GraphExtension interface Right { val leaf: Leaf }
+        @GraphExtension interface Middle {
+          val left: Left
+          val right: Right
+        }
+
+        @GraphExtension interface First { val middle: Middle }
+        @GraphExtension interface Second { val middle: Middle }
+        @ContributesTo(AppScope::class) interface Branches {
+          val first: First
+          val second: Second
+        }
+
+        @DependencyGraph(AppScope::class) interface Root
+        @DependencyGraph(AppScope::class, excludes = [Branches::class]) interface Excluded
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val graphs = index.graphs.associateBy { it.name }
+    val leaf = graphs.getValue("Leaf")
+    val path = listOf("Leaf", "Right", "Middle", "Second", "Root").map { graphs.getValue(it) }
+    val requested = GraphPath(path.map { it.declarationId })
+
+    index.withResolutionSession { session ->
+      val found = checkNotNull(session.findContext(requested))
+      assertEquals(path, found.chain)
+      assertSame(found, session.findContext(requested))
+
+      val parent = checkNotNull(session.findContext(GraphPath(requested.segments.drop(1))))
+      assertSame(found, session.extensionContextsOf(parent).single())
+      assertFalse(session.hasComputedContextsFor(leaf))
+
+      val all = session.contextsFor(leaf)
+      assertEquals(4, all.size)
+      assertSame(found, all.single { it.path == requested })
+
+      val other = all.first { it.path != requested }
+      assertSame(other, session.findContext(other.path))
+    }
+
+    index.withResolutionSession { session ->
+      val excluded = requested.segments.dropLast(1) + graphs.getValue("Excluded").declarationId
+      assertNull(session.findContext(GraphPath(excluded)))
+      assertFalse(session.hasComputedContextsFor(leaf))
+    }
+  }
+
+  fun testExactGraphPathStopsAtAnOrphanOrCycle() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @GraphExtension interface Orphan
+        @GraphExtension interface A { val b: B }
+        @GraphExtension interface B { val a: A }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val ids = index.graphs.associate { it.name to it.declarationId }
+    val a = ids.getValue("A")
+    val b = ids.getValue("B")
+    val orphan = GraphPath(listOf(ids.getValue("Orphan")))
+    val cycle = GraphPath(listOf(a, b))
+
+    index.withResolutionSession { session ->
+      assertEquals(orphan, session.findContext(orphan)?.path)
+      assertEquals(cycle, session.findContext(cycle)?.path)
+      assertNull(session.findContext(GraphPath(listOf(a))))
+      assertNull(session.findContext(GraphPath(listOf(a, b, a))))
+      assertNull(session.findContext(GraphPath(listOf(a, b.copy(file = null)))))
+    }
+  }
+
+  fun testExactGraphPathKeepsLocalDeclarationsSeparate() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @GraphExtension interface Child
+
+        fun localGraphs() {
+          @DependencyGraph abstract class First { abstract val child: Child }
+          @DependencyGraph abstract class Second { abstract val child: Child }
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val local = index.graphs.filter { it.classId == null }
+    assertEquals(2, local.size)
+    val child = index.graphs.single { it.name == "Child" }
+
+    index.withResolutionSession { session ->
+      val path = GraphPath(listOf(local.first().declarationId))
+      val first = checkNotNull(session.findContext(path))
+      assertSame(first, session.contextsFor(local.first()).single())
+
+      for (graph in local) {
+        val parent = session.contextsFor(graph).single()
+        assertSame(graph, parent.graph)
+        assertEquals(listOf(child, graph), session.extensionContextsOf(parent).single().chain)
+      }
     }
   }
 
