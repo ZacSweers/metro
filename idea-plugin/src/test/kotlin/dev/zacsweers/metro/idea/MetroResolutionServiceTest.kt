@@ -615,6 +615,43 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertEquals(listOf("test.AliasedService"), index.bindings.map { it.typeKey.renderedType })
   }
 
+  fun testGraphTypeAliasNamedInject() {
+    myFixture.addFileToProject(
+      "test/AppGraph.kt",
+      """
+      package test
+
+      typealias Inject = dev.zacsweers.metro.DependencyGraph
+      @Inject interface AppGraph
+      """
+        .trimIndent(),
+    )
+
+    val index = project.service<MetroResolutionService>().awaitIndex(module)
+
+    assertEquals(listOf("AppGraph"), index.graphs.map { it.name })
+    assertTrue(index.bindings.isEmpty())
+  }
+
+  fun testNestedGraphAliasShadowsImportedInject() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        import dev.zacsweers.metro.Inject
+
+        @Inject class Service
+        object Owner {
+          typealias Inject = dev.zacsweers.metro.DependencyGraph
+          @Inject interface AppGraph
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+
+    assertEquals(listOf("AppGraph"), index.graphs.map { it.name })
+    assertEquals(listOf("test.Service"), index.bindings.map { it.typeKey.renderedType })
+  }
+
   fun testGraphDiscoveredThroughAnnotationTypeAliasAfterEdits() {
     val source =
       """
