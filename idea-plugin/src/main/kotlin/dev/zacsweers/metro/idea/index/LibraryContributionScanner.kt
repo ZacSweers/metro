@@ -28,8 +28,10 @@ import dev.zacsweers.metro.idea.model.GraphReference
 import dev.zacsweers.metro.idea.model.HintAvailability
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaGraphDeclaration
+import dev.zacsweers.metro.idea.model.KaTypeKey
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.KaPlatformInterface
+import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.analyze
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
@@ -317,13 +319,14 @@ internal class LibraryContributionScanner(
           null
         }
       val childReference = childType?.graphReference()
+      val contributingClass = originSymbol ?: classSymbol
       val contribution =
         ContributionEntry(
           pointerManager.createSmartPsiElementPointer(contributionAnchor),
           hintScopes,
           contributedClassId,
           hintAvailability,
-          kind = (originSymbol ?: classSymbol).contributionKind(options),
+          kind = contributingClass.contributionKind(options),
           replacementsByScope = replacementsByScope,
           graphExtension = childReference,
           originClassIds = originClassIds,
@@ -406,10 +409,9 @@ internal class LibraryContributionScanner(
         val members =
           (holder.declarations.filterIsInstance<KtCallableDeclaration>() + staticMembers).distinct()
         for (member in members) {
+          val memberSymbol = member.symbol
           val marker =
-            member.symbol.annotations.singleOrNull {
-              it.classId == MetroClassIds.metroContribution
-            }
+            memberSymbol.annotations.singleOrNull { it.classId == MetroClassIds.metroContribution }
           if (marker != null && scopeId !in annotationScopeKeys(marker)) {
             continue
           }
@@ -421,9 +423,17 @@ internal class LibraryContributionScanner(
               continue
             }
 
+            val key =
+              if (marker != null && memberSymbol is KaNamedFunctionSymbol) {
+                contributionKey(data.key, memberSymbol, contributingClass)
+              } else {
+                data.key
+              }
+
             bindings +=
               data.toKaBinding(
                 ptr(member),
+                key = key,
                 originClassId = contributedClassId,
                 implementationName =
                   data.implementationName ?: originClassId?.shortClassName?.asString(),
@@ -438,6 +448,33 @@ internal class LibraryContributionScanner(
       }
       captured()
     }
+
+  /**
+   * Binary aliases and providers can lose `T & Any`. The contributing class keeps it on the
+   * supertype. Use the generated function's type parameters so its dependencies still match.
+   */
+  private fun KaSession.contributionKey(
+    declared: KaTypeKey,
+    function: KaNamedFunctionSymbol,
+    origin: KaNamedClassSymbol,
+  ): KaTypeKey {
+    val parameters = function.typeParameters
+    if (parameters.isEmpty() || parameters.size != origin.typeParameters.size) {
+      return declared
+    }
+
+    val target = declared.type.classId ?: return declared
+    val supertype =
+      origin.superTypes.singleOrNull { (it.fullyExpandedType as? KaClassType)?.classId == target }
+        ?: return declared
+
+    val substitutions =
+      origin.typeParameters.zip(parameters) { parameter, generated ->
+        parameter to typeCreator.typeParameterType(generated)
+      }
+    val type = createSubstitutor(substitutions.toMap()).substitute(supertype)
+    return typeKey(type, declared.qualifier)
+  }
 
   /**
    * Public hints stop at the first module containing the declaration. Internal/private hints retain
