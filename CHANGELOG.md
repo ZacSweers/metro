@@ -79,6 +79,7 @@ Changelog
 - **[IR]** Report a conflict when a contributed interface inherits the graph with different type arguments.
 - **[IR]** Report an error when injected dependencies keep expanding a generic type, such as `Node<T>` requesting `Node<List<T>>`.
 - **[IR]** Shorten dynamic graph class names when the enclosing class leaves too little room.
+- **[IR]** Suspend creators now await graph extension cleanup if the parent closes during synchronous initialization.
 - **[FIR/Circuit]** Report conflicting Circuit factory names when factories are generated entirely in IR.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
