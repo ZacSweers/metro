@@ -155,7 +155,20 @@ class BindingExpressionDepthLimiterTest : DynamicJvmBoxTest() {
 
         fun box(): String {
           val graph = createGraph<Graph>()
-          val getters = graph.javaClass.declaredMethods.filter { it.returnType == Branch::class.java }
+          val impl = graph.javaClass
+
+          // Guard JVM method size before R8. At quarter scale, 1 KiB leaves room for
+          // compiler changes while catching the unsplit tree in the root or any helper.
+          val path = impl.name.replace('.', '/') + ".class"
+          val bytes = checkNotNull(impl.classLoader.getResourceAsStream(path)).use { it.readBytes() }
+          val methods = java.lang.classfile.ClassFile.of().parse(bytes).methods()
+
+          // Abstract bridges have no Code attribute.
+          val code = java.lang.classfile.Attributes.code()
+          val largest = methods.mapNotNull { it.findAttribute(code).orElse(null)?.codeLength() }.max()
+          check(largest <= 1024) { "Largest JVM method before R8 was " + largest + " bytes" }
+
+          val getters = impl.declaredMethods.filter { it.returnType == Branch::class.java }
           check(getters.isNotEmpty())
           check(created == 0)
           val first = graph.root
