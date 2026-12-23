@@ -2770,33 +2770,13 @@ run_compare() {
     # Expand "all" mode to actual mode list
     local modes=$(expand_modes "$COMPARE_MODES")
 
-    # Check if refs are Metro versions or git refs
-    local ref1_is_metro=false
-    local ref2_is_metro=false
-    if is_metro_version "$COMPARE_REF1"; then
-        ref1_is_metro=true
-    fi
-    if is_metro_version "$COMPARE_REF2"; then
-        ref2_is_metro=true
-    fi
-
-    # Validate git refs exist (skip for Metro versions)
-    if [ "$ref1_is_metro" = false ]; then
-        if ! git rev-parse --verify "$COMPARE_REF1" > /dev/null 2>&1; then
-            print_error "Invalid git ref: $COMPARE_REF1"
-            exit 1
-        fi
-    fi
-    if [ "$ref2_is_metro" = false ]; then
-        if ! git rev-parse --verify "$COMPARE_REF2" > /dev/null 2>&1; then
-            print_error "Invalid git ref: $COMPARE_REF2"
-            exit 1
-        fi
-    fi
+    local ref1 ref2
+    ref1=$(resolve_comparison_ref "$COMPARE_REF1") || return 1
+    ref2=$(resolve_comparison_ref "$COMPARE_REF2") || return 1
 
     # Check for uncommitted changes only if we need to checkout git refs
     local needs_git_checkout=false
-    if [ "$ref1_is_metro" = false ] || [ "$ref2_is_metro" = false ]; then
+    if ! is_metro_version "$ref1" || ! is_metro_version "$ref2"; then
         needs_git_checkout=true
         if ! git diff-index --quiet HEAD -- 2>/dev/null; then
             print_error "You have uncommitted changes. Please commit or stash them before comparing."
@@ -2838,10 +2818,16 @@ run_compare() {
     fi
 
     # Run benchmarks for ref1 (baseline) - run all modes
-    run_benchmarks_for_ref "$COMPARE_REF1" "$ref1_label" "$count" "$include_clean_builds" "$modes" false "$build_only"
+    run_benchmarks_for_ref "$ref1" "$ref1_label" "$count" "$include_clean_builds" "$modes" false "$build_only"
+
+    # A released version uses the caller's benchmark project even after a Git baseline.
+    if [ "$needs_git_checkout" = true ] && is_metro_version "$ref2"; then
+        restore_git_state || return 1
+        trap - EXIT
+    fi
 
     # Run benchmarks for ref2 - only metro by default (is_second_ref=true)
-    run_benchmarks_for_ref "$COMPARE_REF2" "$ref2_label" "$count" "$include_clean_builds" "$modes" true "$build_only"
+    run_benchmarks_for_ref "$ref2" "$ref2_label" "$count" "$include_clean_builds" "$modes" true "$build_only"
 
     if [ "$build_only" = true ]; then
         print_header "Builds Complete"

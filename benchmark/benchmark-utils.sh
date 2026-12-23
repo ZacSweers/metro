@@ -98,6 +98,20 @@ benchmark_repo_state_fingerprint() {
     echo "sha256:$fingerprint"
 }
 
+# Resolve Git refs before the first checkout changes HEAD.
+resolve_comparison_ref() {
+    local ref="$1"
+    if is_metro_version "$ref"; then
+        echo "$ref"
+        return
+    fi
+
+    if ! git rev-parse --verify --quiet --end-of-options "$ref^{commit}"; then
+        echo "Invalid git ref: $ref" >&2
+        return 1
+    fi
+}
+
 # Save current git state (branch or commit)
 # Sets ORIGINAL_GIT_REF and ORIGINAL_GIT_IS_BRANCH
 save_git_state() {

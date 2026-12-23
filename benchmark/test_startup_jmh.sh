@@ -31,7 +31,8 @@ source "$(dirname "$0")/run_startup_benchmarks.sh"
 # Keep device and host probes out of these synthetic reports.
 build_benchmark_metadata_json() { echo '{}'; }
 
-RESULTS_DIR=$(mktemp -d)
+# macOS can ignore TMPDIR unless the template includes it.
+RESULTS_DIR=$(mktemp -d "${TMPDIR:-/tmp}/startup-jmh.XXXXXXXX")
 trap 'rm -rf "$RESULTS_DIR"' EXIT
 MODES=metro
 root="$RESULTS_DIR/$TIMESTAMP"
@@ -121,4 +122,28 @@ for target in jvm jvm-r8; do
     build_non_ref_benchmark_json "$target" | jq -e '.benchmarks[0].results[0].value == 7' > /dev/null
     rm "$next/results.txt"
     BINARY_METRICS_ONLY=true validate_result_completeness "$root" "$target" metro
+done
+
+# Exercise real checkouts even when CI fetches just one commit.
+git init -q -b z/candidate "$RESULTS_DIR/repo"
+cd "$RESULTS_DIR/repo"
+git config user.name "Startup benchmark"
+git config user.email "startup@example.invalid"
+git commit -q --allow-empty -m baseline
+git commit -q --allow-empty -m candidate
+
+# Use the checked-out commit to choose the synthetic score.
+setup_for_mode() { :; }
+run_jvm_benchmark_only() {
+    local dir="$RESULTS_DIR/$TIMESTAMP/jvm_metro"
+    mkdir -p "$dir"
+    echo '{"fields":0,"methods":0,"shards":0,"total_size_bytes":0}' > "$dir/class-metrics.json"
+    write_jmh_fixture "$dir/results.json" "$(git log -1 --format=%s)" creation-first
+}
+
+# Each command has its own EXIT trap to restore the original checkout.
+for ref in HEAD 1.0.0; do
+    (main compare --ref1 HEAD~1 --ref2 "$ref" --benchmark jvm --modes metro --timestamp "$ref") >/dev/null
+    grep -Fx '| Metro | 4 ms | baseline | 5 ms | baseline | +25.00% |' "$RESULTS_DIR/$ref/comparison-summary.md"
+    [ "$(git branch --show-current)" = z/candidate ]
 done
