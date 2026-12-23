@@ -1585,11 +1585,21 @@ private constructor(
         }
       }
 
+      // Direct calls need the binding's type arguments for conversions such as providerAsFunction.
+      // Generated helpers can request a different wrapper for the same dependency.
+      val sourceDeclaration =
+        when (binding) {
+          is ConstructorInjected -> binding.classFactory.targetConstructor
+          is Provided -> binding.providerFactory.realDeclaration
+          else -> null
+        }
+
       val paramsForCall =
-        if (params.dispatchReceiverParameter?.type?.rawTypeOrNull()?.isObject == true) {
-          params.nonDispatchParameters
-        } else {
-          params.allParameters
+        when {
+          function === sourceDeclaration -> paramsToMap
+          params.dispatchReceiverParameter?.type?.rawTypeOrNull()?.isObject == true ->
+            params.nonDispatchParameters
+          else -> params.allParameters
         }
 
       return paramsForCall.mapIndexed { i, param ->
