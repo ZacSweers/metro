@@ -8620,6 +8620,61 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertTrue(updated.resolveConsumer(updatedConsumer).uniformBindings.orEmpty().isEmpty())
   }
 
+  fun testJavaArrayClassDefaultMatchesKotlinLiteral() {
+    checkJavaArrayClassDefault("String[]", "Array<String>")
+  }
+
+  fun testJavaNestedArrayClassDefaultKeepsDimensions() {
+    checkJavaArrayClassDefault("String[][]", "Array<Array<String>>")
+  }
+
+  fun testJavaPrimitiveArrayClassDefaultKeepsPrimitiveComponent() {
+    checkJavaArrayClassDefault("int[][]", "Array<IntArray>")
+  }
+
+  fun testJavaBoxedArrayClassDefaultKeepsBoxedComponent() {
+    checkJavaArrayClassDefault("Integer[]", "Array<Int>")
+  }
+
+  /** Java defaults and explicit Kotlin arguments must produce the same qualifier key. */
+  private fun checkJavaArrayClassDefault(javaType: String, kotlinType: String) {
+    module.addKotlinStdlibLibrary()
+
+    // Java PSI needs the component declarations even when Kotlin supplies the built-in types.
+    for (name in listOf("String", "Integer")) {
+      myFixture.addFileToProject("java/lang/$name.java", "package java.lang; public class $name {}")
+    }
+
+    myFixture.addFileToProject(
+      "test/Tag.java",
+      """
+      package test;
+
+      @dev.zacsweers.metro.Qualifier
+      public @interface Tag {
+        Class<?> value() default $javaType.class;
+      }
+      """
+        .trimIndent(),
+    )
+    val graph =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph interface AppGraph {
+          @Tag($kotlinType::class) val label: String
+          @Provides @Tag fun provideLabel(): String = "main"
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(graph)
+    val declarations = graph.declarationsIncludingNested()
+    val expected = index.consumerEntryAt(declarations.property("label"))!!.key
+    val actual = index.bindingEntriesAt(declarations.function("provideLabel")).single().typeKey
+
+    assertNotNull(expected.qualifier)
+    assertEquals(expected, actual)
+  }
+
   fun testQualifierEnumClassAndArrayDefaultsMatchExplicitValues() {
     val file =
       myFixture.configureMetroFile(

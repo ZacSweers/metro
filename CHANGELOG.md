@@ -93,6 +93,7 @@ Changelog
 - **[IDEA]** Keep array component types and dimensions when matching qualifiers and map keys.
 - **[IDEA]** Refresh bindings and requests after edits to qualifiers, scopes, map keys or nested annotation defaults.
 - **[IDEA]** Refresh generic binding matches when a type argument gains or loses a supertype.
+- **[IDEA]** Use the requesting module's annotation defaults, including nested annotations and Java array class literals.
 - **[FIR/Circuit]** Report conflicting Circuit factory names when factories are generated entirely in IR.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
