@@ -12,7 +12,6 @@ import dev.zacsweers.metro.idea.annotationScopeKeys
 import dev.zacsweers.metro.idea.checkCanceledEvery
 import dev.zacsweers.metro.idea.findAllMetaAnnotated
 import dev.zacsweers.metro.idea.hasAnyAnnotation
-import dev.zacsweers.metro.idea.index.bindingContributionAnnotations
 import dev.zacsweers.metro.idea.index.findInjectConstructorSymbol
 import dev.zacsweers.metro.idea.index.implicitContributedBoundType
 import dev.zacsweers.metro.idea.index.isInjectableKind
@@ -85,7 +84,10 @@ internal fun contributionCandidate(ktClass: KtClassOrObject): ContributionCandid
     val symbol = ktClass.symbol as? KaNamedClassSymbol ?: return@analyze null
     if (symbol.classId == null) return@analyze null
     val options = state.options
-    if (symbol.hasAnyAnnotation(bindingContributionAnnotations(options))) return@analyze null
+    if (symbol.hasAnyAnnotation(options.contributesBindingLikeAnnotations)) {
+      return@analyze null
+    }
+
     if (!isConstructibleContribution(ktClass, symbol, options)) return@analyze null
     if (findAllMetaAnnotated(symbol, options.qualifierAnnotations).size > 1) return@analyze null
     if (findAllMetaAnnotated(symbol, options.scopeAnnotations).size > 1) return@analyze null

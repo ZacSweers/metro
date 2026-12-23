@@ -263,6 +263,25 @@ class MetroMakeInjectableIntentionTest : BasePlatformTestCase() {
     intention()
   }
 
+  fun testCustomMapEntryCanBeMadeInjectable() {
+    project.setMetroOptions("custom-into-map" to "test/MapEntry")
+    myFixture.configureMetroFile(
+      """
+      import kotlin.reflect.KClass
+
+      annotation class MapEntry(val scope: KClass<*>)
+      interface Service
+
+      @StringKey("service")
+      @MapEntry(AppScope::class)
+      class <caret>ServiceImpl : Service
+      """,
+    )
+
+    myFixture.checkPreviewAndLaunchAction(intention())
+    assertUnavailable()
+  }
+
   fun testDisabledModuleHidesTheAction() {
     project.setMetroOptions("enabled" to "false")
     myFixture.configureMetroFile("class <caret>Service")
