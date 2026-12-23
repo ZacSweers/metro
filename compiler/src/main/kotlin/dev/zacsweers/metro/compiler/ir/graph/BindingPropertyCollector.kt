@@ -93,8 +93,28 @@ internal class BindingPropertyCollector(
     var hasScalarReadFromSwitch: Boolean = false,
     /** The first request points to an earlier node, even when a provider closes a cycle. */
     val consumer: IrContextualTypeKey? = null,
-    val requiresProvider: Boolean = false,
+    /** The first request before [markAccess] resolves aliases and strips wrappers. */
+    val request: IrContextualTypeKey? = null,
   ) {
+    /** An ordinary `@Binds` alias can lead to a Java class map conversion. */
+    fun convertsClassMap(): Boolean {
+      if (!metroContext.options.enableKClassToClassInterop) {
+        return false
+      }
+
+      var key = request?.typeKey ?: return false
+      while (key != binding.typeKey) {
+        val alias = graph.findBinding(key) as? IrBinding.Alias ?: return false
+        if (alias.kotlinClassMap != null) {
+          return true
+        }
+
+        key = alias.aliasedType
+      }
+
+      return false
+    }
+
     /**
      * True when only graph accessors read this binding and they can share code. The first of those
      * accessors holds the binding's code and the others call it, so no shared getter is needed.
@@ -166,8 +186,14 @@ internal class BindingPropertyCollector(
 
     while (current !in properties) {
       val node = nodes.getValue(current)
-      val consumer =
-        node.consumer ?: return CollectionUse(null, usesFactory ?: node.requiresProvider)
+
+      // Conversion reads the Kotlin map instance before wrapping the result.
+      if (usesFactory == null && node.convertsClassMap()) {
+        usesFactory = false
+      }
+
+      val requiresProvider = node.request?.requiresProviderInstance == true
+      val consumer = node.consumer ?: return CollectionUse(null, usesFactory ?: requiresProvider)
 
       // A wrapper or factory parameter fixes how its argument is built. Other inlined arguments
       // use their caller's access type.
@@ -176,7 +202,7 @@ internal class BindingPropertyCollector(
         usesFactory =
           when {
             caller is IrBinding.CustomWrapper -> false
-            node.requiresProvider -> true
+            requiresProvider -> true
             caller is IrBinding.ConstructorInjected && !caller.canBypassFactory() -> true
             caller is IrBinding.AssistedFactory -> true
             caller is IrBinding.MembersInjected -> true
@@ -847,7 +873,7 @@ internal class BindingPropertyCollector(
         Node(
           binding = targetBinding,
           consumer = consumer,
-          requiresProvider = contextualTypeKey.requiresProviderInstance,
+          request = contextualTypeKey,
         )
       }
       .apply {
