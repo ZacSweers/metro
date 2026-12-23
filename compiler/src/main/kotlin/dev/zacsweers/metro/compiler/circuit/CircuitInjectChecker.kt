@@ -28,19 +28,11 @@ import org.jetbrains.kotlin.fir.declarations.FirValueParameter
 import org.jetbrains.kotlin.fir.declarations.hasAnnotation
 import org.jetbrains.kotlin.fir.resolve.getContainingClassSymbol
 import org.jetbrains.kotlin.fir.symbols.SymbolInternals
-import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.classLikeLookupTagIfAny
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.isMarkedNullable
 import org.jetbrains.kotlin.fir.types.isUnit
-import org.jetbrains.kotlin.name.ClassId
-
-private data class CircuitFunctionFactory(
-  val function: FirNamedFunctionSymbol,
-  val target: CircuitCodegenTarget,
-  val factoryClassId: ClassId,
-)
 
 /** Whether the `@CircuitInject` site is a Presenter or UI. */
 private enum class CircuitInjectSiteType {
@@ -357,31 +349,9 @@ internal object CircuitInjectCallableChecker :
     val circuitSymbols = session.circuitFirSymbols ?: return
     val annotationName = target.annotationName
 
-    // Check the final generated ClassId so capitalization and cross-target suffix collisions are
-    // diagnosed before declaration generation.
-    val annotatedSymbols = CircuitFirExtension.findCircuitInjectSymbols(session)
-    val functionFactories =
-      CircuitCodegenTarget.entries.flatMap { codegenTarget ->
-        CircuitFirExtension.findCircuitInjectFunctions(annotatedSymbols, session, codegenTarget)
-          .map { function ->
-            CircuitFunctionFactory(
-              function,
-              codegenTarget,
-              ClassId(
-                function.callableId.packageName,
-                codegenTarget.functionFactoryName(function.name.asString()),
-              ),
-            )
-          }
-      }
-    val factoryClassId =
-      ClassId(
-        declaration.symbol.callableId.packageName,
-        target.functionFactoryName(declaration.symbol.name.asString()),
-      )
-    val conflicts = functionFactories.filter { it.factoryClassId == factoryClassId }
-
-    // TODO this seems expensive to do there. Maybe FirLanguageVersionSettingsChecker?
+    // Capitalization and the SubCircuit suffix can make different functions share a factory ID.
+    val factoryClassId = target.functionFactoryClassId(declaration.symbol)
+    val conflicts = circuitSymbols.functionFactories[factoryClassId].orEmpty()
     if (conflicts.size > 1 && conflicts.any { it.function == declaration.symbol }) {
       val isSameTargetAndName = conflicts.all {
         it.target == target && it.function.name == declaration.symbol.name

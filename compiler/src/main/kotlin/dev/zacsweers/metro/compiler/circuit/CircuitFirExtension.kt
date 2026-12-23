@@ -45,7 +45,6 @@ import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGener
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
-import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.plugin.createConstructor
 import org.jetbrains.kotlin.fir.plugin.createNestedClass
 import org.jetbrains.kotlin.fir.plugin.createTopLevelClass
@@ -57,7 +56,6 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.types.ConeStarProjection
 import org.jetbrains.kotlin.fir.types.FirImplicitTypeRef
@@ -93,50 +91,18 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
 
   private val symbols by lazy { session.circuitFirSymbols }
 
-  // Caches for discovered Circuit-family annotated elements.
-  private val annotatedSymbols by session.cliCached {
-    findCircuitInjectSymbols(session)
-  }
-
-  private val annotatedClasses: Set<AnnotatedCircuitClass> by session.cliCached {
-    annotatedSymbols
+  // Kotlin can ask for nested names before it resolves the owner's supertypes.
+  private val classTargets by session.cliCached {
+    symbols
+      ?.annotatedSymbols
+      .orEmpty()
       .filterIsInstance<FirRegularClassSymbol>()
-      // Only read actual declarations to avoid duplicate, plus that's what IR sees
+      // Only the actual declaration reaches IR in platform sessions.
       .filterNot { it.rawStatusCompat(session).isExpect }
-      .flatMapTo(mutableSetOf()) { symbol ->
-        CircuitCodegenTarget.entries.mapNotNull { target ->
-          val annotation =
-            symbol.annotationsIn(session, setOf(target.injectAnnotation)).firstOrNull()
-          if (annotation == null) null else AnnotatedCircuitClass(symbol, target)
-        }
+      .associateWith { owner ->
+        owner.circuitTargets(session).associateBy { it.nestedFactoryName }
       }
   }
-
-  private val annotatedFunctions: List<AnnotatedCircuitFunction> by session.cliCached {
-    annotatedSymbols
-      .filterIsInstance<FirNamedFunctionSymbol>()
-      .filter { it.callableId.classId == null } // Only top-level functions
-      .filterNot { it.rawStatusCompat(session).isExpect }
-      .flatMap { symbol ->
-        CircuitCodegenTarget.entries.mapNotNull { target ->
-          val annotation =
-            symbol.annotationsIn(session, setOf(target.injectAnnotation)).firstOrNull()
-          if (annotation == null) null else AnnotatedCircuitFunction(symbol, target)
-        }
-      }
-  }
-
-  // Map from factory ClassId -> annotated function (for top-level function factories).
-  private val functionFactoriesByClassId: Map<ClassId, AnnotatedCircuitFunction> by session
-    .cliCached {
-      annotatedFunctions.associateBy { annotatedFunction ->
-        val function = annotatedFunction.symbol
-        ClassId(
-          function.callableId.packageName,
-          annotatedFunction.target.functionFactoryName(function.name.asString()),
-        )
-      }
-    }
 
   // Hint discovery can run before the owner is resolved. Only publish a complete lookup.
   private val computedTargets = session.firValues<ClassId, CircuitFirFactoryTarget>()
@@ -153,7 +119,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
   // Top-level circuit functions
   @ExperimentalTopLevelDeclarationsGenerationApi
   override fun getTopLevelClassIds(): Set<ClassId> {
-    return functionFactoriesByClassId.keys
+    return symbols?.functionFactories?.keys.orEmpty()
   }
 
   @ExperimentalTopLevelDeclarationsGenerationApi
@@ -166,11 +132,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     classSymbol: FirClassSymbol<*>,
     context: NestedClassGenerationContext,
   ): Set<Name> {
-    // Just check if annotated, defer full computation to generation
-    return annotatedClasses
-      .asSequence()
-      .filter { it.symbol == classSymbol }
-      .mapTo(mutableSetOf()) { it.target.nestedFactoryName }
+    return classTargets[classSymbol]?.keys.orEmpty()
   }
 
   override fun generateNestedClassLikeDeclaration(
@@ -178,12 +140,10 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     name: Name,
     context: NestedClassGenerationContext,
   ): FirClassLikeSymbol<*>? {
-    val annotatedClass =
-      annotatedClasses.firstOrNull { it.symbol == owner && it.target.nestedFactoryName == name }
-        ?: return null
+    val codegenTarget = classTargets[owner]?.get(name) ?: return null
 
     val resolver = with(session.compatContext) { context.typeResolverCompat() }
-    val target = getOrComputeClassTarget(annotatedClass, resolver) ?: return null
+    val target = getOrComputeClassTarget(owner, codegenTarget, resolver) ?: return null
 
     // A null type means the owner isn't a Presenter or Ui, which CircuitInjectClassChecker reports.
     // Still generate the factory, because contributions and nested class names refer to it.
@@ -328,19 +288,24 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     return listOf(constructor.symbol)
   }
 
-  // Indicate where our generated contributing classes are. These are all the `@IntoSet` annotated
-  // factories
-  override fun getContributionHints(): List<ContributionHint> {
-    val classHints = annotatedClasses.mapNotNull { annotatedClass ->
-      val target = getOrComputeClassTarget(annotatedClass) ?: return@mapNotNull null
-      ContributionHint(contributingClassId = target.factoryClassId, scope = target.scopeClassId)
-    }
-    val functionHints =
-      functionFactoriesByClassId.keys.mapNotNull { factoryClassId ->
-        val target = getOrComputeFunctionTarget(factoryClassId) ?: return@mapNotNull null
-        ContributionHint(contributingClassId = target.factoryClassId, scope = target.scopeClassId)
+  // Each generated factory contributes to the set in its annotated scope.
+  override fun getContributionHints(): List<ContributionHint> = buildList {
+    for ((owner, targets) in classTargets) {
+      for (codegenTarget in targets.values) {
+        val target = getOrComputeClassTarget(owner, codegenTarget) ?: continue
+        add(
+          ContributionHint(
+            contributingClassId = target.factoryClassId,
+            scope = target.scopeClassId,
+          ),
+        )
       }
-    return classHints + functionHints
+    }
+
+    for (factoryClassId in getTopLevelClassIds()) {
+      val target = getOrComputeFunctionTarget(factoryClassId) ?: continue
+      add(ContributionHint(contributingClassId = factoryClassId, scope = target.scopeClassId))
+    }
   }
 
   private fun generateFactoryClass(target: CircuitFirFactoryTarget): FirClassLikeSymbol<*> {
@@ -421,37 +386,15 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     return screenType to scopeType
   }
 
-  internal companion object {
-    fun findCircuitInjectSymbols(session: FirSession): List<FirBasedSymbol<*>> {
-      val symbols = session.circuitFirSymbols ?: return emptyList()
-      return session.predicateBasedProvider.getSymbolsByPredicate(symbols.injectPredicate)
-    }
-
-    fun findCircuitInjectFunctions(
-      annotatedSymbols: List<FirBasedSymbol<*>>,
-      session: FirSession,
-      target: CircuitCodegenTarget,
-    ): List<FirNamedFunctionSymbol> {
-      return annotatedSymbols
-        .filterIsInstance<FirNamedFunctionSymbol>()
-        .filter { it.callableId.classId == null } // Only top-level functions
-        .filterNot { it.rawStatusCompat(session).isExpect }
-        .filter {
-          it.annotationsIn(session, setOf(target.injectAnnotation)).firstOrNull() != null
-        }
-    }
-  }
-
   /**
    * Contribution hints need the screen and scope before the factory class exists. Read the class
    * annotations here and defer the source parameters until [generateConstructors].
    */
   private fun getOrComputeClassTarget(
-    annotatedClass: AnnotatedCircuitClass,
+    classSymbol: FirClassSymbol<*>,
+    codegenTarget: CircuitCodegenTarget,
     resolver: CompatTypeResolver? = null,
   ): CircuitFirFactoryTarget? {
-    val classSymbol = annotatedClass.symbol
-    val codegenTarget = annotatedClass.target
     val factoryClassId = classSymbol.classId.createNestedClassId(codegenTarget.nestedFactoryName)
     return computedTargets.getOrCompute(factoryClassId) {
       val typeResolver =
@@ -477,9 +420,11 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
   /** Gets or lazily computes and caches the factory target for a function-based factory. */
   private fun getOrComputeFunctionTarget(factoryClassId: ClassId): CircuitFirFactoryTarget? {
     return computedTargets.getOrCompute(factoryClassId) {
-      val annotatedFunction = functionFactoriesByClassId[factoryClassId] ?: return@getOrCompute null
-      val function = annotatedFunction.symbol
-      val codegenTarget = annotatedFunction.target
+      // Keep the last declaration for generation when the checker reports a name conflict.
+      val factories = symbols?.functionFactories?.get(factoryClassId) ?: return@getOrCompute null
+      val factory = factories.last()
+      val function = factory.function
+      val codegenTarget = factory.target
       val typeResolver =
         with(compatContext) { typeResolverFactory.create(function) } ?: return@getOrCompute null
       val (screenType, scopeType) =
@@ -514,16 +459,6 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
  */
 internal fun FirClassSymbol<*>.circuitInjectConstructors(session: FirSession) =
   findInjectConstructorsImpl(session, session.classIds.allInjectAnnotations, checkClass = true)
-
-private data class AnnotatedCircuitClass(
-  val symbol: FirRegularClassSymbol,
-  val target: CircuitCodegenTarget,
-)
-
-private data class AnnotatedCircuitFunction(
-  val symbol: FirFunctionSymbol<*>,
-  val target: CircuitCodegenTarget,
-)
 
 /**
  * Holds all information needed to generate a Circuit factory.
