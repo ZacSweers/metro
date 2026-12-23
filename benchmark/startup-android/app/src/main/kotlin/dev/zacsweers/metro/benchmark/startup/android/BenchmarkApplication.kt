@@ -4,26 +4,40 @@ package dev.zacsweers.metro.benchmark.startup.android
 
 import android.app.Application
 import androidx.tracing.AbstractTraceDriver
+import androidx.tracing.trace
 import dev.zacsweers.metro.benchmark.app.component.AppComponent
-import dev.zacsweers.metro.benchmark.app.component.createAndInitialize
+import dev.zacsweers.metro.benchmark.app.component.createStartupGraph
+import dev.zacsweers.metro.benchmark.app.component.resolveStartupInitializers
+import dev.zacsweers.metro.benchmark.app.component.resolveStartupPlugins
 
+/** Retains one graph across the launch and details screens. */
 class BenchmarkApplication : Application(), AbstractTraceDriver.Factory {
-  val runtimeTracing by lazy { BenchmarkRuntimeTracing(this) }
+  private val runtimeTracing by lazy { BenchmarkRuntimeTracing(this) }
 
   lateinit var appGraph: AppComponent
     private set
 
+  var initialCount = 0
+    private set
+
   override fun onCreate() {
     super.onCreate()
-    appGraph =
+    val tracer =
       if (BuildConfig.METRO_RUNTIME_TRACING) {
-        runtimeTracing.createAndInitializeGraph()
+        create().tracer
       } else {
-        createAndInitialize()
+        null
       }
+    appGraph = trace("graphCreation") { createStartupGraph(tracer) }
+    initialCount = trace("graphFirstResolution") { contributionCount(appGraph) }
   }
 
   override fun create(): AbstractTraceDriver {
     return runtimeTracing.createTraceDriver()
   }
+}
+
+/** Use both resolved sizes so R8 can see that the screen needs both sets. */
+fun contributionCount(graph: AppComponent): Int {
+  return resolveStartupPlugins(graph).size + resolveStartupInitializers(graph).size
 }
