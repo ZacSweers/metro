@@ -72,6 +72,8 @@ class HttpClient(
 
 Assisted factory generation is opt-in and disabled by default. Enable it to generate a default nested `Factory` class in the injected type.
 
+The generated `create()` method receives only assisted arguments. If an assisted default needs an injected value, compute it in the class body.
+
 ```kotlin
 @AssistedInject
 class HttpClient(
@@ -238,6 +240,8 @@ app()
 ```
 
 Mark function parameters with `@Assisted` to pass them through to the wrapper.
+
+An `@Assisted` default can use an earlier assisted argument. Kotlin evaluates the default before the wrapper requests injected arguments. Compute values that need injected arguments in the function body.
 
 ```kotlin
 @Inject

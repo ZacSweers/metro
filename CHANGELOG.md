@@ -35,6 +35,7 @@ Changelog
 - **[FIR]** Fix a crash when a contributed interface has a nested class whose name starts with `MetroContribution`.
 - **[FIR]** Fix a crash when a graph extension and its contributed factory share multiple scopes.
 - **[FIR]** Fix a crash when Dagger's `@BindsOptionalOf` returns `Optional<*>` or `Optional<T>`.
+- **[FIR]** Report an error when an `@Assisted` default reads an injected argument that a generated factory or function wrapper cannot access.
 - **[FIR]** Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like `kotlin.Result`, when a declaration or explicit import in the file has the same name.
 - **[FIR]** Metro incorrectly marked the generated `invoke()` method for injected composable functions with `@Stable`. It now uses `@NonRestartableComposable`.
 - **[FIR]** Pick up Circuit and Hilt contributions that become visible after the IDE first queries a module.

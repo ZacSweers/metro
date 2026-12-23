@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
+import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.reportOn
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
 import dev.zacsweers.metro.compiler.metroAnnotations
@@ -101,9 +102,26 @@ internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppChec
       )
     }
 
+    val generatesWrapper =
+      session.metroFirBuiltIns.options.enableTopLevelFunctionInjection &&
+        !declaration.symbol.callableId.isLocal
+
     for (param in declaration.valueParameters) {
       val annotations = param.symbol.metroAnnotations()
-      if (annotations.isAssisted) continue
+      if (annotations.isAssisted) {
+        if (!generatesWrapper) {
+          continue
+        }
+
+        val injected = param.symbol.injectedDefaultReference() ?: continue
+        reporter.reportOn(
+          param.source ?: source,
+          metroDiagnostics.FUNCTION_INJECT_ERROR,
+          "An `@Assisted` default cannot read injected parameter `${injected.name}`. Compute the value in the function body.",
+        )
+        continue
+      }
+
       validateInjectionSiteType(
         session = session,
         typeRef = param.returnTypeRef,
