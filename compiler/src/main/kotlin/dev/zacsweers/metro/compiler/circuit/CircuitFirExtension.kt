@@ -217,7 +217,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
    */
   private fun factoryType(
     owner: FirClassSymbol<*>,
-    target: CircuitFactoryTarget<*>,
+    target: CircuitFactoryTarget<*, *>,
     resolver: CompatTypeResolver?,
   ): FactoryType? {
     val supertypeLookup = session.metroFirBuiltIns.supertypeLookup
@@ -591,14 +591,13 @@ internal data class CircuitFirFactoryTarget(
   /** The screen type from @CircuitInject. */
   override val screenType: ClassId,
   override val scopeClassId: ClassId,
-  /** Stored for deferred population. Null for function targets. */
-  internal val classSymbol: FirClassSymbol<*>?,
+  override val classSymbol: FirClassSymbol<*>?,
   override val instantiationType: InstantiationType,
   override val originalFunctionSymbol: FirFunctionSymbol<*>? = null,
   /** A class target can supply hints before FIR knows whether it implements Presenter or Ui. */
   override val factoryType: FactoryType? = null,
   override val parameterSources: List<CircuitParameterSource> = emptyList(),
-) : CircuitFactoryTarget<FirFunctionSymbol<*>> {
+) : CircuitFactoryTarget<FirClassSymbol<*>, FirFunctionSymbol<*>> {
   object Attribute : FirDeclarationDataKey()
 }
 

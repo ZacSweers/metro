@@ -287,6 +287,22 @@ private fun IrClass.circuitInjectConstructor(classIds: ClassIds): IrConstructor?
     injectAnnotations = classIds.allInjectAnnotations,
   )
 
+context(context: IrAnnotationContext)
+private fun CircuitFactoryTarget<*, *>.resolveOriginClass(
+  pluginContext: IrPluginContext,
+  factoryClass: IrClass,
+): IrClassSymbol? {
+  val symbol = classSymbol
+  if (symbol is IrClassSymbol) {
+    return symbol
+  }
+
+  // FIR targets and classes without an injectable constructor need a lookup by class ID.
+  val id = originClassId ?: return null
+  return with(context.compatContext) { pluginContext.finderFor(factoryClass).findClass(id) }
+    ?: error("Could not find Circuit origin class $id")
+}
+
 private class CircuitIrFactoryDeclarationGenerator(
   private val pluginContext: IrPluginContext,
   private val targetResolver: CircuitIrFactoryTargetResolver,
@@ -433,16 +449,10 @@ private class CircuitIrFactoryDeclarationGenerator(
   }
 
   private fun IrClass.addFactoryAnnotations(target: CircuitIrFactoryTarget) {
-    val originClass =
-      target.originClassId?.let { originClassId ->
-        with(compatContext) {
-          pluginContext.finderFor(this@addFactoryAnnotations).findClass(originClassId)
-        } ?: error("Could not find Circuit origin class $originClassId")
-      }
     generationSupport.addGeneratedClassAnnotations(
       generatedClass = this,
       scopeClass = target.scopeClass,
-      originClass = originClass,
+      originClass = target.resolveOriginClass(pluginContext, this),
       qualifier = target.qualifier,
     )
   }
@@ -503,7 +513,7 @@ private class CircuitIrFactoryTransformer(
       }
 
       val constructor = declaration.constructors.first()
-      val target: CircuitFactoryTarget<*> =
+      val target: CircuitFactoryTarget<*, *> =
         irTarget
           ?: checkNotNull(constructor.circuitFactoryTargetData) {
             "Circuit factory class ${declaration.classId} is missing target data."
@@ -524,7 +534,7 @@ private class CircuitIrFactoryTransformer(
    */
   private fun originalFunctionSymbol(
     createFunction: IrSimpleFunction,
-    target: CircuitFactoryTarget<*>,
+    target: CircuitFactoryTarget<*, *>,
   ): IrSimpleFunctionSymbol {
     val firFunctionSymbol =
       when (target) {
@@ -549,7 +559,7 @@ private class CircuitIrFactoryTransformer(
 
   private fun generateCreateFunctionBody(
     function: IrSimpleFunction,
-    target: CircuitFactoryTarget<*>,
+    target: CircuitFactoryTarget<*, *>,
     screenClass: IrClassSymbol,
     fieldsByName: Map<Name, IrField>,
   ): IrBody {
@@ -587,7 +597,7 @@ private class CircuitIrFactoryTransformer(
 
   private fun IrBuilderWithScope.generateInstantiationExpression(
     function: IrSimpleFunction,
-    target: CircuitFactoryTarget<*>,
+    target: CircuitFactoryTarget<*, *>,
     fieldsByName: Map<Name, IrField>,
   ): IrExpression {
     return when (target.instantiationType) {
@@ -610,14 +620,12 @@ private class CircuitIrFactoryTransformer(
    */
   private fun IrBuilderWithScope.generateClassInstantiation(
     createFunction: IrSimpleFunction,
-    target: CircuitFactoryTarget<*>,
+    target: CircuitFactoryTarget<*, *>,
     fieldsByName: Map<Name, IrField>,
   ): IrExpression {
-    val targetClassId = target.originClassId ?: error("Class-based factory missing origin class ID")
     val targetClass =
-      with(compatContext) {
-        pluginContext.finderFor(createFunction.parentAsClass).findClass(targetClassId)
-      } ?: error("Could not find target class: $targetClassId")
+      target.resolveOriginClass(pluginContext, createFunction.parentAsClass)
+        ?: error("Class-based factory missing origin class ID")
     if (targetClass.owner.kind == ClassKind.OBJECT) {
       return irGetObject(targetClass)
     }
@@ -626,7 +634,7 @@ private class CircuitIrFactoryTransformer(
       (target as? CircuitIrFactoryTarget)?.originalConstructorSymbol
         ?: targetClass.owner.circuitInjectConstructor(classIds)?.symbol
     checkNotNull(constructor) {
-      "Could not find injectable constructor for Circuit target: $targetClassId"
+      "Could not find injectable constructor for Circuit target: ${target.originClassId}"
     }
 
     val ctorParams = constructor.owner.regularParameters
@@ -674,7 +682,7 @@ private class CircuitIrFactoryTransformer(
 
   private fun IrBuilderWithScope.generateAssistedFactoryCall(
     function: IrSimpleFunction,
-    target: CircuitFactoryTarget<*>,
+    target: CircuitFactoryTarget<*, *>,
     factoryField: IrField,
   ): IrExpression {
     val thisReceiver = function.dispatchReceiverParameter ?: return irNull()
@@ -744,7 +752,7 @@ private class CircuitIrFactoryTransformer(
    */
   private fun IrBuilderWithScope.generateFunctionFactoryCall(
     createFunction: IrSimpleFunction,
-    target: CircuitFactoryTarget<*>,
+    target: CircuitFactoryTarget<*, *>,
     fieldsByName: Map<Name, IrField>,
   ): IrExpression {
     val codegenTarget = target.codegenTarget
@@ -1015,9 +1023,12 @@ private class CircuitIrFactoryTarget(
   val originalConstructorSymbol: IrConstructorSymbol? = null,
   override val originalFunctionSymbol: IrSimpleFunctionSymbol? = null,
   val qualifier: IrConstructorCall?,
-) : CircuitFactoryTarget<IrSimpleFunctionSymbol> {
+) : CircuitFactoryTarget<IrClassSymbol, IrSimpleFunctionSymbol> {
   override val scopeClassId: ClassId
     get() = scopeClass.owner.classIdOrFail
+
+  override val classSymbol: IrClassSymbol?
+    get() = originalConstructorSymbol?.owner?.parentAsClass?.symbol
 
   val originalParameters =
     (originalConstructorSymbol?.owner ?: originalFunctionSymbol?.owner)?.regularParameters.orEmpty()
