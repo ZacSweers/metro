@@ -115,7 +115,7 @@ internal class BindsCallable(
   }
 
   /** Substitutes the container's type parameters through [remapper]. */
-  context(_: IrAnnotationContext)
+  context(_: IrMetroContext)
   fun remapTypes(remapper: TypeRemapper): BindsCallable {
     if (functionTypeArguments != null) {
       reportCompilerBug(
@@ -127,7 +127,7 @@ internal class BindsCallable(
     return BindsCallable(
       callableMetadata = callableMetadata,
       source = source?.remapTypes(remapper),
-      typeKey = typeKey.remapTypes(remapper),
+      typeKey = typeKey.remapContainerBinding(remapper, function),
       rawTarget = rawTarget.remapTypes(remapper),
       parametersLazy = irLazy { parametersLazy.value.remapTypes(remapper) },
       containerTypeRemapper = remapper,

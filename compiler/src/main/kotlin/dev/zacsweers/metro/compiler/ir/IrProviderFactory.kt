@@ -253,6 +253,7 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
      * Substitutes the container's type parameters through [remapper]. Function-level type
      * parameters stay unchanged, so a generic provider stays generic.
      */
+    context(_: IrMetroContext)
     fun withRemappedTypes(remapper: TypeRemapper): Metro {
       if (functionTypeArguments != null) {
         reportCompilerBug(
@@ -304,12 +305,13 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
           },
         )
 
+      val key = typeKey.remapContainerBinding(factoryRemapper, function)
       return Metro(
         compatContext = compatContext,
         factoryClass = factoryClass,
-        typeKey = typeKey.remapTypes(factoryRemapper),
+        typeKey = key,
         rawTypeKey = rawTypeKey.remapTypes(factoryRemapper),
-        contextualTypeKey = contextualTypeKey.remapType(factoryRemapper),
+        contextualTypeKey = contextualTypeKey.remapType(factoryRemapper, key),
         realDeclaration = realDeclaration,
         callableMetadata = callableMetadata,
         signatureCarrier = signatureCarrier,
@@ -402,12 +404,15 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
       factoryClass.requireStaticIshDeclarationContainer()
     }
 
+    /** Applies the receiver's type arguments to a Dagger contribution. */
+    context(_: IrMetroContext)
     fun withRemappedTypes(remapper: TypeRemapper): Dagger {
+      val key = typeKey.remapContainerBinding(remapper, function)
       return Dagger(
         compatContext = compatContext,
         factoryClass = factoryClass,
-        typeKey = typeKey.remapTypes(remapper),
-        contextualTypeKey = contextualTypeKey.remapType(remapper),
+        typeKey = key,
+        contextualTypeKey = contextualTypeKey.remapType(remapper, key),
         rawTypeKey = rawTypeKey.remapTypes(remapper),
         callableId = callableId,
         annotations = annotations,

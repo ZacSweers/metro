@@ -27,6 +27,7 @@ import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.removeAnnotations
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeWith
+import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.kotlinFqName
@@ -90,12 +91,7 @@ internal fun IrTypeKey.transformIfIntoMultibinding(
       elementTypeKey.computeMultibindingId()
     }
 
-  val annotation =
-    buildAnnotation(declaration.symbol, context.metroSymbols.multibindingElement) {
-      it.arguments[0] = irString(bindingId)
-      it.arguments[1] = irString(elementId)
-    }
-  val qualifier = IrAnnotation(annotation)
+  val qualifier = multibindingQualifier(declaration, bindingId, elementId)
 
   // Keep the old qualifier for ordering only when the source ID changed.
   val orderQualifier =
@@ -117,6 +113,48 @@ internal fun IrTypeKey.transformIfIntoMultibinding(
         orderQualifier,
       ),
   )
+}
+
+/** Two receivers can contribute the same type to a collection through the same declaration. */
+context(_: IrMetroContext)
+internal fun IrTypeKey.remapContainerBinding(
+  remapper: TypeRemapper,
+  declaration: IrSimpleFunction,
+): IrTypeKey {
+  val key = remapTypes(remapper)
+  val data = multibindingKeyData ?: return key
+  val receiver = declaration.dispatchReceiverParameter?.type ?: return key
+  val appliedReceiver = remapper.remapType(receiver)
+  if (appliedReceiver == receiver) {
+    return key
+  }
+
+  // Preserve the collection ID and the declaration's position among other contributors.
+  val bindingId = checkNotNull(multibindingBindingId)
+  val receiverId = appliedReceiver.typeIdentity().encoded
+  val elementId = "${checkNotNull(multibindingBindingElementId)}|$receiverId"
+  val orderQualifier = data.orderQualifier ?: checkNotNull(qualifier).identity.encoded
+
+  return key.copy(
+    qualifier = multibindingQualifier(declaration, bindingId, elementId),
+    multibindingKeyData = data.copy(orderQualifier = orderQualifier),
+  )
+}
+
+/** Each element has a distinct key within the collection identified by [bindingId]. */
+context(context: IrMetroContext)
+private fun multibindingQualifier(
+  declaration: IrSimpleFunction,
+  bindingId: String,
+  elementId: String,
+): IrAnnotation {
+  val annotation =
+    buildAnnotation(declaration.symbol, context.metroSymbols.multibindingElement) {
+      it.arguments[0] = irString(bindingId)
+      it.arguments[1] = irString(elementId)
+    }
+
+  return IrAnnotation(annotation)
 }
 
 /** Generated aliases and providers carry their origin and scope on the enclosing container. */
