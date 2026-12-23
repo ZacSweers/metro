@@ -669,6 +669,13 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
           konan: true
 
+      - name: Test benchmark reports
+        run: |
+          cd benchmark
+          ./test_build_refs.sh
+          ./test_startup_jmh.sh
+          ./test_compare_startup_jmh.sh
+
       - name: Build Metro benchmark
         run: |
           cd benchmark
