@@ -31,7 +31,15 @@ internal class GraphIntrinsicCalls(symbols: Symbols, private val headerMode: Boo
   private var found = false
 
   fun collect(member: IrDeclaration) {
-    val isInline = member.hasInlineBody()
+    // Kotlin can omit the non-inline accessor and the initializer from a header.
+    if (member is IrProperty) {
+      member.backingField?.let(::collect)
+      member.getter?.let(::collect)
+      member.setter?.let(::collect)
+      return
+    }
+
+    val isInline = member is IrFunction && member.isInline
     if (headerMode && !isInline) {
       return
     }
@@ -42,13 +50,6 @@ internal class GraphIntrinsicCalls(symbols: Symbols, private val headerMode: Boo
       record(member, isInline)
     }
   }
-
-  private fun IrDeclaration.hasInlineBody(): Boolean =
-    when (this) {
-      is IrFunction -> isInline
-      is IrProperty -> getter?.isInline == true || setter?.isInline == true
-      else -> false
-    }
 
   private fun record(member: IrDeclaration, isInline: Boolean) {
     if (isInline) {
