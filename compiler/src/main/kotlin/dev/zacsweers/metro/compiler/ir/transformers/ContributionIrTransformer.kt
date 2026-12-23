@@ -16,7 +16,6 @@ import dev.zacsweers.metro.compiler.fir.generators.isContributionProviderWrapper
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
-import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.addAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
@@ -32,7 +31,6 @@ import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
-import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isImplicitClassKeySentinel
@@ -42,7 +40,6 @@ import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.mapKeyAnnotation
 import dev.zacsweers.metro.compiler.ir.originClassId
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
-import dev.zacsweers.metro.compiler.ir.parameters.dedupeParameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.populateImplicitClassKey
 import dev.zacsweers.metro.compiler.ir.priority
@@ -52,7 +49,6 @@ import dev.zacsweers.metro.compiler.ir.replaceAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.requireScope
 import dev.zacsweers.metro.compiler.ir.scopeAnnotations
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
-import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeIdentity
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
@@ -67,7 +63,6 @@ import java.util.Objects
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
-import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.declarations.addFunction
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.declarations.buildClass
@@ -84,7 +79,6 @@ import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
@@ -120,8 +114,6 @@ private const val SCOPED_PROVIDER_PREFIX = "metro_scoped_"
 internal class ContributionIrTransformer(
   private val context: IrMetroContext,
   private val boundTypeResolver: IrBoundTypeResolver,
-  private val assistedFactoryTransformer: AssistedFactoryTransformer,
-  private val injectedClassTransformer: InjectedClassTransformer,
   private val membersInjectorTransformer: MembersInjectorTransformer,
   traceScope: TraceScope,
 ) : IrMetroContext by context, TraceScope by traceScope {
@@ -355,13 +347,10 @@ internal class ContributionIrTransformer(
       } else {
         null
       }
-    val isAssistedFactory =
-      originClass.isAnnotatedWithAny(metroSymbols.classIds.assistedFactoryAnnotations)
+
     val injectConstructor =
       if (originClass.isObject) {
         null
-      } else if (isAssistedFactory) {
-        originClass.assistedFactoryTargetConstructor()
       } else {
         originClass.findInjectableConstructor(onlyUsePrimaryConstructor = false)
           ?: reportCompilerBug(
@@ -389,7 +378,7 @@ internal class ContributionIrTransformer(
         }
         .apply {
           setDispatchReceiver(container.thisReceiverOrFail.copyTo(this))
-          addContributionProviderParameters(injectConstructor, isAssistedFactory)
+          addContributionProviderParameters(injectConstructor)
           addAnnotationCompat(buildProvidesAnnotation())
           originClass.scopeAnnotations().firstOrNull()?.let {
             addAnnotationCompat(it.ir.deepCopyWithSymbols())
@@ -465,17 +454,7 @@ internal class ContributionIrTransformer(
                 irExprBodySafe(irImplicitCast(irGet(regularParameters.single()), returnType))
               }
           } else {
-            addContributionProviderParameters(injectConstructor, isAssistedFactory)
-            if (isAssistedFactory && !headerMode) {
-              body =
-                context.createIrBuilder(symbol).run {
-                  createAssistedFactoryContributionBody(
-                    originClass = originClass,
-                    targetConstructor = injectConstructor!!,
-                    function = this@apply,
-                  )
-                }
-            }
+            addContributionProviderParameters(injectConstructor)
           }
           addAnnotationCompat(buildProvidesAnnotation())
           if (contribution !is Contribution.ContributesIntoSetBinding) {
@@ -534,58 +513,39 @@ internal class ContributionIrTransformer(
     return boundType.typeKey.type
   }
 
-  private fun IrFunction.addContributionProviderParameters(
-    injectConstructor: IrConstructor?,
-    isAssistedFactory: Boolean,
-  ) {
-    if (injectConstructor == null) return
-    if (isAssistedFactory) {
-      addParameters(
-        injectConstructor
-          .parameters()
-          .regularParameters
-          .filterNot { it.isAssisted }
-          .dedupeParameters(),
-        wrapInProvider = false,
-        copyQualifiers = true,
-      )
-    } else {
-      for (parameter in injectConstructor.regularParameters) {
-        addValueParameter(parameter.name, parameter.type).apply {
-          replaceAnnotationsCompat(parameter.annotationsCompat())
-        }
+  private fun IrFunction.addContributionProviderParameters(injectConstructor: IrConstructor?) {
+    if (injectConstructor == null) {
+      return
+    }
+
+    for (parameter in injectConstructor.regularParameters) {
+      addValueParameter(parameter.name, parameter.type).apply {
+        replaceAnnotationsCompat(parameter.annotationsCompat())
+      }
+    }
+
+    val originClass = injectConstructor.parentAsClass
+
+    // Member parameters must have unique names alongside the constructor parameters.
+    val nameAllocator = NameAllocator(mode = COUNT)
+    regularParameters.forEach { nameAllocator.reserveName(it.name) }
+
+    // Collect each class's declared members once in ancestor-first injection order.
+    val memberParameters =
+      membersInjectorTransformer.findAllInjectorsFor(originClass).flatMap { injector ->
+        injector.declaredInjectFunctions.values.flatMap { it.regularParameters }
       }
 
-      val originClass = injectConstructor.parentAsClass
-      // Member parameters must have unique names alongside the constructor parameters.
-      val nameAllocator = NameAllocator(mode = COUNT)
-      regularParameters.forEach { nameAllocator.reserveName(it.name) }
-
-      // Collect each class's declared members once in ancestor-first injection order.
-      val memberParameters =
-        membersInjectorTransformer.findAllInjectorsFor(originClass).flatMap { injector ->
-          injector.declaredInjectFunctions.values.flatMap { it.regularParameters }
-        }
-
-      // Resolve generic ancestors to the concrete types supplied by the contributing class.
-      val typeRemapper = originClass.deepRemapperFor(originClass.defaultType)
-      addParameters(
-        memberParameters.map { it.copy(name = nameAllocator.newName(it.name.asString()).asName()) },
-        // Keep eager dependencies visible to cycle detection.
-        wrapInProvider = false,
-        copyQualifiers = true,
-        stubDefaults = false,
-        typeRemapper = typeRemapper::remapType,
-      )
-    }
-  }
-
-  private fun IrClass.assistedFactoryTargetConstructor(): IrConstructor {
-    val targetClass = singleAbstractFunction().returnType.rawType()
-    return targetClass.findInjectableConstructor(onlyUsePrimaryConstructor = false)
-      ?: reportCompilerBug(
-        "No inject constructor found in IR for assisted factory contribution provider ${fqNameWhenAvailable}",
-      )
+    // Resolve generic ancestors to the concrete types supplied by the contributing class.
+    val typeRemapper = originClass.deepRemapperFor(originClass.defaultType)
+    addParameters(
+      memberParameters.map { it.copy(name = nameAllocator.newName(it.name.asString()).asName()) },
+      // Keep eager dependencies visible to cycle detection.
+      wrapInProvider = false,
+      copyQualifiers = true,
+      stubDefaults = false,
+      typeRemapper = typeRemapper::remapType,
+    )
   }
 
   private fun syntheticScopedQualifierName(contributingClassId: ClassId): String =
@@ -658,25 +618,13 @@ internal class ContributionIrTransformer(
     originClass: IrClass,
   ) {
     val classId = declaration.classIdOrFail
-    val isAssistedFactory by irLazy {
-      originClass.isAnnotatedWithAny(metroSymbols.classIds.assistedFactoryAnnotations)
-    }
 
-    val assistedFactoryTargetConstructor by irLazy {
-      if (isAssistedFactory) originClass.assistedFactoryTargetConstructor() else null
-    }
-
-    // Find the primary constructor of the origin class
     val injectConstructor by irLazy {
       originClass.findInjectableConstructor(onlyUsePrimaryConstructor = false)
     }
 
     val memberInjectors by irLazy {
-      if (originClass.isObject || isAssistedFactory) {
-        emptyList()
-      } else {
-        membersInjectorTransformer.findAllInjectorsFor(originClass)
-      }
+      membersInjectorTransformer.findAllInjectorsFor(originClass)
     }
 
     // Add bodies to all @Provides functions
@@ -697,12 +645,6 @@ internal class ContributionIrTransformer(
           } else if (originClass.isObject) {
             // Object: just reference the singleton instance
             irExprBodySafe(irGetObject(originClass.symbol))
-          } else if (isAssistedFactory) {
-            createAssistedFactoryContributionBody(
-              originClass = originClass,
-              targetConstructor = assistedFactoryTargetConstructor!!,
-              function = function,
-            )
           } else {
             val calleeCtor =
               injectConstructor
@@ -768,66 +710,6 @@ internal class ContributionIrTransformer(
 
     declaration.dumpToMetroLog()
     transformedContributions += classId
-  }
-
-  context(scope: IrBuilderWithScope)
-  private fun createAssistedFactoryContributionBody(
-    originClass: IrClass,
-    targetConstructor: IrConstructor,
-    function: IrSimpleFunction,
-  ): IrBlockBody? {
-    // A contributed assisted factory binds the factory interface, not the assisted target. Reuse
-    // the target factory and then wrap it in the generated assisted-factory impl provider.
-    val targetParameters =
-      targetConstructor
-        .parameters()
-        .regularParameters
-        .filterNot { it.isAssisted }
-        .dedupeParameters()
-
-    copyParameterDefaultValues(
-      providerFunction = targetConstructor,
-      sourceMetroParameters = targetConstructor.parameters(),
-      sourceParameters = targetParameters.map { it.asValueParameter },
-      targetParameters = function.regularParameters,
-      containerParameter = null,
-      isTopLevelFunction = true,
-    )
-
-    if (headerMode) {
-      return null
-    }
-
-    val targetClass = originClass.singleAbstractFunction().returnType.rawType()
-    val functionParams = function.regularParameters.associateBy { it.name }
-    val delegateFactory =
-      injectedClassTransformer.findFactory(targetClass, targetConstructor)?.invokeCreateExpression(
-        IrTypeKey(targetClass.defaultType),
-      ) { _, _ ->
-        targetParameters.map { parameter ->
-          val functionParam =
-            functionParams[parameter.name]
-              ?: reportCompilerBug(
-                "No contribution provider parameter ${parameter.name} in ${function.name}. Available: ${functionParams.keys}",
-              )
-          irGet(functionParam)
-        }
-      }
-        ?: reportCompilerBug(
-          "No generated target factory found for assisted factory contribution ${originClass.classIdOrFail}",
-        )
-
-    val factoryProvider =
-      with(assistedFactoryTransformer.localImpl(originClass)) {
-        scope.invokeCreate(delegateFactory, function.returnType)
-      }
-    return scope.irExprBodySafe(
-      scope.irInvoke(
-        dispatchReceiver = factoryProvider,
-        callee = metroSymbols.providerInvoke,
-        typeHint = function.returnType,
-      ),
-    )
   }
 
   sealed interface Contribution {

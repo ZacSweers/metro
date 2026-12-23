@@ -97,7 +97,6 @@ internal class AssistedFactoryTransformer(
 ) : IrMetroContext by context, ExternalAssistedFactoryLoader {
 
   private val externalImpls = mutableMapOf<ClassId, AssistedFactoryImpl>()
-  private val implementations = mutableMapOf<IrClass, GeneratedAssistedFactory>()
 
   private val factoryClasses = mutableListOf<IrClass>()
 
@@ -108,16 +107,10 @@ internal class AssistedFactoryTransformer(
   }
 
   fun generate(): Map<IrClass, GeneratedAssistedFactory> {
-    for (declaration in factoryClasses) {
-      implementations[declaration] = generateImplClass(declaration)
-    }
-
+    val implementations = factoryClasses.associateWith(::generateImplClass)
     factoryClasses.clear()
     return implementations
   }
-
-  fun localImpl(declaration: IrClass): AssistedFactoryImpl =
-    implementations.getValue(declaration).implementation
 
   override fun loadExternalImpl(declaration: IrClass): AssistedFactoryImpl {
     val classId = declaration.classIdOrFail
