@@ -355,7 +355,8 @@ internal class IrContributionData(
           ?: return null
       val contributingClass = hint.regularParameters.single().type.classOrFail.owner
       trackClassLookup(callingDeclaration, contributingClass)
-      val containerClassId = ClassId.fromString(bytes.decodeToString())
+      val containerClassId =
+        MetroHints.providerContainerId(scope, bytes.decodeToString()) ?: return null
       val container = callingDeclaration.lookupClass(containerClassId)?.owner ?: return null
       if (!container.isContributionProviderContainerFor(contributingClass.classIdOrFail, scope)) {
         return null
