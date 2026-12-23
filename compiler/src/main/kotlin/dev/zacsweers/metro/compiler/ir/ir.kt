@@ -25,6 +25,7 @@ import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenera
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.factoryArgumentSlots
+import dev.zacsweers.metro.compiler.ir.parameters.mapToConstructorParameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.parameters.toFactoryProviderKey
 import dev.zacsweers.metro.compiler.ir.parameters.wrapInLazy
@@ -2488,6 +2489,17 @@ internal fun patchQualifierAnnotation(
   correctQualifier?.let { parameter.addAnnotationCompat(it) }
 }
 
+/** Stops before graph generation can call a helper with an incompatible binary signature. */
+context(context: IrMetroContext)
+internal fun IrFunction.invalidFactoryParameters(reason: String): Nothing {
+  context.reportCompat(
+    this,
+    context.metroDiagnostics.METRO_ERROR,
+    "Incompatible Metro factory. $kotlinFqName $reason. Recompile the upstream module.",
+  )
+  exitProcessing()
+}
+
 /**
  * Checks and optionally patches mismatches between signature-carrier parameters and their
  * corresponding generated function parameters.
@@ -2501,6 +2513,7 @@ internal fun patchQualifierAnnotation(
  * @param signatureFunction the declaration that owns the signature's type parameters
  * @param reportingFunction the function to report diagnostics on
  * @param signatureParams the constructor signature already read by the caller
+ * @param memberParameterCount counts injected arguments only if create() has additional fields
  * @return true if there was an unpatched mismatch, false otherwise
  */
 context(context: IrMetroContext)
@@ -2511,6 +2524,7 @@ internal fun checkSignatureCarrierParamMismatches(
   signatureFunction: IrSimpleFunction,
   reportingFunction: IrFunction?,
   signatureParams: Parameters? = null,
+  memberParameterCount: (() -> Int)? = null,
 ): Boolean {
   if (!factoryClass.shouldCheckSignatureCarrierParamMismatches()) {
     return false
@@ -2519,31 +2533,71 @@ internal fun checkSignatureCarrierParamMismatches(
   val signature = signatureParams ?: signatureFunction.parameters()
   val source = signature.nonDispatchParameters
   val create = helperOwner.requireStaticIshFunction(MetroIds.StringNames.CREATE)
-  val createParams = create.parameters().regularParameters
-  val newInstance by irLazy { helperOwner.requireStaticIshFunction(newInstanceFunctionName) }
-
-  val slots = signature.factoryArgumentSlots(create, signatureFunction.isSuspend)
+  val fields = create.regularParameters
+  val slots = signature.factoryArgumentSlots(create, signatureFunction.isSuspend, fields)
   val instanceOffset =
     if (signature.dispatchReceiverParameter == null) {
       0
     } else {
       1
     }
-
-  // Each generic helper owns its own copies of the type parameters.
-  val remapper = typeRemapperFor(signatureFunction.typeParameters.map { it.defaultType }, create)
   val target = reportingFunction ?: signatureFunction
 
-  fun missingParameter(function: IrFunction, index: Int): Nothing {
-    context.reportCompat(
-      target,
-      context.metroDiagnostics.METRO_ERROR,
-      "Expected parameter ${index + 1} in ${function.kotlinFqName}, " +
-        "but the generated factory declares ${function.regularParameters.size}.",
+  fun IrFunction.checkArity(parameters: List<IrValueParameter>, expected: Int) {
+    if (parameters.size == expected) {
+      return
+    }
+
+    if (parameters.size > expected) {
+      // A suspend or reified provider captures a provider for every field in create().
+      val holdsProviders =
+        signatureFunction.isSuspend || signatureFunction.typeParameters.any { it.isReified }
+      val trailingDefaults =
+        (expected until parameters.size).all { parameters[it].defaultValue != null }
+      if (!holdsProviders && trailingDefaults) {
+        return
+      }
+    }
+
+    val unit =
+      if (parameters.size == 1) {
+        "parameter"
+      } else {
+        "parameters"
+      }
+    invalidFactoryParameters(
+      "declares ${parameters.size} $unit. Metro expected $expected for ${factoryClass.kotlinFqName}",
     )
-    exitProcessing()
   }
 
+  // Injected members can share some or all of the constructor's providers.
+  var expectedFields = (slots.maxOrNull() ?: -1) + 1
+  if (fields.size > expectedFields && memberParameterCount != null) {
+    expectedFields += minOf(fields.size - expectedFields, memberParameterCount())
+  }
+
+  create.checkArity(fields, expectedFields)
+
+  // A creator can also carry the signature. Check it against the direct call when available.
+  if (target !== signatureFunction) {
+    target.checkArity(target.nonDispatchParameters, source.size)
+  }
+
+  // newInstance() keeps every assisted and repeated argument in its source position.
+  val newInstance = helperOwner.requireStaticIshFunction(newInstanceFunctionName)
+  val arguments = newInstance.regularParameters
+  newInstance.checkArity(arguments, instanceOffset + source.size)
+
+  // Private constructors aren't always visible in the producer's metadata.
+  val constructor = factoryClass.primaryConstructor
+  val constructorParams = constructor?.regularParameters
+  if (constructorParams != null) {
+    constructor.checkArity(constructorParams, fields.size)
+  }
+
+  // Resolve create()'s copies of the type parameters against the signature before comparing keys.
+  val remapper = typeRemapperFor(signatureFunction.typeParameters.map { it.defaultType }, create)
+  val createParams = fields.mapToConstructorParameters(remapper)
   var hadUnpatchedMismatch = false
   var dependency = instanceOffset
 
@@ -2552,17 +2606,9 @@ internal fun checkSignatureCarrierParamMismatches(
       continue
     }
 
-    val slot = slots.getOrNull(dependency) ?: missingParameter(signatureFunction, dependency)
-    dependency++
-    val generated = createParams.getOrNull(slot) ?: missingParameter(create, slot)
-    val typeKey =
-      if (remapper === NOOP_TYPE_REMAPPER) {
-        generated.typeKey
-      } else {
-        generated.typeKey.remapTypes(remapper)
-      }
-
-    if (typeKey == parameter.typeKey) {
+    val slot = slots[dependency++]
+    val generated = createParams[slot]
+    if (generated.typeKey == parameter.typeKey) {
       continue
     }
 
@@ -2572,20 +2618,10 @@ internal fun checkSignatureCarrierParamMismatches(
       continue
     }
 
-    // newInstance() keeps every assisted and repeated argument in its source position.
-    val sourceIndex = instanceOffset + index
-    val argument =
-      newInstance.regularParameters.getOrNull(sourceIndex)
-        ?: missingParameter(newInstance, sourceIndex)
     val qualifier = parameter.typeKey.qualifier?.ir
     patchQualifierAnnotation(generated.asValueParameter, qualifier)
-    patchQualifierAnnotation(argument, qualifier)
-
-    factoryClass.primaryConstructor?.let { constructor ->
-      val field =
-        constructor.regularParameters.getOrNull(slot) ?: missingParameter(constructor, slot)
-      patchQualifierAnnotation(field, qualifier)
-    }
+    patchQualifierAnnotation(arguments[instanceOffset + index], qualifier)
+    constructorParams?.let { patchQualifierAnnotation(it[slot], qualifier) }
   }
 
   return hadUnpatchedMismatch

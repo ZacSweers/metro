@@ -17,17 +17,18 @@ import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.contextParameters
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
+import dev.zacsweers.metro.compiler.ir.invalidFactoryParameters
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
-import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.descriptors.isObject
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.declarations.isPropertyAccessor
 import org.jetbrains.kotlin.ir.types.isUnit
 import org.jetbrains.kotlin.ir.util.TypeRemapper
@@ -300,8 +301,8 @@ context(context: IrMetroContext)
 internal fun Parameters.factoryArgumentSlots(
   create: IrFunction,
   defaultUsesSuspendProvider: Boolean = false,
+  stored: List<IrValueParameter> = create.regularParameters,
 ): List<Int> {
-  val stored = create.regularParameters
   val instance = dispatchReceiverParameter
   val instanceSlot =
     if (instance == null) {
@@ -313,7 +314,7 @@ internal fun Parameters.factoryArgumentSlots(
         it.name == MetroIds.Names.instance && it.type.rawTypeOrNull() == owner
       }
       if (position < 0) {
-        reportCompilerBug("Missing factory instance for $callableId")
+        create.invalidFactoryParameters("is missing the instance parameter for $callableId")
       }
 
       position
