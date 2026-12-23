@@ -29,16 +29,13 @@ interface AlphaRootGraphForNameLengthChecks {
       field = holder
 
     private val dependencyTargetHolderForNameLengthChecksTargetProvider: Provider<DependencyTargetForConvertedProviderNameLength>
-      field = SwitchingProvider<DependencyTargetForConvertedProviderNameLength>(graph = <this>, id = 0)
+      field = SwitchingProvider<DependencyTargetForConvertedProviderNameLength>(graph = <this>)
 
     private class SwitchingProvider<T : Any?> : Provider<T> {
       private val graph: Impl
         field = graph
 
-      private val id: Int
-        field = id
-
-      constructor(graph: Impl, id: Int) /* primary */ {
+      constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         /* <init>() */
 
@@ -46,11 +43,7 @@ interface AlphaRootGraphForNameLengthChecks {
 
       override fun invoke(): T {
         return { // BLOCK
-          val tmp0_id: Int = <this>.#id
-          when {
-            EQEQ(arg0 = tmp0_id, arg1 = 0) -> <this>.#graph.#dependencyTargetHolderForNameLengthChecksInstance.<get-target>() /*as T */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
-          }
+          <this>.#graph.#dependencyTargetHolderForNameLengthChecksInstance.<get-target>() /*as T */
         }
       }
 
