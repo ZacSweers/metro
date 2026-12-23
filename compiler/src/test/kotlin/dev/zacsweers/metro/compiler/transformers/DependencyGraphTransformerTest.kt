@@ -11,11 +11,15 @@ import dev.zacsweers.metro.compiler.assertDiagnostics
 import dev.zacsweers.metro.compiler.callFunction
 import dev.zacsweers.metro.compiler.callProperty
 import dev.zacsweers.metro.compiler.companionObjectInstance
+import dev.zacsweers.metro.compiler.compilerReportFiles
 import dev.zacsweers.metro.compiler.createGraphWithNoArgs
 import dev.zacsweers.metro.compiler.generatedImpl
+import dev.zacsweers.metro.compiler.graph.reporting.graphReportFileName
+import dev.zacsweers.metro.compiler.graphMetadataDumpPath
 import dev.zacsweers.metro.compiler.invokeMain
 import dev.zacsweers.metro.internal.MapFactory
 import dev.zacsweers.metro.internal.MapProviderFactory
+import kotlin.io.path.readText
 import kotlin.test.Ignore
 import kotlin.test.assertNotNull
 import org.junit.Test
@@ -32,6 +36,57 @@ class DependencyGraphTransformerTest : MetroCompilerTest() {
     val metadata = report.readText()
     assertThat(builder.build().reportsDir.value).isEqualTo(destination.toPath())
     assertThat(report.readText()).isEqualTo(metadata)
+  }
+
+  @Test
+  fun `graph metadata keeps package separators distinct from literal punctuation`() {
+    val packages = listOf("a.b" to "dotted", "a_b" to "underscored", "`a-b`" to "hyphenated")
+
+    for (order in listOf(packages, packages.reversed())) {
+      val destination = temporaryFolder.newFolder().toPath()
+      val sources = order.mapIndexed { index, (pkg, accessor) ->
+        source(
+          """
+          @DependencyGraph interface Graph {
+            @Provides fun provide(): String = "ok"
+            fun $accessor(): String
+          }
+          """,
+          fileNameWithoutExtension = "Graph$index",
+          packageName = pkg,
+        )
+      }
+
+      compile(
+        *sources.toTypedArray(),
+        optionsBuilder = optionsBuilder.reportsDestination(destination),
+      )
+
+      val indexed = assertNotNull(destination.compilerReportFiles())
+      val metadata = destination.resolve("graph-metadata")
+
+      for ((pkg, accessor) in packages) {
+        val graphName = pkg.trim('`') + ".Graph"
+        val graphPath = graphName.replace('.', '/')
+        val dump = metadata.resolve("$graphPath.kt")
+        val json = metadata.resolve(graphReportFileName(graphName, "json", "graph-"))
+        assertThat(indexed).containsAtLeast(dump, json)
+        assertThat(dump.readText()).contains("class_id=$graphPath.")
+        assertThat(json.readText()).contains(accessor)
+      }
+    }
+  }
+
+  @Test
+  fun `graph metadata keeps long paths when each segment fits`() {
+    // Each segment uses 255 UTF-8 bytes including the file extension.
+    val graph = "図".repeat(84)
+    val pkg = "${graph}abc"
+    assertThat(graphMetadataDumpPath("$pkg.$graph")).isEqualTo("graph-metadata/$pkg/$graph.kt")
+
+    for (name in listOf("${pkg}_.Graph", "test.${graph}_")) {
+      assertThat(graphMetadataDumpPath(name)).matches("""graph-metadata/[a-f0-9]{64}\.kt""")
+    }
   }
 
   @Test
