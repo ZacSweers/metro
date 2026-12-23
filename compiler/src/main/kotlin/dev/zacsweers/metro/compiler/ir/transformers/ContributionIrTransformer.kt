@@ -396,7 +396,7 @@ internal class ContributionIrTransformer(
     if (useSyntheticScopedProvider && container.functions.none { it.name == scopedFunctionName }) {
       container
         .addFunction {
-          name = scopedFunctionName
+          name = nameAllocator.newGeneratedName(scopedFunctionName)
           returnType = scopedInstanceType
           modality = Modality.FINAL
           origin = Origins.MetroContributionCallableDeclaration
@@ -433,7 +433,7 @@ internal class ContributionIrTransformer(
         } else {
           null
         }
-      val name =
+      val candidate =
         contributionProviderFunctionName(
           parentClassId = container.classIdOrFail,
           legacyName = legacyName,
@@ -458,7 +458,14 @@ internal class ContributionIrTransformer(
             },
           maxBytes = options.maxGeneratedClassNameLength,
         )
-      if (name.asString() != legacyName) nameAllocator.reserveName(name)
+
+      // Shortening can give distinct providers the same name after legacy allocation.
+      val name =
+        if (candidate.asString() == legacyName) {
+          candidate
+        } else {
+          nameAllocator.newGeneratedName(candidate)
+        }
 
       container
         .addFunction {

@@ -223,6 +223,10 @@ private constructor(
     return newNameImpl(suggestion, tag, generateNewIfExisting = true)
   }
 
+  /** Keep Unicode in generated identifiers so existing factory names stay stable. */
+  fun newGeneratedName(suggestion: Name): Name =
+    allocate(suggestion.asString(), generateNewIfExisting = true).asName()
+
   /** Only tagged allocations are recorded in [tagToName]. */
   private fun newNameImpl(suggestion: String, tag: Any?, generateNewIfExisting: Boolean): String {
     val cleanedSuggestion = toSafeIdentifier(suggestion)
