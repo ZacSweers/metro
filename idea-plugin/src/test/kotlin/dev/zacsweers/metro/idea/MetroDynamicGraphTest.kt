@@ -436,6 +436,49 @@ class MetroDynamicGraphTest : BasePlatformTestCase() {
     assertSame(metroCall, dynamicContexts.single().contextPointer.element)
   }
 
+  fun testOverloadedDynamicGraphAliasImportedFirst() {
+    checkOverloadedAlias("import dev.zacsweers.metro.createDynamicGraph as make\nimport other.make")
+  }
+
+  fun testOverloadedDynamicGraphAliasImportedLast() {
+    checkOverloadedAlias("import other.make\nimport dev.zacsweers.metro.createDynamicGraph as make")
+  }
+
+  /** Only the generic overload selects the Metro intrinsic. */
+  private fun checkOverloadedAlias(imports: String) {
+    val service = project.service<MetroResolutionService>()
+    myFixture.addFileToProject("other/Make.kt", "package other\nfun make(): String = \"ok\"")
+    myFixture.addFileToProject(
+      "test/Graph.kt",
+      """
+      package test
+
+      import dev.zacsweers.metro.*
+
+      @DependencyGraph interface AppGraph
+      @BindingContainer object FakeBindings
+      """
+        .trimIndent(),
+    )
+    service.awaitIndex(module)
+
+    // The new caller has no annotations. Discovery must recognize the imported alias.
+    val file =
+      myFixture.configureMetroFile(
+        """
+        $imports
+
+        val graph = make<AppGraph>(FakeBindings)
+        val unrelated = make()
+        """,
+      )
+    val index = service.awaitIndex(file)
+    val graph = index.graphs.single { it.name == "AppGraph" }
+    val dynamic = index.contextsFor(graph).single { it.dynamicGraph != null }
+
+    assertEquals("make<AppGraph>(FakeBindings)", dynamic.contextPointer.element?.text)
+  }
+
   private fun BindingIndex.providerNames(
     consumer: ConsumerEntry,
     context: GraphContext,
