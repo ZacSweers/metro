@@ -44,9 +44,6 @@ class GenerateProjectsCommand : CliktCommand() {
       .int()
       .default(0)
 
-  private val enableSharding
-    get() = if (graphShardingExplicitlySet) enableGraphShardingFlag else totalModules >= 500
-
   private val processor by
     option("--processor", "-p", help = "Annotation processor: ksp or kapt (dagger mode only)")
       .enum<ProcessorMode>(ignoreCase = true)
@@ -77,18 +74,9 @@ class GenerateProjectsCommand : CliktCommand() {
     option("--enable-runtime-tracing", help = "Enable Metro runtime tracing (Metro mode only).")
       .flag(default = false)
 
-  private val enableGraphShardingFlag by
-    option(
-        "--enable-graph-sharding",
-        help =
-          "Enable graph sharding (Metro mode only). By default, sharding is automatically enabled for 500+ modules.",
-      )
-      .flag("--no-enable-graph-sharding", default = false, defaultForHelp = "auto (500+ modules)")
-
-  private val graphShardingExplicitlySet by lazy {
-    // Check if the flag was explicitly provided on the command line
-    "--enable-graph-sharding" in args || "--no-enable-graph-sharding" in args
-  }
+  private val enableGraphSharding by
+    option("--enable-graph-sharding", help = "Enable Metro graph sharding (on by default).")
+      .flag("--no-enable-graph-sharding", default = true)
 
   private val enableSwitchingProviders by
     option(
@@ -361,7 +349,7 @@ class GenerateProjectsCommand : CliktCommand() {
       println("Provider-wrapped multibindings are not supported in $buildMode mode")
     }
     if (buildMode == BuildMode.METRO) {
-      echo("Graph sharding: ${if (enableSharding) "enabled" else "disabled"}")
+      echo("Graph sharding: ${if (enableGraphSharding) { "enabled" } else { "disabled" }}")
       if (enableSwitchingProviders) {
         echo("Switching providers: enabled (deferred class loading)")
       }
@@ -1759,29 +1747,36 @@ class PlainDataProcessor {
     plainFile.writeText(plainSourceCode.trimIndent())
   }
 
+  /** Write the sharding setting even when it's off. Metro enables it by default. */
   fun metroDsl(includeRuntimeTracing: Boolean = false): String {
-    val options =
-      mutableListOf<String>().apply {
-        if (enableSharding) add("  enableGraphSharding.set(true)")
-        if (enableSwitchingProviders) add("  enableSwitchingProviders.set(true)")
-        if (parallelThreads > 0) add("  parallelThreads.set($parallelThreads)")
-        if (enableReports)
-          add("  reportsDestination.set(layout.buildDirectory.dir(\"metro-reports\"))")
-        if (enableTracing) add("  traceDestination.set(layout.buildDirectory.dir(\"metro-trace\"))")
-        if (includeRuntimeTracing) {
-          add("  enableRuntimeTracing.set(true)")
-        }
-      }
-    return if (options.isEmpty()) {
-      ""
-    } else {
-      options.add(0, "metro {")
-      options.add(
-        0,
+    return buildString {
+      appendLine(
         "@OptIn(dev.zacsweers.metro.gradle.DelicateMetroGradleApi::class, dev.zacsweers.metro.gradle.DangerousMetroGradleApi::class, dev.zacsweers.metro.gradle.ExperimentalMetroGradleApi::class)",
       )
-      options.add("}")
-      options.joinToString("\n")
+      appendLine("metro {")
+      appendLine("  enableGraphSharding.set($enableGraphSharding)")
+
+      if (enableSwitchingProviders) {
+        appendLine("  enableSwitchingProviders.set(true)")
+      }
+
+      if (parallelThreads > 0) {
+        appendLine("  parallelThreads.set($parallelThreads)")
+      }
+
+      if (enableReports) {
+        appendLine("  reportsDestination.set(layout.buildDirectory.dir(\"metro-reports\"))")
+      }
+
+      if (enableTracing) {
+        appendLine("  traceDestination.set(layout.buildDirectory.dir(\"metro-trace\"))")
+      }
+
+      if (includeRuntimeTracing) {
+        appendLine("  enableRuntimeTracing.set(true)")
+      }
+
+      append("}")
     }
   }
 
