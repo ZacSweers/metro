@@ -474,15 +474,28 @@ public open class MutableBindingGraph<
     // so that the graph is fully populated before we start validating it and avoid mutating
     // it while we're validating it.
     val bindingQueue = ArrayDeque<Binding>(bindings.size * 2)
-    bindings.forEachValue { binding ->
-      ensureActive()
-      bindingQueue.add(binding)
+    val scheduled = HashMap<TypeKey, Binding>(bindings.size)
+
+    // Siblings can resolve the same class or member injector before its first dequeue.
+    fun enqueue(binding: Binding) {
+      val key = binding.typeKey
+      val previous = scheduled.putIfAbsent(key, binding)
+      if (previous != null) {
+        // An absent result must leave room for a later binding with dependencies.
+        if (!previous.isTransient || binding.isTransient) {
+          return
+        }
+
+        scheduled[key] = binding
+      }
+
+      bindingQueue.addLast(binding)
     }
 
-    // Tracks type keys whose dependencies have already been walked. Bindings may appear in the
-    // queue more than once (e.g. when multiple paths resolve to the same class-based binding or
-    // shared member-injector ancestors) and this avoids re-walking their dependency lists.
-    val visited = HashSet<TypeKey>(bindings.size)
+    bindings.forEachValue { binding ->
+      ensureActive()
+      enqueue(binding)
+    }
 
     trace("Populate bindings") {
       while (bindingQueue.isNotEmpty()) {
@@ -492,8 +505,6 @@ public open class MutableBindingGraph<
         if (typeKey !in bindings && !binding.isTransient) {
           bindings[typeKey] = binding
         }
-
-        if (!visited.add(typeKey)) continue
 
         for (depKey in binding.dependencies) {
           ensureActive()
@@ -518,7 +529,7 @@ public open class MutableBindingGraph<
             if (newBindings.isNotEmpty()) {
               for (newBinding in newBindings) {
                 ensureActive()
-                bindingQueue.addLast(newBinding)
+                enqueue(newBinding)
               }
               onDependencyResolved?.let { onResolved ->
                 newBindings
