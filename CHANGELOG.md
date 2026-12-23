@@ -52,6 +52,7 @@ Changelog
 - **[FIR/IR]** Keep all contribution providers when bound types share a simple name or annotation hashes collide. If a library omitted a provider, graphs can keep a lower-priority binding until you recompile them against the rebuilt library.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
 - **[IR]** Keep graph reports separate when names differ only by dots, underscores or hyphens.
 - **[FIR/Circuit]** Report conflicting Circuit factory names when factories are generated entirely in IR.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
