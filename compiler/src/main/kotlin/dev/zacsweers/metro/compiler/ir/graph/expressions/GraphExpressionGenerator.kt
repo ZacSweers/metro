@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
+import dev.zacsweers.metro.compiler.ir.IrMetroFactory
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
 import dev.zacsweers.metro.compiler.ir.ParentContext
@@ -30,11 +31,13 @@ import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.graph.irInitializedGraph
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
+import dev.zacsweers.metro.compiler.ir.isVisibleTo
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.factoryArgumentSlots
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
+import dev.zacsweers.metro.compiler.ir.parameters.toFactoryProviderKey
 import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider as wrapTypeInProvider
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
@@ -54,6 +57,7 @@ import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.declarations.IrVariable
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
@@ -299,8 +303,6 @@ private constructor(
     with(scope) {
       val classFactory = binding.classFactory
       val isAssistedInject = binding.isAssisted
-      // Optimization: Skip factory instantiation when possible
-      val canBypassFactory = accessType == AccessType.INSTANCE && binding.canBypassFactory()
 
       if (
         accessType == AccessType.SUSPEND_PROVIDER &&
@@ -313,74 +315,30 @@ private constructor(
         return generateNestedSuspendFactoryCall(binding, contextualTypeKey, fieldInitKey)
       }
 
-      if (canBypassFactory) {
-        if (classFactory.supportsDirectInvocation(node.metroGraphOrFail)) {
-          codegenStats?.run { classConstructorDirectInvocations++ }
-          // Call constructor directly
-          val targetConstructor = classFactory.targetConstructor!!
-          val targetType = binding.typeKey.type
-          val typeArguments =
-            targetType.expectAsOrNull<IrSimpleType>()?.arguments.orEmpty().map {
-              it.typeOrFail
-            }
-          val directExpr =
-            irCallConstructor(
-                targetConstructor.symbol,
-                typeArguments,
-              )
-              .apply {
-                type = targetType
-                val args =
-                  generateBindingArguments(
-                    targetParams = classFactory.targetFunctionParameters,
-                    function = targetConstructor,
-                    binding = binding,
-                    fieldInitKey = fieldInitKey,
-                  )
-                for ((i, arg) in args.withIndex()) {
-                  if (arg == null) continue
-                  arguments[i] = arg
-                }
-              }
-          maybeTraceDirectExpression(
-              directExpr,
-              contextualTypeKey,
-              bindingKind,
-              isSuspend = bindingGraph.isTransitivelySuspend(binding.typeKey),
-            )
-            .toTargetType(
-              actual = AccessType.INSTANCE,
-              contextualTypeKey = contextualTypeKey,
-              bindingKind = bindingKind,
-            )
-        } else {
-          codegenStats?.run { classConstructorNewInstanceCalls++ }
-          // Constructor isn't public - call newInstance() on the factory object instead
-          // Example_Factory.newInstance(...)
-          val directExpr =
-            classFactory.invokeNewInstanceExpression(
-              binding.typeKey,
-              MetroIds.Names.newInstance,
-            ) { newInstanceFunction, parameters ->
-              generateBindingArguments(
-                targetParams = parameters,
-                function = newInstanceFunction,
-                binding = binding,
-                fieldInitKey = null,
-              )
-            }
-          maybeTraceDirectExpression(
-              directExpr,
-              contextualTypeKey,
-              bindingKind,
-              isSuspend = bindingGraph.isTransitivelySuspend(binding.typeKey),
-            )
-            .toTargetType(
-              actual = AccessType.INSTANCE,
-              contextualTypeKey = contextualTypeKey,
-              bindingKind = bindingKind,
-            )
-        }
+      // Skip factory instantiation when the constructor can handle the whole request.
+      val canBypassFactory = binding.canBypassFactory()
+      if (canBypassFactory && binding.parameters.needsProviderWrapper(accessType, classFactory)) {
+        return generateConstructorProviderWithDefaults(
+          binding,
+          contextualTypeKey,
+          fieldInitKey,
+          bindingKind,
+        )
+      }
+
+      if (canBypassFactory && accessType == AccessType.INSTANCE) {
+        val directExpr = callConstructor(binding, fieldInitKey = fieldInitKey)
+        maybeTraceDirectExpression(
+            directExpr,
+            contextualTypeKey,
+            bindingKind,
+            isSuspend = bindingGraph.isTransitivelySuspend(binding.typeKey),
+          )
+          .toTargetType(
+            actual = AccessType.INSTANCE,
+            contextualTypeKey = contextualTypeKey,
+            bindingKind = bindingKind,
+          )
       } else {
         // Example_Factory.create(...)
         classFactory
@@ -407,6 +365,119 @@ private constructor(
           }
       }
     }
+
+  /**
+   * A later default can read an earlier argument. Upstream signatures tell us which arguments have
+   * defaults, but omit their bodies. A supplied binding always wins over the default.
+   */
+  private fun Parameters.needsProviderWrapper(
+    access: AccessType,
+    factory: IrMetroFactory,
+  ): Boolean {
+    if (access != AccessType.PROVIDER || factory.isDaggerFactory) {
+      return false
+    }
+
+    val params = nonDispatchParameters
+    for (index in 1 until params.size) {
+      val param = params[index]
+      if (param.hasDefault && param.typeKey !in bindingGraph) {
+        // The graph would unwrap each provider and cast its value here. Keep inaccessible
+        // casts inside the producer's factory, even when its value helper is public.
+        return allParameters.all {
+          it.type.rawTypeOrNull()?.isVisibleTo(node.metroGraphOrFail) == true
+        }
+      }
+    }
+    return false
+  }
+
+  /**
+   * Hold the dependency providers outside the lambda so it doesn't retain the graph. Kotlin
+   * evaluates each omitted default with the arguments from this invocation of the constructor.
+   */
+  context(scope: IrBuilderWithScope)
+  private fun generateConstructorProviderWithDefaults(
+    binding: IrBinding.ConstructorInjected,
+    contextualTypeKey: IrContextualTypeKey,
+    fieldInitKey: IrTypeKey?,
+    bindingKind: String,
+  ): IrExpression = scope.irBlock {
+    val providers = HashMap<IrContextualTypeKey, IrVariable>()
+    val args =
+      binding.parameters.nonDispatchParameters.map { param ->
+        val providerKey = param.toFactoryProviderKey()
+        val provider =
+          providers.getOrPut(providerKey) {
+            val input = param.copy(contextualTypeKey = providerKey)
+            val expression = generateBindingArgument(input, param, fieldInitKey) ?: return@map null
+            createAndAddTemporaryVariable(expression, nameHint = "dependency")
+          }
+
+        // Two arguments can share a provider. Read it separately for each constructor slot.
+        typeAsProviderArgument(
+          param.contextualTypeKey,
+          irGet(provider),
+          isAssisted = false,
+          isGraphInstance = param.isGraphInstance,
+          actualAccess = AccessType.of(providerKey),
+        )
+      }
+
+    +callConstructor(binding, args)
+      .toTargetType(
+        actual = AccessType.INSTANCE,
+        contextualTypeKey = contextualTypeKey,
+        useInstanceFactory = false,
+        bindingKind = bindingKind,
+      )
+  }
+
+  /**
+   * Providers supply arguments read from their captured dependencies. Direct instance requests
+   * resolve them here. A missing slot lets Kotlin evaluate the default in the producer.
+   */
+  private fun IrBuilderWithScope.callConstructor(
+    binding: IrBinding.ConstructorInjected,
+    args: List<IrExpression?>? = null,
+    fieldInitKey: IrTypeKey? = null,
+  ): IrExpression {
+    val classFactory = binding.classFactory
+    if (!classFactory.supportsDirectInvocation(node.metroGraphOrFail)) {
+      // An inaccessible constructor uses the factory's newInstance() helper.
+      return classFactory.invokeNewInstanceExpression(
+        binding.typeKey,
+        MetroIds.Names.newInstance,
+      ) { function, parameters ->
+        if (args != null) {
+          args
+        } else {
+          codegenStats?.run { classConstructorNewInstanceCalls++ }
+          generateBindingArguments(parameters, function, binding, fieldInitKey = null)
+        }
+      }
+    }
+
+    val targetConstructor = classFactory.targetConstructor!!
+    val targetType = binding.typeKey.type
+    val typeArguments =
+      targetType.expectAsOrNull<IrSimpleType>()?.arguments.orEmpty().map { it.typeOrFail }
+    val values =
+      if (args != null) {
+        args
+      } else {
+        codegenStats?.run { classConstructorDirectInvocations++ }
+        generateBindingArguments(binding.parameters, targetConstructor, binding, fieldInitKey)
+      }
+    return irCallConstructor(targetConstructor.symbol, typeArguments).apply {
+      type = targetType
+      for ((i, expr) in values.withIndex()) {
+        if (expr != null) {
+          arguments[i] = expr
+        }
+      }
+    }
+  }
 
   context(scope: IrBuilderWithScope)
   private fun generateCustomWrapperCode(
@@ -1235,37 +1306,14 @@ private constructor(
   ): IrExpression =
     with(scope) {
       val targetBinding = binding.targetBinding
-      val classFactory = targetBinding.classFactory
-      val buildTargetCall: IrBuilderWithScope.(List<IrExpression?>) -> IrExpression
-      if (classFactory.supportsDirectInvocation(node.metroGraphOrFail)) {
-        val targetConstructor = classFactory.targetConstructor!!
-        val targetType = targetBinding.typeKey.type
-        val typeArguments =
-          targetType.expectAsOrNull<IrSimpleType>()?.arguments.orEmpty().map { it.typeOrFail }
-        buildTargetCall = { resolved ->
-          irCallConstructor(targetConstructor.symbol, typeArguments).apply {
-            type = targetType
-            for ((i, expr) in resolved.withIndex()) {
-              if (expr != null) arguments[i] = expr
-            }
-          }
-        }
-      } else {
-        buildTargetCall = { resolved ->
-          classFactory.invokeNewInstanceExpression(
-            targetBinding.typeKey,
-            MetroIds.Names.newInstance,
-          ) { _, _ ->
-            resolved
-          }
-        }
-      }
 
       // Member injectors for the target class plus its HasMemberInjections supertypes. The nested
       // impl injects these non-suspend members after construction.
       val injectors = metroDeclarations.findAllInjectorsFor(targetBinding.type)
       val nested =
-        suspendFactoryGenerator.getOrGenerateAssistedImpl(binding, injectors, buildTargetCall)
+        suspendFactoryGenerator.getOrGenerateAssistedImpl(binding, injectors) { args ->
+          callConstructor(targetBinding, args)
+        }
 
       return createNestedFactory(nested, fieldInitKey)
         .toTargetType(
@@ -1328,31 +1376,8 @@ private constructor(
       val buildSourceCall: IrBuilderWithScope.(List<IrExpression?>) -> IrExpression
       when (binding) {
         is ConstructorInjected -> {
-          val classFactory = binding.classFactory
-          targetParams = classFactory.targetFunctionParameters
-          if (classFactory.supportsDirectInvocation(node.metroGraphOrFail)) {
-            val targetConstructor = classFactory.targetConstructor!!
-            val targetType = binding.typeKey.type
-            val typeArguments =
-              targetType.expectAsOrNull<IrSimpleType>()?.arguments.orEmpty().map { it.typeOrFail }
-            buildSourceCall = { resolved ->
-              irCallConstructor(targetConstructor.symbol, typeArguments).apply {
-                type = targetType
-                for ((i, expr) in resolved.withIndex()) {
-                  if (expr != null) arguments[i] = expr
-                }
-              }
-            }
-          } else {
-            buildSourceCall = { resolved ->
-              classFactory.invokeNewInstanceExpression(
-                binding.typeKey,
-                MetroIds.Names.newInstance,
-              ) { _, _ ->
-                resolved
-              }
-            }
-          }
+          targetParams = binding.classFactory.targetFunctionParameters
+          buildSourceCall = { args -> callConstructor(binding, args) }
         }
         is Provided -> {
           val providerFactory = binding.providerFactory
