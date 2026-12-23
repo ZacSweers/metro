@@ -49,20 +49,23 @@ internal fun metroDiagnosticsForFile(
     var contextName: String? = null
     for (diagnostic in result.diagnostics) {
       ProgressManager.checkCanceled()
-      if (diagnostic.severity != severity) continue
-      val related = diagnostic.related.map { it.pointer }.filter(::isProjectSource).distinct()
-      // A cycle belongs to the graph, and the tool window links to its related bindings.
-      val isCycle = diagnostic.id == MetroDiagnosticId.DEPENDENCY_CYCLE
+      if (diagnostic.severity != severity) {
+        continue
+      }
+
       val pointers =
-        if (isCycle) {
+        if (diagnostic.id == MetroDiagnosticId.DEPENDENCY_CYCLE) {
+          // The editor marks the graph and the tool window links to each binding in the cycle.
           listOfNotNull(fallback)
-        } else if (related.isNotEmpty()) {
-          related
         } else {
-          val request = diagnostic.stack.firstOrNull { isProjectSource(it.pointer) }?.pointer
-          // Binary child diagnostics remain visible at the source compilation that creates them.
-          listOfNotNull(request ?: fallback)
+          val related = diagnostic.related.map { it.pointer }.filter(::isProjectSource).distinct()
+          related.ifEmpty {
+            // Binary child diagnostics remain visible at the source compilation that creates them.
+            val request = diagnostic.stack.firstOrNull { isProjectSource(it.pointer) }?.pointer
+            listOfNotNull(request ?: fallback)
+          }
         }
+
       for (pointer in pointers) {
         // Each file's inspection resolves only its own diagnostic anchors.
         if (pointer.virtualFile != file.virtualFile) continue
