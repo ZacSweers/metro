@@ -8,8 +8,8 @@ Changelog
 
 ### Enhancements
 
-- **[core]** Queue each shared dependency once during graph validation.
 - **[core]** Avoid rescanning dependencies for each missing binding with a default value.
+- **[core]** Queue each shared dependency once during graph validation.
 - **[core]** Skip redundant checks when choosing which bindings to defer in a dependency cycle.
 - **[Compiler]** Compiler extensions can contribute generic interfaces such as `EntryPoint<T>` to `Graph<T>`. Migrate to [`MetroCompilerExtension`](compiler/API.md) and recompile your extension.
 - **[Compiler]** Metro now respects Kotlin's `-Xheader-mode` and `JVMConfigurationKeys.SKIP_BODIES`. It defers binding graph validation to full compilation and warns when a FIR-only header may be missing generated declarations.
@@ -33,6 +33,7 @@ Changelog
 - **[Compiler]** Keep separate trace files for FIR sessions and IR fragments that share a module name. Trace filenames now end in `-<index>.perfetto-trace`.
 - **[Compiler]** Keep log and lookup entries from every session and fragment in a compilation.
 - **[Compiler]** Fix a crash when the IDE reported a different Kotlin version. Metro ignored `compiler-version` and `compiler-version-aliases` when creating diagnostics and reading IR annotations.
+- **[FIR]** Let the IDE retry a canceled lookup for inherited member injections.
 - **[FIR]** Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like `kotlin.Result`, when a declaration or explicit import in the file has the same name.
 - **[FIR]** Metro incorrectly marked the generated `invoke()` method for injected composable functions with `@Stable`. It now uses `@NonRestartableComposable`.
 - **[FIR]** Pick up Circuit and Hilt contributions that become visible after the IDE first queries a module.
