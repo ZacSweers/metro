@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
-import androidx.collection.IntObjectMap
-import androidx.collection.MutableIntObjectMap
-import androidx.collection.emptyIntObjectMap
 import dev.zacsweers.metro.compiler.DEFAULT_KEYS_PER_GRAPH_SHARD
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
@@ -31,20 +28,14 @@ import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.doubleCheck
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
-import dev.zacsweers.metro.compiler.ir.forEachFieldRead
-import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionDecorator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator
-import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphBindingExpressionScope
 import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphExpressionGenerator
-import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphTraceContextAccessor
 import dev.zacsweers.metro.compiler.ir.graph.expressions.ProviderExpressionOrigin
 import dev.zacsweers.metro.compiler.ir.graph.expressions.ProviderExpressionRequest
+import dev.zacsweers.metro.compiler.ir.graph.expressions.RuntimeTraceEmitter
 import dev.zacsweers.metro.compiler.ir.graph.sharding.IrGraphShardGenerator
 import dev.zacsweers.metro.compiler.ir.graph.sharding.MultibindingShards
 import dev.zacsweers.metro.compiler.ir.graph.sharding.Shard
-import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardBinding
-import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardExpressionContext
-import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardResult
 import dev.zacsweers.metro.compiler.ir.instanceFactory
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irGetProperty
@@ -61,11 +52,11 @@ import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
-import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.suspendDoubleCheck
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.toProto
+import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import dev.zacsweers.metro.compiler.ir.transformers.addMemberInjection
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.ir.usesKlib
@@ -74,11 +65,11 @@ import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.wrapInSuspendProvider
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
-import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.suffixIfNot
 import dev.zacsweers.metro.compiler.tracing.TraceScope
+import dev.zacsweers.metro.compiler.tracing.diagnosticTag
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.DescriptorVisibility
@@ -104,11 +95,8 @@ import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
-import org.jetbrains.kotlin.ir.expressions.IrBlockBody
 import org.jetbrains.kotlin.ir.expressions.IrExpression
-import org.jetbrains.kotlin.ir.expressions.IrSetField
 import org.jetbrains.kotlin.ir.irAttribute
-import org.jetbrains.kotlin.ir.symbols.IrFieldSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeOrFail
@@ -139,19 +127,11 @@ private const val TRACE_KIND_MEMBER_INJECTOR = "Member Injector"
 internal class IrGraphGenerator(
   metroContext: IrMetroContext,
   traceScope: TraceScope,
-  private val diagnosticTag: String,
-  private val node: GraphNode.Local,
-  private val graphClass: IrClass,
-  private val bindingGraph: IrBindingGraph,
-  private val sealResult: IrBindingGraph.BindingGraphResult,
+  validationResult: ValidationResult,
   private val metroDeclarations: MetroDeclarations,
-  private val graphExtensionGenerator: IrGraphExtensionGenerator,
-  private val bindingExpressionDecorator: BindingExpressionDecorator,
   private val runtimeTracingAvailability: RuntimeTracingAvailability,
-  /** Parent graph's binding property context for hierarchical lookup. Null for root graphs. */
   parentBindingContext: BindingPropertyContext?,
 ) : IrMetroContext by metroContext, TraceScope by traceScope {
-
   // A marker init block at the very top: Kotlin runs class initializers in declaration order,
   // so this records the moment the first user-written initializer fires. Anything the trace of
   // `Construct IrGraphGenerator` attributes to time _before_ this span is the JVM/kotlinc
@@ -161,6 +141,13 @@ internal class IrGraphGenerator(
   init {
     trace("IrGraphGenerator init entered") { /* marker only */ }
   }
+
+  private val node = validationResult.node
+  private val graphClass = node.metroGraphOrFail
+  private val diagnosticTag = graphClass.diagnosticTag
+  private val bindingGraph = validationResult.bindingGraph
+  private val sealResult = validationResult.sealResult
+  private val graphExtensionImpls = validationResult.graphExtensionImpls
 
   private val propertyNameAllocator =
     trace("Init propertyNameAllocator") {
@@ -195,9 +182,8 @@ internal class IrGraphGenerator(
       }
     }
 
-  private var convertedProviderKeys: Set<IrContextualTypeKey> = emptySet()
   private val functionNameAllocators = mutableMapOf<IrClass, NameAllocator>()
-  private val multibindingShards = MultibindingShards(this, graphClass, classNameAllocator)
+  private val multibindingShards = MultibindingShards(metroContext, graphClass, classNameAllocator)
 
   private fun functionNamesFor(owner: IrClass): NameAllocator =
     functionNameAllocators.getOrPut(owner) {
@@ -211,12 +197,12 @@ internal class IrGraphGenerator(
 
   private val bindingPropertyContext =
     trace("Init bindingPropertyContext") {
-      BindingPropertyContext(
-        bindingGraph,
-        sealResult.sortedKeys,
-        graphKey = node.typeKey,
-        parent = parentBindingContext,
-      )
+      parentBindingContext?.child(validationResult) ?: BindingPropertyContext(validationResult)
+    }
+
+  private val layout =
+    trace("Compute graph layout") {
+      validationResult.layout(bindingPropertyContext, runtimeTracingAvailability.isAvailable())
     }
 
   private val graphMetadataReporter =
@@ -261,7 +247,6 @@ internal class IrGraphGenerator(
       this.visibility = visibility
     }
       .apply {
-        graphPropertyData = GraphPropertyData(contextKey, type)
         contextKey.typeKey.qualifier?.ir?.let { addAnnotationCompat(it.deepCopyWithSymbols()) }
       }
 
@@ -274,26 +259,12 @@ internal class IrGraphGenerator(
       val constructorStatements = mutableListOf<InitStatement>()
       val thisReceiverParameter = thisReceiverOrFail
 
-      // Set up parent graph property for extension graphs
-      val (parentGraphParam, parentGraphInstanceProperty) =
-        trace("Setup parent graph property") { setupParentGraphProperty(ctor) }
-
-      // Build the ancestor graph properties map for shard expression context
-      val ancestorGraphProperties =
-        trace("Build ancestor graph properties") {
-          buildAncestorGraphProperties(parentGraphInstanceProperty)
+      val parentGraphParam =
+        ctor.regularParameters.firstOrNull()?.takeIf { it.origin == Origins.ParentGraphParam }
+      val parentGraphInstanceProperty =
+        trace("Setup parent graph property") {
+          parentGraphParam?.let { addParentGraphProperty(it) }
         }
-
-      // Register the parent graph instance property in the binding context (if present)
-      trace("Register parent graph property") {
-        registerParentGraphPropertyToBindingPropertyContext(
-          parentGraphParam,
-          parentGraphInstanceProperty,
-        )
-      }
-
-      // Collect bindings and their dependencies for provider property ordering
-      val (initOrder, cachedProviderContextKeys) = collectBindingProperties()
 
       // Process non-graph creator parameters first so the tracer input is available when the
       // runtime trace context property is initialized below.
@@ -301,7 +272,6 @@ internal class IrGraphGenerator(
         processCreatorParameters(
           ctor,
           thisReceiverParameter,
-          cachedProviderContextKeys,
           processGraphDependencies = false,
           traceContextProperty = null,
         )
@@ -309,7 +279,7 @@ internal class IrGraphGenerator(
 
       // Create managed binding containers instance properties if used
       trace("Process binding containers") {
-        processBindingContainers(thisReceiverParameter, cachedProviderContextKeys)
+        processBindingContainers(thisReceiverParameter)
       }
 
       // Set up this graph's self-binding property
@@ -319,7 +289,6 @@ internal class IrGraphGenerator(
         trace("Setup runtime trace context property") {
           setupRuntimeTraceContextProperty(
             thisReceiverParameter,
-            ancestorGraphProperties,
             parentGraphInstanceProperty,
           )
         }
@@ -331,7 +300,6 @@ internal class IrGraphGenerator(
         processCreatorParameters(
           ctor,
           thisReceiverParameter,
-          cachedProviderContextKeys,
           processGraphDependencies = true,
           traceContextProperty = traceContextProperty,
         )
@@ -339,61 +307,41 @@ internal class IrGraphGenerator(
 
       val expressionGeneratorFactory =
         trace("Create expression generator factory") {
-          createExpressionGeneratorFactory(ancestorGraphProperties, traceContextProperty)
+          createExpressionGeneratorFactory(traceContextProperty)
         }
 
-      // Filter bindings that need properties
-      val collectedBindings =
-        trace("Filter to IR properties") { initOrder.filterOnlyIrProperties() }
-      codegenStats?.providerProperties = collectedBindings.size
-      codegenStats?.scopedProviderProperties = collectedBindings.count { it.binding.isScoped() }
+      codegenStats?.providerProperties =
+        layout.shards.sumOf { shard -> shard.bindings.count { !it.isConvertedProvider } }
+      codegenStats?.scopedProviderProperties =
+        layout.shards.sumOf { shard ->
+          shard.bindings.count { it.isScoped }
+        }
 
-      // Convert collected bindings to ShardBinding for shard generator
-      val shardBindings = trace("Map to shard bindings") { collectedBindings.mapToShardBindings() }
-
-      // Generate shards (or graph-as-shard) with properties
-      val shardResult =
+      val propertyShards =
         trace("Generate shards") {
           IrGraphShardGenerator(
               context = metroContext,
               graphClass = graphClass,
-              shardBindings = shardBindings,
-              plannedGroups = sealResult.shardGroups,
               bindingGraph = bindingGraph,
               propertyNameAllocator = propertyNameAllocator,
               classNameAllocator = classNameAllocator,
             )
-            .generateShards(diagnosticTag = diagnosticTag)
+            .generateShards(layout.shards, bindingPropertyContext, diagnosticTag)
         }
 
-      if (shardResult != null) {
-        multibindingShards.registerShards(shardResult)
-
-        // Create shard field properties on the main class (only for nested shards)
-        val shardFields = trace("Create shard fields") { createShardFieldProperties(shardResult) }
-
-        // Register shard properties in bindingPropertyContext
-        trace("Register shard properties") {
-          shardResult.registerProperties(bindingPropertyContext, shardFields)
-        }
-
-        // Process each shard (property initialization and constructor code)
-        trace("Process shards") {
-          processShards(
-            shardResult = shardResult,
-            shardFields = shardFields,
-            ancestorGraphProperties = ancestorGraphProperties,
-            expressionGeneratorFactory = expressionGeneratorFactory,
-            thisReceiverParameter = thisReceiverParameter,
-            constructorStatements = constructorStatements,
+      multibindingShards.registerShards(propertyShards)
+      for (shard in propertyShards) {
+        trace("Process shard ${shard.shardClass.name}") {
+          processShard(
+            shard,
+            expressionGeneratorFactory,
+            thisReceiverParameter,
+            constructorStatements,
           )
         }
-
-        // For nested shards, add shard instantiation to main constructor
-        trace("Init shard fields") {
-          initShardFields(shardResult, shardFields, constructorStatements)
-        }
       }
+
+      trace("Init shard fields") { initShardFields(propertyShards, constructorStatements) }
 
       val lifecycleStateProperty =
         node.lifecycleClose?.let {
@@ -438,11 +386,11 @@ internal class IrGraphGenerator(
       trace("Generate lifecycle close") { lifecycle.implementClose() }
 
       // A collection can need its own shards even when all binding properties fit in the graph.
-      val propertyShards = shardResult?.takeUnless { it.isGraphAsShard }?.shards?.size ?: 0
-      val shardCount = propertyShards + multibindingShards.additionalShardCount
+      val shardCount =
+        propertyShards.count { !it.isGraphAsShard } + multibindingShards.additionalShardCount
       codegenStats?.shards = shardCount
-      if (shardCount == 0 && shardResult != null) {
-        warnIfShardingThresholdNotReached(shardBindings.size)
+      if (shardCount == 0 && propertyShards.isNotEmpty()) {
+        warnIfShardingThresholdNotReached(layout.propertyCount)
       }
 
       if (!graphClass.origin.isSyntheticGeneratedGraph) {
@@ -483,6 +431,7 @@ internal class IrGraphGenerator(
     if (platform.isJvm()) {
       graphClass.relaxPrivateFieldsForJvm()
     }
+
     return bindingPropertyContext
   }
 
@@ -511,44 +460,55 @@ internal class IrGraphGenerator(
   }
 
   private val suspendFactoryGenerator by irLazy {
-    GraphSuspendFactoryGenerator(this, graphClass, bindingGraph)
+    GraphSuspendFactoryGenerator(this, graphClass, bindingGraph, classNameAllocator)
   }
 
   private fun createExpressionGeneratorFactory(
-    ancestorGraphProperties: Map<IrTypeKey, List<IrProperty>>,
     traceContextProperty: IrProperty?,
   ): GraphExpressionGenerator.Factory {
     return GraphExpressionGenerator.Factory(
       newMultibindingChunk = ::newMultibindingChunk,
+      childCollections = layout.childCollections,
       context = this@IrGraphGenerator,
       traceScope = this@IrGraphGenerator,
       node = node,
       bindingPropertyContext = bindingPropertyContext,
-      ancestorGraphProperties = ancestorGraphProperties,
       traceContextProperty = traceContextProperty,
       bindingGraph = bindingGraph,
       metroDeclarations = metroDeclarations,
-      graphExtensionGenerator = graphExtensionGenerator,
+      graphExtensionImpls = graphExtensionImpls,
       codegenStats = codegenStats,
-      bindingExpressionDecorator = bindingExpressionDecorator,
       suspendFactoryGenerator = suspendFactoryGenerator,
     )
   }
 
-  /**
-   * Declares an empty multibinding helper for code in [receiver]. It's a private member of
-   * [receiver] unless sharding moves it to another class as a static function.
-   */
-  private fun newMultibindingChunk(receiver: IrClass, entryCount: Int): IrSimpleFunction {
+  /** Only create a helper when this graph can't call an inherited one. */
+  private fun newMultibindingChunk(
+    receiver: IrClass,
+    entryCount: Int,
+    access: HelperAccess,
+  ): IrSimpleFunction {
     val owner = multibindingShards.ownerFor(receiver, entryCount)
     val isLocal = owner == receiver
+
+    // Extensions may be relocated outside the parent class. Their calls need access to the
+    // helper's declaring class and to the instance it accepts as a receiver.
+    if (access == HelperAccess.RELOCATED) {
+      if (owner != graphClass) {
+        owner.visibility = DescriptorVisibilities.INTERNAL
+      }
+
+      if (receiver != graphClass) {
+        receiver.visibility = DescriptorVisibilities.INTERNAL
+      }
+    }
 
     // Calling a static helper on another shard never reads that shard during initialization.
     return owner.addFunction(
       functionNamesFor(owner).newName("addMultibindingChunk"),
       irBuiltIns.unitType,
       visibility =
-        if (isLocal) {
+        if (isLocal && access == HelperAccess.LOCAL) {
           DescriptorVisibilities.PRIVATE
         } else {
           DescriptorVisibilities.INTERNAL
@@ -575,7 +535,6 @@ internal class IrGraphGenerator(
 
   private fun IrClass.setupRuntimeTraceContextProperty(
     thisReceiverParameter: IrValueParameter,
-    ancestorGraphProperties: Map<IrTypeKey, List<IrProperty>>,
     parentGraphInstanceProperty: IrProperty?,
   ): IrProperty? {
     if (!runtimeTracingAvailability.isAvailable()) return null
@@ -583,10 +542,7 @@ internal class IrGraphGenerator(
     val metroTraceContext = metroSymbols.metroTraceContext!!
     val traceContextType = metroTraceContext.defaultType
     val bootstrapExpressionGeneratorFactory =
-      createExpressionGeneratorFactory(
-        ancestorGraphProperties = ancestorGraphProperties,
-        traceContextProperty = null,
-      )
+      createExpressionGeneratorFactory(traceContextProperty = null)
 
     return addSimpleInstanceProperty(
         name = "metroTraceContext",
@@ -786,109 +742,29 @@ internal class IrGraphGenerator(
    * first constructor parameter. This creates a property to store the parent graph instance, which
    * is needed so that shards can access parent graph bindings via
    * `this.graph.parentGraphImpl.shard.property`.
-   *
-   * @return A pair of (parentGraphParam, parentGraphInstanceProperty), both null for root graphs
    */
-  private fun IrClass.setupParentGraphProperty(
-    ctor: IrConstructor,
-  ): Pair<IrValueParameter?, IrProperty?> {
-    val parentGraphParam =
-      ctor.regularParameters.getOrNull(0)?.takeIf { it.origin == Origins.ParentGraphParam }
+  private fun IrClass.addParentGraphProperty(parameter: IrValueParameter): IrProperty {
+    val property = addProperty {
+      name =
+        propertyNameAllocator
+          .allocateName(memberNamer, MemberNamer.Kind.INSTANCE) { parameter.name.asString() }
+          .asName()
+      visibility = DescriptorVisibilities.PRIVATE
+    }
 
-    val parentGraphInstanceProperty: IrProperty? =
-      if (parentGraphParam != null) {
-        val parentGraphType = parentGraphParam.type
-        addProperty {
-          name =
-            propertyNameAllocator
-              .allocateName(memberNamer, MemberNamer.Kind.INSTANCE) {
-                parentGraphParam.name.asString()
-              }
-              .asName()
+    with(compatContext) {
+      property
+        .addBackingFieldCompat {
+          type = parameter.type
           visibility = DescriptorVisibilities.PRIVATE
         }
-          .apply {
-            with(compatContext) {
-                addBackingFieldCompat {
-                  type = parentGraphType
-                  visibility = DescriptorVisibilities.PRIVATE
-                }
-              }
-              .apply {
-                initializer = createIrBuilder(symbol).run { irExprBody(irGet(parentGraphParam)) }
-              }
-          }
-          .also {
-            // Store on the graph class so child extensions can access it
-            graphClass.parentGraphInstanceProperty = it
-          }
-      } else {
-        null
-      }
-
-    return parentGraphParam to parentGraphInstanceProperty
-  }
-
-  /**
-   * Indexes each captured ancestor by the key used by binding lookup.
-   *
-   * @param parentGraphInstanceProperty The property storing the parent graph instance, or null for
-   *   root graphs
-   * @return Map from ancestor graph type key to property chain for accessing it
-   */
-  private fun buildAncestorGraphProperties(
-    parentGraphInstanceProperty: IrProperty?,
-  ): Map<IrTypeKey, List<IrProperty>> {
-    if (parentGraphInstanceProperty == null) return emptyMap()
-
-    val parentImplType = parentGraphInstanceProperty.backingField!!.type
-    val parentImplClass = parentImplType.rawTypeOrNull()
-
-    return buildMap {
-      node.parentGraph?.let { parent ->
-        put(parent.typeKey, listOf(parentGraphInstanceProperty))
-      }
-
-      // For chained extensions, copy parent's ancestor chains with our property prepended.
-      // This avoids walking the chain - parent already computed its ancestors.
-      parentImplClass?.ancestorGraphPropertiesMap?.let { parentAncestors ->
-        for ((ancestorKey, ancestorChain) in parentAncestors) {
-          put(ancestorKey, listOf(parentGraphInstanceProperty) + ancestorChain)
+        .apply {
+          initializer = createIrBuilder(symbol).run { irExprBody(irGet(parameter)) }
         }
-      }
     }
-      .also {
-        // Store on graph class so child extensions can access it
-        graphClass.ancestorGraphPropertiesMap = it
-      }
-  }
 
-  /**
-   * Registers the parent graph instance property in the binding context.
-   *
-   * Registers under both the impl type and the interface type, since bindings may reference either
-   * (factory methods typically take the interface type).
-   */
-  private fun registerParentGraphPropertyToBindingPropertyContext(
-    parentGraphParam: IrValueParameter?,
-    parentGraphInstanceProperty: IrProperty?,
-  ) {
-    if (parentGraphInstanceProperty == null || parentGraphParam == null) return
-
-    // Register under both the impl type and the interface type
-    val parentImplTypeKey = IrTypeKey(parentGraphParam.type)
-    bindingPropertyContext.put(IrContextualTypeKey(parentImplTypeKey), parentGraphInstanceProperty)
-
-    // Also register under the source graph (interface) type if different
-    val parentImplClass = parentGraphParam.type.rawTypeOrNull()
-    val parentInterfaceClass = parentImplClass?.sourceGraphIfMetroGraph
-    if (parentInterfaceClass != null && parentInterfaceClass != parentImplClass) {
-      val parentInterfaceTypeKey = IrTypeKey(parentInterfaceClass)
-      bindingPropertyContext.put(
-        IrContextualTypeKey(parentInterfaceTypeKey),
-        parentGraphInstanceProperty,
-      )
-    }
+    bindingPropertyContext.registerParent(parameter.type, property)
+    return property
   }
 
   /**
@@ -902,7 +778,6 @@ internal class IrGraphGenerator(
     name: Name,
     thisReceiverParameter: IrValueParameter,
     contextualTypeKey: IrContextualTypeKey = IrContextualTypeKey.create(typeKey),
-    cachedProviderContextKeys: Set<IrContextualTypeKey>,
     initializer:
       IrBuilderWithScope.(thisReceiver: IrValueParameter, typeKey: IrTypeKey) -> IrExpression,
   ) {
@@ -929,7 +804,6 @@ internal class IrGraphGenerator(
       contextualTypeKey,
       instanceProperty,
       thisReceiverParameter,
-      cachedProviderContextKeys,
     )
   }
 
@@ -939,10 +813,11 @@ internal class IrGraphGenerator(
     contextualTypeKey: IrContextualTypeKey,
     instanceProperty: IrProperty,
     thisReceiverParameter: IrValueParameter,
-    cachedProviderContextKeys: Set<IrContextualTypeKey>,
   ) {
     val providerContextKey = contextualTypeKey.wrapInProvider()
-    if (providerContextKey !in cachedProviderContextKeys) return
+    if (providerContextKey !in layout.cachedProviderContextKeys) {
+      return
+    }
     if (providerContextKey in bindingPropertyContext) return
 
     val providerInitializer =
@@ -976,7 +851,6 @@ internal class IrGraphGenerator(
   private fun IrClass.processCreatorParameters(
     ctor: IrConstructor,
     thisReceiverParameter: IrValueParameter,
-    cachedProviderContextKeys: Set<IrContextualTypeKey>,
     processGraphDependencies: Boolean,
     traceContextProperty: IrProperty?,
   ) {
@@ -1006,7 +880,6 @@ internal class IrGraphGenerator(
           param.name,
           thisReceiverParameter,
           contextualTypeKey = param.contextualTypeKey,
-          cachedProviderContextKeys = cachedProviderContextKeys,
         ) { _, _ ->
           irGet(irParam)
         }
@@ -1017,7 +890,6 @@ internal class IrGraphGenerator(
           param,
           irParam,
           thisReceiverParameter,
-          cachedProviderContextKeys,
           traceContextProperty,
         )
       }
@@ -1033,7 +905,6 @@ internal class IrGraphGenerator(
     param: Parameter,
     irParam: IrValueParameter,
     thisReceiverParameter: IrValueParameter,
-    cachedProviderContextKeys: Set<IrContextualTypeKey>,
     traceContextProperty: IrProperty?,
   ) {
     val graphDep =
@@ -1069,21 +940,20 @@ internal class IrGraphGenerator(
               irGetProperty(irGet(thisReceiverParameter), graphDepProperty),
             )
 
-          val graphDecorator =
-            bindingExpressionDecorator.forGraph(
-              GraphBindingExpressionScope(
-                GraphTraceContextAccessor(
-                  context = this@IrGraphGenerator,
-                  thisReceiver = thisReceiverParameter,
-                  traceContextProperty = traceContextProperty,
-                  shardContext = null,
-                ),
-              ),
+          if (traceContextProperty == null) {
+            return@run provider
+          }
+
+          val emitter =
+            RuntimeTraceEmitter(
+              this@IrGraphGenerator,
+              thisReceiverParameter,
+              traceContextProperty,
             )
 
           // Later reads use ProviderExpressionOrigin.ProviderProperty and intentionally skip
           // decoration, so this initializer is where the local @Includes provider gets traced.
-          graphDecorator.decorateProviderExpression(
+          emitter.traceProviderExpression(
             provider,
             ProviderExpressionRequest(
               contextualTypeKey = graphDepProviderContextKey,
@@ -1120,7 +990,6 @@ internal class IrGraphGenerator(
         IrContextualTypeKey.create(param.typeKey),
         graphDepProperty,
         thisReceiverParameter,
-        cachedProviderContextKeys,
       )
     }
   }
@@ -1128,7 +997,6 @@ internal class IrGraphGenerator(
   /** Creates used managed container instances declared by this graph. */
   private fun IrClass.processBindingContainers(
     thisReceiverParameter: IrValueParameter,
-    cachedProviderContextKeys: Set<IrContextualTypeKey>,
   ) {
     node.bindingContainers
       .sortedBy { it.kotlinFqName.asString() }
@@ -1140,7 +1008,6 @@ internal class IrGraphGenerator(
             IrTypeKey(clazz),
             clazz.name,
             thisReceiverParameter,
-            cachedProviderContextKeys = cachedProviderContextKeys,
           ) { _, _ ->
             // Can't use primaryConstructor here because it may be a Java dagger Module in interop
             val noArgConstructor = clazz.constructors.first { it.parameters.isEmpty() }
@@ -1187,211 +1054,20 @@ internal class IrGraphGenerator(
     }
   }
 
-  /**
-   * Collects bindings and their dependencies for provider property ordering.
-   *
-   * Uses [BindingPropertyCollector] to determine which bindings need properties and in what order
-   * they should be initialized.
-   */
-  private fun collectBindingProperties(): BindingPropertyCollector.Result =
-    trace("Collect binding properties") {
-      // Injector roots are specifically from inject() functions - they don't create
-      // MembersInjector instances, so their dependencies are scalar accesses
-      val injectorRoots = mutableSetOf<IrContextualTypeKey>()
-
-      // Collect roots (accessors + injectors) for refcount tracking
-      val roots = buildList {
-        node.accessors.mapTo(this) { it.contextKey }
-        for (injector in node.injectors) {
-          add(injector.contextKey)
-          injectorRoots.add(injector.contextKey)
-        }
-      }
-      val providerRequests = buildList {
-        addAll(roots)
-        for (key in sealResult.sortedKeys) {
-          if (key in sealResult.reachableKeys) {
-            val binding = bindingGraph.requireBinding(key)
-            if (bindingPropertyContext.reusableBinding(binding.contextualTypeKey) == null) {
-              addAll(binding.dependencies)
-            }
-          }
-        }
-      }
-      convertedProviderKeys =
-        providerRequests.filterTo(linkedSetOf()) { key ->
-          val binding = bindingGraph.findBinding(key.typeKey)
-          val passesThrough = binding is IrBinding.GraphDependency && binding.canPassThrough(key)
-          val hasBinding = binding != null && binding !is IrBinding.Absent
-          val needsLocalProvider = hasBinding && !passesThrough
-          needsLocalProvider && metroSymbols.providerTypeConverter.needsCachedConversion(key)
-        }
-      // Lifecycle callbacks resolve their parameters directly instead of calling an accessor. They
-      // count as ordinary reads so a binding they share with accessors still gets a property.
-      val lifecycleParameterKeys =
-        node.lifecycleCallbacks.flatMap { callback -> callback.parameters.map { it.key } }
-      BindingPropertyCollector(
-          metroContext = metroContext,
-          graph = bindingGraph,
-          sortedKeys = sealResult.sortedKeys,
-          roots = roots,
-          injectorRoots = injectorRoots,
-          extraKeeps = bindingGraph.keeps().toList() + lifecycleParameterKeys,
-          cachedRequests =
-            if (options.forceProviderGetters) {
-              emptyMap()
-            } else {
-              convertedProviderKeys.associateWith {
-                it.asCanonicalProviderKey(usesSuspendProvider = false)
-              }
-            },
-          deferredTypes = sealResult.deferredTypes,
-          reachableKeys = sealResult.reachableKeys,
-          reuseBinding = { bindingPropertyContext.reusableBinding(it) != null },
-          accessorsCanShareCode = !runtimeTracingAvailability.isAvailable(),
-        )
-        .collect()
-        .also { result ->
-          // Forced getters keep every conversion as a getter, so only cached conversions are
-          // pruned.
-          if (!options.forceProviderGetters) {
-            // A factory that takes the canonical provider never reads a conversion.
-            convertedProviderKeys = convertedProviderKeys intersect result.usedCachedRequests
-          }
-        }
-    }
-
-  /**
-   * Filters collected bindings to only those that need properties.
-   *
-   * Excludes bound instances, aliases, and parent graph bindings that don't need duplicated
-   * properties.
-   */
-  private fun List<BindingPropertyCollector.CollectedProperty>.filterOnlyIrProperties():
-    List<BindingPropertyCollector.CollectedProperty> =
-    asSequence()
-      .filterNot { (binding, _) ->
-        // Don't generate properties for anything already provided in provider/instance
-        // properties (i.e. bound instance types)
-        binding.contextualTypeKey in bindingPropertyContext ||
-          // We don't generate properties for these even though we do track them in dependencies
-          // above, it's just for propagating their aliased type in sorting
-          binding is IrBinding.Alias ||
-          // BoundInstance bindings use receivers (thisReceiver for self, token for parents)
-          binding is IrBinding.BoundInstance ||
-          // Parent graph bindings don't need duplicated properties
-          (binding is IrBinding.GraphDependency && binding.token != null)
-      }
-      .toList()
-      .also { propertyBindings ->
-        writeDiagnostic("keys-providerProperties", "${diagnosticTag}.txt") {
-          propertyBindings.joinToString("\n") { it.binding.typeKey.toString() }
-        }
-        writeDiagnostic("keys-scopedProviderProperties", "${diagnosticTag}.txt") {
-          propertyBindings
-            .filter { it.binding.isScoped() }
-            .joinToString("\n") { it.binding.typeKey.toString() }
-        }
-      }
-
-  /** Converts collected bindings to [ShardBinding] for the shard generator. */
-  private fun List<BindingPropertyCollector.CollectedProperty>.mapToShardBindings():
-    List<ShardBinding> {
-    val canonicalBindings = map { collectedProperty ->
-      val (binding, propertyType, collectedContextKey, collectedIsProviderType, switchingId) =
-        collectedProperty
-      val isDeferred = binding.typeKey in sealResult.deferredTypes
-      val metadata =
-        computeBindingMetadata(binding, propertyType, collectedContextKey, collectedIsProviderType)
-      ShardBinding(
-        binding = binding,
-        typeKey = binding.typeKey,
-        contextKey = metadata.contextKey,
-        propertyKind = metadata.propertyKind,
-        irType = metadata.irType,
-        nameHint = metadata.nameHint,
-        kind = metadata.kind,
-        isScoped = metadata.isScoped,
-        isDeferred = isDeferred,
-        switchingId = switchingId,
-      )
-    }
-    val conversions = convertedProviderKeys.map { key ->
-      val binding = bindingGraph.requireBinding(key)
-      val propertyKind =
-        if (options.forceProviderGetters) {
-          PropertyKind.GETTER
-        } else {
-          PropertyKind.FIELD
-        }
-      ShardBinding(
-        binding = binding,
-        typeKey = key.typeKey,
-        contextKey = key,
-        propertyKind = propertyKind,
-        irType = key.toIrType(),
-        nameHint = "${binding.nameHint.decapitalizeUS()}ConvertedProvider".asName(),
-        kind = MemberNamer.Kind.PROVIDER,
-        isScoped = false,
-      )
-    }
-    val bindingsByKey = (canonicalBindings + conversions).groupByTo(linkedMapOf()) { it.typeKey }
-    return buildList {
-      for (key in sealResult.sortedKeys) {
-        addAll(bindingsByKey.remove(key).orEmpty())
-      }
-      addAll(bindingsByKey.values.flatten())
-    }
-  }
-
-  /**
-   * Creates shard field properties on the main class for nested shards.
-   *
-   * Returns a map from shard index to the property used to access that shard. Returns empty map for
-   * graph-as-shard mode.
-   */
-  private fun IrClass.createShardFieldProperties(
-    shardResult: ShardResult,
-  ): IntObjectMap<IrProperty> =
-    if (!shardResult.isGraphAsShard) {
-      val result = MutableIntObjectMap<IrProperty>(shardResult.shards.size)
-      shardResult.shards.forEach { shard ->
-        val shardField = addProperty {
-          name = propertyNameAllocator.newName("shard${shard.index + 1}").asName()
-          visibility = DescriptorVisibilities.INTERNAL
-        }
-          .apply {
-            with(compatContext) {
-              addBackingFieldCompat {
-                type = shard.shardClass.typeWith()
-                visibility = DescriptorVisibilities.PRIVATE
-              }
-            }
-          }
-        result[shard.index] = shardField
-      }
-      result
-    } else {
-      emptyIntObjectMap()
-    }
-
-  /** Adds shard instantiation statements to the constructor for nested shards. */
+  /** Add the nested shards to the graph constructor in dependency order. */
   private fun initShardFields(
-    shardResult: ShardResult,
-    shardFields: IntObjectMap<IrProperty>,
+    propertyShards: List<Shard>,
     constructorStatements: MutableList<InitStatement>,
   ) {
-    if (shardResult.isGraphAsShard) return
-
-    for (shardInfo in shardResult.shards) {
-      val shardField = shardFields[shardInfo.index]!!
+    for (shard in propertyShards) {
+      val shardField = shard.field ?: continue
       constructorStatements.add { graphThisReceiver ->
         irSetField(
           irGet(graphThisReceiver),
           shardField.backingField!!,
-          irCallConstructor(shardInfo.shardClass.primaryConstructor!!.symbol, emptyList()).apply {
+          irCallConstructor(shard.shardClass.primaryConstructor!!.symbol, emptyList()).apply {
             // Pass graph instance if shard needs it for cross-shard access
-            if (shardInfo.graphParam != null) {
+            if (shard.graphParam != null) {
               arguments[0] = irGet(graphThisReceiver)
             }
           },
@@ -1400,111 +1076,46 @@ internal class IrGraphGenerator(
     }
   }
 
-  /**
-   * Processes all shards, generating property initializers and constructor code.
-   *
-   * For each shard:
-   * - Creates shard expression context for property access
-   * - Collects property initializers
-   * - Handles deferred properties with setDelegate calls
-   * - Applies chunking logic for large shards
-   */
-  private fun processShards(
-    shardResult: ShardResult,
-    shardFields: IntObjectMap<IrProperty>,
-    ancestorGraphProperties: Map<IrTypeKey, List<IrProperty>>,
-    expressionGeneratorFactory: GraphExpressionGenerator.Factory,
-    thisReceiverParameter: IrValueParameter,
-    constructorStatements: MutableList<InitStatement>,
-  ) {
-    for (shard in shardResult.shards) {
-      trace("Process shard ${shard.shardClass.name}") {
-        processShard(
-          shard = shard,
-          shardFields = shardFields,
-          ancestorGraphProperties = ancestorGraphProperties,
-          expressionGeneratorFactory = expressionGeneratorFactory,
-          thisReceiverParameter = thisReceiverParameter,
-          constructorStatements = constructorStatements,
-        )
-      }
-    }
-
-    if (!shardResult.isGraphAsShard) {
-      removeUnreadGraphProperties(shardResult.shards)
-    }
-  }
-
-  /** Processes a single shard, generating its property initializers and constructor code. */
+  /** Generate property initializers and wire up the delegates that break dependency cycles. */
   private fun processShard(
     shard: Shard,
-    shardFields: IntObjectMap<IrProperty>,
-    ancestorGraphProperties: Map<IrTypeKey, List<IrProperty>>,
     expressionGeneratorFactory: GraphExpressionGenerator.Factory,
     thisReceiverParameter: IrValueParameter,
     constructorStatements: MutableList<InitStatement>,
   ) {
-    val targetThisReceiver = shard.shardClass.thisReceiverOrFail
-
-    // Create shard expression context for property access (only for nested shards)
     val shardExprContext =
-      if (!shard.isGraphAsShard) {
-        ShardExpressionContext(
-          graphProperty = shard.graphProperty,
-          shardThisReceiver = targetThisReceiver,
-          currentShardIndex = shard.index,
-          shardFields = shardFields,
-          ancestorGraphProperties = ancestorGraphProperties,
-        )
+      if (shard.field == null) {
+        ReceiverScope.Graph
       } else {
-        null
+        ReceiverScope.NestedShard(shard)
       }
 
-    // Collected IDs also cover shared included-accessor providers in normal mode.
-    val hasSwitchingBindings = shard.properties.values.any { it.shardBinding.switchingId != null }
+    fun switchingProvider(
+      bindings: List<SwitchingProviderGenerator.SwitchingBinding>,
+      isSuspend: Boolean,
+    ): SwitchingProviderGenerator.SwitchingProvider? {
+      if (bindings.isEmpty()) {
+        return null
+      }
+
+      return SwitchingProviderGenerator(
+          metroContext = metroContext,
+          graphOrShardClass = shard.shardClass,
+          switchingBindings = bindings,
+          isSuspend = isSuspend,
+          expressionGeneratorFactory = expressionGeneratorFactory,
+          shardExprContext = shardExprContext,
+          classNameAllocator = shard.classNameAllocator,
+        )
+        .generate()
+    }
+
     val switchingProviders =
-      if (hasSwitchingBindings) {
-        trace("Generate switching providers") {
-          val switchingBindings =
-            shard.properties.values
-              .filter { it.shardBinding.switchingId != null }
-              .map { propertyInfo ->
-                val binding = bindingGraph.requireBinding(propertyInfo.shardBinding.typeKey)
-                SwitchingProviderGenerator.SwitchingBinding(
-                  id = propertyInfo.shardBinding.switchingId!!,
-                  binding = binding,
-                  contextKey = propertyInfo.shardBinding.contextKey,
-                )
-              }
-          val (suspendingBindings, synchronousBindings) =
-            switchingBindings.partition { it.binding.isSuspendInGraph }
-          GeneratedSwitchingProviders(
-            synchronous =
-              SwitchingProviderGenerator(
-                  metroContext = metroContext,
-                  graphOrShardClass = shard.shardClass,
-                  switchingBindings = synchronousBindings,
-                  isSuspend = false,
-                  expressionGeneratorFactory = expressionGeneratorFactory,
-                  shardExprContext = shardExprContext,
-                  classNameAllocator = shard.classNameAllocator,
-                )
-                .generate(),
-            suspending =
-              SwitchingProviderGenerator(
-                  metroContext = metroContext,
-                  graphOrShardClass = shard.shardClass,
-                  switchingBindings = suspendingBindings,
-                  isSuspend = true,
-                  expressionGeneratorFactory = expressionGeneratorFactory,
-                  shardExprContext = shardExprContext,
-                  classNameAllocator = shard.classNameAllocator,
-                )
-                .generate(),
-          )
-        }
-      } else {
-        GeneratedSwitchingProviders(synchronous = null, suspending = null)
+      trace("Generate switching providers") {
+        GeneratedSwitchingProviders(
+          synchronous = switchingProvider(shard.layout.synchronous, isSuspend = false),
+          suspending = switchingProvider(shard.layout.suspending, isSuspend = true),
+        )
       }
 
     // Code that runs in a nested shard's constructor reads the graph from its constructor parameter
@@ -1512,15 +1123,13 @@ internal class IrGraphGenerator(
     // separate init functions.
     val shardGraphParam = shard.graphParam
     val constructorExprContext =
-      if (shardExprContext != null && shardGraphParam != null) {
-        shardExprContext.withGraphValue(shardGraphParam)
+      if (shardGraphParam != null) {
+        shardExprContext.withLocalReceiver(shardGraphParam)
       } else {
         shardExprContext
       }
-    val fieldPropertyCount = shard.properties.values.count { it.property.backingField != null }
-    val fieldInitsRunInConstructor = fieldPropertyCount <= options.statementsPerInitFun
     val fieldInitExprContext =
-      if (fieldInitsRunInConstructor) {
+      if (shard.layout.initializeInConstructor) {
         constructorExprContext
       } else {
         shardExprContext
@@ -1576,44 +1185,11 @@ internal class IrGraphGenerator(
     }
   }
 
-  /**
-   * Removes each shard's `graph` property when nothing outside its constructor reads it. The
-   * constructor reads its parameter instead. A multibinding helper in another shard can be the only
-   * reader of the field, so check the whole graph after generating all the shards.
-   */
-  private fun removeUnreadGraphProperties(shards: List<Shard>) {
-    val unread = mutableMapOf<IrFieldSymbol, Shard>()
-    for (shard in shards) {
-      val field = shard.graphProperty?.backingField ?: continue
-      unread[field.symbol] = shard
-    }
-
-    if (unread.isEmpty()) {
-      return
-    }
-
-    graphClass.forEachFieldRead { unread.remove(it) }
-
-    for (shard in unread.values) {
-      shard.removeGraphProperty()
-    }
-  }
-
-  private fun Shard.removeGraphProperty() {
-    val property = graphProperty ?: return
-    val graphField = property.backingField ?: return
-    val constructorBody = shardClass.primaryConstructor?.body as? IrBlockBody ?: return
-
-    constructorBody.statements.removeAll { it is IrSetField && it.symbol == graphField.symbol }
-    shardClass.declarations.remove(property)
-    graphProperty = null
-  }
-
   /** Collects property initializers for a single shard. */
   private fun collectShardPropertyInitializers(
     shard: Shard,
-    shardExprContext: ShardExpressionContext?,
-    fieldInitContext: ShardExpressionContext?,
+    shardExprContext: ReceiverScope,
+    fieldInitContext: ReceiverScope,
     expressionGeneratorFactory: GraphExpressionGenerator.Factory,
     shardPropertyInitializers: MutableList<Pair<IrProperty, PropertyInitializer>>,
     shardPropertiesToTypeKeys: MutableMap<IrProperty, IrTypeKey>,
@@ -1628,7 +1204,7 @@ internal class IrGraphGenerator(
       val isDeferred = shardBinding.isDeferred
       val switchingId = shardBinding.switchingId
 
-      val isSuspendBinding = binding.isSuspendInGraph(contextKey)
+      val isSuspendBinding = bindingGraph.isSuspend(binding, contextKey)
       val requiresDoubleCheck = isScoped && (isProviderType || isSuspendBinding)
 
       context(scope: IrBuilderWithScope)
@@ -1660,7 +1236,7 @@ internal class IrGraphGenerator(
 
       val property = propertyInfo.property
 
-      if (contextKey in convertedProviderKeys) {
+      if (shardBinding.isConvertedProvider) {
         fun IrBuilderWithScope.convertedProvider(thisReceiver: IrValueParameter): IrExpression {
           val providerKey = contextKey.asCanonicalProviderKey(usesSuspendProvider = false)
           val expressionContext =
@@ -1671,7 +1247,7 @@ internal class IrGraphGenerator(
             }
           val provider =
             expressionGeneratorFactory
-              .create(thisReceiver, shardContext = expressionContext)
+              .create(thisReceiver, receiverScope = expressionContext)
               .generateBindingCode(
                 binding,
                 providerKey,
@@ -1711,7 +1287,7 @@ internal class IrGraphGenerator(
               createIrBuilder(symbol).run {
                 val initExpr =
                   expressionGeneratorFactory
-                    .create(dispatchReceiverParameter!!, shardContext = shardExprContext)
+                    .create(dispatchReceiverParameter!!, receiverScope = shardExprContext)
                     .generateBindingCode(
                       binding = binding,
                       contextualTypeKey = contextKey,
@@ -1762,7 +1338,7 @@ internal class IrGraphGenerator(
           } else {
             { thisReceiver: IrValueParameter, fieldInitKey: IrTypeKey ->
               expressionGeneratorFactory
-                .create(thisReceiver, shardContext = fieldInitContext)
+                .create(thisReceiver, receiverScope = fieldInitContext)
                 .generateBindingCode(
                   binding,
                   contextualTypeKey = contextKey,
@@ -1790,7 +1366,7 @@ internal class IrGraphGenerator(
             createIrBuilder(getter.symbol).run {
               val expression =
                 expressionGeneratorFactory
-                  .create(getter.dispatchReceiverParameter!!, shardContext = shardExprContext)
+                  .create(getter.dispatchReceiverParameter!!, receiverScope = shardExprContext)
                   .generateBindingCode(binding, contextKey, accessType, contextKey.typeKey)
                   .applyScoping()
               irExprBodySafe(expression)
@@ -1810,7 +1386,7 @@ internal class IrGraphGenerator(
   /** Applies chunking logic to shard property initializers. */
   private fun generateShardChunking(
     shard: Shard,
-    shardExprContext: ShardExpressionContext?,
+    shardExprContext: ReceiverScope,
     expressionGeneratorFactory: GraphExpressionGenerator.Factory,
     shardPropertyInitializers: List<Pair<IrProperty, PropertyInitializer>>,
     shardPropertiesToTypeKeys: Map<IrProperty, IrTypeKey>,
@@ -1819,7 +1395,7 @@ internal class IrGraphGenerator(
     thisReceiverParameter: IrValueParameter,
     constructorStatements: MutableList<InitStatement>,
   ) {
-    val mustChunkInits = shardPropertyInitializers.size > options.statementsPerInitFun
+    val mustChunkInits = !shard.layout.initializeInConstructor
 
     // Helper to generate setDelegate calls for deferred properties in this shard
     fun IrBuilderWithScope.generateDeferredSetDelegateCalls(
@@ -1939,11 +1515,7 @@ internal class IrGraphGenerator(
       }
     } else {
       // For nested shard, add init calls to shard constructor
-      shard.shardClass.buildShardConstructor {
-        // Initialize graph property field from constructor parameter (if needed)
-        shard.graphProperty?.backingField?.let { graphBackingField ->
-          +irSetField(irGet(targetThisReceiver), graphBackingField, irGet(shard.graphParam!!))
-        }
+      shard.buildConstructor {
         initFunctionsToCall.forEach { initFunction ->
           +irInvoke(dispatchReceiver = irGet(targetThisReceiver), callee = initFunction.symbol)
         }
@@ -1971,13 +1543,9 @@ internal class IrGraphGenerator(
       }
     } else {
       // For nested shard, set fields in constructor body
-      shard.shardClass.buildShardConstructor {
+      shard.buildConstructor {
         val targetThisReceiver = shard.shardClass.thisReceiverOrFail
 
-        // Initialize graph property field from constructor parameter (if needed)
-        shard.graphProperty?.backingField?.let { graphBackingField ->
-          +irSetField(irGet(targetThisReceiver), graphBackingField, irGet(shard.graphParam!!))
-        }
         for ((property, init) in shardPropertyInitializers) {
           val typeKey = shardPropertiesToTypeKeys.getValue(property)
           +irSetField(
@@ -1992,10 +1560,16 @@ internal class IrGraphGenerator(
     }
   }
 
-  private fun IrClass.buildShardConstructor(body: IrBlockBodyBuilder.() -> Unit = {}) {
-    val shardConstructor = primaryConstructor!!
-    shardConstructor.buildBlockBody {
+  private fun Shard.buildConstructor(body: IrBlockBodyBuilder.() -> Unit) {
+    shardClass.primaryConstructor!!.buildBlockBody {
       +irDelegatingConstructorCall(irBuiltIns.anyClass.owner.primaryConstructor!!)
+
+      // Store the graph only if a method needed it outside this constructor.
+      if (graphProperty != null && graphProperty.isInitialized()) {
+        val field = graphProperty.value.backingField!!
+        +irSetField(irGet(shardClass.thisReceiverOrFail), field, irGet(graphParam!!))
+      }
+
       body()
     }
   }
@@ -2033,7 +1607,7 @@ internal class IrGraphGenerator(
                   switchingId = switchingId,
                   switchingProviders = switchingProviders,
                   thisReceiver = thisReceiver,
-                  shardExprContext = null,
+                  shardExprContext = ReceiverScope.Graph,
                   expressionGeneratorFactory = expressionGeneratorFactory,
                   fieldInitKey = deferredTypeKey,
                   applyScoping = binding.isScoped(),
@@ -2046,97 +1620,6 @@ internal class IrGraphGenerator(
   }
 
   /**
-   * Returns true if this binding must be resolved in a suspend context in this graph. Either it's
-   * directly provided by a `suspend fun` or it transitively depends on one (unwrapped). Drives all
-   * suspend-flavored codegen decisions: `SuspendProvider<T>` field storage, `SuspendDoubleCheck`
-   * scoping, and `SuspendDelegateFactory` cycle-breaking.
-   */
-  private val IrBinding.isSuspendInGraph: Boolean
-    get() = isSuspend || bindingGraph.isTransitivelySuspend(typeKey)
-
-  private fun IrBinding.isSuspendInGraph(contextKey: IrContextualTypeKey): Boolean {
-    // Building a map of suspend providers doesn't invoke its contributions.
-    if (this is IrBinding.Multibinding && contextKey.isMapSuspendProvider) {
-      return false
-    }
-    return isSuspendInGraph
-  }
-
-  /** Computes binding metadata for property generation. */
-  private fun computeBindingMetadata(
-    binding: IrBinding,
-    propertyType: PropertyKind,
-    collectedContextKey: IrContextualTypeKey,
-    collectedIsProviderType: Boolean,
-  ): BindingMetadata {
-    val key = binding.typeKey
-    val isProviderType = collectedIsProviderType
-    val isSuspendBinding = binding.isSuspendInGraph(collectedContextKey)
-
-    val isProviderGetter = propertyType == PropertyKind.GETTER && isProviderType
-    val requiresProviderWrapper = propertyType == PropertyKind.FIELD || isProviderGetter
-
-    // A getter returns a suspend provider so its caller can invoke it in a suspend context.
-    val usesSuspendProvider = isSuspendBinding && requiresProviderWrapper
-    val finalContextKey =
-      if (usesSuspendProvider) {
-        collectedContextKey.wrapInSuspendProvider()
-      } else {
-        collectedContextKey.letIf(isProviderType) { it.wrapInProvider() }
-      }
-    val suffix: String
-    val kind: MemberNamer.Kind
-    val irType =
-      if (binding is IrBinding.ConstructorInjected && binding.isAssisted) {
-        suffix = "Factory"
-        kind = MemberNamer.Kind.FACTORY
-        binding.classFactory.factoryClass.typeWith()
-      } else if (propertyType == PropertyKind.GETTER || binding is IrBinding.Multibinding) {
-        if (isProviderType) {
-          suffix =
-            if (usesSuspendProvider) {
-              "SuspendProvider"
-            } else {
-              "Provider"
-            }
-          kind = MemberNamer.Kind.PROVIDER
-        } else {
-          suffix = ""
-          kind = MemberNamer.Kind.INSTANCE
-        }
-        finalContextKey.toIrType()
-      } else if (isSuspendBinding) {
-        // Suspend bindings use SuspendProvider<T> for field storage
-        suffix = "SuspendProvider"
-        kind = MemberNamer.Kind.PROVIDER
-        metroSymbols.metroSuspendProvider.typeWith(key.type)
-      } else {
-        suffix = "Provider"
-        kind = MemberNamer.Kind.PROVIDER
-        metroSymbols.metroProvider.typeWith(key.type)
-      }
-
-    return BindingMetadata(
-      propertyKind = propertyType,
-      contextKey = finalContextKey,
-      irType = irType,
-      nameHint = binding.nameHint.decapitalizeUS().suffixIfNot(suffix).asName(),
-      kind = kind,
-      isScoped = binding.isScoped(),
-    )
-  }
-
-  // Helper to compute binding metadata
-  data class BindingMetadata(
-    val propertyKind: PropertyKind,
-    val contextKey: IrContextualTypeKey,
-    val irType: IrType,
-    val nameHint: Name,
-    val kind: MemberNamer.Kind,
-    val isScoped: Boolean,
-  )
-
-  /**
    * The generated switching provider classes for one graph or shard.
    *
    * @property synchronous Dispatches bindings resolved in a regular context.
@@ -2147,7 +1630,11 @@ internal class IrGraphGenerator(
     val suspending: SwitchingProviderGenerator.SwitchingProvider?,
   ) {
     fun forBinding(isSuspend: Boolean): SwitchingProviderGenerator.SwitchingProvider? =
-      if (isSuspend) suspending else synchronous
+      if (isSuspend) {
+        suspending
+      } else {
+        synchronous
+      }
   }
 
   /**
@@ -2178,13 +1665,13 @@ internal class IrGraphGenerator(
     switchingId: Int?,
     switchingProviders: GeneratedSwitchingProviders,
     thisReceiver: IrValueParameter,
-    shardExprContext: ShardExpressionContext?,
+    shardExprContext: ReceiverScope,
     expressionGeneratorFactory: GraphExpressionGenerator.Factory,
     fieldInitKey: IrTypeKey,
     applyScoping: Boolean,
   ): IrExpression =
     with(scope) {
-      val isSuspendBinding = binding.isSuspendInGraph(contextKey)
+      val isSuspendBinding = bindingGraph.isSuspend(binding, contextKey)
       val switchingProvider = switchingProviders.forBinding(isSuspendBinding)
       val providerExpr =
         if (switchingId != null && switchingProvider != null) {
@@ -2197,7 +1684,7 @@ internal class IrGraphGenerator(
               BindingExpressionGenerator.AccessType.PROVIDER
             }
           expressionGeneratorFactory
-            .create(thisReceiver, shardContext = shardExprContext)
+            .create(thisReceiver, receiverScope = shardExprContext)
             .generateBindingCode(
               binding = binding,
               contextualTypeKey = contextKey,
@@ -2505,20 +1992,5 @@ internal class IrGraphGenerator(
   }
 }
 
-/**
- * Stores the property used to access the parent graph instance in extension graphs (inner classes).
- * This is used by child extensions to build the ancestor property chain for accessing grandparent
- * bindings.
- */
-internal var IrClass.parentGraphInstanceProperty: IrProperty? by irAttribute(copyByDefault = false)
-
 /** Stores the generated runtime trace context property for graph extension child contexts. */
 internal var IrClass.runtimeTraceContextProperty: IrProperty? by irAttribute(copyByDefault = false)
-
-/**
- * Stores the pre-computed ancestor graph property chains for extension graphs. Maps ancestor graph
- * type key -> list of properties to chain through to access that ancestor. Child extensions copy
- * this map and prepend their own parentGraphInstanceProperty.
- */
-internal var IrClass.ancestorGraphPropertiesMap: Map<IrTypeKey, List<IrProperty>>? by
-  irAttribute(copyByDefault = false)

@@ -12,8 +12,8 @@ import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphExpressionGenerator
-import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphTraceContextAccessor
 import dev.zacsweers.metro.compiler.ir.graph.expressions.irRuntimeTraceSpan
+import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLambda
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
@@ -102,9 +102,8 @@ private fun IrClass.unusedFunctionName(base: String): String {
  * The first suspend `@OnGraphInit` callback that this graph class inherits, or null. When there is
  * one, every init callback runs in `metroInit()` instead of the constructor.
  *
- * This is the only place that decides where init runs, so creators and [IrGraphLifecycleGenerator]
- * always agree. Creators run before the graph's node exists, and synthetic graphs don't have fake
- * overrides yet, so this reads the functions declared on the graph's supertypes.
+ * Creators and [IrGraphLifecycleGenerator] use this same check to decide where init runs. Looking
+ * at the supertypes includes inherited callbacks before their overrides have bodies.
  */
 context(context: IrMetroContext)
 internal fun IrClass.suspendInitCallback(): IrSimpleFunction? =
@@ -510,15 +509,8 @@ internal class IrGraphLifecycleGenerator(
     isSuspend: Boolean,
     body: IrBuilderWithScope.() -> IrExpression,
   ): IrExpression {
-    val accessor =
-      GraphTraceContextAccessor(
-        context = this@IrGraphLifecycleGenerator,
-        thisReceiver = receiver,
-        traceContextProperty = graphClass.runtimeTraceContextProperty,
-        // Lifecycle code runs in the graph class itself, never in a shard.
-        shardContext = null,
-      )
-    val traceContext = accessor.traceContextExpression() ?: return body()
+    val property = graphClass.runtimeTraceContextProperty ?: return body()
+    val traceContext = irGetProperty(irGet(receiver), property)
     val traced =
       irRuntimeTraceSpan(
         traceContext = traceContext,

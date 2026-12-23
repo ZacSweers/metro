@@ -31,28 +31,35 @@ import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.ir.util.simpleFunctions
 import org.jetbrains.kotlin.name.Name
 
-internal sealed interface IrMetroFactory {
-  val function: IrFunction
+/**
+ * An applied factory fixes its container and function type arguments. Each helper caches its last
+ * requested type so a graph can reuse both the instance and provider signatures.
+ */
+internal sealed class IrMetroFactory {
+  private var createSignature: ResolvedCreator? = null
+  private var newInstanceSignature: ResolvedCreator? = null
+
+  abstract val function: IrFunction
 
   /**
    * The real, non-synthetic function for invocation. Used when direct function calls are used, as
    * it may have extra metadata like JvmName annotations.
    */
-  val realDeclaration: IrDeclaration?
-  val factoryClass: IrClass
+  abstract val realDeclaration: IrDeclaration?
+  abstract val factoryClass: IrClass
 
   /** The class that declares [factoryClass]'s `create()` and `newInstance`-style helpers. */
-  val helperOwner: IrClass
+  abstract val helperOwner: IrClass
 
   context(_: IrMetroContext)
-  fun supportsDirectInvocation(from: IrDeclarationWithVisibility): Boolean
+  abstract fun supportsDirectInvocation(from: IrDeclarationWithVisibility): Boolean
 
-  val createFunctionNames: Set<Name>
+  open val createFunctionNames: Set<Name>
     get() = setOf(MetroIds.Names.create)
 
-  val isDaggerFactory: Boolean
+  abstract val isDaggerFactory: Boolean
 
-  val creatorTypeArguments: List<IrType>?
+  open val creatorTypeArguments: List<IrType>?
     get() = null
 
   context(context: IrMetroContext, scope: IrBuilderWithScope)
@@ -71,13 +78,7 @@ internal sealed interface IrMetroFactory {
       )
     }
 
-    val expr =
-      invokeCreatorExpression(
-        typeKey = typeKey,
-        expectedCreatorDescription = MetroIds.Names.create.asString(),
-        functionPredicate = { it.name in createFunctionNames },
-        computeArgs = computeArgs,
-      )
+    val expr = createSignatureFor(typeKey).invoke(computeArgs)
     with(scope) {
       // Wrap in a metro provider if this is a provider
       return if (isDaggerFactory && factoryClass.defaultType.implementsProviderType()) {
@@ -106,12 +107,14 @@ internal sealed interface IrMetroFactory {
           IrExpression?,
         >,
   ): IrExpression {
-    return invokeCreatorExpression(
-      typeKey = typeKey,
-      expectedCreatorDescription = name.asString(),
-      functionPredicate = { it.name == name },
-      computeArgs = computeArgs,
-    )
+    val signature = newInstanceSignature
+    if (signature?.function?.name == name && signature.targetType == typeKey.type) {
+      return signature.invoke(computeArgs)
+    }
+
+    val resolved = resolveCreator(typeKey, name) { it.name == name }
+    newInstanceSignature = resolved
+    return resolved.invoke(computeArgs)
   }
 
   /**
@@ -128,44 +131,27 @@ internal sealed interface IrMetroFactory {
     computeArgs:
       IrBuilderWithScope.(createFunction: IrSimpleFunction, parameters: Parameters) -> List<T>,
   ): List<T> {
-    val creator =
-      resolveCreator(
-        typeKey = typeKey,
-        expectedCreatorDescription = MetroIds.Names.create.asString(),
-        functionPredicate = { it.name in createFunctionNames },
-      )
-    return scope.computeArgs(creator.remappedFunction, creator.parameters)
+    val creator = createSignatureFor(typeKey)
+    return scope.computeArgs(creator.function, creator.parameters)
   }
 
-  context(context: IrMetroContext, scope: IrBuilderWithScope)
-  private fun invokeCreatorExpression(
-    typeKey: IrTypeKey,
-    expectedCreatorDescription: String,
-    functionPredicate: (IrFunction) -> Boolean,
-    computeArgs:
-      IrBuilderWithScope.(targetFunction: IrSimpleFunction, parameters: Parameters) -> List<
-          IrExpression?,
-        >,
-  ): IrExpression =
-    with(scope) {
-      val creator = resolveCreator(typeKey, expectedCreatorDescription, functionPredicate)
-      val args = computeArgs(creator.remappedFunction, creator.parameters)
-      return irInvoke(
-        callee = creator.function.symbol,
-        args = args,
-        typeHint = creator.remappedFunction.returnType,
-        typeArgs = creator.typeArguments,
-      )
+  context(context: IrMetroContext)
+  private fun createSignatureFor(typeKey: IrTypeKey): ResolvedCreator {
+    val signature = createSignature
+    if (signature?.targetType == typeKey.type) {
+      return signature
     }
 
-  /**
-   * Finds the creator function that [functionPredicate] accepts. It also remaps a copy of it to
-   * this factory's type arguments, which is what callers read parameter types from.
-   */
+    val resolved = resolveCreator(typeKey, MetroIds.Names.create) { it.name in createFunctionNames }
+    createSignature = resolved
+    return resolved
+  }
+
+  /** Specialize only the types used by the call. The helper declaration stays untouched. */
   context(context: IrMetroContext)
   private fun resolveCreator(
     typeKey: IrTypeKey,
-    expectedCreatorDescription: String,
+    expectedCreatorDescription: Name,
     functionPredicate: (IrFunction) -> Boolean,
   ): ResolvedCreator {
     val creatorClass = helperOwner
@@ -176,27 +162,22 @@ internal sealed interface IrMetroFactory {
           "No matching creator function for '$expectedCreatorDescription' found in ${factoryClass.classId} with typeKey $typeKey. Available are ${creatorClass.simpleFunctions().joinToString { it.name.asString() }}",
         )
 
-    val finalFunction =
-      createFunction.deepCopyWithSymbols(initialParent = createFunction.parent).apply {
-        parent = createFunction.parent
-      }
-
     val factory = this@IrMetroFactory
     val concreteTypes = creatorTypeArguments
     val remapper =
       if (concreteTypes != null) {
         val isAppliedView =
           factory is ProviderFactory.Metro && factory.functionTypeArguments != null
-        val sizesDiffer = concreteTypes.size != finalFunction.typeParameters.size
+        val sizesDiffer = concreteTypes.size != createFunction.typeParameters.size
         if (isAppliedView && sizesDiffer) {
           reportCompilerBug(
-            "Creator ${finalFunction.name} in ${factoryClass.classId} declares " +
-              "${finalFunction.typeParameters.size} type parameters but got " +
+            "Creator ${createFunction.name} in ${factoryClass.classId} declares " +
+              "${createFunction.typeParameters.size} type parameters but got " +
               "${concreteTypes.size} type arguments",
           )
         }
 
-        typeRemapperFor(concreteTypes, finalFunction)
+        typeRemapperFor(concreteTypes, createFunction)
       } else {
         // Inferring from the key only works when the creator's type parameters are the key's
         // type arguments. A generic provider's function type parameters can sit anywhere in it.
@@ -209,44 +190,56 @@ internal sealed interface IrMetroFactory {
           )
         }
 
-        finalFunction.typeRemapperFor(typeKey.type)
+        if (createFunction.typeParameters.isEmpty()) {
+          NOOP_TYPE_REMAPPER
+        } else {
+          createFunction.typeRemapperFor(typeKey.type)
+        }
       }
 
-    finalFunction.remapTypes(remapper)
     val typeArguments =
-      finalFunction.typeParameters.map { typeParameter ->
+      createFunction.typeParameters.map { typeParameter ->
         remapper.remapType(typeParameter.defaultType)
       }
 
-    val parameters =
-      if (isDaggerFactory) {
-        // Dagger factories don't copy over qualifiers, so we wanna copy them over here
-        val qualifiers = function.parameters.map { it.qualifierAnnotation() }
-        finalFunction.parameters().overlayQualifiers(qualifiers)
-      } else {
-        finalFunction.parameters()
-      }
+    var parameters = createFunction.parameters(remapper)
+    if (isDaggerFactory) {
+      // Dagger factories don't copy over qualifiers from their source parameters.
+      parameters =
+        parameters.overlayQualifiers(function.parameters.map { it.qualifierAnnotation() })
+    }
 
     return ResolvedCreator(
       function = createFunction,
-      remappedFunction = finalFunction,
+      targetType = typeKey.type,
+      returnType = remapper.remapType(createFunction.returnType),
       typeArguments = typeArguments,
       parameters = parameters,
     )
   }
 }
 
-/**
- * A factory's creator function, like `create()` or `newInstance()`. [function] is the declaration
- * to call. [remappedFunction] is a copy with the factory's type arguments applied, and [parameters]
- * are that copy's parameters. [typeArguments] are the type arguments for the call.
- */
+/** The signature of a factory helper for one requested type. Each call builds its own IR. */
 private class ResolvedCreator(
   val function: IrSimpleFunction,
-  val remappedFunction: IrSimpleFunction,
+  val targetType: IrType,
+  val returnType: IrType,
   val typeArguments: List<IrType>,
   val parameters: Parameters,
-)
+) {
+  context(scope: IrBuilderWithScope)
+  fun invoke(
+    computeArgs: IrBuilderWithScope.(IrSimpleFunction, Parameters) -> List<IrExpression?>,
+  ): IrExpression {
+    val args = scope.computeArgs(function, parameters)
+    return scope.irInvoke(
+      callee = function.symbol,
+      args = args,
+      typeHint = returnType,
+      typeArgs = typeArguments,
+    )
+  }
+}
 
 /** Uses the generated factory's dependency signature when the source has default parameters. */
 context(context: IrMetroContext)
@@ -288,7 +281,7 @@ internal fun Parameters.withDaggerFactorySignature(
   return copy(regularParameters = parameters)
 }
 
-internal sealed class ClassFactory : IrMetroFactory {
+internal sealed class ClassFactory : IrMetroFactory() {
   abstract val invokeFunctionSymbol: IrFunctionSymbol
   abstract val targetFunctionParameters: Parameters
   abstract val isAssistedInject: Boolean

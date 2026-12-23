@@ -86,6 +86,7 @@ internal class GraphSuspendFactoryGenerator(
   metroContext: IrMetroContext,
   private val graphClass: IrClass,
   private val bindingGraph: IrBindingGraph,
+  private val classNameAllocator: NameAllocator,
 ) : IrMetroContext by metroContext {
 
   /**
@@ -100,7 +101,6 @@ internal class GraphSuspendFactoryGenerator(
     val memberParams: List<Parameter> = emptyList(),
   )
 
-  private val classNameAllocator = NameAllocator(mode = NameAllocator.Mode.COUNT)
   private val cache = mutableMapOf<IrTypeKey, NestedSuspendFactory>()
 
   /**

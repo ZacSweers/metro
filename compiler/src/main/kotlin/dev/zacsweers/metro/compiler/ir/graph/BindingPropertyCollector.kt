@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.getAndAdd
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.canonicalize
+import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
+import org.jetbrains.kotlin.ir.types.IrType
 
 private const val INITIAL_VALUE = 512
 
@@ -40,8 +43,8 @@ internal class BindingPropertyCollector(
   private val deferredTypes: Set<IrTypeKey> = emptySet(),
   /** Keys that are reachable from roots, used to filter the init order. */
   private val reachableKeys: Set<IrTypeKey> = emptySet(),
-  /** Returns true for bindings that reuse an unchanged parent property instead of a local one. */
-  private val reuseBinding: (IrContextualTypeKey) -> Boolean = { false },
+  /** Returns an unchanged parent property that can serve this request. */
+  private val reusableBinding: (IrContextualTypeKey) -> BindingProperty? = { null },
   /** Whether accessors for the same key can call each other. Runtime tracing turns this off. */
   private val accessorsCanShareCode: Boolean = true,
 ) {
@@ -56,19 +59,15 @@ internal class BindingPropertyCollector(
      * GETTER properties when accessed via Provider (e.g., multibindings with factoryRefCount > 0).
      */
     val isProviderType: Boolean = propertyKind == PropertyKind.FIELD,
-    /**
-     * The switching ID for this property when using switching providers mode. IDs are unique within
-     * the synchronous or suspend provider flavor and are only assigned to eligible FIELD
-     * properties. Null means this property does not use a switching provider.
-     */
-    val switchingId: Int? = null,
   )
 
   data class Result(
     val initOrder: List<CollectedProperty>,
     val cachedProviderContextKeys: Set<IrContextualTypeKey>,
-    /** The keys of [cachedRequests] that something reads. Unread ones need no property. */
+    /** Provider conversions that need a field, including adapters for individual map entries. */
     val usedCachedRequests: Set<IrContextualTypeKey>,
+    /** A map of providers and a map of values need separate helpers even for the same entries. */
+    val chunkedCollections: Set<IrContextualTypeKey>,
   )
 
   /**
@@ -103,6 +102,7 @@ internal class BindingPropertyCollector(
    * Provider<V>>.
    */
   private val nodes = HashMap<IrContextualTypeKey, Node>(INITIAL_VALUE)
+  private val chunkedCollections = mutableSetOf<IrContextualTypeKey>()
 
   /**
    * For map multibindings, tracks which contextual variants have been accessed. This allows us to
@@ -116,8 +116,7 @@ internal class BindingPropertyCollector(
 
   /**
    * Targets of the `@Binds` aliases that child graphs read from this graph. A child can't build an
-   * alias's `@GraphPrivate` source, so it reads the target's property here. Aliases don't get
-   * properties of their own.
+   * alias's `@GraphPrivate` source, so it reads the target's property here.
    */
   private val childReadAliasTargets: Set<IrTypeKey> = buildSet {
     for (key in reservedContextKeysByType.keys) {
@@ -145,24 +144,26 @@ internal class BindingPropertyCollector(
    */
   private val cachesRepeatedFactoryAccess = !metroContext.options.forceProviderGetters
 
-  /** Keys of [cachedRequests] that something reads. Only these need a cached conversion. */
+  /** Only count a converted provider once, when its field is first requested. */
   private val usedCachedRequests = mutableSetOf<IrContextualTypeKey>()
 
-  /**
-   * Whether this is a non-empty map of entry providers. The graph stores one copy of the map, so
-   * every read returns the same entry providers without a field for each entry.
-   */
-  private fun cachesEntryProviders(binding: IrBinding, contextKey: IrContextualTypeKey): Boolean {
-    if (binding !is IrBinding.Multibinding) {
+  /** A direct map reads each provider from the graph. A map factory stores the entries itself. */
+  private fun storesProviderMap(node: Node, contextKey: IrContextualTypeKey): Boolean {
+    val binding = node.binding as? IrBinding.Multibinding ?: return false
+    if (binding.sourceBindings.isEmpty()) {
       return false
     }
-    val hasProviderValues = contextKey.isMapProvider || contextKey.isMapSuspendProvider
-    return hasProviderValues && binding.sourceBindings.isNotEmpty()
-  }
 
-  /** Counters for assigning IDs within each switching provider flavor. */
-  private var nextSwitchingProviderId = 0
-  private var nextSwitchingSuspendProviderId = 0
+    val value = contextKey.wrappedType.findMapValueType()
+    if (value !is WrappedType.Provider) {
+      return value is WrappedType.SuspendProvider
+    }
+
+    // The map factory owns the wrappers for function and lazy entries.
+    val wrapsEntry =
+      value.providerType == MetroIds.ClassIds.function0 || value.innerType is WrappedType.Lazy
+    return wrapsEntry || node.factoryRefCount > 0
+  }
 
   /**
    * Plain included accessors share a provider class when ordinary factories need their values. This
@@ -184,7 +185,7 @@ internal class BindingPropertyCollector(
    * for the initial field value, the setDelegate call will use the appropriate switching provider
    * when a switchingId is assigned.
    */
-  private fun shouldUseSwitchingProvider(binding: IrBinding, propertyKind: PropertyKind): Boolean {
+  fun shouldUseSwitchingProvider(binding: IrBinding, propertyKind: PropertyKind): Boolean {
     if (propertyKind != PropertyKind.FIELD) {
       return false
     }
@@ -220,18 +221,6 @@ internal class BindingPropertyCollector(
     }
   }
 
-  private fun allocateSwitchingId(
-    binding: IrBinding,
-    propertyKind: PropertyKind,
-  ): Int? {
-    if (!shouldUseSwitchingProvider(binding, propertyKind)) return null
-    return if (binding.isSuspendInGraph) {
-      nextSwitchingSuspendProviderId++
-    } else {
-      nextSwitchingProviderId++
-    }
-  }
-
   private val IrBinding.isSuspendInGraph: Boolean
     get() = isSuspend || graph.isTransitivelySuspend(typeKey)
 
@@ -257,7 +246,7 @@ internal class BindingPropertyCollector(
 
     // Roots (accessors/injectors) + keeps don't get properties themselves, but they contribute to
     // factory refcounts when they require provider instances so we mark them here.
-    // This includes both direct Provider/Lazy wrapping and map types with Provider values.
+    // A direct map of providers counts its entries when we visit the map.
     for (contextKey in roots) {
       markAccess(
         contextKey,
@@ -373,7 +362,6 @@ internal class BindingPropertyCollector(
             contextualTypeKey = targetBinding.contextualTypeKey,
             // Assisted-inject factories don't implement Provider
             isProviderType = false,
-            switchingId = allocateSwitchingId(targetBinding, PropertyKind.FIELD),
           )
         keysWithBackingProperties[targetBinding.contextualTypeKey] = prop
         assistedTargetProperties += prop
@@ -407,6 +395,7 @@ internal class BindingPropertyCollector(
       initOrder = orderedProperties,
       cachedProviderContextKeys = cachedProviderContextKeys,
       usedCachedRequests = usedCachedRequests,
+      chunkedCollections = chunkedCollections,
     )
   }
 
@@ -418,15 +407,22 @@ internal class BindingPropertyCollector(
     contextKey: IrContextualTypeKey,
     keysWithBackingProperties: MutableMap<IrContextualTypeKey, CollectedProperty>,
   ) {
-    if (reuseBinding(contextKey)) {
+    // A direct map may already have reserved a field for this entry.
+    val hasProperty = contextKey in keysWithBackingProperties
+    if (!hasProperty && reusableBinding(contextKey) != null) {
       return
     }
+
     // Dependencies of a reused parent binding are left unreferenced here.
     val isDeferred = binding.typeKey in deferredTypes
     if (contextKey !in nodes && !isDeferred) {
       return
     }
     val node = nodes.getOrPut(contextKey) { Node(binding) }
+
+    if (binding is IrBinding.Multibinding && binding.needsChunks(metroContext.options)) {
+      chunkedCollections += contextKey
+    }
 
     // Track assisted-inject target usage. Only targets used by multiple Assisted bindings
     // need FIELD properties for sharing. Single-use targets are inlined.
@@ -443,7 +439,7 @@ internal class BindingPropertyCollector(
 
     // Check known property type (applies to all bindings including aliases)
     val knownPropertyType = knownPropertyType(binding, node, contextKey)
-    if (knownPropertyType != null) {
+    if (knownPropertyType != null && !hasProperty) {
       val isField = knownPropertyType == PropertyKind.FIELD
       // Assisted-injected types are never factories
       val isAssistedInject = binding is IrBinding.ConstructorInjected && binding.isAssisted
@@ -454,14 +450,13 @@ internal class BindingPropertyCollector(
 
       val propertyKind =
         if (isField && isProviderType) {
-          providerPropertyKind(binding, contextKey)
+          providerPropertyKind(node, contextKey)
         } else {
           knownPropertyType
         }
-      val switchingId = allocateSwitchingId(binding, propertyKind)
 
       keysWithBackingProperties[contextKey] =
-        CollectedProperty(binding, propertyKind, contextKey, isProviderType, switchingId)
+        CollectedProperty(binding, propertyKind, contextKey, isProviderType)
       // Still process dependencies even for known property types
     }
 
@@ -507,27 +502,24 @@ internal class BindingPropertyCollector(
           } else {
             contextKey
           }
-        val propertyKind = providerPropertyKind(binding, contextKey)
-        val switchingId = allocateSwitchingId(binding, propertyKind)
+        val propertyKind = providerPropertyKind(node, contextKey)
         keysWithBackingProperties[propertyContextKey] =
           CollectedProperty(
             binding,
             propertyKind,
             propertyContextKey,
             isProviderType = true,
-            switchingId = switchingId,
           )
       } else if (needsSharedGetter() || servesChildAlias) {
         if (binding.isSuspendInGraph) {
           // The property returns a SuspendProvider so each consumer can await it.
-          val propertyKind = providerPropertyKind(binding, contextKey)
+          val propertyKind = providerPropertyKind(node, contextKey)
           keysWithBackingProperties[contextKey] =
             CollectedProperty(
               binding,
               propertyKind,
               contextKey,
               isProviderType = true,
-              switchingId = allocateSwitchingId(binding, propertyKind),
             )
         } else {
           keysWithBackingProperties[contextKey] =
@@ -554,6 +546,14 @@ internal class BindingPropertyCollector(
       binding is IrBinding.MembersInjected && !isInjectorFunctionRoot
 
     val hasProviderAccess = propertyUsesFactory || node.factoryRefCount > 0
+    if (binding is IrBinding.Multibinding && !hasProviderAccess) {
+      val value = contextKey.wrappedType.findMapValueType()
+      if (value is WrappedType.Provider) {
+        context(metroContext) { markMapEntryProviders(binding, value, keysWithBackingProperties) }
+        return
+      }
+    }
+
     val hasMapProviders = contextKey.isMapProvider || contextKey.isMapSuspendProvider
     val hasDeferredMapValues = hasMapProviders || contextKey.isMapLazy
     val usesFactory = hasProviderAccess || hasDeferredMapValues
@@ -585,7 +585,7 @@ internal class BindingPropertyCollector(
       val needsFactory = inFactoryPath || dependency.requiresProviderInstance
       val switchingProviderRequestsDependency =
         dependency.requiresProviderInstance &&
-          shouldUseSwitchingProvider(binding, providerPropertyKind(binding, contextKey))
+          shouldUseSwitchingProvider(binding, providerPropertyKind(node, contextKey))
       val hasDefaultFactoryArgument = inFactoryPath && dependency.hasDefault
       val usesCanonicalArgument = hasDefaultFactoryArgument && !switchingProviderRequestsDependency
       val dependencyKey =
@@ -602,17 +602,50 @@ internal class BindingPropertyCollector(
     }
   }
 
+  context(metro: IrMetroContext)
+  private fun markMapEntryProviders(
+    binding: IrBinding.Multibinding,
+    value: WrappedType.Provider<IrType>,
+    properties: MutableMap<IrContextualTypeKey, CollectedProperty>,
+  ) {
+    // All entries have the same provider type. Check once whether it needs an interop adapter.
+    val first = binding.dependencies.firstOrNull() ?: return
+    val provider = IrContextualTypeKey(first.typeKey, value, rawType = value.toIrType())
+    val convert = metro.metroSymbols.providerTypeConverter.needsCachedConversion(provider)
+
+    for (entry in binding.dependencies) {
+      if (convert) {
+        markCachedRequest(provider.withIrTypeKey(entry.typeKey), entry.wrapInProvider())
+        continue
+      }
+
+      // Wrapping an ancestor's getter on every read would create a new provider each time.
+      val inherited = reusableBinding(entry)
+      val inheritsProvider = inherited?.storedKey?.isWrappedInProvider == true
+      if (inheritsProvider && inherited.property.backingField != null) {
+        continue
+      }
+
+      // Keep the provider under the entry key even when @Binds points to a graph input.
+      val source = graph.requireBinding(entry)
+      properties[entry] = CollectedProperty(source, PropertyKind.FIELD, entry)
+      markAccess(entry, isFactory = true, isRepeated = false)
+    }
+  }
+
   private fun providerPropertyKind(
-    binding: IrBinding,
+    node: Node,
     contextKey: IrContextualTypeKey,
   ): PropertyKind {
     if (!metroContext.options.forceProviderGetters) {
       return PropertyKind.FIELD
     }
-    // A stored map keeps its entry providers the same across reads.
-    if (cachesEntryProviders(binding, contextKey)) {
+
+    if (storesProviderMap(node, contextKey)) {
       return PropertyKind.FIELD
     }
+
+    val binding = node.binding
     val requiresStorage = binding.isScoped() || binding.typeKey in deferredTypes
     val isAssistedFactory = binding is IrBinding.ConstructorInjected && binding.isAssisted
     return if (requiresStorage || isAssistedFactory) {
@@ -655,9 +688,10 @@ internal class BindingPropertyCollector(
       // is added separately in processBindingNode when Assisted bindings are encountered.
       // Cache shared multibinding providers while keeping scalar collections fresh.
       is Multibinding if binding.sourceBindings.isNotEmpty() -> {
-        if (cachesEntryProviders(binding, contextKey)) {
+        if (storesProviderMap(node, contextKey)) {
           return PropertyKind.FIELD
         }
+
         val sharesFactory = node.factoryRefCount > 1 || node.hasRepeatedFactoryAccess
         val hasMixedAccess = node.factoryRefCount > 0 && node.scalarRefCount > 0
         if (sharesFactory || hasMixedAccess) {
@@ -774,11 +808,14 @@ internal class BindingPropertyCollector(
    * Records a read of a cached request. The first read also counts the canonical provider that the
    * request's initializer reads.
    */
-  private fun markCachedRequest(contextualTypeKey: IrContextualTypeKey) {
+  private fun markCachedRequest(
+    contextualTypeKey: IrContextualTypeKey,
+    canonicalKey: IrContextualTypeKey = cachedRequests.getValue(contextualTypeKey),
+  ) {
     if (!usedCachedRequests.add(contextualTypeKey)) {
       return
     }
-    val canonicalKey = cachedRequests.getValue(contextualTypeKey)
+
     // Child graphs can also read this dependency after graph initialization.
     markAccess(
       canonicalKey,

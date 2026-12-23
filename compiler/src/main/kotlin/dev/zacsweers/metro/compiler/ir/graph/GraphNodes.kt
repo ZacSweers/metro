@@ -962,6 +962,12 @@ internal class GraphNodes(
         )
       }
 
+      fun IrSimpleFunction.overriddenFactoryMethod(): IrSimpleFunction? {
+        return overriddenSymbolsSequence()
+          .firstOrNull { it.owner.parentClassOrNull?.classId in graphExtensionSupertypes }
+          ?.owner
+      }
+
       trace("Process declarations") {
         for (declaration in nonNullMetroGraph.declarations) {
           // Functions and properties only
@@ -1154,17 +1160,12 @@ internal class GraphNodes(
                         accessor = metroFunction,
                         key = factoryContextKey,
                         factoryFunction = samMethod,
-                        isFactorySAM = false,
+                        isFactory = true,
                       ),
                     )
                   }
                 } else {
                   // Regular graph extension
-                  val isSamFunction =
-                    metroFunction.ir.overriddenSymbolsSequence().any {
-                      it.owner.parentClassOrNull?.classId in graphExtensionSupertypes
-                    }
-
                   val contextKey =
                     if (
                       functionParent != null &&
@@ -1183,8 +1184,8 @@ internal class GraphNodes(
                     GraphExtensionAccessor(
                       metroFunction,
                       key = contextKey,
-                      factoryFunction = null,
-                      isFactorySAM = isSamFunction,
+                      factoryFunction = metroFunction.ir.overriddenFactoryMethod(),
+                      isFactory = false,
                     ),
                   )
                 }
@@ -1345,16 +1346,12 @@ internal class GraphNodes(
                         metroFunction,
                         key = contextKey,
                         factoryFunction = samMethod,
-                        isFactorySAM = false,
+                        isFactory = true,
                       ),
                     )
                   }
                 } else {
                   // Regular graph extension
-                  val isSamFunction =
-                    metroFunction.ir.overriddenSymbolsSequence().any {
-                      it.owner.parentClassOrNull?.classId in graphExtensionSupertypes
-                    }
                   val functionParent = rawType?.parentClassOrNull
                   val finalContextKey =
                     if (
@@ -1375,8 +1372,8 @@ internal class GraphNodes(
                     GraphExtensionAccessor(
                       metroFunction,
                       key = finalContextKey,
-                      factoryFunction = null,
-                      isFactorySAM = isSamFunction,
+                      factoryFunction = metroFunction.ir.overriddenFactoryMethod(),
+                      isFactory = false,
                     ),
                   )
                 }

@@ -12,13 +12,10 @@ Sharding distributes provider fields and their initialization logic across multi
 
 ### Key Design Decisions
 
-1. **Provider fields live on the shards** — This keeps the main graph class small even when there are thousands of providers. If all the bindings fit in a single shard or sharding is disabled, the graph itself acts as that shard.
-
-2. **Shards are private nested classes** — A shard can access its own providers directly. Only shards that need bound instances or providers from other shards take a reference to the graph.
-
-3. **The graph keeps an instance of each shard** — The graph creates the shards in dependency order. This lets a later shard access providers on earlier shards through the graph.
-
-4. **SCC-aware partitioning** — Bindings that form dependency cycles (broken by `Provider`/`Lazy`) are kept together in the same shard to maintain correct initialization order.
+1. Small graphs store provider properties directly on the graph. Larger graphs distribute them across nested classes.
+2. The graph constructs its shards in dependency order. Each shard can read earlier shards through the graph. A shard that only needs the graph during initialization uses its constructor parameter directly.
+3. Bindings in a dependency cycle stay together so the shard can initialize the providers that break the cycle.
+4. Large multibindings can also use nested classes that contain only static helpers. These classes need no instance on the graph.
 
 ## Architecture
 
@@ -29,10 +26,12 @@ metro-common/src/main/kotlin/dev/zacsweers/metro/compiler/graph/
 └── GraphPartitioner.kt              # SCC-aware partitioning algorithm
 
 compiler/src/main/kotlin/dev/zacsweers/metro/compiler/ir/graph/
-├── IrBindingGraph.kt                # Plans shard groups
+├── IrBindingGraph.kt                # Records dependency cycles during validation
+├── GraphLayout.kt                   # Groups binding properties and assigns switching provider IDs
 ├── IrGraphGenerator.kt              # Initializes shards and their properties
 └── sharding/
-    ├── IrGraphShardGenerator.kt     # IR code generation for shards
+    ├── IrGraphShardGenerator.kt     # Declares shards and their properties
+    ├── MultibindingShards.kt        # Places helpers for large collections
     └── ShardingDiagnostics.kt       # Diagnostic report generation
 ```
 
@@ -45,16 +44,19 @@ GraphTopology (from topological sort)
 IrBindingGraph.finishSeal()
     │
     ▼
-GraphTopology.partitionBySCCs()
+ValidationResult  (dependency order and any groups of keys that must stay together)
     │
     ▼
-List<List<IrTypeKey>>  (planned shard groups)
+ValidationResult.layout()
+    │
+    ▼
+GraphLayout  (properties and switching provider IDs for each shard)
     │
     ▼
 IrGraphShardGenerator.generateShards()
     │
     ▼
-ShardResult  (shards, binding lookup, and whether the graph is its own shard)
+List<Shard>  (each shard and its declared properties)
     │
     ▼
 IrGraphGenerator  (initializes the providers and constructs the shards)
@@ -62,14 +64,13 @@ IrGraphGenerator  (initializes the providers and constructs the shards)
 
 ## Partitioning Algorithm
 
-`GraphPartitioner.kt` implements SCC-aware partitioning:
+When a graph has a cycle spanning several keys, `IrBindingGraph.finishSeal()` uses `partitionBySCCs(keysPerGraphShard = 1)` to keep each strongly connected component (SCC) together in dependency order. Acyclic graphs can use the sorted keys directly.
 
-1. **Input**: `GraphTopology` containing topologically sorted keys and SCC information
-2. **Process**:
-   - Iterate through sorted keys in order
-   - Group consecutive keys into partitions up to `keysPerGraphShard` limit
-   - Never split an SCC across partitions (cycles must stay together)
-3. **Output**: `List<List<T>>` where each inner list contains the keys for a planned shard
+`GraphLayout.kt` keeps all the properties for a key in the same shard. For example, a Metro provider and its adapter for another provider type each take a slot toward `keysPerGraphShard`.
+
+When a group leaves space in an earlier shard, Metro can fill it with a later binding. Metro checks the most recent shard with room and only puts the binding there if all its dependencies are available by then. This includes dependencies reached through aliases and inlined bindings.
+
+The following pseudocode shows how `GraphPartitioner.kt` groups keys.
 
 ```kotlin
 // Pseudocode
@@ -118,14 +119,11 @@ fun partitionBySCCs(keysPerGraphShard: Int): List<List<T>> {
 
 ### Handling Oversized SCCs
 
-If a single SCC exceeds `keysPerGraphShard`, it's kept together anyway. This is correct because:
-- Breaking the cycle would cause incorrect initialization order
-- Large SCCs are rare in practice
-- The sharding plan flags shards that exceed the limit
+A single cycle can exceed `keysPerGraphShard`. Metro keeps the whole cycle in one shard to preserve initialization order. The sharding report shows the number of properties in each shard.
 
 ## IR Code Generation
 
-`IrGraphShardGenerator.kt` generates the actual IR:
+`IrGraphShardGenerator` declares all properties before `IrGraphGenerator` generates their initializers. A property can then refer to an earlier shard through the field that holds that shard on the graph.
 
 ### Generated Structure
 
@@ -154,7 +152,7 @@ On JVM, nested classes are compiled as separate class files. In the example abov
 Metro makes the provider properties `internal` so generated code can access them across shards. The backing fields stay private for JS and KLIB validation.
 
 ```kotlin
-// In IrGraphShardGenerator.generateNestedShardClasses()
+// In IrGraphShardGenerator.declareProperties()
 shardClass.addProperty {
     // ...
     visibility = DescriptorVisibilities.INTERNAL
@@ -167,6 +165,10 @@ shardClass.addProperty {
     )
 }
 ```
+
+### Multibinding Helpers
+
+`MultibindingShards` counts each entry a helper adds against the space left after the shard's properties and earlier helpers. A graph extension can reuse an ancestor's helper if the builder type, ordered entries and dependencies match. An extension that requests a direct map can reuse its grandparent's helper even if its parent requests a provider of that map.
 
 ### Chunking Within Shards
 
@@ -191,12 +193,12 @@ This is controlled by `statementsPerInitFun` (default: 25).
 | Option                 | Default | Description                             |
 |------------------------|---------|-----------------------------------------|
 | `enableGraphSharding`  | `true`  | Enable/disable sharding                 |
-| `keysPerGraphShard`    | `2000`  | Target number of binding keys per shard |
+| `keysPerGraphShard`    | `2000`  | Target number of properties and multibinding entries per shard |
 | `statementsPerInitFun` | `25`    | Max statements per init function        |
 
 ## Diagnostics
 
-When `reportsDestination` is set, `ShardingDiagnostics.kt` generates a report under `sharding-plan/` for each graph with multiple shards. If sharding is enabled and you change `keysPerGraphShard`, Metro warns you when the graph still fits in one shard.
+When `reportsDestination` is set, `ShardingDiagnostics.kt` generates a report under `sharding-plan/` for each graph with multiple property shards. If sharding is enabled and you change `keysPerGraphShard`, Metro warns you when the graph still fits in one shard.
 
 ```
 === Metro Graph Sharding Plan ===

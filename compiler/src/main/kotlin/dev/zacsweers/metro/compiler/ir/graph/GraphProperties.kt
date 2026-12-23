@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
-import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
@@ -10,7 +9,6 @@ import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import org.jetbrains.kotlin.descriptors.DescriptorVisibility
 import org.jetbrains.kotlin.ir.builders.declarations.addGetter
 import org.jetbrains.kotlin.ir.declarations.IrProperty
-import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.parentAsClass
 
@@ -28,7 +26,7 @@ internal enum class PropertyKind {
 context(context: IrMetroContext)
 internal fun IrProperty.ensureInitialized(
   propertyKind: PropertyKind,
-  type: IrType = graphPropertyData!!.type,
+  type: IrType,
   backingFieldVisibility: DescriptorVisibility? = null,
 ): IrProperty = apply {
   if (backingField == null && getter == null) {
@@ -54,7 +52,3 @@ internal fun IrProperty.ensureInitialized(
     }
   }
 }
-
-internal var IrProperty.graphPropertyData: GraphPropertyData? by irAttribute(copyByDefault = false)
-
-internal data class GraphPropertyData(val contextKey: IrContextualTypeKey, val type: IrType)

@@ -2,17 +2,21 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
-import androidx.collection.MutableObjectIntMap
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.canonicalize
+import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irLazy
-import java.util.Objects
-import kotlin.reflect.KClass
+import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
+import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
+import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
+import dev.zacsweers.metro.compiler.reportCompilerBug
+import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.IrType
 
 /**
@@ -25,7 +29,6 @@ import org.jetbrains.kotlin.ir.types.IrType
  *   dependency.
  * @property shardProperty If non-null, the property lives in a shard class and must be accessed
  *   through this shard property (e.g., `graph.shard1.providerProperty`)
- * @property shardIndex If non-null, the index of the shard containing this property
  * @property ownerGraphKey If non-null, this property was found in an ancestor context with this
  *   graph key. Used to determine if ancestor chain access is needed.
  */
@@ -34,7 +37,6 @@ internal data class BindingProperty(
   val storedKey: IrContextualTypeKey,
   val isIncludedAccessor: Boolean,
   val shardProperty: IrProperty? = null,
-  val shardIndex: Int? = null,
   val ownerGraphKey: IrTypeKey? = null,
 )
 
@@ -46,23 +48,66 @@ internal data class BindingProperty(
  * Supports hierarchical lookup through parent contexts for extension graphs. When a property is
  * found in a parent context, the returned [BindingProperty] includes the
  * [BindingProperty.ownerGraphKey] to indicate which ancestor owns the property.
- *
- * @property bindingGraph The binding graph for this context
- * @property sortedKeys This graph's keys in dependency order. Used to compare bindings with the
- *   parent graph.
- * @property graphKey The type key of the graph this context belongs to. Used to populate
- *   [BindingProperty.ownerGraphKey] when properties are found via parent lookup.
- * @property parent Optional parent context for hierarchical lookup in extension graphs
  */
 internal class BindingPropertyContext(
-  private val bindingGraph: IrBindingGraph,
-  private val sortedKeys: List<IrTypeKey>,
-  private val graphKey: IrTypeKey? = null,
+  graph: ValidationResult,
   private val parent: BindingPropertyContext? = null,
 ) {
+  private val graphKey = graph.node.typeKey
+  private val bindingGraph = graph.bindingGraph
+  private val sortedKeys = graph.sealResult.sortedKeys
+
+  private var parentProperty: IrProperty? = null
+
   private val properties = mutableMapOf<IrContextualTypeKey, IrProperty>()
   private val shardProperties = mutableMapOf<IrContextualTypeKey, IrProperty>()
-  private val shardIndices = MutableObjectIntMap<IrContextualTypeKey>()
+
+  // A parent's multibinding helpers need to know which children can reuse them.
+  private var pendingChildren: MutableMap<IrBindingGraph, BindingPropertyContext>? = null
+
+  fun prepareChild(graph: ValidationResult): BindingPropertyContext {
+    val children =
+      pendingChildren
+        ?: mutableMapOf<IrBindingGraph, BindingPropertyContext>().also {
+          pendingChildren = it
+        }
+
+    return children.getOrPut(graph.bindingGraph) { BindingPropertyContext(graph, this) }
+  }
+
+  /** Release the parent's reference as soon as the child starts generating its own properties. */
+  fun child(graph: ValidationResult): BindingPropertyContext =
+    pendingChildren?.remove(graph.bindingGraph) ?: BindingPropertyContext(graph, this)
+
+  /** Factory parameters can request either the parent implementation or its source interface. */
+  context(metro: IrMetroContext)
+  fun registerParent(type: IrType, property: IrProperty) {
+    parentProperty = property
+    put(IrContextualTypeKey(IrTypeKey(type)), property)
+
+    val implementation = type.rawTypeOrNull() ?: return
+    val source = implementation.sourceGraphIfMetroGraph
+    if (source != implementation) {
+      put(IrContextualTypeKey(IrTypeKey(source)), property)
+    }
+  }
+
+  /** Each extension stores its immediate parent, even when it lives outside the parent class. */
+  context(scope: IrBuilderWithScope)
+  fun ancestor(graph: IrExpression, key: IrTypeKey): IrExpression {
+    var current = this
+    var instance = graph
+    while (true) {
+      val property = current.parentProperty ?: break
+      current = current.parent ?: break
+      instance = scope.irGetProperty(instance, property)
+      if (current.graphKey == key) {
+        return instance
+      }
+    }
+
+    reportCompilerBug("No ancestor graph property chain found for $key")
+  }
 
   /** A builder helper and the graph or shard instance it reads its entries from. */
   class MultibindingChunk(
@@ -73,7 +118,8 @@ internal class BindingPropertyContext(
     val needsGraphParameter: Boolean,
   )
 
-  // The builder type distinguishes direct collections from each of the factory variants.
+  // A direct map and its provider use different builders. A child can skip an incompatible
+  // helper on its parent and still reuse one from its grandparent.
   private val chunks by irLazy { mutableMapOf<IrType, MutableMap<IrTypeKey, MultibindingChunk>>() }
 
   /** Records a helper so extension graphs can find it with [reusableChunk]. */
@@ -89,12 +135,16 @@ internal class BindingPropertyContext(
    * [start] so an insertion only invalidates the helper it splits. A child can also replace a
    * dependency of an inherited entry without changing the entry's key.
    */
-  fun reusableChunk(builderType: IrType, entries: List<IrBinding>, start: Int): MultibindingChunk? {
-    val first = entries[start].typeKey
+  fun reusableChunk(
+    builderType: IrType,
+    entries: List<IrTypeKey>,
+    start: Int,
+  ): MultibindingChunk? {
+    val first = entries[start]
     var ancestor = parent
     while (ancestor != null) {
       val chunk = ancestor.chunks[builderType]?.get(first)
-      if (chunk != null && matchesChunk(ancestor, chunk, entries, start)) {
+      if (chunk != null && matchesEntries(ancestor, chunk.keys, start, entries)) {
         return chunk
       }
 
@@ -104,23 +154,23 @@ internal class BindingPropertyContext(
     return null
   }
 
-  private fun matchesChunk(
+  /** Reuse requires the same entries in the same order with the same dependencies. */
+  fun matchesEntries(
     ancestor: BindingPropertyContext,
-    chunk: MultibindingChunk,
-    entries: List<IrBinding>,
+    keys: List<IrTypeKey>,
     start: Int,
+    entries: List<IrTypeKey>,
   ): Boolean {
-    if (start + chunk.keys.size > entries.size) {
+    if (start + keys.size > entries.size) {
       return false
     }
 
-    for ((offset, key) in chunk.keys.withIndex()) {
-      if (entries[start + offset].typeKey != key) {
+    for ((offset, key) in keys.withIndex()) {
+      if (entries[start + offset] != key) {
         return false
       }
 
-      val fingerprint = fingerprints[key] ?: return false
-      if (fingerprint != ancestor.fingerprints[key]) {
+      if (!matchesBinding(ancestor, key)) {
         return false
       }
     }
@@ -128,19 +178,24 @@ internal class BindingPropertyContext(
     return true
   }
 
+  fun matchesBinding(ancestor: BindingPropertyContext, key: IrTypeKey): Boolean {
+    val signature = signatures[key] ?: return false
+    return signature == ancestor.signatures[key]
+  }
+
   /**
-   * Fingerprints of this graph's bindings, keyed by type key. Bindings that can't be compared with
+   * Signatures of this graph's bindings, keyed by type key. Bindings that can't be compared with
    * another graph's are left out.
    */
-  private val fingerprints: Map<IrTypeKey, BindingFingerprint> by irLazy {
+  private val signatures: Map<IrTypeKey, BindingSignature.Resolved> by irLazy {
     buildMap {
-      // Dependencies come before their consumers, so their fingerprints already exist.
+      // Dependencies come before their consumers, so their signatures already exist.
       for (key in sortedKeys) {
         val binding = bindingGraph.findBinding(key) ?: continue
-        val candidate = fingerprint(binding, this) ?: continue
+        val candidate = resolveSignature(binding, this) ?: continue
 
-        // Sharing equal fingerprints lets consumers compare each shared dependency by identity.
-        val ancestor = nearestAncestorWith(key)?.fingerprints?.get(key)
+        // Sharing equal signatures lets consumers compare each shared dependency by identity.
+        val ancestor = nearestAncestorWith(key)?.signatures?.get(key)
         put(
           key,
           if (ancestor != null && candidate == ancestor) {
@@ -153,37 +208,35 @@ internal class BindingPropertyContext(
     }
   }
 
-  private fun fingerprint(
+  private fun resolveSignature(
     binding: IrBinding,
-    known: Map<IrTypeKey, BindingFingerprint>,
-  ): BindingFingerprint? {
+    known: Map<IrTypeKey, BindingSignature.Resolved>,
+  ): BindingSignature.Resolved? {
     if (binding.isSuspend) {
       return null
     }
-    val owner = binding.sharedInstanceOwner(graphKey)
+    val owner = binding.sharedInstanceOwner()
     if (owner != null) {
-      return BindingFingerprint.Shared(owner)
+      return BindingSignature.Resolved.Shared(owner)
     }
-    val source = binding.sourceDeclaration() ?: return null
-    val dependencyFingerprints =
+    val signature = binding.signature() ?: return null
+    val dependencySignatures =
       binding.dependencies.map { dependency ->
-        dependencyFingerprint(dependency, known) ?: return null
+        dependencySignature(dependency, known) ?: return null
       }
-    return BindingFingerprint.Built(
-      kind = binding::class,
-      source = source,
-      dependencies = binding.dependencies,
-      dependencyFingerprints = dependencyFingerprints,
+    return BindingSignature.Resolved.Built(
+      signature = signature,
+      dependencySignatures = dependencySignatures,
     )
   }
 
-  private fun dependencyFingerprint(
+  private fun dependencySignature(
     dependency: IrContextualTypeKey,
-    known: Map<IrTypeKey, BindingFingerprint>,
-  ): BindingFingerprint? {
-    val fingerprint = known[dependency.typeKey]
-    if (fingerprint != null) {
-      return fingerprint
+    known: Map<IrTypeKey, BindingSignature.Resolved>,
+  ): BindingSignature.Resolved? {
+    val signature = known[dependency.typeKey]
+    if (signature != null) {
+      return signature
     }
     if (!dependency.hasDefault) {
       return null
@@ -191,7 +244,7 @@ internal class BindingPropertyContext(
     val binding = bindingGraph.findBinding(dependency.typeKey)
     val isAbsent = binding == null || binding is IrBinding.Absent
     return if (isAbsent) {
-      BindingFingerprint.Absent
+      BindingSignature.Resolved.Absent
     } else {
       null
     }
@@ -201,24 +254,11 @@ internal class BindingPropertyContext(
    * Returns the graph that owns this binding's shared instance, or null if each graph builds its
    * own.
    */
-  private fun IrBinding.sharedInstanceOwner(graphKey: IrTypeKey?): IrTypeKey? =
+  private fun IrBinding.sharedInstanceOwner(): IrTypeKey? =
     when (this) {
       is IrBinding.GraphDependency -> token?.ownerGraphKey
       is IrBinding.BoundInstance -> token?.ownerGraphKey ?: graphKey
       else -> graphKey.takeIf { isScoped() }
-    }
-
-  /** Returns the declaration this binding's value comes from, or null if it can't be compared. */
-  private fun IrBinding.sourceDeclaration(): Any? =
-    when (this) {
-      is IrBinding.ConstructorInjected -> classFactory.factoryClass
-      is IrBinding.Provided -> providerFactory.factoryClass
-      is IrBinding.Alias -> bindsCallable?.function ?: aliasedType
-      is IrBinding.ObjectClass -> type
-      // Contributions are the multibinding's dependencies.
-      is IrBinding.Multibinding -> typeKey
-      is IrBinding.CustomWrapper -> wrapperKey to allowsAbsent
-      else -> null
     }
 
   /**
@@ -226,8 +266,8 @@ internal class BindingPropertyContext(
    * graph.
    *
    * The nearest ancestor that has a binding for [key] decides. Its binding must build the same
-   * value, so its fingerprint has to match this graph's. Bindings an ancestor owns are shared
-   * through tokens instead.
+   * value, so its signature has to match this graph's. Bindings an ancestor owns are shared through
+   * tokens instead.
    */
   context(metroContext: IrMetroContext)
   fun reusableBinding(key: IrContextualTypeKey): BindingProperty? {
@@ -235,8 +275,8 @@ internal class BindingPropertyContext(
       return null
     }
     val ancestor = nearestAncestorWith(key.typeKey) ?: return null
-    val fingerprint = fingerprints[key.typeKey] as? BindingFingerprint.Built ?: return null
-    if (fingerprint != ancestor.fingerprints[key.typeKey]) {
+    val signature = signatures[key.typeKey] as? BindingSignature.Resolved.Built ?: return null
+    if (signature != ancestor.signatures[key.typeKey]) {
       return null
     }
     val property = ancestor.get(key.canonicalize()) ?: return null
@@ -265,7 +305,7 @@ internal class BindingPropertyContext(
     buildMap {
       var current: BindingPropertyContext? = parent
       while (current != null) {
-        current.graphKey?.let { put(it, current) }
+        put(current.graphKey, current)
         current = current.parent
       }
     }
@@ -275,14 +315,10 @@ internal class BindingPropertyContext(
     key: IrContextualTypeKey,
     property: IrProperty,
     shardProperty: IrProperty? = null,
-    shardIndex: Int? = null,
   ) {
     properties[key] = property
     if (shardProperty != null) {
       shardProperties[key] = shardProperty
-    }
-    if (shardIndex != null) {
-      shardIndices[key] = shardIndex
     }
   }
 
@@ -311,7 +347,6 @@ internal class BindingPropertyContext(
         storedKey = storedKey,
         isIncludedAccessor = binding is IrBinding.GraphDependency && binding.getter != null,
         shardProperty = shardProperties[storedKey],
-        shardIndex = shardIndices.getOrDefault(storedKey, -1).takeUnless { it == -1 },
       )
     }
 
@@ -370,39 +405,4 @@ internal class BindingPropertyContext(
 
   context(metroContext: IrMetroContext)
   operator fun contains(key: IrContextualTypeKey): Boolean = get(key) != null
-}
-
-/** How a binding's value is produced, including everything it depends on. */
-private sealed interface BindingFingerprint {
-  /** A dependency with no resolved binding. */
-  data object Absent : BindingFingerprint
-
-  /** An instance owned by [owner] and shared with its descendants. */
-  data class Shared(val owner: IrTypeKey) : BindingFingerprint
-
-  /** A value each graph builds from [source] and the given dependencies. */
-  class Built(
-    val kind: KClass<out IrBinding>,
-    val source: Any,
-    val dependencies: List<IrContextualTypeKey>,
-    val dependencyFingerprints: List<BindingFingerprint>,
-  ) : BindingFingerprint {
-    // Fingerprints nest, so compare cached hashes first to keep mismatches cheap.
-    private val hash = Objects.hash(kind, source, dependencies, dependencyFingerprints)
-
-    override fun hashCode(): Int = hash
-
-    override fun equals(other: Any?): Boolean {
-      if (this === other) {
-        return true
-      }
-      if (other !is Built || hash != other.hash) {
-        return false
-      }
-      return kind == other.kind &&
-        source == other.source &&
-        dependencies == other.dependencies &&
-        dependencyFingerprints == other.dependencyFingerprints
-    }
-  }
 }

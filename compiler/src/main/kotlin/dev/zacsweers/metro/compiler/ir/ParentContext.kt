@@ -2,14 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
-import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyCollector
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
-import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
-import org.jetbrains.kotlin.ir.expressions.IrExpression
 
 /** Tracks one child graph's parent requests. Reads and writes stay on the main compiler thread. */
 internal class UsedKeyCollector {
@@ -330,70 +326,6 @@ internal class ParentContext(
     /** Whether resolving the underlying binding requires a suspend context in the owner graph. */
     val isSuspend: Boolean,
   )
-
-  /**
-   * Data for property access tracking (used during generation phase).
-   *
-   * Encapsulates all the information needed to generate a property access expression, including
-   * ancestor graph chains (for extension graphs) and shard navigation. This provides a unified
-   * abstraction for property access that handles:
-   * - Direct property access: `receiver.property`
-   * - Sharded property access: `receiver.shardProperty.property`
-   * - Ancestor graph access: `receiver.parentGraph.grandparentGraph.property`
-   * - Combined: `receiver.parentGraph.shardProperty.property`
-   *
-   * @property ownerGraphKey The type key of the graph that owns this property
-   * @property property The property to access (may be on the graph directly or on a shard)
-   * @property shardProperty If non-null, the property must be accessed through this shard property
-   *   first (i.e., `receiver.shardProperty.property` instead of `receiver.property`)
-   * @property ancestorChain If non-null, properties to chain through to reach the ancestor graph
-   *   that owns this binding. For extension graphs accessing parent bindings.
-   * @property shardGraphProperty For shard contexts, the property on the shard that references the
-   *   main graph class. Must be accessed first before the ancestor chain.
-   * @property isProviderProperty Whether the property returns a Provider type
-   */
-  @Poko
-  class PropertyAccess(
-    val ownerGraphKey: IrTypeKey,
-    private val property: IrProperty,
-    private val shardProperty: IrProperty? = null,
-    private val ancestorChain: List<IrProperty>? = null,
-    private val shardGraphProperty: IrProperty? = null,
-    // TODO Use AccessType for parent-property tokens and collected binding properties.
-    val isProviderProperty: Boolean,
-    /** Whether the property stores a SuspendProvider (suspend binding fields). */
-    val isSuspendProviderProperty: Boolean = false,
-  ) {
-
-    private val ancestorPropertiesChain by irLazy {
-      // Build the full chain of properties to traverse
-      buildList {
-        shardGraphProperty?.let(::add)
-        ancestorChain?.let(::addAll)
-        shardProperty?.let(::add)
-        add(property)
-      }
-    }
-
-    /**
-     * Generates an IR expression to access this property on the receiver.
-     *
-     * Handles the full property access chain:
-     * 1. If in shard context, first access the graph property: `receiver.graphProperty`
-     * 2. Chain through ancestor graphs if present: `...parentGraph.grandparentGraph`
-     * 3. Chain through shard property if present: `...shardProperty`
-     * 4. Finally access the target property: `...property`
-     *
-     * @param baseReceiver The base receiver expression (typically `irGet(thisReceiver)`)
-     */
-    context(scope: IrBuilderWithScope)
-    fun accessProperty(baseReceiver: IrExpression): IrExpression {
-      // Fold through the chain to build the access expression
-      return ancestorPropertiesChain.fold(baseReceiver) { receiver, prop ->
-        scope.irGetProperty(receiver, prop)
-      }
-    }
-  }
 }
 
 /** Keeps map and provider wrappers consistent with the keys stored by addBoundInstanceProperty. */

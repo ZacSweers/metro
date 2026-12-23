@@ -28,7 +28,7 @@ import org.jetbrains.kotlin.ir.util.patchDeclarationParents
 internal abstract class BindingExpressionGenerator<T : IrBinding>(
   context: IrMetroContext,
   traceScope: TraceScope,
-  internal val expressionDecorator: GraphBindingExpressionDecorator,
+  internal val tracing: RuntimeTraceEmitter?,
 ) : IrMetroContext by context, TraceScope by traceScope {
   abstract val thisReceiver: IrValueParameter
   abstract val bindingGraph: IrBindingGraph
@@ -139,7 +139,7 @@ internal abstract class BindingExpressionGenerator<T : IrBinding>(
     val maybeTraced =
       when (requested) {
         AccessType.PROVIDER ->
-          expressionDecorator.decorateProviderExpression(
+          tracing?.traceProviderExpression(
             accessTransformed,
             ProviderExpressionRequest(
               contextualTypeKey = contextualTypeKey,
@@ -147,16 +147,16 @@ internal abstract class BindingExpressionGenerator<T : IrBinding>(
               origin = providerOrigin,
               providerType = providerType,
             ),
-          )
+          ) ?: accessTransformed
         AccessType.SUSPEND_PROVIDER ->
-          expressionDecorator.decorateSuspendProviderExpression(
+          tracing?.traceSuspendProviderExpression(
             accessTransformed,
             ProviderExpressionRequest(
               contextualTypeKey = contextualTypeKey,
               bindingKind = bindingKind,
               origin = providerOrigin,
             ),
-          )
+          ) ?: accessTransformed
         else -> accessTransformed
       }
 
@@ -283,13 +283,13 @@ internal abstract class BindingExpressionGenerator<T : IrBinding>(
     /** True when [directExpr] contains suspend calls, so the trace wrapper must be suspend. */
     isSuspend: Boolean = false,
   ): IrExpression {
-    return expressionDecorator.decorateDirectExpression(
+    return tracing?.traceDirectExpression(
       directExpr,
       DirectExpressionRequest(
         contextualTypeKey = contextualTypeKey,
         bindingKind = bindingKind,
         isSuspend = isSuspend,
       ),
-    )
+    ) ?: directExpr
   }
 }

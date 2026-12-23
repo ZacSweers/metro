@@ -22,6 +22,8 @@ internal data class ShardBinding(
   /** Member kind used by [MemberNamer] when allocating this binding's property name. */
   val kind: MemberNamer.Kind,
   val isScoped: Boolean,
+  /** An adapter for an interop provider is a separate property from the Metro provider. */
+  val isConvertedProvider: Boolean = false,
   /**
    * True if this binding is a deferred type (i.e., `DelegateFactory` for breaking cycles). Deferred
    * properties are initialized with empty DelegateFactory(), then `setDelegate` is called at the

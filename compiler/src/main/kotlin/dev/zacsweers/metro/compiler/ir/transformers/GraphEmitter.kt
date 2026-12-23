@@ -17,16 +17,19 @@ import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
 import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.RuntimeTracingAvailability
+import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
 import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
+import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.getOrCreateGraphFactoryImplClassShell
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext
 import dev.zacsweers.metro.compiler.ir.graph.GraphNode
 import dev.zacsweers.metro.compiler.ir.graph.IrGraphGenerator
-import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionDecorator
+import dev.zacsweers.metro.compiler.ir.graph.generatedDynamicGraphData
+import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.graph.irInitializedGraph
 import dev.zacsweers.metro.compiler.ir.graphFactoryGetterOrNull
 import dev.zacsweers.metro.compiler.ir.implements
@@ -35,12 +38,12 @@ import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.metroDumpKotlinLike
-import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
 import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
 import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.requireNestedClass
+import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.stubExpressionBody
 import dev.zacsweers.metro.compiler.ir.supportsTracing
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
@@ -48,10 +51,11 @@ import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
-import dev.zacsweers.metro.compiler.tracing.diagnosticTag
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.ir.builders.irBlockBody
+import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.builders.irGet
+import org.jetbrains.kotlin.ir.builders.irGetField
 import org.jetbrains.kotlin.ir.builders.irGetObject
 import org.jetbrains.kotlin.ir.builders.irReturn
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -76,7 +80,6 @@ import org.jetbrains.kotlin.ir.util.remapTypes
 internal class GraphEmitter(
   context: IrMetroContext,
   private val metroDeclarations: MetroDeclarations,
-  private val bindingExpressionDecorator: BindingExpressionDecorator,
   private val runtimeTracingAvailability: RuntimeTracingAvailability,
   traceScope: TraceScope,
 ) : IrMetroContext by context, TraceScope by traceScope {
@@ -85,60 +88,46 @@ internal class GraphEmitter(
   /**
    * Generates a dependency graph implementation from a validated [ValidationResult].
    *
-   * This phase runs after all graphs have been validated. It generates parent graphs first, then
-   * children, so that children can resolve property access tokens against the parent's finalized
-   * [BindingPropertyContext].
-   *
-   * @param validationResult The validation result to generate
-   * @param parentBindingContext Parent graph's binding property context for hierarchical lookup.
-   *   Null for root graphs.
+   * Once validation finishes, generate parents first. Children can then resolve their binding
+   * tokens against the properties declared by each ancestor.
    */
   fun generateDependencyGraph(
     validationResult: ValidationResult,
-    parentBindingContext: BindingPropertyContext?,
+    parentBindingContext: BindingPropertyContext? = null,
   ) {
     val node = validationResult.node
     val metroGraph = node.metroGraphOrFail
 
     trace("[${metroGraph.kotlinFqName.shortName().asString()}] Generate graph") {
       try {
+        trace("Implement creator functions") {
+          implementCreatorFunctions(node.sourceGraph, node.creator, metroGraph)
+        }
+
         reportRuntimeTracingUnavailableOnce(metroGraph)
+
         // Generate this graph's implementation. The generator's constructor does non-trivial
         // work (name-allocator preallocation over graph properties/nested classes), so trace it
         // separately from generate() to keep that cost visible instead of an opaque leading gap.
-        val generator =
+        val bindings =
           trace("Construct IrGraphGenerator") {
-            IrGraphGenerator(
-              metroContext = metroContext,
-              traceScope = this,
-              diagnosticTag = metroGraph.diagnosticTag,
-              node = node,
-              graphClass = metroGraph,
-              bindingGraph = validationResult.bindingGraph,
-              sealResult = validationResult.sealResult,
-              metroDeclarations = metroDeclarations,
-              graphExtensionGenerator = validationResult.graphExtensionGenerator,
-              bindingExpressionDecorator = bindingExpressionDecorator,
-              runtimeTracingAvailability = runtimeTracingAvailability,
-              parentBindingContext = parentBindingContext,
-            )
-          }
-        val bindingPropertyContext = generator.generate()
+              IrGraphGenerator(
+                metroContext = metroContext,
+                traceScope = this,
+                validationResult = validationResult,
+                metroDeclarations = metroDeclarations,
+                runtimeTracingAvailability = runtimeTracingAvailability,
+                parentBindingContext = parentBindingContext,
+              )
+            }
+            .generate()
 
-        // Generate child graphs with this graph's binding context as their parent
         for (childResult in validationResult.childValidationResults) {
-          generateDependencyGraph(childResult, parentBindingContext = bindingPropertyContext)
+          generateDependencyGraph(childResult, bindings)
         }
       } catch (e: Exception) {
         if (e is ExitProcessingException) {
-          // Implement unimplemented overrides to reduce noise in failure output
-          // Otherwise compiler may complain that these are invalid bytecode
-          implementCreatorFunctions(
-            node.sourceGraph,
-            node.creator,
-            node.sourceGraph.metroGraphOrFail,
-          )
-
+          // Stub the remaining overrides so invalid bytecode doesn't mask the graph diagnostic.
           node.accessors
             .asSequence()
             .map { it.metroFunction.ir }
@@ -201,17 +190,19 @@ internal class GraphEmitter(
     exitProcessing()
   }
 
-  /** Completes root graph creator bodies for the selected companion mode. */
-  fun implementCreatorFunctions(
+  /**
+   * Emits the selected companion creators for roots and instance factories for synthetic graphs.
+   */
+  private fun implementCreatorFunctions(
     sourceGraph: IrClass,
     creator: GraphNode.Creator?,
     metroGraph: IrClass,
   ) {
-    // Graph extensions have no static creators and may have no companion object. Dynamic graphs
-    // implement their creators elsewhere.
     if (sourceGraph.origin.isSyntheticGeneratedGraph) {
+      implementSyntheticCreator(metroGraph)
       return
     }
+
     val mode = options.companionMode
     val generatesCompanionCreators = mode.generatesCompanionCreators
     val companion =
@@ -248,6 +239,55 @@ internal class GraphEmitter(
       )
     }
     companion?.dumpToMetroLog()
+  }
+
+  /** Extension factories capture the parent graph. Dynamic factories capture binding containers. */
+  private fun implementSyntheticCreator(graphImpl: IrClass) {
+    val graphConstructor = graphImpl.primaryConstructor!!
+    graphConstructor.body = graphConstructor.generateDefaultConstructorBody()
+
+    val extension = graphImpl.generatedGraphExtensionData
+    val factoryImpl =
+      if (extension != null) {
+        extension.factoryImpl
+      } else {
+        graphImpl.generatedDynamicGraphData?.factoryImpl
+      }
+    if (factoryImpl == null) {
+      return
+    }
+
+    val factoryConstructor = factoryImpl.primaryConstructor!!
+    factoryConstructor.body = factoryConstructor.generateDefaultConstructorBody()
+    val fields =
+      assignConstructorParamsToFields(factoryConstructor, factoryImpl, namer = memberNamer)
+
+    val samFunction = factoryImpl.singleAbstractFunction()
+    samFunction.finalizeFakeOverride(factoryImpl.thisReceiverOrFail)
+    val receiver = samFunction.dispatchReceiverParameter!!
+    samFunction.body =
+      pluginContext.createIrBuilder(samFunction.symbol).run {
+        val construction =
+          irCallConstructor(graphConstructor.symbol, emptyList()).apply {
+            val storedFields = fields.values.iterator()
+            var index = 0
+
+            // The graph constructor takes the parent before the creator inputs.
+            if (extension != null) {
+              arguments[index++] = irGetField(irGet(receiver), storedFields.next())
+            }
+
+            for (parameter in samFunction.regularParameters) {
+              arguments[index++] = irGet(parameter)
+            }
+
+            for (field in storedFields) {
+              arguments[index++] = irGetField(irGet(receiver), field)
+            }
+          }
+
+        irExprBodySafe(irInitializedGraph(graphImpl, construction, samFunction.isSuspend))
+      }
   }
 
   /** Implements the hidden factory and, when there is one, the companion's creator. */

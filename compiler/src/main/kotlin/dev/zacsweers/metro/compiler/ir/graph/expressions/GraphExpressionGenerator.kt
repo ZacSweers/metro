@@ -18,21 +18,20 @@ import dev.zacsweers.metro.compiler.ir.convertKClassMapToClassMap
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
 import dev.zacsweers.metro.compiler.ir.graph.BindingProperty
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext
+import dev.zacsweers.metro.compiler.ir.graph.ChildCollectionReads
 import dev.zacsweers.metro.compiler.ir.graph.GraphMetadataReporter
 import dev.zacsweers.metro.compiler.ir.graph.GraphNode
 import dev.zacsweers.metro.compiler.ir.graph.GraphSuspendFactoryGenerator
+import dev.zacsweers.metro.compiler.ir.graph.HelperAccess
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
-import dev.zacsweers.metro.compiler.ir.graph.IrGraphExtensionGenerator
+import dev.zacsweers.metro.compiler.ir.graph.ReceiverScope
 import dev.zacsweers.metro.compiler.ir.graph.checkAccessorRunsInit
 import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.graph.irInitializedGraph
-import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardExpressionContext
-import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.lookupClass
-import dev.zacsweers.metro.compiler.ir.metroFunctionOf
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
@@ -50,7 +49,6 @@ import org.jetbrains.kotlin.ir.builders.irBlock
 import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
-import org.jetbrains.kotlin.ir.builders.parent
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrProperty
@@ -83,57 +81,30 @@ private constructor(
   private val bindingPropertyContext: BindingPropertyContext,
   override val bindingGraph: IrBindingGraph,
   private val metroDeclarations: MetroDeclarations,
-  private val graphExtensionGenerator: IrGraphExtensionGenerator,
+  private val graphExtensionImpls: Map<IrTypeKey, IrClass>,
   private val codegenStats: GraphMetadataReporter.CodegenStats?,
-  private val bindingExpressionDecorator: BindingExpressionDecorator,
-  /**
-   * For extension graphs, maps ancestor graph type key -> list of properties to chain through. Used
-   * to access ancestor bindings in non-shard context.
-   */
-  private val ancestorGraphProperties: Map<IrTypeKey, List<IrProperty>>,
-  /** Optional context for generating expressions inside a shard. */
-  private val shardContext: ShardExpressionContext?,
-  private val traceContextProperty: IrProperty?,
+  private val receiverScope: ReceiverScope,
+  tracing: RuntimeTraceEmitter?,
   private val suspendFactoryGenerator: GraphSuspendFactoryGenerator,
-) :
-  BindingExpressionGenerator<IrBinding>(
-    context,
-    traceScope,
-    bindingExpressionDecorator.forGraph(
-      GraphBindingExpressionScope(
-        GraphTraceContextAccessor(
-          context = context,
-          thisReceiver = thisReceiver,
-          traceContextProperty = traceContextProperty,
-          shardContext = shardContext,
-        ),
-      ),
-    ),
-  ) {
+) : BindingExpressionGenerator<IrBinding>(context, traceScope, tracing) {
 
   class Factory(
-    /** Declares a multibinding helper for code in a class, given how many additions it holds. */
-    val newMultibindingChunk: (IrClass, Int) -> IrSimpleFunction,
+    val childCollections: ChildCollectionReads?,
+    val newMultibindingChunk: (IrClass, Int, HelperAccess) -> IrSimpleFunction,
     private val context: IrMetroContext,
     private val traceScope: TraceScope,
     val node: GraphNode.Local,
     val bindingPropertyContext: BindingPropertyContext,
     private val bindingGraph: IrBindingGraph,
     private val metroDeclarations: MetroDeclarations,
-    private val graphExtensionGenerator: IrGraphExtensionGenerator,
+    private val graphExtensionImpls: Map<IrTypeKey, IrClass>,
     private val codegenStats: GraphMetadataReporter.CodegenStats?,
-    private val bindingExpressionDecorator: BindingExpressionDecorator,
-    /**
-     * For extension graphs, maps ancestor graph type key -> list of properties to chain through.
-     * Used to access ancestor bindings in non-shard context.
-     */
-    private val ancestorGraphProperties: Map<IrTypeKey, List<IrProperty>>,
     private val traceContextProperty: IrProperty?,
     private val suspendFactoryGenerator: GraphSuspendFactoryGenerator,
   ) {
     fun create(
       thisReceiver: IrValueParameter,
-      shardContext: ShardExpressionContext? = null,
+      receiverScope: ReceiverScope = ReceiverScope.Graph,
     ): GraphExpressionGenerator {
       return GraphExpressionGenerator(
         factory = this,
@@ -143,13 +114,14 @@ private constructor(
         bindingPropertyContext = bindingPropertyContext,
         bindingGraph = bindingGraph,
         metroDeclarations = metroDeclarations,
-        graphExtensionGenerator = graphExtensionGenerator,
+        graphExtensionImpls = graphExtensionImpls,
         codegenStats = codegenStats,
-        bindingExpressionDecorator = bindingExpressionDecorator,
         traceScope = traceScope,
-        ancestorGraphProperties = ancestorGraphProperties,
-        shardContext = shardContext,
-        traceContextProperty = traceContextProperty,
+        receiverScope = receiverScope,
+        tracing =
+          traceContextProperty?.let {
+            RuntimeTraceEmitter(context, thisReceiver, it, receiverScope)
+          },
         suspendFactoryGenerator = suspendFactoryGenerator,
       )
     }
@@ -157,7 +129,7 @@ private constructor(
 
   private val wrappedTypeGenerators = listOf(IrOptionalExpressionGenerator).associateBy { it.key }
   private val multibindingExpressionGenerator by irLazy {
-    MultibindingExpressionGenerator(this, factory, shardContext)
+    MultibindingExpressionGenerator(this, factory, receiverScope)
   }
 
   /** Resolves the existing graph binding for AndroidX's tracer input. */
@@ -201,78 +173,89 @@ private constructor(
         reportCompilerBug("Assisted inject factories should only be accessed as instances")
       }
 
-      val exactGraphDependencyRequest =
-        binding is IrBinding.GraphDependency && binding.canPassThrough(contextualTypeKey)
-      val canReadConvertedProvider =
-        accessType == AccessType.PROVIDER && fieldInitKey != binding.typeKey
-      val needsConvertedProvider =
-        canReadConvertedProvider &&
-          metroSymbols.providerTypeConverter.needsCachedConversion(contextualTypeKey)
-      if (needsConvertedProvider && !exactGraphDependencyRequest) {
-        val convertedProperty = bindingPropertyContext.get(contextualTypeKey)
-        if (convertedProperty?.storedKey == contextualTypeKey) {
-          return generatePropertyAccess(convertedProperty)
-        }
+      return bindingCode(binding, contextualTypeKey, accessType, fieldInitKey)
+    }
+
+  /**
+   * The graph stores one canonical provider layer. The caller restores the full wrapper stack with
+   * [typeAsProviderArgument]. A factory parameter can have a different type from the dependency it
+   * represents, such as a provider for the constructor's instance parameter.
+   */
+  context(scope: IrBuilderWithScope)
+  private fun bindingCode(
+    binding: IrBinding,
+    requested: IrContextualTypeKey,
+    accessType: AccessType,
+    fieldInitKey: IrTypeKey?,
+    dependency: IrContextualTypeKey? = null,
+  ): IrExpression {
+    if (binding is IrBinding.GraphDependency && binding.canPassThrough(requested)) {
+      return generateGraphDependencyCode(binding, requested, accessType, binding.diagnosticTypeName)
+    }
+
+    // A field can't read itself during initialization. Its dependencies can read an already
+    // installed delegate to close a provider cycle.
+    val canReadProperty = dependency != null || fieldInitKey != binding.typeKey
+    val readsProvider = accessType == AccessType.PROVIDER && canReadProperty
+    if (readsProvider && metroSymbols.providerTypeConverter.needsCachedConversion(requested)) {
+      val converted = bindingPropertyContext.get(requested)
+      if (converted?.storedKey == requested) {
+        return generatePropertyAccess(converted)
       }
-      if (!exactGraphDependencyRequest) {
-        // Graph expressions operate on one canonical Metro Provider/SuspendProvider layer. The
-        // complete consumer wrapper stack is reconstructed by typeAsProviderArgument.
-        val storageContextKey =
-          when (accessType) {
-            AccessType.INSTANCE -> contextualTypeKey.canonicalize()
-            AccessType.PROVIDER ->
-              contextualTypeKey.asCanonicalProviderKey(usesSuspendProvider = false)
-            AccessType.SUSPEND_PROVIDER ->
-              contextualTypeKey.asCanonicalProviderKey(usesSuspendProvider = true)
-          }
-        if (storageContextKey != contextualTypeKey) {
-          return generateBindingCode(binding, storageContextKey, accessType, fieldInitKey)
-        }
+    }
+
+    val key = dependency ?: requested
+    val storageKey =
+      when (accessType) {
+        AccessType.INSTANCE -> key.canonicalize()
+        AccessType.PROVIDER -> key.asCanonicalProviderKey(usesSuspendProvider = false)
+        AccessType.SUSPEND_PROVIDER -> key.asCanonicalProviderKey(usesSuspendProvider = true)
       }
 
+    // The graph's own instance is the receiver even if it also has a cached provider.
+    val isGraphInstance = key.typeKey == node.typeKey && accessType == AccessType.INSTANCE
+    if (canReadProperty && !isGraphInstance) {
+      val property = bindingPropertyContext.get(storageKey)
+      if (property != null) {
+        val actual = AccessType.of(property.storedKey)
+        if (actual == accessType) {
+          return generatePropertyAccess(property)
+        }
+
+        val origin =
+          if (actual == AccessType.INSTANCE) {
+            ProviderExpressionOrigin.NewExpression
+          } else {
+            ProviderExpressionOrigin.ProviderProperty
+          }
+
+        return withBindingPropertyAccess(property, accessType) { expression ->
+          expression.toTargetType(
+            actual = actual,
+            requested = accessType,
+            contextualTypeKey = storageKey,
+            allowPropertyGetter = fieldInitKey == null,
+            // A reused parent getter must build a new value on each provider invocation.
+            useInstanceFactory = property.ownerGraphKey == null,
+            bindingKind = binding.diagnosticTypeName,
+            providerOrigin = origin,
+          )
+        }
+      }
+    }
+
+    return generateNewBinding(binding, storageKey, accessType, fieldInitKey)
+  }
+
+  context(scope: IrBuilderWithScope)
+  private fun generateNewBinding(
+    binding: IrBinding,
+    contextualTypeKey: IrContextualTypeKey,
+    accessType: AccessType,
+    fieldInitKey: IrTypeKey?,
+  ): IrExpression =
+    with(scope) {
       val bindingKind = binding.diagnosticTypeName
-      // The graph's own instance is always the receiver. A cached provider for it shouldn't be
-      // unwrapped to get there.
-      val isGraphInstanceRequest =
-        binding is BoundInstance &&
-          binding.typeKey == node.typeKey &&
-          accessType == AccessType.INSTANCE
-      // If we're initializing the field for this key, don't ever try to reach for an existing
-      // provider for it.
-      // This is important for cases like DelegateFactory and breaking cycles.
-      val canUseBindingProperty =
-        !exactGraphDependencyRequest && (fieldInitKey == null || fieldInitKey != binding.typeKey)
-      if (canUseBindingProperty && !isGraphInstanceRequest) {
-        bindingPropertyContext.get(contextualTypeKey)?.let { bindingProperty ->
-          val storedKey = bindingProperty.storedKey
-          val actual =
-            when {
-              storedKey.isWrappedInSuspendProvider -> AccessType.SUSPEND_PROVIDER
-              storedKey.isWrappedInProvider -> AccessType.PROVIDER
-              else -> AccessType.INSTANCE
-            }
-
-          val providerOrigin =
-            if (storedKey.isWrappedInProvider || storedKey.isWrappedInSuspendProvider) {
-              ProviderExpressionOrigin.ProviderProperty
-            } else {
-              ProviderExpressionOrigin.NewExpression
-            }
-          return withBindingPropertyAccess(bindingProperty, accessType) { propertyAccess ->
-            propertyAccess.toTargetType(
-              actual = actual,
-              requested = accessType,
-              contextualTypeKey = contextualTypeKey,
-              allowPropertyGetter = fieldInitKey == null,
-              // A reused parent getter must build a new value on each provider invocation.
-              useInstanceFactory = bindingProperty.ownerGraphKey == null,
-              bindingKind = bindingKind,
-              providerOrigin = providerOrigin,
-            )
-          }
-        }
-      }
-
       return when (binding) {
         is ConstructorInjected ->
           generateConstructorInjectedCode(
@@ -739,11 +722,12 @@ private constructor(
       // The target binding is stored directly on the Assisted binding (not in the graph)
       val targetBinding = binding.targetBinding
 
-      val targetConsumesSuspend =
+      val needsSuspendImpl =
         targetBinding.parameters.nonDispatchParameters.any { param ->
           !param.isAssisted && bindingGraph.dependencyRequiresSuspend(param.contextualTypeKey)
         }
-      if (targetConsumesSuspend) {
+
+      if (needsSuspendImpl) {
         // The shared per-class Impl delegates to the target's plain Factory<T>, which can't
         // hold suspend deps. Generate an IR-only nested impl that holds the deps directly and
         // awaits them in its suspend SAM override. Validation guarantees the SAM is suspend.
@@ -763,7 +747,7 @@ private constructor(
       // In non-shard contexts, factory properties are getter-backed (lazily evaluated),
       // so the shared target property is safely initialized by access time.
       val effectiveFieldInitKey =
-        if (shardContext != null) {
+        if (receiverScope != ReceiverScope.Graph) {
           targetBinding.typeKey
         } else {
           fieldInitKey
@@ -835,16 +819,12 @@ private constructor(
             callee = metroSymbols.metroMembersInjectorsNoOp,
             typeArgs = listOf(injectedType),
           )
-        expressionDecorator
-          .decorateMembersInjectorExpression(
-            membersInjector,
-            targetTypeKey = targetTypeKey,
-          )
-          .toTargetType(
-            actual = AccessType.INSTANCE,
-            contextualTypeKey = contextualTypeKey,
-            bindingKind = bindingKind,
-          )
+        val traced = tracing?.traceMembersInjectorExpression(membersInjector, targetTypeKey)
+        (traced ?: membersInjector).toTargetType(
+          actual = AccessType.INSTANCE,
+          contextualTypeKey = contextualTypeKey,
+          bindingKind = bindingKind,
+        )
       } else {
         val createFunction = injectorHelperOwner.requireSimpleFunction(MetroIds.StringNames.CREATE)
         val args =
@@ -868,16 +848,12 @@ private constructor(
             typeArgs = typeArguments,
             args = args,
           )
-        expressionDecorator
-          .decorateMembersInjectorExpression(
-            membersInjector,
-            targetTypeKey = targetTypeKey,
-          )
-          .toTargetType(
-            actual = AccessType.INSTANCE,
-            contextualTypeKey = contextualTypeKey,
-            bindingKind = bindingKind,
-          )
+        val traced = tracing?.traceMembersInjectorExpression(membersInjector, targetTypeKey)
+        (traced ?: membersInjector).toTargetType(
+          actual = AccessType.INSTANCE,
+          contextualTypeKey = contextualTypeKey,
+          bindingKind = bindingKind,
+        )
       }
     }
 
@@ -909,37 +885,21 @@ private constructor(
           // An ancestor graph itself. Its instance is the end of the ancestor chain.
           ancestorGraphAccess(binding.token.ownerGraphKey)
         } else if (binding.token != null) {
-          val parentContextKey = binding.contextualTypeKey
-          // Check if the property is in the local context
-          // If found locally, use simple property access; otherwise use resolveToken
-          // to build the full property access chain through ancestors
-          val localProperty = bindingPropertyContext.get(parentContextKey)
-          if (localProperty != null) {
-            generatePropertyAccess(
-              localProperty.property,
-              localProperty.shardProperty,
-              localProperty.shardIndex,
-            )
-          } else {
-            // Use resolveToken to build the property access chain through ancestors
-            val propertyAccess = resolveToken(binding.token)
-            propertyAccess.accessProperty(tokenAccessBase())
-          }
+          val property =
+            bindingPropertyContext.get(binding.contextualTypeKey)
+              ?: resolveTokenBindingProperty(binding.token)
+          generatePropertyAccess(property)
         } else if (binding.typeKey == node.typeKey) {
           // Self-binding. The graph provides itself.
-          graphInstanceAccess()
+          receiverScope.graph(thisReceiver)
         } else {
           // Check if the property is in the local context (e.g., @Includes graph input
           // parameters that are stored as fields)
           val localProperty = bindingPropertyContext.get(binding.contextualTypeKey)
           if (localProperty != null) {
-            generatePropertyAccess(
-              localProperty.property,
-              localProperty.shardProperty,
-              localProperty.shardIndex,
-            )
+            generatePropertyAccess(localProperty)
           } else {
-            graphInstanceAccess()
+            receiverScope.graph(thisReceiver)
           }
         }
       when (accessType) {
@@ -962,14 +922,7 @@ private constructor(
     bindingKind: String,
   ): IrExpression =
     with(scope) {
-      // Generate graph extension instance
-      val extensionImpl =
-        graphExtensionGenerator.getOrBuildGraphExtensionImpl(
-          binding.typeKey,
-          node.sourceGraph,
-          // The reportableDeclaration should be the accessor function
-          metroFunctionOf(binding.reportableDeclaration as IrSimpleFunction),
-        )
+      val extensionImpl = graphExtensionImpls.getValue(binding.typeKey)
 
       if (options.enableGraphImplClassAsReturnType) {
         // This is probably not the right spot to change the return type, but the IrClass
@@ -1006,15 +959,7 @@ private constructor(
     bindingKind: String,
   ): IrExpression =
     with(scope) {
-      // Get the pre-generated extension implementation that should contain the factory
-      val extensionImpl =
-        graphExtensionGenerator.getOrBuildGraphExtensionImpl(
-          binding.extensionTypeKey,
-          node.sourceGraph,
-          metroFunctionOf(binding.reportableDeclaration as IrSimpleFunction),
-        )
-
-      // Get the factory implementation that was generated alongside the extension
+      val extensionImpl = graphExtensionImpls.getValue(binding.extensionTypeKey)
       val factoryImpl =
         extensionImpl.generatedGraphExtensionData?.factoryImpl
           ?: reportCompilerBug(
@@ -1089,12 +1034,7 @@ private constructor(
 
           val getterContextKey = IrContextualTypeKey.from(binding.getter)
 
-          val graphInstanceAccess =
-            generatePropertyAccess(
-              graphInstanceBindingProperty.property,
-              graphInstanceBindingProperty.shardProperty,
-              graphInstanceBindingProperty.shardIndex,
-            )
+          val graphInstanceAccess = generatePropertyAccess(graphInstanceBindingProperty)
 
           val invokeGetter =
             irInvoke(
@@ -1143,11 +1083,7 @@ private constructor(
           val heldGetterProvider = scope.irBlock {
             val includedInstance =
               createAndAddTemporaryVariable(
-                generatePropertyAccess(
-                  graphInstanceBindingProperty.property,
-                  graphInstanceBindingProperty.shardProperty,
-                  graphInstanceBindingProperty.shardIndex,
-                ),
+                generatePropertyAccess(graphInstanceBindingProperty),
                 nameHint = "includedInstance",
               )
             val heldGetter =
@@ -1390,14 +1326,14 @@ private constructor(
     contextualTypeKey: IrContextualTypeKey,
     bindingKind: String?,
   ): IrExpression =
-    expressionDecorator.decorateSuspendProviderExpression(
+    tracing?.traceSuspendProviderExpression(
       this,
       ProviderExpressionRequest(
         contextualTypeKey = contextualTypeKey,
         bindingKind = bindingKind,
         origin = ProviderExpressionOrigin.NewExpression,
       ),
-    )
+    ) ?: this
 
   /**
    * Returns the source callable's dependencies in call order. That's the dispatch receiver of an
@@ -1715,7 +1651,12 @@ private constructor(
     fieldInitKey: IrTypeKey?,
   ): List<IrExpression?> =
     with(scope) {
-      val params = function.parameters()
+      val params =
+        if (function === targetParams.ir) {
+          targetParams
+        } else {
+          function.parameters()
+        }
       var paramsToMap = callOrderedParams(targetParams, binding)
 
       // Handle case where function has more parameters than the binding
@@ -1786,80 +1727,20 @@ private constructor(
       return paramsForCall.mapIndexed { i, param ->
         val contextualTypeKey = paramsToMap[i].contextualTypeKey
         val accessType = AccessType.of(param.contextualTypeKey)
-        if (metroSymbols.providerTypeConverter.needsCachedConversion(param.contextualTypeKey)) {
-          val convertedProperty = bindingPropertyContext.get(param.contextualTypeKey)
-          if (convertedProperty?.storedKey == param.contextualTypeKey) {
-            return@mapIndexed generatePropertyAccess(convertedProperty)
-          }
+        val dependency = bindingGraph.requireBinding(contextualTypeKey)
+        if (dependency is IrBinding.Absent) {
+          // A missing expression requests the parameter's default value.
+          return@mapIndexed null
         }
 
-        // TODO consolidate this logic with generateBindingCode
-        if (accessType == AccessType.INSTANCE) {
-          // IFF the parameter can take a direct instance, try our instance fields
-          bindingPropertyContext.get(contextualTypeKey)?.let { bindingProperty ->
-            val storedKey = bindingProperty.storedKey
-            // Only return early if we got an actual instance property, not a
-            // provider/suspendProvider fallback
-            if (!storedKey.isWrappedInProvider && !storedKey.isWrappedInSuspendProvider) {
-              return@mapIndexed generatePropertyAccess(bindingProperty)
-                .toTargetType(actual = AccessType.INSTANCE, contextualTypeKey = contextualTypeKey)
-            }
-          }
-        }
-
-        // When we need a provider/suspendProvider, look up by the wrapped key
-        // to get the provider property (e.g., longInstanceProvider) instead of the scalar property
-        // (e.g., longInstance).
-        val lookupKey =
-          when (accessType) {
-            AccessType.PROVIDER ->
-              contextualTypeKey.asCanonicalProviderKey(usesSuspendProvider = false)
-            AccessType.SUSPEND_PROVIDER ->
-              contextualTypeKey.asCanonicalProviderKey(usesSuspendProvider = true)
-            else -> contextualTypeKey.canonicalize()
-          }
-        // The graph's own instance is the receiver, so skip any cached provider for it.
-        val isGraphInstanceRequest =
-          accessType == AccessType.INSTANCE && contextualTypeKey.typeKey == node.typeKey
-        val cachedProperty =
-          if (isGraphInstanceRequest) {
-            null
-          } else {
-            bindingPropertyContext.get(lookupKey)
-          }
         val providerInstance =
-          cachedProperty?.let { bindingProperty ->
-            val storedKey = bindingProperty.storedKey
-            val actualAccessType = AccessType.of(storedKey)
-            withBindingPropertyAccess(bindingProperty, accessType) { propertyAccess ->
-              if (actualAccessType != accessType) {
-                propertyAccess.toTargetType(
-                  actual = actualAccessType,
-                  requested = accessType,
-                  contextualTypeKey = lookupKey,
-                  useInstanceFactory = bindingProperty.ownerGraphKey == null,
-                )
-              } else {
-                propertyAccess
-              }
-            }
-          }
-            ?: run {
-              // Generate binding code for each param
-              val paramBinding = bindingGraph.requireBinding(contextualTypeKey)
-
-              if (paramBinding is IrBinding.Absent) {
-                // Null argument expressions get treated as absent in the final call
-                return@mapIndexed null
-              }
-
-              generateBindingCode(
-                paramBinding,
-                fieldInitKey = fieldInitKey,
-                accessType = accessType,
-                contextualTypeKey = param.contextualTypeKey,
-              )
-            }
+          bindingCode(
+            dependency,
+            param.contextualTypeKey,
+            accessType,
+            fieldInitKey,
+            contextualTypeKey,
+          )
 
         typeAsProviderArgument(
           param.contextualTypeKey,
@@ -1870,22 +1751,6 @@ private constructor(
         )
       }
     }
-
-  /**
-   * Resolves a [ParentContext.Token] to finalized [ParentContext.PropertyAccess] information by
-   * looking up the property in the appropriate ancestor's [BindingPropertyContext].
-   *
-   * The token's [ParentContext.Token.ownerGraphKey] identifies which ancestor graph owns the
-   * binding, allowing us to look up the correct context via the parent chain.
-   *
-   * The returned [ParentContext.PropertyAccess] encapsulates all information needed to generate the
-   * property access expression, including ancestor chains and shard navigation.
-   */
-  private fun resolveToken(token: ParentContext.Token): ParentContext.PropertyAccess {
-    val bindingProperty = resolveTokenBindingProperty(token)
-    val ownerGraphKey = bindingProperty.ownerGraphKey ?: token.ownerGraphKey
-    return resolveParentProperty(bindingProperty, ownerGraphKey)
-  }
 
   private fun resolveTokenBindingProperty(token: ParentContext.Token): BindingProperty {
     // Look up the correct ancestor's context by traversing the parent chain
@@ -1905,45 +1770,6 @@ private constructor(
     // the property, so it stays the owner.
     val ownerGraphKey = bindingProperty.ownerGraphKey ?: token.ownerGraphKey
     return bindingProperty.copy(ownerGraphKey = ownerGraphKey)
-  }
-
-  private fun resolveParentProperty(
-    bindingProperty: BindingProperty,
-    ownerGraphKey: IrTypeKey,
-  ): ParentContext.PropertyAccess {
-    // Get ancestor chain - use shard context's map if available, otherwise use class-level map
-    val baseAncestorChain =
-      shardContext?.ancestorGraphProperties?.get(ownerGraphKey)
-        ?: ancestorGraphProperties[ownerGraphKey]
-
-    // For SwitchingProvider inside a shard (shardGraphProperty is set), we need to prepend
-    // the shard's graph property to the ancestor chain. The chain becomes:
-    //   SwitchingProvider.graph -> Shard -> Shard.graph -> MainGraph -> ancestorChain -> ancestor
-    // Without this, we'd skip the Shard -> MainGraph hop.
-    val ancestorChain =
-      if (shardContext?.isSwitchingProvider == true && shardContext.shardGraphProperty != null) {
-        buildList {
-          add(shardContext.shardGraphProperty)
-          baseAncestorChain?.let(::addAll)
-        }
-      } else {
-        baseAncestorChain
-      }
-
-    // Use the storedKey to determine if the property returns a Provider type,
-    // not the token's contextKey. The parent may have upgraded the property to a
-    // Provider field (e.g., because the binding is scoped or reused by factories) even if the child
-    // originally only needed scalar access.
-    return ParentContext.PropertyAccess(
-      ownerGraphKey = ownerGraphKey,
-      property = bindingProperty.property,
-      shardProperty = bindingProperty.shardProperty,
-      ancestorChain = ancestorChain,
-      // A held graph value already covers the first hop. See tokenAccessBase().
-      shardGraphProperty = shardContext?.graphProperty.takeIf { shardContext?.graphValue == null },
-      isProviderProperty = bindingProperty.storedKey.isWrappedInProvider,
-      isSuspendProviderProperty = bindingProperty.storedKey.isWrappedInSuspendProvider,
-    )
   }
 
   /**
@@ -1974,184 +1800,18 @@ private constructor(
     return scope.irBlock {
       val owner =
         createAndAddTemporaryVariable(ancestorGraphAccess(ownerGraphKey), nameHint = "bindingOwner")
-      val shardProperty = bindingProperty.shardProperty
-      val receiver =
-        if (shardProperty == null) {
-          irGet(owner)
-        } else {
-          irGetProperty(irGet(owner), shardProperty)
-        }
-      +transform(irGetProperty(receiver, bindingProperty.property))
+      +transform(receiverScope.read(thisReceiver, bindingProperty, irGet(owner)))
     }
   }
 
   /** Accesses [bindingProperty] locally or through the ancestor graph that owns it. */
   context(scope: IrBuilderWithScope)
   private fun generatePropertyAccess(bindingProperty: BindingProperty): IrExpression {
-    val ownerGraphKey = bindingProperty.ownerGraphKey
-    if (ownerGraphKey != null) {
-      return resolveParentProperty(bindingProperty, ownerGraphKey).accessProperty(tokenAccessBase())
-    }
-    return generatePropertyAccess(
-      bindingProperty.property,
-      bindingProperty.shardProperty,
-      bindingProperty.shardIndex,
-    )
+    val ancestor = bindingProperty.ownerGraphKey?.let { ancestorGraphAccess(it) }
+    return receiverScope.read(thisReceiver, bindingProperty, ancestor)
   }
 
-  /** Returns the receiver that [resolveToken] property chains start from. */
   context(scope: IrBuilderWithScope)
-  private fun tokenAccessBase(): IrExpression {
-    val graphValue = shardContext?.graphValue ?: return scope.irGet(thisReceiver)
-    return scope.irGet(graphValue)
-  }
-
-  /** Reads the graph reference a shard or switching provider holds. */
-  context(scope: IrBuilderWithScope)
-  private fun shardGraphReference(context: ShardExpressionContext): IrExpression =
-    with(scope) {
-      context.graphValue?.let {
-        return irGet(it)
-      }
-      val graphProperty =
-        context.graphProperty
-          ?: reportCompilerBug(
-            "Shard ${context.currentShardIndex} requires graph access but has no graph property",
-          )
-      irGetProperty(irGet(thisReceiver), graphProperty)
-    }
-
-  /**
-   * Returns the instance of the graph this code belongs to.
-   *
-   * That's the receiver itself in the graph class. Shards and switching providers reach it through
-   * their graph property.
-   */
-  context(scope: IrBuilderWithScope)
-  private fun graphInstanceAccess(): IrExpression =
-    with(scope) {
-      val context = shardContext ?: return irGet(thisReceiver)
-      val graph = shardGraphReference(context)
-      val shardGraphProperty = context.shardGraphProperty
-      if (context.isSwitchingProvider && shardGraphProperty != null) {
-        // A switching provider inside a shard points at the shard. Hop from there to the graph.
-        irGetProperty(graph, shardGraphProperty)
-      } else {
-        graph
-      }
-    }
-
-  /** Returns the instance of the ancestor graph keyed by [ownerGraphKey]. */
-  context(scope: IrBuilderWithScope)
-  internal fun ancestorGraphAccess(ownerGraphKey: IrTypeKey): IrExpression {
-    val ancestorChain =
-      shardContext?.ancestorGraphProperties?.get(ownerGraphKey)
-        ?: ancestorGraphProperties[ownerGraphKey]
-        ?: reportCompilerBug("No ancestor graph property chain found for $ownerGraphKey")
-    return ancestorChain.fold(graphInstanceAccess()) { receiver, property ->
-      scope.irGetProperty(receiver, property)
-    }
-  }
-
-  /**
-   * Generates the correct property access expression based on shard context.
-   *
-   * For non-sharded properties:
-   * - In standard class context: `this.property`
-   * - In shard context: `graphParam.property`
-   *
-   * For sharded properties:
-   * - In standard class context: `this.shardProperty.property`
-   * - In shard context (same shard): `this.property`
-   * - In shard context (different shard): `graph.shardField.property`
-   */
-  context(scope: IrBuilderWithScope)
-  private fun generatePropertyAccess(
-    property: IrProperty,
-    shardProperty: IrProperty?,
-    shardIndex: Int?,
-  ): IrExpression =
-    with(scope) {
-      // Helper to get the graph reference from the shard's/SwitchingProvider's graph property field
-      // Use thisReceiver (the function's dispatch receiver) not shardThisReceiver (class's
-      // thisReceiver)
-      fun graphAccess(): IrExpression {
-        val context =
-          shardContext
-            ?: reportCompilerBug("Graph access requested outside of a shard or switching provider")
-        return shardGraphReference(context)
-      }
-
-      when {
-        shardContext == null -> {
-          // Main class context, no sharding here
-          if (shardProperty != null) {
-            // The target property is in a shard, reference it through the shard's field
-            // this.shardField.property
-            irGetProperty(irGetProperty(irGet(thisReceiver), shardProperty), property)
-          } else {
-            // Non-sharded property: this.property
-            irGetProperty(irGet(thisReceiver), property)
-          }
-        }
-        shardContext.isSwitchingProvider -> {
-          // SwitchingProvider context: all property access must go through `this.graph`
-          // The SwitchingProvider is a nested class with a reference to the graph/shard
-          //
-          // For SwitchingProvider inside a shard (shardGraphProperty != null):
-          //   `this.graph` -> Shard, `this.graph.shardGraphProperty` -> MainGraph
-          // For SwitchingProvider in main graph (shardGraphProperty == null):
-          //   `this.graph` -> MainGraph
-          fun mainGraphAccess(): IrExpression {
-            val base = graphAccess()
-            return shardContext.shardGraphProperty?.let { irGetProperty(base, it) } ?: base
-          }
-
-          // Check if this is same-shard access (property is in the same shard as the
-          // SwitchingProvider's parent)
-          val isSameShardAccess =
-            shardContext.parentShardIndex != null && shardIndex == shardContext.parentShardIndex
-
-          when {
-            isSameShardAccess -> {
-              // Same-shard access: this.graph.property (graph points to the parent shard)
-              irGetProperty(graphAccess(), property)
-            }
-            shardProperty != null -> {
-              // Property is in a shard: this.graph[.shardGraphProperty].shardField.property
-              irGetProperty(irGetProperty(mainGraphAccess(), shardProperty), property)
-            }
-            shardIndex != null && shardIndex >= 0 -> {
-              // Property is in a different shard
-              val shardField =
-                shardContext.shardFields[shardIndex]
-                  ?: reportCompilerBug("Missing shard field for shard $shardIndex")
-              irGetProperty(irGetProperty(mainGraphAccess(), shardField), property)
-            }
-            else -> {
-              // Non-sharded property on the graph: this.graph[.shardGraphProperty].property
-              irGetProperty(mainGraphAccess(), property)
-            }
-          }
-        }
-        shardIndex == null -> {
-          // In shard context, accessing non-sharded property (bound instance on main class)
-          // Access via this.graph.property
-          irGetProperty(graphAccess(), property)
-        }
-        shardIndex == shardContext.currentShardIndex &&
-          property.parent == shardContext.shardThisReceiver.type.rawTypeOrNull() -> {
-          // In shard contexts, accessing property in same shard is simple: this.property
-          // Also verify the property is actually declared on the current shard class
-          irGetProperty(irGet(thisReceiver), property)
-        }
-        else -> {
-          // In shard context, accessing property in different shard: this.graph.shardField.property
-          val shardField =
-            shardContext.shardFields[shardIndex]
-              ?: error("Missing shard field for shard $shardIndex")
-          irGetProperty(irGetProperty(graphAccess(), shardField), property)
-        }
-      }
-    }
+  internal fun ancestorGraphAccess(ownerGraphKey: IrTypeKey): IrExpression =
+    bindingPropertyContext.ancestor(receiverScope.graph(thisReceiver), ownerGraphKey)
 }

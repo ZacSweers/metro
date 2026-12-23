@@ -106,14 +106,15 @@ internal class IrDynamicGraphGenerator(
   ): IrClass {
     val rawType = targetType.rawType()
     // Get factory SAM function if this is a factory
-    val factorySamFunction =
+    val creator =
       if (isFactory) {
-        rawType.singleAbstractFunction()
+        GraphFactoryMethod(rawType.singleAbstractFunction())
       } else {
         null
       }
 
-    val targetClass = factorySamFunction?.let { factorySamFunction.returnType.rawType() } ?: rawType
+    val supertype = creator?.returnType ?: targetType
+    val targetClass = supertype.rawType()
 
     // Add the generated class as a nested class in the call site's parent class,
     // or as a file-level class if no parent exists
@@ -138,9 +139,6 @@ internal class IrDynamicGraphGenerator(
         traceScope = traceScope,
       )
 
-    // Extend the target type (graph interface or factory interface)
-    val supertype = factorySamFunction?.returnType ?: targetType
-
     val storedParams = containerTypeKeys.mapIndexed { index, containerTypeKey ->
       SyntheticGraphParameter(
         name = "container$index",
@@ -154,18 +152,14 @@ internal class IrDynamicGraphGenerator(
         name = graphName,
         origin = Origins.GeneratedDynamicGraph,
         supertype = supertype,
-        creatorFunction = factorySamFunction,
+        creatorFunction = creator,
         storedParams = storedParams,
       )
 
-    // Store the overriding containers for later use
-    graphImpl.overridingBindingContainers = cacheKey.containerKeys
-
-    // Store data for later reference if needed
     graphImpl.generatedDynamicGraphData =
       GeneratedDynamicGraphData(
         containerTypeKeys = containerTypeKeys,
-        factoryFunction = factorySamFunction,
+        factoryFunction = creator?.declaration,
         factoryImpl = factoryImpl,
         sourceExpression = sourceExpression,
       )
@@ -235,8 +229,4 @@ internal class GeneratedDynamicGraphData(
 
 // Extension property to store generated dynamic graph data
 internal var IrClass.generatedDynamicGraphData: GeneratedDynamicGraphData? by
-  irAttribute(copyByDefault = false)
-
-// Extension property to store overriding binding containers
-internal var IrClass.overridingBindingContainers: Set<IrTypeKey>? by
   irAttribute(copyByDefault = false)

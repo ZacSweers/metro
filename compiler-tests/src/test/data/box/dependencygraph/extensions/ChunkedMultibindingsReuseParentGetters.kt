@@ -42,7 +42,12 @@ fun box(): String {
   val expected = mapOf(1 to "one", 2 to "two", 3 to "three")
   assertEquals(expected.keys, child.numbers)
   assertEquals(expected, child.labels)
-  assertSame(graph.providers, child.providers)
+  val parentProviders = graph.providers
+  val childProviders = child.providers
+  assertNotSame(parentProviders, childProviders)
+  for (key in expected.keys) {
+    assertSame(parentProviders.getValue(key), childProviders.getValue(key))
+  }
   val grandchild = child.grandchild
   val extended = expected + (4 to "four")
   assertEquals(extended.keys, grandchild.numbers)

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
-import androidx.collection.emptyIntObjectMap
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.NameAllocator
@@ -11,17 +10,15 @@ import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.copyTo
-import dev.zacsweers.metro.compiler.ir.countValueReads
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphExpressionGenerator
-import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardExpressionContext
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.irTemporaryVariable
-import dev.zacsweers.metro.compiler.ir.replaceValueReads
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
@@ -96,7 +93,7 @@ internal class SwitchingProviderGenerator(
   private val switchingBindings: List<SwitchingBinding>,
   private val isSuspend: Boolean,
   private val expressionGeneratorFactory: GraphExpressionGenerator.Factory,
-  private val shardExprContext: ShardExpressionContext?,
+  private val shardExprContext: ReceiverScope,
   private val classNameAllocator: NameAllocator,
 ) : IrMetroContext by metroContext {
 
@@ -124,16 +121,10 @@ internal class SwitchingProviderGenerator(
     val bindings: List<SwitchingBinding>,
   )
 
-  /**
-   * A generated switching provider class.
-   *
-   * @param localIds Maps each binding's graph-wide switching ID to the dense ID this class switches
-   *   on. Dense IDs keep each `when` compact when a shard only holds some of the graph's bindings.
-   */
+  /** A generated switching provider class. Its IDs are local to this shard and provider kind. */
   data class SwitchingProvider(
     private val irClass: IrClass,
     private val constructor: IrConstructor,
-    private val localIds: Map<Int, Int>,
   ) {
     /** Supplies the graph type arguments before the provider's result type. */
     fun construct(
@@ -145,24 +136,16 @@ internal class SwitchingProviderGenerator(
       with(builder) {
         val graphType = graphReceiver.type as IrSimpleType
         val typeArguments = graphType.arguments.map { it.typeOrFail } + resultType
-        val localId = localIds[switchingId] ?: error("No switching provider ID for $switchingId")
         irCallConstructor(constructor.symbol, typeArguments).apply {
           type = irClass.typeWith(typeArguments)
           arguments[0] = irGet(graphReceiver)
-          arguments[1] = irInt(localId)
+          arguments[1] = irInt(switchingId)
         }
       }
   }
 
-  /** The bindings this class dispatches, renumbered from zero in graph-wide ID order. */
-  private val localBindings =
-    switchingBindings.sortedBy { it.id }.mapIndexed { index, binding -> binding.copy(id = index) }
-
   /** Generates the switching provider nested class for the configured provider flavor. */
-  fun generate(): SwitchingProvider? {
-    if (switchingBindings.isEmpty()) {
-      return null
-    }
+  fun generate(): SwitchingProvider {
 
     val className = if (isSuspend) "SwitchingSuspendProvider" else "SwitchingProvider"
     val switchingClass =
@@ -205,12 +188,7 @@ internal class SwitchingProviderGenerator(
       switchingClass.remapTypes(remapper)
     }
 
-    val localIds =
-      switchingBindings
-        .sortedBy { it.id }
-        .withIndex()
-        .associate { (index, binding) -> binding.id to index }
-    return SwitchingProvider(switchingClass, constructor, localIds)
+    return SwitchingProvider(switchingClass, constructor)
   }
 
   /**
@@ -275,9 +253,9 @@ internal class SwitchingProviderGenerator(
   ) {
     val chunkSize = options.statementsPerInitFun
 
-    if (localBindings.size <= chunkSize) {
+    if (switchingBindings.size <= chunkSize) {
       addMainInvokeFunction(
-        bindings = localBindings,
+        bindings = switchingBindings,
         typeParam = typeParam,
         graphProperty = graphProperty,
         idProperty = idProperty,
@@ -286,7 +264,7 @@ internal class SwitchingProviderGenerator(
     }
 
     val bindingGroups =
-      localBindings
+      switchingBindings
         .groupBy { it.id / chunkSize }
         .map { (selector, bindings) -> SwitchingBindingGroup(selector, bindings) }
         .sortedBy { it.selector }
@@ -501,23 +479,6 @@ internal class SwitchingProviderGenerator(
     typeParam: IrTypeParameter,
   ): IrExpression =
     with(scope) {
-      // Create a ShardExpressionContext for SwitchingProvider that ensures all property access
-      // goes through the graph property
-      val switchingProviderContext =
-        ShardExpressionContext(
-          graphProperty = graphProperty,
-          shardThisReceiver = switchingProviderThisReceiver,
-          currentShardIndex = ShardExpressionContext.SWITCHING_PROVIDER_SHARD_INDEX,
-          // Inherit shard fields from the parent context if we're in a shard
-          shardFields = shardExprContext?.shardFields ?: emptyIntObjectMap(),
-          ancestorGraphProperties = shardExprContext?.ancestorGraphProperties ?: emptyMap(),
-          // For SwitchingProvider inside a shard, include the shard's graph property for
-          // cross-shard access (this.graph.shardGraphProperty.shardField.property)
-          shardGraphProperty = shardExprContext?.graphProperty,
-          // Track which shard we're inside for same-shard optimization
-          parentShardIndex = shardExprContext?.currentShardIndex,
-        )
-
       // Hoist `this.id` into a local so the JVM backend recognises the dense int-equals branches
       // and lowers them to `tableswitch` instead of a chain of `if_icmpne` re-fetches.
       return irBlock(resultType = typeParam.defaultType) {
@@ -528,13 +489,25 @@ internal class SwitchingProviderGenerator(
           )
         +idLocal
 
-        // Read `this.graph` once for all branches when several of them use it.
+        // A no-argument constructor can run without reading the graph. Keep a lone graph
+        // read inside its branch so the other branches can still skip the field access.
+        val reader = bindings.singleOrNull { (_, binding) ->
+          binding !is IrBinding.ConstructorInjected || binding.dependencies.isNotEmpty()
+        }
+        val directRead = reader != null && reader.binding.dependencies.size <= 1
         val graphLocal =
-          irTemporaryVariable(
-            value = irGetProperty(irGet(switchingProviderThisReceiver), graphProperty),
-            nameHint = MetroIds.StringNames.GRAPH,
-          )
-        val branchContext = switchingProviderContext.withGraphValue(graphLocal)
+          if (directRead) {
+            null
+          } else {
+            irLazy {
+              irTemporaryVariable(
+                value = irGetProperty(irGet(switchingProviderThisReceiver), graphProperty),
+                nameHint = MetroIds.StringNames.GRAPH,
+              )
+            }
+          }
+        val branchContext =
+          ReceiverScope.SwitchingProvider(shardExprContext.shard, graphProperty, graphLocal)
 
         val branches = ArrayList<IrBranch>(bindings.size + 1)
 
@@ -557,18 +530,11 @@ internal class SwitchingProviderGenerator(
             generateUnexpectedIdExpression(irGet(idLocal)),
           )
 
-        val switch = irWhen(typeParam.defaultType, branches)
-        when (switch.countValueReads(graphLocal)) {
-          0 -> {}
-          // A local costs more than a single field read.
-          1 -> {
-            switch.replaceValueReads(graphLocal) {
-              irGetProperty(irGet(switchingProviderThisReceiver), graphProperty)
-            }
-          }
-          else -> +graphLocal
+        if (graphLocal != null && graphLocal.isInitialized()) {
+          +graphLocal.value
         }
-        +switch
+
+        +irWhen(typeParam.defaultType, branches)
       }
     }
 
@@ -584,21 +550,21 @@ internal class SwitchingProviderGenerator(
   private fun IrBuilderWithScope.generateBindingExpression(
     switchingBinding: SwitchingBinding,
     switchingProviderThisReceiver: IrValueParameter,
-    switchingProviderContext: ShardExpressionContext,
+    switchingProviderContext: ReceiverScope.SwitchingProvider,
   ): IrExpression {
     // Use the expression generator to create the binding code
     // For SwitchingProvider, we always want INSTANCE access type since we're creating the
     // binding instance directly (the Provider wrapping is handled by the SwitchingProvider itself)
-    //
-    // We pass the SwitchingProvider's dispatch receiver and a ShardExpressionContext configured
-    // with isSwitchingProvider=true so that all property access goes through this.graph
     //
     // Strip outer scalar wrapping from contextKey since the property stores Provider<T> but
     // we want to generate the T instance (the SwitchingProvider itself provides the Provider
     // wrapper)
     val instanceContextKey = switchingBinding.contextKey.canonicalize()
     return expressionGeneratorFactory
-      .create(thisReceiver = switchingProviderThisReceiver, shardContext = switchingProviderContext)
+      .create(
+        thisReceiver = switchingProviderThisReceiver,
+        receiverScope = switchingProviderContext,
+      )
       .generateBindingCode(
         binding = switchingBinding.binding,
         contextualTypeKey = instanceContextKey,

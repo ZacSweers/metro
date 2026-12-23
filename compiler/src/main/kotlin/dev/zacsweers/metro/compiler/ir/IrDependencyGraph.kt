@@ -20,8 +20,6 @@ import dev.zacsweers.metro.compiler.diagnostics.render.SourceFileCache
 import dev.zacsweers.metro.compiler.diagnostics.render.renderProfileFor
 import dev.zacsweers.metro.compiler.diagnostics.render.resolveDiagnosticsRenderMode
 import dev.zacsweers.metro.compiler.fir.MetroDiagnostics
-import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionDecorator
-import dev.zacsweers.metro.compiler.ir.graph.expressions.RuntimeTracingBindingExpressionDecorator
 import dev.zacsweers.metro.compiler.ir.transformers.CreateGraphTransformer
 import dev.zacsweers.metro.compiler.ir.transformers.DependencyGraphTransformer
 import dev.zacsweers.metro.compiler.ir.transformers.GraphHeaderMerger
@@ -98,19 +96,6 @@ internal interface IrDependencyGraph {
       MemberNamingStrategy.TYPED -> MemberNamer.Typed
       MemberNamingStrategy.MINIMAL -> MemberNamer.Minimal
     }
-
-  @Provides
-  @SingleIn(IrScope::class)
-  fun provideBindingExpressionDecorator(
-    tracingAvailability: RuntimeTracingAvailability,
-    realDecorator: () -> RuntimeTracingBindingExpressionDecorator,
-  ): BindingExpressionDecorator {
-    return if (tracingAvailability.isAvailable()) {
-      realDecorator()
-    } else {
-      BindingExpressionDecorator.None
-    }
-  }
 
   @Provides
   @SingleIn(IrScope::class)

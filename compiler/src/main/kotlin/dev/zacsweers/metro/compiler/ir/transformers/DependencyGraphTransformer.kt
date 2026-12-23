@@ -54,7 +54,6 @@ import dev.zacsweers.metro.compiler.ir.graph.suspendInitCallback
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isExternalParent
-import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
 import dev.zacsweers.metro.compiler.ir.padForConsole
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
@@ -96,7 +95,7 @@ internal data class ValidationResult(
   val node: GraphNode.Local,
   val bindingGraph: IrBindingGraph,
   val sealResult: IrBindingGraph.BindingGraphResult,
-  val graphExtensionGenerator: IrGraphExtensionGenerator,
+  val graphExtensionImpls: Map<IrTypeKey, IrClass>,
   /** Child graph validation results to generate after this graph. */
   val childValidationResults: List<ValidationResult>,
   val hasErrors: Boolean,
@@ -132,7 +131,6 @@ private class GraphUnit(
   val parentContextReader: ParentContextReader?,
   val node: GraphNode.Local,
   val bindingGraph: IrBindingGraph,
-  val graphExtensionGenerator: IrGraphExtensionGenerator,
   val children: List<GraphUnit>,
   /** Null when the graph has no extensions. Then there are no child results to merge. */
   val extensions: PreparedExtensions?,
@@ -152,7 +150,7 @@ private class PreparedGraph(
 
 /** Extension state a parent needs to merge its children's validation results. */
 private class PreparedExtensions(
-  val prebuiltExtensionGraphs: Map<IrTypeKey, IrClass>,
+  val graphExtensionImpls: Map<IrTypeKey, IrClass>,
   val directExtensions: Set<IrTypeKey>,
   val collectors: List<UsedKeyCollector>,
 )
@@ -207,7 +205,7 @@ internal class DependencyGraphTransformer(
     for (root in roots) {
       root.tree.process {
         if (!root.validation.hasErrors) {
-          emitter.generateDependencyGraph(root.validation, parentBindingContext = null)
+          emitter.generateDependencyGraph(root.validation)
         }
       }
     }
@@ -386,11 +384,6 @@ internal class DependencyGraphTransformer(
         dependencyGraphAnno,
       ) as GraphNode.Local
 
-    // Generate creator functions
-    trace("Implement creator functions") {
-      emitter.implementCreatorFunctions(node.sourceGraph, node.creator, metroGraph)
-    }
-
     val bindingGraph =
       trace("Build binding graph") {
         BindingGraphGenerator(
@@ -405,14 +398,6 @@ internal class DependencyGraphTransformer(
           )
           .generate()
       }
-
-    val graphExtensionGenerator =
-      IrGraphExtensionGenerator(
-        metroContext,
-        contributionMerger,
-        bindingContainerResolver,
-        node.sourceGraph.metroGraphOrFail,
-      )
 
     val childGraphs = mutableListOf<GraphUnit>()
     var extensions: PreparedExtensions? = null
@@ -496,21 +481,10 @@ internal class DependencyGraphTransformer(
         }
       }
 
-      // Transform the contributed graphs
-      // Build each extension's implementation class before preparing its graph node.
-      // This adds nested classes to the parent graph's declarations list, which must not
-      // happen concurrently with iteration over that list during graph node construction.
-      val prebuiltExtensionGraphs =
-        node.graphExtensions.entries.associate { (contributedGraphKey, accessors) ->
-          val accessor = accessors.first()
-          contributedGraphKey to
-            graphExtensionGenerator.getOrBuildGraphExtensionImpl(
-              contributedGraphKey,
-              node.sourceGraph,
-              accessor.accessor,
-              accessor.factoryFunction,
-            )
-        }
+      // Declare every nested class before child resolution walks the parent's declarations.
+      val graphExtensionImpls =
+        IrGraphExtensionGenerator(metroContext, contributionMerger, bindingContainerResolver, node)
+          .declareExtensions()
 
       // Each child records its parent requests separately during graph preparation.
       val ownership =
@@ -538,7 +512,7 @@ internal class DependencyGraphTransformer(
 
       val collectors =
         node.graphExtensions.entries.map { (contributedGraphKey, _) ->
-          val contributedGraph = prebuiltExtensionGraphs.getValue(contributedGraphKey)
+          val contributedGraph = graphExtensionImpls.getValue(contributedGraphKey)
           val collector = UsedKeyCollector()
           val childTag = contributedGraph.kotlinFqName.shortName().asString()
           childGraphs +=
@@ -556,7 +530,7 @@ internal class DependencyGraphTransformer(
           collector
         }
 
-      extensions = PreparedExtensions(prebuiltExtensionGraphs, directExtensions, collectors)
+      extensions = PreparedExtensions(graphExtensionImpls, directExtensions, collectors)
     }
 
     return GraphUnit(
@@ -566,7 +540,6 @@ internal class DependencyGraphTransformer(
       parentContextReader = parentContextReader,
       node = node,
       bindingGraph = bindingGraph,
-      graphExtensionGenerator = graphExtensionGenerator,
       children = childGraphs,
       extensions = extensions,
     )
@@ -581,7 +554,7 @@ internal class DependencyGraphTransformer(
 
     val node = unit.node
     val bindingGraph = unit.bindingGraph
-    val prebuiltExtensionGraphs = extensions.prebuiltExtensionGraphs
+    val graphExtensionImpls = extensions.graphExtensionImpls
     val directExtensions = extensions.directExtensions
     val collectors = extensions.collectors
 
@@ -589,7 +562,7 @@ internal class DependencyGraphTransformer(
       node.graphExtensions.entries.mapIndexed { index, (key, accessors) ->
         ExtensionValidationTask(
           contributedGraphKey = key,
-          contributedGraph = prebuiltExtensionGraphs.getValue(key),
+          contributedGraph = graphExtensionImpls.getValue(key),
           accessor = accessors.first().accessor,
           isDirectExtension = key in directExtensions,
           validation = childValidationResults[index],
@@ -747,7 +720,7 @@ internal class DependencyGraphTransformer(
         node = node,
         bindingGraph = bindingGraph,
         sealResult = sealResult,
-        graphExtensionGenerator = unit.graphExtensionGenerator,
+        graphExtensionImpls = unit.extensions?.graphExtensionImpls.orEmpty(),
         childValidationResults = prepared.childValidationResults,
         hasErrors = unit.hasErrors,
       )
