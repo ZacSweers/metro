@@ -35,9 +35,8 @@ internal class BindingPropertyCollector(
   private val metroContext: IrMetroContext,
   private val graph: IrBindingGraph,
   private val sortedKeys: List<IrTypeKey>,
-  private val roots: List<IrContextualTypeKey> = emptyList(),
-  /** Injector function roots specifically, these don't create MembersInjector instances. */
-  private val injectorRoots: Set<IrContextualTypeKey> = emptySet(),
+  private val accessors: List<IrContextualTypeKey> = emptyList(),
+  private val injectorRoots: List<IrContextualTypeKey> = emptyList(),
   private val extraKeeps: Collection<IrContextualTypeKey> = emptyList(),
   /** Requests served by cached expressions and the dependency each initializer reads. */
   private val cachedRequests: Map<IrContextualTypeKey, IrContextualTypeKey> = emptyMap(),
@@ -175,7 +174,7 @@ internal class BindingPropertyCollector(
             node.requiresProvider -> true
             caller is IrBinding.ConstructorInjected && !caller.canBypassFactory() -> true
             caller is IrBinding.AssistedFactory -> true
-            caller is IrBinding.MembersInjected && consumer !in injectorRoots -> true
+            caller is IrBinding.MembersInjected -> true
             caller is IrBinding.Multibinding && consumer.isMapLazy -> true
             else -> null
           }
@@ -291,16 +290,27 @@ internal class BindingPropertyCollector(
   fun collect(): Result {
     val keysWithBackingProperties = mutableMapOf<IrContextualTypeKey, CollectedProperty>()
 
-    // Roots (accessors/injectors) + keeps don't get properties themselves, but they contribute to
-    // factory refcounts when they require provider instances so we mark them here.
     // A direct map of providers counts its entries when we visit the map.
-    for (contextKey in roots) {
-      markAccess(
-        contextKey,
-        isFactory = contextKey.requiresProviderInstance,
-        isAccessor = contextKey !in injectorRoots,
-      )
+    for (contextKey in accessors) {
+      markAccess(contextKey, isFactory = contextKey.requiresProviderInstance, isAccessor = true)
     }
+
+    // An inject(target) function calls each member's injection method directly. It reads all the
+    // inputs itself, including inherited ones. A MembersInjector<T> accessor also needs providers
+    // for those same inputs.
+    for (key in injectorRoots) {
+      val injector = graph.requireBinding(key) as IrBinding.MembersInjected
+
+      for (parameter in injector.parameters.nonDispatchParameters) {
+        if (parameter.isAssisted) {
+          continue
+        }
+
+        val dependency = parameter.contextualTypeKey
+        markAccess(dependency, isFactory = dependency.requiresProviderInstance)
+      }
+    }
+
     for (contextKey in extraKeeps) {
       val cachedRequest = cachedRequests[contextKey]
       if (cachedRequest != null) {
@@ -584,14 +594,6 @@ internal class BindingPropertyCollector(
     val hasProviderProperty = keysWithBackingProperties[contextKey]?.isProviderType == true
     val propertyUsesFactory = hasFieldProperty || hasProviderProperty
 
-    // MembersInjected bindings that are injector function roots (like `fun inject(target: T)`)
-    // don't create MembersInjector instances - they call static inject methods directly, so their
-    // dependencies are scalar accesses. Accessor roots (like `val foo: MembersInjector<T>`) DO
-    // create MembersInjector instances, so they remain in factory path.
-    val isInjectorFunctionRoot = binding is IrBinding.MembersInjected && contextKey in injectorRoots
-    val isMembersInjectedInFactoryPath =
-      binding is IrBinding.MembersInjected && !isInjectorFunctionRoot
-
     val hasProviderAccess = propertyUsesFactory || node.factoryRefCount > 0
     if (binding is IrBinding.Multibinding && !hasProviderAccess) {
       val value = contextKey.wrappedType.findMapValueType()
@@ -604,7 +606,7 @@ internal class BindingPropertyCollector(
     val hasMapProviders = contextKey.isMapProvider || contextKey.isMapSuspendProvider
     val hasDeferredMapValues = hasMapProviders || contextKey.isMapLazy
     val usesFactory = hasProviderAccess || hasDeferredMapValues
-    val needsFactoryParameters = usesFactory || isMembersInjectedInFactoryPath
+    val needsFactoryParameters = usesFactory || binding is IrBinding.MembersInjected
     // A shared accessor provider reads its included instance directly.
     val hasFactoryParameters = !isGraphExtension && !usesSharedAccessorProvider(binding)
     val inFactoryPath = hasFactoryParameters && needsFactoryParameters
@@ -677,7 +679,10 @@ internal class BindingPropertyCollector(
       // Keep the provider under the entry key even when @Binds points to a graph input.
       val source = graph.requireBinding(entry)
       properties[entry] = CollectedProperty(source, PropertyKind.FIELD, entry)
-      markAccess(entry, isFactory = true, isRepeated = false)
+
+      // For @Binds the entry field builds the target's provider in its own shard.
+      val consumer = entry.takeIf { source is IrBinding.Alias }
+      markAccess(entry, isFactory = true, isRepeated = false, consumer = consumer)
     }
   }
 
