@@ -56,6 +56,8 @@ Changelog
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IR]** Fix a compiler crash when `@Binds` supplies a concrete implementation of `Map`.
 - **[IR]** Fix a compiler crash when a `Map<Class<*>, V>` entry depends on a chunked set with `@ElementsIntoSet` contributions.
+- **[IR]** Fix a compiler crash when a suspend or reified provider takes the same dependency more than once.
+- **[IR]** Fix a compiler crash when a suspend provider takes a generic graph dependency.
 - **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Honor `@ContributesBinding` priorities for generic bindings with matching type parameters and bounds.
