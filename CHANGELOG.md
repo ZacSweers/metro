@@ -75,6 +75,7 @@ Changelog
 - **[IR]** Fix a JVM compiler crash when inlining a primitive constant returned as `Number` or `Any`.
 - **[IR]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
 - **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
+- **[IR]** Fix generic member injection in suspend assisted factories.
 - **[IR]** Fix invalid IR when Metro shards a generic graph.
 - **[IR]** Fix invalid types in suspend factories generated for generic graphs.
 - **[IR]** Fix JVM method size errors in graph and shard constructors with many dependency cycles.
