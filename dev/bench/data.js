@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798005574447,
+  "lastUpdate": 1798009567328,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -31696,6 +31696,62 @@ window.BENCHMARK_DATA = {
             "value": 0.06448215197830034,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: +1.42%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "f3151cde~1",
+          "message": "[before] Remove unreachable assisted factory handling from ",
+          "timestamp": "2026-12-23T01:19:23-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/f3151cdea98fa54ded10e6038cf4368886866393"
+        },
+        "date": 1798009567328,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.0854982151679558,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "f3151cdea98fa54ded10e6038cf4368886866393",
+          "message": "[after] Remove unreachable assisted factory handling from ",
+          "timestamp": "2026-12-23T01:19:23-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/f3151cdea98fa54ded10e6038cf4368886866393"
+        },
+        "date": 1798009567329,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.07949815479157571,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: -7.02%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }

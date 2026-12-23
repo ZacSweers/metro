@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798005574651,
+  "lastUpdate": 1798009567497,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31696,6 +31696,62 @@ window.BENCHMARK_DATA = {
             "value": 15517.810000000001,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -2.91%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "f3151cde~1",
+          "message": "[before] Remove unreachable assisted factory handling from ",
+          "timestamp": "2026-12-23T01:19:23-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/f3151cdea98fa54ded10e6038cf4368886866393"
+        },
+        "date": 1798009567497,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 12856.213,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "f3151cdea98fa54ded10e6038cf4368886866393",
+          "message": "[after] Remove unreachable assisted factory handling from ",
+          "timestamp": "2026-12-23T01:19:23-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/f3151cdea98fa54ded10e6038cf4368886866393"
+        },
+        "date": 1798009567498,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 12774.816,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -0.63%"
           }
         ]
       }
