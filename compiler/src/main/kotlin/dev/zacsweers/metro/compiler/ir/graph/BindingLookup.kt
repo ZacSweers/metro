@@ -72,6 +72,7 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.mergeNullability
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeOrNull
 import org.jetbrains.kotlin.ir.types.typeWith
@@ -125,13 +126,8 @@ internal class BindingLookup(
   private val lazyParentKeys = mutableMapOf<IrTypeKey, Lazy<IrBinding>>()
 
   /** Local and inherited contributions share the ID stored on each @MultibindingElement. */
-  private class MultibindingSources(val typeKey: IrTypeKey) {
-    // Keep the same contribution order across graphs.
-    val keys = TreeSet<IrTypeKey>()
-  }
-
-  private val sourcesByBindingId = mutableMapOf<String, MultibindingSources>()
-  private val sourcesByKey = mutableMapOf<IrTypeKey, MultibindingSources>()
+  private val sourcesByBindingId = mutableMapOf<String, MutableSet<IrTypeKey>>()
+  private val sourcesByKey = mutableMapOf<IrTypeKey, MutableSet<IrTypeKey>>()
 
   /** Includes both the value and provider keys of a declared map. */
   val multibindings: Map<IrTypeKey, IrBinding.Multibinding>
@@ -498,10 +494,12 @@ internal class BindingLookup(
         // A generic container's ID still names T after substitution. Its entry can join a local
         // contribution to the same concrete collection.
         val key = collectionKey()
-        sourcesByKey.getOrPut(key) { MultibindingSources(key) }
+
+        // Keep the same contribution order across graphs.
+        sourcesByKey.getOrPut(key) { TreeSet() }
       }
 
-    if (!sources.keys.add(sourceBindingKey)) {
+    if (!sources.add(sourceBindingKey)) {
       reportCompilerBug("Duplicate multibinding source: $sourceBindingKey")
     }
   }
@@ -583,17 +581,18 @@ internal class BindingLookup(
   context(context: IrMetroContext)
   fun finishMultibindings() {
     for ((key, declaration) in multibindsDeclarations) {
+      // Nullable and non-null collections need separate bindings for the same contributions.
       val isSet = key.type.implements(StandardClassIds.Set)
       val sources = sourcesByKey[key] ?: sourcesByBindingId[key.contributorId(isSet)]
       val binding = createMultibinding(key, declaration, sources, isSet)
       multibindings[key] = binding
-      if (sources != null && sources.typeKey != key) {
-        multibindings[sources.typeKey] = binding
-      }
 
       if (binding.isMap) {
         val provider = key.requireMapValueType().wrapInProvider(context.metroSymbols.metroProvider)
-        val providerMap = context.irBuiltIns.mapClass.typeWith(key.requireMapKeyType(), provider)
+        val providerMap =
+          context.irBuiltIns.mapClass
+            .typeWith(key.requireMapKeyType(), provider)
+            .mergeNullability(key.type)
         multibindings[key.copy(type = providerMap)] = binding
       }
     }
@@ -622,7 +621,7 @@ internal class BindingLookup(
   private fun createMultibinding(
     key: IrTypeKey,
     declaration: MultibindsDeclaration?,
-    sources: MultibindingSources? = null,
+    sources: Set<IrTypeKey>? = null,
     isSet: Boolean = key.type.implements(StandardClassIds.Set),
   ): IrBinding.Multibinding {
     val source = declaration?.sourceDeclaration
@@ -640,7 +639,7 @@ internal class BindingLookup(
       multibindsAnnotation = declaration?.annotation,
       isSet = isSet,
       allowEmpty = declaration?.allowEmpty == true,
-      sourceBindings = sources?.let { Collections.unmodifiableSet(it.keys) }.orEmpty(),
+      sourceBindings = sources?.let { Collections.unmodifiableSet(it) }.orEmpty(),
     )
   }
 
