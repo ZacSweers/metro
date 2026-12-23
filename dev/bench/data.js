@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798004019748,
+  "lastUpdate": 1798005520207,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -31584,6 +31584,62 @@ window.BENCHMARK_DATA = {
             "value": 0.0804782487035373,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: +7.86%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "0c277419~1",
+          "message": "[before] Make IR multibindings immutable (#3326)",
+          "timestamp": "2026-12-23T04:59:29Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/0c2774192251519e23fbbd689b5b25d66172433a"
+        },
+        "date": 1798005520207,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06847642943438614,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "0c2774192251519e23fbbd689b5b25d66172433a",
+          "message": "[after] Make IR multibindings immutable (#3326)",
+          "timestamp": "2026-12-23T04:59:29Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/0c2774192251519e23fbbd689b5b25d66172433a"
+        },
+        "date": 1798005520208,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06865310971780474,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +0.26%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }

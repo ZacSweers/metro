@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798004019930,
+  "lastUpdate": 1798005520366,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31584,6 +31584,62 @@ window.BENCHMARK_DATA = {
             "value": 11980.828,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +3.90%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "0c277419~1",
+          "message": "[before] Make IR multibindings immutable (#3326)",
+          "timestamp": "2026-12-23T04:59:29Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/0c2774192251519e23fbbd689b5b25d66172433a"
+        },
+        "date": 1798005520366,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 18637.792,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "0c2774192251519e23fbbd689b5b25d66172433a",
+          "message": "[after] Make IR multibindings immutable (#3326)",
+          "timestamp": "2026-12-23T04:59:29Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/0c2774192251519e23fbbd689b5b25d66172433a"
+        },
+        "date": 1798005520367,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 18204.834,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -2.32%"
           }
         ]
       }
