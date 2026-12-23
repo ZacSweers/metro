@@ -1,0 +1,21 @@
+/GenericContainerDuplicateMapKeys.kt:12:7: error: [Metro/DuplicateMapKeys] Duplicate map keys found for multibinding Map<String, String>
+
+  The following bindings contribute the same map key '@dev.zacsweers.metro.StringKey("item")'
+      GenericContainerDuplicateMapKeys.kt:7:41
+        @Provides
+        @IntoMap
+        @dev.zacsweers.metro.StringKey("item")
+        fun label(): kotlin.String
+
+      GenericContainerDuplicateMapKeys.kt:7:41
+        @Provides
+        @IntoMap
+        @dev.zacsweers.metro.StringKey("item")
+        fun label(): kotlin.String
+
+  trace (in AppGraph):
+      Map<String, String> is requested at AppGraph.labels
+
+  note: These bindings use @dev.zacsweers.metro.StringKey("item") with unwrapValue = true. Metro
+        uses the value inside each annotation as the map key, and those values are equal.
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#duplicatemapkeys
