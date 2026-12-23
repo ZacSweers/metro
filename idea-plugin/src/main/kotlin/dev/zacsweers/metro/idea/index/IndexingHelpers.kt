@@ -20,6 +20,8 @@ import dev.zacsweers.metro.idea.model.KaContextualTypeKey
 import dev.zacsweers.metro.idea.model.KaTypeKey
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotated
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
@@ -215,6 +217,46 @@ internal fun KaAnnotated.scopeKeys(annotationClassIds: Set<ClassId>): Set<ClassI
   val annotations = annotations.filter { it.classId in annotationClassIds }
   if (annotations.isEmpty()) return null
   return annotations.flatMapToSet { annotationScopeKeys(it) }
+}
+
+/** Repeated annotations can replace different contributions in each scope. */
+internal fun KaAnnotated.replacementsByScope(options: MetroOptions): Map<ClassId, Set<ClassId>> {
+  return buildMap {
+    fun addReplacements(annotation: KaAnnotation) {
+      val targets = classListArgument(annotation, "replaces")
+      if (targets.isEmpty()) {
+        return
+      }
+
+      for (scope in annotationScopeKeys(annotation)) {
+        put(scope, get(scope).orEmpty() + targets)
+      }
+    }
+
+    for (annotation in annotations) {
+      val id = annotation.classId ?: continue
+      if (id in options.allContributesAnnotations) {
+        addReplacements(annotation)
+        continue
+      }
+
+      // JVM libraries can wrap repeated annotations in the annotation's nested Container.
+      val outer = id.outerClassId ?: continue
+      if (
+        outer !in options.allContributesAnnotations || id.shortClassName.asString() != "Container"
+      ) {
+        continue
+      }
+
+      val value = annotation.arguments.singleOrNull()?.expression as? KaAnnotationValue.ArrayValue
+      for (element in value?.values.orEmpty()) {
+        val nested = (element as? KaAnnotationValue.NestedAnnotationValue)?.annotation ?: continue
+        if (nested.classId == outer) {
+          addReplacements(nested)
+        }
+      }
+    }
+  }
 }
 
 /**
