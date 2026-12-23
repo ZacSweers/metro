@@ -46,6 +46,7 @@ Changelog
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
+- **[IR]** Keep both bindings when a graph factory includes the same container with different type arguments.
 - **[IR]** Keep dynamic graph names and constructors stable across incremental builds. Recompile consumers that inline calls to `createDynamicGraph` or `createDynamicGraphFactory`.
 - **[IR]** Keep scoped contributions from generic binding containers in a graph extension's sets and maps.
 - **[IR]** Shorten dynamic graph class names when the enclosing class leaves too little room.
