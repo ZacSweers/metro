@@ -101,6 +101,7 @@ internal fun BindingData.toKaBinding(
   isClassContribution: Boolean = this.isClassContribution,
   hintAvailability: HintAvailability? = null,
   ownerDependency: KaContextualTypeKey? = null,
+  key: KaTypeKey = this.key,
 ): KaBinding {
   return when (kind) {
     BindingData.Kind.CONSTRUCTOR_INJECTED ->

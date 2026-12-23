@@ -98,6 +98,7 @@ Changelog
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
 - **[IDEA]** Invalid Metro options in one module no longer block indexing in other modules.
 - **[IDEA]** Keep array component types and dimensions when matching qualifiers and map keys.
+- **[IDEA]** Preserve `T & Any` when resolving generic contributions from compiled libraries.
 - **[IDEA]** Recognize graph annotation type aliases in the graph browser and the Validate Metro Graph action.
 - **[IDEA]** Refresh bindings and requests after edits to qualifiers, scopes, map keys or nested annotation defaults.
 - **[IDEA]** Refresh generic binding matches when a type argument gains or loses a supertype.
