@@ -6,7 +6,7 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.PLUGIN_ID
-import dev.zacsweers.metro.compiler.fir.generators.contributionHintBindingScope
+import dev.zacsweers.metro.compiler.fir.generators.contributionHintBindingScopes
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
@@ -62,7 +62,7 @@ internal class ContributionHintIrTransformer(
   fun visitFunction(declaration: IrSimpleFunction) {
     if (declaration.origin == Origins.ContributionHint) {
       declaration.apply { body = stubExpressionBody() }
-      writeContributionProviderContainer(declaration)
+      writeContributionProviderContainers(declaration)
       prepareHintFile(declaration)
     }
   }
@@ -124,16 +124,28 @@ internal class ContributionHintIrTransformer(
     }
   }
 
-  private fun writeContributionProviderContainer(hint: IrSimpleFunction) {
-    // FIR cannot name an IR-only container in the hint's parameter. Publish the producer's
-    // exact container ID using the binding scope that FIR resolved for this hint.
-    val scope = hint.contributionHintBindingScope ?: return
+  /** FIR uses the source as the hint parameter until IR can publish the exact container IDs. */
+  private fun writeContributionProviderContainers(hint: IrSimpleFunction) {
+    val scopes = hint.contributionHintBindingScopes ?: return
     val contributingClass = hint.regularParameters.single().type.classOrFail.owner
-    val containerClassId = contributionTransformer.providerContainerId(contributingClass, scope)
+
+    fun containerId(scope: ClassId): String =
+      contributionTransformer.providerContainerId(contributingClass, scope).asString()
+
+    // Keep the original single-container payload for older readers.
+    // Kotlin identifiers cannot contain line breaks, so each ID can occupy its own line.
+    val scope = scopes.singleOrNull()
+    val data =
+      if (scope != null) {
+        containerId(scope)
+      } else {
+        scopes.joinToString("\n") { "${it.asString()}\n${containerId(it)}" }
+      }
+
     metadataDeclarationRegistrarCompat.addCustomMetadataExtension(
       hint,
       PLUGIN_ID,
-      containerClassId.asString().encodeToByteArray(),
+      data.encodeToByteArray(),
     )
   }
 
