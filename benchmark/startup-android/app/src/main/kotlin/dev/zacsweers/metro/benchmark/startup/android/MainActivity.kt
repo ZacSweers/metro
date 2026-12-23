@@ -23,12 +23,14 @@ class MainActivity : Activity() {
     // The platform retains the graph for the next screen so R8 must preserve its creation.
     open.tag = app.appGraph
     open.setOnClickListener { view ->
-      trace("graphNavigation") {
-        val graph = view.tag as AppComponent
-        val details = TextView(this)
-        details.text = getString(R.string.contributions, contributionCount(graph))
-        setContentView(details)
-      }
+      val graph = view.tag as AppComponent
+      val count = trace("graphNavigation") { contributionCount(graph) }
+
+      // Finish the optional trace before the benchmark can see the details screen.
+      app.runtimeTracing?.flush()
+      val details = TextView(this)
+      details.text = getString(R.string.contributions, count)
+      setContentView(details)
     }
 
     setContentView(open)

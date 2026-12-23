@@ -38,6 +38,9 @@ ORIGINAL_GIT_IS_BRANCH=false
 RERUN_NON_METRO=false
 # Whether to include macrobenchmarks (disabled by default as startup time is low-signal for DI perf)
 INCLUDE_MACROBENCHMARK=false
+# Match the first run's compilation mode across all frameworks and both revisions.
+ANDROID_STARTUP_TEST=""
+ANDROID_STARTUP_LABEL="CompilationMode.None"
 # Whether to only collect binary metrics without running benchmarks (for testing)
 BINARY_METRICS_ONLY=false
 # Target for multiplatform benchmarks (jvm, js, wasmJs, native, all)
@@ -957,9 +960,6 @@ run_jvm_benchmark_only() {
     mkdir -p "$output_dir"
 
     local gradle_args=$(get_gradle_args "$mode")
-    if [ "$ENABLE_RUNTIME_TRACING" = true ]; then
-        gradle_args="$gradle_args -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true"
-    fi
 
     if [ "$BINARY_METRICS_ONLY" = true ]; then
         # Binary metrics only mode - build classes and JAR, skip JMH
@@ -1181,6 +1181,7 @@ run_android_benchmark_only() {
             extract_apk_metrics "$apk_file" "$output_dir/apk-metrics.json" "$output_dir/diffuse/diffuse-apk-${mode}.txt"
             # Copy APK file to results directory for later diffuse comparison
             cp "$apk_file" "$output_dir/app-release.apk"
+            cp startup-android/app/build/outputs/mapping/release/mapping.txt "$output_dir/"
             print_success "Minified APK metrics extraction complete for $mode"
         else
             print_error "Minified APK not found at expected path: $apk_file"
@@ -1221,6 +1222,7 @@ run_android_benchmark_only() {
             extract_apk_metrics "$apk_file" "$output_dir/apk-metrics.json" "$output_dir/diffuse/diffuse-apk-${mode}.txt"
             # Copy APK file to results directory for later diffuse comparison
             cp "$apk_file" "$output_dir/app-release.apk"
+            cp startup-android/app/build/outputs/mapping/release/mapping.txt "$output_dir/"
         else
             print_error "APK not found at expected path: $apk_file"
             return 1
@@ -1230,7 +1232,12 @@ run_android_benchmark_only() {
         if [ "$INCLUDE_MACROBENCHMARK" = true ]; then
             print_step "Running Android macrobenchmark for $mode (requires connected device)..."
             clear_android_runtime_traces
-            if ./gradlew --quiet $gradle_args :startup-android:benchmark:connectedBenchmarkAndroidTest 2>&1 | tee "$output_dir/macro-benchmark-output.txt"; then
+            # Keep app-owned traces accessible to adb until we copy them.
+            local macro_args="$gradle_args"
+            if [ "$ENABLE_RUNTIME_TRACING" = true ]; then
+                macro_args="$macro_args -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true"
+            fi
+            if ./gradlew --quiet $macro_args :startup-android:benchmark:connectedBenchmarkAndroidTest 2>&1 | tee "$output_dir/macro-benchmark-output.txt"; then
                 # Copy macrobenchmark results
                 local macro_output="startup-android/benchmark/build/outputs/connected_android_test_additional_output"
                 if [ -d "$macro_output" ]; then
@@ -1265,6 +1272,58 @@ run_android_benchmark_only() {
             return 1
         fi
     fi
+}
+
+# Older refs have one startup row with an implicit compilation mode. Keep those reports readable.
+write_android_compilation_report() {
+    local dir="$1"
+    local json_file
+    json_file=$(locate_android_result "$dir") || return 1
+    if [ -z "$json_file" ]; then
+        if [ "$INCLUDE_MACROBENCHMARK" = true ]; then
+            print_error "Missing Android macrobenchmark results in $dir" >&2
+            return 1
+        fi
+        return 0
+    fi
+
+    local selected=startupNone
+    if jq -e '[.benchmarks[].name] == ["startup"]' "$json_file" >/dev/null; then
+        selected=startup
+    fi
+    if [ -n "$ANDROID_STARTUP_TEST" ] && [ "$ANDROID_STARTUP_TEST" != "$selected" ]; then
+        print_error "Cannot compare implicit Android compilation with CompilationMode.None" >&2
+        return 1
+    fi
+    ANDROID_STARTUP_TEST="$selected"
+    if [ "$selected" = startup ]; then
+        ANDROID_STARTUP_LABEL="implicit compilation"
+        extract_android_macro_score "$dir" >/dev/null || return 1
+        return 0
+    fi
+
+    # Every mode needs startup and both graph reads. AndroidX can omit unsupported ART metrics.
+    local report
+    report=$(jq -esr '
+        def metrics($mode):
+            [.benchmarks[] | select(.name == "startup" + $mode)]
+            | if length == 1 then .[0].metrics else error("Expected one startup\($mode) result") end;
+        def timing($key):
+            .[$key].median
+            | if type == "number" and isfinite and . >= 0 then . else error("Invalid \($key) median") end;
+
+        select(length == 1) | .[0]
+        | ["None", "Partial", "Full"] as $modes
+        | [$modes[] as $mode | metrics($mode)] as $metrics
+        | ["timeToInitialDisplayMs", "graphCreationFirstMs",
+           "graphFirstResolutionFirstMs", "graphNavigationFirstMs"] as $timings
+        | ([$metrics[] | keys[]] + ["artClassLoadCount", "artClassLoadSumMs"] - $timings | unique) as $other
+        | (["Metric", $modes[]],
+           ($timings[] as $key | [$key, ($metrics[] | timing($key))]),
+           ($other[] as $key | [$key, ($metrics[] | .[$key].median // "unavailable")]))
+        | @tsv
+    ' "$json_file") || return 1
+    printf '%s\n' "$report" | tee "$dir/compilation.tsv"
 }
 
 # Run Android benchmark for a specific mode (with clean/generate)
@@ -1361,7 +1420,7 @@ extract_android_median() {
 
 # StartupTimingMetric reports cold startup time in milliseconds.
 extract_android_macro_score() {
-    extract_android_median "$1" "${2:-startup}" timeToInitialDisplayMs
+    extract_android_median "$1" "${2:-${ANDROID_STARTUP_TEST:-startupNone}}" timeToInitialDisplayMs
 }
 
 # Convert the microbenchmark median from nanoseconds to milliseconds.
@@ -1458,12 +1517,8 @@ validate_result_completeness() {
                     print_error "Missing or invalid Android microbenchmark score for $mode in $android_dir"
                     failed=true
                 fi
-                if [ "$INCLUDE_MACROBENCHMARK" = true ]; then
-                    local macro_score
-                    if ! macro_score=$(extract_android_macro_score "$android_dir") || [ -z "$macro_score" ]; then
-                        print_error "Missing or invalid Android macrobenchmark score for $mode in $android_dir"
-                        failed=true
-                    fi
+                if [ "$INCLUDE_MACROBENCHMARK" = true ] || [ "$context" = report ]; then
+                    write_android_compilation_report "$android_dir" || failed=true
                 fi
             fi
         fi
@@ -1601,7 +1656,7 @@ EOF
 
 ## Android Benchmarks (Macrobenchmark)
 
-Cold startup time including graph initialization (lower is better):
+Cold launch to first display with $ANDROID_STARTUP_LABEL (lower is better).
 
 | Framework | Time (ms) | vs $baseline_name |
 |-----------|-----------|------------|
@@ -1923,7 +1978,8 @@ const colors = { 'metro': '#4CAF50', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#F
 const benchmarkDescriptions = {
     'jvm': 'Lower is better. Measures graph creation and initialization on the JVM.',
     'jvm_r8': 'Lower is better. Measures the same JVM graph after R8 minification.',
-    'android_micro': 'Lower is better. Measures graph creation and initialization on the connected Android device.',
+    'android_macro': 'Cold launch to first display in the minified app. Lower is better.',
+    'android_micro': 'Graph creation and first resolution without app startup or R8. Lower is better.',
 };
 let selectedBaseline = benchmarkData.benchmarks[0]?.results.some(r => r.key === 'metro')
     ? 'metro'
@@ -2362,7 +2418,7 @@ build_non_ref_benchmark_json() {
             first_test=false
 
             echo '    {'
-            echo '      "name": "Android Startup (Macrobenchmark)",'
+            printf '      "name": "Android Startup (%s)",\n' "$ANDROID_STARTUP_LABEL"
             echo '      "key": "android_macro",'
             echo '      "unit": "ms",'
             echo '      "results": ['
@@ -2925,7 +2981,7 @@ EOF
             cat >> "$summary_file" << EOF
 ## Android Benchmarks (Macrobenchmark)
 
-Cold startup time including graph initialization (lower is better):
+Cold launch to first display with $ANDROID_STARTUP_LABEL (lower is better).
 
 | Framework | $ref1_label | vs $baseline_name | $ref2_label | vs $baseline_name | Difference |
 |-----------|-------------|------------|-------------|------------|------------|
@@ -3548,7 +3604,7 @@ EOF
             cat >> "$summary_file" << EOF
 ## Android Benchmarks (Macrobenchmark)
 
-Cold startup time including graph initialization (lower is better):
+Cold launch to first display with $ANDROID_STARTUP_LABEL (lower is better).
 
 | Framework | Time (ms) | vs $baseline_name |
 |-----------|-----------|------------|
@@ -3811,7 +3867,7 @@ build_startup_benchmark_json() {
             first_test=false
 
             echo '    {'
-            echo '      "name": "Android Startup (Macrobenchmark)",'
+            printf '      "name": "Android Startup (%s)",\n' "$ANDROID_STARTUP_LABEL"
             echo '      "key": "android_macro",'
             echo '      "unit": "ms",'
             echo '      "results": ['
@@ -4230,7 +4286,8 @@ const colors = { 'metro': '#4CAF50', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#F
 const benchmarkDescriptions = {
     'jvm': 'Lower is better. Measures graph creation and initialization on the JVM.',
     'jvm_r8': 'Lower is better. Measures the same JVM graph after R8 minification.',
-    'android_micro': 'Lower is better. Measures graph creation and initialization on the connected Android device.',
+    'android_macro': 'Cold launch to first display in the minified app. Lower is better.',
+    'android_micro': 'Graph creation and first resolution without app startup or R8. Lower is better.',
 };
 
 // State for selectable baseline
