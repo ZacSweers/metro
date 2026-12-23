@@ -1077,8 +1077,10 @@ internal object BindingContainerCallableChecker :
 
     fun resultClass() = resolvedType.toClassSymbolCompat(session)
 
+    fun constant() = ProviderValue.Constant(this, resolvedType.classId)
+
     return when (this) {
-      is FirLiteralExpression -> ProviderValue.Constant(this)
+      is FirLiteralExpression -> constant()
       is FirGetClassCall -> reference(coneTypeIfResolved()?.toClassSymbolCompat(session))
       is FirClassReferenceExpression ->
         reference(classTypeRef.coneTypeOrNull?.toClassSymbolCompat(session))
@@ -1097,14 +1099,14 @@ internal object BindingContainerCallableChecker :
         val symbol = calleeReference.toResolvedCallableSymbol()
         when {
           symbol is FirEnumEntrySymbol -> reference(resultClass())
-          symbol.isConstPropertyAccess(session) -> ProviderValue.Constant(this)
+          symbol.isConstPropertyAccess(session) -> constant()
           else -> null
         }
       }
 
       is FirFunctionCall -> {
         if (toResolvedCallableSymbol().isConstPropertyAccess(session)) {
-          ProviderValue.Constant(this)
+          constant()
         } else {
           null
         }
