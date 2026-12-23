@@ -164,7 +164,6 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     if (factoryTarget != null) {
       return generateFactoryClass(
         factoryTarget,
-        null,
         // Function targets get their factory type from the function's return type.
         checkNotNull(factoryTarget.factoryType),
         // We don't know hasConstructorParams yet, for now always generate as CLASS
@@ -203,7 +202,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     val factoryType = factoryType(owner, target, resolver)
 
     // Class-based factories always have constructor params (provider or assisted factory)
-    return generateFactoryClass(target, owner, factoryType, hasConstructorParams = true)
+    return generateFactoryClass(target, factoryType, hasConstructorParams = true)
   }
 
   /**
@@ -362,7 +361,6 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
 
   private fun generateFactoryClass(
     target: CircuitFirFactoryTarget,
-    owner: FirClassSymbol<*>?,
     // Null for a class target that's neither a Presenter nor a Ui. Its factory gets no supertype.
     factoryType: FactoryType?,
     // TODO not currently able to fully implement this
@@ -374,6 +372,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     val supertype = factoryType?.let {
       target.codegenTarget.factoryClassId(it).constructClassLikeType()
     }
+    val owner = target.classSymbol
     val factoryClass =
       if (owner != null) {
         createNestedClass(
@@ -436,7 +435,6 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     val (screenType, scopeType) = extractCircuitInjectArgs(annotation, typeResolver) ?: return null
 
     return CircuitFirFactoryTarget(
-      originClassId = null, // For functions, there is no origin to point at statically
       codegenTarget = codegenTarget,
       factoryClassId = factoryClassId,
       screenType = screenType,
@@ -466,7 +464,6 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     val factoryClassId = classSymbol.classId.createNestedClassId(codegenTarget.nestedFactoryName)
 
     return CircuitFirFactoryTarget(
-      originClassId = classSymbol.classId,
       codegenTarget = codegenTarget,
       factoryClassId = factoryClassId,
       screenType = screenType,
@@ -583,8 +580,6 @@ private data class AnnotatedCircuitFunction(
  * target once Kotlin has resolved the parameter types. This keeps the class metadata unchanged.
  */
 internal data class CircuitFirFactoryTarget(
-  /** The original class that the factory is for (used for @Origin annotation). */
-  override val originClassId: ClassId?,
   /** The Circuit runtime family this factory targets. */
   override val codegenTarget: CircuitCodegenTarget,
   override val factoryClassId: ClassId,
@@ -598,6 +593,9 @@ internal data class CircuitFirFactoryTarget(
   override val factoryType: FactoryType? = null,
   override val parameterSources: List<CircuitParameterSource> = emptyList(),
 ) : CircuitFactoryTarget<FirClassSymbol<*>, FirFunctionSymbol<*>> {
+  override val originClassId: ClassId?
+    get() = classSymbol?.classId
+
   object Attribute : FirDeclarationDataKey()
 }
 

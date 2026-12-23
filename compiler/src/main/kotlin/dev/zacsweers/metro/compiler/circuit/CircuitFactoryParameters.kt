@@ -32,6 +32,7 @@ internal enum class InstantiationType {
 
 /** Describes the source declaration and screen for a factory generated in FIR or IR. */
 internal sealed interface CircuitFactoryTarget<out ClassSymbol : Any, out FunctionSymbol : Any> {
+  /** The class ID for @Origin. Top-level functions have no origin class. */
   val originClassId: ClassId?
   val codegenTarget: CircuitCodegenTarget
   /** The ClassId of the factory to generate. */
@@ -39,10 +40,7 @@ internal sealed interface CircuitFactoryTarget<out ClassSymbol : Any, out Functi
   val screenType: ClassId
   /** The scope ClassId from @CircuitInject. */
   val scopeClassId: ClassId
-  /**
-   * FIR keeps the class for deferred parameter resolution. IR derives it from the injectable
-   * constructor when available. Function targets have no class symbol.
-   */
+  /** The annotated class, or null for a function. FIR uses it for deferred parameter resolution. */
   val classSymbol: ClassSymbol?
   val factoryType: FactoryType?
   val instantiationType: InstantiationType
