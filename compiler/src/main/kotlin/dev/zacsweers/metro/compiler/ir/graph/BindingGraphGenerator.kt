@@ -551,7 +551,6 @@ internal class BindingGraphGenerator(
           inheritedData.multibindsDeclarationDepths[contextualTypeKey.typeKey]
         }
 
-      // Register the @Multibinds declaration for lazy creation
       bindingLookup.registerMultibindsDeclaration(
         contextualTypeKey.typeKey,
         sourceDeclaration,
@@ -648,7 +647,7 @@ internal class BindingGraphGenerator(
       }
 
       allMultibindsCallables.forEach { multibindsCallable ->
-        // Track IC lookups but don't add bindings yet - they'll be added lazily
+        // Track both the declaration and its container for incremental compilation.
         trackFunctionCall(node.sourceGraph, multibindsCallable.function)
         trackClassLookup(
           node.sourceGraph,
@@ -851,6 +850,7 @@ internal class BindingGraphGenerator(
       }
     }
 
+    bindingLookup.finishMultibindings()
     return graph
   }
 
