@@ -246,18 +246,22 @@ internal fun KaSession.findInjectConstructor(
 }
 
 /**
- * Whether a consumer permits absence: a native `@OptionalBinding`/`@OptionalDependency` marker, or
- * a defaulted parameter under `DEFAULT` behavior. Under `REQUIRE_OPTIONAL_BINDING` only the
- * annotation counts; `DISABLED` never treats a site as optional.
+ * Checks for optional markers such as `@OptionalBinding` and `@OptionalDependency`. A property can
+ * carry `@OptionalBinding` on its getter. `REQUIRE_OPTIONAL_BINDING` requires a marker. `DEFAULT`
+ * also accepts parameters with defaults. `DISABLED` ignores both.
  */
 internal fun KaCallableSymbol.isOptionalConsumer(options: MetroOptions): Boolean {
   val behavior = options.optionalBindingBehavior
-  if (behavior == OptionalBindingBehavior.DISABLED) return false
-  if (hasAnyAnnotation(options.optionalBindingAnnotations)) return true
-  if (!behavior.requiresAnnotatedParameters) {
-    return (this as? KaValueParameterSymbol)?.hasDefaultValue == true
+  if (behavior == OptionalBindingBehavior.DISABLED) {
+    return false
   }
-  return false
+
+  if (hasBindingAnnotation(options.optionalBindingAnnotations)) {
+    return true
+  }
+
+  val parameter = this as? KaValueParameterSymbol ?: return false
+  return !behavior.requiresAnnotatedParameters && parameter.hasDefaultValue
 }
 
 internal fun KtCallableDeclaration.isAnnotatedWithAny(classIds: Set<ClassId>): Boolean {
