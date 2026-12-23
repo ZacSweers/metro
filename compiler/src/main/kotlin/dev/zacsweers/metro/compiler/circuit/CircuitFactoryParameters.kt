@@ -31,7 +31,7 @@ internal enum class InstantiationType {
 }
 
 /** Describes the source declaration and screen for a factory generated in FIR or IR. */
-internal sealed interface CircuitFactoryTarget {
+internal sealed interface CircuitFactoryTarget<out FunctionSymbol : Any> {
   val originClassId: ClassId?
   val codegenTarget: CircuitCodegenTarget
   /** The ClassId of the factory to generate. */
@@ -41,6 +41,8 @@ internal sealed interface CircuitFactoryTarget {
   val scopeClassId: ClassId
   val factoryType: FactoryType?
   val instantiationType: InstantiationType
+  /** The original function symbol. Only set for function-based factories. */
+  val originalFunctionSymbol: FunctionSymbol?
   /** One entry per source parameter, including arguments supplied by Circuit. */
   val parameterSources: List<CircuitParameterSource>
 }
@@ -68,7 +70,7 @@ internal enum class CircuitParameterSource(val runtimeName: Name? = null) {
  * states can be subtypes. Navigator and Modifier require exact matches. CircuitContext is reserved
  * for the factory itself.
  */
-internal inline fun CircuitFactoryTarget.parameterSource(
+internal inline fun CircuitFactoryTarget<*>.parameterSource(
   classId: ClassId?,
   classIds: ClassIds,
   hasStarArgument: Boolean,

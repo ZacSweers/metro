@@ -503,7 +503,7 @@ private class CircuitIrFactoryTransformer(
       }
 
       val constructor = declaration.constructors.first()
-      val target: CircuitFactoryTarget =
+      val target: CircuitFactoryTarget<*> =
         irTarget
           ?: checkNotNull(constructor.circuitFactoryTargetData) {
             "Circuit factory class ${declaration.classId} is missing target data."
@@ -524,7 +524,7 @@ private class CircuitIrFactoryTransformer(
    */
   private fun originalFunctionSymbol(
     createFunction: IrSimpleFunction,
-    target: CircuitFactoryTarget,
+    target: CircuitFactoryTarget<*>,
   ): IrSimpleFunctionSymbol {
     val firFunctionSymbol =
       when (target) {
@@ -549,7 +549,7 @@ private class CircuitIrFactoryTransformer(
 
   private fun generateCreateFunctionBody(
     function: IrSimpleFunction,
-    target: CircuitFactoryTarget,
+    target: CircuitFactoryTarget<*>,
     screenClass: IrClassSymbol,
     fieldsByName: Map<Name, IrField>,
   ): IrBody {
@@ -587,7 +587,7 @@ private class CircuitIrFactoryTransformer(
 
   private fun IrBuilderWithScope.generateInstantiationExpression(
     function: IrSimpleFunction,
-    target: CircuitFactoryTarget,
+    target: CircuitFactoryTarget<*>,
     fieldsByName: Map<Name, IrField>,
   ): IrExpression {
     return when (target.instantiationType) {
@@ -610,7 +610,7 @@ private class CircuitIrFactoryTransformer(
    */
   private fun IrBuilderWithScope.generateClassInstantiation(
     createFunction: IrSimpleFunction,
-    target: CircuitFactoryTarget,
+    target: CircuitFactoryTarget<*>,
     fieldsByName: Map<Name, IrField>,
   ): IrExpression {
     val targetClassId = target.originClassId ?: error("Class-based factory missing origin class ID")
@@ -674,7 +674,7 @@ private class CircuitIrFactoryTransformer(
 
   private fun IrBuilderWithScope.generateAssistedFactoryCall(
     function: IrSimpleFunction,
-    target: CircuitFactoryTarget,
+    target: CircuitFactoryTarget<*>,
     factoryField: IrField,
   ): IrExpression {
     val thisReceiver = function.dispatchReceiverParameter ?: return irNull()
@@ -744,7 +744,7 @@ private class CircuitIrFactoryTransformer(
    */
   private fun IrBuilderWithScope.generateFunctionFactoryCall(
     createFunction: IrSimpleFunction,
-    target: CircuitFactoryTarget,
+    target: CircuitFactoryTarget<*>,
     fieldsByName: Map<Name, IrField>,
   ): IrExpression {
     val codegenTarget = target.codegenTarget
@@ -1013,9 +1013,9 @@ private class CircuitIrFactoryTarget(
   override val factoryType: FactoryType,
   override val instantiationType: InstantiationType,
   val originalConstructorSymbol: IrConstructorSymbol? = null,
-  val originalFunctionSymbol: IrSimpleFunctionSymbol? = null,
+  override val originalFunctionSymbol: IrSimpleFunctionSymbol? = null,
   val qualifier: IrConstructorCall?,
-) : CircuitFactoryTarget {
+) : CircuitFactoryTarget<IrSimpleFunctionSymbol> {
   override val scopeClassId: ClassId
     get() = scopeClass.owner.classIdOrFail
 
