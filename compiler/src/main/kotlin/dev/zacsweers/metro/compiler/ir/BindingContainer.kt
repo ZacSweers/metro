@@ -3,7 +3,7 @@
 package dev.zacsweers.metro.compiler.ir
 
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.util.TypeRemapper
+import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.name.CallableId
@@ -17,8 +17,12 @@ internal class BindingContainer(
   /** Mapping of provider factories by their [CallableId]. */
   val providerFactories: Map<CallableId, ProviderFactory>,
   val bindsMirror: BindsMirror?,
+  /**
+   * Each generic input has its own receiver. Shared transitive declarations keep their class ID.
+   */
+  private val specializedType: IrType? = null,
 ) {
-  val typeKey by irLazy { IrTypeKey(ir.defaultType) }
+  val typeKey by irLazy { IrTypeKey(specializedType ?: ir.defaultType) }
 
   private val classId = ir.classIdOrFail
 
@@ -31,8 +35,14 @@ internal class BindingContainer(
    * TypedBindings<String>`).
    */
   context(_: IrMetroContext)
-  fun withTypeSubstitution(remapper: TypeRemapper): BindingContainer {
+  fun withTypeSubstitution(type: IrType): BindingContainer {
+    val remapper = ir.deepRemapperFor(type)
     val remappedFactories = providerFactories.mapValues { (_, factory) ->
+      // All specializations share the same companion and static providers.
+      if (!factory.requiresDispatchReceiver) {
+        return@mapValues factory
+      }
+
       when (factory) {
         is ProviderFactory.Metro -> factory.withRemappedTypes(remapper)
         is ProviderFactory.Dagger -> factory.withRemappedTypes(remapper)
@@ -54,19 +64,19 @@ internal class BindingContainer(
       includes = includes,
       providerFactories = remappedFactories,
       bindsMirror = remappedBindsMirror,
+      specializedType = type,
     )
   }
 
   override fun equals(other: Any?): Boolean {
-    if (this === other) return true
-    if (javaClass != other?.javaClass) return false
+    if (other !is BindingContainer) {
+      return false
+    }
 
-    other as BindingContainer
-
-    return classId == other.classId
+    return classId == other.classId && specializedType == other.specializedType
   }
 
-  override fun hashCode(): Int = classId.hashCode()
+  override fun hashCode(): Int = specializedType?.hashCode() ?: classId.hashCode()
 
   override fun toString(): String = classId.asString()
 }

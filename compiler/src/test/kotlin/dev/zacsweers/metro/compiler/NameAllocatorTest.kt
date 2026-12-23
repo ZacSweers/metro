@@ -46,6 +46,15 @@ class NameAllocatorTest {
   }
 
   @Test
+  fun `generated names keep Unicode and skip reserved suffixes`() {
+    val names = NameAllocator(mode = Mode.COUNT)
+    val provider = "provideCafé".asName()
+    assertThat(names.newGeneratedName(provider)).isEqualTo(provider)
+    assertThat(names.newGeneratedName("provideCafé2".asName()).asString()).isEqualTo("provideCafé2")
+    assertThat(names.newGeneratedName(provider)).isEqualTo("provideCafé3".asName())
+  }
+
+  @Test
   fun nameCollisionWithTag() {
     val nameAllocator = NameAllocator()
     assertThat(nameAllocator.newName("foo", 1)).isEqualTo("foo")

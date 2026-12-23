@@ -11,6 +11,10 @@ import okio.utf8Size
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
+/** Each scope can supply the instance. All wrappers request the same key for their class. */
+internal fun syntheticScopedQualifierName(contributingClassId: ClassId): String =
+  "metro_scoped_${contributingClassId.asString()}"
+
 /** Length-prefix fields so punctuation in an annotation value cannot change the identity. */
 internal fun generatedNameIdentity(vararg parts: String?): String = buildString {
   for (part in parts) {
@@ -77,9 +81,18 @@ internal fun contributionProviderFunctionName(
   qualifier: (() -> AnnotationIdentity)?,
   mapKey: (() -> AnnotationIdentity)?,
   maxBytes: Int,
+  wrapsSingleBinding: Boolean = false,
 ): Name {
+  // An older graph passes constructor dependencies to a single binding's factory. A wrapper can
+  // have the same JVM descriptor but expects the shared instance. Keep both entry points distinct.
+  val functionName =
+    if (wrapsSingleBinding) {
+      "${legacyName}Wrapper"
+    } else {
+      legacyName
+    }
   val factorySuffix = MetroIds.StringNames.METRO_FACTORY
-  val legacyFactoryName = legacyName.capitalizeUS() + factorySuffix
+  val legacyFactoryName = functionName.capitalizeUS() + factorySuffix
   val prefix =
     when (kind) {
       "binding" -> "provide"
@@ -96,16 +109,19 @@ internal fun contributionProviderFunctionName(
       if (nullable) append("Nullable")
       append(boundClassId.contributionSimpleName())
     }
+    if (wrapsSingleBinding) {
+      append("Wrapper")
+    }
   }
   val parentAndSuffixBytes =
     parentClassId.binaryClassName().utf8Size() +
       1L +
       factorySuffix.length +
       GENERATED_COMPANION_NAME_BYTES
-  // FIR includes up to two unsigned decimal annotation hashes. IR's legacy allocator can append
-  // an Int counter and uses "provides" rather than "provide" for plain bindings. Use the same
-  // conservative projection in both paths, including those legacy disambiguators, so one path
-  // cannot retain a short spelling while the other has already switched to a hashed name.
+  // Both allocators can append an Int counter.
+  // FIR can include two unsigned decimal annotation hashes.
+  // IR spells the plain binding prefix "provides".
+  // Reserve the same space in both paths so they switch to hashed names together.
   val legacyDisambiguatorBytes =
     if (kind == "scoped") {
       0
@@ -120,11 +136,15 @@ internal fun contributionProviderFunctionName(
   val legacyProjectedBytes =
     parentAndSuffixBytes - factorySuffix.length + legacyFactoryName.utf8Size()
   if (canonicalProjectedBytes <= maxBytes && legacyProjectedBytes <= maxBytes) {
-    return Name.identifier(legacyName)
+    return Name.identifier(functionName)
   }
   val identity =
     generatedNameIdentity(
-      "contribution-provider",
+      if (wrapsSingleBinding) {
+        "contribution-wrapper"
+      } else {
+        "contribution-provider"
+      },
       contributingClassId.asString(),
       scopeClassId.asString(),
       kind,

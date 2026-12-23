@@ -96,7 +96,7 @@ internal fun KaSession.resolveClassBinding(
     scopeAnnotation(symbol, options),
     symbol.name.asString(),
     originClassId = symbol.classId,
-    constructorDependencies = injectConstructorDependencyKeys(type, options),
+    constructorDependencies = injectConstructorDependencyKeys(type, options, onDeclarationFile),
     memberDependencies = memberInjectDependencyKeys(type, options, onDeclarationFile),
     memberInjectionOwnerIds = memberInjectOwnerClassIds(symbol),
     isAssisted = isAssisted,

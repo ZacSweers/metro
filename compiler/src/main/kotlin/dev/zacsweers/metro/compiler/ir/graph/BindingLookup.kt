@@ -66,12 +66,15 @@ import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.reportCompilerBug
+import dev.zacsweers.metro.compiler.runIf
 import java.util.Collections
 import java.util.TreeSet
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.isMarkedNullable
+import org.jetbrains.kotlin.ir.types.makeNotNull
 import org.jetbrains.kotlin.ir.types.mergeNullability
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeOrNull
@@ -366,20 +369,7 @@ internal class BindingLookup(
 
     when (binding) {
       is IrBinding.StaticBinding if binding.annotations.isIntoMultibinding -> {
-        registerMultibindingContribution(binding.typeKey) {
-          // The contribution's qualifier and value type decide which collection it joins.
-          val qualifier =
-            when (binding) {
-              is Provided -> binding.providerFactory.rawTypeKey.qualifier
-              is Alias -> binding.bindsCallable?.callableMetadata?.annotations?.qualifier
-            }
-
-          computeMultibindingTypeKey(
-            annotations = binding.annotations,
-            valueType = binding.contextualTypeKey.typeKey.type,
-            qualifier = qualifier,
-          )
-        }
+        registerMultibindingContributionByBindingId(binding.typeKey)
       }
 
       is IrBinding.MembersInjected -> {
@@ -454,34 +444,20 @@ internal class BindingLookup(
     locallyDeclaredKeys += typeKey
   }
 
-  /**
-   * Computes the multibinding type key (Set<T> or Map<K, V>) from the annotations of a contributor.
-   */
+  /** A generic container's source key already carries its substituted type arguments. */
   context(context: IrMetroContext)
-  private fun computeMultibindingTypeKey(
-    annotations: dev.zacsweers.metro.compiler.MetroAnnotations<IrAnnotation>,
-    valueType: IrType,
-    qualifier: IrAnnotation?,
-  ): IrTypeKey {
+  private fun IrTypeKey.collectionType(data: IrTypeKey.MultibindingKeyData): IrType {
+    val builtIns = context.irBuiltIns
     return when {
-      annotations.isIntoSet -> {
-        val setType = metroContext.irBuiltIns.setClass.typeWith(valueType)
-        IrTypeKey(setType, qualifier)
-      }
-      annotations.isElementsIntoSet -> {
-        val elementType = (valueType as IrSimpleType).arguments.single().typeOrFail
-        val setType = metroContext.irBuiltIns.setClass.typeWith(elementType)
-        IrTypeKey(setType, qualifier)
-      }
-      annotations.isIntoMap -> {
-        val mapKey = annotations.mapKey ?: reportCompilerBug("Missing @MapKey for @IntoMap binding")
-        val keyType = mapKeyType(mapKey)
-        val mapType = metroContext.irBuiltIns.mapClass.typeWith(keyType, valueType)
-        IrTypeKey(mapType, qualifier)
-      }
-      else -> reportCompilerBug("Unknown multibinding type")
+      data.mapKey != null -> builtIns.mapClass.typeWith(mapKeyType(data.mapKey), type)
+      data.isElementsIntoSet -> builtIns.setClass.typeWith(requireSetElementType())
+      else -> builtIns.setClass.typeWith(type)
     }
   }
+
+  /** Keep the same contribution order across graphs. */
+  private fun sourcesFor(key: IrTypeKey): MutableSet<IrTypeKey> =
+    sourcesByKey.getOrPut(key) { TreeSet() }
 
   private inline fun registerMultibindingContribution(
     sourceBindingKey: IrTypeKey,
@@ -489,14 +465,13 @@ internal class BindingLookup(
   ) {
     val bindingId = sourceBindingKey.multibindingBindingId ?: return
 
+    // Different specializations of Entries<T> share the ID for T.
+    val declaredType = sourceBindingKey.multibindingKeyData?.multibindingTypeKey?.type
     val sources =
-      sourcesByBindingId.getOrPut(bindingId) {
-        // A generic container's ID still names T after substitution. Its entry can join a local
-        // contribution to the same concrete collection.
-        val key = collectionKey()
-
-        // Keep the same contribution order across graphs.
-        sourcesByKey.getOrPut(key) { TreeSet() }
+      if (declaredType == sourceBindingKey.type) {
+        sourcesByBindingId.getOrPut(bindingId) { sourcesFor(collectionKey()) }
+      } else {
+        sourcesFor(collectionKey())
       }
 
     if (!sources.add(sourceBindingKey)) {
@@ -504,30 +479,14 @@ internal class BindingLookup(
     }
   }
 
-  /** A scoped parent contribution carries its original element type and qualifier on the key. */
+  /** Local and inherited contributions keep their declared qualifier after type substitution. */
   context(context: IrMetroContext)
   fun registerMultibindingContributionByBindingId(sourceBindingKey: IrTypeKey) {
-    val multibindingKeyData = sourceBindingKey.multibindingKeyData ?: return
-    val originalElementTypeKey = multibindingKeyData.multibindingTypeKey ?: return
+    val data = sourceBindingKey.multibindingKeyData ?: return
+    val declaredKey = data.multibindingTypeKey ?: return
 
     registerMultibindingContribution(sourceBindingKey) {
-      if (multibindingKeyData.mapKey == null) {
-        // It's a Set
-        val elementType =
-          if (multibindingKeyData.isElementsIntoSet) {
-            // It's a collection type Collection<AuthInterceptor>, pull out the element type
-            originalElementTypeKey.type.requireSimpleType().arguments[0].typeOrFail
-          } else {
-            originalElementTypeKey.type
-          }
-        originalElementTypeKey.copy(context.irBuiltIns.setClass.typeWith(elementType))
-      } else {
-        // It's a map
-        val keyType = mapKeyType(multibindingKeyData.mapKey)
-        originalElementTypeKey.copy(
-          context.irBuiltIns.mapClass.typeWith(keyType, originalElementTypeKey.type),
-        )
-      }
+      IrTypeKey(sourceBindingKey.collectionType(data), declaredKey.qualifier)
     }
   }
 
@@ -582,8 +541,9 @@ internal class BindingLookup(
   fun finishMultibindings() {
     for ((key, declaration) in multibindsDeclarations) {
       // Nullable and non-null collections need separate bindings for the same contributions.
+      val sourceKey = key.runIf(key.type.isMarkedNullable()) { copy(type = type.makeNotNull()) }
       val isSet = key.type.implements(StandardClassIds.Set)
-      val sources = sourcesByKey[key] ?: sourcesByBindingId[key.contributorId(isSet)]
+      val sources = sourcesByKey[sourceKey] ?: sourcesByBindingId[key.contributorId(isSet)]
       val binding = createMultibinding(key, declaration, sources, isSet)
       multibindings[key] = binding
 

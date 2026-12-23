@@ -50,6 +50,7 @@ import org.jetbrains.kotlin.analysis.api.analyze
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotated
 import org.jetbrains.kotlin.analysis.api.resolution.successfulFunctionCallOrNull
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
@@ -63,6 +64,7 @@ import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
@@ -109,13 +111,19 @@ internal class FileShardBuilder(
   private val processedDynamicGraphs = HashSet<DynamicGraphId>()
   private val cacheDependencies = HashSet<PsiFile>()
   private val sharedDeclarationDependencies = HashSet<PsiFile>()
+  private val processedMetadata = HashSet<ClassId>()
+  private val metadataAnnotations =
+    options.qualifierAnnotations + options.scopeAnnotations + options.mapKeyAnnotations
+  private val recordAnnotations: AnnotationDependencyRecorder = { annotated, useSite ->
+    recordAnnotationDependencies(annotated, useSite)
+  }
   private val graphMembers =
     GraphMemberExtractor(
       options,
       pointerManager,
       bindings,
       cacheDependencies::add,
-      { annotated, useSite -> recordAnnotationDependencies(annotated, useSite) },
+      recordAnnotations,
       { type -> processRequestedAssistedFactory(type) },
     )
   private val graphDeclarations =
@@ -126,7 +134,7 @@ internal class FileShardBuilder(
       consumers,
       ::addGraphFactoryInput,
       cacheDependencies::add,
-      { annotated, useSite -> recordAnnotationDependencies(annotated, useSite) },
+      recordAnnotations,
     )
   private var cancellationWorkIndex = 0
 
@@ -294,6 +302,7 @@ internal class FileShardBuilder(
             pointerManager,
             cacheDependencies,
             GraphDeclarationId(targetGraphType.classId, targetGraphFile?.virtualFile),
+            recordAnnotations,
           )
         inputs += input
       }
@@ -352,11 +361,19 @@ internal class FileShardBuilder(
               target.containingClassOrObject?.containerClassId()
             }
           (target.symbol as? KaAnnotated)?.let { recordAnnotationDependencies(it, target) }
-          val dataEntries = target.bindingData(this, options)
+          val dataEntries = target.bindingData(this, options, cacheDependencies::add)
 
           // A generic function's own type parameters only become concrete in each derived binding.
           // Its parameters that mention them aren't requests on their own.
           val genericSignature = dataEntries.firstNotNullOfOrNull { it.genericSignature }
+
+          // Aliases copy their consumed key. Generic inputs can skip consumer creation entirely.
+          val copiesInputs = genericSignature != null || dataEntries.any { it.consumedKey != null }
+          val callable = target.symbol as? KaCallableSymbol
+          if (copiesInputs && callable != null) {
+            recordInputAnnotations(callableBindingView(callable), recordAnnotations)
+          }
+
           fun isGenericRequest(type: KaType): Boolean {
             return genericSignature?.isMentionedIn(typeIdentity(type)) == true
           }
@@ -392,16 +409,12 @@ internal class FileShardBuilder(
                 )
             }
           }
-          val providerSymbol =
-            if (dataEntries.any { it.kind == BindingData.Kind.PROVIDED }) {
-              target.symbol as? KaCallableSymbol
-            } else {
-              null
-            }
+
           // Context parameters and extension receivers belong to both function and property
           // providers.
-          if (providerSymbol != null) {
-            for (parameter in providerSymbol.bindingContextParameters()) {
+          val isProvider = dataEntries.any { it.kind == BindingData.Kind.PROVIDED }
+          if (isProvider && callable != null) {
+            for (parameter in callable.bindingContextParameters()) {
               checkCanceled()
               val source = parameter.psi as? KtElement ?: continue
               if (isGenericRequest(parameter.returnType)) {
@@ -418,7 +431,7 @@ internal class FileShardBuilder(
               )
             }
             val receiverRef = (target as? KtCallableDeclaration)?.receiverTypeReference
-            val receiverSymbol = providerSymbol.receiverParameter
+            val receiverSymbol = callable.receiverParameter
             if (receiverRef != null && receiverSymbol != null) {
               if (!isGenericRequest(receiverSymbol.returnType)) {
                 addConsumer(
@@ -603,6 +616,14 @@ internal class FileShardBuilder(
       val classSymbol = ktClass.symbol as? KaNamedClassSymbol ?: return@analyze
       val scopeKeys = classSymbol.scopeKeys(options.allContributesAnnotations) ?: return@analyze
       recordAnnotationDependencies(classSymbol, ktClass)
+
+      // A disabled generic binding must also stay out of the scope's replacement plan.
+      val disabledGeneric =
+        !options.enableDerivedBindings && classSymbol.typeParameters.isNotEmpty()
+      if (disabledGeneric && classSymbol.hasAnyAnnotation(options.contributesBindingAnnotations)) {
+        return@analyze
+      }
+
       val kind = classSymbol.contributionKind(options)
       val replaces =
         classSymbol.annotations
@@ -950,6 +971,7 @@ internal class FileShardBuilder(
         symbol,
         type,
         options,
+        cacheDependencies::add,
         originClassId = originClassId,
         contributionScopes = contributionScopes,
         containerId = containerId,
@@ -958,14 +980,12 @@ internal class FileShardBuilder(
       )
   }
 
-  /** Annotation declarations own qualifier, scope, and map-key defaults used in this shard. */
+  /** Annotation declarations own the roles and defaults used in this shard. */
   private fun KaSession.recordAnnotationDependencies(
     annotated: KaAnnotated,
     useSite: com.intellij.psi.PsiElement?,
   ) {
     val useSiteFile = useSite?.containingFile
-    val metadataAnnotations =
-      options.qualifierAnnotations + options.scopeAnnotations + options.mapKeyAnnotations
     annotated.forEachBindingAnnotation { annotation ->
       checkCanceled()
       val annotationClassId = annotation.classId ?: return@forEachBindingAnnotation
@@ -989,12 +1009,49 @@ internal class FileShardBuilder(
         }
       }
 
-      if (annotationClass.annotations.none { it.classId in metadataAnnotations }) {
+      // A source annotation can gain a qualifier, scope or map key marker on the next edit.
+      val isCompiled =
+        annotationClass.origin == KaSymbolOrigin.LIBRARY ||
+          annotationClass.origin == KaSymbolOrigin.JAVA_LIBRARY
+      val isMetadata = annotationClass.hasAnyAnnotation(metadataAnnotations)
+      if (isCompiled && !isMetadata) {
         return@forEachBindingAnnotation
       }
 
       val declarationFile = annotationClass.psi?.containingFile ?: return@forEachBindingAnnotation
-      if (declarationFile !== useSiteFile) cacheDependencies += declarationFile
+      if (declarationFile !== useSiteFile) {
+        cacheDependencies += declarationFile
+      }
+
+      if (isMetadata && !isCompiled) {
+        recordNestedAnnotationDefaults(annotationClass)
+      }
+    }
+  }
+
+  /** An omitted argument can read defaults from a nested annotation in another file. */
+  private fun KaSession.recordNestedAnnotationDefaults(annotation: KaClassSymbol) {
+    val id = annotation.classId ?: return
+    if (!processedMetadata.add(id)) {
+      return
+    }
+
+    val constructor = annotation.memberScope.constructors.firstOrNull { it.isPrimary } ?: return
+    for (parameter in constructor.valueParameters) {
+      checkCanceled()
+      val type = parameter.returnType.fullyExpandedType as? KaClassType ?: continue
+      val component =
+        if (type.classId == StandardClassIds.Array) {
+          type.typeArguments.singleOrNull()?.type?.fullyExpandedType as? KaClassType
+        } else {
+          type
+        }
+
+      val nested = component?.symbol as? KaClassSymbol ?: continue
+      if (nested.classKind == KaClassKind.ANNOTATION_CLASS) {
+        nested.psi?.containingFile?.let(cacheDependencies::add)
+        recordNestedAnnotationDefaults(nested)
+      }
     }
   }
 }

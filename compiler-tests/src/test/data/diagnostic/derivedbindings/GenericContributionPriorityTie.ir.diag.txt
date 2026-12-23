@@ -1,0 +1,1 @@
+/GenericContributionPriorityTie.kt:20:11: error: [Metro/AmbiguousDerivedBinding] `Cache<String>` matches the generic providers `FirstContributions.ToAppScope.provideFirstAsCache` and `SecondContributions.ToAppScope.provideSecondAsCache`. None of them is more specific than all the others. Add an exact binding for `Cache<String>`, or make one provider's return type more specific.

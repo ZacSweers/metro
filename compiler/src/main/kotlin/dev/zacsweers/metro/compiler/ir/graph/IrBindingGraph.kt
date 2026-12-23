@@ -64,7 +64,6 @@ import dev.zacsweers.metro.compiler.ir.ParentContextReader
 import dev.zacsweers.metro.compiler.ir.annotationArgumentOrDefault
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.canonicalize
-import dev.zacsweers.metro.compiler.ir.getAnnotation
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
 import dev.zacsweers.metro.compiler.ir.hasErrorTypes
 import dev.zacsweers.metro.compiler.ir.implements
@@ -73,8 +72,6 @@ import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isImplicitClassKeySentinel
 import dev.zacsweers.metro.compiler.ir.locationOrNull
-import dev.zacsweers.metro.compiler.ir.originContextOrNull
-import dev.zacsweers.metro.compiler.ir.originOrNull
 import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.padForConsole
 import dev.zacsweers.metro.compiler.ir.rawType
@@ -121,7 +118,6 @@ import org.jetbrains.kotlin.ir.util.isSubtypeOf
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.parentAsClass
-import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.platform.jvm.isJvm
@@ -2321,7 +2317,7 @@ internal class IrBindingGraph(
           append(". Type: ")
           append(binding.diagnosticTypeName)
           if (binding is IrBinding.Provided) {
-            binding.isFromGeneratedContributionImpl()?.let { origin ->
+            binding.providerFactory.contributionProviderOrigin()?.let { origin ->
               append(
                 ". This is a generated contribution provider for ${origin.asFqNameString()}. If that class is the " +
                   "binding you're looking for, annotate the contributing class with `@ExposeImplBinding` to expose" +
@@ -2339,24 +2335,6 @@ internal class IrBindingGraph(
     }
   }
 }
-
-private fun IrBinding.Provided.isFromGeneratedContributionImpl(): ClassId? =
-  with(providerFactory) {
-    // The contribution provider generator stamps the nested contribution interface's `@Origin`
-    // with `context = "contribution_provider"`. Detecting via the annotation context (rather
-    // than an IR `origin` marker) means this also works for precompiled library sources.
-    val nestedContribClass = providerFactory.function.parentClassOrNull ?: return null
-    val originAnno =
-      nestedContribClass.getAnnotation(MetroIds.ClassIds.metroOrigin.asSingleFqName())
-    val originContext = originAnno?.originContextOrNull()
-    val isContribProvider =
-      originContext == MetroIds.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT
-    return if (isContribProvider) {
-      originAnno.originOrNull()
-    } else {
-      null
-    }
-  }
 
 /**
  * A binding that ancestors up to [depth] levels could build the same way. A read of it builds

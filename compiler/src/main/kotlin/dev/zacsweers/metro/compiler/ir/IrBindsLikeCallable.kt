@@ -115,7 +115,7 @@ internal class BindsCallable(
   }
 
   /** Substitutes the container's type parameters through [remapper]. */
-  context(_: IrAnnotationContext)
+  context(_: IrMetroContext)
   fun remapTypes(remapper: TypeRemapper): BindsCallable {
     if (functionTypeArguments != null) {
       reportCompilerBug(
@@ -127,7 +127,7 @@ internal class BindsCallable(
     return BindsCallable(
       callableMetadata = callableMetadata,
       source = source?.remapTypes(remapper),
-      typeKey = typeKey.remapTypes(remapper),
+      typeKey = typeKey.remapContainerBinding(remapper, function),
       rawTarget = rawTarget.remapTypes(remapper),
       parametersLazy = irLazy { parametersLazy.value.remapTypes(remapper) },
       containerTypeRemapper = remapper,
@@ -260,9 +260,6 @@ internal fun MetroSimpleFunction.toBindsCallable(
 ): BindsCallable {
   // Metadata reconstruction restores the container's type parameters for later specialization.
   val sourceFunction = callableMetadata.function
-  val rawTarget = IrContextualTypeKey.from(sourceFunction).typeKey
-  val typeKey =
-    rawTarget.transformIfIntoMultibinding(callableMetadata.annotations, ir, sourceFunction)
   val nonDispatchParameters = sourceFunction.nonDispatchParameters
   val source =
     when (nonDispatchParameters.size) {
@@ -270,6 +267,12 @@ internal fun MetroSimpleFunction.toBindsCallable(
       1 -> IrContextualTypeKey.from(nonDispatchParameters.single()).typeKey
       else -> reportCompilerBug("@Binds declarations should have at most one source parameter: $ir")
     }
+
+  val target = sourceFunction.contributedTarget(source?.type)
+  val rawTarget = IrContextualTypeKey.from(sourceFunction, type = target).typeKey
+  val typeKey =
+    rawTarget.transformIfIntoMultibinding(callableMetadata.annotations, ir, sourceFunction)
+
   return BindsCallable(
     callableMetadata = callableMetadata,
     source = source,
@@ -277,6 +280,31 @@ internal fun MetroSimpleFunction.toBindsCallable(
     rawTarget = rawTarget,
     parametersLazy = irLazy { callableMetadata.function.parameters() },
   )
+}
+
+/**
+ * Metadata for an IR-generated alias can turn `T & Any` into `T`. The implementation's declared
+ * supertype retains the constraint. Use its type arguments in the alias's type parameter scope.
+ */
+context(_: IrMetroContext)
+private fun IrSimpleFunction.contributedTarget(source: IrType?): IrType {
+  if (source == null || typeParameters.isEmpty()) {
+    return returnType
+  }
+
+  if (findAnnotations(MetroIds.ClassIds.metroContribution).none()) {
+    return returnType
+  }
+
+  val owner = source.rawTypeOrNull() ?: return returnType
+  if (!owner.isExternalParent) {
+    return returnType
+  }
+
+  val target = returnType.rawTypeOrNull() ?: return returnType
+  val supertype =
+    owner.superTypes.singleOrNull { it.rawTypeOrNull() == target } ?: return returnType
+  return typeRemapperFor(owner.buildSubstitutionMapFor(source)).remapType(supertype)
 }
 
 context(context: IrMetroContext)

@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.idea.index.graph
 
-import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
@@ -11,6 +10,7 @@ import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.graph.GraphLifecyclePhase
 import dev.zacsweers.metro.idea.checkCanceledEvery
 import dev.zacsweers.metro.idea.hasAnyAnnotation
+import dev.zacsweers.metro.idea.index.AnnotationDependencyRecorder
 import dev.zacsweers.metro.idea.index.CallableBindingView
 import dev.zacsweers.metro.idea.index.GraphInterfaceBinding
 import dev.zacsweers.metro.idea.index.GraphInterfaceSurface
@@ -69,7 +69,7 @@ internal class GraphMemberExtractor(
   private val pointerManager: SmartPointerManager,
   private val bindings: MutableList<KaBinding>,
   private val onDeclarationFile: (PsiFile) -> Unit,
-  private val recordAnnotations: KaSession.(KaAnnotated, PsiElement?) -> Unit,
+  private val recordAnnotations: AnnotationDependencyRecorder,
   private val recordRequestedType: KaSession.(KaType) -> Unit,
 ) {
   private val nonAccessorAnnotations =
@@ -354,8 +354,9 @@ internal class GraphMemberExtractor(
       val declaration = graphCallableReference(view, psi)
       for ((index, parameter) in view.valueParameters.withIndex()) {
         val source = parameter.symbol.psi as? KtElement ?: psi
-        val site = consumedSite(parameter.returnType, parameter.symbol, options)
+        val site = consumedSite(parameter.returnType, parameter.symbol, options, onDeclarationFile)
         recordRequestedType(this, parameter.returnType)
+        recordAnnotations(this, parameter.symbol, source)
         target.consumers +=
           ConsumerEntry(
             ptr(source),
@@ -427,7 +428,7 @@ internal class GraphMemberExtractor(
     target: GraphMemberTarget,
     isOptional: Boolean,
   ) {
-    val site = consumedSite(view.returnType, view.symbol, options)
+    val site = consumedSite(view.returnType, view.symbol, options, onDeclarationFile)
     recordRequestedType(this, view.returnType)
     target.consumers +=
       ConsumerEntry(
@@ -459,7 +460,7 @@ internal class GraphMemberExtractor(
       graphId?.classId
         ?: (declaration as? KtCallableDeclaration)?.containingClassOrObject?.containerClassId()
     var addedBinding = false
-    for (data in callable.bindingData(this, options)) {
+    for (data in callable.bindingData(this, options, onDeclarationFile)) {
       checkCanceled()
       val templates = target.bindingTemplates
       if (templates != null) {
@@ -566,16 +567,23 @@ internal class GraphMemberExtractor(
         ?: symbol.valueParameters.single().returnType
     val targetType = targetParameterType.fullyExpandedType as? KaClassType ?: return
     val targetSymbol = targetType.symbol as? KaNamedClassSymbol ?: return
-    for (owner in memberInjectOwners(targetSymbol, onDeclarationFile)) {
+    for (owner in memberInjectOwners(targetSymbol)) {
       checkCanceled()
       owner.classId?.let(injectedMemberOwnerIds::add)
     }
     for (site in
-      memberInjectSites(targetType, options) { dependencyType ->
+      memberInjectSites(targetType, options, onDeclarationFile) { dependencyType ->
         checkCanceled()
         recordRequestedType(this, dependencyType)
       }) {
       checkCanceled()
+      // The graph owns a copy of the injected member's request.
+      val declaration = site.declaration as? KtDeclaration
+      val annotated = declaration?.symbol as? KaAnnotated
+      if (annotated != null) {
+        recordAnnotations(this, annotated, declaration)
+      }
+
       val contextKey = site.key
       targetConsumers +=
         ConsumerEntry(
@@ -607,6 +615,7 @@ internal class GraphMemberExtractor(
         symbol,
         type,
         options,
+        onDeclarationFile,
         containerId = containerId,
         graphId = graphId,
       )

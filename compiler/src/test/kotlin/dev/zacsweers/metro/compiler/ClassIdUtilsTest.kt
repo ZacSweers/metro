@@ -131,6 +131,60 @@ class ClassIdUtilsTest {
   }
 
   @Test
+  fun `ordinary holders and their containers keep their names`() {
+    val source = classId("OuterInner")
+    val scope = classId("AppScope")
+    val holder = MetroContributions.holderClassId(source, 150)
+
+    assertThat(holder).isEqualTo(classId("OuterInnerContributions"))
+    assertThat(MetroContributions.containerObjectClassId(source, scope, 150))
+      .isEqualTo(classId("OuterInnerContributions.ToAppScope"))
+    assertThat(MetroContributions.holderClassId(classId("Outer.Inner"), 150)).isNotEqualTo(holder)
+  }
+
+  @Test
+  fun shortenedScopedWrappersKeepDistinctFactoryNames() {
+    val limit = 96
+    val source = classId("Store".repeat(40))
+    val scope = classId("AppScope")
+    val container = MetroContributions.containerObjectClassId(source, scope, limit)
+
+    // The suffix can disappear when the complete factory name exceeds the class name limit.
+    fun factory(wrapsSingleBinding: Boolean): ClassId {
+      val function =
+        contributionProviderFunctionName(
+          parentClassId = container,
+          legacyName = "provide${source.shortClassName}AsReader",
+          contributingClassId = source,
+          scopeClassId = scope,
+          kind = "binding",
+          boundClassId = classId("Reader"),
+          nullable = false,
+          boundType = { null },
+          qualifier = null,
+          mapKey = null,
+          maxBytes = limit,
+          wrapsSingleBinding = wrapsSingleBinding,
+        )
+
+      return providerFactoryClassId(container, function, limit)
+    }
+
+    assertThat(factory(wrapsSingleBinding = true)).isNotEqualTo(factory(wrapsSingleBinding = false))
+  }
+
+  @Test
+  fun `shortened nested holders distinguish names with equal String hashes`() {
+    val outer = "Outer".repeat(30)
+    val first = classId("$outer.Aa")
+    val second = classId("$outer.BB")
+    assertThat(first.asString().hashCode()).isEqualTo(second.asString().hashCode())
+
+    assertThat(MetroContributions.holderClassId(first, 96))
+      .isNotEqualTo(MetroContributions.holderClassId(second, 96))
+  }
+
+  @Test
   fun `the minimum budget reserves the complete contribution hierarchy`() {
     val limit = 96
     val source = classId("Outer" + "Source".repeat(35) + ".Inner" + "Source".repeat(35))

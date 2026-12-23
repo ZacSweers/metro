@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.MetroIds
+import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension.ContributionTarget
@@ -58,8 +59,11 @@ import dev.zacsweers.metro.compiler.fir.scopeArgument
 import dev.zacsweers.metro.compiler.fir.substitutor
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.graph.identity.typeIdentity
+import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.reportCompilerBug
+import dev.zacsweers.metro.compiler.reserveName
+import dev.zacsweers.metro.compiler.syntheticScopedQualifierName
 import dev.zacsweers.metro.compiler.withImplicitClassKey
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.descriptors.ClassKind
@@ -94,6 +98,8 @@ import org.jetbrains.kotlin.fir.plugin.createTopLevelClass
 import org.jetbrains.kotlin.fir.references.impl.FirSimpleNamedReference
 import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.resolve.defaultType
+import org.jetbrains.kotlin.fir.resolve.providers.dependenciesSymbolProvider
+import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.resolve.substitution.substitutorByMap
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
@@ -120,6 +126,13 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.types.ConstantValueKind
 import org.jetbrains.kotlin.types.Variance
 
+/** Check sources and dependencies separately. The combined provider can re-enter generation. */
+internal fun FirSession.contributionHolderClassId(origin: ClassId): ClassId =
+  MetroContributions.holderClassId(origin, metroFirBuiltIns.options.maxGeneratedClassNameLength) {
+    firProvider.getFirClassifierByFqName(it) != null ||
+      dependenciesSymbolProvider.getClassLikeSymbolByClassId(it) != null
+  }
+
 // TODO a bunch of this could probably be cleaned up now that the functions are generated in IR
 /**
  * Generates `@MetroContribution`-annotated nested contribution classes for
@@ -132,36 +145,75 @@ internal class ContributionsFirGenerator(
   private val externalExtensions: List<MetroFirDeclarationGenerationExtension>,
 ) : FirDeclarationGenerationExtension(session) {
 
-  companion object {
-    /** Suffix appended to the contributing class name for the holder class. */
-    /** Prefix for synthetic scoped provider qualifier names. */
-    private const val SCOPED_PROVIDER_PREFIX = "metro_scoped_"
-  }
-
   private val generateContributionProviders: Boolean
     get() = session.metroFirBuiltIns.options.generateContributionProviders
 
   private val maxGeneratedClassNameLength: Int
     get() = session.metroFirBuiltIns.options.maxGeneratedClassNameLength
 
-  /** Selects the bindings for one container in declaration order. */
+  /** FIR must generate the same binding it advertised for each provider name. */
+  private class BindingContributions(
+    val scopeClassId: ClassId,
+    val byName: Map<Name, Contribution.BindingContribution>,
+    val sharedName: Name?,
+  ) {
+    val sharedInstance = sharedName?.let(byName::getValue)
+  }
+
+  private val contributionsByContainer:
+    FirCache<ClassId, BindingContributions?, ContributionsHolder> =
+    session.firCachesFactory.createCache { containerClassId, holder ->
+      holder.bindingContributions(containerClassId)
+    }
+
+  /** Allocate names in declaration order once per container. */
   private fun ContributionsHolder.bindingContributions(
-    scopeClassId: ClassId,
-  ): List<Contribution.BindingContribution> {
-    val contributions = findContributions(contributingClassSymbol) ?: return emptyList()
+    containerClassId: ClassId,
+  ): BindingContributions? {
+    val scopeClassId = scopeForContainer(containerClassId) ?: return null
+    val contributions = findContributions(contributingClassSymbol).orEmpty()
     val resolver = typeResolverFactory.create(contributingClassSymbol)
-    return contributions.filterIsInstance<Contribution.BindingContribution>().filter {
+    val allBindings = contributions.filterIsInstance<Contribution.BindingContribution>()
+    val bindings = allBindings.filter {
       it.annotation.resolvedScopeClassId(session, resolver) == scopeClassId
     }
+
+    // A graph can combine scopes even when each has just one binding.
+    val shareInstance = allBindings.size > 1 && contributingClassSymbol.isScoped()
+    val sharedName =
+      if (shareInstance && bindings.isNotEmpty()) {
+        syntheticScopedFunctionName(contributingClassSymbol, containerClassId, scopeClassId)
+      } else {
+        null
+      }
+
+    val byName = buildMap {
+      val names = NameAllocator(mode = NameAllocator.Mode.COUNT)
+      if (sharedName != null) {
+        names.reserveName(sharedName)
+        put(sharedName, allBindings.first())
+      }
+
+      for (binding in bindings) {
+        val name =
+          providesFunctionName(
+            binding,
+            contributingClassSymbol,
+            containerClassId,
+            scopeClassId,
+            wrapsSingleBinding = sharedName != null && bindings.size == 1,
+          )
+
+        put(names.newGeneratedName(name), binding)
+      }
+    }
+
+    return BindingContributions(scopeClassId, byName, sharedName)
   }
 
   /** Whether a contributing class is scoped (has a scope annotation like @SingleIn). */
   private fun FirClassSymbol<*>.isScoped(): Boolean =
     resolvedCompilerAnnotationsWithClassIds.scopeAnnotations(session).any()
-
-  /** Synthetic qualifier name for scoped instance sharing. */
-  private fun syntheticScopedQualifierName(contributingClassId: ClassId): String =
-    "$SCOPED_PROVIDER_PREFIX${contributingClassId.asString()}"
 
   /** Synthetic function name for scoped instance provider. */
   private fun syntheticScopedFunctionName(
@@ -183,10 +235,6 @@ internal class ContributionsFirGenerator(
       mapKey = null,
       maxBytes = maxGeneratedClassNameLength,
     )
-
-  /** Bindings for a scoped class share an instance within the same container. */
-  private fun List<Contribution.BindingContribution>.needsSyntheticScopedProvider(): Boolean =
-    size > 1 && first().annotatedType.isScoped()
 
   private val typeResolverFactory
     get() = session.metroFirCaches.typeResolverFactory
@@ -234,18 +282,14 @@ internal class ContributionsFirGenerator(
         session,
         session.classIds.allContributesAnnotations,
       )
-    return buildMap {
-      for (annotation in annotations) {
-        val scope = annotation.resolvedScopeClassId(session, resolver) ?: continue
-        val classId =
-          MetroContributions.containerObjectClassId(
-            contributingClassId,
-            scope,
-            maxGeneratedClassNameLength,
-          )
-        putIfAbsent(classId, scope)
-      }
-    }
+    val scopes = annotations.mapNotNullToSet { it.resolvedScopeClassId(session, resolver) }
+
+    return MetroContributions.containerScopes(
+      contributingClassId,
+      session.contributionHolderClassId(contributingClassId),
+      scopes,
+      maxGeneratedClassNameLength,
+    )
   }
 
   private fun ContributionsHolder.scopeForContainer(containerClassId: ClassId): ClassId? =
@@ -320,10 +364,6 @@ internal class ContributionsFirGenerator(
     register(session.predicates.assistedFactoryAnnotationPredicate)
   }
 
-  /** Computes a deterministic holder ClassId from a contributing class. No scope resolution. */
-  private fun holderClassId(contributingClassId: ClassId): ClassId =
-    MetroContributions.holderClassId(contributingClassId, maxGeneratedClassNameLength)
-
   @ExperimentalTopLevelDeclarationsGenerationApi
   override fun getTopLevelClassIds(): Set<ClassId> {
     if (!generateContributionProviders) return emptySet()
@@ -337,7 +377,7 @@ internal class ContributionsFirGenerator(
         .filterIsInstance<FirClassSymbol<*>>()
 
     return contributingClasses.mapTo(mutableSetOf()) { contributingClass ->
-      val classId = holderClassId(contributingClass.classId)
+      val classId = session.contributionHolderClassId(contributingClass.classId)
       topLevelContributionHolders.getOrCompute(classId) {
         ContributionsHolder(
           contributingClassId = contributingClass.classId,
@@ -456,30 +496,11 @@ internal class ContributionsFirGenerator(
     ) {
       val holderClassId = classSymbol.classId.outerClassId ?: return emptySet()
       val holderInfo = getHolder(holderClassId) ?: return emptySet()
-      val scopeClassId = holderInfo.scopeForContainer(classSymbol.classId) ?: return emptySet()
-      val contributions = holderInfo.bindingContributions(scopeClassId)
+      val contributions =
+        contributionsByContainer.getValue(classSymbol.classId, holderInfo) ?: return emptySet()
       return buildSet {
         add(SpecialNames.INIT)
-        // Add synthetic scoped provider function if needed
-        if (contributions.needsSyntheticScopedProvider()) {
-          add(
-            syntheticScopedFunctionName(
-              holderInfo.contributingClassSymbol,
-              classSymbol.classId,
-              scopeClassId,
-            ),
-          )
-        }
-        for (contribution in contributions) {
-          add(
-            providesFunctionName(
-              contribution,
-              holderInfo.contributingClassSymbol,
-              classSymbol.classId,
-              scopeClassId,
-            ),
-          )
-        }
+        addAll(contributions.byName.keys)
       }
     }
 
@@ -522,26 +543,16 @@ internal class ContributionsFirGenerator(
 
     val holderClassId = context.owner.classId.outerClassId ?: return emptyList()
     val holderInfo = getHolder(holderClassId) ?: return emptyList()
-    val scopeClassId = holderInfo.scopeForContainer(context.owner.classId) ?: return emptyList()
+    val contributions =
+      contributionsByContainer.getValue(context.owner.classId, holderInfo) ?: return emptyList()
+    val matchingContribution = contributions.byName[callableId.callableName] ?: return emptyList()
 
-    val contributingClassSymbol = holderInfo.contributingClassSymbol
-    val contributions = holderInfo.bindingContributions(scopeClassId)
-    val useSyntheticScoped = contributions.needsSyntheticScopedProvider()
-
-    // Check if this is the synthetic scoped provider function
-    if (
-      useSyntheticScoped &&
-        callableId.callableName ==
-          syntheticScopedFunctionName(contributingClassSymbol, context.owner.classId, scopeClassId)
-    ) {
-      return listOf(generateSyntheticScopedFunction(context, contributions.first(), callableId))
+    if (callableId.callableName == contributions.sharedName) {
+      return listOf(generateSyntheticScopedFunction(context, matchingContribution, callableId))
     }
 
-    val matchingContribution =
-      contributions.find {
-        providesFunctionName(it, contributingClassSymbol, context.owner.classId, scopeClassId) ==
-          callableId.callableName
-      } ?: return emptyList()
+    val contributingClassSymbol = holderInfo.contributingClassSymbol
+    val sharedInstance = contributions.sharedInstance
 
     // Resolve bound type for the return type
     val boundType =
@@ -550,7 +561,7 @@ internal class ContributionsFirGenerator(
         ?.coneTypeOrNull ?: contributingClassSymbol.defaultType()
 
     val function =
-      if (useSyntheticScoped) {
+      if (sharedInstance != null) {
         // Each wrapper requests the same qualified scoped instance.
         val qualifierName = syntheticScopedQualifierName(contributingClassSymbol.classId)
         generateContributionFunction(
@@ -562,7 +573,7 @@ internal class ContributionsFirGenerator(
             val param =
               buildSimpleValueParameter(
                   name = MetroIds.Names.instance,
-                  type = syntheticScopedType(contributions.first()).toFirResolvedTypeRef(),
+                  type = syntheticScopedType(sharedInstance).toFirResolvedTypeRef(),
                   containingFunctionSymbol = this.symbol,
                 )
                 .apply {
@@ -613,7 +624,7 @@ internal class ContributionsFirGenerator(
       if (matchingContribution !is Contribution.ContributesIntoSetBinding) {
         add(
           buildMetroContributionAnnotation(
-            buildClassReference(session, scopeClassId),
+            buildClassReference(session, contributions.scopeClassId),
             matchingContribution.annotation.priority(session),
           ),
         )
@@ -671,7 +682,7 @@ internal class ContributionsFirGenerator(
       }
 
       // Scope annotation only on direct provides (not wrappers — the synthetic handles scoping)
-      if (!useSyntheticScoped) {
+      if (sharedInstance == null) {
         contributingClassSymbol.resolvedCompilerAnnotationsWithClassIds
           .scopeAnnotations(session)
           .firstOrNull()
@@ -768,9 +779,9 @@ internal class ContributionsFirGenerator(
 
   /**
    * A synthetic scoped provider uses `Any?` for a non-generic class. For a generic class it uses
-   * the first bound type in the container's scope. FIR checks that this type carries every class
-   * type parameter. Metro can then infer the type arguments without exposing an internal class in
-   * the public signature.
+   * the first bound type across all scopes. FIR checks that this type carries every class type
+   * parameter. Metro can then infer the type arguments without exposing an internal class in the
+   * public signature.
    */
   private fun syntheticScopedType(contribution: Contribution.BindingContribution): ConeKotlinType {
     val contributingClassSymbol = contribution.annotatedType
@@ -896,12 +907,13 @@ internal class ContributionsFirGenerator(
     }
   }
 
-  /** Compute a unique function name for a binding contribution. */
+  /** Suggest a provider name within the configured factory name limit. */
   private fun providesFunctionName(
     contribution: Contribution.BindingContribution,
     contributingClassSymbol: FirClassSymbol<*>,
     containerClassId: ClassId,
     scopeClassId: ClassId,
+    wrapsSingleBinding: Boolean,
   ): Name {
     val baseName = contributingClassSymbol.classId.contributionSimpleName()
 
@@ -949,6 +961,7 @@ internal class ContributionsFirGenerator(
     return contributionProviderFunctionName(
       parentClassId = containerClassId,
       legacyName = "$prefix$baseName$boundSuffix$annotationSuffix",
+      wrapsSingleBinding = wrapsSingleBinding,
       contributingClassId = contributingClassSymbol.classId,
       scopeClassId = scopeClassId,
       kind =
@@ -1371,7 +1384,7 @@ internal class ContributionsFirGenerator(
   }
 
   private fun buildNamedAnnotation(name: String): FirAnnotation {
-    val classId = ClassId(MetroIds.FqNames.metroRuntimePackage, Name.identifier("Named"))
+    val classId = MetroIds.ClassIds.metroNamed
     val namedSymbol =
       session.symbolProvider.getClassLikeSymbolByClassId(classId) as FirRegularClassSymbol
     return buildSimpleAnnotation { namedSymbol }
