@@ -102,10 +102,10 @@ internal fun contributionProviderFunctionName(
       1L +
       factorySuffix.length +
       GENERATED_COMPANION_NAME_BYTES
-  // FIR includes up to two unsigned decimal annotation hashes. IR's legacy allocator can append
-  // an Int counter and uses "provides" rather than "provide" for plain bindings. Use the same
-  // conservative projection in both paths, including those legacy disambiguators, so one path
-  // cannot retain a short spelling while the other has already switched to a hashed name.
+  // Both allocators can append an Int counter.
+  // FIR can include two unsigned decimal annotation hashes.
+  // IR spells the plain binding prefix "provides".
+  // Reserve the same space in both paths so they switch to hashed names together.
   val legacyDisambiguatorBytes =
     if (kind == "scoped") {
       0

@@ -9,6 +9,8 @@ import dev.zacsweers.metro.compiler.capitalizeUS
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.joinSimpleNamesAndTruncate
 import dev.zacsweers.metro.compiler.truncate
+import okio.utf8Size
+import org.jetbrains.kotlin.backend.common.serialization.cityHash64
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
@@ -105,42 +107,86 @@ public object MetroContributions {
   }
 
   /**
-   * Computes the [ClassId] of the contribution provider holder class for a given contributing
-   * class. The holder is a top-level abstract class named `<ClassName>Contributions`.
+   * Only a top-level contributor with an available name that fits the byte limit can use
+   * `<ClassName>Contributions`. Other holders keep a suffix derived from the full class ID.
    */
-  internal fun holderClassId(contributingClassId: ClassId, maxBytes: Int): ClassId {
-    val originalName =
-      contributingClassId.relativeClassName.pathSegments().joinToString("") { it.asString() }
-    return ClassId(
-        contributingClassId.packageFqName,
-        Name.identifier(originalName + CONTRIBUTIONS_SUFFIX),
-      )
-      .truncate(
-        maxLength = maxBytes,
-        reservedNestedBytes = holderReservedBytes,
-        hashSource = "contribution-holder:${contributingClassId.asString()}",
-        requiredSuffix = CONTRIBUTIONS_SUFFIX,
-      )
+  internal fun holderClassId(
+    contributingClassId: ClassId,
+    maxBytes: Int,
+    isDeclared: (ClassId) -> Boolean = { false },
+  ): ClassId {
+    val holderName =
+      contributingClassId.relativeClassName.pathSegments().joinToString(
+        separator = "",
+        postfix = CONTRIBUTIONS_SUFFIX,
+      ) {
+        it.asString()
+      }
+    val fits = holderName.utf8Size() + holderReservedBytes <= maxBytes
+    if (!contributingClassId.isNestedClass && fits) {
+      val holder = ClassId(contributingClassId.packageFqName, Name.identifier(holderName))
+      if (!isDeclared(holder)) {
+        return holder
+      }
+    }
+
+    // Independent producers need the full suffix even when the readable prefix gets shortened.
+    val identity = "contribution-holder:${contributingClassId.asString()}"
+    var attempt = 0
+    while (true) {
+      val suffix = "_" + "$identity:${attempt++}".cityHash64().toHexString()
+      val name = Name.identifier("$holderName$suffix")
+      val holder =
+        ClassId(contributingClassId.packageFqName, name)
+          .truncate(
+            maxLength = maxBytes,
+            reservedNestedBytes = holderReservedBytes,
+            requiredSuffix = suffix,
+          )
+      if (!isDeclared(holder)) {
+        return holder
+      }
+    }
   }
 
-  /**
-   * Computes the [ClassId] of a per-scope container object inside the holder class. The container
-   * name is `To<ScopeShortName>`.
-   */
+  /** Allocate names in stable scope order. Check the final IDs since shortening can collide too. */
+  internal fun containerScopes(
+    contributingClassId: ClassId,
+    holder: ClassId,
+    scopes: Set<ClassId>,
+    maxBytes: Int,
+  ): Map<ClassId, ClassId> = buildMap {
+    for (scope in scopes.sortedBy { it.asString() }) {
+      var attempt = 0
+      do {
+        val id = containerObjectClassId(contributingClassId, scope, maxBytes, holder, attempt++)
+      } while (putIfAbsent(id, scope) != null)
+    }
+  }
+
+  /** The first candidate is `To<ScopeShortName>`. Resolve collisions with the full scope ID. */
   internal fun containerObjectClassId(
     contributingClassId: ClassId,
     scopeClassId: ClassId,
     maxBytes: Int,
+    holder: ClassId = holderClassId(contributingClassId, maxBytes),
+    attempt: Int = 0,
   ): ClassId {
-    val holder = holderClassId(contributingClassId, maxBytes)
     val scopeShortName = scopeClassId.shortClassName.asString()
+    val identity =
+      "contribution-container:${contributingClassId.asString()}:${scopeClassId.asString()}"
     return holder
       .createNestedClassId(Name.identifier("To$scopeShortName"))
       .truncate(
         maxLength = maxBytes,
         reservedNestedBytes = containerReservedBytes,
         hashSource =
-          "contribution-container:${contributingClassId.asString()}:${scopeClassId.asString()}",
+          if (attempt == 0) {
+            identity
+          } else {
+            "$identity:$attempt"
+          },
+        forceHash = attempt > 0,
       )
   }
 }
