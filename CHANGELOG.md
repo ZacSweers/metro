@@ -47,6 +47,7 @@ Changelog
 - **[FIR/IR]** Share a scoped class's instance across generated providers when a graph combines scopes. Factory names changed for scopes with one binding from that class. Recompile affected libraries and graphs together.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[IR]** Fix a compiler crash when a constructor or `@Provides` function uses both a default argument and a suspend binding.
 - **[IR]** Fix a compiler crash when a suspend or reified provider takes the same dependency more than once.
 - **[IR]** Fix a compiler crash when a suspend provider takes a generic graph dependency.
 - **[IR]** Fix KLIB qualifier checks for repeated dependencies, assisted arguments and generic constructors.
