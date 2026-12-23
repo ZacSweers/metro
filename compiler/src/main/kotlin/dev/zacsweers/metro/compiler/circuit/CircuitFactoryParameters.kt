@@ -37,6 +37,8 @@ internal sealed interface CircuitFactoryTarget {
   /** The ClassId of the factory to generate. */
   val factoryClassId: ClassId
   val screenType: ClassId
+  /** The scope ClassId from @CircuitInject. */
+  val scopeClassId: ClassId
   val factoryType: FactoryType?
   val instantiationType: InstantiationType
   /** One entry per source parameter, including arguments supplied by Circuit. */

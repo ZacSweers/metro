@@ -590,8 +590,7 @@ internal data class CircuitFirFactoryTarget(
   override val factoryClassId: ClassId,
   /** The screen type from @CircuitInject. */
   override val screenType: ClassId,
-  /** The scope ClassId from @CircuitInject. */
-  val scopeClassId: ClassId,
+  override val scopeClassId: ClassId,
   /** Stored for deferred population. Null for function targets. */
   internal val classSymbol: FirClassSymbol<*>?,
   override val instantiationType: InstantiationType,

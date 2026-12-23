@@ -1016,6 +1016,9 @@ private class CircuitIrFactoryTarget(
   val originalFunctionSymbol: IrSimpleFunctionSymbol? = null,
   val qualifier: IrConstructorCall?,
 ) : CircuitFactoryTarget {
+  override val scopeClassId: ClassId
+    get() = scopeClass.owner.classIdOrFail
+
   val originalParameters =
     (originalConstructorSymbol?.owner ?: originalFunctionSymbol?.owner)?.regularParameters.orEmpty()
 
