@@ -42,6 +42,7 @@ Changelog
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IDEA]** Clear stale Metro labels in Find Usages after source edits and graph refreshes.
+- **[IDEA]** Fix false unused warnings for graph lifecycle callbacks and Dagger’s `@BindsOptionalOf` declarations.
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
 - **[IDEA]** Invalid Metro options in one module no longer block indexing in other modules.
 - **[IDEA]** Keep array component types and dimensions when matching qualifiers and map keys.

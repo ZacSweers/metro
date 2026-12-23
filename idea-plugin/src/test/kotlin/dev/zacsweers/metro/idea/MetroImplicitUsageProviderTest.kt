@@ -835,6 +835,64 @@ class MetroImplicitUsageProviderTest : BasePlatformTestCase() {
     }
   }
 
+  fun testUnusedDeclarationHighlightingRespectsGraphCallbacks() {
+    myFixture.configureMetroFile(
+      """
+      annotation class OnGraphInit
+
+      @OptIn(ExperimentalMetroApi::class)
+      @DependencyGraph interface Graph : CloseableGraph {
+        @dev.zacsweers.metro.OnGraphInit fun start() {}
+        @OnGraphClose fun stop() {}
+        @OnGraphInit fun unrelated() {}
+      }
+      """,
+    )
+
+    assertEquals(setOf("unrelated"), unusedFunctions())
+  }
+
+  fun testUnusedDeclarationHighlightingRespectsDaggerOptionalBindings() {
+    project.setMetroOptions("enable-dagger-runtime-interop" to "true")
+    configureOptionalBinding()
+
+    assertEquals(setOf("unrelated"), unusedFunctions())
+  }
+
+  fun testUnusedDeclarationHighlightingWithoutDaggerInterop() {
+    configureOptionalBinding()
+
+    assertEquals(setOf("optionalService", "unrelated"), unusedFunctions())
+  }
+
+  private fun configureOptionalBinding() {
+    myFixture.addFileToProject(
+      "dagger/BindsOptionalOf.kt",
+      "package dagger\n\nannotation class BindsOptionalOf",
+    )
+    myFixture.configureMetroFile(
+      """
+      annotation class BindsOptionalOf
+      interface Service
+
+      @BindingContainer interface Services {
+        @dagger.BindsOptionalOf fun optionalService(): Service
+        @BindsOptionalOf fun unrelated(): Service
+      }
+      """,
+    )
+  }
+
+  /** Run the unused-symbol inspection once the Metro index is ready for highlighting. */
+  private fun unusedFunctions(): Set<String> {
+    myFixture.enableInspections(UnusedSymbolInspection())
+    project.service<MetroResolutionService>().awaitIndex(myFixture.file)
+    return myFixture
+      .doHighlighting(HighlightSeverity.WARNING)
+      .filter { it.description == """Function "${it.text}" is never used""" }
+      .mapTo(mutableSetOf()) { it.text }
+  }
+
   fun testUnusedDeclarationHighlightingRespectsSecondaryInjectConstructors() {
     myFixture.enableInspections(UnusedSymbolInspection())
     myFixture.configureByText(
