@@ -260,7 +260,7 @@ kotlin generate-projects.main.kts --mode metro
 # Results are saved to startup-jvm/build/results/jmh/
 ```
 
-`graphCreationAndInitialization` creates the graph and initializes it by accessing all multibindings.
+`graphCreationAndInitialization` creates a fresh graph in a warmed JVM and reads both sets. The harness consumes the graph. R8 can optimize unused set results.
 
 ### JVM Startup Benchmarks (R8 Minified)
 
@@ -276,10 +276,42 @@ The R8 benchmark runs the same JMH method against an optimized and minified JAR.
 The `:startup-jvm:minified-jar` module:
 
 - Takes the `:app:component` classes and all dependencies
-- Runs R8 with optimization flags (`-allowaccessmodification`, `-repackageclasses`)
-- Keeps only the `createAndInitialize()` entry point and `AppComponent` interface
+- Allows R8 to change access modifiers and preserves names
+- Keeps `createAndInitialize()` and the runtime trace hook for the combined benchmark
 
 The `:startup-jvm-minified` module then runs the JMH benchmark against this JAR.
+
+### JVM startup phases
+
+Generate a phase workload and run JMH directly. The normal startup runner and CI keep the combined workload and its original R8 rules.
+
+```bash
+kotlin generate-projects.main.kts --mode metro --count 20 --seed 1 --startup-phases small
+./gradlew :startup-jvm:jmh :startup-jvm-minified:jmh
+```
+
+| Workload | What the graph resolves |
+| --- | --- |
+| `sets` | The combined benchmark plus separate creation and set reads. JMH consumes both sets in the new methods. Available for all JVM modes. |
+| `small` | A 15-node binary tree |
+| `wide` | A 2,047-node binary tree |
+| `diamond` | Two branches that share one scoped leaf |
+| `sparse` | The small tree with 99 scoped entry points left untouched |
+
+The four scalar workloads use Metro. Independent graphs isolate direct access, deferred access, map reads and extension creation. The escaped provider outlives setup. The map invocation benchmark calls both entry providers from a previously resolved map.
+
+Each first access uses one fresh graph per single shot after 10,000 warmup shots. Setup creates the graph outside the sample. First invocation also acquires the provider in setup. Warm reads reuse one graph. Each `processFirst` sample creates and reads one graph in a fresh JVM with no warmup. JVM launch time falls outside the sample.
+
+The generator adds three phase helpers to the unoptimized app component. Only phase runs keep these entry points after R8. Use the same generator and R8 rules on both refs when comparing size or timing. Match the workload fingerprint, JDK, classpath and JVM flags.
+
+Run allocation and HotSpot diagnostics separately from timing. The GC profiler can include setup allocations.
+
+```bash
+java -jar startup-jvm/build/libs/*-jmh.jar warmScalarResolution -prof gc
+java -jar startup-jvm/build/libs/*-jmh.jar warmScalarResolution -jvmArgsAppend "-XX:+UnlockDiagnosticVMOptions -XX:+PrintCompilation -XX:+PrintInlining"
+```
+
+To restore the combined benchmark, regenerate the project without `--startup-phases`.
 
 ### Multiplatform Startup Benchmarks (kotlinx-benchmark)
 

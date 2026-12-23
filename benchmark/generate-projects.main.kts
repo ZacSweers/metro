@@ -62,6 +62,19 @@ class GenerateProjectsCommand : CliktCommand() {
       )
       .flag(default = false)
 
+  /** Scalar workloads have their own graphs. SETS exercises the existing application graph. */
+  private enum class StartupShape {
+    SETS,
+    SMALL,
+    WIDE,
+    DIAMOND,
+    SPARSE,
+  }
+
+  private val startupShape by
+    option("--startup-phases", help = "Run the JVM phase benchmarks for this workload.")
+      .enum<StartupShape>(ignoreCase = true)
+
   private val enableReports by
     option("--enable-reports", help = "Enable Metro graph reports for debugging (Metro mode only).")
       .flag(default = false)
@@ -111,6 +124,21 @@ class GenerateProjectsCommand : CliktCommand() {
     }
     if (enableRuntimeTracing && multiplatform) {
       throw UsageError("--enable-runtime-tracing is only supported for JVM/Android benchmarks")
+    }
+
+    val shape = startupShape
+    if (shape != null) {
+      if (multiplatform || enableRuntimeTracing) {
+        throw UsageError("--startup-phases requires an untraced JVM workload")
+      }
+
+      if (enableTracing || enableReports) {
+        throw UsageError("Disable compiler tracing and graph reports for --startup-phases")
+      }
+
+      if (shape != StartupShape.SETS && buildMode != BuildMode.METRO) {
+        throw UsageError("Scalar startup phases require --mode metro")
+      }
     }
 
     val modeDesc = if (multiplatform) "$buildMode (multiplatform)" else buildMode.toString()
@@ -545,6 +573,7 @@ class GenerateProjectsCommand : CliktCommand() {
 
     return buildString {
       appendLine("{")
+      startupShape?.let { appendLine("""  "startupShape": "${it.name}",""") }
       appendLine("""  "seed": $seed,""")
       appendLine("""  "moduleCount": ${allModules.size},""")
       appendLine("""  "modulesByLayer": {""")
@@ -2612,7 +2641,126 @@ fun main() {
         }
       }
 
-    sourceFile.writeText(sourceCode.trimIndent())
+    // Android also consumes the JVM target of multiplatform components.
+    sourceFile.writeText(
+      sourceCode.trimIndent() + startupAccessors(pluginsAccess, initializersAccess),
+    )
+
+    startupShape?.let { generateStartupPhases(srcDir, it) }
+  }
+
+  /** Keep the historical entry point intact so phased measurements don't change its call path. */
+  private fun startupAccessors(pluginsAccess: String, initializersAccess: String): String {
+    val create =
+      when (buildMode) {
+        BuildMode.METRO -> {
+          if (enableRuntimeTracing) {
+            """createGraphFactory<AppComponent.Factory>().create(
+    runtimeTracer as? Tracer ?: MetroBenchmarkRuntimeTracing.tracerForGraphInit(false)
+  )"""
+          } else {
+            "createGraph<AppComponent>()"
+          }
+        }
+
+        BuildMode.DAGGER -> "DaggerAppComponent.factory().create()"
+        BuildMode.KOTLIN_INJECT_ANVIL -> "AppComponent::class.create()"
+        BuildMode.KOIN -> "AppComponent(koinApplication<AppKoinApp> { }.koin)"
+        BuildMode.METRO_NOOP,
+        BuildMode.CONTROL -> "createAndInitialize()"
+      }
+
+    val (plugins, initializers) =
+      when (buildMode) {
+        BuildMode.METRO,
+        BuildMode.DAGGER -> pluginsAccess to initializersAccess
+        BuildMode.KOTLIN_INJECT_ANVIL -> "graph.allPlugins" to "graph.allInitializers"
+        BuildMode.KOIN -> "graph.getAllPlugins()" to "graph.getAllInitializers()"
+        BuildMode.METRO_NOOP,
+        BuildMode.CONTROL -> "emptySet<Any>()" to "emptySet<Any>()"
+      }
+
+    return """
+/** Creates the component without reading either set. Android owns any supplied tracer. */
+@Suppress("UNUSED_PARAMETER")
+fun createStartupGraph(runtimeTracer: Any?): AppComponent {
+  return $create
+}
+
+// The harness consumes each set separately so R8 can see both results escape.
+@Suppress("UNUSED_PARAMETER")
+fun resolveStartupPlugins(graph: AppComponent): Set<*> = $plugins
+
+@Suppress("UNUSED_PARAMETER")
+fun resolveStartupInitializers(graph: AppComponent): Set<*> = $initializers
+"""
+  }
+
+  /** Keep the phase-only sources and R8 roots out of historical benchmark runs. */
+  private fun generateStartupPhases(srcDir: File, shape: StartupShape) {
+    // Only the set workload also runs the historical combined benchmark.
+    val sources = File("app/component/startup-phases.txt")
+    if (shape == StartupShape.SETS) {
+      sources.writeText("jmh\nsets")
+      return
+    }
+
+    sources.writeText("scalar")
+    File("startup-jvm/fixtures/StartupGraphs.kt").copyTo(File(srcDir, "StartupGraphs.kt"))
+    val nodes =
+      when (shape) {
+        StartupShape.DIAMOND ->
+          """
+@Inject class Node1(left: Node2, right: Node3) : StartupNode(left, right)
+@Inject class Node2(left: Node4) : StartupNode(left)
+@Inject class Node3(left: Node4) : StartupNode(left)
+@SingleIn(StartupScope::class) @Inject class Node4 : StartupNode()
+"""
+        StartupShape.WIDE -> binaryTree(2047)
+        else -> binaryTree(15)
+      }
+
+    // The sparse workload reads one root at startup and leaves 99 scoped entries for later.
+    val laterCount =
+      if (shape == StartupShape.SPARSE) {
+        99
+      } else {
+        0
+      }
+    val later =
+      (1..laterCount).joinToString("\n") {
+        "@SingleIn(StartupScope::class) @Inject class Later$it : StartupNode()"
+      }
+    val accessors = (1..laterCount).joinToString("\n") { "  val later$it: Later$it" }
+
+    File(srcDir, "StartupNodes.kt")
+      .writeText(
+        """
+package dev.zacsweers.metro.benchmark.app.component
+
+import dev.zacsweers.metro.Inject
+import dev.zacsweers.metro.SingleIn
+
+$nodes
+$later
+
+interface LaterEntries {
+$accessors
+}
+""",
+      )
+  }
+
+  /** A complete tree keeps the depth low even when a single accessor constructs many nodes. */
+  private fun binaryTree(size: Int): String {
+    return (1..size).joinToString("\n") { index ->
+      val left = 2 * index
+      if (left > size) {
+        "@Inject class Node$index : StartupNode()"
+      } else {
+        "@Inject class Node$index(left: Node$left, right: Node${left + 1}) : StartupNode(left, right)"
+      }
+    }
   }
 
   fun writeSettingsFile(allModules: List<ModuleSpec>) {
