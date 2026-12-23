@@ -23,12 +23,12 @@ import org.jetbrains.kotlin.ir.declarations.IrTypeParameter
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.util.TypeRemapper
-import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.ir.util.properties
+import org.jetbrains.kotlin.ir.util.simpleFunctions
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.Name
 
@@ -553,7 +553,11 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
             }
           }
       } else {
-        parentClass.getSimpleFunction(function.name.asString())?.owner
+        // A plain overload can share the provider's name.
+        parentClass.simpleFunctions().firstOrNull {
+          it.name == function.name &&
+            it.isAnnotatedWithAny(context.metroSymbols.classIds.providesAnnotations)
+        }
       }
     }
   }

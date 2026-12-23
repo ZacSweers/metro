@@ -33,6 +33,7 @@ import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
+import dev.zacsweers.metro.compiler.ir.parameters.factoryArgumentSlots
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider as wrapTypeInProvider
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
@@ -559,34 +560,15 @@ private constructor(
       val alwaysCallsDirectly = callsSuspendProviderDirectly || isReifiedProvider
       val canBypassFactory = requestsInstance || alwaysCallsDirectly
 
-      // A reified provider requested as a provider holds its dependency providers in temporary
-      // variables, so the wrapping lambda doesn't capture the graph.
+      // Capture the dependency providers before wrapping the call so the lambda can drop the graph.
       val wrapsReifiedCallInProvider = isReifiedProvider && accessType == AccessType.PROVIDER
-      if (wrapsReifiedCallInProvider) {
+      if (wrapsReifiedCallInProvider || callsSuspendProviderDirectly) {
         val heldCall =
-          generateReifiedProviderWithHeldDependencies(
-            binding = binding,
-            providerFactory = providerFactory,
-            contextualTypeKey = contextualTypeKey,
-            fieldInitKey = fieldInitKey,
-            bindingKind = bindingKind,
-          )
-        if (heldCall != null) {
-          return heldCall
-        }
-      }
-
-      // A suspend provider requested as a SuspendProvider holds its dependency providers in
-      // temporary variables, so the wrapping lambda doesn't capture the graph.
-      val wrapsSuspendCallInProvider = callsSuspendProviderDirectly && canBypassFactory
-      if (wrapsSuspendCallInProvider) {
-        val heldCall =
-          generateSuspendProviderWithHeldDependencies(
-            binding = binding,
-            providerFactory = providerFactory,
-            contextualTypeKey = contextualTypeKey,
-            fieldInitKey = fieldInitKey,
-            bindingKind = bindingKind,
+          generateProviderWithHeldDependencies(
+            binding,
+            contextualTypeKey,
+            fieldInitKey,
+            bindingKind,
           )
         if (heldCall != null) {
           return heldCall
@@ -1445,187 +1427,89 @@ private constructor(
         .decorateNewSuspendProvider(contextualTypeKey, binding.diagnosticTypeName)
     }
 
-  private data class FactoryArgument(val expression: IrExpression, val access: AccessType)
-
   /**
-   * The factory's `create()` takes each dependency as a provider in call order. Keep that order so
-   * each temporary variable lines up with the corresponding argument when the reified or suspend
-   * provider invokes the source function.
-   */
-  context(scope: IrBuilderWithScope)
-  private fun factoryArguments(
-    binding: IrBinding.Provided,
-    providerFactory: ProviderFactory,
-    fieldInitKey: IrTypeKey?,
-  ): List<FactoryArgument?> =
-    providerFactory.createArguments(binding.typeKey) { createFunction, params ->
-      val arguments = generateBindingArguments(params, createFunction, binding, fieldInitKey)
-
-      // A generated helper can take the container receiver as a regular instance argument.
-      val parameters = callOrderedParams(params, binding)
-      arguments.mapIndexed { index, expression ->
-        expression?.let { FactoryArgument(it, AccessType.of(parameters[index].contextualTypeKey)) }
-      }
-    }
-
-  /**
-   * Wraps a reified provider call in a provider that doesn't hold the graph.
+   * Wraps a suspend or reified call in a provider that holds only its dependencies.
    *
-   * A reified provider has no usable factory, so the graph wraps a direct call in a lambda. A
-   * dependency read inside that lambda would capture the graph. This reads each dependency's
-   * provider into a temporary variable first. They're the same providers a factory's `create()`
-   * receives, so the lambda holds what a factory instance would hold.
-   *
-   * Generated code looks like:
-   * ```kotlin
-   * val config = this.configProvider
-   * val provider = Provider { Encoders.named<Int>(config()) }
-   * ```
-   *
-   * Returns null when the provider has no dependencies to hold.
-   */
-  context(scope: IrBuilderWithScope)
-  private fun generateReifiedProviderWithHeldDependencies(
-    binding: IrBinding.Provided,
-    providerFactory: ProviderFactory,
-    contextualTypeKey: IrContextualTypeKey,
-    fieldInitKey: IrTypeKey?,
-    bindingKind: String?,
-  ): IrExpression? =
-    with(scope) {
-      val dependencyProviders = factoryArguments(binding, providerFactory, fieldInitKey)
-      if (dependencyProviders.all { it == null }) {
-        return null
-      }
-
-      irBlock {
-        val heldProviders = dependencyProviders.map { provider ->
-          provider?.let { createAndAddTemporaryVariable(it.expression, nameHint = "dependency") }
-        }
-
-        val call =
-          providerFactory.invokeNewInstanceExpression(
-            binding.typeKey,
-            providerFactory.newInstanceName,
-          ) { _, params ->
-            val hasObjectReceiver =
-              params.dispatchReceiverParameter?.type?.rawTypeOrNull()?.isObject == true
-
-            val callParams =
-              if (hasObjectReceiver) {
-                params.nonDispatchParameters
-              } else {
-                params.allParameters
-              }
-
-            if (callParams.size != heldProviders.size) {
-              reportCompilerBug(
-                "Reified provider ${providerFactory.callableId} takes ${callParams.size} " +
-                  "arguments but its factory holds ${heldProviders.size} providers",
-              )
-            }
-
-            callParams.mapIndexed { index, param ->
-              val heldProvider = heldProviders[index] ?: return@mapIndexed null
-              // Each call turns the held provider into what the parameter asks for.
-              typeAsProviderArgument(
-                param.contextualTypeKey,
-                irGet(heldProvider),
-                isAssisted = param.isAssisted,
-                isGraphInstance = param.isGraphInstance,
-                actualAccess = dependencyProviders[index]!!.access,
-              )
-            }
-          }
-
-        +call.toTargetType(
-          actual = AccessType.INSTANCE,
-          contextualTypeKey = contextualTypeKey,
-          // Each provider call must run the provider again.
-          useInstanceFactory = false,
-          bindingKind = bindingKind,
-        )
-      }
-    }
-
-  /**
-   * Wraps a suspend provider call in a `SuspendProvider` that holds only its dependencies.
-   *
-   * The graph calls a suspend provider directly and wraps that call in a suspend lambda. A
-   * dependency read inside that lambda would capture the graph. This reads each dependency's
-   * provider into a temporary variable first. They're the same providers a factory's `create()`
-   * receives, so the lambda holds what a factory instance would hold. An instance receiver is held
-   * as that instance.
+   * A reified provider's factory can't call the inline helper. The graph wraps the helper call in a
+   * lambda. A suspend provider can also call the source function directly. Both lambdas capture the
+   * providers that a factory's `create()` would receive. An instance receiver is held as-is.
    *
    * Generated code looks like:
    * ```kotlin
    * val config = SyncSuspendProvider(this.configProvider)
    * val provider = suspendProvider { provideDatabase(config()) }
+   *
+   * val token = this.tokenProvider
+   * val pair = Provider { Pairs.pair<Int>(token(), token()) }
    * ```
    *
    * Returns null when the provider has no dependencies to hold.
    */
   context(scope: IrBuilderWithScope)
-  private fun generateSuspendProviderWithHeldDependencies(
+  private fun generateProviderWithHeldDependencies(
     binding: IrBinding.Provided,
-    providerFactory: ProviderFactory,
     contextualTypeKey: IrContextualTypeKey,
     fieldInitKey: IrTypeKey?,
     bindingKind: String?,
   ): IrExpression? =
-    with(scope) {
-      val dependencyProviders = factoryArguments(binding, providerFactory, fieldInitKey)
-      if (dependencyProviders.all { it == null }) {
-        return null
+    binding.providerFactory.createArguments(binding.typeKey) { create, parameters ->
+      val dependencies = generateBindingArguments(parameters, create, binding, fieldInitKey)
+      if (dependencies.all { it == null }) {
+        return@createArguments null
       }
 
+      val providerFactory = binding.providerFactory
+      val signature = providerFactory.function.parameters()
+      val slots = signature.factoryArgumentSlots(create, binding.isSuspend)
+
       irBlock {
-        val heldProviders = dependencyProviders.map { provider ->
-          provider?.let { createAndAddTemporaryVariable(it.expression, nameHint = "dependency") }
+        val heldProviders = dependencies.map { expression ->
+          expression?.let { createAndAddTemporaryVariable(it, nameHint = "dependency") }
         }
 
-        // Turns each held provider into what the callee's matching parameter asks for.
+        // Read the held provider separately for each argument in source order.
         fun heldArguments(params: Parameters): List<IrExpression?> {
-          val hasObjectReceiver =
-            params.dispatchReceiverParameter?.type?.rawTypeOrNull()?.isObject == true
-          val callParams =
-            if (hasObjectReceiver) {
-              params.nonDispatchParameters
-            } else {
-              params.allParameters
-            }
-          if (callParams.size != heldProviders.size) {
+          val callParams = callOrderedParams(params, binding)
+          if (slots.size != callParams.size || slots.maxOrNull() != heldProviders.lastIndex) {
             reportCompilerBug(
-              "Suspend provider ${providerFactory.callableId} takes ${callParams.size} " +
-                "arguments but its factory holds ${heldProviders.size} providers",
+              "Provider ${providerFactory.callableId} takes ${callParams.size} arguments " +
+                "from $slots but its factory holds ${heldProviders.size} providers",
             )
           }
+
           return callParams.mapIndexed { index, param ->
-            val heldProvider = heldProviders[index] ?: return@mapIndexed null
+            val slot = slots[index]
+            val heldProvider = heldProviders[slot] ?: return@mapIndexed null
             typeAsProviderArgument(
               param.contextualTypeKey,
               irGet(heldProvider),
               isAssisted = param.isAssisted,
               isGraphInstance = param.isGraphInstance,
-              actualAccess = dependencyProviders[index]!!.access,
+              actualAccess = AccessType.of(parameters.regularParameters[slot].contextualTypeKey),
             )
           }
         }
 
         val call =
-          if (providerFactory.supportsDirectInvocation(node.metroGraphOrFail)) {
+          if (
+            binding.isSuspend && providerFactory.supportsDirectInvocation(node.metroGraphOrFail)
+          ) {
             codegenStats?.run { providerDirectInvocations++ }
-            val realFunction =
+            val sourceFunction =
               providerFactory.realDeclaration?.expectAsOrNull<IrFunction>()
                 ?: providerFactory.function
             irInvoke(
-              callee = realFunction.symbol,
-              args = heldArguments(realFunction.parameters()),
+              callee = sourceFunction.symbol,
+              // The binding has the graph's resolved argument types.
+              args = heldArguments(binding.parameters),
               typeHint = binding.typeKey.type,
-              typeArgs = providerFactory.directCallTypeArguments(realFunction),
+              typeArgs = providerFactory.directCallTypeArguments(sourceFunction),
             )
           } else {
-            codegenStats?.run { providerNewInstanceCalls++ }
+            if (binding.isSuspend) {
+              codegenStats?.run { providerNewInstanceCalls++ }
+            }
+
             providerFactory.invokeNewInstanceExpression(
               binding.typeKey,
               providerFactory.newInstanceName,
@@ -1637,6 +1521,8 @@ private constructor(
         +call.toTargetType(
           actual = AccessType.INSTANCE,
           contextualTypeKey = contextualTypeKey,
+          // Each provider call must run the provider again.
+          useInstanceFactory = false,
           bindingKind = bindingKind,
         )
       }
