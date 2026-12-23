@@ -37,6 +37,8 @@ internal sealed interface CircuitFactoryTarget {
   val screenType: ClassId
   val factoryType: FactoryType?
   val instantiationType: InstantiationType
+  /** One entry per source parameter, including arguments supplied by Circuit. */
+  val parameterSources: List<CircuitParameterSource>
 }
 
 /** Where a generated factory gets an argument for the source constructor or function. */

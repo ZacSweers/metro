@@ -36,11 +36,10 @@ import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.backend.FirMetadataSource
-import org.jetbrains.kotlin.fir.declarations.FirClass
+import org.jetbrains.kotlin.fir.declarations.FirDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataRegistry
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
-import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
 import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGenerationApi
@@ -66,7 +65,6 @@ import org.jetbrains.kotlin.fir.types.FirImplicitTypeRef
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.fir.types.isUnit
-import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
@@ -331,7 +329,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
         }
       }
 
-    constructor.circuitParameterSources = sources
+    constructor.circuitFactoryTargetData = target.copy(parameterSources = sources)
 
     // Copy qualifiers from the same parameters that supplied the factory's types.
     val originalParamsByName = parameters.associateBy { it.name }
@@ -581,8 +579,8 @@ private data class AnnotatedCircuitFunction(
  * Holds all information needed to generate a Circuit factory.
  *
  * Contribution hints can use the screen and scope as soon as the annotation resolves. Each
- * generated class gets its own copy with the factory type. Constructor generation resolves the
- * remaining parameters without changing the metadata attached to the class.
+ * generated class gets its own copy with the factory type. The constructor gets the completed
+ * target once Kotlin has resolved the parameter types. This keeps the class metadata unchanged.
  */
 internal data class CircuitFirFactoryTarget(
   /** The original class that the factory is for (used for @Origin annotation). */
@@ -602,20 +600,13 @@ internal data class CircuitFirFactoryTarget(
   val originalFunctionSymbol: FirFunctionSymbol<*>? = null,
   /** A class target can supply hints before FIR knows whether it implements Presenter or Ui. */
   override val factoryType: FactoryType? = null,
+  override val parameterSources: List<CircuitParameterSource> = emptyList(),
 ) : CircuitFactoryTarget {
   object Attribute : FirDeclarationDataKey()
 }
 
-internal var FirClass.circuitFactoryTargetData: CircuitFirFactoryTarget? by
+private var FirDeclaration.circuitFactoryTargetData: CircuitFirFactoryTarget? by
   FirDeclarationDataRegistry.data(CircuitFirFactoryTarget.Attribute)
 
-internal val IrClass.circuitFactoryTargetData: CircuitFirFactoryTarget?
-  get() = (metadata as? FirMetadataSource.Class)?.fir?.circuitFactoryTargetData
-
-private object CircuitParameterSourcesKey : FirDeclarationDataKey()
-
-private var FirFunction.circuitParameterSources: List<CircuitParameterSource>? by
-  FirDeclarationDataRegistry.data(CircuitParameterSourcesKey)
-
-internal val IrConstructor.circuitParameterSources: List<CircuitParameterSource>?
-  get() = (metadata as? FirMetadataSource.Function)?.fir?.circuitParameterSources
+internal val IrConstructor.circuitFactoryTargetData: CircuitFirFactoryTarget?
+  get() = (metadata as? FirMetadataSource.Function)?.fir?.circuitFactoryTargetData
