@@ -247,7 +247,7 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
 
     private inline fun IrClass.reference(value: (ClassId) -> Value): ProviderValue<Value>? {
       val id = classId ?: return null
-      return ProviderValue.Reference(value(id), isEffectivelyPublic())
+      return ProviderValue.Reference(value(id), id, isEffectivelyPublic())
     }
 
     private fun IrGetField.constPropertyInitializerValue(): ProviderValue<Value>? {

@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.StandardClassIds
+
 /** FIR keeps the source expression. IR keeps the value to copy into the consuming graph. */
 internal sealed interface ProviderValue<out T> {
   val value: T
@@ -9,7 +12,8 @@ internal sealed interface ProviderValue<out T> {
   class Constant<T>(override val value: T) : ProviderValue<T>
 
   /** An object, an enum entry or a class literal requires access to its class. */
-  class Reference<T>(override val value: T, val isPublic: Boolean) : ProviderValue<T>
+  class Reference<T>(override val value: T, val classId: ClassId, val isPublic: Boolean) :
+    ProviderValue<T>
 }
 
 /**
@@ -26,9 +30,16 @@ internal inline fun <T : Any> inlineUnscopedProviderValue(
   }
 
   val result = readValue() ?: return null
-  // A consuming graph can live in a different module.
-  if (result is ProviderValue.Reference && !result.isPublic) {
-    return null
+  if (result is ProviderValue.Reference) {
+    // A consuming graph can live in a different module.
+    if (!result.isPublic) {
+      return null
+    }
+
+    // The Array class ID loses the JVM component type and dimensions.
+    if (result.classId == StandardClassIds.Array) {
+      return null
+    }
   }
 
   return result.value
