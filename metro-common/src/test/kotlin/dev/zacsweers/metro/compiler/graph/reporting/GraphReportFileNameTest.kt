@@ -15,6 +15,13 @@ class GraphReportFileNameTest {
   }
 
   @Test
+  fun `literal hyphens and underscores stay distinct from package separators`() {
+    val names = listOf("a.b.Graph", "a_b.Graph", "a-b.Graph")
+    assertThat(names.map { graphReportFileName(it, "json", "graph-") }).containsNoDuplicates()
+    assertThat(names.map { graphReportFileName(it, "html") }).containsNoDuplicates()
+  }
+
+  @Test
   fun `long graph names fit within the UTF-8 filename limit`() {
     for (graphName in listOf("ChildGraph".repeat(40), "図".repeat(100))) {
       val fileName = graphReportFileName(graphName, "json", "graph-")
