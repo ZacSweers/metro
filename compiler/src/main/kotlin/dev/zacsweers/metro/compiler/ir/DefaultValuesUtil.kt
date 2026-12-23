@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenera
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
+import org.jetbrains.kotlin.ir.builders.irGetObject
 import org.jetbrains.kotlin.ir.builders.irReturn
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationBase
 import org.jetbrains.kotlin.ir.declarations.IrFunction
@@ -20,7 +21,9 @@ import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
 import org.jetbrains.kotlin.ir.util.classId
+import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.patchDeclarationParents
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 
@@ -74,12 +77,23 @@ internal fun copyParameterDefaultValues(
 
       override fun visitGetValue(expression: IrGetValue): IrExpression {
         // Check if the expression is the instance receiver
-        if (expression.symbol == providerFunction?.dispatchReceiverParameter?.symbol) {
+        if (
+          providerFunction != null &&
+            expression.symbol == providerFunction.dispatchReceiverParameter?.symbol
+        ) {
           receiverExpression?.let {
             return it()
           }
+
+          // Factory helpers have no instance parameter for an object binding container.
+          val container = providerFunction.parentAsClass
+          if (container.isObject) {
+            return context.createIrBuilder(providerFunction.symbol).irGetObject(container.symbol)
+          }
+
           return IrGetValueImpl(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, containerParameter!!.symbol)
         }
+
         val index = sourceParameters.indexOfFirst { it.symbol == expression.symbol }
         if (index != -1) {
           val source = sourceParameters[index]

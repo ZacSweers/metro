@@ -91,6 +91,7 @@ Changelog
 - **[IR]** Fix a compiler crash when a suspend or reified provider takes the same dependency more than once.
 - **[IR]** Fix a compiler crash when a suspend provider takes a generic graph dependency.
 - **[IR]** Fix false parameter mismatch errors for repeated dependencies, assisted parameters and generic constructors in compiled KLIBs.
+- **[IR]** Fix a compiler crash when a `@Provides` default argument refers to `this` in an object binding container.
 - **[IR]** Fix a compiler crash when a constructor or `@Provides` function uses both a default argument and a suspend binding.
 - **[IR]** Fix missing-binding errors for generic members inherited by suspend assisted factories.
 - **[IR]** Fix compilation failures when a nested suspend factory uses a type parameter from its enclosing graph.
