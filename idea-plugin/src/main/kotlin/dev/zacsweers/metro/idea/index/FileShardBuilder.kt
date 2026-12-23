@@ -352,7 +352,7 @@ internal class FileShardBuilder(
               target.containingClassOrObject?.containerClassId()
             }
           (target.symbol as? KaAnnotated)?.let { recordAnnotationDependencies(it, target) }
-          val dataEntries = target.bindingData(this, options)
+          val dataEntries = target.bindingData(this, options, cacheDependencies::add)
 
           // A generic function's own type parameters only become concrete in each derived binding.
           // Its parameters that mention them aren't requests on their own.
@@ -950,6 +950,7 @@ internal class FileShardBuilder(
         symbol,
         type,
         options,
+        cacheDependencies::add,
         originClassId = originClassId,
         contributionScopes = contributionScopes,
         containerId = containerId,

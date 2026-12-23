@@ -280,7 +280,7 @@ private fun KaSession.addIncludedContainerCallable(
 ) {
   val source = callable.symbol.psi ?: return
   source.containingFile?.let(cacheDependencies::add)
-  val dataEntries = callable.bindingData(this, options)
+  val dataEntries = callable.bindingData(this, options, cacheDependencies::add)
   if (dataEntries.isEmpty()) return
   val pointer = pointerManager.createSmartPsiElementPointer(source)
   val ownerDependency = containerKey.canonicalContextKey().takeIf { requiresContainerInstance }

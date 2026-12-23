@@ -2,13 +2,16 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.idea
 
+import com.intellij.openapi.command.WriteCommandAction
 import com.intellij.openapi.components.service
+import com.intellij.psi.PsiDocumentManager
 import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import dev.zacsweers.metro.compiler.graph.explanation.BindingReason
 import dev.zacsweers.metro.idea.index.MetroResolutionService
 import dev.zacsweers.metro.idea.model.BindingIndex
 import dev.zacsweers.metro.idea.model.GraphQueryContext
 import dev.zacsweers.metro.idea.model.KaBinding
+import dev.zacsweers.metro.idea.model.KaContextualTypeKey
 import dev.zacsweers.metro.idea.navigation.metroEditorTargets
 import dev.zacsweers.metro.idea.usages.metroUsageRelations
 import org.jetbrains.kotlin.psi.KtFile
@@ -179,6 +182,179 @@ class MetroDerivedBindingResolutionTest : BasePlatformTestCase() {
     assertTrue(checkNotNull(numbers.derivation).boundsVerified)
     // `Plain` isn't a `Number`, so the provider doesn't apply.
     assertEquals(emptyList<KaBinding>(), fixture.bindingsFor("notNumbers"))
+  }
+
+  fun testArgumentEditsRefreshDerivedBindingBounds() {
+    checkBoundEdits("class X")
+  }
+
+  fun testBaseClassEditsRefreshDerivedBindingBounds() {
+    myFixture.addFileToProject("test/X.kt", "package test\nclass X : Base()")
+    checkBoundEdits("open class Base")
+  }
+
+  fun testProviderConstraintEditsRefreshDerivedBindingBounds() {
+    // For a contravariant sink the bound's X must implement Marker.
+    myFixture.addFileToProject("test/Sink.kt", "package test\ninterface Sink<in T>")
+    checkBoundEdits("class X", argument = "Sink<Marker>", bound = "Sink<X>")
+  }
+
+  fun testAliasInputEditsRefreshDerivedBindingBounds() {
+    checkBoundRefresh(
+      """
+      interface Parent
+      interface Box<T> : Parent
+
+      @DependencyGraph interface AppGraph {
+        val parent: Parent
+        @Binds fun alias(box: Box<X>): Parent
+        @Provides fun <T : Marker> provideBox(): Box<T> = error("unused")
+      }
+      """,
+    )
+  }
+
+  fun testIncludedContainerInputEditsRefreshDerivedBindingBounds() {
+    checkBoundRefresh(
+      """
+      interface Box<T>
+
+      @BindingContainer interface Inputs<T> {
+        @Provides fun label(box: Box<T>): String = "label"
+      }
+
+      @DependencyGraph interface AppGraph {
+        val label: String
+        @Provides fun <T : Marker> provideBox(): Box<T> = error("unused")
+
+        @DependencyGraph.Factory interface Factory {
+          fun create(@Includes inputs: Inputs<X>): AppGraph
+        }
+      }
+      """,
+    )
+  }
+
+  fun testGraphInjectorEditsRefreshDerivedBindingBounds() {
+    checkBoundRefresh(
+      """
+      interface Box<T>
+
+      class Target<T> {
+        @Inject lateinit var box: Box<T>
+      }
+
+      @DependencyGraph interface AppGraph {
+        fun inject(target: Target<X>)
+        @Provides fun <T : Marker> provideBox(): Box<T> = error("unused")
+      }
+      """,
+    )
+  }
+
+  fun testAssistedFactoryEditsRefreshDerivedBindingBounds() {
+    checkBoundRefresh(
+      """
+      interface Box<T>
+      class Target<T> @AssistedInject constructor(@Assisted val id: String, val box: Box<T>)
+
+      @AssistedFactory interface Factory {
+        fun create(id: String): Target<X>
+      }
+
+      @DependencyGraph interface AppGraph {
+        val factory: Factory
+        @Provides fun <T : Marker> provideBox(): Box<T> = error("unused")
+      }
+      """,
+    ) { index ->
+      val factory = index.bindings.filterIsInstance<KaBinding.AssistedFactory>().single()
+      index.boxBindingsFor(factory.targetConstructorDependencies.single())
+    }
+  }
+
+  fun testOptionalBindingEditsRefreshDerivedBindingBounds() {
+    project.setMetroOptions(DERIVED_BINDINGS_OPTION, "enable-dagger-runtime-interop" to "true")
+    myFixture.addFileToProject(
+      "dagger/BindsOptionalOf.kt",
+      "package dagger\nannotation class BindsOptionalOf",
+    )
+    checkBoundRefresh(
+      """
+      interface Box<T>
+
+      @BindingContainer interface Bindings {
+        @dagger.BindsOptionalOf fun optionalBox(): Box<X>
+      }
+
+      @DependencyGraph(bindingContainers = [Bindings::class]) interface AppGraph {
+        @Provides fun <T : Marker> provideBox(): Box<T> = error("unused")
+      }
+      """,
+    ) { index ->
+      // The wrapper keeps its dependency even when no consumer requests the optional.
+      val wrapper = index.bindings.filterIsInstance<KaBinding.CustomWrapper>().single()
+      index.boxBindingsFor(wrapper.dependencies.single())
+    }
+  }
+
+  /** A factory or wrapper dependency has a key but no standalone consumer. */
+  private fun BindingIndex.boxBindingsFor(dependency: KaContextualTypeKey): List<KaBinding> {
+    val provider = bindings.single { it.declarationName() == "provideBox" }
+    return listOfNotNull(derivedBindingFor(provider, dependency.typeKey))
+  }
+
+  /** Select the substituted request even when the file also contains a generic container. */
+  private fun bindingsForBoxOfX(index: BindingIndex): List<KaBinding> {
+    val request = index.consumers.single { it.key.renderedType == "test.Box<test.X>" }
+    return index.resolveConsumer(request).uniformBindings.orEmpty()
+  }
+
+  private fun checkBoundEdits(
+    declaration: String,
+    argument: String = "X",
+    bound: String = "Marker",
+  ) {
+    checkBoundRefresh(
+      """
+      interface Box<T>
+
+      @DependencyGraph
+      interface AppGraph {
+        val box: Box<$argument>
+        @Provides fun <T : $bound> provideBox(): Box<T> = error("unused")
+      }
+      """,
+      declaration,
+    ) { index ->
+      val request = index.consumers.single()
+      index.resolveConsumer(request).uniformBindings.orEmpty()
+    }
+  }
+
+  /** X appears only as a type argument. Its source has no Metro annotations. */
+  private fun checkBoundRefresh(
+    source: String,
+    declaration: String = "class X",
+    resolve: (BindingIndex) -> List<KaBinding> = ::bindingsForBoxOfX,
+  ) {
+    val original = "package test\n$declaration"
+    val type = myFixture.addFileToProject("test/Argument.kt", original)
+    val fixture = configure("interface Marker\n$source")
+    assertEquals(emptyList<KaBinding>(), resolve(fixture.index))
+
+    val documents = PsiDocumentManager.getInstance(project)
+    val document = checkNotNull(documents.getDocument(type))
+    val service = project.service<MetroResolutionService>()
+
+    fun bindingsAfterEdit(text: String): List<String?> {
+      WriteCommandAction.runWriteCommandAction(project) { document.setText(text) }
+      documents.commitAllDocuments()
+      return resolve(service.awaitIndex(fixture.file)).map { it.declarationName() }
+    }
+
+    assertEquals(listOf("provideBox"), bindingsAfterEdit("$original : Marker"))
+    assertTrue(bindingsAfterEdit(original).isEmpty())
   }
 
   fun testBoundsWithTypeParametersAndVarianceAreChecked() {
