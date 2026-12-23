@@ -155,16 +155,13 @@ interface ParentGraph {
       field = deps
 
     private val depsServiceProvider: Provider<Service>
-      field = SwitchingProvider<Service>(graph = <this>, id = 0)
+      field = SwitchingProvider<Service>(graph = <this>)
 
     private class SwitchingProvider<T : Any?> : Provider<T> {
       private val graph: Impl
         field = graph
 
-      private val id: Int
-        field = id
-
-      constructor(graph: Impl, id: Int) /* primary */ {
+      constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         /* <init>() */
 
@@ -172,11 +169,7 @@ interface ParentGraph {
 
       override fun invoke(): T {
         return { // BLOCK
-          val tmp0_id: Int = <this>.#id
-          when {
-            EQEQ(arg0 = tmp0_id, arg1 = 0) -> <this>.#graph.#depsInstance.<get-service>() /*as T */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
-          }
+          <this>.#graph.#depsInstance.<get-service>() /*as T */
         }
       }
 
