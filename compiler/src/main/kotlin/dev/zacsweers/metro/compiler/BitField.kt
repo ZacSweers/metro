@@ -90,8 +90,6 @@ internal value class BitField private constructor(private val words: IntArray) {
 
   infix fun xor(other: Int) = this xor BitField(other)
 
-  fun toIntList(): List<Int> = words.asList()
-
   override fun toString(): String {
     return if (words.isEmpty()) {
       "BitField(empty)"
@@ -106,9 +104,6 @@ internal value class BitField private constructor(private val words: IntArray) {
     private val EMPTY_ARRAY = IntArray(0)
 
     fun Int.toBitField() = BitField(this)
-
-    fun fromIntList(ints: List<Int>): BitField =
-      if (ints.isEmpty()) BitField() else BitField(ints.toIntArray())
 
     internal fun fromPackedWords(words: IntArray): BitField =
       if (words.isEmpty()) BitField() else BitField(words)

@@ -2,9 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
-import dev.zacsweers.metro.compiler.BitField.Companion.fromIntList
 import kotlin.test.Test
-import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -79,33 +77,6 @@ class BitFieldTest {
   }
 
   @Test
-  fun `toIntList and fromIntList roundtrip`() {
-    val original = BitField(0).withSet(0).withSet(31).withSet(32).withSet(63).withSet(100)
-    val list = original.toIntList()
-    val restored = fromIntList(list)
-
-    assertTrue(restored.isSet(0))
-    assertTrue(restored.isSet(31))
-    assertTrue(restored.isSet(32))
-    assertTrue(restored.isSet(63))
-    assertTrue(restored.isSet(100))
-    assertFalse(restored.isSet(1))
-    assertFalse(restored.isSet(30))
-  }
-
-  @Test
-  fun `toIntList returns empty list for empty BitField`() {
-    val bitField = BitField()
-    assertTrue(bitField.toIntList().isEmpty())
-  }
-
-  @Test
-  fun `fromIntList with empty list creates empty BitField`() {
-    val bitField = fromIntList(emptyList())
-    assertFalse(bitField.isSet(0))
-  }
-
-  @Test
   fun `or operation works across multiple words`() {
     val a = BitField(0).withSet(5).withSet(50)
     val b = BitField(0).withSet(10).withSet(100)
@@ -156,14 +127,6 @@ class BitFieldTest {
     for (i in 1..511 step 2) {
       assertFalse(bitField.isSet(i), "Odd bit $i should be unset")
     }
-  }
-
-  @Test
-  fun `toIntList produces correct number of words`() {
-    val bitField = BitField(0).withSet(0).withSet(100).withSet(200)
-    val list = bitField.toIntList()
-    // 200 / 32 = 6.25, so we need 7 words (indices 0-6)
-    assertEquals(7, list.size)
   }
 
   @Test
