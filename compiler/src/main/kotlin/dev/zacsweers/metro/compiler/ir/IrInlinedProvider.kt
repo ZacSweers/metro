@@ -30,10 +30,8 @@ import org.jetbrains.kotlin.ir.expressions.IrReturn
 import org.jetbrains.kotlin.ir.expressions.impl.IrConstImpl
 import org.jetbrains.kotlin.ir.expressions.impl.IrGetEnumValueImpl
 import org.jetbrains.kotlin.ir.types.IrType
-import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
 import org.jetbrains.kotlin.ir.util.classId
-import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
@@ -67,19 +65,32 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
     fun materialize(type: IrType): IrExpression?
   }
 
+  // The backend needs the literal's primitive type to box it for a wider return type.
+  @JvmInline
+  private value class ByteValue(val value: Byte) : Value {
+    override fun toProto(): InlinedValueProto = InlinedValueProto(byte_value = value.toInt())
+
+    context(context: IrMetroContext, scope: IrBuilderWithScope)
+    override fun materialize(type: IrType): IrExpression =
+      IrConstImpl.byte(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, context.irBuiltIns.byteType, value)
+  }
+
+  @JvmInline
+  private value class ShortValue(val value: Short) : Value {
+    override fun toProto(): InlinedValueProto = InlinedValueProto(short_value = value.toInt())
+
+    context(context: IrMetroContext, scope: IrBuilderWithScope)
+    override fun materialize(type: IrType): IrExpression =
+      IrConstImpl.short(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, context.irBuiltIns.shortType, value)
+  }
+
   @JvmInline
   private value class IntValue(val value: Int) : Value {
     override fun toProto(): InlinedValueProto = InlinedValueProto(int_value = value)
 
     context(context: IrMetroContext, scope: IrBuilderWithScope)
-    override fun materialize(type: IrType): IrExpression {
-      return when (type.classOrNullClassId()) {
-        "kotlin/Byte" -> IrConstImpl.byte(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, type, value.toByte())
-        "kotlin/Short" ->
-          IrConstImpl.short(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, type, value.toShort())
-        else -> IrConstImpl.int(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, type, value)
-      }
-    }
+    override fun materialize(type: IrType): IrExpression =
+      IrConstImpl.int(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, context.irBuiltIns.intType, value)
   }
 
   @JvmInline
@@ -88,7 +99,7 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
 
     context(context: IrMetroContext, scope: IrBuilderWithScope)
     override fun materialize(type: IrType): IrExpression =
-      IrConstImpl.long(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, type, value)
+      IrConstImpl.long(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, context.irBuiltIns.longType, value)
   }
 
   @JvmInline
@@ -97,7 +108,7 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
 
     context(context: IrMetroContext, scope: IrBuilderWithScope)
     override fun materialize(type: IrType): IrExpression =
-      IrConstImpl.float(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, type, value)
+      IrConstImpl.float(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, context.irBuiltIns.floatType, value)
   }
 
   @JvmInline
@@ -106,7 +117,7 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
 
     context(context: IrMetroContext, scope: IrBuilderWithScope)
     override fun materialize(type: IrType): IrExpression =
-      IrConstImpl.double(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, type, value)
+      IrConstImpl.double(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, context.irBuiltIns.doubleType, value)
   }
 
   @JvmInline
@@ -115,7 +126,7 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
 
     context(context: IrMetroContext, scope: IrBuilderWithScope)
     override fun materialize(type: IrType): IrExpression =
-      IrConstImpl.boolean(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, type, value)
+      IrConstImpl.boolean(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, context.irBuiltIns.booleanType, value)
   }
 
   @JvmInline
@@ -133,7 +144,7 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
 
     context(context: IrMetroContext, scope: IrBuilderWithScope)
     override fun materialize(type: IrType): IrExpression =
-      IrConstImpl.char(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, type, value)
+      IrConstImpl.char(SYNTHETIC_OFFSET, SYNTHETIC_OFFSET, context.irBuiltIns.charType, value)
   }
 
   private data object NullValue : Value {
@@ -234,8 +245,9 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
 
     private fun IrExpression.toInlinedProviderValue(): ProviderValue<Value>? {
       return when (this) {
-        is IrConst -> ProviderValue.Constant(toInlinedProviderValue())
-        is IrClassReference -> classType.classOrNull?.owner?.reference(::ClassLiteralValue)
+        is IrConst ->
+          ProviderValue.Constant(toInlinedProviderValue(), type.rawTypeOrNull()?.classId)
+        is IrClassReference -> classType.rawTypeOrNull()?.reference(::ClassLiteralValue)
         is IrGetObjectValue -> symbol.owner.reference(::ObjectValue)
         is IrGetEnumValue ->
           symbol.owner.parentAsClass.reference { EnumValue(it, symbol.owner.name) }
@@ -262,8 +274,8 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
 
     private fun IrConst.toInlinedProviderValue(): Value {
       return when (kind) {
-        IrConstKind.Byte -> IntValue((value as Byte).toInt())
-        IrConstKind.Short -> IntValue((value as Short).toInt())
+        IrConstKind.Byte -> ByteValue(value as Byte)
+        IrConstKind.Short -> ShortValue(value as Short)
         IrConstKind.Int -> IntValue(value as Int)
         IrConstKind.Long -> LongValue(value as Long)
         IrConstKind.Float -> FloatValue(value as Float)
@@ -277,6 +289,12 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
 
     /** Restores the selected metadata value, including zero, false, and empty strings. */
     private fun InlinedValueProto.toValue(): Value? {
+      byte_value?.let {
+        return ByteValue(it.toByte())
+      }
+      short_value?.let {
+        return ShortValue(it.toShort())
+      }
       int_value?.let(::IntValue)?.let {
         return it
       }
@@ -312,7 +330,5 @@ internal class IrInlinedProvider private constructor(private val value: Value) {
       }
       return null
     }
-
-    private fun IrType.classOrNullClassId(): String? = classOrNull?.owner?.classIdOrFail?.asString()
   }
 }

@@ -39,6 +39,15 @@ class IrInlinedProviderTest {
   }
 
   @Test
+  fun `ambiguous literals from older producers use the provider fallback`() {
+    // Older producers encoded Byte and Int as the same integer in field 1.
+    val bytes = byteArrayOf(0x0a, 0x02, 0x08, 0x07)
+    val decoded = InlinedProviderProto.ADAPTER.decode(bytes)
+
+    assertNull(IrInlinedProvider.fromProto(decoded))
+  }
+
+  @Test
   fun `missing inline metadata uses the provider fallback`() {
     assertNull(IrInlinedProvider.fromProto(null))
     assertNull(IrInlinedProvider.fromProto(InlinedProviderProto()))
