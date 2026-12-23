@@ -211,10 +211,12 @@ internal object DependencyGraphCreatorChecker : FirClassChecker(MppCheckerKind.C
       // GraphExtension.Factory must not contribute to the same scope as its containing
       // graph, otherwise it'd be contributing to itself!
       if (overlapping.isNotEmpty()) {
+        val scopes =
+          overlapping.map { it.diagnosticString }.sorted().joinToString(" and ") { "'$it'" }
         reporter.reportOn(
           graphFactoryAnnotation.source ?: declaration.source,
           metroDiagnostics.GRAPH_CREATORS_ERROR,
-          "${annotationClassId.relativeClassName.asString()} declarations must contribute to a different scope than their contributed graph. However, this factory and its contributed graph both contribute to '${overlapping.map { it.diagnosticString }.single()}'.",
+          "${annotationClassId.relativeClassName.asString()} declarations must contribute to a different scope than their contributed graph. However, this factory and its contributed graph both contribute to $scopes.",
         )
         return
       }
