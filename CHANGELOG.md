@@ -88,6 +88,8 @@ Changelog
 - **[IR]** Fix nested graph creation calls throwing `UnsupportedOperationException` at runtime.
 - **[IR]** Report an error when an injection recurses indefinitely, such as `Node<T>` requesting `Node<List<T>>`. Previously the compiler could run out of memory.
 - **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
+- **[IR]** Fix linkage errors after moving or incrementally rebuilding a dynamic graph. Recompile callers that inline `createDynamicGraph` or `createDynamicGraphFactory`.
+- **[IR]** Fix dynamic graphs failing to compile inside classes with long names.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
