@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.ClassIds
-import dev.zacsweers.metro.compiler.MetroIds
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
@@ -34,15 +33,6 @@ internal enum class InstantiationType {
 /** Circuit requires explicit injection even when contributions imply injection elsewhere. */
 internal val ClassIds.circuitInjectAnnotations: Set<ClassId>
   get() = allInjectAnnotations
-
-internal val ClassIds.circuitWrapperTypes: Set<ClassId>
-  get() = buildSet {
-    addAll(MetroIds.ClassIds.commonMetroProviders)
-    addAll(providerTypes)
-    addAll(lazyTypes)
-    addAll(suspendProviderModelingTypes)
-    addAll(suspendLazyTypes)
-  }
 
 /** Where a generated factory gets an argument for the source constructor or function. */
 internal enum class CircuitParameterSource(val runtimeName: Name? = null) {

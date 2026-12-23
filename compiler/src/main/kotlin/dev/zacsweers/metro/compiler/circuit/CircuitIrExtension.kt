@@ -152,7 +152,6 @@ private class CircuitIrFactoryTargetResolver(
   override val compatContext: CompatContext,
 ) : IrAnnotationContext {
   private val hierarchy = ClassHierarchy(pluginContext.irBuiltIns)
-  private val wrapperTypes by lazy { classIds.circuitWrapperTypes }
   private val builtinsFinder by lazy {
     with(compatContext) { pluginContext.finderForBuiltinsCompat() }
   }
@@ -270,7 +269,7 @@ private class CircuitIrFactoryTargetResolver(
       factoryType,
       instantiationType,
       paramClass.classId,
-      wrapperTypes,
+      classIds.circuitWrapperTypes,
       hasStarArgument = type.hasStarArgument(),
     ) { supertype ->
       paramClass.classId == supertype || supertype in hierarchy.supertypeClassIds(paramClass)

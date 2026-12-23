@@ -95,7 +95,6 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
   MetroFirDeclarationGenerationExtension(session), FirContributionHintProvider {
 
   private val symbols by lazy { session.circuitFirSymbols }
-  private val wrapperTypes by lazy { session.classIds.circuitWrapperTypes }
 
   // Caches for discovered Circuit-family annotated elements.
   private val annotatedSymbols by session.cliCached {
@@ -314,7 +313,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
               factoryType,
               target.instantiationType,
               classId,
-              wrapperTypes,
+              session.classIds.circuitWrapperTypes,
               hasStarArgument = ConeStarProjection in type.typeArguments,
             ) { supertype ->
               classId != null && symbols?.isOrImplements(classId, supertype) == true
