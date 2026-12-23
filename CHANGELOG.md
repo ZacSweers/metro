@@ -38,6 +38,7 @@ Changelog
 - **[FIR]** Fix `SUPERTYPE_APPEARS_TWICE` when a graph's companion object already implements its factory interface.
 - **[FIR]** Fix missing bindings when a contribution uses a nested type alias for its scope.
 - **[FIR]** Fix missing bindings when a generic graph's factory inherits its creation method from a nested interface.
+- **[FIR]** Fix a crash when Dagger's `@BindsOptionalOf` returns `Optional<*>` or `Optional<T>`.
 - **[FIR]** Fix false positives in `INLINABLE_PROVIDES_WARNING` for scoped providers.
 - **[FIR]** Fix an `INTERFACE_WITH_SUPERCLASS` error when a graph excludes a nested binding container.
 - **[FIR]** Fix a compiler crash when a class inherits injected members from a generic ancestor.
