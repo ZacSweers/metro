@@ -43,6 +43,7 @@ Changelog
 - **[IR]** Fix a compiler crash when a graph extension requests a provider from a generic parent.
 - **[IR]** Fix a compiler crash when Metro splits initialization for a generic graph across methods.
 - **[IR]** Fix invalid IR when Metro shards a generic graph.
+- **[IR]** Fix JVM method size errors in graph and shard constructors with many dependency cycles.
 - **[IR]** Suspend creators now await graph extension cleanup if the parent closes during synchronous initialization.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
