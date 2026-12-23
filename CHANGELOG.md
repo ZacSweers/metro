@@ -55,6 +55,7 @@ Changelog
 - **[FIR]** Fix missing bindings when a generic graph's factory inherits its creation method from a nested interface.
 - **[FIR]** Fix false positives in `INLINABLE_PROVIDES_WARNING` for scoped providers.
 - **[FIR]** Fix an `INTERFACE_WITH_SUPERCLASS` error when a graph excludes a nested binding container.
+- **[FIR/IR]** Fix generated assisted factories when a default declares a local class or reads an earlier assisted argument.
 - **[FIR/IR]** Fix missing contribution providers when nested classes or scopes share a generated name. Avoid overwriting user classes such as `FooContributions`.
 - **[FIR/IR]** Keep all contribution providers when bound types share a simple name or annotation hashes collide. If a library omitted a provider, graphs can keep a lower-priority binding until you recompile them against the rebuilt library.
 - **[FIR/IR]** Preserve the component type and dimensions of array class literals returned by `@Provides` functions.
