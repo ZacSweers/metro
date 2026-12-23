@@ -1477,7 +1477,8 @@ internal class IrGraphGenerator(
       shard.shardClass
         .addFunction(initName, irBuiltIns.unitType, visibility = DescriptorVisibilities.PRIVATE)
         .apply {
-          val localReceiver = targetThisReceiver.copyTo(this)
+          // The class owns the receiver's type parameters. The init helper has none.
+          val localReceiver = targetThisReceiver.copyTo(this, type = targetThisReceiver.type)
           setDispatchReceiver(localReceiver)
           buildBlockBody {
             for (statement in statementsChunk) {
