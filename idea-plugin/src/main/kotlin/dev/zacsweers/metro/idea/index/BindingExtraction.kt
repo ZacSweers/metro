@@ -52,6 +52,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaKotlinPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
@@ -597,17 +598,16 @@ internal fun CallableBindingView.bindingData(
   }
 
 /**
- * The type parameters of a generic `@Provides` or `@Binds` function, or null for any other
- * callable. A generic function's [pattern] mentions its type parameters, so the index keeps it out
- * of exact-key lookup. Generic multibinding contributions stay ordinary bindings because FIR
- * rejects them.
+ * The type parameters of a provider, alias or contributed class. A generic [pattern] belongs in
+ * derived lookup. Generic multibinding contributions stay ordinary bindings because FIR rejects
+ * them.
  *
  * Each type parameter's identity comes from its occurrence in [pattern]. That keeps it equal to the
- * occurrences in dependency keys, which were read through the same callable view. Library
- * declarations compiled with derived bindings, so they're always enabled.
+ * occurrences in dependency keys from the same declaration. Library declarations compiled with
+ * derived bindings, so they're always enabled.
  */
 private fun KaSession.genericBindingSignature(
-  symbol: KaCallableSymbol,
+  symbol: KaSymbol,
   pattern: KaTypeKey,
   multibindingId: String?,
   options: MetroOptions,
@@ -617,15 +617,38 @@ private fun KaSession.genericBindingSignature(
     return null
   }
 
-  val function = symbol as? KaNamedFunctionSymbol ?: return null
-  val typeParameters = function.typeParameters
-  if (typeParameters.isEmpty()) {
-    return null
-  }
+  val fallbackOwner: String
+  val providerName: String
+  val typeParameters =
+    when (symbol) {
+      is KaNamedFunctionSymbol -> {
+        val parameters =
+          symbol.typeParameters.ifEmpty {
+            return null
+          }
+
+        val id = symbol.callableId
+        fallbackOwner = id?.toString().orEmpty()
+        providerName = id?.asSingleFqName()?.asString() ?: symbol.name.asString()
+        parameters
+      }
+
+      is KaNamedClassSymbol -> {
+        val parameters =
+          symbol.typeParameters.ifEmpty {
+            return null
+          }
+
+        val id = symbol.classId
+        fallbackOwner = id?.asString().orEmpty()
+        providerName = id?.asSingleFqName()?.asString() ?: symbol.name.asString()
+        parameters
+      }
+
+      else -> return null
+    }
 
   val patternParameters = typeParametersIn(pattern.type.identity)
-  val callableId = function.callableId
-  val fallbackOwner = callableId?.toString().orEmpty()
 
   val parameters = typeParameters.mapIndexed { index, parameter ->
     checkCanceledEvery(index)
@@ -642,9 +665,8 @@ private fun KaSession.genericBindingSignature(
     GenericTypeParameter(name, identity, upperBounds)
   }
 
-  val providerName = callableId?.asSingleFqName()?.asString() ?: function.name.asString()
   val isLibrary =
-    function.origin == KaSymbolOrigin.LIBRARY || function.origin == KaSymbolOrigin.JAVA_LIBRARY
+    symbol.origin == KaSymbolOrigin.LIBRARY || symbol.origin == KaSymbolOrigin.JAVA_LIBRARY
 
   return GenericBindingSignature(
     parameters,
@@ -816,6 +838,12 @@ private fun KtClassOrObject.classBindingData(
 
       when {
         isBindingAnnotation && !isMultibindingBindingContribution -> {
+          val signature =
+            genericBindingSignature(classSymbol, elementKey, null, options, onDeclarationFile)
+          if (signature?.isEnabled == false) {
+            continue
+          }
+
           result +=
             BindingData(
               key = elementKey,
@@ -830,6 +858,7 @@ private fun KtClassOrObject.classBindingData(
               dependencies = providerDependencies,
               memberInjectionOwnerIds = memberInjectionOwnerIds,
               isClassContribution = true,
+              genericSignature = signature,
             )
         }
 

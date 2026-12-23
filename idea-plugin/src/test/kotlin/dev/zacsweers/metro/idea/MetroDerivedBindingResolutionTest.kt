@@ -66,6 +66,51 @@ class MetroDerivedBindingResolutionTest : BasePlatformTestCase() {
     return dependencies.map { it.typeKey.renderedType }.filterNot { it == "test.AppGraph" }
   }
 
+  fun testGenericContributionPriorityUsesSurvivingScopes() {
+    val fixture =
+      configure(
+        """
+        abstract class UserScope
+        interface Cache<T>
+        @Inject @ContributesBinding(AppScope::class)
+        class Fallback<T> : Cache<T>
+        @Inject @ContributesBinding(AppScope::class, priority = 1)
+        class Preferred<U> : Cache<U>
+        @ContributesTo(UserScope::class, replaces = [Preferred::class])
+        interface RemovePreferred
+
+        @DependencyGraph(AppScope::class)
+        interface AppGraph { val base: Cache<String> }
+        @DependencyGraph(AppScope::class, additionalScopes = [UserScope::class])
+        interface Combined { val merged: Cache<String> }
+        """,
+      )
+
+    assertEquals("Preferred", fixture.derivedBindingFor("base").implementationName)
+    val merged = fixture.file.declarationsIncludingNested().property("merged")
+    val consumer = checkNotNull(fixture.index.consumerEntryAt(merged))
+    val bindings = fixture.index.resolveConsumer(consumer).uniformBindings.orEmpty()
+    assertEquals(listOf("Fallback"), bindings.map { it.implementationName })
+  }
+
+  fun testGenericContributionPriorityIgnoresUninferredParameters() {
+    val fixture =
+      configure(
+        """
+        interface Cache<T>
+        @Inject @ContributesBinding(AppScope::class)
+        class Valid<T> : Cache<T>
+        @Inject @ContributesBinding(AppScope::class, priority = 1)
+        class Partial<K, V> : Cache<K>
+
+        @DependencyGraph(AppScope::class)
+        interface AppGraph { val cache: Cache<String> }
+        """,
+      )
+
+    assertEquals("Valid", fixture.derivedBindingFor("cache").implementationName)
+  }
+
   fun testDerivedKeyResolvesToGenericProvider() {
     val fixture =
       configure(
