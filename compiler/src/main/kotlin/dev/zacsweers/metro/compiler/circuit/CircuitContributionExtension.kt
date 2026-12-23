@@ -11,7 +11,6 @@ import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import org.jetbrains.kotlin.fir.FirSession
-import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.name.ClassId
@@ -26,11 +25,7 @@ public class CircuitContributionExtension(
 ) : FirContributionProvider {
 
   private val annotatedSymbols by session.cliCached {
-    val symbols =
-      session.allSessions.flatMap {
-        val symbols = it.circuitFirSymbols ?: return@flatMap emptyList()
-        it.predicateBasedProvider.getSymbolsByPredicate(symbols.injectPredicate)
-      }
+    val symbols = session.allSessions.flatMap { it.circuitFirSymbols?.annotatedSymbols.orEmpty() }
     val classes = symbols.filterIsInstance<FirRegularClassSymbol>()
     val functions =
       symbols.filterIsInstance<FirNamedFunctionSymbol>().filter { it.callableId.classId == null }
@@ -113,13 +108,7 @@ public class CircuitContributionExtension(
       return null
     }
 
-    val factoryClassId =
-      ClassId(
-        function.callableId.packageName,
-        target.functionFactoryName(function.name.asString()),
-      )
-
     // The nested marker may still be unresolved here too.
-    return GraphContribution.GeneratedMarker(factoryClassId, scopeClassId)
+    return GraphContribution.GeneratedMarker(target.functionFactoryClassId(function), scopeClassId)
   }
 }
