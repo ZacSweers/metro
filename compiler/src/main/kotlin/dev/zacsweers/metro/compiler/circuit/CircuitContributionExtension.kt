@@ -11,7 +11,6 @@ import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.metroFirCaches
 import org.jetbrains.kotlin.fir.FirSession
-import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
@@ -36,10 +35,6 @@ public class CircuitContributionExtension(
     val functions =
       symbols.filterIsInstance<FirNamedFunctionSymbol>().filter { it.callableId.classId == null }
     classes to functions
-  }
-
-  override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    session.circuitFirSymbols?.let { register(it.injectPredicate) }
   }
 
   override fun getContributions(

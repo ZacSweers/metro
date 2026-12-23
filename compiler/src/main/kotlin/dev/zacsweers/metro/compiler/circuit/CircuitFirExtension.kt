@@ -145,7 +145,6 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     get() = session.metroFirCaches.typeResolverFactory
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    session.circuitFirSymbols?.let { register(it.injectPredicate) }
     register(session.predicates.assistedAnnotationPredicate)
     register(session.predicates.assistedFactoryAnnotationPredicate)
     register(session.predicates.qualifiersPredicate)
