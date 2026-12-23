@@ -411,7 +411,8 @@ internal class IrGraphGenerator(
 
       if (!graphClass.origin.isSyntheticGeneratedGraph) {
         trace("Generate Metro metadata") {
-          val metroMetadata = node.graphMetadata(bindingGraph, metroDeclarations)
+          val metroMetadata =
+            metroDeclarations.findBindingContainer(node.sourceGraph).graphMetadata()
 
           reports?.write(
             graphMetadataDumpPath(node.sourceGraph.kotlinFqName.asString()),
