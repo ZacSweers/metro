@@ -30,9 +30,11 @@ internal enum class InstantiationType {
   }
 }
 
-/** The information FIR and IR use to decide which arguments Circuit supplies at runtime. */
+/** Describes the source declaration and screen for a factory generated in FIR or IR. */
 internal sealed interface CircuitFactoryTarget {
+  val originClassId: ClassId?
   val codegenTarget: CircuitCodegenTarget
+  val screenType: ClassId
   val factoryType: FactoryType?
   val instantiationType: InstantiationType
 }

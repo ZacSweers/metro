@@ -586,13 +586,13 @@ private data class AnnotatedCircuitFunction(
  */
 internal data class CircuitFirFactoryTarget(
   /** The original class that the factory is for (used for @Origin annotation). */
-  val originClassId: ClassId?,
+  override val originClassId: ClassId?,
   /** The Circuit runtime family this factory targets. */
   override val codegenTarget: CircuitCodegenTarget,
   /** The ClassId of the factory to generate. */
   val factoryClassId: ClassId,
   /** The screen type from @CircuitInject. */
-  val screenType: ClassId,
+  override val screenType: ClassId,
   /** The scope ClassId from @CircuitInject. */
   val scopeClassId: ClassId,
   /** Stored for deferred population. Null for function targets. */
