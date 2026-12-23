@@ -52,6 +52,7 @@ Changelog
 - **[IR]** Keep dynamic graph names and constructors stable across incremental builds. Recompile consumers that inline calls to `createDynamicGraph` or `createDynamicGraphFactory`.
 - **[IR]** Keep scoped contributions from generic binding containers in a graph extension's sets and maps.
 - **[IR]** Shorten dynamic graph class names when the enclosing class leaves too little room.
+- **[Runtime]** Read `@ElementsIntoSet` collections after `@IntoSet` providers run, even with tracing or `Provider<Set<T>>`.
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
 - **[IDEA]** Invalid Metro options in one module no longer block indexing in other modules.
 - **[IDEA]** Keep array component types and dimensions when matching qualifiers and map keys.
