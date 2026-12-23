@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.contributionMarkerScopeOrNull
 import dev.zacsweers.metro.compiler.ir.isBindingContainer
 import dev.zacsweers.metro.compiler.ir.requireScope
+import dev.zacsweers.metro.compiler.ir.scopeAnnotations
 import dev.zacsweers.metro.compiler.ir.transformers.ContributionIrTransformer.Contribution
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -96,6 +97,7 @@ internal class ContributionCollector(
   }
 
   private fun collectSourceClass(declaration: IrClass, bindings: Set<Contribution>) {
+    val sharedInstance = declaration.sharedInstanceBinding(bindings)
     val byScope = bindings.groupBy { it.annotation.requireScope() }
     for ((scope, scopedContributions) in byScope) {
       // The source may also supply providers. The container pass decides whether it does.
@@ -109,7 +111,9 @@ internal class ContributionCollector(
         contributions.addDirectSupertypeContribution(scope, declaration)
       }
 
-      val marker = generator.generateIrMarker(declaration, scope, scopedContributions) ?: continue
+      val marker =
+        generator.generateIrMarker(declaration, scope, scopedContributions, sharedInstance)
+          ?: continue
       // A marker can contribute both a supertype and a binding for the same scope.
       generatedContainers += marker
       if (marker.isBindingContainer()) {
@@ -117,6 +121,26 @@ internal class ContributionCollector(
       } else {
         contributions.addContribution(scope, marker.defaultType)
       }
+    }
+  }
+
+  /** Select the common key before splitting the class's bindings into per-scope containers. */
+  private fun IrClass.sharedInstanceBinding(
+    contributions: Set<Contribution>,
+  ): Contribution.BindingContribution? {
+    if (!options.generateContributionProviders || contributions.size < 2) {
+      return null
+    }
+
+    if (scopeAnnotations().isEmpty()) {
+      return null
+    }
+
+    val bindings = contributions.filterIsInstance<Contribution.BindingContribution>()
+    return if (bindings.size > 1) {
+      bindings.first()
+    } else {
+      null
     }
   }
 

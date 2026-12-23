@@ -49,6 +49,7 @@ Changelog
 - **[FIR/Circuit]** Report duplicate Circuit factory names when `generateClassesInIr` is enabled.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Fix graphs silently selecting a fallback or losing a binding when generated names collide, for example when nested contributors share a simple name. Recompile affected libraries and graphs.
+- **[FIR/IR]** Fix two bindings returning different instances of the same scoped class when a graph combines scopes. Recompile affected graphs along with their libraries to avoid calls to missing factories.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.
 - **[IR]** Fix a compiler crash when Metro splits initialization for a generic graph across methods.

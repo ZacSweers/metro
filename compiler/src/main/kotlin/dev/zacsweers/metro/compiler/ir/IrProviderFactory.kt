@@ -14,6 +14,7 @@ import dev.zacsweers.metro.compiler.ir.transformers.factoryHelperDeclarationCont
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.runIf
+import dev.zacsweers.metro.compiler.syntheticScopedQualifierName
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithVisibility
@@ -23,6 +24,7 @@ import org.jetbrains.kotlin.ir.declarations.IrTypeParameter
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.util.TypeRemapper
+import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.getSimpleFunction
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isObject
@@ -30,6 +32,7 @@ import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.ir.util.properties
 import org.jetbrains.kotlin.name.CallableId
+import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
 internal sealed class ProviderFactory(override val compatContext: CompatContext) :
@@ -73,6 +76,38 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
    */
   val providerParentClass: IrClass?
     get() = function.parentClassOrNull
+
+  /**
+   * The contribution provider generator stamps the container's `@Origin` with `context =
+   * "contribution_provider"`. This also identifies providers from compiled libraries.
+   */
+  fun contributionProviderOrigin(): ClassId? {
+    val origin =
+      providerParentClass?.getAnnotation(MetroIds.ClassIds.metroOrigin.asSingleFqName())
+        ?: return null
+    if (origin.originContextOrNull() != MetroIds.StringNames.CONTRIBUTION_PROVIDER_ORIGIN_CONTEXT) {
+      return null
+    }
+
+    return origin.originOrNull()
+  }
+
+  /** Only generated instance providers can be shared across contribution containers. */
+  fun sharedContributionOrigin(): ClassId? {
+    if (!annotations.isScoped) {
+      return null
+    }
+
+    val qualifier = typeKey.qualifier?.ir ?: return null
+    if (qualifier.annotationClass.classId != MetroIds.ClassIds.metroNamed) {
+      return null
+    }
+
+    val origin = contributionProviderOrigin() ?: return null
+    return origin.takeIf {
+      qualifier.getAnnotationStringValue() == syntheticScopedQualifierName(it)
+    }
+  }
 
   /** Returns true if the provider function requires a dispatch receiver (instance method). */
   val requiresDispatchReceiver: Boolean
