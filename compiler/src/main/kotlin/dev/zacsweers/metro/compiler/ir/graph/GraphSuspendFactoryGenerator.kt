@@ -51,12 +51,15 @@ import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeOrNull
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.addChild
+import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.primaryConstructor
+import org.jetbrains.kotlin.ir.util.remapTypes
 
 /**
  * Generates IR-only private nested `SuspendFactory<T>` classes on a graph impl for bindings that
@@ -122,9 +125,17 @@ internal class GraphSuspendFactoryGenerator(
       }
       .apply {
         graphClass.addChild(this)
+        typeParameters = copyTypeParametersFrom(graphClass)
         createThisReceiverParameter()
         superTypes = listOf(irBuiltIns.anyType, supertype)
       }
+
+  /** The nested class owns the types used in its fields, supertypes and generated calls. */
+  private fun IrClass.remapGraphTypes() {
+    if (typeParameters.isNotEmpty()) {
+      remapTypes(typeRemapperFor(typeParameters.map { it.defaultType }, graphClass))
+    }
+  }
 
   /** A binding overrides the Kotlin default when the graph supplies one. */
   private fun usesDefault(param: Parameter): Boolean =
@@ -245,6 +256,7 @@ internal class GraphSuspendFactoryGenerator(
           }
       }
 
+    factoryClass.remapGraphTypes()
     return NestedSuspendFactory(constructor, dependencies)
   }
 
@@ -289,9 +301,8 @@ internal class GraphSuspendFactoryGenerator(
     val memberParams = injectFunctions.flatMap { (_, params) -> params.regularParameters }
 
     // A generic @AssistedFactory interface leaves type-parameter references in the SAM's copied
-    // param/return types. This nested impl is non-generic, so remap them to the concrete arguments
-    // of binding.typeKey.type (the factory type this graph resolved), matching
-    // AssistedFactoryTransformer.
+    // parameter and return types. Resolve them against the requested factory type first.
+    // The result can still refer to the graph's own type parameters.
     val samTypeRemapper =
       typeRemapperFor(
         (binding.typeKey.type as? IrSimpleType)?.arguments?.mapNotNull { it.typeOrNull }.orEmpty(),
@@ -375,6 +386,7 @@ internal class GraphSuspendFactoryGenerator(
           }
       }
 
+    implClass.remapGraphTypes()
     return NestedSuspendFactory(constructor, combinedParams)
   }
 }
