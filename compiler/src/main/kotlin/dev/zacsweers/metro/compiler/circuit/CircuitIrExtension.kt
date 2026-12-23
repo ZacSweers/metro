@@ -269,7 +269,7 @@ private class CircuitIrFactoryTargetResolver(
       factoryType,
       instantiationType,
       paramClass.classId,
-      classIds.circuitWrapperTypes,
+      classIds,
       hasStarArgument = type.hasStarArgument(),
     ) { supertype ->
       paramClass.classId == supertype || supertype in hierarchy.supertypeClassIds(paramClass)

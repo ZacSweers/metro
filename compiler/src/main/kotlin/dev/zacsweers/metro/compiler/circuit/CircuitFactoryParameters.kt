@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.circuit
 
+import dev.zacsweers.metro.compiler.ClassIds
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
@@ -56,12 +57,12 @@ internal inline fun CircuitCodegenTarget.parameterSource(
   factoryType: FactoryType,
   instantiationType: InstantiationType,
   classId: ClassId?,
-  wrapperTypes: Set<ClassId>,
+  classIds: ClassIds,
   hasStarArgument: Boolean,
   isOrImplements: (ClassId) -> Boolean,
 ): CircuitParameterSource {
   // Star-projected wrappers request an exact binding for the whole type.
-  if (!hasStarArgument && classId in wrapperTypes) {
+  if (!hasStarArgument && classId in classIds.circuitWrapperTypes) {
     return CircuitParameterSource.DIRECT
   }
 

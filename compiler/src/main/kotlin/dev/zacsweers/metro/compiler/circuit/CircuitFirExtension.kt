@@ -313,7 +313,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
               factoryType,
               target.instantiationType,
               classId,
-              session.classIds.circuitWrapperTypes,
+              session.classIds,
               hasStarArgument = ConeStarProjection in type.typeArguments,
             ) { supertype ->
               classId != null && symbols?.isOrImplements(classId, supertype) == true
