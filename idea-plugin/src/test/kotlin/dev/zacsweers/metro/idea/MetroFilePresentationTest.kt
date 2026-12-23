@@ -109,6 +109,72 @@ class MetroFilePresentationTest : BasePlatformTestCase() {
     assertSame(expected, presentation.inlayConsumer)
   }
 
+  fun testGraphPresentationKeepsEveryPathForMissingOrAmbiguousPins() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @GraphExtension interface Leaf
+        @GraphExtension interface Left { val leaf: Leaf }
+        @GraphExtension interface Right { val leaf: Leaf }
+        @DependencyGraph interface Root {
+          val left: Left
+          val right: Right
+        }
+        @DependencyGraph interface Other
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val leaf = file.declarationsIncludingNested().klass("Leaf")
+    val presentation = checkNotNull(file.awaitMetroPresentation().declaration(leaf)?.graph)
+    val rows = presentation.contexts
+    assertEquals(2, rows.size)
+
+    fun path(name: String) =
+      index.contextsFor(index.graphs.single { it.name == name }).single().path
+
+    for (pin in listOf(null, path("Other"), path("Root"))) {
+      val pinned = presentation.pinnedContext(pin)
+      assertNull(pinned)
+      assertSame(rows, presentation.contextsFor(pinned))
+    }
+
+    val left = rows.single { it.context.chain[1].name == "Left" }
+    val pinned = presentation.pinnedContext(path("Left"))
+    assertSame(left, pinned)
+    assertEquals(listOf(left), presentation.contextsFor(pinned))
+
+    myFixture.doHighlighting()
+    val firstParent = rows.first().context.chain[1].name
+    val tooltips =
+      myFixture
+        .findAllGutters()
+        .filter { it.icon === MetroIcons.CONTRIBUTED }
+        .mapNotNull { it.tooltipText }
+    assertTrue(tooltips.toString(), "Metro graph contributions · extends $firstParent" in tooltips)
+  }
+
+  fun testGraphPresentationPinsDistinctDynamicCalls() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @BindingContainer object First
+        @BindingContainer object Second
+        @DependencyGraph interface Root
+        val first = createDynamicGraph<Root>(First)
+        val second = createDynamicGraph<Root>(Second)
+        """,
+      )
+    project.service<MetroResolutionService>().awaitIndex(file)
+    val root = file.declarationsIncludingNested().klass("Root")
+    val presentation = checkNotNull(file.awaitMetroPresentation().declaration(root)?.graph)
+    assertEquals(3, presentation.contexts.size)
+
+    for (row in presentation.contexts) {
+      val pinned = presentation.pinnedContext(row.context.path)
+      assertEquals(listOf(row), presentation.contextsFor(pinned))
+    }
+  }
+
   fun testPresentationReverseUsageRetainsNegativePinnedContextAnswers() {
     val file =
       myFixture.configureMetroFile(

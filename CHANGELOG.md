@@ -17,6 +17,7 @@ Changelog
 - **[IR]** Build `Map<K, Provider<V>>` on demand for direct requests.
 - **[IR]** Allocate fewer graph shards by filling gaps left by dependency cycles and provider adapters.
 - **[IR]** When `parallel-threads` is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.
+- **[IDEA]** Skip repeated scans of graph contexts in Code Vision and gutter markers.
 - **[compat]** Add support for Kotlin `2.5.20-Beta1`.
 - **[compat]** Move Kotlin 2.5.20 dev support from `2.5.20-dev-6103` to `2.5.20-dev-8861`.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-7612`.

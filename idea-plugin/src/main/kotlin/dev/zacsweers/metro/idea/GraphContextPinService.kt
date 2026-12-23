@@ -11,7 +11,6 @@ import com.intellij.openapi.util.Disposer
 import dev.zacsweers.metro.idea.graph.auto.MetroPinnedGraphValidationService
 import dev.zacsweers.metro.idea.model.GraphContext
 import dev.zacsweers.metro.idea.model.GraphPath
-import dev.zacsweers.metro.idea.model.matchingContext
 import dev.zacsweers.metro.idea.model.matchingContextEntry
 import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
@@ -43,11 +42,6 @@ internal class GraphContextPinService(private val project: Project) : Disposable
     if (!pinnedPathRef.compareAndSet(currentPath, null)) return false
     notifyChanged()
     return true
-  }
-
-  fun matchingContext(contexts: Iterable<GraphContext>): GraphContext? {
-    val path = pinnedPath ?: return null
-    return contexts.matchingContext(path)
   }
 
   fun <T> matchingEntry(values: Map<GraphContext, T>): Map.Entry<GraphContext, T>? {
