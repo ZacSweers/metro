@@ -8,6 +8,7 @@ Changelog
 
 ### Enhancements
 
+- **[core]** Avoid rescanning dependencies for each missing binding with a default value.
 - **[core]** Queue each shared dependency once during graph validation.
 - **[Compiler]** Compiler extensions can contribute generic interfaces such as `EntryPoint<T>` to `Graph<T>`. Migrate to [`MetroCompilerExtension`](compiler/API.md) and recompile your extension.
 - **[Compiler]** Metro now respects Kotlin's `-Xheader-mode` and `JVMConfigurationKeys.SKIP_BODIES`. It defers binding graph validation to full compilation and warns when a FIR-only header may be missing generated declarations.
