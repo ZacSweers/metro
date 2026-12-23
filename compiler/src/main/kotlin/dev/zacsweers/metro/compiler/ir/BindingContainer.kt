@@ -38,6 +38,11 @@ internal class BindingContainer(
   fun withTypeSubstitution(type: IrType): BindingContainer {
     val remapper = ir.deepRemapperFor(type)
     val remappedFactories = providerFactories.mapValues { (_, factory) ->
+      // All specializations share the same companion and static providers.
+      if (!factory.requiresDispatchReceiver) {
+        return@mapValues factory
+      }
+
       when (factory) {
         is ProviderFactory.Metro -> factory.withRemappedTypes(remapper)
         is ProviderFactory.Dagger -> factory.withRemappedTypes(remapper)

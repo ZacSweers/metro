@@ -618,9 +618,13 @@ internal fun WrappedType<IrType>.remapType(remapper: TypeRemapper): WrappedType<
   }
 }
 
-internal fun IrContextualTypeKey.remapType(remapper: TypeRemapper): IrContextualTypeKey {
+/** A specialized provider supplies the same element key to its binding and its wrapper. */
+internal fun IrContextualTypeKey.remapType(
+  remapper: TypeRemapper,
+  remappedKey: IrTypeKey = typeKey.remapTypes(remapper),
+): IrContextualTypeKey {
   return IrContextualTypeKey(
-    typeKey.remapTypes(remapper),
+    remappedKey,
     wrappedType.remapType(remapper),
     hasDefault,
     rawType?.let { remapper.remapType(it) },
