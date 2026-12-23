@@ -591,10 +591,6 @@ internal class FileShardBuilder(
       val scopeKeys = classSymbol.scopeKeys(options.allContributesAnnotations) ?: return@analyze
       recordAnnotationDependencies(classSymbol, ktClass)
       val kind = classSymbol.contributionKind(options)
-      val replaces =
-        classSymbol.annotations
-          .filter { it.classId in options.allContributesAnnotations }
-          .flatMapToSet { classListArgument(it, "replaces") }
       val factoryType = classSymbol.defaultType as? KaClassType
       val childType =
         if (classSymbol.hasAnyAnnotation(options.graphExtensionFactoryAnnotations)) {
@@ -608,7 +604,7 @@ internal class FileShardBuilder(
           scopeKeys,
           ktClass.getClassId(),
           kind = kind,
-          replaces = replaces,
+          replacementsByScope = classSymbol.replacementsByScope(options),
           graphExtension = childType?.graphReference(),
           originClassIds = contributionOriginClassIds(classSymbol, options, cacheDependencies::add),
         )

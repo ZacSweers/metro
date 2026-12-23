@@ -6,7 +6,6 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.SmartPsiElementPointer
 import dev.zacsweers.metro.compiler.graph.GraphLifecyclePhase
-import dev.zacsweers.metro.compiler.graph.MergeContribution
 import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.name.CallableId
@@ -453,16 +452,14 @@ internal class ContributionEntry(
   val classId: ClassId? = null,
   val hintAvailability: HintAvailability? = null,
   val kind: Kind = Kind.OTHER,
-  override val replaces: Set<ClassId> = emptySet(),
+  /** Each scope owns the targets named by its contribution annotations. */
+  val replacementsByScope: Map<ClassId, Set<ClassId>> = emptyMap(),
   /** Excluding this child graph also excludes its contributed nested factory. */
   val graphExtension: GraphReference? = null,
   /** Origin-chain aliases used for exclusions and replacements, preserving declaration identity. */
   val originClassIds: Set<ClassId> = emptySet(),
-) : MergeContribution {
+) {
   val sourceIdentity: BindingIndex.SourcePointerIdentity? = sourcePointerIdentity(pointer)
-
-  override val mergeId: ClassId?
-    get() = classId
 
   val declarationId: GraphReference? = classId?.let { GraphReference(it, pointer.virtualFile) }
 
