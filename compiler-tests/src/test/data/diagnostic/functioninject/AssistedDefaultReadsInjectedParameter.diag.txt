@@ -1,0 +1,3 @@
+/AssistedDefaultReadsInjectedParameter.kt:10:51: error: An `@Assisted` default cannot read injected parameter `second`. Compute the value in the function body.
+
+/AssistedDefaultReadsInjectedParameter.kt:14:24: error: An `@Assisted` default cannot read injected parameter `token`. Compute the value in the function body.

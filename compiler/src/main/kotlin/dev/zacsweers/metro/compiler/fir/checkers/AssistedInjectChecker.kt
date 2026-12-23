@@ -3,14 +3,19 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.FirTypeKey
+import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.checkers.AssistedInjectChecker.FirAssistedParameterKey.Companion.toAssistedParameterKey
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.compatContext
 import dev.zacsweers.metro.compiler.fir.findAssistedInjectConstructors
+import dev.zacsweers.metro.compiler.fir.hasMetroDefault
+import dev.zacsweers.metro.compiler.fir.hasOrigin
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
+import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.fir.reportOn
 import dev.zacsweers.metro.compiler.fir.singleAbstractFunction
@@ -31,6 +36,7 @@ import org.jetbrains.kotlin.fir.declarations.constructors
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.resolve.firClassLike
+import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.resolve.substitution.substitutorByMap
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirValueParameterSymbol
@@ -76,15 +82,40 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
 
     val assistedInjectConstructors =
       declaration.symbol.findAssistedInjectConstructors(session, checkClass = true)
-    if (assistedInjectConstructors.isNotEmpty()) {
-      val qualifier = declaration.symbol.qualifierAnnotation(session)
-      if (qualifier != null) {
-        reporter.reportOn(
-          source,
-          metroDiagnostics.ASSISTED_INJECTION_ERROR,
-          "@AssistedInject-annotated classes cannot be annotated with qualifier annotations.",
-        )
+    val target = assistedInjectConstructors.firstOrNull() ?: return
+    val qualifier = declaration.symbol.qualifierAnnotation(session)
+    if (qualifier != null) {
+      reporter.reportOn(
+        source,
+        metroDiagnostics.ASSISTED_INJECTION_ERROR,
+        "@AssistedInject-annotated classes cannot be annotated with qualifier annotations.",
+      )
+    }
+
+    if (!session.metroFirBuiltIns.options.generateAssistedFactories) {
+      return
+    }
+
+    val constructor = target.constructor ?: return
+    for (param in constructor.valueParameterSymbols) {
+      if (!param.hasMetroDefault(session) || !param.metroAnnotations().isAssisted) {
+        continue
       }
+
+      val injected = param.injectedDefaultReference() ?: continue
+
+      // A hand-written Factory supplies its own arguments and defaults.
+      val factoryId = declaration.classId.createNestedClassId(MetroIds.Names.FactoryClass)
+      val factory = session.symbolProvider.getClassLikeSymbolByClassId(factoryId) ?: return
+      if (!factory.hasOrigin(session, Keys.Default)) {
+        return
+      }
+
+      reporter.reportOn(
+        param.source ?: source,
+        metroDiagnostics.ASSISTED_INJECTION_ERROR,
+        "An `@Assisted` default cannot read injected parameter `${injected.name}`. Compute the value in the class body.",
+      )
     }
   }
 
