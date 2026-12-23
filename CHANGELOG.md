@@ -71,6 +71,7 @@ Changelog
 - **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
 - **[IR]** Fix invalid IR when Metro shards a generic graph.
 - **[IR]** Fix invalid types in suspend factories generated for generic graphs.
+- **[IR]** Fix JVM method size errors in graph and shard constructors with many dependency cycles.
 - **[IR]** Fix KLIB qualifier checks for repeated dependencies, assisted arguments and generic constructors.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Honor `@ContributesBinding` priorities for generic bindings with matching type parameters and bounds.
