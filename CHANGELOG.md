@@ -45,6 +45,7 @@ Changelog
 - **[IDEA]** Clear stale Metro labels in Find Usages after source edits and graph refreshes.
 - **[IDEA]** Fix duplicate providers when a library contributes a binding container to multiple scopes in a graph.
 - **[IDEA]** Fix false unused warnings for graph lifecycle callbacks and Dagger’s `@BindsOptionalOf` declarations.
+- **[IDEA]** Preserve `T & Any` when resolving generic contributions from compiled libraries.
 - **[IDEA]** Recognize graph annotation type aliases in the graph browser and the Validate Metro Graph action.
 - **[IDEA]** Resolve graph accessors annotated with `@get:OptionalBinding`.
 - **[IDEA]** Show and validate extensions contributed in the module that creates a dynamic graph.
