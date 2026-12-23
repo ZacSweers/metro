@@ -482,10 +482,9 @@ class MetroLineMarkerProvider : RelatedItemLineMarkerProvider() {
     presentation: GraphPresentation,
   ): RelatedItemLineMarkerInfo<*> {
     val graph = presentation.graph
-    val allContexts = presentation.contexts.map { it.context }
-    val pinned = anchor.project.service<GraphContextPinService>().matchingContext(allContexts)
-    val contexts = pinned?.let(::listOf) ?: allContexts
-    val selected = presentation.contexts.filter { it.context in contexts }
+    val path = anchor.project.service<GraphContextPinService>().pinnedPath
+    val pinned = presentation.pinnedContext(path)
+    val selected = presentation.contextsFor(pinned)
     val contributions = selected.flatMap { it.contributions }.distinct()
     val inherited = selected.flatMap { it.inheritedContributions }.distinct()
     val targets = (contributions + inherited).map { it.pointer }
@@ -497,13 +496,13 @@ class MetroLineMarkerProvider : RelatedItemLineMarkerProvider() {
         append("Contributions to ")
         append(scopesDisplay)
       }
-      contexts.firstOrNull()?.chain?.getOrNull(1)?.let { parent ->
+      selected.firstOrNull()?.context?.chain?.getOrNull(1)?.let { parent ->
         append(" · extends ")
         append(parent.name ?: "parent graph")
       }
       pinned?.let {
         append(" · in ")
-        append(it.presentableName())
+        append(it.context.presentableName())
       }
     }
     return GraphLineMarkerInfo(
@@ -527,12 +526,11 @@ class MetroLineMarkerProvider : RelatedItemLineMarkerProvider() {
     classId: ClassId,
   ): RelatedItemLineMarkerInfo<PsiElement> {
     val graph = presentation.graph
-    val allContexts = presentation.contexts.map { it.context }
-    val pinned = declaration.project.service<GraphContextPinService>().matchingContext(allContexts)
-    val contexts = pinned?.let(::listOf) ?: allContexts
-    val cached = contexts.mapNotNull { context ->
-      declaration.project.service<MetroGraphValidationService>().cachedResult(declaration, context)
-    }
+    val path = declaration.project.service<GraphContextPinService>().pinnedPath
+    val pinned = presentation.pinnedContext(path)
+    val contexts = presentation.contextsFor(pinned)
+    val validation = declaration.project.service<MetroGraphValidationService>()
+    val cached = contexts.mapNotNull { row -> validation.cachedResult(declaration, row.context) }
     val internalErrorCount = cached.count { it.result is KaGraphValidationResult.InternalError }
     val incompleteResults = cached.mapNotNull { it.result as? KaGraphValidationResult.Incomplete }
     val problemCount = cached.sumOf {
@@ -553,7 +551,7 @@ class MetroLineMarkerProvider : RelatedItemLineMarkerProvider() {
       append("Validate Metro graph")
       pinned?.let {
         append(" in ")
-        append(it.presentableName())
+        append(it.context.presentableName())
       }
       if (cached.isNotEmpty()) {
         append(" · last run: ")

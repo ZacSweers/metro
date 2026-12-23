@@ -99,10 +99,8 @@ class MetroCodeVisionProvider : DaemonBoundCodeVisionProvider {
     val graphPresentation = if (declaration is KtClassOrObject) presentation.graph else null
     if (graphPresentation != null) {
       val graph = graphPresentation.graph
-      val allContexts = graphPresentation.contexts.map { it.context }
-      val pinned = pinService.matchingContext(allContexts)
-      val contexts = pinned?.let(::listOf) ?: allContexts
-      val selected = graphPresentation.contexts.filter { it.context in contexts }
+      val pinned = graphPresentation.pinnedContext(pinService.pinnedPath)
+      val selected = graphPresentation.contextsFor(pinned)
       val contributions =
         selected
           .flatMap { context ->
@@ -137,7 +135,7 @@ class MetroCodeVisionProvider : DaemonBoundCodeVisionProvider {
                 append(scopes)
                 pinned?.let {
                   append(" in ")
-                  append(it.presentableName())
+                  append(it.context.presentableName())
                 }
               },
             targets = (contributions + inherited).map { it.pointer },
