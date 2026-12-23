@@ -55,10 +55,7 @@ interface AppGraph {
         private val graph: Shard1
           field = graph
 
-        private val id: Int
-          field = id
-
-        constructor(graph: Shard1, id: Int) /* primary */ {
+        constructor(graph: Shard1) /* primary */ {
           super/*Any*/()
           /* <init>() */
 
@@ -66,11 +63,7 @@ interface AppGraph {
 
         override fun invoke(): T {
           return { // BLOCK
-            val tmp0_id: Int = <this>.#id
-            when {
-              EQEQ(arg0 = tmp0_id, arg1 = 0) -> ScopedClass() /*as T */
-              else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
-            }
+            ScopedClass() /*as T */
           }
         }
 
@@ -78,7 +71,7 @@ interface AppGraph {
 
       constructor() /* primary */ {
         super/*Any*/()
-        <this>.#scopedClassProvider = provider<Provider<ScopedClass>, ScopedClass>(delegate = SwitchingProvider<ScopedClass>(graph = <this>, id = 0))
+        <this>.#scopedClassProvider = provider<Provider<ScopedClass>, ScopedClass>(delegate = SwitchingProvider<ScopedClass>(graph = <this>))
       }
 
       internal val scopedClassProvider: Provider<ScopedClass>
@@ -90,10 +83,7 @@ interface AppGraph {
         private val graph: Shard2
           field = graph
 
-        private val id: Int
-          field = id
-
-        constructor(graph: Shard2, id: Int) /* primary */ {
+        constructor(graph: Shard2) /* primary */ {
           super/*Any*/()
           /* <init>() */
 
@@ -101,11 +91,7 @@ interface AppGraph {
 
         override fun invoke(): T {
           return { // BLOCK
-            val tmp0_id: Int = <this>.#id
-            when {
-              EQEQ(arg0 = tmp0_id, arg1 = 0) -> <this>.#graph.#graph.provideReusedInt() /*as T */
-              else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
-            }
+            <this>.#graph.#graph.provideReusedInt() /*as T */
           }
         }
 
@@ -114,7 +100,7 @@ interface AppGraph {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         <this>.#graph = graph
-        <this>.#provideReusedIntProvider = SwitchingProvider<Int>(graph = <this>, id = 0)
+        <this>.#provideReusedIntProvider = SwitchingProvider<Int>(graph = <this>)
       }
 
       internal val graph: Impl
@@ -128,10 +114,7 @@ interface AppGraph {
         private val graph: Shard3
           field = graph
 
-        private val id: Int
-          field = id
-
-        constructor(graph: Shard3, id: Int) /* primary */ {
+        constructor(graph: Shard3) /* primary */ {
           super/*Any*/()
           /* <init>() */
 
@@ -139,11 +122,7 @@ interface AppGraph {
 
         override fun invoke(): T {
           return { // BLOCK
-            val tmp0_id: Int = <this>.#id
-            when {
-              EQEQ(arg0 = tmp0_id, arg1 = 0) -> <this>.#graph.#graph.provideString() /*as T */
-              else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
-            }
+            <this>.#graph.#graph.provideString() /*as T */
           }
         }
 
@@ -152,7 +131,7 @@ interface AppGraph {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         <this>.#graph = graph
-        <this>.#provideStringProvider = provider<Provider<String>, String>(delegate = SwitchingProvider<String>(graph = <this>, id = 0))
+        <this>.#provideStringProvider = provider<Provider<String>, String>(delegate = SwitchingProvider<String>(graph = <this>))
       }
 
       internal val graph: Impl
