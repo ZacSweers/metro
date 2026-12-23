@@ -42,7 +42,7 @@ INCLUDE_MACROBENCHMARK=false
 BINARY_METRICS_ONLY=false
 # Target for multiplatform benchmarks (jvm, js, wasmJs, native, all)
 MULTIPLATFORM_TARGET="all"
-# Feature flags for Metro (empty string means use default/auto)
+# Feature flags for Metro (empty string means use the default)
 ENABLE_GRAPH_SHARDING=""
 ENABLE_SWITCHING_PROVIDERS=""
 ENABLE_RUNTIME_TRACING=false
@@ -226,7 +226,7 @@ show_usage() {
     echo "                          Useful for testing binary metrics collection quickly"
     echo ""
     echo "Feature Options:"
-    echo "  --enable-graph-sharding     Enable Metro graph sharding (default: auto for 500+ modules)"
+    echo "  --enable-graph-sharding     Enable Metro graph sharding (default)"
     echo "  --no-enable-graph-sharding  Disable Metro graph sharding"
     echo "  --enable-switching-providers Enable Metro switching providers (deferred class loading)"
     echo "                              Also enables Dagger fastInit when running Dagger modes"
@@ -242,14 +242,6 @@ show_usage() {
     echo "  --benchmark <type>  Benchmark type for compare: jvm, jvm-r8, android, or all (default: all)"
     echo "  --rerun-non-metro   Re-run non-baseline modes on ref2 (default: only run the preferred baseline)"
     echo "                      Metro is preferred; otherwise the first selected mode is the baseline"
-    echo ""
-    echo "Feature Compare Options:"
-    echo "  --benchmark <type>  Benchmark type: jvm, jvm-r8, or all (default: jvm)"
-    echo "                      Runs Metro with four configurations:"
-    echo "                        - baseline: no sharding, no switching"
-    echo "                        - sharding: graph sharding enabled"
-    echo "                        - switching: switching providers enabled"
-    echo "                        - both: sharding + switching enabled"
     echo ""
     echo "Ref Types:"
     echo "  Refs can be either git refs or Metro versions. The script automatically detects"
@@ -331,6 +323,12 @@ get_generator_args() {
             args="$args --enable-graph-sharding"
         elif [ "$ENABLE_GRAPH_SHARDING" = "false" ]; then
             args="$args --no-enable-graph-sharding"
+        fi
+
+        # Multiplatform only shares the sharding flag.
+        if [ "${2:-}" = "--multiplatform" ]; then
+            echo "$args --multiplatform"
+            return
         fi
 
         if [ "$ENABLE_SWITCHING_PROVIDERS" = "true" ]; then
@@ -530,11 +528,8 @@ build_benchmark_metadata_json() {
         android_abi=$(adb shell getprop ro.product.cpu.abi 2>/dev/null | tr -d '\r' || echo "")
     fi
 
-    local graph_sharding_requested="${ENABLE_GRAPH_SHARDING:-auto}"
-    local graph_sharding_effective=false
-    if [ "$ENABLE_GRAPH_SHARDING" = "true" ] || { [ -z "$ENABLE_GRAPH_SHARDING" ] && [ "$MODULE_COUNT" -ge 500 ]; }; then
-        graph_sharding_effective=true
-    fi
+    local graph_sharding_requested="${ENABLE_GRAPH_SHARDING:-default}"
+    local graph_sharding_effective="${ENABLE_GRAPH_SHARDING:-true}"
     local switching_providers=false
     local dagger_fast_init="DISABLED"
     if [ "$ENABLE_SWITCHING_PROVIDERS" = "true" ]; then
@@ -945,7 +940,8 @@ setup_for_mode() {
     rm -rf app/component/build/metro-runtime-traces
 
     print_step "Generating project for $mode..."
-    local gen_args=$(get_generator_args "$mode")
+    local gen_args
+    gen_args=$(get_generator_args "$@")
     if ! kotlin generate-projects.main.kts $gen_args --count "$MODULE_COUNT" --seed "$WORKLOAD_SEED" > /dev/null; then
         print_error "Failed to generate project for $mode"
         return 1
@@ -1167,12 +1163,7 @@ run_multiplatform_benchmark() {
     local target="${1:-all}"
 
     # Multiplatform only supports metro mode
-    clean_build_artifacts
-
-    print_step "Generating multiplatform project for metro..."
-    kotlin generate-projects.main.kts --mode metro --multiplatform --count "$MODULE_COUNT" --seed "$WORKLOAD_SEED" > /dev/null
-    verify_workload_manifest "metro"
-
+    setup_for_mode metro --multiplatform
     run_multiplatform_benchmark_only "$target"
 }
 
