@@ -1395,6 +1395,13 @@ internal class GraphNodes(
         }
 
       trace("Process transitive containers") {
+        val scopedContributionOrigins =
+          if (aggregationScopes.size > 1) {
+            mutableSetOf<ClassId>()
+          } else {
+            null
+          }
+
         for (resolvedContainer in allMergedContainers) {
           val declaration = resolvedContainer.ir
           // The factory's dispatch receiver must match the implemented graph type.
@@ -1409,6 +1416,14 @@ internal class GraphNodes(
 
           val isDynamicContainer = container.ir in dynamicBindingContainers
           for ((_, factory) in container.providerFactories) {
+            // A combined graph needs only one copy of the scoped provider.
+            if (scopedContributionOrigins != null) {
+              val sharedOrigin = factory.sharedContributionOrigin()
+              if (sharedOrigin != null && !scopedContributionOrigins.add(sharedOrigin)) {
+                continue
+              }
+            }
+
             if (factory.annotations.isGraphPrivate) {
               graphPrivateKeys += factory.typeKey
             }

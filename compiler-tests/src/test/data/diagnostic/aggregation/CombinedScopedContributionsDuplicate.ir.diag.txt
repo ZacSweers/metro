@@ -1,0 +1,19 @@
+/CombinedScopedContributionsDuplicate.kt:17:7: error: [Metro/DuplicateBinding] Multiple bindings found for @Named("metro_scoped_Store") Any?
+
+      CombinedScopedContributionsDuplicate.kt:27:3
+        @Named("metro_scoped_Store")
+        @Provides
+        @SingleIn(AppScope::class)
+        fun conflictingProvider(): Any?
+                                   ~~~~
+
+      CombinedScopedContributionsDuplicate.kt:13:1
+        Store contributes a binding of @Named("metro_scoped_Store") Any?
+        ~~~~~                          ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+  trace (in CombinedGraph):
+      @Named("metro_scoped_Store") Any? is injected at Store(…, instance)
+
+  help: remove or disambiguate the duplicate bindings (e.g. with distinct qualifiers), or use
+        @IntoSet/@IntoMap if you intended a multibinding
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#duplicatebinding
