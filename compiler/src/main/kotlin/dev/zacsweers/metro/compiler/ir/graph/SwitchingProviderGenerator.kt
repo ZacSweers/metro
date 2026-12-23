@@ -71,7 +71,8 @@ import org.jetbrains.kotlin.name.Name
  * mode.
  *
  * Each generated class consolidates provider instantiation into a single class with a switch
- * statement, reducing class loading time by deferring binding creation until first access.
+ * statement, reducing class loading time by deferring binding creation until first access. A
+ * provider with one binding creates it directly and stores only its graph or shard.
  *
  * Example generated structure:
  * ```kotlin
@@ -139,15 +140,22 @@ internal class SwitchingProviderGenerator(
         irCallConstructor(constructor.symbol, typeArguments).apply {
           type = irClass.typeWith(typeArguments)
           arguments[0] = irGet(graphReceiver)
-          arguments[1] = irInt(switchingId)
+
+          if (arguments.size == 2) {
+            arguments[1] = irInt(switchingId)
+          }
         }
       }
   }
 
   /** Generates the switching provider nested class for the configured provider flavor. */
   fun generate(): SwitchingProvider {
-
-    val className = if (isSuspend) "SwitchingSuspendProvider" else "SwitchingProvider"
+    val className =
+      if (isSuspend) {
+        "SwitchingSuspendProvider"
+      } else {
+        "SwitchingProvider"
+      }
     val switchingClass =
       irFactory
         .buildClass {
@@ -172,12 +180,24 @@ internal class SwitchingProviderGenerator(
 
     // Implement Provider<T> or SuspendProvider<T>.
     val providerType =
-      if (isSuspend) metroSymbols.metroSuspendProvider else metroSymbols.metroProvider
+      if (isSuspend) {
+        metroSymbols.metroSuspendProvider
+      } else {
+        metroSymbols.metroProvider
+      }
     switchingClass.superTypes =
       listOf(irBuiltIns.anyType, providerType.typeWith(typeParam.defaultType))
 
-    // Add constructor with (graph, id) params and backing fields
-    val (constructor, graphProperty, idProperty) = switchingClass.addConstructorAndFields()
+    // Binding code and tracing helpers can read the owner even for a single binding.
+    val graphProperty =
+      switchingClass.addCapture(MetroIds.StringNames.GRAPH, graphOrShardClass.defaultType)
+    val idProperty =
+      if (switchingBindings.size == 1) {
+        null
+      } else {
+        switchingClass.addCapture("id", irBuiltIns.intType)
+      }
+    val constructor = switchingClass.addProviderConstructor(graphProperty, idProperty)
 
     // Implement invoke(): T or suspend invoke(): T.
     switchingClass.addInvokeFunction(typeParam, graphProperty, idProperty)
@@ -196,52 +216,37 @@ internal class SwitchingProviderGenerator(
     return SwitchingProvider(switchingClass, constructor)
   }
 
-  /**
-   * Adds the constructor and backing field properties for graph reference and ID.
-   *
-   * @return Triple of (constructor, graphProperty, idProperty)
-   */
-  private fun IrClass.addConstructorAndFields(): Triple<IrConstructor, IrProperty, IrProperty> {
-    val graphProperty = addProperty {
-      name = Name.identifier(MetroIds.StringNames.GRAPH)
+  /** Captured constructor arguments are private to this provider. */
+  private fun IrClass.addCapture(name: String, type: IrType): IrProperty {
+    val property = addProperty {
+      this.name = Name.identifier(name)
       visibility = DescriptorVisibilities.PRIVATE
     }
-      .apply {
-        with(compatContext) { addBackingFieldCompat { type = graphOrShardClass.defaultType } }
-      }
 
-    val idProperty = addProperty {
-      name = Name.identifier("id")
-      visibility = DescriptorVisibilities.PRIVATE
+    return property.ensureInitialized(PropertyKind.FIELD, type)
+  }
+
+  /** Constructor parameters follow the same order as [SwitchingProvider.construct]. */
+  private fun IrClass.addProviderConstructor(
+    graphProperty: IrProperty,
+    idProperty: IrProperty?,
+  ): IrConstructor {
+    val constructor = addConstructor { isPrimary = true }
+
+    fun capture(property: IrProperty) {
+      val field = checkNotNull(property.backingField)
+      val parameter = constructor.addValueParameter(property.name, field.type)
+      field.initializer = createIrBuilder(field.symbol).run { irExprBody(irGet(parameter)) }
     }
-      .apply { with(compatContext) { addBackingFieldCompat { type = irBuiltIns.intType } } }
 
-    // Add constructor
-    val constructor = addConstructor {
-      isPrimary = true
+    capture(graphProperty)
+    if (idProperty != null) {
+      capture(idProperty)
     }
-      .apply {
-        val graphParam = addValueParameter {
-          name = Name.identifier(MetroIds.StringNames.GRAPH)
-          type = graphOrShardClass.defaultType
-        }
-        val idParam = addValueParameter {
-          name = Name.identifier("id")
-          type = irBuiltIns.intType
-        }
 
-        graphProperty.backingField!!.apply {
-          initializer = createIrBuilder(symbol).run { irExprBody(irGet(graphParam)) }
-        }
-        idProperty.backingField!!.apply {
-          initializer = createIrBuilder(symbol).run { irExprBody(irGet(idParam)) }
-        }
-
-        // The instance initializer call runs both field initializers.
-        body = generateDefaultConstructorBody()
-      }
-
-    return Triple(constructor, graphProperty, idProperty)
+    // The instance initializer call runs the field initializers.
+    constructor.body = constructor.generateDefaultConstructorBody()
+    return constructor
   }
 
   /**
@@ -254,7 +259,7 @@ internal class SwitchingProviderGenerator(
   private fun IrClass.addInvokeFunction(
     typeParam: IrTypeParameter,
     graphProperty: IrProperty,
-    idProperty: IrProperty,
+    idProperty: IrProperty?,
   ) {
     val chunkSize = options.bindingChunkSize
 
@@ -268,6 +273,8 @@ internal class SwitchingProviderGenerator(
       return
     }
 
+    // Even a one-binding chunk needs to reject unexpected IDs.
+    checkNotNull(idProperty)
     val bindingGroups =
       switchingBindings
         .groupBy { it.id / chunkSize }
@@ -301,12 +308,12 @@ internal class SwitchingProviderGenerator(
     )
   }
 
-  /** Adds the main `invoke(): T` function when all bindings fit in one switch. */
+  /** Adds the main `invoke(): T` function when all bindings fit in one method. */
   private fun IrClass.addMainInvokeFunction(
     bindings: List<SwitchingBinding>,
     typeParam: IrTypeParameter,
     graphProperty: IrProperty,
-    idProperty: IrProperty,
+    idProperty: IrProperty?,
   ) {
     addFunction {
       name = MetroIds.Names.invoke
@@ -332,7 +339,7 @@ internal class SwitchingProviderGenerator(
         body =
           withIrBuilder(symbol) {
             irExprBodySafe(
-              generateBindingWhenExpression(
+              generateInvokeExpression(
                 bindings = bindings,
                 switchingProviderThisReceiver = localDispatchReceiver,
                 graphProperty = graphProperty,
@@ -411,7 +418,7 @@ internal class SwitchingProviderGenerator(
         body =
           withIrBuilder(symbol) {
             irExprBodySafe(
-              generateBindingWhenExpression(
+              generateInvokeExpression(
                 bindings = bindings,
                 switchingProviderThisReceiver = localDispatchReceiver,
                 graphProperty = graphProperty,
@@ -474,26 +481,17 @@ internal class SwitchingProviderGenerator(
       }
     }
 
-  /** Generates a `when` expression for the supplied bindings. */
+  /** A provider can skip dispatch only when it has a single binding across all chunks. */
   context(scope: IrBuilderWithScope)
-  private fun generateBindingWhenExpression(
+  private fun generateInvokeExpression(
     bindings: List<SwitchingBinding>,
     switchingProviderThisReceiver: IrValueParameter,
     graphProperty: IrProperty,
-    idProperty: IrProperty,
+    idProperty: IrProperty?,
     typeParam: IrTypeParameter,
   ): IrExpression =
     with(scope) {
-      // Hoist `this.id` into a local so the JVM backend recognises the dense int-equals branches
-      // and lowers them to `tableswitch` instead of a chain of `if_icmpne` re-fetches.
       return irBlock(resultType = typeParam.defaultType) {
-        val idLocal =
-          irTemporaryVariable(
-            value = irGetProperty(irGet(switchingProviderThisReceiver), idProperty),
-            nameHint = "id",
-          )
-        +idLocal
-
         // A no-argument constructor can run without reading the graph. Keep a lone graph
         // read inside its branch so the other branches can still skip the field access.
         val reader = bindings.singleOrNull { (_, binding) ->
@@ -514,32 +512,40 @@ internal class SwitchingProviderGenerator(
         val branchContext =
           ReceiverScope.SwitchingProvider(shardExprContext.shard, graphProperty, graphLocal)
 
-        val branches = ArrayList<IrBranch>(bindings.size + 1)
-
-        branches += bindings.map { switchingBinding ->
-          val condition = irEquals(irGet(idLocal), irInt(switchingBinding.id))
-          val result =
-            irImplicitCast(
-              generateBindingExpression(
-                switchingBinding,
-                switchingProviderThisReceiver,
-                branchContext,
-              ),
-              typeParam.defaultType,
-            )
-          irBranch(condition, result)
-        }
-
-        branches +=
-          irElseBranch(
-            generateUnexpectedIdExpression(irGet(idLocal)),
+        fun result(binding: SwitchingBinding): IrExpression =
+          irImplicitCast(
+            generateBindingExpression(binding, switchingProviderThisReceiver, branchContext),
+            typeParam.defaultType,
           )
+
+        val expression =
+          if (idProperty == null) {
+            result(bindings.single())
+          } else {
+            // Hoist `this.id` so the JVM backend lowers dense comparisons to a tableswitch.
+            // Repeated field reads produce a chain of `if_icmpne` instructions.
+            val idLocal =
+              irTemporaryVariable(
+                value = irGetProperty(irGet(switchingProviderThisReceiver), idProperty),
+                nameHint = "id",
+              )
+            +idLocal
+
+            val branches = ArrayList<IrBranch>(bindings.size + 1)
+            for (binding in bindings) {
+              val condition = irEquals(irGet(idLocal), irInt(binding.id))
+              branches += irBranch(condition, result(binding))
+            }
+
+            branches += irElseBranch(generateUnexpectedIdExpression(irGet(idLocal)))
+            irWhen(typeParam.defaultType, branches)
+          }
 
         if (graphLocal != null && graphLocal.isInitialized()) {
           +graphLocal.value
         }
 
-        +irWhen(typeParam.defaultType, branches)
+        +expression
       }
     }
 
