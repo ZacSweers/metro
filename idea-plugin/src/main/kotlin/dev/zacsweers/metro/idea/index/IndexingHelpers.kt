@@ -227,9 +227,7 @@ internal fun KaSession.hasClassLevelInject(
   classSymbol: KaNamedClassSymbol,
   options: MetroOptions,
 ): Boolean {
-  return classSymbol.hasAnyAnnotation(options.allInjectAnnotations) ||
-    (options.contributesAsInject &&
-      classSymbol.annotations.any { it.classId in bindingContributionAnnotations(options) })
+  return classSymbol.hasAnyAnnotation(options.injectLikeAnnotations)
 }
 
 internal fun KaSession.findInjectConstructor(

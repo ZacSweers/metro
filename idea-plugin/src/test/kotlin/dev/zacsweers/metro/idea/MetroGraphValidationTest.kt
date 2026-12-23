@@ -3937,6 +3937,80 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     )
   }
 
+  fun testCustomIntoMapDoesNotImplyInjection() {
+    project.setMetroOptions("custom-into-map" to "test/MapEntry")
+
+    val result =
+      validate(
+        """
+        import kotlin.reflect.KClass
+
+        annotation class MapEntry(val scope: KClass<*>)
+        interface Service
+
+        @StringKey("service")
+        @MapEntry(AppScope::class)
+        class ServiceImpl : Service
+
+        @DependencyGraph
+        interface AppGraph {
+          val implementation: ServiceImpl
+        }
+        """,
+      )
+
+    assertEquals(listOf(MetroDiagnosticId.MISSING_BINDING), result.diagnostics.map { it.id })
+  }
+
+  fun testCustomElementsIntoSetDoesNotImplyInjection() {
+    project.setMetroOptions("custom-elements-into-set" to "test/SetElements")
+
+    val result =
+      validate(
+        """
+        import kotlin.reflect.KClass
+
+        annotation class SetElements(val scope: KClass<*>)
+        interface Service
+
+        @SetElements(AppScope::class)
+        class ServiceImpl : Service
+
+        @DependencyGraph
+        interface AppGraph {
+          val implementation: ServiceImpl
+        }
+        """,
+      )
+
+    assertEquals(listOf(MetroDiagnosticId.MISSING_BINDING), result.diagnostics.map { it.id })
+  }
+
+  fun testCustomContributesIntoSetImpliesInjection() {
+    project.setMetroOptions("custom-contributes-into-set" to "test/SetEntry")
+
+    val result =
+      validate(
+        """
+        import kotlin.reflect.KClass
+
+        annotation class SetEntry(val scope: KClass<*>)
+        interface Service
+
+        @SetEntry(AppScope::class)
+        class ServiceImpl : Service
+
+        @DependencyGraph(AppScope::class)
+        interface AppGraph {
+          val implementation: ServiceImpl
+          val services: Set<Service>
+        }
+        """,
+      )
+
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
   fun testGeneratedContributionProviderDoesNotExposeItsImplementation() {
     project.setMetroOptions("generate-contribution-providers" to "true")
 

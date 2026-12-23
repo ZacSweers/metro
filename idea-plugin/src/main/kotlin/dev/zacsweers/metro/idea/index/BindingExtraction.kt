@@ -86,15 +86,6 @@ private val COLLECTION_LIKE_CLASS_IDS =
     StandardClassIds.Iterable,
   )
 
-internal fun bindingContributionAnnotations(options: MetroOptions): Set<ClassId> {
-  return buildSet {
-    addAll(options.contributesBindingAnnotations)
-    addAll(options.contributesIntoSetAnnotations)
-    addAll(options.customContributesIntoSetAnnotations)
-    addAll(options.contributesIntoMapAnnotations)
-  }
-}
-
 internal fun KaAnnotation.intArgument(name: String): Int? {
   val argument = arguments.firstOrNull { it.name.asString() == name } ?: return null
   return (argument.expression as? KaAnnotationValue.ConstantValue)?.value?.value as? Int
@@ -686,53 +677,35 @@ private fun KtClassOrObject.classBindingData(
     val result = mutableListOf<BindingData>()
     val qualifier = qualifierAnnotation(classSymbol, options)
     val scope = scopeAnnotation(classSymbol, options)
-    val constructors = listOfNotNull(ktClass.primaryConstructor) + ktClass.secondaryConstructors
-
-    fun hasOnClassOrConstructor(classIds: Set<ClassId>): Boolean {
-      return classSymbol.hasAnyAnnotation(classIds) ||
-        constructors.any { ctor ->
-          ctor.symbol.hasAnyAnnotation(classIds)
-        }
-    }
-
-    val isAssisted = hasOnClassOrConstructor(options.assistedInjectAnnotations)
-    val hasInject = hasOnClassOrConstructor(options.injectAnnotations)
-    val contributionIds = bindingContributionAnnotations(options)
-    val hasContributions = classSymbol.annotations.any { it.classId in contributionIds }
-
-    val isInjectable =
-      classSymbol.isInjectableKind() &&
-        (hasInject || isAssisted || (options.contributesAsInject && hasContributions))
     val originClassId = ktClass.getClassId()
-    val injectConstructor =
-      if (isInjectable) findInjectConstructorSymbol(classSymbol, options) else null
+    val injectConstructor = findInjectConstructorSymbol(classSymbol, options)
     val hasPrivateInjectConstructor =
       (injectConstructor?.psi as? KtConstructor<*>)?.hasModifier(KtTokens.PRIVATE_KEYWORD) == true
-    val isAssistedFactory = classSymbol.hasAnyAnnotation(options.assistedFactoryAnnotations)
+
+    val contributionIds = options.contributesBindingLikeAnnotations
     val usesContributionProvider =
-      options.generateContributionProviders &&
-        classSymbol.origin != KaSymbolOrigin.LIBRARY &&
-        hasContributions &&
-        !isAssistedFactory &&
-        !classSymbol.hasAnyAnnotation(options.contributionProviderExclusionAnnotations) &&
-        !hasPrivateInjectConstructor
-    val ownsInjectBinding = isInjectable && !usesContributionProvider
-    val needsConstructorMetadata = isInjectable && (ownsInjectBinding || usesContributionProvider)
+      when {
+        !options.generateContributionProviders -> false
+        classSymbol.origin == KaSymbolOrigin.LIBRARY -> false
+        hasPrivateInjectConstructor -> false
+        classSymbol.hasAnyAnnotation(options.contributionProviderExclusionAnnotations) -> false
+        else -> classSymbol.hasAnyAnnotation(contributionIds)
+      }
+
+    val ownsInjectBinding = injectConstructor != null && !usesContributionProvider
     val constructorDependencies =
-      if (needsConstructorMetadata) {
-        injectConstructorDependencyKeys(classSymbol, options, injectConstructor)
-      } else {
-        emptyList()
-      }
-    val memberDependencies =
-      if (ownsInjectBinding) {
-        memberInjectDependencyKeys(classSymbol, options, onDeclarationFile)
-      } else {
-        emptyList()
-      }
+      injectConstructorDependencyKeys(classSymbol, options, injectConstructor)
     val memberInjectionOwnerIds =
-      if (ownsInjectBinding) memberInjectOwnerClassIds(classSymbol) else emptySet()
+      if (ownsInjectBinding) {
+        memberInjectOwnerClassIds(classSymbol)
+      } else {
+        emptySet()
+      }
+
     if (ownsInjectBinding) {
+      val isAssisted =
+        classSymbol.hasAnyAnnotation(options.assistedInjectAnnotations) ||
+          injectConstructor.hasAnyAnnotation(options.assistedInjectAnnotations)
       result +=
         BindingData(
           typeKey(classSymbol.defaultType, qualifier),
@@ -741,15 +714,16 @@ private fun KtClassOrObject.classBindingData(
           ktClass.name,
           originClassId = originClassId,
           constructorDependencies = constructorDependencies,
-          memberDependencies = memberDependencies,
+          memberDependencies = memberInjectDependencyKeys(classSymbol, options, onDeclarationFile),
           memberInjectionOwnerIds = memberInjectionOwnerIds,
           isAssisted = isAssisted,
         )
     }
+
     // Normal contributions alias the implementation. Generated contribution providers call its
     // constructor directly, so they neither expose its own type nor perform member injection.
     val consumedKey =
-      if (ownsInjectBinding || isAssistedFactory) {
+      if (ownsInjectBinding || classSymbol.hasAnyAnnotation(options.assistedFactoryAnnotations)) {
         contextualTypeKey(classSymbol.defaultType, qualifier, options)
       } else {
         null
