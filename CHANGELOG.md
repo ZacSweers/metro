@@ -99,6 +99,7 @@ Changelog
 - **[IDEA]** Recognize graph annotation type aliases in the graph browser and the Validate Metro Graph action.
 - **[IDEA]** Refresh bindings and requests after edits to qualifiers, scopes, map keys or nested annotation defaults.
 - **[IDEA]** Refresh generic binding matches when a type argument gains or loses a supertype.
+- **[IDEA]** Resolve graph accessors annotated with `@get:OptionalBinding`.
 - **[IDEA]** Show and validate extensions contributed in the module that creates a dynamic graph.
 - **[IDEA]** Use the requesting module's annotation defaults, including nested annotations and Java array class literals.
 - **[FIR/Circuit]** Report conflicting Circuit factory names when factories are generated entirely in IR.
