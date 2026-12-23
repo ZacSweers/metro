@@ -30,12 +30,25 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtConstructor
+import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 
-internal fun shortNames(classIds: Set<ClassId>): Set<String> {
-  return classIds.mapToSet { it.shortClassName.asString() }
+/** Only use explicit annotation imports at file scope. Nested declarations can shadow them. */
+internal fun KtFile.explicitAnnotationImports(ids: Set<ClassId>): Map<String, ClassId> {
+  val byName = ids.associateBy { it.asSingleFqName() }
+  return buildMap {
+    for (directive in importDirectives) {
+      ProgressManager.checkCanceled()
+      if (directive.isAllUnder) {
+        continue
+      }
+
+      val id = byName[directive.importedFqName] ?: continue
+      put(directive.aliasName ?: id.shortClassName.asString(), id)
+    }
+  }
 }
 
 /** The immediate origin owns a generated contribution even when it has an origin of its own. */

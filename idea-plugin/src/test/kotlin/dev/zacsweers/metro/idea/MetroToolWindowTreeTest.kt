@@ -2355,25 +2355,117 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
   }
 
   fun testValidateGraphActionRecognizesAnImportedAnnotationAlias() {
-    val file =
-      myFixture.configureByText(
-        "AliasedGraph.kt",
+    myFixture.configureByText(
+      "AliasedGraph.kt",
+      """
+      package test
+
+      import dev.zacsweers.metro.DependencyGraph as MetroGraph
+
+      @MetroGraph
+      interface <caret>AppGraph
+      """
+        .trimIndent(),
+    )
+
+    assertTrue(validateGraphActionVisible())
+  }
+
+  fun testValidateGraphActionFollowsRetargetedAnnotationAlias() {
+    val aliases =
+      myFixture.addFileToProject(
+        "aliases/Aliases.kt",
         """
-        package test
-
-        import dev.zacsweers.metro.DependencyGraph as MetroGraph
-
-        @MetroGraph
-        interface <caret>AppGraph
+        package aliases
+        annotation class Other
+        typealias Root = dev.zacsweers.metro.DependencyGraph
+        typealias GraphAlias = Root
         """
           .trimIndent(),
       )
+    val file =
+      myFixture.configureByText(
+        "AppGraph.kt",
+        "package test\nimport aliases.GraphAlias as Graph\n@Graph interface <caret>AppGraph",
+      )
+    val service = project.service<MetroResolutionService>()
+    service.awaitIndex(file)
+    assertTrue(validateGraphActionVisible())
+
+    val documents = PsiDocumentManager.getInstance(project)
+    val document = checkNotNull(documents.getDocument(aliases))
+    WriteCommandAction.runWriteCommandAction(project) {
+      document.setText(document.text.replace("dev.zacsweers.metro.DependencyGraph", "Other"))
+    }
+    documents.commitAllDocuments()
+
+    service.awaitIndex(file)
+    assertFalse(validateGraphActionVisible())
+  }
+
+  fun testValidateGraphActionRecognizesAnIndexedStarImport() {
+    val file = myFixture.configureMetroFile("@DependencyGraph interface <caret>AppGraph")
+    project.service<MetroResolutionService>().awaitIndex(file)
+
+    assertTrue(validateGraphActionVisible())
+  }
+
+  fun testValidateGraphActionIgnoresUnrelatedDependencyGraph() {
+    myFixture.addFileToProject(
+      "other/DependencyGraph.kt",
+      "package other\nannotation class DependencyGraph",
+    )
+    val file =
+      myFixture.configureByText(
+        "Unrelated.kt",
+        "package test\nimport other.DependencyGraph\n@DependencyGraph interface <caret>Unrelated",
+      )
+
+    val service = project.service<MetroResolutionService>()
+    val before = service.acceptedEventCount()
+    assertFalse(validateGraphActionVisible())
+    assertEquals(before, service.acceptedEventCount())
+
+    service.awaitIndex(file)
+    assertFalse(validateGraphActionVisible())
+  }
+
+  fun testValidateGraphActionIgnoresShadowedGraphImport() {
+    val service = project.service<MetroResolutionService>()
+    MetroSettings.getInstance(project).state.automaticallyRefreshGraphData = false
+    service.settingsChanged()
+    try {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import dev.zacsweers.metro.DependencyGraph
+
+          object Owner {
+            annotation class DependencyGraph
+            @DependencyGraph interface <caret>Unrelated
+          }
+          """,
+        )
+      assertSame(BindingIndex.EMPTY, service.cachedIndex(file))
+      val before = service.acceptedEventCount()
+      assertFalse(validateGraphActionVisible())
+      assertEquals(before, service.acceptedEventCount())
+
+      service.awaitIndex(file)
+      assertFalse(validateGraphActionVisible())
+    } finally {
+      project.enableImmediateAutomaticRefresh()
+    }
+  }
+
+  /** Run the editor action's update at the fixture caret without requesting graph data. */
+  private fun validateGraphActionVisible(): Boolean {
     val action = ValidateMetroGraphAction()
     val dataContext = DataContext { dataId ->
       when {
         CommonDataKeys.PROJECT.`is`(dataId) -> project
         CommonDataKeys.EDITOR.`is`(dataId) -> myFixture.editor
-        CommonDataKeys.PSI_FILE.`is`(dataId) -> file
+        CommonDataKeys.PSI_FILE.`is`(dataId) -> myFixture.file
         else -> null
       }
     }
@@ -2381,7 +2473,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
 
     action.update(event)
 
-    assertTrue(event.presentation.isEnabledAndVisible)
+    return event.presentation.isEnabledAndVisible
   }
 
   fun testGraphDebugReportIsDeterministicOmitsPrivateValuesAndUsesRealSelection() {
