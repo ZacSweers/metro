@@ -267,6 +267,23 @@ context(context: IrPluginContext)
 internal val IrTypeArgument.typeOrNullableAny: IrType
   get() = (this as? IrTypeProjection)?.type ?: context.irBuiltIns.anyNType
 
+internal fun IrType.collectTypeParameters(into: MutableSet<IrTypeParameterSymbol>) {
+  if (this !is IrSimpleType) {
+    return
+  }
+
+  val classifier = classifier
+  if (classifier is IrTypeParameterSymbol) {
+    into += classifier
+  }
+
+  for (argument in arguments) {
+    if (argument is IrTypeProjection) {
+      argument.type.collectTypeParameters(into)
+    }
+  }
+}
+
 /** Whether one of this type's immediate arguments is a star projection. */
 internal fun IrType.hasStarArgument(): Boolean {
   val arguments = (this as? IrSimpleType)?.arguments ?: return false

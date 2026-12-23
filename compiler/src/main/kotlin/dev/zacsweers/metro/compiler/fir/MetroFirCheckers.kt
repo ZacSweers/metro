@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir
 
-import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.compat.CompatContext
+import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
+import dev.zacsweers.metro.compiler.api.fir.FirContributionProvider
 import dev.zacsweers.metro.compiler.fir.checkers.AggregationChecker
 import dev.zacsweers.metro.compiler.fir.checkers.ArrayClassKeyChecker
 import dev.zacsweers.metro.compiler.fir.checkers.AsContributionChecker
@@ -25,11 +25,15 @@ import dev.zacsweers.metro.compiler.fir.checkers.MapKeyChecker
 import dev.zacsweers.metro.compiler.fir.checkers.MembersInjectChecker
 import dev.zacsweers.metro.compiler.fir.checkers.MergedContributionChecker
 import dev.zacsweers.metro.compiler.fir.checkers.MultibindsChecker
+import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.analysis.checkers.MppCheckerKind
+import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.DeclarationCheckers
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirCallableDeclarationChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirDeclarationChecker
+import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirFileChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.expression.ExpressionCheckers
 import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirAnnotationChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirExpressionChecker
@@ -37,17 +41,25 @@ import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirFunctionCallChec
 import org.jetbrains.kotlin.fir.analysis.checkers.expression.FirQualifiedAccessExpressionChecker
 import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
 import org.jetbrains.kotlin.fir.declarations.FirDeclaration
+import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.expressions.FirStatement
 
 internal class MetroFirCheckers(
   session: FirSession,
-  options: MetroOptions,
-  compatContext: CompatContext,
+  extensions: MetroExtensionRegistrar,
 ) : FirAdditionalCheckersExtension(session) {
-  private val diagnosticLevels = DiagnosticLevels.create(session, options, compatContext)
+  private val diagnosticLevels =
+    DiagnosticLevels.create(session, extensions.options, extensions.compatContext)
 
   override val declarationCheckers: DeclarationCheckers =
     object : DeclarationCheckers() {
+      override val fileCheckers: Set<FirFileChecker> =
+        if (extensions.hasFirProviders && !extensions.isIde) {
+          setOf(ContributionSnapshotChecker(session))
+        } else {
+          emptySet()
+        }
+
       override val classCheckers: Set<FirClassChecker>
         get() =
           setOf(
@@ -109,4 +121,29 @@ internal class MetroFirCheckers(
     Set<FirExpressionChecker<E>> {
     return diagnosticLevels?.wrapExpressionCheckers(this) ?: this
   }
+}
+
+/**
+ * File checks run after annotation resolution. The platform session sees the target classpath even
+ * when all source files are common. Each source set can also have its own contributions.
+ */
+private class ContributionSnapshotChecker(session: FirSession) :
+  FirFileChecker(MppCheckerKind.Platform) {
+  private val snapshot by lazy {
+    for (sourceSet in session.allSessions) {
+      val builtIns = sourceSet.metroFirBuiltIns
+
+      for (provider in builtIns.contributionProviders) {
+        if (provider !is FirContributionProvider) {
+          continue
+        }
+
+        val snapshot = provider.snapshotForIr() ?: continue
+        builtIns.extensions.irContributions { snapshot }
+      }
+    }
+  }
+
+  context(context: CheckerContext, reporter: DiagnosticReporter)
+  override fun check(declaration: FirFile) = snapshot
 }

@@ -9,10 +9,13 @@ import dev.zacsweers.metro.compiler.ir.GraphToProcess
 import dev.zacsweers.metro.compiler.ir.IrContributionMerger
 import dev.zacsweers.metro.compiler.ir.IrContributions
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
+import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.chunkSupertypesIfNeeded
 import dev.zacsweers.metro.compiler.ir.computePromotedParents
+import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
+import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import org.jetbrains.kotlin.descriptors.ModuleDescriptor
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -22,6 +25,8 @@ import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.overrides.FakeOverrideBuilderStrategy
 import org.jetbrains.kotlin.ir.overrides.IrFakeOverrideBuilder
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
+import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
@@ -65,8 +70,10 @@ internal class GraphHeaderMerger(
       return
     }
 
+    val graphType = metroGraph.superTypes.first { it.classOrNull == graphDeclaration.symbol }
     val contributions =
-      contributionMerger.computeContributions(graphAnnotation, graphDeclaration) ?: return
+      contributionMerger.computeContributions(graphAnnotation, graphType, graphDeclaration)
+        ?: return
     if (contributions.supertypes.isEmpty()) {
       return
     }
@@ -93,53 +100,70 @@ internal class GraphHeaderMerger(
   }
 
   private fun reconcileContributionOverrides(metroGraph: IrClass, contributions: IrContributions) {
-    val contributionClasses = contributions.supertypes.mapNotNull { it.rawTypeOrNull() }
-    if (contributionClasses.isEmpty()) return
-
     val graphProperties = metroGraph.properties.groupBy { it.name }
-    for (contributionProperty in contributionClasses.flatMap { it.properties }) {
-      val matchingProperties = graphProperties[contributionProperty.name] ?: continue
-      val contributionGetter = contributionProperty.getter ?: continue
-      for (graphProperty in matchingProperties) {
-        val graphGetter = graphProperty.getter ?: continue
-        if (!graphGetter.hasSameParameterSignature(contributionGetter)) {
-          // Matching properties by name alone can add an invalid overriddenSymbols link between
-          // getters with different signatures.
-          //
-          // Example:
-          // `val spaces` and `val Database.spaces` have valid overloads `getSpaces()` and
-          // `getSpaces(Database)`. The Database extension receiver becomes an extra JVM parameter.
-          //
-          // Linking these getters as overrides corrupts the IR and can make the JVM backend emit
-          // `getSpaces(Database)` twice.
-          // https://github.com/ZacSweers/metro/issues/3082
-          continue
+    val graphFunctions = metroGraph.functions.groupBy { it.name }
+
+    for (type in contributions.supertypes) {
+      // Fake overrides on the graph already have the concrete parameter types.
+      val owner = type.rawType()
+      val remapper =
+        if (owner.typeParameters.isEmpty()) {
+          NOOP_TYPE_REMAPPER
+        } else {
+          owner.typeRemapperFor(type)
         }
-        graphProperty.addOverriddenSymbol(contributionProperty.symbol)
-        graphGetter.addOverriddenSymbol(contributionGetter.symbol)
-        graphProperty.setter?.let { graphSetter ->
-          contributionProperty.setter?.let { graphSetter.addOverriddenSymbol(it.symbol) }
+
+      for (contributionProperty in owner.properties) {
+        val matchingProperties = graphProperties[contributionProperty.name] ?: continue
+        val contributionGetter = contributionProperty.getter ?: continue
+        for (graphProperty in matchingProperties) {
+          val graphGetter = graphProperty.getter ?: continue
+          if (!graphGetter.hasSameParameterSignature(contributionGetter, remapper)) {
+            // Matching properties by name alone can add an invalid overriddenSymbols link between
+            // getters with different signatures.
+            //
+            // Example:
+            // `val spaces` and `val Database.spaces` have valid overloads `getSpaces()` and
+            // `getSpaces(Database)`. The Database extension receiver becomes an extra JVM
+            // parameter.
+            //
+            // Linking these getters as overrides corrupts the IR and can make the JVM backend emit
+            // `getSpaces(Database)` twice.
+            // https://github.com/ZacSweers/metro/issues/3082
+            continue
+          }
+
+          graphProperty.addOverriddenSymbol(contributionProperty.symbol)
+          graphGetter.addOverriddenSymbol(contributionGetter.symbol)
+          graphProperty.setter?.let { graphSetter ->
+            contributionProperty.setter?.let { graphSetter.addOverriddenSymbol(it.symbol) }
+          }
+        }
+      }
+
+      for (contributionFunction in owner.functions) {
+        val matchingFunctions = graphFunctions[contributionFunction.name] ?: continue
+        for (function in matchingFunctions) {
+          if (function.hasSameParameterSignature(contributionFunction, remapper)) {
+            function.addOverriddenSymbol(contributionFunction.symbol)
+          }
         }
       }
     }
-
-    val graphFunctions = metroGraph.functions.groupBy { it.name }
-    for (contributionFunction in contributionClasses.flatMap { it.functions }) {
-      val matchingFunctions = graphFunctions[contributionFunction.name] ?: continue
-      matchingFunctions
-        .filter { it.hasSameParameterSignature(contributionFunction) }
-        .forEach { it.addOverriddenSymbol(contributionFunction.symbol) }
-    }
   }
 
-  private fun IrSimpleFunction.hasSameParameterSignature(other: IrSimpleFunction): Boolean {
+  private fun IrSimpleFunction.hasSameParameterSignature(
+    other: IrSimpleFunction,
+    remapper: TypeRemapper,
+  ): Boolean {
     val parameters = nonDispatchParameters
     val otherParameters = other.nonDispatchParameters
     if (parameters.size != otherParameters.size) {
       return false
     }
     return parameters.zip(otherParameters).all { (parameter, otherParameter) ->
-      parameter.kind == otherParameter.kind && parameter.type == otherParameter.type
+      parameter.kind == otherParameter.kind &&
+        parameter.type == remapper.remapType(otherParameter.type)
     }
   }
 

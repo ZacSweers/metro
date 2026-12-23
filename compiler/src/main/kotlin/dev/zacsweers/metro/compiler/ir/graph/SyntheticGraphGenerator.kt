@@ -21,6 +21,7 @@ import dev.zacsweers.metro.compiler.graph.LocationDiagnostic
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrBindingContainerResolver
 import dev.zacsweers.metro.compiler.ir.IrContributionMerger
+import dev.zacsweers.metro.compiler.ir.IrContributions
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.additionalScopes
@@ -125,9 +126,11 @@ internal class SyntheticGraphGenerator(
   // compilation.
   private val contributionLookupDeclaration = parentGraph ?: originDeclaration
 
-  val contributions = sourceAnnotation?.let {
-    contributionMerger.computeContributions(
-      it,
+  private fun contributionsFor(supertype: IrType): IrContributions? {
+    val annotation = sourceAnnotation ?: return null
+    return contributionMerger.computeContributions(
+      annotation,
+      supertype,
       contributionLookupDeclaration,
       parentExclusionDeclaration,
     )
@@ -235,7 +238,10 @@ internal class SyntheticGraphGenerator(
     }
 
   /** Builds a `@DependencyGraph` annotation for a generated graph class. */
-  private fun buildDependencyGraphAnnotation(targetClass: IrClass): IrConstructorCall {
+  private fun buildDependencyGraphAnnotation(
+    targetClass: IrClass,
+    contributions: IrContributions?,
+  ): IrConstructorCall {
     return buildAnnotation(
       targetClass.symbol,
       metroSymbols.metroDependencyGraphAnnotationConstructor,
@@ -284,7 +290,8 @@ internal class SyntheticGraphGenerator(
       visibility = DescriptorVisibilities.PRIVATE
     }
 
-    val graphAnno = buildDependencyGraphAnnotation(targetClass = graphImpl)
+    val contributions = contributionsFor(supertype)
+    val graphAnno = buildDependencyGraphAnnotation(graphImpl, contributions)
     graphImpl.contributionDecisions = contributions?.contributionDecisions
 
     graphImpl.apply {

@@ -1,0 +1,1 @@
+/ExtensionIncompatibleBound.kt:12:11: error: Type argument kotlin.String for test.EntryPoint contributed by test.Origin must be a subtype of kotlin.Number.

@@ -14,14 +14,14 @@ The Hilt layer only discovers and translates Hilt metadata. Metro's normal contr
 ## Main Files
 
 - `compiler/.../hilt/HiltSymbols.kt`: Hilt `ClassId`s, FIR predicates, standard component IDs, and canonical component scopes.
-- `compiler/.../hilt/HiltComponentScopeMapping.kt`: component-to-scope mapping, including user-defined `@DefineComponent` scope lookup and per-consumer in-round `@InstallIn` scans.
+- `HiltComponentScopeMapping` maps components to scopes and discovers source declarations annotated with `@InstallIn`. It also resolves scopes on user-defined `@DefineComponent` interfaces.
 - `compiler/.../hilt/HiltAggregatedDepsScanner.kt`: parses compiled Hilt `@AggregatedDeps` markers from `hilt_aggregated_deps`.
 - `compiler/.../hilt/HiltFirDeclarationExtension.kt`: emits contribution hints and contribution targets for in-round Hilt modules and entry points.
-- `compiler/.../hilt/HiltContributionExtension.kt`: contributes Hilt entry points during FIR supertype merging.
-- `compiler/.../hilt/HiltIrContributionExtension.kt`: contributes Hilt modules and entry points to IR-only merge paths.
+- `HiltCompilerExtension` registers the Hilt hooks when interop is enabled.
+- `HiltSessionComponent` shares discovery across the FIR generators and checkers. It publishes module IDs, entry point IDs and marker names to `HiltContributions` for IR.
 - `compiler/.../api/fir/MetroFirDeclarationGenerationExtension.kt`: exposes `getContributionTargets()` so interop layers can ask Metro to generate the same nested contribution type as `@ContributesTo`.
-- `compiler/.../api/ir/MetroIrContributionExtension.kt`: exposes IR-side binding-container and supertype contribution hooks.
-- `compiler/.../fir/generators/ContributedInterfaceSupertypeGenerator.kt`: treats `@InstallIn(component)` modules as matching a graph scope when the component maps to that scope.
+- `ContributionProvider` supplies binding containers and supertypes for a scope.
+- `ContributedInterfaceSupertypeGenerator` asks the Hilt provider whether a binary hint matches the graph’s scope.
 - `compiler/.../fir/generators/ContributionsFirGenerator.kt`: generates nested contribution interfaces for extension-provided `ContributionTarget`s.
 
 ## Discovery Paths
@@ -38,7 +38,7 @@ Compiled classpath metadata:
 
 - Hilt's processor writes `@AggregatedDeps` markers.
 - `HiltAggregatedDepsScanner` parses marker fields into component/module/entry-point class IDs.
-- FIR merge paths use `HiltContributionExtension`; IR-only paths use `HiltIrContributionExtension`.
+- FIR queries the session component directly. Metro calls `snapshotForIr()` after annotation resolution so IR can merge graphs that never ran a FIR query.
 
 ## Component Scope Mapping
 
@@ -69,9 +69,9 @@ The working pattern here is:
 
 ## Cache Invariant
 
-`HiltComponentScopeMapping` keeps its `@InstallIn` scan local to each consumer. The CLI reuses each scan once the compiler has indexed the declarations. The IDE repeats the scan because it may have resolved more symbols since the previous read.
+The CLI shares the `@InstallIn` scan within a FIR session. The IDE repeats it because more symbols can become available after the previous read.
 
-`MetroFirCaches` shares successful component-to-scope lookups within the session. An early FIR phase can encounter a user-defined `@DefineComponent` before its annotations are ready. Leaving the cache empty in that case lets later consumers such as IR retry the lookup.
+`HiltComponentScopeMapping` caches resolved scopes for the session. A user-defined `@DefineComponent` may still be missing its annotations during an early FIR query. A later query can retry that lookup before IR receives the results.
 
 ## Hint Modes
 
@@ -90,7 +90,7 @@ Box tests for cross-module Metro-only Hilt inputs should set `// GENERATE_CONTRI
 
 `Ksp2AdditionalSourceProvider` loads all `dagger.hilt.processor.*` KSP processors for `ENABLE_HILT_KSP`. Loading only `AggregatedDepsProcessor` is not enough because Hilt's processors coordinate validation across multiple processors.
 
-The compiler-test registrar wires the Hilt extensions explicitly instead of relying on ServiceLoader.
+The compiler tests load the bundled Hilt service through the same registration code as the Gradle plugin.
 
 ## Current Limitations
 

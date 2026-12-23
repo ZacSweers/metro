@@ -8,17 +8,18 @@ import dev.zacsweers.metro.compiler.fir.callableSymbols
 import dev.zacsweers.metro.compiler.fir.implements
 import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.nestedClasses
-import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.ir.abstractFunctions
 import dev.zacsweers.metro.compiler.ir.contextParameters
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.regularParameters
+import dev.zacsweers.metro.compiler.mapToSet
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
+import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.annotated
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
@@ -42,14 +43,15 @@ import org.jetbrains.kotlin.name.ClassId
 
 internal sealed interface CircuitSymbols {
 
-  class Fir(session: FirSession, val diagnostics: CircuitDiagnostics) :
+  class Fir(session: FirSession, val diagnostics: CircuitDiagnostics, compat: CompatContext) :
     FirExtensionSessionComponent(session) {
 
-    companion object {
-      fun getFactory(diagnostics: CircuitDiagnostics): Factory = Factory { session ->
-        Fir(session, diagnostics)
-      }
-    }
+    val injectPredicate =
+      compat.matchingClassesOrTopLevelFunctions(
+        annotated(CircuitCodegenTarget.entries.mapToSet { it.injectAnnotation.asSingleFqName() }),
+      )
+    val serializablePredicate =
+      compat.matchingClasses(annotated(CircuitClassIds.CircuitSerializable.asSingleFqName()))
 
     fun isUiType(clazz: FirClass, target: CircuitCodegenTarget): Boolean {
       return clazz.implements(target.uiClassId, session)
@@ -214,8 +216,9 @@ internal val FirSession.circuitFirSymbols: CircuitSymbols.Fir? by
   FirSession.sessionComponentAccessor<CircuitSymbols.Fir>()
 
 internal fun FirSession.findCircuitSerializableClasses(): List<FirRegularClassSymbol> {
+  val symbols = circuitFirSymbols ?: return emptyList()
   return predicateBasedProvider
-    .getSymbolsByPredicate(predicates.circuitSerializablePredicate)
+    .getSymbolsByPredicate(symbols.serializablePredicate)
     .filterIsInstance<FirRegularClassSymbol>()
     // Platform FIR sessions contain both declarations. The expect owns code generation.
     .filterNot { it.rawStatusCompat(this).isActual }

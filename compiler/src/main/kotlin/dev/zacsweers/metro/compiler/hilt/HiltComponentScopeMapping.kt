@@ -5,10 +5,10 @@ package dev.zacsweers.metro.compiler.hilt
 import dev.zacsweers.metro.compiler.HiltBuiltInComponents
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.cliCached
+import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.getOrCompute
 import dev.zacsweers.metro.compiler.fir.isCli
 import dev.zacsweers.metro.compiler.fir.metroFirCaches
-import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
@@ -33,20 +33,23 @@ internal class HiltComponentScopeMapping(private val session: FirSession) {
    * Successful component-to-scope lookups. Null results are retried because custom component
    * annotations may not be ready in every FIR phase.
    */
-  private val cache
-    get() = session.metroFirCaches.hiltComponentScopes
+  private val cache = session.firValues<ClassId, ClassId>()
 
   /** Returns the Metro scope ClassId for [componentClassId], or null if no mapping is known. */
   fun resolveScope(componentClassId: ClassId): ClassId? {
     BUILT_INS[componentClassId]?.let {
       return it
     }
+    if (!session.isCli()) {
+      return resolveDefineComponentScope(componentClassId)
+    }
+
     return cache.getOrCompute(componentClassId) { resolveDefineComponentScope(componentClassId) }
   }
 
   /** The IDE may discover new @InstallIn declarations between queries. */
   val inRoundInstallIns by session.cliCached {
-    scanInRoundInstallIns(MetroFirTypeResolver.Factory(session))
+    scanInRoundInstallIns(session.metroFirCaches.typeResolverFactory)
   }
 
   private val inRoundByClassId by session.cliCached { inRoundInstallIns.associateBy { it.classId } }
@@ -76,7 +79,7 @@ internal class HiltComponentScopeMapping(private val session: FirSession) {
     typeResolverFactory: MetroFirTypeResolver.Factory,
   ): List<InRoundInstallIn> {
     val symbols =
-      session.predicateBasedProvider.getSymbolsByPredicate(session.predicates.installInPredicate)
+      session.predicateBasedProvider.getSymbolsByPredicate(session.hilt.installInPredicate)
     if (symbols.isEmpty()) return emptyList()
 
     val result = mutableListOf<InRoundInstallIn>()

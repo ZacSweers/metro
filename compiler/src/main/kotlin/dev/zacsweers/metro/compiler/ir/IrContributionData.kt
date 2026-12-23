@@ -11,13 +11,13 @@ import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.PLUGIN_ID
-import dev.zacsweers.metro.compiler.api.ir.MetroIrContributionExtension
+import dev.zacsweers.metro.compiler.api.ContributionHint
+import dev.zacsweers.metro.compiler.api.ContributionProvider
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.generators.contributionTarget
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.flatMapToSet
-import dev.zacsweers.metro.compiler.hilt.HiltSymbols
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.tracing.TraceScope
@@ -28,18 +28,25 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrFail
 import org.jetbrains.kotlin.ir.types.classOrNull
-import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.dumpKotlinLike
 import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.FqName
 
 private typealias Scope = ClassId
+
+/** Returns null for classes without an annotation that this provider uses to select a scope. */
+internal fun interface IrContributionScopes {
+  context(context: IrAnnotationContext)
+  fun matchesHint(declaration: IrClass, scope: ClassId): Boolean?
+}
 
 /** Binary markers and markers generated in IR carry their scope in @MetroContribution. */
 context(context: IrAnnotationContext)
@@ -55,7 +62,8 @@ internal fun IrClass.contributionMarkerScopeOrNull(): ClassId? {
 
 // External contribution lookups are visibility-sensitive. The same scope can see different
 // internal hint functions depending on which graph is doing the lookup.
-private data class ScopeLookupKey(val scope: Scope, val caller: ClassId?)
+// Two top-level functions can request a dynamic graph in different files. Each owns its lookups.
+private data class ScopeLookupKey(val scope: Scope, val caller: IrDeclaration)
 
 @Inject
 @SingleIn(GraphProcessingScope::class)
@@ -63,7 +71,7 @@ internal class IrContributionData(
   private val local: LocalDeclarationIndex,
   private val metroContext: IrMetroContext,
   private val metroDeclarations: MetroDeclarations,
-  private val irContributionExtensions: List<MetroIrContributionExtension>,
+  val contributionProviders: List<ContributionProvider>,
 ) {
 
   // The main compiler thread can populate these caches after source contribution collection ends.
@@ -73,21 +81,19 @@ internal class IrContributionData(
   private fun scopeHintFor(scope: Scope): CallableId =
     scopeHintCache.getOrPut(scope) { MetroHints.hintCallableId(scope) }
 
-  private fun lookupKey(scope: Scope, callingDeclaration: IrDeclaration): ScopeLookupKey =
-    ScopeLookupKey(scope, (callingDeclaration as? IrClass)?.classId)
-
   private val externalBindingContainerContributions =
     MutableScatterMap<ScopeLookupKey, ScatterSet<IrClass>>()
 
-  // External "raw" supertype contributions from IR extensions. Kept separate from `contributions`
-  // because the latter holds nested `MetroContribution` markers, while these are top-level
-  // interfaces (e.g., Hilt entry points) that don't have a contributing-class parent.
-  private val extensionSupertypes = MutableScatterMap<ScopeLookupKey, Set<IrClass>>()
+  private val directSupertypes = MutableScatterMap<ScopeLookupKey, Set<IrClass>>()
 
-  // Cache for findVisibleContributionClassesForScopeInHints results.
-  // This avoids redundant lookups when both findExternalContributions and
-  // findExternalBindingContainerContributions are called for the same scope.
-  private val visibleContributionClassesCache = MutableScatterMap<ScopeLookupKey, Set<IrClass>>()
+  // Keep the original hints for contribution-provider metadata and diagnostic visibility checks.
+  private class ScopeHints(
+    val functions: Collection<IrSimpleFunctionSymbol>,
+    val visibleClasses: Set<IrClass>,
+  )
+
+  private val hintsByCaller = MutableScatterMap<ScopeLookupKey, ScopeHints>()
+  private val markerNames = MutableScatterMap<Scope, Set<FqName>>()
 
   context(traceScope: TraceScope)
   fun getContributions(scope: Scope, callingDeclaration: IrDeclaration): Set<IrType> = buildSet {
@@ -110,14 +116,12 @@ internal class IrContributionData(
    * Legacy FIR generation stores most contributions as nested `MetroContribution` markers, and the
    * merger promotes those markers back to their parent classes. IR-only class generation skips
    * those FIR markers, so direct `@ContributesTo` interfaces are tracked here and merged as raw
-   * supertypes. Registered [MetroIrContributionExtension]s use the same path for external raw
-   * supertypes such as Hilt entry points.
+   * supertypes.
    */
   context(traceScope: TraceScope)
-  fun getExtensionSupertypes(scope: Scope, callingDeclaration: IrDeclaration): Set<IrClass> {
-    trackScopeHintLookup(scope, callingDeclaration)
-    return extensionSupertypes.getOrPut(lookupKey(scope, callingDeclaration)) {
-      trace("Look up extension supertypes for $scope") {
+  fun getDirectSupertypes(scope: Scope, callingDeclaration: IrDeclaration): Set<IrClass> {
+    return directSupertypes.getOrPut(ScopeLookupKey(scope, callingDeclaration)) {
+      trace("Look up direct supertypes for $scope") {
         buildSet {
           // Interfaces contributed in this compilation are collected before metadata hint lookup.
           local.contributions.supertypes(scope)?.forEach(::add)
@@ -127,40 +131,47 @@ internal class IrContributionData(
             // generated markers are metadata-visible too, but only source interfaces belong in the
             // graph impl's direct supertype list.
             addAll(
-              findVisibleContributionClassesForScopeInHints(scope, callingDeclaration).filter {
+              scopeHints(scope, callingDeclaration).visibleClasses.filter {
                 it.isDirectContributedInterface(scope)
               },
             )
           }
-
-          // Extension APIs can add raw supertypes that have no MetroContribution marker parent.
-          addAll(
-            irContributionExtensions.flatMapToSet { extension ->
-              extension.contributeSupertypes(scope, callingDeclaration).mapNotNullToSet { type ->
-                type.classOrNull?.owner?.also { irClass ->
-                  with(metroContext) { trackClassLookup(callingDeclaration, irClass) }
-                }
-              }
-            },
-          )
         }
       }
     }
   }
 
   private fun IrClass.isDirectContributedInterface(scope: Scope): Boolean {
-    if (kind != ClassKind.INTERFACE) return false
+    if (kind != ClassKind.INTERFACE) {
+      return false
+    }
+
     val irClass = this
-    if (with(metroContext) { irClass.isBindingContainer() }) return false
+    if (with(metroContext) { irClass.isBindingContainer() }) {
+      return false
+    }
+
     if (isDirectContributionTo(scope)) {
       return true
     }
-    if (!metroContext.options.enableHiltInterop) {
+
+    if (contributionProviders.isEmpty()) {
       return false
     }
-    // The contribution hint already associates this entry point with the requested scope.
-    return with(metroContext) {
-      findAnnotations(HiltSymbols.EntryPoint).any() && findAnnotations(HiltSymbols.InstallIn).any()
+
+    // Different scopes can produce the same hint name.
+    val hint = ContributionHint(classIdOrFail, scope)
+    return contributionProviders.any { provider ->
+      val matches =
+        provider.isHintedSupertype(hint) { id ->
+          with(metroContext) { findAnnotations(id).any() }
+        }
+      if (!matches) {
+        return@any false
+      }
+
+      val filter = provider as? IrContributionScopes ?: return@any true
+      with(metroContext) { filter.matchesHint(irClass, scope) == true }
     }
   }
 
@@ -186,54 +197,47 @@ internal class IrContributionData(
 
   private fun IrClass.bindingContainerHintMatches(scope: Scope): Boolean {
     val declaredScopes = directContributionScopes()
-    // Hint extensions such as Hilt can supply containers without Metro's @ContributesTo.
-    return declaredScopes.isEmpty() || scope in declaredScopes
+    if (scope in declaredScopes) {
+      return true
+    }
+
+    // A Hilt module can specify its scope through @InstallIn.
+    val container = this
+    for (provider in contributionProviders) {
+      if (provider is IrContributionScopes) {
+        val matches = with(metroContext) { provider.matchesHint(container, scope) }
+        if (matches != null) {
+          return matches
+        }
+      }
+    }
+
+    return declaredScopes.isEmpty()
   }
 
   /**
-   * Tracks a lookup on scope hint functions for incremental compilation. This should be called
-   * before checking any caches to ensure all callers register their dependency on scope hint
-   * changes. Extensions' lookups for the scope are tracked too.
+   * Record scope and marker dependencies once per request before looking in the merge caches. Every
+   * caller needs a lookup even when the results for this scope are already available.
    */
-  fun trackScopeHintLookup(scope: Scope, callingDeclaration: IrDeclaration?) {
-    callingDeclaration?.let { caller ->
-      with(metroContext) {
-        val scopeHintName = scopeHintFor(scope)
-        trackClassLookup(
-          callingDeclaration = caller,
-          container = scopeHintName.packageName,
-          declarationName = scopeHintName.callableName.asString(),
-        )
-        for (extension in irContributionExtensions) {
-          for (fqName in extension.lookupFqNames(scope)) {
-            trackClassLookup(
-              callingDeclaration = caller,
-              container = fqName.parent(),
-              declarationName = fqName.shortName().asString(),
-            )
-          }
-        }
+  fun trackScopeHintLookup(scope: Scope, callingDeclaration: IrDeclaration) {
+    val scopeHint = scopeHintFor(scope)
+    val markers =
+      markerNames.getOrPut(scope) {
+        contributionProviders.flatMapToSet { it.lookupFqNames(scope) }
+      }
+
+    with(metroContext) {
+      trackClassLookup(callingDeclaration, scopeHint.packageName, scopeHint.callableName.asString())
+      for (name in markers) {
+        trackClassLookup(callingDeclaration, name.parent(), name.shortName().asString())
       }
     }
   }
 
-  fun findVisibleContributionClassesForScopeInHints(
-    scope: Scope,
-    callingDeclaration: IrDeclaration,
-    includeNonFriendInternals: Boolean = false,
-  ): Set<IrClass> {
-    // Always track the lookup for incremental compilation
-    trackScopeHintLookup(scope, callingDeclaration)
-
-    // Check cache first (unless includeNonFriendInternals which changes the result)
-    if (!includeNonFriendInternals) {
-      visibleContributionClassesCache[lookupKey(scope, callingDeclaration)]?.let { cached ->
-        // Still need to track class lookups for IC even on cache hit
-        for (irClass in cached) {
-          context(metroContext) { trackClassLookup(callingDeclaration, irClass) }
-        }
-        return cached
-      }
+  private fun scopeHints(scope: Scope, callingDeclaration: IrDeclaration): ScopeHints {
+    val key = ScopeLookupKey(scope, callingDeclaration)
+    hintsByCaller[key]?.let {
+      return it
     }
 
     val functionsInPackage =
@@ -251,8 +255,7 @@ internal class IrContributionData(
         .filter { hintFunctionSymbol ->
           val hintFunction = hintFunctionSymbol.owner
           if (hintFunction.visibility == DescriptorVisibilities.INTERNAL) {
-            includeNonFriendInternals ||
-              context(metroContext) { hintFunction.isVisibleAsInternalTo(callingDeclaration) }
+            context(metroContext) { hintFunction.isVisibleAsInternalTo(callingDeclaration) }
           } else {
             true
           }
@@ -265,66 +268,50 @@ internal class IrContributionData(
           }
         }
 
-    // Cache the result (only for the default case without includeNonFriendInternals)
-    if (!includeNonFriendInternals) {
-      visibleContributionClassesCache[lookupKey(scope, callingDeclaration)] = contributingClasses
-    }
-
-    return contributingClasses
+    val hints = ScopeHints(functionsInPackage, contributingClasses)
+    hintsByCaller[key] = hints
+    return hints
   }
 
   fun findNonFriendInternalContributionClassesForScopeInHints(
     scope: Scope,
     callingDeclaration: IrDeclaration,
   ): Set<IrClass> {
-    val allContributionClasses =
-      findVisibleContributionClassesForScopeInHints(
-        scope,
-        callingDeclaration,
-        includeNonFriendInternals = true,
-      )
-    val visibleContributionClasses =
-      findVisibleContributionClassesForScopeInHints(scope, callingDeclaration)
-    return allContributionClasses - visibleContributionClasses
+    trackScopeHintLookup(scope, callingDeclaration)
+    val hints = scopeHints(scope, callingDeclaration)
+    val allClasses =
+      hints.functions.mapToSet { function ->
+        val declaration = function.owner.regularParameters.single().type.classOrFail.owner
+        context(metroContext) { trackClassLookup(callingDeclaration, declaration) }
+        declaration
+      }
+
+    return allClasses - hints.visibleClasses
   }
 
-  // Note: Origin classes may be looked up multiple times if they contribute to multiple scopes.
-  // findVisibleContributionClassesForScopeInHints is cached per scope, so redundant lookups
-  // within the same scope are avoided.
   context(traceScope: TraceScope)
   private fun findExternalContributions(
     scope: Scope,
     callingDeclaration: IrDeclaration,
   ): Set<IrType> {
-    // Track the lookup before checking the cache so all callers register their dependency
-    trackScopeHintLookup(scope, callingDeclaration)
-    return externalContributions.getOrPut(lookupKey(scope, callingDeclaration)) {
+    return externalContributions.getOrPut(ScopeLookupKey(scope, callingDeclaration)) {
       trace("Look up external contributions for $scope") {
-        val contributingClasses =
-          findVisibleContributionClassesForScopeInHints(
-            scope,
-            callingDeclaration = callingDeclaration,
-          )
-        getScopedContributions(contributingClasses, scope, bindingContainersOnly = false)
+        val hints = scopeHints(scope, callingDeclaration)
+        getScopedContributions(hints.visibleClasses, scope, bindingContainersOnly = false)
       }
     }
   }
 
-  // Note: Origin classes may be looked up multiple times if they contribute to multiple scopes.
-  // findVisibleContributionClassesForScopeInHints is cached per scope, so redundant lookups
-  // within the same scope are avoided.
   context(traceScope: TraceScope)
   private fun findExternalBindingContainerContributions(
     scope: Scope,
     callingDeclaration: IrDeclaration,
   ): Set<IrClass> {
-    // Track the lookup before checking the cache so all callers register their dependency
-    trackScopeHintLookup(scope, callingDeclaration)
     return externalBindingContainerContributions
-      .getOrPut(lookupKey(scope, callingDeclaration)) {
+      .getOrPut(ScopeLookupKey(scope, callingDeclaration)) {
         trace("Look up external contributions for $scope") {
-          val contributingClasses =
-            findVisibleContributionClassesForScopeInHints(scope, callingDeclaration)
+          val hints = scopeHints(scope, callingDeclaration)
+          val contributingClasses = hints.visibleClasses
           val finalSet = mutableScatterSetOf<IrClass>()
           // nativeContributions
           getScopedContributions(contributingClasses, scope, bindingContainersOnly = true).forEach {
@@ -343,21 +330,12 @@ internal class IrContributionData(
           }
           // Non-friend internal source hints remain excluded from normal contributions. Their
           // validated public contribution-provider containers can still be consumed downstream.
-          val hintFunctions =
-            context(metroContext) { callingDeclaration.lookupFunctions(scopeHintFor(scope)) }
-          for (hintFunction in hintFunctions) {
+          for (hintFunction in hints.functions) {
             val container =
               lookupContributionProviderContainer(hintFunction.owner, scope, callingDeclaration)
                 ?: continue
             if (metroDeclarations.findBindingContainer(container) != null) {
               finalSet.add(container)
-            }
-          }
-          // extensionContributions
-          irContributionExtensions.forEach { extension ->
-            for (irClass in extension.contributeBindingContainers(scope, callingDeclaration)) {
-              with(metroContext) { trackClassLookup(callingDeclaration, irClass) }
-              finalSet.add(irClass)
             }
           }
           finalSet

@@ -1,0 +1,1 @@
+/ExtensionMissingArgument.kt:12:11: error: test.EntryPoint contributed by test.Origin requires 1 type argument. The extension supplied 0.

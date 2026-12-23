@@ -3,14 +3,12 @@
 package dev.zacsweers.metro.compiler.hilt
 
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionHintExtension.ContributionHint
+import dev.zacsweers.metro.compiler.api.ContributionHint
+import dev.zacsweers.metro.compiler.api.fir.FirContributionHintProvider
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.generators.ContributionsFirGenerator
-import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.resolveClassId
 import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.fir.FirSession
@@ -31,19 +29,16 @@ import org.jetbrains.kotlin.name.ClassId
  * [ContributionsFirGenerator] can generate the same nested contribution interface used for
  * `@ContributesTo`.
  */
-public class HiltFirDeclarationExtension(
+internal class HiltFirDeclarationExtension(
   session: FirSession,
   private val options: MetroOptions,
-  compatContext: CompatContext,
-) : MetroFirDeclarationGenerationExtension(session), MetroContributionHintExtension {
+) : MetroFirDeclarationGenerationExtension(session), FirContributionHintProvider {
 
-  private val componentScopes = HiltComponentScopeMapping(session)
+  private val componentScopes
+    get() = session.hilt.componentScopes
 
-  override fun FirDeclarationPredicateRegistrar.registerPredicates() {
-    register(session.predicates.installInPredicate)
-    register(HiltSymbols.modulePredicate)
-    register(HiltSymbols.entryPointPredicate)
-  }
+  // HiltSessionComponent registers the shared predicates.
+  override fun FirDeclarationPredicateRegistrar.registerPredicates() {}
 
   override fun getContributionHints(): List<ContributionHint> {
     val hints = mutableListOf<ContributionHint>()
@@ -70,35 +65,6 @@ public class HiltFirDeclarationExtension(
       }
     }
     return targets
-  }
-
-  public class Factory : MetroFirDeclarationGenerationExtension.Factory {
-    override fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension? {
-      if (!options.enableHiltInterop || options.generateClassesInIr) {
-        return null
-      }
-
-      return HiltFirDeclarationExtension(session, options, compatContext)
-    }
-  }
-
-  public class HintFactory : MetroContributionHintExtension.Factory {
-    override fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroContributionHintExtension? {
-      // FIR declaration generation already supplies the same hint provider through Factory.
-      if (!options.enableHiltInterop || !options.generateClassesInIr) {
-        return null
-      }
-
-      return HiltFirDeclarationExtension(session, options, compatContext)
-    }
   }
 }
 

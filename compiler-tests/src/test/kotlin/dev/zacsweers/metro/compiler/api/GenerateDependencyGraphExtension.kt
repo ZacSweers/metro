@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.api
 
-import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import org.jetbrains.kotlin.GeneratedDeclarationKey
@@ -245,14 +244,5 @@ internal class GenerateDependencyGraphExtension(
 
   private fun ConeKotlinType.toFirResolvedTypeRef(): FirResolvedTypeRef {
     return buildResolvedTypeRef { coneType = this@toFirResolvedTypeRef }
-  }
-
-  class Factory : MetroFirDeclarationGenerationExtension.Factory {
-    override fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension =
-      GenerateDependencyGraphExtension(session, compatContext)
   }
 }

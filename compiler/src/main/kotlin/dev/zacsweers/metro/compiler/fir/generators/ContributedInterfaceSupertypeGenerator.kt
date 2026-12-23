@@ -3,18 +3,20 @@
 package dev.zacsweers.metro.compiler.fir.generators
 
 import dev.zacsweers.metro.compiler.MetroIds
-import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
+import dev.zacsweers.metro.compiler.api.ContributionHint
+import dev.zacsweers.metro.compiler.api.ContributionProvider
+import dev.zacsweers.metro.compiler.api.GraphContribution
+import dev.zacsweers.metro.compiler.api.fir.FirContributionProvider
 import dev.zacsweers.metro.compiler.calculateInitialCapacity
-import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.compat.FirSupertypeGenerator
 import dev.zacsweers.metro.compiler.computeOriginClassIdChain
+import dev.zacsweers.metro.compiler.contributionsFor
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.cliCached
-import dev.zacsweers.metro.compiler.fir.compatContext
+import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.forOwner
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
@@ -31,10 +33,9 @@ import dev.zacsweers.metro.compiler.fir.scopeArgument
 import dev.zacsweers.metro.compiler.fir.trackFqNameLookup
 import dev.zacsweers.metro.compiler.fir.visibility
 import dev.zacsweers.metro.compiler.getAndAdd
-import dev.zacsweers.metro.compiler.graph.computeMergePlan
-import dev.zacsweers.metro.compiler.hilt.HiltComponentScopeMapping
-import dev.zacsweers.metro.compiler.hilt.HiltSymbols
 import dev.zacsweers.metro.compiler.mapNotNullToSet
+import dev.zacsweers.metro.compiler.mergeWithNativeContributions
+import dev.zacsweers.metro.compiler.removes
 import dev.zacsweers.metro.compiler.safePathString
 import dev.zacsweers.metro.compiler.tracing.TraceCategories
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -114,9 +115,14 @@ internal class ContributedInterfaceSupertypeGenerator(
     return contributions.computeContributionSupertypes(
       classLikeDeclaration,
       typeResolver,
-      resolvedSupertypes.mapNotNullToSet { it.coneType.classId },
+      resolvedSupertypes.map { it.coneType },
     )
   }
+}
+
+/** Interop annotations can name a component that determines the contribution scope. */
+internal interface FirContributionScopes : FirContributionProvider {
+  fun matchesHint(symbol: FirRegularClassSymbol, scope: ClassId): Boolean
 }
 
 /**
@@ -125,29 +131,20 @@ internal class ContributedInterfaceSupertypeGenerator(
  */
 internal class ContributionSupertypes(
   private val session: FirSession,
-  private val loadExternalContributionExtensions:
-    (FirSession, MetroOptions, CompatContext) -> List<MetroContributionExtension>,
+  private val contributionProviders: List<ContributionProvider>,
 ) {
-
-  /** External contribution extensions loaded via ServiceLoader. */
-  private val externalContributionExtensions: List<MetroContributionExtension> by lazy {
-    val options = session.metroFirBuiltIns.options
-    loadExternalContributionExtensions(session, options, session.compatContext)
-  }
-
   private val typeResolverFactory
     get() = session.metroFirCaches.typeResolverFactory
 
-  /**
-   * Keep this generator's @InstallIn scan separate from later phases. Skip the scan entirely when
-   * Hilt interop is disabled.
-   */
-  private val hiltComponentScopes by lazy {
-    if (session.metroFirBuiltIns.options.enableHiltInterop) {
-      HiltComponentScopeMapping(session)
-    } else {
-      null
-    }
+  // Supertype generation runs before the diagnostic reporter is available.
+  private val errors = session.firValues<FirClassLikeSymbol<*>, List<String>>()
+
+  private val pendingBounds = session.firValues<FirClassLikeSymbol<*>, List<ContributedSupertype>>()
+
+  fun errorsFor(symbol: FirClassLikeSymbol<*>): List<String> {
+    val messages = errors.getValueIfComputed(symbol).orEmpty()
+    val contributions = pendingBounds.getValueIfComputed(symbol) ?: return messages
+    return messages + contributions.mapNotNull { it.error(session) }
   }
 
   private val inCompilationContributingClasses by session.cliCached {
@@ -182,7 +179,7 @@ internal class ContributionSupertypes(
         val visibleContributingClasses = contributingClasses.filterNot {
           it.visibility(session) == Visibilities.Private
         }
-        getScopedContributions(visibleContributingClasses, scopeClassId)
+        getScopedContributions(visibleContributingClasses, scopeClassId, fromHints = false)
       }
     }
 
@@ -249,7 +246,7 @@ internal class ContributionSupertypes(
           }
         }
 
-        getScopedContributions(contributingClasses, scopeClassId)
+        getScopedContributions(contributingClasses, scopeClassId, fromHints = true)
       }
     }
 
@@ -261,6 +258,7 @@ internal class ContributionSupertypes(
   private fun getScopedContributions(
     contributingClasses: List<FirRegularClassSymbol>,
     scopeClassId: ClassId,
+    fromHints: Boolean,
   ): Map<ClassId, Boolean> {
     return buildMap {
       for (originClass in contributingClasses) {
@@ -278,7 +276,7 @@ internal class ContributionSupertypes(
           // source interfaces that directly contribute a user-visible supertype. Binding-like
           // contributions are still tracked for replacement logic, but filtered out when
           // building supertypes.
-          val contributesDirectly = originClass.directlyContributesTo(scopeClassId)
+          val contributesDirectly = originClass.directlyContributesTo(scopeClassId, fromHints)
           if (contributesDirectly) {
             put(originClass.classId, false)
           } else if (originClass.bindingLikeContributionMatchesScope(scopeClassId)) {
@@ -319,18 +317,46 @@ internal class ContributionSupertypes(
 
   private fun FirRegularClassSymbol.directlyContributesTo(
     scopeClassId: ClassId,
+    fromHints: Boolean,
   ): Boolean {
     if (!classKind.isInterface) {
       return false
     }
-    val isHiltEntryPoint =
-      hiltComponentScopes != null && annotationsIn(session, setOf(HiltSymbols.EntryPoint)).any()
-    if (isHiltEntryPoint) {
-      return containerMatchesScope(this, scopeClassId)
+
+    if (contributionProviders.isNotEmpty() && matchesExtensionHint(scopeClassId, fromHints)) {
+      return true
     }
+
     return annotationsIn(session, session.classIds.contributesToAnnotations).any {
       it.resolvedScopeClassId(session, typeResolverFactory.create(this)) == scopeClassId
     }
+  }
+
+  private fun FirRegularClassSymbol.matchesExtensionHint(
+    scopeClassId: ClassId,
+    fromHints: Boolean,
+  ): Boolean {
+    val hint = ContributionHint(classId, scopeClassId)
+    for (provider in contributionProviders) {
+      val isSupertype = provider.isHintedSupertype(hint) { annotationsIn(session, setOf(it)).any() }
+      if (!isSupertype) {
+        continue
+      }
+
+      // Interop providers can also check a source declaration against its component.
+      val matches =
+        if (provider is FirContributionScopes) {
+          provider.matchesHint(this, scopeClassId)
+        } else {
+          fromHints
+        }
+
+      if (matches) {
+        return true
+      }
+    }
+
+    return false
   }
 
   private fun FirRegularClassSymbol.bindingLikeContributionMatchesScope(
@@ -341,9 +367,8 @@ internal class ContributionSupertypes(
   }
 
   /**
-   * Whether [container] is declared to be in-scope for [scopeClassId], via either
-   * `@ContributesTo(scope = scopeClassId)` or a Hilt `@InstallIn(component)` whose `component` maps
-   * to `scopeClassId`. Both shapes drive the supertype loop's binding-container filter.
+   * A container can declare its scope with `@ContributesTo` or with an annotation understood by an
+   * extension. Hilt, for example, maps the component named by `@InstallIn` to a scope.
    */
   private fun containerMatchesScope(
     container: FirRegularClassSymbol,
@@ -353,11 +378,10 @@ internal class ContributionSupertypes(
       container.annotationsIn(session, session.classIds.contributesToAnnotations).any {
         it.resolvedScopeClassId(session, typeResolverFactory.create(container)) == scopeClassId
       }
-    if (matchesContributesTo) return true
-    val hiltScopes = hiltComponentScopes ?: return false
-    return hiltScopes.installInComponents(container, typeResolverFactory.create(container)).any {
-      hiltScopes.resolveScope(it) == scopeClassId
-    }
+    return matchesContributesTo ||
+      contributionProviders.any {
+        it is FirContributionScopes && it.matchesHint(container, scopeClassId)
+      }
   }
 
   private fun FirAnnotationContainer.graphAnnotation(): FirAnnotation? {
@@ -394,8 +418,10 @@ internal class ContributionSupertypes(
       )
     }
     // Register predicates from external contribution extensions
-    for (extension in externalContributionExtensions) {
-      with(extension) { registerPredicates() }
+    for (extension in contributionProviders) {
+      if (extension is FirContributionProvider) {
+        with(extension) { registerPredicates() }
+      }
     }
   }
 
@@ -414,7 +440,7 @@ internal class ContributionSupertypes(
       computeContributionSupertypes(
         klass,
         null,
-        existing.mapNotNullToSet { it.coneTypeOrNull?.classId },
+        existing.mapNotNull { it.coneTypeOrNull },
       )
     if (additions.isEmpty()) {
       return
@@ -456,8 +482,9 @@ internal class ContributionSupertypes(
   fun computeContributionSupertypes(
     classLikeDeclaration: FirClassLikeDeclaration,
     ownerResolver: CompatTypeResolver?,
-    existingSupertypeClassIds: Set<ClassId>,
+    existingSupertypes: List<ConeKotlinType>,
   ): List<ConeKotlinType> {
+    val existingSupertypeClassIds = existingSupertypes.mapNotNullToSet { it.classId }
     val graphAnnotation = classLikeDeclaration.graphAnnotation() ?: return emptyList()
 
     val typeResolver = typeResolverFactory.forOwner(classLikeDeclaration.symbol, ownerResolver)
@@ -469,7 +496,7 @@ internal class ContributionSupertypes(
 
     for (classId in scopes) {
       session.trackFqNameLookup(MetroIds.FqNames.scopeHint(classId), classLikeDeclaration.source)
-      for (extension in externalContributionExtensions) {
+      for (extension in contributionProviders) {
         for (fqName in extension.lookupFqNames(classId)) {
           session.trackFqNameLookup(fqName, classLikeDeclaration.source)
         }
@@ -509,20 +536,17 @@ internal class ContributionSupertypes(
       contributions[id] = classId.constructClassLikeType(emptyArray())
     }
 
-    // External extensions supply their own supertypes and identify them by origin.
-    val externalContributions = mutableListOf<MetroContributionExtension.Contribution>()
-    for (scopeClassId in scopes) {
-      for (extension in externalContributionExtensions) {
-        for (external in extension.getContributions(scopeClassId, typeResolverFactory)) {
-          external.supertype.classId ?: continue
-          externalContributions.add(external)
-          contributions[external.originClassId] = external.supertype
-        }
+    val externalContributions =
+      contributionProviders.contributionsFor(scopes, classLikeDeclaration.classId)
+    val presentIds =
+      if (externalContributions.isEmpty()) {
+        contributions.keys
+      } else {
+        contributions.keys + externalContributions.map { it.originClassId }
       }
-    }
 
     val excluded = graphAnnotation.resolvedExcludedClassIds(session, typeResolver)
-    if (contributions.isEmpty() && excluded.isEmpty()) {
+    if (presentIds.isEmpty() && excluded.isEmpty()) {
       return emptyList()
     }
 
@@ -531,7 +555,7 @@ internal class ContributionSupertypes(
     val nestedFactories = mutableMapOf<ClassId, MutableSet<ClassId>>()
 
     session.trace({ "Build origin map" }, category = TraceCategories.FIR_SUPERTYPE) {
-      for (id in contributions.keys) {
+      for (id in presentIds) {
         val symbol = id.toSymbol(session)?.expectAsOrNull<FirRegularClassSymbol>() ?: continue
         val origins = symbol.originClassIdChain()
         for (origin in origins) {
@@ -563,8 +587,8 @@ internal class ContributionSupertypes(
         { "Process exclusions and replacements" },
         category = TraceCategories.FIR_SUPERTYPE,
       ) {
-        computeMergePlan(
-          presentIds = contributions.keys,
+        externalContributions.mergeWithNativeContributions(
+          presentIds = presentIds,
           excluded = excluded,
           originToIds = originToContributions,
           nestedChildrenOf = { nestedFactories[it].orEmpty() },
@@ -594,12 +618,6 @@ internal class ContributionSupertypes(
                 val origin =
                   originId.toSymbol(session)?.expectAsOrNull<FirClassSymbol<*>>() ?: continue
                 addReplacements(origin, scopes)
-              }
-
-              for (external in externalContributions) {
-                if (external.originClassId in survivors) {
-                  addAll(external.replaces)
-                }
               }
             }
           },
@@ -634,23 +652,44 @@ internal class ContributionSupertypes(
     // Effective visibility isn't resolved yet at supertype generation, so use raw visibility.
     val declarationVisibility = (classLikeDeclaration as? FirClass)?.visibility
 
-    // Collect external contribution supertypes (they don't need the same filtering as native ones)
-    val externalSupertypes =
-      externalContributions
-        .filter {
-          it.originClassId in contributions
-        } // Only include those not removed by exclusions/replacements
-        .map { it.supertype }
-        .toSet()
+    val externalSupertypes = buildList {
+      if (externalContributions.isEmpty()) {
+        return@buildList
+      }
+
+      val messages = mutableListOf<String>()
+      val resolver = FirExtensionContributions(session, classLikeDeclaration.symbol, messages::add)
+      for (existing in existingSupertypes) {
+        existing.classId?.let { resolver.add(it, existing, declarationClassId) }
+      }
+
+      val typed = mutableListOf<ContributedSupertype>()
+      for (external in externalContributions) {
+        if (plan.removes(external) || external is GraphContribution.BindingContainer) {
+          continue
+        }
+
+        val type = resolver.resolve(external) ?: continue
+        if (resolver.add(external.classId, type, external.originClassId)) {
+          add(type)
+          if (external is GraphContribution.Supertype && external.typeArguments.isNotEmpty()) {
+            typed += ContributedSupertype(external, type)
+          }
+        }
+      }
+
+      if (messages.isNotEmpty()) {
+        errors.getValue(classLikeDeclaration.symbol, messages)
+      }
+
+      if (typed.isNotEmpty()) {
+        pendingBounds.getValue(classLikeDeclaration.symbol, typed)
+      }
+    }
 
     return session.trace({ "Build supertypes" }, category = TraceCategories.FIR_SUPERTYPE) {
       contributions
         .flatMap { (parentClassId, metroContribution) ->
-          // External contributions pass through directly
-          if (metroContribution in externalSupertypes) {
-            return@flatMap listOf(metroContribution)
-          }
-
           // Filter out binding containers and self-references — they participate in replacements
           // but not in supertypes
           if (
@@ -724,10 +763,10 @@ internal class ContributionSupertypes(
             listOf(metroContribution)
           }
         }
-        // Deduplicate by classId. The same contribution type can appear under different keys
-        // when discovered via both hint-based and external extension paths.
+        .plus(externalSupertypes)
+        // A dependency hint and a plugin can name the same interface.
         .filterNot { it.classId in existingSupertypeClassIds }
-        .distinctBy { it.classId }
+        .distinct()
         .sortedBy { it.classId?.asString() }
     }
   }

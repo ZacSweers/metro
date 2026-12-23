@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.ir.BindsCallable
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
+import dev.zacsweers.metro.compiler.ir.collectTypeParameters
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.typeIdentity
@@ -342,23 +343,6 @@ internal sealed class GenericBindingCandidate {
         "Generic binding ${function.name} has key $patternKey, which doesn't mention its type " +
           "parameters ${missing.joinToString { it.name.asString() }}",
       )
-    }
-  }
-
-  private fun IrType.collectTypeParameters(into: MutableSet<IrTypeParameterSymbol>) {
-    if (this !is IrSimpleType) {
-      return
-    }
-
-    val classifier = classifier
-    if (classifier is IrTypeParameterSymbol) {
-      into += classifier
-    }
-
-    for (argument in arguments) {
-      if (argument is IrTypeProjection) {
-        argument.type.collectTypeParameters(into)
-      }
     }
   }
 

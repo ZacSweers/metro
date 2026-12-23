@@ -2,12 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.api
 
-import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.api.fir.MetroContributionExtension
-import dev.zacsweers.metro.compiler.api.fir.MetroContributions
+import dev.zacsweers.metro.compiler.api.fir.FirContributionProvider
 import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
 import dev.zacsweers.metro.compiler.compat.CompatContext
-import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import org.jetbrains.kotlin.GeneratedDeclarationKey
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
@@ -58,7 +55,7 @@ val CONTRIBUTES_BINDING_CLASS_ID =
  * `@GenerateImpl`.
  *
  * The generated class has `@Inject` annotation, which Metro's `InjectedClassFirGenerator`
- * processes. The contribution to the graph is made via [GenerateImplContributionExtension].
+ * processes. The contribution to the graph is made via [ImplContributions].
  */
 internal class GenerateImplExtension(session: FirSession, compatContext: CompatContext) :
   MetroFirDeclarationGenerationExtension(session), CompatContext by compatContext {
@@ -179,16 +176,6 @@ internal class GenerateImplExtension(session: FirSession, compatContext: CompatC
   private fun ConeKotlinType.toFirResolvedTypeRef(): FirResolvedTypeRef {
     return buildResolvedTypeRef { coneType = this@toFirResolvedTypeRef }
   }
-
-  class Factory : MetroFirDeclarationGenerationExtension.Factory {
-    override fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroFirDeclarationGenerationExtension {
-      return GenerateImplExtension(session, compatContext)
-    }
-  }
 }
 
 /**
@@ -197,11 +184,10 @@ internal class GenerateImplExtension(session: FirSession, compatContext: CompatC
  *
  * This is necessary because the predicate-based provider in
  * `ContributedInterfaceSupertypeGenerator` only sees source declarations, not generated ones. By
- * implementing [MetroContributionExtension], we can provide contribution metadata directly for our
+ * implementing [FirContributionProvider], we can provide contribution metadata directly for our
  * generated `Bar.Impl` class.
  */
-internal class GenerateImplContributionExtension(private val session: FirSession) :
-  MetroContributionExtension {
+internal class ImplContributions(private val session: FirSession) : FirContributionProvider {
 
   private val predicate =
     LookupPredicate.BuilderContext.annotated(GenerateImplExtension.GENERATE_IMPL_FQ_NAME)
@@ -219,38 +205,17 @@ internal class GenerateImplContributionExtension(private val session: FirSession
 
   override fun getContributions(
     scopeClassId: ClassId,
-    typeResolverFactory: MetroFirTypeResolver.Factory,
-  ): List<MetroContributionExtension.Contribution> {
+  ): List<GraphContribution> {
     // Only provide contributions for AppScope (the scope we generate for)
-    if (scopeClassId != APP_SCOPE_CLASS_ID) return emptyList()
+    if (scopeClassId != APP_SCOPE_CLASS_ID) {
+      return emptyList()
+    }
 
-    return generateImplClasses.mapNotNull { parentSymbol ->
+    return generateImplClasses.map { parentSymbol ->
       // The generated Impl class is a nested class of the @GenerateImpl-annotated interface
       val implClassId = parentSymbol.classId.createNestedClassId(GenerateImplExtension.IMPL_NAME)
 
-      // Use the public API to compute the expected MetroContribution ClassId
-      val metroContributionClassId =
-        MetroContributions.metroContributionClassId(implClassId, scopeClassId)
-
-      val metroContributionSymbol =
-        session.symbolProvider.getClassLikeSymbolByClassId(metroContributionClassId)
-          as? FirRegularClassSymbol ?: return@mapNotNull null
-
-      MetroContributionExtension.Contribution(
-        supertype = metroContributionSymbol.defaultType(),
-        replaces = emptyList(),
-        originClassId = implClassId,
-      )
-    }
-  }
-
-  class Factory : MetroContributionExtension.Factory {
-    override fun create(
-      session: FirSession,
-      options: MetroOptions,
-      compatContext: CompatContext,
-    ): MetroContributionExtension {
-      return GenerateImplContributionExtension(session)
+      GraphContribution.GeneratedMarker(implClassId, scopeClassId)
     }
   }
 }

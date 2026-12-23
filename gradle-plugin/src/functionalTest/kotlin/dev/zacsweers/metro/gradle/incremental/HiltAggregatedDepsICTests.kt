@@ -34,6 +34,43 @@ class HiltAggregatedDepsICTests :
     compileAndAssertMerged(project)
   }
 
+  @Test
+  fun removingMarkerUpdatesEveryGraphInTheScope() {
+    val project = HiltMarkersProject().gradleProject
+    val second = project.rootDir.resolve("src/main/kotlin/test/OtherGraph.kt")
+    second.writeText(
+      """
+      package test
+
+      import dev.zacsweers.metro.*
+      import javax.inject.Singleton
+
+      @OptIn(DelicateMetroApi::class, ExperimentalMetroApi::class)
+      @MergeContributionsInIr
+      @DependencyGraph(Singleton::class)
+      interface OtherGraph
+
+      fun hasEntryPoint(): Boolean = createGraph<OtherGraph>() is InitialEntryPoint
+      """
+        .trimIndent(),
+    )
+
+    fun otherGraphHasEntryPoint(): Boolean =
+      project
+        .classLoader(target = null)
+        .loadClass("test.OtherGraphKt")
+        .getMethod("hasEntryPoint")
+        .invoke(null) as Boolean
+
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+    assertThat(otherGraphHasEntryPoint()).isTrue()
+
+    project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt").delete()
+
+    compileAndAssertMerged(project)
+    assertThat(otherGraphHasEntryPoint()).isFalse()
+  }
+
   private fun compileAndAssertMerged(project: GradleProject, vararg expected: String) {
     val result = project.compileKotlin(task = ":compileKotlin")
     assertThat(result.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)

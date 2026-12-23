@@ -12,10 +12,8 @@ import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.render
 import dev.zacsweers.metro.compiler.fir.reportOn
 import dev.zacsweers.metro.compiler.fir.resolveClassId
-import dev.zacsweers.metro.compiler.hilt.HiltSymbols
 import org.jetbrains.kotlin.KtRealSourceElementKind
 import org.jetbrains.kotlin.KtSourceElement
-import org.jetbrains.kotlin.builtins.StandardNames
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.diagnostics.DiagnosticReporter
 import org.jetbrains.kotlin.fir.FirSession
@@ -134,21 +132,17 @@ private fun FirRegularClassSymbol.isKeyAnnotation(session: FirSession): Boolean 
  * Uses and declarations select the same key fields before reading arguments or defaults. Graph and
  * contribution schemas restrict matching to scope fields.
  */
-private enum class KeyParameters {
-  ALL,
-  SCOPE,
-  GRAPH_SCOPES,
-  HILT_COMPONENTS,
-  NONE;
+internal fun interface KeyParameters {
+  fun includes(name: Name): Boolean
 
-  fun includes(name: Name): Boolean =
-    when (this) {
-      ALL -> true
-      SCOPE -> name == MetroIds.Names.scope
-      GRAPH_SCOPES -> name == MetroIds.Names.scope || name == MetroIds.Names.additionalScopes
-      HILT_COMPONENTS -> name == StandardNames.DEFAULT_VALUE_PARAMETER
-      NONE -> false
+  companion object {
+    val ALL = KeyParameters { true }
+    val SCOPE = KeyParameters { it == MetroIds.Names.scope }
+    val GRAPH_SCOPES = KeyParameters {
+      it == MetroIds.Names.scope || it == MetroIds.Names.additionalScopes
     }
+    val NONE = KeyParameters { false }
+  }
 }
 
 private fun FirRegularClassSymbol.keyParameters(session: FirSession): KeyParameters {
@@ -159,9 +153,7 @@ private fun FirRegularClassSymbol.keyParameters(session: FirSession): KeyParamet
   return when {
     classId in builtIns.classIds.graphLikeAnnotations -> KeyParameters.GRAPH_SCOPES
     classId in builtIns.classIds.allContributesAnnotations -> KeyParameters.SCOPE
-    builtIns.options.enableHiltInterop && classId == HiltSymbols.InstallIn ->
-      KeyParameters.HILT_COMPONENTS
-    else -> KeyParameters.NONE
+    else -> builtIns.extensions.arrayKeys[classId] ?: KeyParameters.NONE
   }
 }
 
