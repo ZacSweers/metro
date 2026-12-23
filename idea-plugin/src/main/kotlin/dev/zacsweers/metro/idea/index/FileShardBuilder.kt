@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.flatMapToSet
 import dev.zacsweers.metro.compiler.graph.computeMultibindingId
 import dev.zacsweers.metro.compiler.graph.generatedMultibindingElementId
 import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity
+import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.idea.annotationScopeKeys
 import dev.zacsweers.metro.idea.checkCanceledEvery
 import dev.zacsweers.metro.idea.forEachBindingAnnotation
@@ -25,6 +26,7 @@ import dev.zacsweers.metro.idea.index.graph.GraphMemberExtractor
 import dev.zacsweers.metro.idea.index.graph.containerClassId
 import dev.zacsweers.metro.idea.index.graph.graphExtensionFactoryTarget
 import dev.zacsweers.metro.idea.index.graph.graphReference
+import dev.zacsweers.metro.idea.index.snapshot.sweepAnnotationIds
 import dev.zacsweers.metro.idea.model.AssistedSite
 import dev.zacsweers.metro.idea.model.BindingContainerEntry
 import dev.zacsweers.metro.idea.model.ConsumerEntry
@@ -61,7 +63,6 @@ import org.jetbrains.kotlin.analysis.api.types.KaType
 import org.jetbrains.kotlin.lexer.KtTokens
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
-import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.psi.KtAnnotationEntry
 import org.jetbrains.kotlin.psi.KtCallExpression
@@ -143,84 +144,55 @@ internal class FileShardBuilder(
 
   /** Stage measurements stay with this invocation; shards and cached providers retain no trace. */
   fun buildShard(file: KtFile, trace: IdeTraceWorkItem? = null): FileShard {
-    // Read imports once per shard. Most files have no aliases, so their annotation groups retain
-    // the original short-name-only path without seven repeated PSI import walks.
-    val aliasedImports =
+    val imports =
       trace.stage("source.file.imports") {
-        val imports = mutableMapOf<FqName, MutableSet<String>>()
-        for (directive in file.importDirectives) {
-          checkCanceled()
-          val alias = directive.aliasName ?: continue
-          val importedName = directive.importedFqName ?: continue
-          imports.getOrPut(importedName, ::mutableSetOf) += alias
-        }
-        imports
+        file.explicitAnnotationImports(sweepAnnotationIds(options))
       }
-
-    fun annotationNames(annotationIds: Set<ClassId>): Set<String> {
-      val names = shortNames(annotationIds)
-      if (aliasedImports.isEmpty()) return names
-      return buildSet {
-        addAll(names)
-        for (annotationId in annotationIds) {
-          addAll(aliasedImports[annotationId.asSingleFqName()].orEmpty())
-        }
-      }
-    }
-
-    val bindingCallableNames = annotationNames(options.bindingCallableAnnotations)
-    val injectNames =
-      annotationNames(options.allInjectAnnotations + options.topLevelFunctionInjectAnnotations)
-    val contributesNames = annotationNames(options.allContributesAnnotations)
-    val graphNames =
-      annotationNames(options.dependencyGraphAnnotations + options.graphExtensionAnnotations)
-    val assistedFactoryNames = annotationNames(options.assistedFactoryAnnotations)
-    val containerNames = annotationNames(options.bindingContainerAnnotations)
-    val circuitNames = annotationNames(setOf(CircuitClassIds.CircuitInject))
-    val knownAnnotationNames =
-      bindingCallableNames +
-        injectNames +
-        contributesNames +
-        graphNames +
-        assistedFactoryNames +
-        containerNames +
-        circuitNames
-    val dynamicGraphNames = buildSet {
-      for (callableId in DYNAMIC_GRAPH_CALLABLES.keys) {
-        add(callableId.callableName.asString())
-        addAll(aliasedImports[callableId.asSingleFqName()].orEmpty())
-      }
-    }
+    val injectIds = options.allInjectAnnotations + options.topLevelFunctionInjectAnnotations
+    val graphIds = options.dependencyGraphAnnotations + options.graphExtensionAnnotations
 
     trace.stage("source.file.annotationScan") {
       PsiTreeUtil.processElements(file) { element ->
         checkCanceled()
         val entry = element as? KtAnnotationEntry ?: return@processElements true
-        val writtenName = entry.shortName?.asString() ?: return@processElements true
-        // Typealiases can introduce other spellings whose meaning depends on the current scope.
-        val shortName =
+        val declaration =
+          entry.getStrictParentOfType<KtDeclaration>() ?: return@processElements true
+        val typeReference = entry.typeReference ?: return@processElements true
+        val annotationId =
           trace.stage("source.file.annotationLookup") {
-            if (writtenName in knownAnnotationNames) writtenName
-            else {
-              val typeReference = entry.typeReference ?: return@processElements true
+            // A nested type alias can shadow an explicitly imported Metro annotation.
+            val importedId = imports[typeReference.text]
+            if (importedId != null && declaration.parent is KtFile) {
+              importedId
+            } else {
               trace.stage("source.file.typealiasLookup") {
                 analyze(typeReference) {
-                  val type = typeReference.type.fullyExpandedType as? KaClassType
-                  type?.classId?.shortClassName?.asString() ?: writtenName
+                  (typeReference.type.fullyExpandedType as? KaClassType)?.classId
                 }
               }
             }
-          }
-        val declaration =
-          entry.getStrictParentOfType<KtDeclaration>() ?: return@processElements true
+          } ?: return@processElements true
+
         trace.stage("source.file.declarationExtraction") {
-          if (shortName in bindingCallableNames) processBindingCallable(declaration)
-          if (shortName in injectNames) processInjectAnnotated(declaration)
-          if (shortName in contributesNames) processContribution(declaration)
-          if (shortName in graphNames) processGraph(declaration)
-          if (shortName in assistedFactoryNames) processAssistedFactory(declaration)
-          if (shortName in containerNames) processBindingContainer(declaration)
-          if (options.enableCircuitCodegen && shortName in circuitNames) {
+          if (annotationId in options.bindingCallableAnnotations) {
+            processBindingCallable(declaration)
+          }
+          if (annotationId in injectIds) {
+            processInjectAnnotated(declaration)
+          }
+          if (annotationId in options.allContributesAnnotations) {
+            processContribution(declaration)
+          }
+          if (annotationId in graphIds) {
+            processGraph(declaration)
+          }
+          if (annotationId in options.assistedFactoryAnnotations) {
+            processAssistedFactory(declaration)
+          }
+          if (annotationId in options.bindingContainerAnnotations) {
+            processBindingContainer(declaration)
+          }
+          if (options.enableCircuitCodegen && annotationId == CircuitClassIds.CircuitInject) {
             processCircuitInject(declaration)
           }
         }
@@ -228,6 +200,8 @@ internal class FileShardBuilder(
       }
     }
     trace.stage("source.file.dynamicGraphScan") {
+      val dynamicGraphNames = file.dynamicGraphCallNames()
+
       PsiTreeUtil.processElements(file) { element ->
         checkCanceled()
         val call = element as? KtCallExpression ?: return@processElements true
@@ -1005,3 +979,17 @@ internal val DYNAMIC_GRAPH_CALLABLES =
     CallableId(MetroClassIds.metroRuntimePackage, Name.identifier("createDynamicGraphFactory")) to
       true,
   )
+
+private val DYNAMIC_GRAPH_FQ_NAMES = DYNAMIC_GRAPH_CALLABLES.keys.mapToSet { it.asSingleFqName() }
+
+/** Keep every alias for the intrinsics. Kotlin resolves overloaded calls during extraction. */
+internal fun KtFile.dynamicGraphCallNames(): Set<String> = buildSet {
+  DYNAMIC_GRAPH_CALLABLES.keys.mapTo(this) { it.callableName.asString() }
+  for (directive in importDirectives) {
+    ProgressManager.checkCanceled()
+    val alias = directive.aliasName ?: continue
+    if (directive.importedFqName in DYNAMIC_GRAPH_FQ_NAMES) {
+      add(alias)
+    }
+  }
+}
