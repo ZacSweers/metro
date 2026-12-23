@@ -1266,36 +1266,13 @@ private constructor(
       val injectors = metroDeclarations.findAllInjectorsFor(targetBinding.type)
       val nested =
         suspendFactoryGenerator.getOrGenerateAssistedImpl(binding, injectors, buildTargetCall)
-      // Ctor args are the target's non-assisted deps followed by its member deps, in the same order
-      // the nested ctor declares its fields. generateBindingArguments filters assisted params and
-      // aligns the rest to the nested ctor's parameters by index.
-      val targetParams =
-        if (nested.memberParams.isEmpty()) {
-          classFactory.targetFunctionParameters
-        } else {
-          classFactory.targetFunctionParameters.copy(
-            regularParameters =
-              classFactory.targetFunctionParameters.regularParameters + nested.memberParams,
-          )
-        }
-      val ctorArgs =
-        generateBindingArguments(
-          targetParams = targetParams,
-          function = nested.constructor,
-          binding = targetBinding,
-          fieldInitKey = fieldInitKey,
+
+      return createNestedFactory(nested, fieldInitKey)
+        .toTargetType(
+          actual = AccessType.INSTANCE,
+          contextualTypeKey = contextualTypeKey,
+          bindingKind = binding.diagnosticTypeName,
         )
-      val implInstance =
-        irCallConstructor(nested.constructor.symbol, emptyList()).apply {
-          for ((i, arg) in ctorArgs.withIndex()) {
-            if (arg != null) arguments[i] = arg
-          }
-        }
-      return implInstance.toTargetType(
-        actual = AccessType.INSTANCE,
-        contextualTypeKey = contextualTypeKey,
-        bindingKind = binding.diagnosticTypeName,
-      )
     }
 
   /**
@@ -1411,20 +1388,26 @@ private constructor(
 
       val orderedParams = callOrderedParams(targetParams, binding)
       val nested = suspendFactoryGenerator.getOrGenerate(binding, orderedParams, buildSourceCall)
-      val ctorArgs =
-        generateBindingArguments(
-          targetParams = targetParams,
-          function = nested.constructor,
-          binding = binding,
-          fieldInitKey = fieldInitKey,
-        )
-      return irCallConstructor(nested.constructor.symbol, emptyList())
-        .apply {
-          for ((i, arg) in ctorArgs.withIndex()) {
-            if (arg != null) arguments[i] = arg
-          }
-        }
+
+      return createNestedFactory(nested, fieldInitKey)
         .decorateNewSuspendProvider(contextualTypeKey, binding.diagnosticTypeName)
+    }
+
+  /** The private constructor takes only supplied dependencies. Member dependencies come last. */
+  context(scope: IrBuilderWithScope)
+  private fun createNestedFactory(
+    nested: GraphSuspendFactoryGenerator.NestedSuspendFactory,
+    fieldInitKey: IrTypeKey?,
+  ): IrExpression =
+    with(scope) {
+      val parameters = nested.constructor.parameters().regularParameters
+
+      irCallConstructor(nested.constructor.symbol, emptyList()).apply {
+        for ((i, dependency) in nested.dependencies.withIndex()) {
+          val argument = generateBindingArgument(parameters[i], dependency, fieldInitKey)
+          arguments[i] = checkNotNull(argument)
+        }
+      }
     }
 
   /**
@@ -1620,32 +1603,36 @@ private constructor(
         }
 
       return paramsForCall.mapIndexed { i, param ->
-        val contextualTypeKey = paramsToMap[i].contextualTypeKey
-        val accessType = AccessType.of(param.contextualTypeKey)
-        val dependency = bindingGraph.requireBinding(contextualTypeKey)
-        if (dependency is IrBinding.Absent) {
-          // A missing expression requests the parameter's default value.
-          return@mapIndexed null
-        }
-
-        val providerInstance =
-          bindingCode(
-            dependency,
-            param.contextualTypeKey,
-            accessType,
-            fieldInitKey,
-            contextualTypeKey,
-          )
-
-        typeAsProviderArgument(
-          param.contextualTypeKey,
-          providerInstance,
-          isAssisted = param.isAssisted,
-          isGraphInstance = param.isGraphInstance,
-          actualAccess = accessType,
-        )
+        generateBindingArgument(param, paramsToMap[i], fieldInitKey)
       }
     }
+
+  /** Resolve the source dependency using the wrapper requested by the callee. */
+  context(scope: IrBuilderWithScope)
+  private fun generateBindingArgument(
+    param: Parameter,
+    source: Parameter,
+    fieldInitKey: IrTypeKey?,
+  ): IrExpression? {
+    val contextualTypeKey = source.contextualTypeKey
+    val dependency = bindingGraph.requireBinding(contextualTypeKey)
+    if (dependency is IrBinding.Absent) {
+      // A missing expression requests the parameter's default value.
+      return null
+    }
+
+    val accessType = AccessType.of(param.contextualTypeKey)
+    val providerInstance =
+      bindingCode(dependency, param.contextualTypeKey, accessType, fieldInitKey, contextualTypeKey)
+
+    return scope.typeAsProviderArgument(
+      param.contextualTypeKey,
+      providerInstance,
+      isAssisted = param.isAssisted,
+      isGraphInstance = param.isGraphInstance,
+      actualAccess = accessType,
+    )
+  }
 
   private fun resolveTokenBindingProperty(token: ParentContext.Token): BindingProperty {
     // Look up the correct ancestor's context by traversing the parent chain
