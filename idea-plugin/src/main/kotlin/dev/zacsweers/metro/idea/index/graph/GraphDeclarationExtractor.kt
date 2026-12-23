@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.idea.index.graph
 
-import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.SmartPointerManager
 import dev.zacsweers.metro.compiler.MetroClassIds
@@ -12,6 +11,7 @@ import dev.zacsweers.metro.idea.annotationScopeKeys
 import dev.zacsweers.metro.idea.checkCanceledEvery
 import dev.zacsweers.metro.idea.hasAnyAnnotation
 import dev.zacsweers.metro.idea.implicitSingleInAnnotation
+import dev.zacsweers.metro.idea.index.AnnotationDependencyRecorder
 import dev.zacsweers.metro.idea.index.FactoryInputEntry
 import dev.zacsweers.metro.idea.index.SourceClassDependencies
 import dev.zacsweers.metro.idea.index.callableBindingView
@@ -28,7 +28,6 @@ import dev.zacsweers.metro.idea.model.KaGraphDeclaration
 import dev.zacsweers.metro.idea.model.KaTypeKey
 import dev.zacsweers.metro.idea.scopeAnnotations
 import org.jetbrains.kotlin.analysis.api.KaSession
-import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotated
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
@@ -50,7 +49,7 @@ internal class GraphDeclarationExtractor(
   private val consumers: MutableList<ConsumerEntry>,
   private val onFactoryInput: (FactoryInputEntry) -> Unit,
   private val onDeclarationFile: (PsiFile) -> Unit,
-  private val recordAnnotations: KaSession.(KaAnnotated, PsiElement?) -> Unit,
+  private val recordAnnotations: AnnotationDependencyRecorder,
   /** Source annotation sweeps already capture these parameters; binary callers supply a sink. */
   private val onInstanceBinding: ((KaBinding.BoundInstance) -> Unit)? = null,
 ) {
@@ -124,6 +123,7 @@ internal class GraphDeclarationExtractor(
                 options,
                 pointerManager,
                 graphId,
+                recordAnnotations,
                 includeInstanceBindings = onInstanceBinding != null,
               )
             for (binding in graphInputs.instanceBindings) onInstanceBinding?.invoke(binding)
