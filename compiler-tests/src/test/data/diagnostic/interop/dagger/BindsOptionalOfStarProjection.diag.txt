@@ -1,0 +1,1 @@
+/BindsOptionalOfStarProjection.kt:11:19: warning: @BindsOptionalOf declarations usually just return the target type directly but this suspiciously returns `Optional<*>`, which would result callers to use `Optional<Optional<*>>`. If this is really what you intend, you can suppress this warning.

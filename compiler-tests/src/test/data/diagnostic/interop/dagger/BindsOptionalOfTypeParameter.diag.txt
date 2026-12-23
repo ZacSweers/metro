@@ -1,0 +1,1 @@
+/BindsOptionalOfTypeParameter.kt:11:29: warning: @BindsOptionalOf declarations usually just return the target type directly (i.e. `T`) but this suspiciously returns `Optional<T>`, which would result callers to use `Optional<Optional<T>>`. If this is really what you intend, you can suppress this warning.
