@@ -85,6 +85,7 @@ Changelog
 - **[IR]** Fix nested graph creation calls throwing `UnsupportedOperationException` at runtime.
 - **[IR]** Report an error when an injection recurses indefinitely, such as `Node<T>` requesting `Node<List<T>>`. Previously the compiler could run out of memory.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
+- **[IR]** Fix one set of contributions disappearing when a graph factory includes the same container with two different type arguments.
 - **[IR]** Fix missing scoped entries from generic binding containers in a graph extension’s sets and maps.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
