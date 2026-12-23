@@ -14,6 +14,7 @@ import dev.zacsweers.metro.compiler.ir.IrBindingContainerResolver
 import dev.zacsweers.metro.compiler.ir.IrContributionMerger
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.addDeprecatedHiddenAnnotation
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
@@ -21,6 +22,8 @@ import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.ir.transformers.CallSiteContext
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
+import kotlin.io.path.Path
+import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationContainer
 import org.jetbrains.kotlin.ir.declarations.IrFile
@@ -120,7 +123,8 @@ internal class IrDynamicGraphGenerator(
     // or as a file-level class if no parent exists
     val containerToAddTo: IrDeclarationContainer = context.enclosingClass ?: context.file
 
-    val graphName = allocateGraphName(targetClass.classIdOrFail, cacheKey, containerToAddTo)
+    val graphName =
+      allocateGraphName(targetClass.classIdOrFail, cacheKey, containerToAddTo, context.inInlineBody)
 
     // Get the target graph's @DependencyGraph annotation
     val targetGraphAnno =
@@ -156,6 +160,13 @@ internal class IrDynamicGraphGenerator(
         storedParams = storedParams,
       )
 
+    if (context.inInlineBody) {
+      // The consumer invokes this constructor after inlining the call across module boundaries.
+      graphImpl.visibility = DescriptorVisibilities.PUBLIC
+      graphImpl.addDeprecatedHiddenAnnotation()
+      factoryImpl?.visibility = DescriptorVisibilities.PUBLIC
+    }
+
     graphImpl.generatedDynamicGraphData =
       GeneratedDynamicGraphData(
         containerTypeKeys = containerTypeKeys,
@@ -174,6 +185,7 @@ internal class IrDynamicGraphGenerator(
     targetGraphClassId: ClassId,
     cacheKey: CacheKey,
     containerToAddTo: IrDeclarationContainer,
+    inInlineBody: Boolean,
   ): Name {
     // Set-based cache identity is order-independent. Generic arguments and the target factory
     // type participate in the name hash as well.
@@ -184,7 +196,13 @@ internal class IrDynamicGraphGenerator(
           addAll(cacheKey.containerKeys.map { it.identity.encoded }.sorted())
           // Include the file to keep sibling impl names stable when their traversal order changes.
           if (containerToAddTo is IrFile) {
-            add(containerToAddTo.fileEntry.name)
+            // Header and full compilations can use different absolute source roots.
+            val path = containerToAddTo.fileEntry.name
+            if (inInlineBody) {
+              add(Path(path).fileName.toString())
+            } else {
+              add(path)
+            }
           }
         }
         .hashSuffix

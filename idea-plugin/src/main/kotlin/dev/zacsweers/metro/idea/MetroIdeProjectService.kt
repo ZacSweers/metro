@@ -79,20 +79,16 @@ internal class MetroIdeAnnotationClassIds(private val options: MetroOptions) {
   val providesAnnotations: Set<ClassId>
     get() = options.providesAnnotations
 
-  val bindingContributionAnnotations: Set<ClassId> by lazy {
-    buildSet {
-      addAll(options.contributesBindingAnnotations)
-      addAll(options.contributesIntoSetAnnotations)
-      addAll(options.customContributesIntoSetAnnotations)
-      addAll(options.contributesIntoMapAnnotations)
-    }
-  }
+  val bindingContributionAnnotations: Set<ClassId>
+    get() = options.contributesBindingLikeAnnotations
 
   val classLevelInjectionAnnotations: Set<ClassId> by lazy {
     buildSet {
       if (options.contributesAsInject) {
+        // Generated code can use a contribution even when its annotation doesn't imply injection.
         addAll(bindingContributionAnnotations)
       }
+
       addAll(options.assistedInjectAnnotations)
       if (options.enableCircuitCodegen) {
         // @CircuitInject classes are consumed through their generated circuit factory

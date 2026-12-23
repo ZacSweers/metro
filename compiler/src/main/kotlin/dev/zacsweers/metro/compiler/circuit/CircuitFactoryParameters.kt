@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.ClassIds
-import dev.zacsweers.metro.compiler.MetroIds
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
@@ -31,18 +30,25 @@ internal enum class InstantiationType {
   }
 }
 
-/** Circuit requires explicit injection even when contributions imply injection elsewhere. */
-internal val ClassIds.circuitInjectAnnotations: Set<ClassId>
-  get() = allInjectAnnotations
-
-internal val ClassIds.circuitWrapperTypes: Set<ClassId>
-  get() = buildSet {
-    addAll(MetroIds.ClassIds.commonMetroProviders)
-    addAll(providerTypes)
-    addAll(lazyTypes)
-    addAll(suspendProviderModelingTypes)
-    addAll(suspendLazyTypes)
-  }
+/** Describes the source declaration and screen for a factory generated in FIR or IR. */
+internal sealed interface CircuitFactoryTarget<out ClassSymbol : Any, out FunctionSymbol : Any> {
+  /** The class ID for @Origin. Top-level functions have no origin class. */
+  val originClassId: ClassId?
+  val codegenTarget: CircuitCodegenTarget
+  /** The ClassId of the factory to generate. */
+  val factoryClassId: ClassId
+  val screenType: ClassId
+  /** The scope ClassId from @CircuitInject. */
+  val scopeClassId: ClassId
+  /** The annotated class, or null for a function. FIR uses it for deferred parameter resolution. */
+  val classSymbol: ClassSymbol?
+  val factoryType: FactoryType?
+  val instantiationType: InstantiationType
+  /** The original function symbol. Only set for function-based factories. */
+  val originalFunctionSymbol: FunctionSymbol?
+  /** One entry per source parameter, including arguments supplied by Circuit. */
+  val parameterSources: List<CircuitParameterSource>
+}
 
 /** Where a generated factory gets an argument for the source constructor or function. */
 internal enum class CircuitParameterSource(val runtimeName: Name? = null) {
@@ -67,20 +73,18 @@ internal enum class CircuitParameterSource(val runtimeName: Name? = null) {
  * states can be subtypes. Navigator and Modifier require exact matches. CircuitContext is reserved
  * for the factory itself.
  */
-internal inline fun CircuitCodegenTarget.parameterSource(
-  factoryType: FactoryType,
-  instantiationType: InstantiationType,
+internal inline fun CircuitFactoryTarget<*, *>.parameterSource(
   classId: ClassId?,
-  wrapperTypes: Set<ClassId>,
+  classIds: ClassIds,
   hasStarArgument: Boolean,
   isOrImplements: (ClassId) -> Boolean,
 ): CircuitParameterSource {
   // Star-projected wrappers request an exact binding for the whole type.
-  if (!hasStarArgument && classId in wrapperTypes) {
+  if (!hasStarArgument && classId in classIds.circuitWrapperTypes) {
     return CircuitParameterSource.DIRECT
   }
 
-  val isCircuit = this == CircuitCodegenTarget.CIRCUIT
+  val isCircuit = codegenTarget == CircuitCodegenTarget.CIRCUIT
   val providesNavigator = isCircuit && factoryType == FactoryType.PRESENTER
   if (providesNavigator && classId == CircuitClassIds.Navigator) {
     return CircuitParameterSource.NAVIGATOR
@@ -94,11 +98,11 @@ internal inline fun CircuitCodegenTarget.parameterSource(
     return CircuitParameterSource.MODIFIER
   }
 
-  if (providesScreen && isOrImplements(screenClassId)) {
+  if (providesScreen && isOrImplements(codegenTarget.screenClassId)) {
     return CircuitParameterSource.SCREEN
   }
 
-  if (providesUiParameters && isOrImplements(uiStateClassId)) {
+  if (providesUiParameters && isOrImplements(codegenTarget.uiStateClassId)) {
     return CircuitParameterSource.UI_STATE
   }
 

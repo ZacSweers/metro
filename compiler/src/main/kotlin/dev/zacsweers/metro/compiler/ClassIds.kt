@@ -140,6 +140,17 @@ public class ClassIds(private val options: MetroOptions = MetroOptions()) {
 
   internal val lazyTypes = options.lazyTypes
 
+  /** Wrapper types that Circuit factories accept directly for non-star-projected parameters. */
+  internal val circuitWrapperTypes: Set<ClassId> by memoize {
+    buildSet {
+      addAll(MetroIds.ClassIds.commonMetroProviders)
+      addAll(providerTypes)
+      addAll(lazyTypes)
+      addAll(suspendProviderModelingTypes)
+      addAll(suspendLazyTypes)
+    }
+  }
+
   internal val includes = setOf(MetroClassIds.includes)
 
   internal val annotationClassifier = options.annotationClassifier

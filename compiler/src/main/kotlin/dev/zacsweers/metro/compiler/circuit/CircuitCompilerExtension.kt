@@ -34,15 +34,15 @@ public class CircuitCompilerExtension : MetroCompilerExtension {
     }
 
     if (expectOnly) {
-      irDeclarations { CircuitSerializableIrDeclarationGenerationExtension.create(compat) }
+      irDeclarations { CircuitSerializableIrDeclarationGenerationExtension(compat) }
     }
 
     if (!options.generateCircuitFactoriesInFir) {
-      irDeclarations { CircuitIrDeclarationGenerationExtension.create(classIds, compat) }
+      irDeclarations { CircuitIrDeclarationGenerationExtension(classIds, compat) }
     }
 
-    irBodies { CircuitIrExtension.create(classIds, compat) }
-    irBodies { CircuitSerializableIrExtension.create(options.generateClassesInIr, compat) }
+    irBodies { CircuitIrExtension(classIds, compat, headerMode) }
+    irBodies { CircuitSerializableIrExtension(options.generateClassesInIr, compat, headerMode) }
   }
 }
 

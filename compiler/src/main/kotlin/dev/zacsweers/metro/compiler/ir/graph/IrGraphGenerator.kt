@@ -24,7 +24,6 @@ import dev.zacsweers.metro.compiler.ir.buildBlockBody
 import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
-import dev.zacsweers.metro.compiler.ir.createMetroMetadata
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.doubleCheck
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
@@ -37,6 +36,7 @@ import dev.zacsweers.metro.compiler.ir.graph.expressions.RuntimeTraceEmitter
 import dev.zacsweers.metro.compiler.ir.graph.sharding.IrGraphShardGenerator
 import dev.zacsweers.metro.compiler.ir.graph.sharding.Shard
 import dev.zacsweers.metro.compiler.ir.graph.sharding.addShardClass
+import dev.zacsweers.metro.compiler.ir.graphMetadata
 import dev.zacsweers.metro.compiler.ir.instanceFactory
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irGetProperty
@@ -56,7 +56,6 @@ import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.suspendDoubleCheck
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.toIrType
-import dev.zacsweers.metro.compiler.ir.toProto
 import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import dev.zacsweers.metro.compiler.ir.transformers.addMemberInjection
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
@@ -402,24 +401,7 @@ internal class IrGraphGenerator(
 
       if (!graphClass.origin.isSyntheticGeneratedGraph) {
         trace("Generate Metro metadata") {
-          // Finally, generate metadata
-          // Use only the graph's own provider factories (not those from binding containers)
-          // for metadata. Binding container factories are resolved independently by consumers.
-          val ownProviderFactories =
-            metroDeclarations
-              .findBindingContainer(node.sourceGraph)
-              ?.providerFactories
-              ?.values
-              .orEmpty()
-              .toSet()
-          val graphProto =
-            node.toProto(
-              bindingGraph = bindingGraph,
-              ownProviderFactories = ownProviderFactories,
-              generateClassesInIr = options.generateClassesInIr,
-              companionMode = options.companionMode,
-            )
-          val metroMetadata = createMetroMetadata(dependency_graph = graphProto)
+          val metroMetadata = node.graphMetadata(bindingGraph, metroDeclarations)
 
           writeDiagnostic(
             "graph-metadata",

@@ -16,7 +16,6 @@ import dev.zacsweers.metro.compiler.diagnostics.buildText
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.graph.BaseBinding
 import dev.zacsweers.metro.compiler.graph.LocationDiagnostic
-import dev.zacsweers.metro.compiler.graph.computeMultibindingId
 import dev.zacsweers.metro.compiler.graph.toText
 import dev.zacsweers.metro.compiler.ir.BindsCallable
 import dev.zacsweers.metro.compiler.ir.ClassFactory
@@ -28,11 +27,7 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.UnknownLocationContext
-import dev.zacsweers.metro.compiler.ir.allowEmpty
-import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
-import dev.zacsweers.metro.compiler.ir.createMapBindingId
 import dev.zacsweers.metro.compiler.ir.findAnnotations
-import dev.zacsweers.metro.compiler.ir.implements
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.originClassOrNull
 import dev.zacsweers.metro.compiler.ir.originOrNull
@@ -49,7 +44,6 @@ import dev.zacsweers.metro.compiler.ir.toNameDiagnosticSpan
 import dev.zacsweers.metro.compiler.ir.toTypeDiagnosticSpan
 import dev.zacsweers.metro.compiler.ir.toUnknownLocationContext
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import java.util.TreeSet
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
@@ -59,7 +53,6 @@ import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.types.IrErrorType
 import org.jetbrains.kotlin.ir.types.IrType
-import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.util.callableId
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.isPropertyAccessor
@@ -830,24 +823,19 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
   class Multibinding(
     override val contextualTypeKey: IrContextualTypeKey,
     /** The original `@Multibinds` declaration, if any. Note this may point at a fake override. */
-    @Poko.Skip var declaration: IrSimpleFunction?,
+    @Poko.Skip val declaration: IrSimpleFunction?,
     val multibindsAnnotation: IrAnnotation?,
     val isSet: Boolean,
-    val isMap: Boolean,
-    /** Corresponds to @MultibindsElement.bindingId */
-    val bindingId: String,
-    var allowEmpty: Boolean,
-    // Reconcile this with parametersByKey?
-    // TreeSet sorting for consistency
-    val sourceBindings: MutableSet<IrTypeKey> = TreeSet(),
+    val allowEmpty: Boolean,
+    val sourceBindings: Set<IrTypeKey>,
   ) : IrBinding {
     override val typeKey: IrTypeKey = contextualTypeKey.typeKey
     override val scope: IrAnnotation? = null
-    private var dependenciesFinalized = false
+    val isMap: Boolean
+      get() = !isSet
 
     /** Dependencies are in the order the generated collection visits its contributors. */
     override val dependencies: List<IrContextualTypeKey> by irLazy {
-      dependenciesFinalized = true
       val sources = sourceBindings.mapTo(ArrayList(sourceBindings.size)) { IrContextualTypeKey(it) }
 
       // Reproduce the original type key order using the callable qualifier.
@@ -904,7 +892,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
             typeKey = typeKey,
             annotations = MetroAnnotations(multibinds = multibindsAnnotation),
             parameters = Parameters.empty(),
-            isProperty = declaration?.isPropertyAccessor == true,
+            isProperty = decl.isPropertyAccessor,
             underlineTypeKey = underlineTypeKey,
           )
         } else {
@@ -921,90 +909,6 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
           append('>')
         }
       }
-
-    fun addSourceBinding(source: IrTypeKey) {
-      check(!dependenciesFinalized) {
-        "Cannot add multibinding source $source after dependencies have been finalized"
-      }
-      if (source in sourceBindings) {
-        reportCompilerBug("Duplicate multibinding source: $source")
-      }
-      sourceBindings.add(source)
-    }
-
-    companion object {
-      /**
-       * Special case! Multibindings may be created under two conditions:
-       * 1. Explicitly via `@Multibinds`
-       * 2. Implicitly via a `@Provides` callable that contributes into a multibinding
-       *
-       * Because these may both happen, if the key already exists in the graph we won't try to add
-       * it again
-       */
-      context(context: IrMetroContext)
-      fun fromMultibindsDeclaration(
-        getter: IrSimpleFunction,
-        multibinds: IrAnnotation,
-        contextualTypeKey: IrContextualTypeKey,
-      ): Multibinding {
-        return create(
-          typeKey = contextualTypeKey.typeKey,
-          declaration = getter,
-          allowEmpty = multibinds.allowEmpty(),
-          multibinds = multibinds,
-        )
-      }
-
-      context(context: IrMetroContext)
-      fun fromContributor(multibindingTypeKey: IrTypeKey): Multibinding {
-        return create(
-          typeKey = multibindingTypeKey,
-          declaration = null,
-          multibinds = null,
-          allowEmpty = false,
-        )
-      }
-
-      context(context: IrMetroContext)
-      private fun create(
-        typeKey: IrTypeKey,
-        declaration: IrSimpleFunction?,
-        multibinds: IrAnnotation?,
-        allowEmpty: Boolean = false,
-      ): Multibinding {
-        val rawType = typeKey.type.rawType()
-
-        val isSet = rawType.implements(context.irBuiltIns.setClass.owner.classId!!)
-        val isMap = !isSet
-
-        val bindingId: String =
-          if (isMap) {
-            val mapType = typeKey.type.requireSimpleType(declaration)
-            val keyType = mapType.arguments[0].typeOrFail
-            val valueType = mapType.arguments[1].typeOrFail
-            val elementTypeKey = typeKey.copy(type = valueType)
-            createMapBindingId(keyType, elementTypeKey)
-          } else {
-            typeKey.computeMultibindingId()
-          }
-
-        return Multibinding(
-          contextualTypeKey =
-            typeKey.type.asContextualTypeKey(
-              qualifierAnnotation = typeKey.qualifier,
-              hasDefault = false,
-              patchMutableCollections = false,
-              declaration = declaration,
-            ),
-          isSet = isSet,
-          isMap = isMap,
-          bindingId = bindingId,
-          allowEmpty = allowEmpty,
-          declaration = declaration,
-          multibindsAnnotation = multibinds,
-        )
-      }
-    }
   }
 
   data class MembersInjected(

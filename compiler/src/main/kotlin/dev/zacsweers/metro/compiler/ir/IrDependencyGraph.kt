@@ -138,6 +138,7 @@ internal interface IrDependencyGraph {
       @Provides pluginContext: IrPluginContext,
       @Provides traceContext: TraceContext,
       @Provides reports: CompilerReportWriter?,
+      @Provides headerMode: Boolean,
     ): IrDependencyGraph
   }
 }

@@ -526,10 +526,7 @@ internal class IrBindingGraph(
         is IrBinding.ObjectClass -> return registered == null
         is IrBinding.Absent -> return findBinding(key, allowLookup = true) == null
         is IrBinding.CustomWrapper -> findBinding(key, allowLookup = true)
-        is IrBinding.Multibinding ->
-          context(metroContext) {
-            bindingLookup.getAvailableMultibindings()[key]
-          }
+        is IrBinding.Multibinding -> bindingLookup.multibindings[key]
         else -> registered
       }
 
@@ -995,12 +992,12 @@ internal class IrBindingGraph(
                   add(b)
                 }
               }
-              addAll(bindingLookup.getAvailableMultibindings().values)
+              addAll(bindingLookup.multibindings.values)
             }
               .distinctBy { it.typeKey }
           }
           val suspiciousDiagnostics = mutableListOf<MetroDiagnostic>()
-          for ((key, binding) in bindingLookup.getAvailableMultibindings()) {
+          for ((key, binding) in bindingLookup.multibindings) {
             if (binding.declaration != null) {
               continue // Skip explicitly declared
             }
@@ -1175,7 +1172,7 @@ internal class IrBindingGraph(
     }
     // Get all registered multibindings for similarity checking
     val allMultibindings by irLazy {
-      (graphMultibindings + bindingLookup.getAvailableMultibindings().values).distinctBy {
+      (graphMultibindings + bindingLookup.multibindings.values).distinctBy {
         it.typeKey
       }
     }
@@ -1195,7 +1192,7 @@ internal class IrBindingGraph(
       val diagnostic = emptyMultibindingDiagnostic(multibinding.typeKey, extraNotes)
       val declarationToReport =
         if (multibinding.declaration?.isFakeOverride == true) {
-          multibinding.declaration!!
+          multibinding.declaration
             .overriddenSymbolsSequence()
             .firstOrNull { !it.owner.isFakeOverride }
             ?.owner
@@ -1507,7 +1504,7 @@ internal class IrBindingGraph(
         @Suppress("RETURN_VALUE_NOT_USED") putIfAbsent(bindingKey, binding)
       }
       // Add multibindings that have been registered
-      for ((bindingKey, binding) in bindingLookup.getAvailableMultibindings()) {
+      for ((bindingKey, binding) in bindingLookup.multibindings) {
         @Suppress("RETURN_VALUE_NOT_USED") putIfAbsent(bindingKey, binding)
       }
     }

@@ -245,6 +245,10 @@ internal class InjectedClassTransformer(
               stubDefaults = false,
               typeRemapper = { type -> factoryTypeRemapper.remapType(type) },
             ) { parameter, irParam ->
+              if (headerMode) {
+                return@addParameters
+              }
+
               val fieldName = fieldNameAllocator.newName(irParam.name.asString())
               val field = irParam.addBackingFieldTo(factoryCls, fieldName)
               nameToField[irParam.name] = field
@@ -398,6 +402,11 @@ internal class InjectedClassTransformer(
     if (invokeFunction.isFakeOverride) {
       invokeFunction.finalizeFakeOverride(thisReceiver)
     }
+
+    if (!invokeFunction.needsFactoryBody()) {
+      return
+    }
+
     invokeFunction.body =
       pluginContext.createIrBuilder(invokeFunction.symbol).irBlockBody {
         val constructorParameterNames =
@@ -488,19 +497,6 @@ internal class InjectedClassTransformer(
     declaration.injectedFunctionOrNull()?.let { initialTargetCallable ->
       var targetCallable = initialTargetCallable
 
-      // Assign fields
-      val constructorFields =
-        assignConstructorParamsToFields(
-          declaration.primaryConstructor!!,
-          declaration,
-          namer = memberNamer,
-        )
-      val constructorParametersToFields =
-        constructorFields.entries.withIndex().associate { (index, pair) ->
-          val (_, field) = pair
-          constructorParameters.regularParameters[index] to field
-        }
-
       val invokeFunction =
         declaration.functions.first { it.origin == Origins.TopLevelInjectFunctionClassFunction }
 
@@ -529,28 +525,42 @@ internal class InjectedClassTransformer(
       }
 
       val sourceParameters = targetCallable.owner.parameters()
+      copyParameterDefaultValues(
+        providerFunction = null,
+        sourceMetroParameters = sourceParameters,
+        sourceParameters =
+          sourceParameters.nonDispatchParameters
+            .filter { it.isAssisted }
+            .map { it.asValueParameter },
+        targetParameters = invokeFunction.nonDispatchParameters,
+        containerParameter = null,
+        wrapInProvider = false,
+        isTopLevelFunction = true,
+      )
+
+      if (!invokeFunction.needsFactoryBody()) {
+        return
+      }
+
+      // Assign fields
+      val constructorFields =
+        assignConstructorParamsToFields(
+          declaration.primaryConstructor!!,
+          declaration,
+          namer = memberNamer,
+        )
+      val constructorParametersToFields =
+        constructorFields.entries.withIndex().associate { (index, pair) ->
+          val (_, field) = pair
+          constructorParameters.regularParameters[index] to field
+        }
+
       val functionTypeRemapper = targetCallable.owner.typeRemapperFor(declaration.defaultType)
 
       invokeFunction.apply {
         val functionReceiver = dispatchReceiverParameter!!
         body =
           pluginContext.createIrBuilder(symbol).run {
-            if (invokeFunction.origin == Origins.TopLevelInjectFunctionClassFunction) {
-              // If this is a top-level function, we need to patch up the parameters
-              copyParameterDefaultValues(
-                providerFunction = null,
-                sourceMetroParameters = sourceParameters,
-                sourceParameters =
-                  sourceParameters.nonDispatchParameters
-                    .filter { it.isAssisted }
-                    .map { it.asValueParameter },
-                targetParameters = invokeFunction.nonDispatchParameters,
-                containerParameter = null,
-                wrapInProvider = false,
-                isTopLevelFunction = true,
-              )
-            }
-
             val constructorParameterNames =
               constructorParameters.regularParameters.associateBy { it.originalName }
 

@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.circuit
 import dev.zacsweers.metro.compiler.ClassIds
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
+import dev.zacsweers.metro.compiler.api.fir.metroOriginData
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.ir.ClassHierarchy
@@ -29,7 +30,6 @@ import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.fir.backend.FirMetadataSource
-import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
@@ -55,8 +55,8 @@ import org.jetbrains.kotlin.ir.builders.irWhen
 import org.jetbrains.kotlin.ir.declarations.IrAnnotationContainer
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationContainer
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationOrigin
-import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
@@ -97,42 +97,14 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
 /** Generates Circuit factory declarations before Metro's IR pipeline consumes them. */
-public class CircuitIrDeclarationGenerationExtension
-private constructor(
-  private val wrapperTypes: Set<ClassId>,
-  private val assistedFactoryAnnotations: Set<ClassId>,
-  private val injectAnnotations: Set<ClassId>,
-  private val qualifierAnnotations: Set<ClassId>,
+public class CircuitIrDeclarationGenerationExtension(
+  private val classIds: ClassIds,
   private val compatContext: CompatContext,
 ) : IrGenerationExtension {
-  public companion object {
-    public fun create(
-      classIds: ClassIds,
-      compatContext: CompatContext,
-    ): CircuitIrDeclarationGenerationExtension {
-      return CircuitIrDeclarationGenerationExtension(
-        wrapperTypes = classIds.circuitWrapperTypes,
-        assistedFactoryAnnotations = classIds.assistedFactoryAnnotations,
-        injectAnnotations = classIds.circuitInjectAnnotations,
-        qualifierAnnotations = classIds.qualifierAnnotations,
-        compatContext = compatContext,
-      )
-    }
-  }
-
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val targetResolver =
-      CircuitIrFactoryTargetResolver(
-        pluginContext = pluginContext,
-        wrapperTypes = wrapperTypes,
-        assistedFactoryAnnotations = assistedFactoryAnnotations,
-        injectAnnotations = injectAnnotations,
-        qualifierAnnotations = qualifierAnnotations,
-        compatContext = compatContext,
-      )
     CircuitIrFactoryDeclarationGenerator(
         pluginContext = pluginContext,
-        targetResolver = targetResolver,
+        classIds = classIds,
         compatContext = compatContext,
       )
       .generateDeclarationShells(moduleFragment)
@@ -149,31 +121,16 @@ private constructor(
  * transforms.
  */
 public class CircuitIrExtension(
-  private val injectAnnotations: Set<ClassId>,
+  private val classIds: ClassIds,
   private val compatContext: CompatContext,
+  private val headerMode: Boolean,
 ) : IrGenerationExtension {
-  public companion object {
-    public fun create(
-      classIds: ClassIds,
-      compatContext: CompatContext,
-    ): CircuitIrExtension {
-      return CircuitIrExtension(
-        injectAnnotations = classIds.circuitInjectAnnotations,
-        compatContext = compatContext,
-      )
-    }
-  }
-
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    // Circuit runs as a separate IR extension before Metro's main IR pipeline, so it cannot use
-    // the DI-provided Symbols instance. Keep this local helper Circuit-focused and pass only the
-    // Metro configuration bits this extension actually needs.
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
     val transformer =
       CircuitIrFactoryTransformer(
         pluginContext = pluginContext,
-        symbols = symbols,
-        injectAnnotations = injectAnnotations,
+        headerMode = headerMode,
+        classIds = classIds,
         compatContext = compatContext,
       )
     moduleFragment.transformChildrenVoid(transformer)
@@ -182,16 +139,10 @@ public class CircuitIrExtension(
 
 private class CircuitIrFactoryTargetResolver(
   private val pluginContext: IrPluginContext,
-  private val wrapperTypes: Set<ClassId>,
-  private val assistedFactoryAnnotations: Set<ClassId>,
-  private val injectAnnotations: Set<ClassId>,
-  private val qualifierAnnotations: Set<ClassId>,
+  private val classIds: ClassIds,
   override val compatContext: CompatContext,
 ) : IrAnnotationContext {
   private val hierarchy = ClassHierarchy(pluginContext.irBuiltIns)
-  private val builtinsFinder by lazy {
-    with(compatContext) { pluginContext.finderForBuiltinsCompat() }
-  }
 
   fun resolve(
     targetClass: IrClass,
@@ -206,37 +157,29 @@ private class CircuitIrFactoryTargetResolver(
       targetClass.classIdOrFail.createNestedClassId(codegenTarget.nestedFactoryName)
     val factoryType = determineFactoryTypeForTarget(targetClass, codegenTarget) ?: return null
     val instantiationType =
-      InstantiationType.forClass(targetClass.isAnnotatedWithAny(assistedFactoryAnnotations))
+      InstantiationType.forClass(
+        targetClass.isAnnotatedWithAny(classIds.assistedFactoryAnnotations),
+      )
 
     val constructor =
       if (instantiationType == InstantiationType.CLASS) {
-        targetClass.circuitInjectConstructor(injectAnnotations)
+        targetClass.circuitInjectConstructor(classIds)
       } else {
         null
       }
-    val parameters = constructor?.regularParameters.orEmpty()
-    val sources = parameters.map {
-      parameterSource(it, codegenTarget, factoryType, instantiationType)
-    }
-    val constructorParams =
-      if (instantiationType == InstantiationType.ASSISTED_FACTORY) {
-        listOf(CircuitIrConstructorParam(CircuitNames.factoryField, targetClass.defaultType))
-      } else {
-        parameters.constructorParams(sources)
-      }
 
     return CircuitIrFactoryTarget(
-      originClassId = targetClass.classIdOrFail,
+      classIds = classIds,
+      hierarchy = hierarchy,
+      classSymbol = targetClass.symbol,
       codegenTarget = codegenTarget,
       factoryClassId = factoryClassId,
-      screenType = screenType.owner.classIdOrFail,
+      screenClass = screenType,
       scopeClass = scopeType,
       factoryType = factoryType,
       instantiationType = instantiationType,
       originalConstructorSymbol = constructor?.symbol,
-      parameterSources = sources,
-      constructorParams = constructorParams,
-      qualifier = targetClass.qualifierAnnotation(),
+      qualifier = qualifierAnnotation(targetClass),
     )
   }
 
@@ -256,59 +199,24 @@ private class CircuitIrFactoryTargetResolver(
         function.file.packageFqName,
         codegenTarget.functionFactoryName(function.name.asString()),
       )
-    val parameters = function.regularParameters
-    val sources = parameters.map {
-      parameterSource(it, codegenTarget, factoryType, InstantiationType.FUNCTION)
-    }
 
     return CircuitIrFactoryTarget(
-      originClassId = null,
+      classIds = classIds,
+      hierarchy = hierarchy,
+      classSymbol = null,
       codegenTarget = codegenTarget,
       factoryClassId = factoryClassId,
-      screenType = screenType.owner.classIdOrFail,
+      screenClass = screenType,
       scopeClass = scopeType,
       factoryType = factoryType,
       instantiationType = InstantiationType.FUNCTION,
       originalFunctionSymbol = function.symbol,
-      parameterSources = sources,
-      constructorParams = parameters.constructorParams(sources),
-      qualifier = function.qualifierAnnotation(),
+      qualifier = qualifierAnnotation(function),
     )
   }
 
   fun isCircuitInjectAnnotation(annotation: IrConstructorCall): Boolean {
     return annotation.codegenTarget() != null
-  }
-
-  private fun List<IrValueParameter>.constructorParams(
-    sources: List<CircuitParameterSource>,
-  ): List<CircuitIrConstructorParam> = mapIndexedNotNull { index, param ->
-    val source = sources[index]
-    val type =
-      source.factoryParameterType(param.type) {
-        builtinsFinder.findClass(MetroIds.ClassIds.metroProvider)!!.typeWith(it)
-      } ?: return@mapIndexedNotNull null
-
-    CircuitIrConstructorParam(param.name, type, param.qualifierAnnotation())
-  }
-
-  private fun parameterSource(
-    param: IrValueParameter,
-    target: CircuitCodegenTarget,
-    factoryType: FactoryType,
-    instantiationType: InstantiationType,
-  ): CircuitParameterSource {
-    val type = param.type
-    val paramClass = type.classOrNull?.owner ?: return CircuitParameterSource.PROVIDER
-    return target.parameterSource(
-      factoryType,
-      instantiationType,
-      paramClass.classId,
-      wrapperTypes,
-      hasStarArgument = type.hasStarArgument(),
-    ) { supertype ->
-      paramClass.classId == supertype || supertype in hierarchy.supertypeClassIds(paramClass)
-    }
   }
 
   private fun determineFactoryTypeForTarget(
@@ -357,25 +265,26 @@ private class CircuitIrFactoryTargetResolver(
   private fun IrConstructorCall.codegenTarget(): CircuitCodegenTarget? =
     CircuitCodegenTarget.forInjectAnnotation(symbol.owner.parentAsClass.classId)
 
-  private fun IrAnnotationContainer.qualifierAnnotation(): IrConstructorCall? {
-    return annotationsCompat().firstOrNull { annotation ->
-      annotation.symbol.owner.parentAsClass.isAnnotatedWithAny(qualifierAnnotations)
+  fun qualifierAnnotation(declaration: IrAnnotationContainer): IrConstructorCall? =
+    declaration.annotationsCompat().firstOrNull { annotation ->
+      annotation.symbol.owner.parentAsClass.isAnnotatedWithAny(classIds.qualifierAnnotations)
     }
-  }
 }
 
 context(context: IrAnnotationContext)
-private fun IrClass.circuitInjectConstructor(injectAnnotations: Set<ClassId>): IrConstructor? =
+private fun IrClass.circuitInjectConstructor(classIds: ClassIds): IrConstructor? =
   findInjectableConstructor(
     onlyUsePrimaryConstructor = false,
-    injectAnnotations = injectAnnotations,
+    injectAnnotations = classIds.allInjectAnnotations,
   )
 
 private class CircuitIrFactoryDeclarationGenerator(
   private val pluginContext: IrPluginContext,
-  private val targetResolver: CircuitIrFactoryTargetResolver,
+  classIds: ClassIds,
   override val compatContext: CompatContext,
 ) : IrAnnotationContext {
+  private val targetResolver =
+    CircuitIrFactoryTargetResolver(pluginContext, classIds, compatContext)
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
 
   fun generateDeclarationShells(moduleFragment: IrModuleFragment) {
@@ -390,21 +299,15 @@ private class CircuitIrFactoryDeclarationGenerator(
   }
 
   private fun generateNestedFactoryShells(targetClass: IrClass) {
-    val nestedClasses = targetClass.declarations.filterIsInstance<IrClass>().toList()
+    val nestedClasses = targetClass.declarations.filterIsInstance<IrClass>()
     if (!targetClass.isExpect) {
       for (codegenTarget in CircuitCodegenTarget.entries) {
-        if (targetClass.hasFactoryClass(codegenTarget.nestedFactoryName)) continue
-        targetResolver.resolve(targetClass, codegenTarget)?.let { target ->
-          createFactoryClass(
-            parent = targetClass,
-            name = codegenTarget.nestedFactoryName,
-            target = target,
-            origin =
-              IrDeclarationOrigin.GeneratedByPlugin(
-                CircuitOrigins.FactoryClass(codegenTarget, target.factoryType),
-              ),
-          )
+        if (nestedClasses.any { it.name == codegenTarget.nestedFactoryName }) {
+          continue
         }
+
+        val target = targetResolver.resolve(targetClass, codegenTarget) ?: continue
+        createFactoryClass(targetClass, target)
       }
     }
 
@@ -413,28 +316,23 @@ private class CircuitIrFactoryDeclarationGenerator(
     }
   }
 
-  private fun IrClass.hasFactoryClass(name: Name): Boolean {
-    return declarations.filterIsInstance<IrClass>().any { it.name == name }
-  }
-
   private fun generateTopLevelFunctionFactoryShell(function: IrSimpleFunction) {
-    if (!function.isTopLevelDeclaration || function.isExpect) return
-    if (function.annotationsCompat().none(targetResolver::isCircuitInjectAnnotation)) return
+    if (!function.isTopLevelDeclaration || function.isExpect) {
+      return
+    }
 
+    if (function.annotationsCompat().none(targetResolver::isCircuitInjectAnnotation)) {
+      return
+    }
+
+    val file = function.file
     for (codegenTarget in CircuitCodegenTarget.entries) {
       val target = targetResolver.resolve(function, codegenTarget) ?: continue
-      val file = function.file
-      if (file.hasTopLevelFactoryClass(target.factoryClassId)) continue
+      if (file.hasTopLevelFactoryClass(target.factoryClassId)) {
+        continue
+      }
 
-      createFactoryClass(
-        parent = file,
-        name = target.factoryClassId.shortClassName,
-        target = target,
-        origin =
-          IrDeclarationOrigin.GeneratedByPlugin(
-            CircuitOrigins.FactoryClass(codegenTarget, target.factoryType),
-          ),
-      )
+      createFactoryClass(file, target)
     }
   }
 
@@ -443,16 +341,14 @@ private class CircuitIrFactoryDeclarationGenerator(
   }
 
   private fun createFactoryClass(
-    parent: IrDeclarationParent,
-    name: Name,
+    parent: IrDeclarationContainer,
     target: CircuitIrFactoryTarget,
-    origin: IrDeclarationOrigin,
   ) {
     val factoryClass =
       pluginContext.irFactory
         .buildClass {
-          this.name = name
-          this.origin = origin
+          name = target.factoryClassId.shortClassName
+          origin = CircuitOrigins.IrFactoryClass
           kind = ClassKind.CLASS
           visibility = DescriptorVisibilities.PUBLIC
           modality = Modality.FINAL
@@ -462,17 +358,17 @@ private class CircuitIrFactoryDeclarationGenerator(
           createThisReceiverParameter()
         }
 
-    when (parent) {
-      is IrClass -> parent.addChild(factoryClass)
-      is IrFile -> parent.addChild(factoryClass)
-      else -> error("Unsupported Circuit factory parent: $parent")
-    }
+    parent.addChild(factoryClass)
 
-    val factoryType = requireNotNull(target.factoryType)
     factoryClass.apply {
       irFactoryTarget = target
-      superTypes += target.codegenTarget.factoryClassId(factoryType).type()
-      addFactoryAnnotations(target)
+      superTypes += target.codegenTarget.factoryClassId(target.factoryType).type()
+      generationSupport.addGeneratedClassAnnotations(
+        generatedClass = this,
+        scopeClass = target.scopeClass,
+        originClass = target.classSymbol,
+        qualifier = target.qualifier,
+      )
       generationSupport.markAsDeprecatedHidden(this)
       addFakeOverrides(generationSupport.irTypeSystemContext)
     }
@@ -489,11 +385,7 @@ private class CircuitIrFactoryDeclarationGenerator(
         visibility = DescriptorVisibilities.PUBLIC
       }
       .apply constructor@{
-        for (param in target.constructorParams) {
-          addValueParameter(param.name, param.type).apply {
-            param.qualifier?.let { addAnnotationCompat(it) }
-          }
-        }
+        addFactoryParameters(target)
         body = context(pluginContext) { this@constructor.generateDefaultConstructorBody() }
         generationSupport.metadataDeclarationRegistrarCompat.registerConstructorAsMetadataVisible(
           this,
@@ -501,20 +393,24 @@ private class CircuitIrFactoryDeclarationGenerator(
       }
   }
 
-  private fun IrClass.addFactoryAnnotations(target: CircuitIrFactoryTarget) {
-    val scopeClass = requireNotNull(target.scopeClass)
-    val originClass =
-      target.originClassId?.let { originClassId ->
-        with(compatContext) {
-          pluginContext.finderFor(this@addFactoryAnnotations).findClass(originClassId)
-        } ?: error("Could not find Circuit origin class $originClassId")
+  private fun IrConstructor.addFactoryParameters(target: CircuitIrFactoryTarget) {
+    if (target.instantiationType == InstantiationType.ASSISTED_FACTORY) {
+      val assistedFactory = checkNotNull(target.classSymbol)
+      addValueParameter(CircuitNames.factoryField, assistedFactory.defaultType)
+      return
+    }
+
+    for ((index, param) in target.originalParameters.withIndex()) {
+      val source = target.parameterSources[index]
+      val type =
+        source.factoryParameterType(param.type) {
+          generationSupport.findBuiltinsClass(MetroIds.ClassIds.metroProvider)!!.typeWith(it)
+        } ?: continue
+
+      addValueParameter(param.name, type).apply {
+        targetResolver.qualifierAnnotation(param)?.let { addAnnotationCompat(it) }
       }
-    generationSupport.addGeneratedClassAnnotations(
-      generatedClass = this,
-      scopeClass = scopeClass,
-      originClass = originClass,
-      qualifier = target.qualifier,
-    )
+    }
   }
 
   private fun ClassId.type(): IrType {
@@ -524,127 +420,103 @@ private class CircuitIrFactoryDeclarationGenerator(
 
 private class CircuitIrFactoryTransformer(
   private val pluginContext: IrPluginContext,
-  private val symbols: CircuitSymbols.Ir,
-  private val injectAnnotations: Set<ClassId>,
+  private val headerMode: Boolean,
+  private val classIds: ClassIds,
   override val compatContext: CompatContext,
 ) : IrElementTransformerVoid(), IrAnnotationContext {
-  private val builtinsFinder by lazy {
-    with(compatContext) { pluginContext.finderForBuiltinsCompat() }
-  }
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
 
   private val composableAnnotationCtor by lazy {
-    builtinsFinder.findClass(MetroIds.ClassIds.Composable)!!.constructors.first()
+    generationSupport.findBuiltinsClass(MetroIds.ClassIds.Composable)!!.constructors.first()
   }
 
   /** Cached invoke() symbol for metro's Provider type. */
   private val providerInvokeFunction: IrSimpleFunctionSymbol by lazy {
-    builtinsFinder.findClass(MetroIds.ClassIds.metroProvider)!!.functions.first {
-      it.owner.name.asString() == "invoke"
+    generationSupport.findBuiltinsClass(MetroIds.ClassIds.metroProvider)!!.functions.first {
+      it.owner.name == MetroIds.Names.invoke
     }
   }
 
   override fun visitClass(declaration: IrClass): IrStatement {
     val generatedOrigin =
       declaration.origin.expectAsOrNull<IrDeclarationOrigin.GeneratedByPlugin>()?.pluginKey
-    if (generatedOrigin is CircuitOrigins.FactoryClass) {
-      val constructor = declaration.constructors.first()
-      val firTarget = declaration.circuitFactoryTargetData
-      val circuitTargetInfo =
-        if (firTarget != null) {
-          firTarget.toCircuitIrFactoryTarget(constructor)
-        } else {
-          val target =
-            checkNotNull(declaration.irFactoryTarget) {
-              "Circuit factory class ${declaration.classId} is missing target data."
-            }
-          declaration.irFactoryTarget = null
-          target
-        }
-
-      val screenClass =
-        with(compatContext) {
-          pluginContext.finderFor(declaration).findClass(circuitTargetInfo.screenType)
-        }!!
-
-      if (firTarget != null) {
-        // FIR-generated Circuit factories cannot safely receive @Origin in FIR, so keep adding it
-        // here. IR-generated factories already get it as part of shell creation.
-        circuitTargetInfo.originClassId?.let { originClassId ->
-          val originClass =
-            with(compatContext) {
-              pluginContext.finderFor(declaration).findClass(originClassId)
-            }!!
-          generationSupport.addMetadataVisibleOrigin(declaration, originClass)
-        }
+    if (generatedOrigin == CircuitOrigins.FactoryClass) {
+      val irTarget = declaration.irFactoryTarget
+      if (irTarget != null) {
+        declaration.irFactoryTarget = null
+      } else if (declaration.metroOriginData != null) {
+        // FIR can't safely add @Origin. IR-generated factories get it during shell creation.
+        generationSupport.addMetadataVisibleOrigin(declaration, declaration.parentAsClass.symbol)
       }
 
-      val fieldsByName = addBackingFieldsForConstructorParams(declaration, constructor)
-
-      val createFunction = declaration.abstractFunctions().first { it.name.asString() == "create" }
+      val createFunction = declaration.abstractFunctions().first { it.name == CircuitNames.create }
 
       // Properly finalize the fake override with a dispatch receiver scoped to this function
       createFunction.finalizeFakeOverride(declaration.thisReceiver!!)
       createFunction.modality = Modality.FINAL
-      createFunction.body =
-        generateCreateFunctionBody(createFunction, circuitTargetInfo, screenClass, fieldsByName)
+      if (headerMode) {
+        return super.visitClass(declaration)
+      }
+
+      val constructor = declaration.constructors.first()
+      val target: CircuitFactoryTarget<*, *> =
+        irTarget
+          ?: checkNotNull(constructor.circuitFactoryTargetData) {
+            "Circuit factory class ${declaration.classId} is missing target data."
+          }
+      val fieldsByName = addBackingFieldsForConstructorParams(declaration, constructor)
+      createFunction.body = generateCreateFunctionBody(createFunction, target, fieldsByName)
     }
+
     return super.visitClass(declaration)
   }
 
-  /** Adapt the FIR declaration data for the IR body generator. */
-  private fun CircuitFactoryTarget.toCircuitIrFactoryTarget(
-    constructor: IrConstructor,
-  ): CircuitIrFactoryTarget {
-    return CircuitIrFactoryTarget(
-      originClassId = originClassId,
-      codegenTarget = codegenTarget,
-      factoryClassId = factoryClassId,
-      screenType = screenType,
-      scopeClass = null,
-      factoryType = factoryType,
-      instantiationType = instantiationType,
-      originalFunctionFirSymbol = originalFunctionSymbol,
-      parameterSources =
-        checkNotNull(constructor.circuitParameterSources) {
-          "Missing Circuit parameter sources for $factoryClassId"
-        },
-      constructorParams = emptyList(),
-      qualifier = null,
-    )
-  }
-
   /**
-   * Resolves the function a top-level generated factory should invoke. IR-generated factories keep
-   * the symbol directly; legacy factories keep a FIR symbol in declaration data, so this maps that
-   * symbol back to the corresponding IR function.
+   * IR targets already hold the function symbol. For FIR targets we match the original symbol in
+   * the IR metadata so we call the right overload.
    */
-  private fun originalFunctionSymbol(
+  private fun resolveOriginalFunction(
     createFunction: IrSimpleFunction,
-    circuitTargetInfo: CircuitIrFactoryTarget,
-  ): IrSimpleFunctionSymbol {
-    circuitTargetInfo.originalFunctionSymbol?.let {
-      return it
-    }
+    target: CircuitFactoryTarget<*, *>,
+  ): IrSimpleFunction {
     val firFunctionSymbol =
-      circuitTargetInfo.originalFunctionFirSymbol
-        ?: error("Function-based factory missing original function symbol")
+      when (target) {
+        is CircuitIrFactoryTarget ->
+          return checkNotNull(target.originalFunctionSymbol) {
+              "Missing original IR function for ${target.factoryClassId}"
+            }
+            .owner
+
+        is CircuitFirFactoryTarget ->
+          checkNotNull(target.originalFunctionSymbol) {
+            "Missing original FIR function for ${target.factoryClassId}"
+          }
+      }
+
     return with(compatContext) {
         pluginContext.finderFor(createFunction).findFunctions(firFunctionSymbol.callableId)
       }
       .first { irSymbol ->
         (irSymbol.owner.metadata as? FirMetadataSource.Function)?.fir?.symbol == firFunctionSymbol
       }
+      .owner
   }
+
+  private fun IrSimpleFunction.resolveClass(classId: ClassId): IrClassSymbol =
+    with(compatContext) { pluginContext.finderFor(this@resolveClass).findClass(classId) }
+      ?: error("Could not find Circuit class $classId")
 
   private fun generateCreateFunctionBody(
     function: IrSimpleFunction,
-    circuitTarget: CircuitIrFactoryTarget,
-    screenClass: IrClassSymbol,
+    target: CircuitFactoryTarget<*, *>,
     fieldsByName: Map<Name, IrField>,
   ): IrBody {
     val screenParam = function.regularParameters.first { it.name == CircuitNames.screen }
-    val targetInfo = TargetInfo(screenClass)
+    val screenClass =
+      when (target) {
+        is CircuitIrFactoryTarget -> target.screenClass
+        is CircuitFirFactoryTarget -> function.resolveClass(target.screenType)
+      }
 
     return pluginContext.createIrBuilder(function.symbol).irBlockBody {
       +irReturn(
@@ -653,8 +525,8 @@ private class CircuitIrFactoryTransformer(
           branches =
             listOf(
               irBranch(
-                generateScreenMatchCondition(screenParam, targetInfo),
-                generateInstantiationExpression(function, circuitTarget, targetInfo, fieldsByName),
+                generateScreenMatchCondition(screenParam, screenClass),
+                generateInstantiationExpression(function, target, fieldsByName),
               ),
               irElseBranch(irNull()),
             ),
@@ -665,10 +537,8 @@ private class CircuitIrFactoryTransformer(
 
   private fun IrBuilderWithScope.generateScreenMatchCondition(
     screenParam: IrValueParameter,
-    targetInfo: TargetInfo,
+    screenClassSymbol: IrClassSymbol,
   ): IrExpression {
-    val screenClassSymbol = targetInfo.screenClassSymbol
-
     return if (screenClassSymbol.owner.kind == ClassKind.OBJECT) {
       // For object screens, use equality check: screen == ScreenObject
       irEqeqeq(irGet(screenParam), irGetObject(screenClassSymbol))
@@ -680,26 +550,16 @@ private class CircuitIrFactoryTransformer(
 
   private fun IrBuilderWithScope.generateInstantiationExpression(
     function: IrSimpleFunction,
-    target: CircuitIrFactoryTarget,
-    targetInfo: TargetInfo,
+    target: CircuitFactoryTarget<*, *>,
     fieldsByName: Map<Name, IrField>,
   ): IrExpression {
     return when (target.instantiationType) {
-      InstantiationType.ASSISTED_FACTORY ->
-        generateAssistedFactoryCall(
-          function,
-          fieldsByName.getValue(CircuitNames.factoryField),
-          targetInfo,
-          target.codegenTarget,
-        )
+      InstantiationType.ASSISTED_FACTORY -> {
+        val factoryField = fieldsByName.getValue(CircuitNames.factoryField)
+        generateAssistedFactoryCall(function, target, factoryField)
+      }
 
-      InstantiationType.FUNCTION ->
-        generateFunctionFactoryCall(
-          function,
-          target,
-          originalFunctionSymbol(function, target),
-          fieldsByName,
-        )
+      InstantiationType.FUNCTION -> generateFunctionFactoryCall(function, target, fieldsByName)
 
       InstantiationType.CLASS -> generateClassInstantiation(function, target, fieldsByName)
     }
@@ -713,24 +573,26 @@ private class CircuitIrFactoryTransformer(
    */
   private fun IrBuilderWithScope.generateClassInstantiation(
     createFunction: IrSimpleFunction,
-    circuitTargetInfo: CircuitIrFactoryTarget,
+    target: CircuitFactoryTarget<*, *>,
     fieldsByName: Map<Name, IrField>,
   ): IrExpression {
-    val targetClassId =
-      circuitTargetInfo.originClassId ?: error("Class-based factory missing origin class ID")
     val targetClass =
-      with(compatContext) {
-        pluginContext.finderFor(createFunction.parentAsClass).findClass(targetClassId)
-      } ?: error("Could not find target class: $targetClassId")
+      when (target) {
+        is CircuitIrFactoryTarget -> checkNotNull(target.classSymbol)
+        is CircuitFirFactoryTarget ->
+          createFunction.resolveClass(checkNotNull(target.originClassId))
+      }
     if (targetClass.owner.kind == ClassKind.OBJECT) {
       return irGetObject(targetClass)
     }
 
     val constructor =
-      circuitTargetInfo.originalConstructorSymbol
-        ?: targetClass.owner.circuitInjectConstructor(injectAnnotations)?.symbol
+      when (target) {
+        is CircuitIrFactoryTarget -> target.originalConstructorSymbol
+        is CircuitFirFactoryTarget -> targetClass.owner.circuitInjectConstructor(classIds)?.symbol
+      }
     checkNotNull(constructor) {
-      "Could not find injectable constructor for Circuit target: $targetClassId"
+      "Could not find injectable constructor for Circuit target: ${target.originClassId}"
     }
 
     val ctorParams = constructor.owner.regularParameters
@@ -741,7 +603,7 @@ private class CircuitIrFactoryTransformer(
     val createParamsByName = createFunction.regularParameters.associateBy { it.name }
     return irCall(constructor).apply {
       for ((index, param) in ctorParams.withIndex()) {
-        val source = circuitTargetInfo.parameterSources[index]
+        val source = target.parameterSources[index]
         val runtimeName = source.runtimeName
         arguments[param.indexInParameters] =
           if (runtimeName != null) {
@@ -778,9 +640,8 @@ private class CircuitIrFactoryTransformer(
 
   private fun IrBuilderWithScope.generateAssistedFactoryCall(
     function: IrSimpleFunction,
+    target: CircuitFactoryTarget<*, *>,
     factoryField: IrField,
-    targetInfo: TargetInfo,
-    target: CircuitCodegenTarget,
   ): IrExpression {
     val thisReceiver = function.dispatchReceiverParameter ?: return irNull()
 
@@ -800,11 +661,11 @@ private class CircuitIrFactoryTransformer(
       // Circuit's existing name matching for Navigator and CircuitContext parameters.
       for (param in createFunction.regularParameters) {
         val paramClassId = param.type.classOrNull?.owner?.classId
-        val isTargetScreen = paramClassId == targetInfo.screenClassSymbol.owner.classId
+        val isTargetScreen = paramClassId == target.screenType
         val matchingParam =
           when {
             isTargetScreen -> outerParamsByName[CircuitNames.screen]
-            target == CircuitCodegenTarget.CIRCUIT -> outerParamsByName[param.name]
+            target.codegenTarget == CircuitCodegenTarget.CIRCUIT -> outerParamsByName[param.name]
             else -> null
           }
         if (matchingParam != null) {
@@ -819,9 +680,8 @@ private class CircuitIrFactoryTransformer(
   }
 
   /**
-   * For function-based factories, the FIR extension generates constructor params (Provider<T>) for
-   * injected dependencies but doesn't create backing fields. We add them here so the lambda body in
-   * `create()` can read the values via `irGetField`.
+   * Factory declarations have constructor parameters for injected dependencies. We add backing
+   * fields here so `create()` and its composable lambdas can read them via `irGetField`.
    */
   private fun addBackingFieldsForConstructorParams(
     factoryClass: IrClass,
@@ -850,13 +710,13 @@ private class CircuitIrFactoryTransformer(
    */
   private fun IrBuilderWithScope.generateFunctionFactoryCall(
     createFunction: IrSimpleFunction,
-    circuitTargetInfo: CircuitIrFactoryTarget,
-    originalFunctionSymbol: IrSimpleFunctionSymbol,
+    target: CircuitFactoryTarget<*, *>,
     fieldsByName: Map<Name, IrField>,
   ): IrExpression {
-    val target = circuitTargetInfo.codegenTarget
-    val factoryType = checkNotNull(circuitTargetInfo.factoryType)
-    val originalFunction = originalFunctionSymbol.owner
+    val symbols = generationSupport.symbols
+    val codegenTarget = target.codegenTarget
+    val factoryType = checkNotNull(target.factoryType)
+    val originalFunction = resolveOriginalFunction(createFunction, target)
     val createParamsByName = createFunction.regularParameters.associateBy { it.name }
 
     return irBlock {
@@ -865,7 +725,7 @@ private class CircuitIrFactoryTransformer(
       var stateParam: IrValueParameter? = null
 
       for ((index, param) in originalFunction.regularParameters.withIndex()) {
-        val source = circuitTargetInfo.parameterSources[index]
+        val source = target.parameterSources[index]
         val runtimeName = source.runtimeName
         if (runtimeName == null) {
           // Resolve each dependency once outside the composable lambda to avoid recomputation.
@@ -886,7 +746,7 @@ private class CircuitIrFactoryTransformer(
       val factoryCall =
         when (factoryType) {
           FactoryType.PRESENTER -> {
-            check(target == CircuitCodegenTarget.CIRCUIT) {
+            check(codegenTarget == CircuitCodegenTarget.CIRCUIT) {
               "SubCircuit does not support function-based presenters."
             }
             val stateType = originalFunction.returnType
@@ -898,7 +758,6 @@ private class CircuitIrFactoryTransformer(
                   buildComposableLambda(
                     createFunction = createFunction,
                     originalFunction = originalFunction,
-                    originalFunctionSymbol = originalFunctionSymbol,
                     returnType = stateType,
                     lambdaParamTypes = emptyList(),
                     capturedParams = capturedParams,
@@ -908,14 +767,14 @@ private class CircuitIrFactoryTransformer(
           }
           FactoryType.UI -> {
             val defaultStateType =
-              if (target == CircuitCodegenTarget.SUBCIRCUIT) {
-                symbols.uiState(target).defaultType
+              if (codegenTarget == CircuitCodegenTarget.SUBCIRCUIT) {
+                symbols.uiState(codegenTarget).defaultType
               } else {
                 pluginContext.irBuiltIns.anyNType
               }
             val stateType = stateParam?.type ?: defaultStateType
 
-            if (target == CircuitCodegenTarget.SUBCIRCUIT) {
+            if (codegenTarget == CircuitCodegenTarget.SUBCIRCUIT) {
               //  Kotlin 2.5.0-Beta1 stopped transforming the SAM method in
               // overriddenFunctionSymbol.
               // A concrete override makes Compose transform SubUi.Content through
@@ -924,7 +783,6 @@ private class CircuitIrFactoryTransformer(
               generateSubUiInstance(
                 createFunction = createFunction,
                 originalFunction = originalFunction,
-                originalFunctionSymbol = originalFunctionSymbol,
                 stateType = stateType,
                 capturedParams = capturedParams,
                 parameterBindings = lambdaParamBindings,
@@ -934,7 +792,6 @@ private class CircuitIrFactoryTransformer(
                 buildComposableLambda(
                   createFunction = createFunction,
                   originalFunction = originalFunction,
-                  originalFunctionSymbol = originalFunctionSymbol,
                   returnType = pluginContext.irBuiltIns.unitType,
                   lambdaParamTypes =
                     listOf(
@@ -959,7 +816,6 @@ private class CircuitIrFactoryTransformer(
   private fun IrBuilderWithScope.generateSubUiInstance(
     createFunction: IrSimpleFunction,
     originalFunction: IrSimpleFunction,
-    originalFunctionSymbol: IrSimpleFunctionSymbol,
     stateType: IrType,
     capturedParams: Map<Name, IrValueDeclaration>,
     parameterBindings: Map<Name, Name>,
@@ -977,7 +833,10 @@ private class CircuitIrFactoryTransformer(
         }
         .apply {
           parent = createFunction
-          superTypes = listOf(symbols.ui(CircuitCodegenTarget.SUBCIRCUIT).typeWith(stateType))
+          superTypes =
+            listOf(
+              generationSupport.symbols.ui(CircuitCodegenTarget.SUBCIRCUIT).typeWith(stateType),
+            )
           createThisReceiverParameter()
           addFakeOverrides(generationSupport.irTypeSystemContext)
         }
@@ -997,7 +856,6 @@ private class CircuitIrFactoryTransformer(
       buildComposableBody(
         content,
         originalFunction,
-        originalFunctionSymbol,
         capturedParams,
         parameterBindings,
       )
@@ -1016,7 +874,6 @@ private class CircuitIrFactoryTransformer(
   private fun buildComposableLambda(
     createFunction: IrSimpleFunction,
     originalFunction: IrSimpleFunction,
-    originalFunctionSymbol: IrSimpleFunctionSymbol,
     returnType: IrType,
     lambdaParamTypes: List<Pair<Name, IrType>>,
     capturedParams: Map<Name, IrValueDeclaration>,
@@ -1053,7 +910,6 @@ private class CircuitIrFactoryTransformer(
             buildComposableBody(
               this,
               originalFunction,
-              originalFunctionSymbol,
               capturedParams,
               lambdaParamBindings,
             )
@@ -1074,7 +930,6 @@ private class CircuitIrFactoryTransformer(
   private fun buildComposableBody(
     function: IrSimpleFunction,
     originalFunction: IrSimpleFunction,
-    originalFunctionSymbol: IrSimpleFunctionSymbol,
     capturedParams: Map<Name, IrValueDeclaration>,
     parameterBindings: Map<Name, Name>,
   ): IrBody {
@@ -1087,7 +942,7 @@ private class CircuitIrFactoryTransformer(
     }
     return pluginContext.createIrBuilder(function.symbol).irBlockBody {
       val call =
-        irCall(originalFunctionSymbol).apply {
+        irCall(originalFunction.symbol).apply {
           for ((index, param) in originalFunction.regularParameters.withIndex()) {
             // Wasm requires the captured value to have the source parameter's precise type.
             arguments[index] =
@@ -1101,38 +956,55 @@ private class CircuitIrFactoryTransformer(
       }
     }
   }
-
-  @JvmInline
-  private value class TargetInfo(val screenClassSymbol: IrClassSymbol) {
-    val screenIsObject: Boolean
-      get() = screenClassSymbol.owner.kind == ClassKind.OBJECT
-  }
 }
-
-private data class CircuitIrConstructorParam(
-  val name: Name,
-  val type: IrType,
-  val qualifier: IrConstructorCall? = null,
-)
 
 /**
  * Keep the exact target picked when generating the IR factory until we build its create function.
  */
 private var IrClass.irFactoryTarget: CircuitIrFactoryTarget? by irAttribute(copyByDefault = false)
 
-private data class CircuitIrFactoryTarget(
-  val originClassId: ClassId?,
-  val codegenTarget: CircuitCodegenTarget,
-  val factoryClassId: ClassId,
-  val screenType: ClassId,
-  val scopeClass: IrClassSymbol?,
-  val factoryType: FactoryType?,
-  val instantiationType: InstantiationType,
+private class CircuitIrFactoryTarget(
+  classIds: ClassIds,
+  hierarchy: ClassHierarchy,
+  override val classSymbol: IrClassSymbol?,
+  override val codegenTarget: CircuitCodegenTarget,
+  override val factoryClassId: ClassId,
+  val screenClass: IrClassSymbol,
+  val scopeClass: IrClassSymbol,
+  override val factoryType: FactoryType,
+  override val instantiationType: InstantiationType,
   val originalConstructorSymbol: IrConstructorSymbol? = null,
-  val originalFunctionSymbol: IrSimpleFunctionSymbol? = null,
-  val originalFunctionFirSymbol: FirFunctionSymbol<*>? = null,
-  /** One entry per source parameter, including arguments supplied by Circuit. */
-  val parameterSources: List<CircuitParameterSource>,
-  val constructorParams: List<CircuitIrConstructorParam>,
+  override val originalFunctionSymbol: IrSimpleFunctionSymbol? = null,
   val qualifier: IrConstructorCall?,
-)
+) : CircuitFactoryTarget<IrClassSymbol, IrSimpleFunctionSymbol> {
+  override val originClassId: ClassId?
+    get() = classSymbol?.owner?.classIdOrFail
+
+  override val screenType: ClassId
+    get() = screenClass.owner.classIdOrFail
+
+  override val scopeClassId: ClassId
+    get() = scopeClass.owner.classIdOrFail
+
+  val originalParameters =
+    (originalConstructorSymbol?.owner ?: originalFunctionSymbol?.owner)?.regularParameters.orEmpty()
+
+  override val parameterSources: List<CircuitParameterSource> = originalParameters.map {
+    parameterSource(it.type, classIds, hierarchy)
+  }
+
+  private fun parameterSource(
+    type: IrType,
+    classIds: ClassIds,
+    hierarchy: ClassHierarchy,
+  ): CircuitParameterSource {
+    val paramClass = type.classOrNull?.owner ?: return CircuitParameterSource.PROVIDER
+    return parameterSource(
+      paramClass.classId,
+      classIds,
+      hasStarArgument = type.hasStarArgument(),
+    ) { supertype ->
+      paramClass.classId == supertype || supertype in hierarchy.supertypeClassIds(paramClass)
+    }
+  }
+}

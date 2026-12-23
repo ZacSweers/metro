@@ -36,11 +36,13 @@ import dev.zacsweers.metro.compiler.ir.allowEmpty
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.asMemberOf
 import dev.zacsweers.metro.compiler.ir.classMapSource
+import dev.zacsweers.metro.compiler.ir.createMapBindingId
 import dev.zacsweers.metro.compiler.ir.declarationMirrorFunctionOrNull
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.graph.expressions.IrOptionalExpressionGenerator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.optionalType
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
+import dev.zacsweers.metro.compiler.ir.implements
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.kotlinClassMapKey
 import dev.zacsweers.metro.compiler.ir.mapKeyType
@@ -53,6 +55,9 @@ import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.remapTypes
 import dev.zacsweers.metro.compiler.ir.render
 import dev.zacsweers.metro.compiler.ir.reportCompat
+import dev.zacsweers.metro.compiler.ir.requireMapKeyType
+import dev.zacsweers.metro.compiler.ir.requireMapValueType
+import dev.zacsweers.metro.compiler.ir.requireSetElementType
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
@@ -61,10 +66,13 @@ import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.reportCompilerBug
+import java.util.Collections
+import java.util.TreeSet
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.mergeNullability
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeOrNull
 import org.jetbrains.kotlin.ir.types.typeWith
@@ -75,6 +83,7 @@ import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.StandardClassIds
 
 internal class BindingLookup(
   private val metroContext: IrMetroContext,
@@ -116,11 +125,13 @@ internal class BindingLookup(
   // Lazy parent key bindings - only created when actually accessed
   private val lazyParentKeys = mutableMapOf<IrTypeKey, Lazy<IrBinding>>()
 
-  // Cache for created multibindings, keyed by type key (Set<T> or Map<K, V>)
-  private val multibindingsCache = mutableMapOf<IrTypeKey, IrBinding.Multibinding>()
+  /** Local and inherited contributions share the ID stored on each @MultibindingElement. */
+  private val sourcesByBindingId = mutableMapOf<String, MutableSet<IrTypeKey>>()
+  private val sourcesByKey = mutableMapOf<IrTypeKey, MutableSet<IrTypeKey>>()
 
-  // Index from bindingId to multibinding for lookup when registering contributions
-  private val multibindingsByBindingId = mutableMapOf<String, IrBinding.Multibinding>()
+  /** Includes both the value and provider keys of a declared map. */
+  val multibindings: Map<IrTypeKey, IrBinding.Multibinding>
+    field: MutableMap<IrTypeKey, IrBinding.Multibinding> = mutableMapOf()
 
   /** Reports and diagnostics point to the source of an explicit `@Multibinds` declaration. */
   private data class MultibindsDeclaration(
@@ -353,26 +364,22 @@ internal class BindingLookup(
       locallyDeclaredKeys += binding.typeKey
     }
 
-    // If this is a multibinding contributor, register it
     when (binding) {
       is IrBinding.StaticBinding if binding.annotations.isIntoMultibinding -> {
-        // The contribution's qualifier and value type decide which multibinding it joins.
-        val (qualifier, valueType) =
-          when (binding) {
-            is Provided ->
-              binding.providerFactory.rawTypeKey.qualifier to binding.contextualTypeKey.typeKey.type
+        registerMultibindingContribution(binding.typeKey) {
+          // The contribution's qualifier and value type decide which collection it joins.
+          val qualifier =
+            when (binding) {
+              is Provided -> binding.providerFactory.rawTypeKey.qualifier
+              is Alias -> binding.bindsCallable?.callableMetadata?.annotations?.qualifier
+            }
 
-            is Alias ->
-              binding.bindsCallable?.callableMetadata?.annotations?.qualifier to
-                binding.contextualTypeKey.typeKey.type
-          }
-        val multibindingTypeKey =
           computeMultibindingTypeKey(
             annotations = binding.annotations,
-            valueType = valueType,
+            valueType = binding.contextualTypeKey.typeKey.type,
             qualifier = qualifier,
           )
-        registerMultibindingContribution(multibindingTypeKey, binding.typeKey)
+        }
       }
 
       is IrBinding.MembersInjected -> {
@@ -400,11 +407,9 @@ internal class BindingLookup(
     typeRemappers.clear()
     parentGraphDepCache.clear()
     lazyParentKeys.clear()
-    multibindingsCache.clear()
-    multibindingsByBindingId.clear()
+    multibindings.clear()
     multibindsDeclarations.clear()
     conflictingMultibinds.clear()
-    materializedMultibindsDeclarationsSize = 0
     optionalBindingDeclarations.clear()
     optionalBindingsCache.clear()
     locallyDeclaredKeys.clear()
@@ -478,50 +483,34 @@ internal class BindingLookup(
     }
   }
 
-  /**
-   * Registers a contribution to a multibinding. Eagerly creates the multibinding if it doesn't
-   * exist yet.
-   *
-   * @param multibindingTypeKey The multibinding type key (Set<T> or Map<K, V>)
-   * @param sourceBindingKey The source binding key that contributes to the multibinding (must have
-   *   `@MultibindingElement` qualifier)
-   */
-  context(context: IrMetroContext)
-  private fun registerMultibindingContribution(
-    multibindingTypeKey: IrTypeKey,
+  private inline fun registerMultibindingContribution(
     sourceBindingKey: IrTypeKey,
+    collectionKey: () -> IrTypeKey,
   ) {
     val bindingId = sourceBindingKey.multibindingBindingId ?: return
-    val multibinding =
-      multibindingsByBindingId.getOrPut(bindingId) {
-        val declared = getOrCreateMultibindingIfNeeded(multibindingTypeKey)
-        if (declared?.typeKey == multibindingTypeKey) {
-          declared
-        } else {
-          IrBinding.Multibinding.fromContributor(multibindingTypeKey).also {
-            multibindingsCache[multibindingTypeKey] = it
-          }
-        }
+
+    val sources =
+      sourcesByBindingId.getOrPut(bindingId) {
+        // A generic container's ID still names T after substitution. Its entry can join a local
+        // contribution to the same concrete collection.
+        val key = collectionKey()
+
+        // Keep the same contribution order across graphs.
+        sourcesByKey.getOrPut(key) { TreeSet() }
       }
 
-    multibinding.addSourceBinding(sourceBindingKey)
+    if (!sources.add(sourceBindingKey)) {
+      reportCompilerBug("Duplicate multibinding source: $sourceBindingKey")
+    }
   }
 
-  /**
-   * Registers a contribution to a multibinding by its bindingId. This is used for contributions
-   * from parent graphs that come with `@MultibindingElement` qualifier. If a multibinding with this
-   * bindingId already exists, the contribution is added directly to it. Otherwise, the multibinding
-   * is created using the multibindingTypeKey from the source binding.
-   *
-   * @param sourceBindingKey The source binding key that contributes to the multibinding (must have
-   *   `@MultibindingElement` qualifier and multibindingTypeKey)
-   */
+  /** A scoped parent contribution carries its original element type and qualifier on the key. */
   context(context: IrMetroContext)
   fun registerMultibindingContributionByBindingId(sourceBindingKey: IrTypeKey) {
     val multibindingKeyData = sourceBindingKey.multibindingKeyData ?: return
     val originalElementTypeKey = multibindingKeyData.multibindingTypeKey ?: return
 
-    val multibindingTypeKey =
+    registerMultibindingContribution(sourceBindingKey) {
       if (multibindingKeyData.mapKey == null) {
         // It's a Set
         val elementType =
@@ -539,8 +528,7 @@ internal class BindingLookup(
           context.irBuiltIns.mapClass.typeWith(keyType, originalElementTypeKey.type),
         )
       }
-
-    registerMultibindingContribution(multibindingTypeKey, sourceBindingKey)
+    }
   }
 
   /**
@@ -572,8 +560,8 @@ internal class BindingLookup(
 
         conflictingMultibindsDiagnostic(
           typeKey,
-          allowsEmpty.sourceBinding(typeKey).renderLocationDiagnostic(short = true),
-          requiresEntries.sourceBinding(typeKey).renderLocationDiagnostic(short = true),
+          createMultibinding(typeKey, allowsEmpty).renderLocationDiagnostic(short = true),
+          createMultibinding(typeKey, requiresEntries).renderLocationDiagnostic(short = true),
         )
       }
     }
@@ -584,21 +572,76 @@ internal class BindingLookup(
     }
 
     multibindsDeclarations[typeKey] = current
+  }
 
-    // Contributions may already have created a collection for this key.
-    val cached = multibindingsCache[typeKey]
-    if (cached != null) {
-      val _ = cacheDeclaredMultibinding(typeKey, current, cached)
+  /**
+   * Scoped parent contributions arrive after local providers and `@Multibinds` declarations. Build
+   * each collection once they have all registered. Only the binding keeps its sorted keys.
+   */
+  context(context: IrMetroContext)
+  fun finishMultibindings() {
+    for ((key, declaration) in multibindsDeclarations) {
+      // Nullable and non-null collections need separate bindings for the same contributions.
+      val isSet = key.type.implements(StandardClassIds.Set)
+      val sources = sourcesByKey[key] ?: sourcesByBindingId[key.contributorId(isSet)]
+      val binding = createMultibinding(key, declaration, sources, isSet)
+      multibindings[key] = binding
+
+      if (binding.isMap) {
+        val provider = key.requireMapValueType().wrapInProvider(context.metroSymbols.metroProvider)
+        val providerMap =
+          context.irBuiltIns.mapClass
+            .typeWith(key.requireMapKeyType(), provider)
+            .mergeNullability(key.type)
+        multibindings[key.copy(type = providerMap)] = binding
+      }
     }
+
+    // Contributions without a declaration still supply a collection.
+    for ((key, sources) in sourcesByKey) {
+      if (key !in multibindings) {
+        multibindings[key] = createMultibinding(key, declaration = null, sources = sources)
+      }
+    }
+
+    sourcesByKey.clear()
+    sourcesByBindingId.clear()
+  }
+
+  private fun IrTypeKey.contributorId(isSet: Boolean): String {
+    if (isSet) {
+      // Set<T> and Set<Set<T>> have different element keys.
+      return copy(type = requireSetElementType()).computeMultibindingId()
+    }
+
+    return createMapBindingId(requireMapKeyType(), copy(type = requireMapValueType()))
   }
 
   context(context: IrMetroContext)
-  private fun MultibindsDeclaration.sourceBinding(key: IrTypeKey): IrBinding.Multibinding =
-    IrBinding.Multibinding.fromMultibindsDeclaration(
-      getter = sourceDeclaration,
-      multibinds = annotation,
-      contextualTypeKey = IrContextualTypeKey(key),
+  private fun createMultibinding(
+    key: IrTypeKey,
+    declaration: MultibindsDeclaration?,
+    sources: Set<IrTypeKey>? = null,
+    isSet: Boolean = key.type.implements(StandardClassIds.Set),
+  ): IrBinding.Multibinding {
+    val source = declaration?.sourceDeclaration
+    val contextKey =
+      key.type.asContextualTypeKey(
+        qualifierAnnotation = key.qualifier,
+        hasDefault = false,
+        patchMutableCollections = false,
+        declaration = source,
+      )
+
+    return IrBinding.Multibinding(
+      contextualTypeKey = contextKey,
+      declaration = source,
+      multibindsAnnotation = declaration?.annotation,
+      isSet = isSet,
+      allowEmpty = declaration?.allowEmpty == true,
+      sourceBindings = sources?.let { Collections.unmodifiableSet(it) }.orEmpty(),
     )
+  }
 
   /** Records the keys this graph declares and the parent level that declares each other key. */
   fun registerGraphLevels(ownKeys: Set<IrTypeKey>, inheritedKeyDepths: Map<IrTypeKey, Int>) {
@@ -627,92 +670,6 @@ internal class BindingLookup(
    */
   fun registerOptionalBinding(typeKey: IrTypeKey, callable: BindsOptionalOfCallable) {
     optionalBindingDeclarations.getAndAdd(typeKey, callable)
-  }
-
-  /**
-   * The number of [multibindsDeclarations] entries that [getAvailableMultibindings] has already
-   * materialized into [multibindingsCache]. Registering new declarations grows the map past this,
-   * so the next call knows it has more to materialize.
-   */
-  private var materializedMultibindsDeclarationsSize = 0
-
-  /**
-   * Returns all registered multibindings for similarity checking. This includes both cached
-   * multibindings (eagerly created when contributions are registered) and those from explicit
-   * `@Multibinds` declarations.
-   */
-  context(context: IrMetroContext)
-  fun getAvailableMultibindings(): Map<IrTypeKey, IrBinding.Multibinding> {
-    // Ensure all @Multibinds declarations have their multibindings created. Skip the iteration
-    // entirely once we've already processed every declaration — this is called per missing-binding
-    // hint during error reporting where the inner cache lookups would otherwise be the dominant
-    // cost.
-    val declarations = multibindsDeclarations
-    if (materializedMultibindsDeclarationsSize != declarations.size) {
-      for (key in declarations.keys) {
-        @Suppress("RETURN_VALUE_NOT_USED") getOrCreateMultibindingIfNeeded(key)
-      }
-      materializedMultibindsDeclarationsSize = declarations.size
-    }
-    return multibindingsCache
-  }
-
-  /**
-   * Gets or creates a multibinding for the given type key. For @Multibinds declarations, creates
-   * from the declaration. Otherwise, checks if one was already created from contributions. Returns
-   * null if there are no contributions or declarations for this type key.
-   */
-  context(context: IrMetroContext)
-  private fun getOrCreateMultibindingIfNeeded(typeKey: IrTypeKey): IrBinding.Multibinding? {
-    multibindingsCache[typeKey]?.let {
-      return it
-    }
-
-    val declaration = multibindsDeclarations[typeKey] ?: return null
-
-    return cacheDeclaredMultibinding(typeKey, declaration, cached = null)
-  }
-
-  context(context: IrMetroContext)
-  private fun cacheDeclaredMultibinding(
-    typeKey: IrTypeKey,
-    declaration: MultibindsDeclaration,
-    cached: IrBinding.Multibinding?,
-  ): IrBinding.Multibinding {
-    // A provider map key may already point at the collection of raw values.
-    val canonicalKey = cached?.typeKey ?: typeKey
-    val multibinding = declaration.sourceBinding(canonicalKey)
-
-    // Set contributions use the element's identity, so Set<T> and Set<Set<T>> stay distinct.
-    val contributorId =
-      if (multibinding.isSet) {
-        val elementType = canonicalKey.type.requireSimpleType().arguments.single().typeOrFail
-        canonicalKey.copy(type = elementType).computeMultibindingId()
-      } else {
-        multibinding.bindingId
-      }
-
-    val existing = cached ?: multibindingsByBindingId[contributorId]
-    if (existing != null) {
-      multibinding.sourceBindings.addAll(existing.sourceBindings)
-      multibindingsCache[existing.typeKey] = multibinding
-    }
-
-    multibindingsCache[typeKey] = multibinding
-    multibindingsByBindingId[contributorId] = multibinding
-
-    // If it's a map, also cache under Map<K, Provider<V>> type key
-    if (multibinding.isMap) {
-      val mapType = canonicalKey.type.requireSimpleType()
-      val keyType = mapType.arguments[0].typeOrFail
-      val valueType =
-        mapType.arguments[1].typeOrFail.wrapInProvider(metroContext.metroSymbols.metroProvider)
-      val providerTypeKey =
-        canonicalKey.copy(type = metroContext.irBuiltIns.mapClass.typeWith(keyType, valueType))
-      multibindingsCache[providerTypeKey] = multibinding
-    }
-
-    return multibinding
   }
 
   /**
@@ -1088,12 +1045,11 @@ internal class BindingLookup(
   }
 
   /** Returns the multibinding for [contextKey] if it has contributions or a declaration. */
-  context(context: IrMetroContext)
   private fun lookupMultibinding(
     contextKey: IrContextualTypeKey,
     stack: IrBindingStack,
   ): Set<IrBinding>? {
-    val multibinding = getOrCreateMultibindingIfNeeded(contextKey.typeKey) ?: return null
+    val multibinding = multibindings[contextKey.typeKey] ?: return null
     decisionCapture?.selected(contextKey, stack, multibinding)
     return setOf(multibinding)
   }
@@ -1104,7 +1060,6 @@ internal class BindingLookup(
    * conflict. Contributions from farther graphs are replaced, as decided by
    * [isMultibindingReplacedByDirectBinding].
    */
-  context(context: IrMetroContext)
   private fun findMultibindingConflict(
     key: IrTypeKey,
     registered: Set<IrBinding>,
@@ -1113,26 +1068,23 @@ internal class BindingLookup(
       return null
     }
 
-    val multibinding = multibindingsCache[key]
+    val multibinding = multibindings[key] ?: return null
     val registeredDeclaration = multibindsDeclarations[key]
-    val hasNoMultibinding = multibinding == null && registeredDeclaration == null
-    if (hasNoMultibinding) {
-      return null
-    }
 
     // Keep only the contributions and declaration that the whole binding doesn't replace.
     val directDepth = graphDepthOf(key)
     val contributionKeys =
-      multibinding?.sourceBindings.orEmpty().filter { contributionKey ->
+      multibinding.sourceBindings.filter { contributionKey ->
         val isDynamic = contributionKey in dynamicTypeKeys
         val isReplaced =
           isMultibindingReplacedByDirectBinding(graphDepthOf(contributionKey), directDepth)
         !isDynamic && !isReplaced
       }
-    val declaration = registeredDeclaration?.takeUnless {
-      isMultibindingReplacedByDirectBinding(it.depth, directDepth)
-    }
-    if (contributionKeys.isEmpty() && declaration == null) {
+
+    val hasDeclaration =
+      registeredDeclaration != null &&
+        !isMultibindingReplacedByDirectBinding(registeredDeclaration.depth, directDepth)
+    if (contributionKeys.isEmpty() && !hasDeclaration) {
       return null
     }
 
@@ -1154,7 +1106,12 @@ internal class BindingLookup(
       directBindings = directBindings,
       contributions = contributions,
       parentContributionCount = contributionKeys.size - contributions.size,
-      declaration = declaration?.sourceBinding(key),
+      declaration =
+        if (hasDeclaration) {
+          multibinding
+        } else {
+          null
+        },
     )
   }
 
@@ -1162,13 +1119,8 @@ internal class BindingLookup(
    * Returns the conflicts for registered keys, requested or not, for full binding graph validation.
    * Unrequested parent bindings aren't checked because creating them marks them as used.
    */
-  context(context: IrMetroContext)
   fun findRegisteredMultibindingConflicts(): List<MultibindingConflict> {
-    val multibindingKeys = mutableSetOf<IrTypeKey>()
-    multibindingKeys += multibindingsCache.keys
-    multibindingKeys += multibindsDeclarations.keys
-
-    return multibindingKeys.mapNotNull { key ->
+    return multibindings.keys.mapNotNull { key ->
       val binding = bindingsCache[key] ?: return@mapNotNull null
       findMultibindingConflict(key, setOf(binding))
     }
