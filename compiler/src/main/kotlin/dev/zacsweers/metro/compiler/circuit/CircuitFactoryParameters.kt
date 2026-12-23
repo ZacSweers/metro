@@ -34,6 +34,8 @@ internal enum class InstantiationType {
 internal sealed interface CircuitFactoryTarget {
   val originClassId: ClassId?
   val codegenTarget: CircuitCodegenTarget
+  /** The ClassId of the factory to generate. */
+  val factoryClassId: ClassId
   val screenType: ClassId
   val factoryType: FactoryType?
   val instantiationType: InstantiationType

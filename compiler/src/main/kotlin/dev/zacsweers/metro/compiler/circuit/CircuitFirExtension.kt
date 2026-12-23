@@ -587,8 +587,7 @@ internal data class CircuitFirFactoryTarget(
   override val originClassId: ClassId?,
   /** The Circuit runtime family this factory targets. */
   override val codegenTarget: CircuitCodegenTarget,
-  /** The ClassId of the factory to generate. */
-  val factoryClassId: ClassId,
+  override val factoryClassId: ClassId,
   /** The screen type from @CircuitInject. */
   override val screenType: ClassId,
   /** The scope ClassId from @CircuitInject. */

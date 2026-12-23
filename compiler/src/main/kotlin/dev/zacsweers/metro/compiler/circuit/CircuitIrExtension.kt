@@ -1007,7 +1007,7 @@ private class CircuitIrFactoryTarget(
   hierarchy: ClassHierarchy,
   override val originClassId: ClassId?,
   override val codegenTarget: CircuitCodegenTarget,
-  val factoryClassId: ClassId,
+  override val factoryClassId: ClassId,
   override val screenType: ClassId,
   val scopeClass: IrClassSymbol,
   override val factoryType: FactoryType,
