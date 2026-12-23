@@ -15,6 +15,7 @@ import com.intellij.psi.PsiReferenceExpression
 import com.intellij.psi.search.GlobalSearchScope
 import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroOptions
+import dev.zacsweers.metro.idea.index.typeSnapshot
 import dev.zacsweers.metro.idea.model.KaAnnotationSnapshot
 import dev.zacsweers.metro.idea.model.KaAnnotationValueSnapshot
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
@@ -29,6 +30,7 @@ import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.psi.KtClassLiteralExpression
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.uast.UAnnotation
@@ -82,12 +84,12 @@ internal fun KaSession.toKaAnnotationSnapshot(annotation: KaAnnotation): KaAnnot
       continue
     }
 
-    val kotlinClassLiteral = kotlinDefault as? KtClassLiteralExpression
-    val classLiteralType = kotlinClassLiteral?.receiverExpression?.expressionType
-    val classLiteralId = (classLiteralType?.fullyExpandedType as? KaClassType)?.classId
-    if (classLiteralId != null) {
-      snapshots += parameter.name to KaAnnotationValueSnapshot.KClassRef(classLiteralId)
-      continue
+    if (kotlinDefault is KtClassLiteralExpression) {
+      val literal = kotlinDefault.evaluateAsAnnotationValue()
+      if (literal is KaAnnotationValue.ClassLiteralValue) {
+        snapshots += parameter.name to toValueSnapshot(literal)
+        continue
+      }
     }
 
     val kotlinSnapshot = kotlinDefault?.toUElement(UExpression::class.java)?.toValueSnapshot()
@@ -135,11 +137,16 @@ internal fun KaSession.toValueSnapshot(
       KaAnnotationValueSnapshot.Literal(annotationValue.value.value)
     is KaAnnotationValue.EnumEntryValue ->
       KaAnnotationValueSnapshot.EnumEntry(annotationValue.callableId)
-    // classId may be unpopulated for binary-deserialized values; the type still carries it
-    is KaAnnotationValue.ClassLiteralValue ->
-      KaAnnotationValueSnapshot.KClassRef(
-        annotationValue.classId ?: (annotationValue.type as? KaClassType)?.classId,
-      )
+    is KaAnnotationValue.ClassLiteralValue -> {
+      // Binary annotations can omit the class ID even when the type is available.
+      val type = annotationValue.type.fullyExpandedType as? KaClassType
+      if (type?.classId == StandardClassIds.Array) {
+        KaAnnotationValueSnapshot.KClassRef(type.classId, typeSnapshot(type))
+      } else {
+        KaAnnotationValueSnapshot.KClassRef(annotationValue.classId ?: type?.classId)
+      }
+    }
+
     is KaAnnotationValue.ArrayValue ->
       KaAnnotationValueSnapshot.Array(annotationValue.values.map { toValueSnapshot(it) })
     is KaAnnotationValue.NestedAnnotationValue ->
