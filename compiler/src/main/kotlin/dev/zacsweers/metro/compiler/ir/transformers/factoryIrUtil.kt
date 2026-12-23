@@ -33,6 +33,7 @@ import dev.zacsweers.metro.compiler.ir.hasMetroDefault
 import dev.zacsweers.metro.compiler.ir.irCallConstructorWithSameParameters
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
+import dev.zacsweers.metro.compiler.ir.isFactoryCreate
 import dev.zacsweers.metro.compiler.ir.isStaticIsh
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
@@ -852,7 +853,7 @@ internal fun generateStubCreatorFunctions(
     )
 
   // create() function, parameters are Provider-wrapped
-  if (creatorClass.functions.none { it.name == MetroIds.Names.create }) {
+  if (creatorClass.functions.none { it.isFactoryCreate(factoryClass) }) {
     creatorClass
       .addFunction(
         MetroIds.StringNames.CREATE,
@@ -880,7 +881,11 @@ internal fun generateStubCreatorFunctions(
 
   // Named function (e.g., "provideImplAsBase")
   // Companion-block helpers can share a name with instance members of the factory class.
-  if (creatorClass.functions.none { it.isStaticIsh && it.name.asString() == callableName }) {
+  val hasValueHelper =
+    creatorClass.functions.any {
+      it.isStaticIsh && it.name.asString() == callableName && !it.isFactoryCreate(factoryClass)
+    }
+  if (!hasValueHelper) {
     creatorClass.addFunction(callableName, returnType, isStatic = isStaticHelper).apply {
       val (_, typeRemapper) =
         copyFactoryTypeParameters(sourceClass, sourceFunction.typeParameters, keepReified = false)
