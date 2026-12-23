@@ -6026,6 +6026,98 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertTrue(restored.bindings.any { it.typeKey.renderedType == "libtest.LibHttpClient" })
   }
 
+  fun testLibraryGenericContributionPriorityAcrossModules() {
+    myFixture.addSerializableStub()
+    project.setMetroOptions(MetroDerivedBindingResolutionTest.DERIVED_BINDINGS_OPTION)
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.Formatter
+          import libtest.GenericApp
+
+          @DependencyGraph(GenericApp::class)
+          interface AppGraph {
+            val numbers: Formatter<Int>
+            val strings: Formatter<String>
+            @Named("other") val other: Formatter<Int>
+          }
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+
+      fun implementations(name: String): List<String?> {
+        val consumer = checkNotNull(index.consumerEntryAt(declarations.property(name)))
+        return index.resolveConsumer(consumer).uniformBindings.orEmpty().map {
+          it.implementationName
+        }
+      }
+
+      assertEquals(listOf("PreferredFormatter"), implementations("numbers"))
+      assertEquals(listOf("TextFormatter"), implementations("strings"))
+      assertEquals(listOf("OtherFormatter"), implementations("other"))
+    }
+  }
+
+  fun testLibraryGenericContributionPriorityIgnoresDisabledSource() {
+    project.setMetroOptions()
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.GenericApp
+          import libtest.GenericCache
+          import libtest.GenericStore
+
+          @Inject @ContributesBinding(GenericApp::class, priority = 2, replaces = [GenericStore::class])
+          class Disabled<T : Any> : GenericCache<T>
+
+          @DependencyGraph(GenericApp::class)
+          interface AppGraph { val cache: GenericCache<String> }
+          """,
+        )
+
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val accessor = file.declarationsIncludingNested().property("cache")
+      val consumer = checkNotNull(index.consumerEntryAt(accessor))
+      val bindings = index.resolveConsumer(consumer).uniformBindings.orEmpty()
+      assertEquals(listOf("GenericStore"), bindings.map { it.implementationName })
+    }
+  }
+
+  fun testLibraryGenericContributionPriorityAcrossCombinedScopes() {
+    project.setMetroOptions(MetroDerivedBindingResolutionTest.DERIVED_BINDINGS_OPTION)
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.GenericApp
+          import libtest.GenericCache
+          import libtest.GenericUser
+
+          @DependencyGraph(GenericApp::class, additionalScopes = [GenericUser::class])
+          interface CombinedGraph {
+            val strings: GenericCache<String>
+            val integers: GenericCache<Int>
+
+            @Provides fun string(): String = "one"
+            @Provides fun int(): Int = 2
+          }
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+
+      for (name in listOf("strings", "integers")) {
+        val consumer = checkNotNull(index.consumerEntryAt(declarations.property(name)))
+        val bindings = index.resolveConsumer(consumer).uniformBindings.orEmpty()
+        assertEquals(name, listOf(1), bindings.map { it.priority })
+        assertEquals(consumer.key, bindings.single().typeKey)
+      }
+    }
+  }
+
   fun testLibraryIrProviderWithConstructorDependency() {
     module.withMetroLibFixtureLibrary {
       val file =
