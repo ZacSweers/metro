@@ -84,6 +84,26 @@ internal sealed class GenericBindingCandidate {
   val patternIdentity: TypeIdentity by irLazy { patternKey.identity.type }
 
   /**
+   * A nested upper bound can postpone the first match. Substitute only container arguments so
+   * recursive bounds such as `T : Comparable<T>` stay finite.
+   */
+  val patternSize: ClassTypeSize by irLazy {
+    var boundDepth = 1
+    var boundNodes = 1
+    for (parameter in functionTypeParameters) {
+      for (bound in parameter.superTypes) {
+        val size = substituteContainer(bound).classTypeSize()
+        boundDepth = maxOf(boundDepth, size.depth)
+        boundNodes = maxOf(boundNodes, size.nodes)
+      }
+    }
+
+    // The return pattern already counts the type parameter as a leaf.
+    val pattern = patternKey.type.classTypeSize()
+    ClassTypeSize(pattern.nodes + boundNodes - 1, pattern.depth + boundDepth - 1)
+  }
+
+  /**
    * The non-null identity of each of [functionTypeParameters], in the same order. Pattern
    * occurrences of a type parameter differ only in nullability, so lookups compare the non-null
    * form.
