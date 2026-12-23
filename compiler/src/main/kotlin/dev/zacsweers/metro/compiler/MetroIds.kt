@@ -139,6 +139,7 @@ internal object MetroIds {
     val mergeContributionsInIr =
       ClassId(FqNames.metroRuntimePackage, "MergeContributionsInIr".asName())
     val irOnlyFactories = ClassId(FqNames.metroRuntimeInternalPackage, "IROnlyFactories".asName())
+    val metroNamed = ClassId(FqNames.metroRuntimePackage, "Named".asName())
     val metroOrigin = MetroClassIds.origin
     val metroProvider = MetroClassIds.provider
     val metroSuspendProvider = MetroClassIds.suspendProvider
