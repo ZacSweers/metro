@@ -26,7 +26,7 @@ import kotlinx.benchmark.Warmup
  * - JVM: ./gradlew :startup-multiplatform:jvmBenchmark
  * - JS: ./gradlew :startup-multiplatform:jsBenchmark
  * - WasmJS: ./gradlew :startup-multiplatform:wasmJsBenchmark
- * - Native: ./gradlew :startup-multiplatform:macosArm64Benchmark
+ * - Native: ./gradlew -Pbenchmark.native.macos=true :startup-multiplatform:macosArm64Benchmark
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
