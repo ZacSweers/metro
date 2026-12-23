@@ -54,6 +54,7 @@ Changelog
 - **[FIR/IR]** Share a scoped class's instance across generated providers when a graph combines scopes. Factory names changed for scopes with one binding from that class. Recompile affected libraries and graphs together.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[IR]** Fix a compiler crash when a `Map<Class<*>, V>` entry depends on a chunked set with `@ElementsIntoSet` contributions.
 - **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Honor `@ContributesBinding` priorities for generic bindings with matching type parameters and bounds.
