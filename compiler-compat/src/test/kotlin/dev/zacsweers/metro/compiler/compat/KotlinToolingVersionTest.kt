@@ -164,6 +164,16 @@ class KotlinToolingVersionTest {
   }
 
   @Test
+  fun `hash map lookup ignores classifier case`() {
+    val beta = KotlinToolingVersion("2.5.20-Beta1")
+    val lowercase = KotlinToolingVersion("2.5.20-beta1")
+    val versions = hashMapOf(beta to "adapter")
+
+    assertThat(lowercase).isEqualTo(beta)
+    assertThat(versions[lowercase]).isEqualTo("adapter")
+  }
+
+  @Test
   fun `same RC versions are equal`() {
     val v1 = KotlinToolingVersion("2.3.0-RC3")
     val v2 = KotlinToolingVersion("2.3.0-RC3")

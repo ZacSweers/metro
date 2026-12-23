@@ -163,7 +163,8 @@ public class KotlinToolingVersion(
     var result = major
     result = 31 * result + minor
     result = 31 * result + patch
-    result = 31 * result + (classifier?.hashCode() ?: 0)
+    // Equality ignores classifier case.
+    result = 31 * result + (classifier?.lowercase()?.hashCode() ?: 0)
     return result
   }
 
