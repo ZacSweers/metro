@@ -19,12 +19,12 @@ on:
         type: boolean
         default: true
       anvil-ksp:
-        description: 'Benchmark Anvil (KSP)'
+        description: 'Benchmark Dagger (KSP) with Anvil'
         required: false
         type: boolean
         default: true
       anvil-kapt:
-        description: 'Benchmark Anvil (KAPT)'
+        description: 'Benchmark Dagger (KAPT) with Anvil'
         required: false
         type: boolean
         default: true
@@ -92,53 +92,14 @@ jobs:
     runs-on: ubuntu-slim
     outputs:
       modes: ${{ steps.modes.outputs.modes }}
-      is_single_ref: ${{ steps.check_mode.outputs.is_single_ref }}
-      ref1_is_metro_version: ${{ steps.detect_ref_types.outputs.ref1_is_metro_version }}
-      ref2_is_metro_version: ${{ steps.detect_ref_types.outputs.ref2_is_metro_version }}
+      is_single_ref: ${{ inputs.ref2 == '' }}
+      ref1: ${{ steps.refs.outputs.ref1 }}
+      ref2: ${{ steps.refs.outputs.ref2 }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - name: Check benchmark mode
-        id: check_mode
-        run: |
-          if [ -z "${{ inputs.ref2 }}" ]; then
-            echo "is_single_ref=true" >> $GITHUB_OUTPUT
-            echo "Running in single-ref mode (ref1 only)"
-          else
-            echo "is_single_ref=false" >> $GITHUB_OUTPUT
-            echo "Running in comparison mode (ref1 vs ref2)"
-          fi
-
-      - name: Detect ref types (git ref vs Metro version)
-        id: detect_ref_types
-        run: |
-          # Source common utilities
-          source benchmark/benchmark-utils.sh
-
-          # Check ref1
-          if is_metro_version "${{ inputs.ref1 }}"; then
-            echo "ref1_is_metro_version=true" >> $GITHUB_OUTPUT
-            echo "ref1 (${{ inputs.ref1 }}) is a Metro version"
-          else
-            echo "ref1_is_metro_version=false" >> $GITHUB_OUTPUT
-            echo "ref1 (${{ inputs.ref1 }}) is a git ref"
-          fi
-
-          # Check ref2 (if provided)
-          if [ -n "${{ inputs.ref2 }}" ]; then
-            if is_metro_version "${{ inputs.ref2 }}"; then
-              echo "ref2_is_metro_version=true" >> $GITHUB_OUTPUT
-              echo "ref2 (${{ inputs.ref2 }}) is a Metro version"
-            else
-              echo "ref2_is_metro_version=false" >> $GITHUB_OUTPUT
-              echo "ref2 (${{ inputs.ref2 }}) is a git ref"
-            fi
-          else
-            echo "ref2_is_metro_version=false" >> $GITHUB_OUTPUT
-          fi
 
       - name: Build modes string
         id: modes
@@ -148,10 +109,10 @@ jobs:
             modes="${modes}metro,"
           fi
           if [ "${{ inputs.anvil-ksp }}" = "true" ]; then
-            modes="${modes}anvil-ksp,"
+            modes="${modes}dagger-ksp,"
           fi
           if [ "${{ inputs.anvil-kapt }}" = "true" ]; then
-            modes="${modes}anvil-kapt,"
+            modes="${modes}dagger-kapt,"
           fi
           if [ "${{ inputs.kotlin-inject-anvil }}" = "true" ]; then
             modes="${modes}kotlin-inject-anvil,"
@@ -165,39 +126,25 @@ jobs:
           echo "modes=$modes" >> $GITHUB_OUTPUT
           echo "Selected modes: $modes"
 
-      - name: Validate git refs
+      - name: Resolve benchmark refs
+        id: refs
+        env:
+          REF1: ${{ inputs.ref1 }}
+          REF2: ${{ inputs.ref2 }}
         run: |
-          # Source common utilities
           source benchmark/benchmark-utils.sh
 
-          # Fetch all remote branches to ensure we can resolve branch names
-          git fetch --all
+          # Pin each revision before the dispatch runner checks it out.
+          # Each checkout's generator must accept the requested modes and seed.
+          resolve_input() {
+            resolve_comparison_ref "$1" 2>/dev/null || resolve_comparison_ref "origin/$1"
+          }
 
-          # Validate ref1 (skip if Metro version)
-          if is_metro_version "${{ inputs.ref1 }}"; then
-            echo "ref1 (${{ inputs.ref1 }}) is a Metro version, skipping git validation"
-          else
-            echo "Validating ref1: ${{ inputs.ref1 }}"
-            git rev-parse --verify "${{ inputs.ref1 }}" || git rev-parse --verify "origin/${{ inputs.ref1 }}" || {
-              echo "Error: Invalid git ref: ${{ inputs.ref1 }}"
-              exit 1
-            }
-          fi
-
-          # Validate ref2 (skip if Metro version or empty)
-          if [ -n "${{ inputs.ref2 }}" ]; then
-            if is_metro_version "${{ inputs.ref2 }}"; then
-              echo "ref2 (${{ inputs.ref2 }}) is a Metro version, skipping git validation"
-            else
-              echo "Validating ref2: ${{ inputs.ref2 }}"
-              git rev-parse --verify "${{ inputs.ref2 }}" || git rev-parse --verify "origin/${{ inputs.ref2 }}" || {
-                echo "Error: Invalid git ref: ${{ inputs.ref2 }}"
-                exit 1
-              }
-            fi
-            echo "All refs validated"
-          else
-            echo "Single ref mode - ref1 validated"
+          baseline=$(resolve_input "$REF1")
+          echo "ref1=$baseline" >> "$GITHUB_OUTPUT"
+          if [ -n "$REF2" ]; then
+            candidate=$(resolve_input "$REF2")
+            echo "ref2=$candidate" >> "$GITHUB_OUTPUT"
           fi
 
   # Startup benchmarks using JMH
@@ -219,35 +166,11 @@ jobs:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           cache-read-only: true
 
-      - name: Fetch and checkout refs
-        run: |
-          # Source common utilities
-          source benchmark/benchmark-utils.sh
-
-          git fetch --all
-
-          # Checkout ref1 (skip if Metro version - script will handle METRO_VERSION)
-          if is_metro_version "${{ inputs.ref1 }}"; then
-            echo "ref1 is a Metro version (${{ inputs.ref1 }}), staying on current branch"
-          else
-            git checkout "${{ inputs.ref1 }}" || git checkout -b "${{ inputs.ref1 }}" "origin/${{ inputs.ref1 }}"
-          fi
-
-          # Checkout ref2 if in comparison mode and it's a git ref
-          if [ -n "${{ inputs.ref2 }}" ]; then
-            if is_metro_version "${{ inputs.ref2 }}"; then
-              echo "ref2 is a Metro version (${{ inputs.ref2 }}), will be handled by script"
-            else
-              git checkout "${{ inputs.ref2 }}" || git checkout -b "${{ inputs.ref2 }}" "origin/${{ inputs.ref2 }}"
-            fi
-          fi
-
-          # Return to ref1 as the starting point (if it's a git ref)
-          if ! is_metro_version "${{ inputs.ref1 }}"; then
-            git checkout "${{ inputs.ref1 }}"
-          fi
-
       - name: Run startup benchmarks
+        env:
+          REF1: ${{ needs.validate.outputs.ref1 }}
+          REF2: ${{ needs.validate.outputs.ref2 }}
+          MODULE_COUNT: ${{ inputs.module_count }}
         run: |
           cd benchmark
           BINARY_METRICS_FLAG=""
@@ -257,9 +180,9 @@ jobs:
           if [ "${{ needs.validate.outputs.is_single_ref }}" = "true" ]; then
             # Single-ref mode
             ./run_startup_benchmarks.sh single \
-              --ref "${{ inputs.ref1 }}" \
+              --ref "$REF1" \
               --modes "${{ needs.validate.outputs.modes }}" \
-              --count "${{ inputs.module_count }}" \
+              --count "$MODULE_COUNT" \
               --benchmark jvm \
               $BINARY_METRICS_FLAG
           else
@@ -269,10 +192,10 @@ jobs:
               RERUN_FLAG="--rerun-non-metro"
             fi
             ./run_startup_benchmarks.sh compare \
-              --ref1 "${{ inputs.ref1 }}" \
-              --ref2 "${{ inputs.ref2 }}" \
+              --ref1 "$REF1" \
+              --ref2 "$REF2" \
               --modes "${{ needs.validate.outputs.modes }}" \
-              --count "${{ inputs.module_count }}" \
+              --count "$MODULE_COUNT" \
               --benchmark jvm \
               $RERUN_FLAG \
               $BINARY_METRICS_FLAG
@@ -337,38 +260,14 @@ jobs:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           cache-read-only: true
 
-      - name: Fetch and checkout refs
-        run: |
-          # Source common utilities
-          source benchmark/benchmark-utils.sh
-
-          git fetch --all
-
-          # Checkout ref1 (skip if Metro version - script will handle METRO_VERSION)
-          if is_metro_version "${{ inputs.ref1 }}"; then
-            echo "ref1 is a Metro version (${{ inputs.ref1 }}), staying on current branch"
-          else
-            git checkout "${{ inputs.ref1 }}" || git checkout -b "${{ inputs.ref1 }}" "origin/${{ inputs.ref1 }}"
-          fi
-
-          # Checkout ref2 if in comparison mode and it's a git ref
-          if [ -n "${{ inputs.ref2 }}" ]; then
-            if is_metro_version "${{ inputs.ref2 }}"; then
-              echo "ref2 is a Metro version (${{ inputs.ref2 }}), will be handled by script"
-            else
-              git checkout "${{ inputs.ref2 }}" || git checkout -b "${{ inputs.ref2 }}" "origin/${{ inputs.ref2 }}"
-            fi
-          fi
-
-          # Return to ref1 as the starting point (if it's a git ref)
-          if ! is_metro_version "${{ inputs.ref1 }}"; then
-            git checkout "${{ inputs.ref1 }}"
-          fi
-
       - name: Install diffuse
         run: ./benchmark/install-diffuse.sh
 
       - name: Run R8 startup benchmarks
+        env:
+          REF1: ${{ needs.validate.outputs.ref1 }}
+          REF2: ${{ needs.validate.outputs.ref2 }}
+          MODULE_COUNT: ${{ inputs.module_count }}
         run: |
           cd benchmark
           BINARY_METRICS_FLAG=""
@@ -378,9 +277,9 @@ jobs:
           if [ "${{ needs.validate.outputs.is_single_ref }}" = "true" ]; then
             # Single-ref mode
             ./run_startup_benchmarks.sh single \
-              --ref "${{ inputs.ref1 }}" \
+              --ref "$REF1" \
               --modes "${{ needs.validate.outputs.modes }}" \
-              --count "${{ inputs.module_count }}" \
+              --count "$MODULE_COUNT" \
               --benchmark jvm-r8 \
               $BINARY_METRICS_FLAG
           else
@@ -390,10 +289,10 @@ jobs:
               RERUN_FLAG="--rerun-non-metro"
             fi
             ./run_startup_benchmarks.sh compare \
-              --ref1 "${{ inputs.ref1 }}" \
-              --ref2 "${{ inputs.ref2 }}" \
+              --ref1 "$REF1" \
+              --ref2 "$REF2" \
               --modes "${{ needs.validate.outputs.modes }}" \
-              --count "${{ inputs.module_count }}" \
+              --count "$MODULE_COUNT" \
               --benchmark jvm-r8 \
               $RERUN_FLAG \
               $BINARY_METRICS_FLAG
@@ -467,34 +366,6 @@ jobs:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           cache-read-only: true
 
-      - name: Fetch and checkout refs
-        run: |
-          # Source common utilities
-          source benchmark/benchmark-utils.sh
-
-          git fetch --all
-
-          # Checkout ref1 (skip if Metro version - script will handle METRO_VERSION)
-          if is_metro_version "${{ inputs.ref1 }}"; then
-            echo "ref1 is a Metro version (${{ inputs.ref1 }}), staying on current branch"
-          else
-            git checkout "${{ inputs.ref1 }}" || git checkout -b "${{ inputs.ref1 }}" "origin/${{ inputs.ref1 }}"
-          fi
-
-          # Checkout ref2 if in comparison mode and it's a git ref
-          if [ -n "${{ inputs.ref2 }}" ]; then
-            if is_metro_version "${{ inputs.ref2 }}"; then
-              echo "ref2 is a Metro version (${{ inputs.ref2 }}), will be handled by script"
-            else
-              git checkout "${{ inputs.ref2 }}" || git checkout -b "${{ inputs.ref2 }}" "origin/${{ inputs.ref2 }}"
-            fi
-          fi
-
-          # Return to ref1 as the starting point (if it's a git ref)
-          if ! is_metro_version "${{ inputs.ref1 }}"; then
-            git checkout "${{ inputs.ref1 }}"
-          fi
-
       - name: Get cache key for gradle-profiler
         id: gradle-profiler-cache-key
         run: |
@@ -516,14 +387,18 @@ jobs:
         run: ./benchmark/install-gradle-profiler.sh
 
       - name: Run build benchmarks
+        env:
+          REF1: ${{ needs.validate.outputs.ref1 }}
+          REF2: ${{ needs.validate.outputs.ref2 }}
+          MODULE_COUNT: ${{ inputs.module_count }}
         run: |
           cd benchmark
           if [ "${{ needs.validate.outputs.is_single_ref }}" = "true" ]; then
             # Single-ref mode
             ./run_benchmarks.sh single \
-              --ref "${{ inputs.ref1 }}" \
+              --ref "$REF1" \
               --modes "${{ needs.validate.outputs.modes }}" \
-              ${{ inputs.module_count }}
+              "$MODULE_COUNT"
           else
             # Comparison mode
             RERUN_FLAG=""
@@ -531,11 +406,11 @@ jobs:
               RERUN_FLAG="--rerun-non-metro"
             fi
             ./run_benchmarks.sh compare \
-              --ref1 "${{ inputs.ref1 }}" \
-              --ref2 "${{ inputs.ref2 }}" \
+              --ref1 "$REF1" \
+              --ref2 "$REF2" \
               --modes "${{ needs.validate.outputs.modes }}" \
               $RERUN_FLAG \
-              ${{ inputs.module_count }}
+              "$MODULE_COUNT"
           fi
 
       - name: Find results directory
