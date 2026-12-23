@@ -68,6 +68,7 @@ Changelog
 - **[IR]** Fix a JVM compiler crash when inlining a primitive constant returned as `Number` or `Any`.
 - **[IR]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
 - **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
+- **[IR]** Fix invalid IR when Metro shards a generic graph.
 - **[IR]** Fix KLIB qualifier checks for repeated dependencies, assisted arguments and generic constructors.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Honor `@ContributesBinding` priorities for generic bindings with matching type parameters and bounds.

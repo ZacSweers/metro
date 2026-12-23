@@ -45,9 +45,9 @@ internal fun IrProperty.ensureInitialized(
           this.visibility = this@ensureInitialized.visibility
         }
           .apply {
-            setDispatchReceiver(
-              this@ensureInitialized.parentAsClass.thisReceiverOrFail.copyTo(this),
-            )
+            // A getter uses its class's type parameters.
+            val receiver = this@ensureInitialized.parentAsClass.thisReceiverOrFail
+            setDispatchReceiver(receiver.copyTo(this, type = receiver.type))
           }
     }
   }
