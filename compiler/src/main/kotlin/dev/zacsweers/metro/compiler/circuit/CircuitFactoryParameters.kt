@@ -30,6 +30,13 @@ internal enum class InstantiationType {
   }
 }
 
+/** The information FIR and IR use to decide which arguments Circuit supplies at runtime. */
+internal sealed interface CircuitFactoryTarget {
+  val codegenTarget: CircuitCodegenTarget
+  val factoryType: FactoryType?
+  val instantiationType: InstantiationType
+}
+
 /** Where a generated factory gets an argument for the source constructor or function. */
 internal enum class CircuitParameterSource(val runtimeName: Name? = null) {
   SCREEN(CircuitNames.screen),
@@ -53,9 +60,7 @@ internal enum class CircuitParameterSource(val runtimeName: Name? = null) {
  * states can be subtypes. Navigator and Modifier require exact matches. CircuitContext is reserved
  * for the factory itself.
  */
-internal inline fun CircuitCodegenTarget.parameterSource(
-  factoryType: FactoryType,
-  instantiationType: InstantiationType,
+internal inline fun CircuitFactoryTarget.parameterSource(
   classId: ClassId?,
   classIds: ClassIds,
   hasStarArgument: Boolean,
@@ -66,7 +71,7 @@ internal inline fun CircuitCodegenTarget.parameterSource(
     return CircuitParameterSource.DIRECT
   }
 
-  val isCircuit = this == CircuitCodegenTarget.CIRCUIT
+  val isCircuit = codegenTarget == CircuitCodegenTarget.CIRCUIT
   val providesNavigator = isCircuit && factoryType == FactoryType.PRESENTER
   if (providesNavigator && classId == CircuitClassIds.Navigator) {
     return CircuitParameterSource.NAVIGATOR
@@ -80,11 +85,11 @@ internal inline fun CircuitCodegenTarget.parameterSource(
     return CircuitParameterSource.MODIFIER
   }
 
-  if (providesScreen && isOrImplements(screenClassId)) {
+  if (providesScreen && isOrImplements(codegenTarget.screenClassId)) {
     return CircuitParameterSource.SCREEN
   }
 
-  if (providesUiParameters && isOrImplements(uiStateClassId)) {
+  if (providesUiParameters && isOrImplements(codegenTarget.uiStateClassId)) {
     return CircuitParameterSource.UI_STATE
   }
 

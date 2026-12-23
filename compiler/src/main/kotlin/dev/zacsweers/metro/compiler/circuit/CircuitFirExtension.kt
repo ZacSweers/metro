@@ -142,7 +142,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     }
 
   // Hint discovery can run before the owner is resolved. Only publish a complete lookup.
-  private val computedTargets = session.firValues<ClassId, CircuitFactoryTarget>()
+  private val computedTargets = session.firValues<ClassId, CircuitFirFactoryTarget>()
 
   private val typeResolverFactory
     get() = session.metroFirCaches.typeResolverFactory
@@ -303,15 +303,15 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
           return@createConstructor
         }
 
-        val factoryType = target.factoryType ?: return@createConstructor
+        if (target.factoryType == null) {
+          return@createConstructor
+        }
 
         for (param in parameters) {
           val type = param.resolvedReturnTypeRef.coneType
           val classId = type.classId
           val source =
-            target.codegenTarget.parameterSource(
-              factoryType,
-              target.instantiationType,
+            target.parameterSource(
               classId,
               session.classIds,
               hasStarArgument = ConeStarProjection in type.typeArguments,
@@ -363,7 +363,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
   }
 
   private fun generateFactoryClass(
-    target: CircuitFactoryTarget,
+    target: CircuitFirFactoryTarget,
     owner: FirClassSymbol<*>?,
     // Null for a class target that's neither a Presenter nor a Ui. Its factory gets no supertype.
     factoryType: FactoryType?,
@@ -430,14 +430,14 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     typeResolver: MetroFirTypeResolver,
     codegenTarget: CircuitCodegenTarget,
     factoryType: FactoryType,
-  ): CircuitFactoryTarget? {
+  ): CircuitFirFactoryTarget? {
     val annotation =
       function.annotationsIn(session, setOf(codegenTarget.injectAnnotation)).firstOrNull()
         ?: return null
 
     val (screenType, scopeType) = extractCircuitInjectArgs(annotation, typeResolver) ?: return null
 
-    return CircuitFactoryTarget(
+    return CircuitFirFactoryTarget(
       originClassId = null, // For functions, there is no origin to point at statically
       codegenTarget = codegenTarget,
       factoryClassId = factoryClassId,
@@ -458,7 +458,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     classSymbol: FirClassSymbol<*>,
     typeResolver: MetroFirTypeResolver,
     codegenTarget: CircuitCodegenTarget,
-  ): CircuitFactoryTarget? {
+  ): CircuitFirFactoryTarget? {
     val annotation =
       classSymbol.annotationsIn(session, setOf(codegenTarget.injectAnnotation)).firstOrNull()
         ?: return null
@@ -467,7 +467,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
 
     val factoryClassId = classSymbol.classId.createNestedClassId(codegenTarget.nestedFactoryName)
 
-    return CircuitFactoryTarget(
+    return CircuitFirFactoryTarget(
       originClassId = classSymbol.classId,
       codegenTarget = codegenTarget,
       factoryClassId = factoryClassId,
@@ -522,7 +522,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
   private fun getOrComputeClassTarget(
     annotatedClass: AnnotatedCircuitClass,
     resolver: CompatTypeResolver? = null,
-  ): CircuitFactoryTarget? {
+  ): CircuitFirFactoryTarget? {
     val classSymbol = annotatedClass.symbol
     val codegenTarget = annotatedClass.target
     val factoryClassId = classSymbol.classId.createNestedClassId(codegenTarget.nestedFactoryName)
@@ -534,7 +534,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
   }
 
   /** Gets or lazily computes and caches the factory target for a function-based factory. */
-  private fun getOrComputeFunctionTarget(factoryClassId: ClassId): CircuitFactoryTarget? {
+  private fun getOrComputeFunctionTarget(factoryClassId: ClassId): CircuitFirFactoryTarget? {
     return computedTargets.getOrCompute(factoryClassId) {
       val annotatedFunction = functionFactoriesByClassId[factoryClassId] ?: return@getOrCompute null
       val function = annotatedFunction.symbol
@@ -584,11 +584,11 @@ private data class AnnotatedCircuitFunction(
  * generated class gets its own copy with the factory type. Constructor generation resolves the
  * remaining parameters without changing the metadata attached to the class.
  */
-internal data class CircuitFactoryTarget(
+internal data class CircuitFirFactoryTarget(
   /** The original class that the factory is for (used for @Origin annotation). */
   val originClassId: ClassId?,
   /** The Circuit runtime family this factory targets. */
-  val codegenTarget: CircuitCodegenTarget,
+  override val codegenTarget: CircuitCodegenTarget,
   /** The ClassId of the factory to generate. */
   val factoryClassId: ClassId,
   /** The screen type from @CircuitInject. */
@@ -597,19 +597,19 @@ internal data class CircuitFactoryTarget(
   val scopeClassId: ClassId,
   /** Stored for deferred population. Null for function targets. */
   internal val classSymbol: FirClassSymbol<*>?,
-  val instantiationType: InstantiationType,
+  override val instantiationType: InstantiationType,
   /** The original function symbol. Only set for function-based factories. */
   val originalFunctionSymbol: FirFunctionSymbol<*>? = null,
   /** A class target can supply hints before FIR knows whether it implements Presenter or Ui. */
-  val factoryType: FactoryType? = null,
-) {
+  override val factoryType: FactoryType? = null,
+) : CircuitFactoryTarget {
   object Attribute : FirDeclarationDataKey()
 }
 
-internal var FirClass.circuitFactoryTargetData: CircuitFactoryTarget? by
-  FirDeclarationDataRegistry.data(CircuitFactoryTarget.Attribute)
+internal var FirClass.circuitFactoryTargetData: CircuitFirFactoryTarget? by
+  FirDeclarationDataRegistry.data(CircuitFirFactoryTarget.Attribute)
 
-internal val IrClass.circuitFactoryTargetData: CircuitFactoryTarget?
+internal val IrClass.circuitFactoryTargetData: CircuitFirFactoryTarget?
   get() = (metadata as? FirMetadataSource.Class)?.fir?.circuitFactoryTargetData
 
 private object CircuitParameterSourcesKey : FirDeclarationDataKey()
