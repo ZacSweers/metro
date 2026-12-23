@@ -143,20 +143,23 @@ internal class ContributionHintFirGenerator(
               classId !in session.classIds.contributesToAnnotations
             }
 
-        for (scope in otherScopes) {
-          if (!referenceContainer) {
-            // Process @ContributesTo last so it can't hide a binding in the same scope.
+        if (!referenceContainer) {
+          // Process @ContributesTo last so it can't hide a binding in the same scope.
+          for (scope in otherScopes) {
             hintsFor(scope).putIfAbsent(contributingClass, null)
-            continue
           }
+          continue
+        }
 
-          // FIR-generated provider containers can be used directly as hint parameters.
-          val containerClassId =
-            MetroContributions.containerObjectClassId(
-              contributingClass.classId,
-              scope,
-              builtIns.options.maxGeneratedClassNameLength,
-            )
+        // FIR-generated provider containers can be used directly as hint parameters.
+        val containers =
+          MetroContributions.containerScopes(
+            contributingClass.classId,
+            session.contributionHolderClassId(contributingClass.classId),
+            otherScopes,
+            builtIns.options.maxGeneratedClassNameLength,
+          )
+        for ((containerClassId, scope) in containers) {
           val containerSymbol =
             session.symbolProvider.getClassLikeSymbolByClassId(containerClassId)
               as? FirClassSymbol<*> ?: continue
@@ -208,8 +211,16 @@ internal class ContributionHintFirGenerator(
     return contributionsToScope.entries
       .sortedBy { it.key.classId.asFqNameString() }
       .map { (contributingClass, bindingScope) ->
-        val containingFileName =
-          HintGenerator.hintFileName(contributingClass.classId, callableId.callableName)
+        // An IR-only provider hint uses its source as the parameter. Keep nested and top-level
+        // source names distinct when Kotlin emits the hint file facades.
+        val source = contributingClass.classId
+        val fileOwner =
+          if (bindingScope != null && source.isNestedClass) {
+            session.contributionHolderClassId(source)
+          } else {
+            source
+          }
+        val containingFileName = HintGenerator.hintFileName(fileOwner, callableId.callableName)
         with(session.compatContext) {
             createTopLevelFunction(
               Keys.ContributionHint,
