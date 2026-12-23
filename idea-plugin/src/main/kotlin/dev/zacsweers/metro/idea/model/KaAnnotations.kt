@@ -4,6 +4,7 @@ package dev.zacsweers.metro.idea.model
 
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationIdentity
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationReader
+import dev.zacsweers.metro.compiler.graph.identity.AnnotationValueIdentity
 import dev.zacsweers.metro.compiler.graph.identity.AnnotationValueNode
 import dev.zacsweers.metro.compiler.graph.identity.ConstantKind
 import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity
@@ -18,7 +19,9 @@ internal sealed interface KaAnnotationValueSnapshot {
 
   data class EnumEntry(val callableId: CallableId?) : KaAnnotationValueSnapshot
 
-  data class KClassRef(val classId: ClassId?) : KaAnnotationValueSnapshot
+  /** An array's runtime class includes its component and all its dimensions. */
+  data class KClassRef(val classId: ClassId?, val arrayType: KaTypeSnapshot? = null) :
+    KaAnnotationValueSnapshot
 
   data class Array(val values: List<KaAnnotationValueSnapshot>) : KaAnnotationValueSnapshot
 
@@ -101,8 +104,11 @@ internal class KaAnnotationSnapshot(
         } ?: "<error>"
       is KaAnnotationValueSnapshot.KClassRef ->
         value.classId?.let {
+          val arrayType = value.arrayType
           val name =
             when {
+              arrayType != null && short -> arrayType.shortType
+              arrayType != null -> arrayType.renderedType
               short -> it.shortClassName.asString()
               useRelativeClassNames -> it.relativeClassName.asString()
               else -> it.asFqNameString()
@@ -133,24 +139,23 @@ internal class KaMapKey(
     get() = annotation.identity
 
   val annotationRender = annotation.render(short = false)
-  val effectiveValue: KaAnnotationValueSnapshot =
+
+  // Wrapped and unwrapped keys share the same JVM class literal rules.
+  val effectiveValue: AnnotationValueIdentity =
     if (unwrapValue) {
       // Incomplete source can lack a usable argument. Keep its annotation identity in that case.
-      when (val value = annotation.arguments.singleOrNull()?.second) {
+      when (val value = annotationIdentity.arguments.singleOrNull()) {
         null,
-        KaAnnotationValueSnapshot.Absent,
-        KaAnnotationValueSnapshot.Unsupported -> KaAnnotationValueSnapshot.Nested(annotation)
+        AnnotationValueIdentity.Absent,
+        is AnnotationValueIdentity.Unresolved -> AnnotationValueIdentity.Nested(annotationIdentity)
         else -> value
       }
     } else {
-      KaAnnotationValueSnapshot.Nested(annotation)
+      AnnotationValueIdentity.Nested(annotationIdentity)
     }
 }
 
-/**
- * Reads annotation snapshots. Class literals only have a class ID here, so they're read as
- * [TypeIdentity] values.
- */
+/** Reads annotation snapshots with the same class literal rules as the JVM compiler. */
 private object KaAnnotationReader :
   AnnotationReader<KaAnnotationSnapshot, KaAnnotationValueSnapshot> {
   override val isJvm = true
@@ -190,7 +195,9 @@ private object KaAnnotationReader :
         if (classId == null) {
           AnnotationValueNode.Unresolved("<error>")
         } else {
-          AnnotationValueNode.ClassLiteral(TypeIdentity.Class(classId.asString()))
+          AnnotationValueNode.ClassLiteral(
+            value.arrayType?.identity ?: TypeIdentity.Class(classId.asString()),
+          )
         }
       }
       is KaAnnotationValueSnapshot.Array -> AnnotationValueNode.Array(value.values)

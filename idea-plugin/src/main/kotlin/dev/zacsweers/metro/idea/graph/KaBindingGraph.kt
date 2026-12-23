@@ -34,6 +34,7 @@ import dev.zacsweers.metro.compiler.graph.conflictingMultibindsDiagnostic
 import dev.zacsweers.metro.compiler.graph.disambiguateIncompatibleScopes
 import dev.zacsweers.metro.compiler.graph.duplicateMapKeysDiagnostic
 import dev.zacsweers.metro.compiler.graph.emptyMultibindingDiagnostic
+import dev.zacsweers.metro.compiler.graph.identity.AnnotationValueIdentity
 import dev.zacsweers.metro.compiler.graph.incompatibleScopeDiagnostic
 import dev.zacsweers.metro.compiler.graph.privateBindingAccessorDiagnostic
 import dev.zacsweers.metro.compiler.graph.putGraphRoot
@@ -46,7 +47,6 @@ import dev.zacsweers.metro.idea.model.ConsumerEntry
 import dev.zacsweers.metro.idea.model.GraphContext
 import dev.zacsweers.metro.idea.model.GraphQueryContext
 import dev.zacsweers.metro.idea.model.KaAnnotationSnapshot
-import dev.zacsweers.metro.idea.model.KaAnnotationValueSnapshot
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaContextualTypeKey
 import dev.zacsweers.metro.idea.model.KaTypeKey
@@ -524,7 +524,7 @@ internal class KaBindingGraph(
   }
 
   private fun reportStructuralIssue(
-    issue: GraphValidationIssue<KaBinding, KaAnnotationSnapshot, KaAnnotationValueSnapshot>,
+    issue: GraphValidationIssue<KaBinding, KaAnnotationSnapshot, AnnotationValueIdentity>,
     stack: KaBindingStack,
     diagnosticRoutes: KaDiagnosticRoutes,
     roots: Map<KaTypeKey, KaBindingStack.Entry>,
