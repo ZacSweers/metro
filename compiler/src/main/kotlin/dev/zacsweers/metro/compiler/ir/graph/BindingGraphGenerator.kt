@@ -942,6 +942,17 @@ internal class BindingGraphGenerator(
       when {
         mapKey != null -> transformedTypeKey.multibindingBindingId ?: return null
         transformedTypeKey.multibindingKeyData != null -> return null
+
+        declaration is ProviderFactory.Metro && declaration.isGeneric ->
+          GenericPriorityKey(
+            GenericBindingCandidate.Provider(declaration, isLocallyDeclared, isDynamic = false),
+          )
+
+        declaration is BindsCallable && declaration.isGeneric ->
+          GenericPriorityKey(
+            GenericBindingCandidate.Binds(declaration, isLocallyDeclared, isDynamic = false),
+          )
+
         else -> boundTypeKey
       }
 
@@ -1294,6 +1305,23 @@ private data class PriorityCandidate(
   val conflictKey: PriorityConflictKey,
   val priority: Int,
 )
+
+/**
+ * A generated function owns its type parameters. Two contributions can use different symbols for
+ * the same qualified pattern. Only matching bounds let the higher priority replace the other.
+ */
+private class GenericPriorityKey(private val candidate: GenericBindingCandidate) {
+  override fun equals(other: Any?): Boolean {
+    if (this === other) {
+      return true
+    }
+
+    return other is GenericPriorityKey && candidate.isAlphaEquivalentTo(other.candidate)
+  }
+
+  override fun hashCode(): Int =
+    31 * candidate.rawClassId.hashCode() + candidate.patternKey.qualifier.hashCode()
+}
 
 private data class PriorityConflictKey(
   val owningGraph: IrClass,
