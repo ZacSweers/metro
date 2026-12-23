@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797915917803,
+  "lastUpdate": 1797996392609,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -31416,6 +31416,62 @@ window.BENCHMARK_DATA = {
             "value": 0.09561556997718741,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: -1.29%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "e299f2d0~1",
+          "message": "[before] Register compiler extensions through one API (#332",
+          "timestamp": "2026-12-22T21:42:42-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/e299f2d03170d0f68696c772d4cb33fe8fd444e7"
+        },
+        "date": 1797996392609,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.0788351821683532,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "e299f2d03170d0f68696c772d4cb33fe8fd444e7",
+          "message": "[after] Register compiler extensions through one API (#332",
+          "timestamp": "2026-12-22T21:42:42-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/e299f2d03170d0f68696c772d4cb33fe8fd444e7"
+        },
+        "date": 1797996392610,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.07665368060224978,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: -2.77%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }

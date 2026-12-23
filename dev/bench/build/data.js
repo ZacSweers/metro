@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797915918030,
+  "lastUpdate": 1797996392844,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31416,6 +31416,62 @@ window.BENCHMARK_DATA = {
             "value": 15719.944,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -3.24%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "e299f2d0~1",
+          "message": "[before] Register compiler extensions through one API (#332",
+          "timestamp": "2026-12-22T21:42:42-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/e299f2d03170d0f68696c772d4cb33fe8fd444e7"
+        },
+        "date": 1797996392844,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 11005.239,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "e299f2d03170d0f68696c772d4cb33fe8fd444e7",
+          "message": "[after] Register compiler extensions through one API (#332",
+          "timestamp": "2026-12-22T21:42:42-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/e299f2d03170d0f68696c772d4cb33fe8fd444e7"
+        },
+        "date": 1797996392845,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 10924.015000000001,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -0.74%"
           }
         ]
       }
