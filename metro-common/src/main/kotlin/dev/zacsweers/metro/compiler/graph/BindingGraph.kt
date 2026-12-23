@@ -222,7 +222,7 @@ public open class MutableBindingGraph<
       trace("Build adjacency list") {
         buildFullAdjacency(
           map = bindings,
-          sourceToTarget = { key ->
+          requestsFor = { key ->
             val binding = bindings.getValue(key)
             if (binding.isImplicitlyDeferrable) {
               implicitlyDeferrableKeys += key
@@ -233,14 +233,14 @@ public open class MutableBindingGraph<
               var deferrableTargets: MutableSet<TypeKey>? = null
               for (dependency in dependencies) {
                 ensureActive()
-                val targetKey = dependency.typeKey
                 if (dependency.isDeferrable) {
                   if (deferrableTargets == null) {
                     deferrableTargets = HashSet()
                   }
-                  deferrableTargets.add(targetKey)
+                  deferrableTargets.add(dependency.typeKey)
                 }
-                yield(targetKey)
+
+                yield(dependency)
               }
 
               val targets = deferrableTargets
@@ -259,20 +259,19 @@ public open class MutableBindingGraph<
             }
               .asIterable()
           },
+          targetKey = { it.typeKey },
           ensureActive = ensureActive,
-        ) { source, missing ->
-          val binding = bindings.getValue(source)
-          // Adjacency merges requests for the same type. Any required request must be reported.
-          val contextKey =
-            binding.dependencies.firstOrNull {
-              ensureActive()
-              it.typeKey == missing && !it.hasDefault
-            }
-          if (contextKey != null) {
-            missingEdges.getOrPut(source) { mutableMapOf() }[missing] = contextKey
-            missingBindings.getOrPut(missing) {
-              stack.newBindingStackEntry(contextKey, binding, roots)
-            }
+        ) { source, request ->
+          if (request.hasDefault) {
+            return@buildFullAdjacency
+          }
+
+          // Keep the first required request when several parameters share an edge.
+          val missing = request.typeKey
+          val requests = missingEdges.getOrPut(source) { mutableMapOf() }
+          requests.putIfAbsent(missing, request)
+          missingBindings.getOrPut(missing) {
+            stack.newBindingStackEntry(request, bindings.getValue(source), roots)
           }
         }
       }

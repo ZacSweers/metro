@@ -125,6 +125,31 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
   }
 
   @Test
+  fun `unreachable bindings keep the last required request saved during population`() {
+    val graph =
+      StringGraph(
+        newBindingStack = { StringBindingStack("AppGraph") },
+        newBindingStackEntry = { request, _, _ ->
+          StringBindingStack.Entry(request, usage = "is requested as $request")
+        },
+      )
+    val optional = StringContextualTypeKey.create("Missing".typeKey, hasDefault = true)
+    graph.tryPut(
+      "Unused"
+        .typeKey
+        .toBinding(
+          "Missing".contextualTypeKey,
+          "Lazy<Missing>".contextualTypeKey,
+          optional,
+        ),
+    )
+
+    val failure = assertFailsWith<IllegalStateException> { graph.prepareSeal() }
+
+    assertThat(failure).hasMessageThat().contains("Missing is requested as Lazy<Missing>")
+  }
+
+  @Test
   fun `dependencies with defaults can all remain absent`() {
     val optional = StringContextualTypeKey.create("Missing".typeKey, hasDefault = true)
     val graph = newStringBindingGraph()
@@ -513,6 +538,44 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
         """
           .trimIndent(),
       )
+  }
+
+  @Test
+  fun `preparation scans absent defaults once`() {
+    for (count in listOf(64, 128)) {
+      val dependencies = absentDefaults(count)
+      val graph = newStringBindingGraph()
+      graph.tryPut("Consumer".typeKey.toBinding(dependencies))
+
+      graph.prepareSeal(onPopulated = { dependencies.reads = 0 })
+
+      assertThat(dependencies.reads).isEqualTo(count)
+    }
+  }
+
+  @Test
+  fun `preparation checks cancellation while scanning absent defaults`() {
+    val dependencies = absentDefaults(64)
+    val graph = newStringBindingGraph()
+    graph.tryPut("Consumer".typeKey.toBinding(dependencies))
+
+    assertFailsWith<BindingGraphCancellationException> {
+      graph.prepareSeal(
+        onPopulated = { dependencies.reads = 0 },
+        ensureActive = {
+          if (graph.sealed && dependencies.reads == 8) {
+            throw BindingGraphCancellationException()
+          }
+        },
+      )
+    }
+  }
+
+  /** Each omitted argument requests a distinct key. */
+  private fun absentDefaults(count: Int): CountingDependencyList {
+    val requests =
+      List(count) { StringContextualTypeKey.create("Missing$it".typeKey, hasDefault = true) }
+    return CountingDependencyList(requests)
   }
 
   @Test
