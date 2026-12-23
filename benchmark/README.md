@@ -290,14 +290,15 @@ performance across multiple Kotlin targets (JVM, JS, WasmJS, Native).
 # First, generate the multiplatform benchmark project
 kotlin generate-projects.main.kts --mode metro --multiplatform
 
-# Run kotlinx-benchmark for all targets
+# Run kotlinx-benchmark for all enabled targets
 ./gradlew :startup-multiplatform:benchmark
 
 # Run for specific targets
 ./gradlew :startup-multiplatform:jvmBenchmark
 ./gradlew :startup-multiplatform:jsBenchmark
 ./gradlew :startup-multiplatform:wasmJsBenchmark
-./gradlew :startup-multiplatform:macosArm64Benchmark  # or macosX64Benchmark, linuxX64Benchmark
+./gradlew -Pbenchmark.native.macos=true :startup-multiplatform:macosArm64Benchmark
+./gradlew -Pbenchmark.native.linux=true :startup-multiplatform:linuxX64Benchmark
 
 # Results are saved to startup-multiplatform/build/reports/benchmarks/
 ```

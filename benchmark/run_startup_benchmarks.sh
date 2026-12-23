@@ -1096,36 +1096,35 @@ run_multiplatform_benchmark_only() {
     local output_dir="$RESULTS_DIR/${TIMESTAMP}/multiplatform-${target}_metro"
     mkdir -p "$output_dir"
 
-    # Determine Gradle task based on target
-    local task=""
-    local gradle_args=""
+    local task="" gradle_args=""
     case "$target" in
-        all)
-            task=":startup-multiplatform:benchmark"
+        jvm|js|wasmJs)
+            task="${target}Benchmark"
             ;;
-        jvm)
-            task=":startup-multiplatform:jvmBenchmark"
-            ;;
-        js)
-            task=":startup-multiplatform:jsBenchmark"
-            ;;
-        wasmJs)
-            task=":startup-multiplatform:wasmJsBenchmark"
-            ;;
-        native)
-            # Detect host platform for native target
-            if [[ "$(uname)" == "Darwin" ]]; then
-                if [[ "$(uname -m)" == "arm64" ]]; then
-                    task=":startup-multiplatform:macosArm64Benchmark"
-                else
-                    task=":startup-multiplatform:macosX64Benchmark"
-                fi
-            elif [[ "$(uname)" == "Linux" ]]; then
-                task=":startup-multiplatform:linuxX64Benchmark"
-                gradle_args="-Pbenchmark.native.linux=true"
-            else
-                task=":startup-multiplatform:mingwX64Benchmark"
-                gradle_args="-Pbenchmark.native.windows=true"
+        native|all)
+            # Both requests need the same property to enable the host's native compilation.
+            local host
+            host="$(uname)-$(uname -m)"
+            case "$host" in
+                Darwin-arm64)
+                    task=macosArm64Benchmark
+                    gradle_args="-Pbenchmark.native.macos=true"
+                    ;;
+                Linux-*)
+                    task=linuxX64Benchmark
+                    gradle_args="-Pbenchmark.native.linux=true"
+                    ;;
+                MINGW*|CYGWIN*|MSYS*)
+                    task=mingwX64Benchmark
+                    gradle_args="-Pbenchmark.native.windows=true"
+                    ;;
+            esac
+
+            if [[ "$target" == all ]]; then
+                task=benchmark
+            elif [[ -z "$task" ]]; then
+                print_error "No native benchmark for $host"
+                return 1
             fi
             ;;
         *)
@@ -1134,18 +1133,9 @@ run_multiplatform_benchmark_only() {
             ;;
     esac
 
-    # Enable platform-specific native targets when running all
-    if [[ "$target" == "all" ]]; then
-        if [[ "$(uname)" == "Linux" ]]; then
-            gradle_args="-Pbenchmark.native.linux=true"
-        elif [[ "$(uname)" == MINGW* ]] || [[ "$(uname)" == CYGWIN* ]]; then
-            gradle_args="-Pbenchmark.native.windows=true"
-        fi
-    fi
-
     print_step "Running kotlinx-benchmark ($target) for metro..."
 
-    if ./gradlew --quiet $gradle_args $task 2>&1 | tee "$output_dir/benchmark-output.txt"; then
+    if ./gradlew --quiet $gradle_args ":startup-multiplatform:$task" 2>&1 | tee "$output_dir/benchmark-output.txt"; then
         # Copy JSON results
         local results_dir="startup-multiplatform/build/reports/benchmarks"
         if [ -d "$results_dir" ]; then
