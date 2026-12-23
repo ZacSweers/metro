@@ -41,7 +41,8 @@ buildConfig {
           .filter { it.isNotBlank() && !it.startsWith("#") }
           .joinToString(prefix = "mapOf(\n", postfix = "\n)", separator = "\n,") { line ->
             val (from, to) = line.split('=', limit = 2)
-            "  \"$from\" to \"$to\""
+            // Match KotlinToolingVersion's case-insensitive classifier comparison.
+            "  \"${from.lowercase()}\" to \"$to\""
           }
       },
   )

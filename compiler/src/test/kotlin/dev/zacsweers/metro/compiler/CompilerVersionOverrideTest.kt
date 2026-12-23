@@ -15,6 +15,39 @@ class CompilerVersionOverrideTest {
   @Rule @JvmField val temporaryFolder = TemporaryFolder()
 
   @Test
+  fun explicitPrereleaseUsesItsMappedAdapter() {
+    val beta = KotlinToolingVersion("2.5.20-Beta1")
+    val aliases = mapOf(beta.toString() to "2.5.20-dev-8861")
+    val version = resolveCompilerVersion(beta, aliases, isOverride = true)
+
+    assertThat(version).isEqualTo(KotlinToolingVersion("2.5.20-dev-7612"))
+  }
+
+  @Test
+  fun ideAliasCanTargetAPrerelease() {
+    val ide = KotlinToolingVersion("2.5.255-dev-255")
+    val aliases = mapOf(ide.toString() to "2.5.20-Beta1")
+    val version = resolveCompilerVersion(ide, aliases, isOverride = false)
+
+    assertThat(version).isEqualTo(KotlinToolingVersion("2.5.20-dev-7612"))
+  }
+
+  @Test
+  fun userAliasCanSelectADifferentDevAdapter() {
+    val beta = KotlinToolingVersion("2.5.20-Beta1")
+    val aliases = mapOf(beta.toString() to "2.5.20-dev-8861")
+    val version = resolveCompilerVersion(beta, aliases, isOverride = false)
+
+    assertThat(version).isEqualTo(KotlinToolingVersion("2.5.20-dev-8861"))
+  }
+
+  @Test
+  fun cliOnlyDisablesIdeRegistration() {
+    val ide = KotlinToolingVersion("2.2.255-dev-255")
+    assertThat(resolveCompilerVersion(ide, emptyMap(), isOverride = false)).isNull()
+  }
+
+  @Test
   fun explicitCompilerVersionAppliesThroughoutCompilation() {
     compileWithIncorrectVersion(useAlias = false)
   }
