@@ -8,13 +8,18 @@ import com.intellij.psi.search.SearchSession
 import dev.zacsweers.metro.idea.model.GraphPath
 import dev.zacsweers.metro.idea.model.IndexGenerationToken
 
-/** Captures the target and inputs used by one Find Usages collection. */
-internal data class MetroUsageSearchKey(
+/** Both the search and its merged Kotlin labels depend on the same source and index state. */
+internal data class MetroUsageSnapshot(
   val target: UsageDeclarationIdentity,
-  val searchScope: SearchScope,
   val pinnedPath: GraphPath?,
   val indexGenerations: List<IndexGenerationToken>,
   val psiModificationCount: Long,
+)
+
+/** Only the search session retains the scope because a local scope can hold PSI elements. */
+internal data class MetroUsageSearchKey(
+  val snapshot: MetroUsageSnapshot,
+  val searchScope: SearchScope,
 )
 
 /** Keeps the handler's collection available for the custom searcher in the same search. */

@@ -27,8 +27,11 @@ import com.intellij.util.Processor
 import dev.zacsweers.metro.idea.index.AutomaticRefreshWindow
 import dev.zacsweers.metro.idea.index.MetroResolutionService
 import dev.zacsweers.metro.idea.usages.MetroFindUsagesHandlerFactory
+import dev.zacsweers.metro.idea.usages.MetroUsageRelationship
 import dev.zacsweers.metro.idea.usages.MetroUsageSearcher
+import dev.zacsweers.metro.idea.usages.MetroUsageTypeCache
 import dev.zacsweers.metro.idea.usages.collectMetroUsages
+import dev.zacsweers.metro.idea.usages.collectMetroUsagesInReadAction
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -258,6 +261,82 @@ class MetroFindUsagesTest : BasePlatformTestCase() {
       1,
       Regex("service: ServiceImpl").findAll(usageTree).count(),
     )
+  }
+
+  fun testMergedUsageLabelExpiresWhenTheInjectionSiteDisappears() {
+    val resolution = useManualRefresh()
+    val file = configureInjectedService()
+    resolution.awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val target = declarations.klass("Service")
+    val parameter = declarations.parameter("service")
+    val originalRange = parameter.textRange
+    val cache = project.service<MetroUsageTypeCache>()
+
+    metroUsages(target)
+    assertEquals(MetroUsageRelationship.INJECTED_AT, cache.relationship(target, parameter))
+
+    // Keep the original ranges so the old cache key still matches.
+    val document = myFixture.editor.document
+    val annotation = "@Inject"
+    val start = document.text.indexOf("$annotation class Consumer")
+    WriteCommandAction.runWriteCommandAction(project) {
+      document.replaceString(start, start + annotation.length, " ".repeat(annotation.length))
+    }
+    PsiDocumentManager.getInstance(project).commitAllDocuments()
+
+    val editedParameter = file.declarationsIncludingNested().parameter("service")
+    assertEquals(originalRange, editedParameter.textRange)
+    assertNull(cache.relationship(target, editedParameter))
+  }
+
+  fun testMergedUsageLabelsIgnoreLatePublicationAfterIndexRefresh() {
+    val file = configureSharedService()
+    val declarations = file.declarationsIncludingNested()
+    val target = declarations.klass("Service")
+    val first = declarations.property("firstService")
+    val second = declarations.property("secondService")
+    val cache = project.service<MetroUsageTypeCache>()
+    val options = searchOptions()
+    options.searchScope = LocalSearchScope(declarations.klass("FirstGraph"))
+
+    val old =
+      checkNotNull(collectMetroUsagesInReadAction(target, options, cache.beginSearch()).cacheEntry)
+    cache.replace(old)
+    assertEquals(MetroUsageRelationship.INJECTED_AT, cache.relationship(target, first))
+
+    val service = project.service<MetroResolutionService>()
+    service.refreshGraphData()
+    service.awaitIndex(file)
+    assertNull(cache.relationship(target, first))
+
+    // Publishing the old search again should leave only the new group.
+    metroUsages(target, LocalSearchScope(declarations.klass("SecondGraph")))
+    cache.replace(old)
+    assertNull(cache.relationship(target, first))
+    assertEquals(MetroUsageRelationship.INJECTED_AT, cache.relationship(target, second))
+  }
+
+  fun testMergedUsageLabelsIgnoreLatePublicationFromAnotherScope() {
+    val file = configureSharedService()
+    val declarations = file.declarationsIncludingNested()
+    val target = declarations.klass("Service")
+    val first = declarations.property("firstService")
+    val second = declarations.property("secondService")
+    val cache = project.service<MetroUsageTypeCache>()
+    val options = searchOptions()
+    options.searchScope = LocalSearchScope(declarations.klass("FirstGraph"))
+
+    // Delay the first search's publication without editing PSI or refreshing the index.
+    val old = collectMetroUsagesInReadAction(target, options, cache.beginSearch())
+    metroUsages(target, LocalSearchScope(declarations.klass("SecondGraph")))
+    assertEquals(MetroUsageRelationship.INJECTED_AT, cache.relationship(target, second))
+
+    // The custom searcher reuses the result prepared by the handler.
+    val reused = runBlocking { collectMetroUsages(target, options) }
+    assertSame(old.usages, reused)
+    assertNull(cache.relationship(target, first))
+    assertEquals(MetroUsageRelationship.INJECTED_AT, cache.relationship(target, second))
   }
 
   fun testOrdinaryKotlinUsagesDoNotBuildAColdIndexInManualMode() {
