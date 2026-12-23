@@ -937,8 +937,8 @@ private constructor(
           // passed on
           val functionParams = binding.accessor.regularParameters
 
-          // First param is always the parent graph (extension graphs are static nested classes)
-          arguments[0] = irGet(thisReceiver)
+          // A graph extension always takes its parent graph first, even in a shard's getter.
+          arguments[0] = receiverScope.graph(thisReceiver)
           for (i in 0 until functionParams.size) {
             arguments[i + 1] = irGet(functionParams[i])
           }
