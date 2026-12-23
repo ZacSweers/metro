@@ -1333,43 +1333,98 @@ extract_jmh_score() {
     done
 }
 
-# Extract Android macrobenchmark score from results
-extract_android_macro_score() {
+# Optional runs may be absent. Multiple device files would make the report ambiguous.
+locate_android_result() {
     local results_dir="$1"
-    # Find the benchmark JSON file (look for benchmarkData.json specifically)
-    local json_file=$(find "$results_dir" -name "*benchmarkData.json" -type f 2>/dev/null | head -1)
-    if [ -n "$json_file" ] && [ -f "$json_file" ]; then
-        if command -v jq &> /dev/null; then
-            # Extract median startup time from the "startup" benchmark (macrobenchmark)
-            jq -r '.benchmarks[] | select(.name == "startup") | .metrics.timeToInitialDisplayMs.median // empty' "$json_file" 2>/dev/null || echo ""
-        fi
+    if [ "$BINARY_METRICS_ONLY" = true ] || [ ! -d "$results_dir" ]; then
+        return 0
+    fi
+
+    # The runner nests microbenchmark output inside the macrobenchmark result directory.
+    local json_file
+    json_file=$(find "$results_dir" -mindepth 1 -name microbenchmark -prune -o \
+        -type f -name '*benchmarkData.json' -print) || return 1
+    if [[ "$json_file" == *$'\n'* ]]; then
+        print_error "Multiple Android benchmark files in $results_dir. Run one device at a time." >&2
+        return 1
+    fi
+
+    printf '%s' "$json_file"
+}
+
+# Count matching test names before reading the median so a bad duplicate still fails.
+extract_android_median() {
+    local json_file
+    json_file=$(locate_android_result "$1") || return 1
+    if [ -z "$json_file" ]; then
+        return 0
+    fi
+
+    local test_name="$2"
+    local metric="$3"
+    if ! jq -es --arg name "$test_name" --arg metric "$metric" '
+        select(length == 1)
+        # AndroidX prepends suppressed error IDs such as DEBUGGABLE_ to microbenchmark names.
+        | [.[0].benchmarks[] | select(
+            .name == $name or
+            ($metric == "timeNs" and (.name | sub("^[A-Z_-]+_"; "") == $name))
+        )]
+        | select(length == 1)
+        | .[0].metrics[$metric].median
+        | numbers | select(isfinite and . >= 0)
+    ' "$json_file"; then
+        print_error "Expected one $test_name result with a numeric $metric median in $json_file" >&2
+        return 1
     fi
 }
 
-# Extract Android microbenchmark score from results (in nanoseconds, convert to ms)
+# StartupTimingMetric reports cold startup time in milliseconds.
+extract_android_macro_score() {
+    extract_android_median "$1" "${2:-startup}" timeToInitialDisplayMs
+}
+
+# Convert the microbenchmark median from nanoseconds to milliseconds.
 extract_android_micro_score() {
-    local results_dir="$1"
-    # Find the microbenchmark JSON file
-    local json_file=$(find "$results_dir/microbenchmark" -name "*benchmarkData.json" -type f 2>/dev/null | head -1)
-    if [ -n "$json_file" ] && [ -f "$json_file" ]; then
-        if command -v jq &> /dev/null; then
-            # Extract median time in nanoseconds, convert to milliseconds
-            local ns=$(jq -r '.benchmarks[] | select(.name | contains("graphCreationAndInitialization")) | .metrics.timeNs.median // empty' "$json_file" 2>/dev/null || echo "")
-            if [ -n "$ns" ]; then
-                # Preserve the raw benchmark precision when converting ns to ms. Prefix
-                # fractional values so the result is valid JSON as well as JavaScript.
-                if [[ "$ns" =~ ^([0-9]+([.][0-9]+)?)[eE][+]?(-?[0-9]+)$ ]]; then
-                    ns="(${BASH_REMATCH[1]} * 10^${BASH_REMATCH[3]})"
-                fi
-                local ms
-                ms=$(echo "scale=20; $ns / 1000000" | bc 2>/dev/null || echo "")
-                if [[ "$ms" == .* ]]; then
-                    ms="0$ms"
-                fi
-                echo "$ms" | sed -e 's/0*$//' -e 's/\.$//'
-            fi
-        fi
+    local ns
+    ns=$(extract_android_median "$1/microbenchmark" graphCreationAndInitialization timeNs) || return 1
+    if [ -z "$ns" ]; then
+        return 0
     fi
+
+    # Preserve the raw benchmark precision when converting ns to ms. Prefix
+    # fractional values so the result is valid JSON as well as JavaScript.
+    if [[ "$ns" =~ ^([0-9]+([.][0-9]+)?)[eE][+]?(-?[0-9]+)$ ]]; then
+        ns="(${BASH_REMATCH[1]} * 10^${BASH_REMATCH[3]})"
+    fi
+    local ms
+    ms=$(echo "scale=20; $ns / 1000000" | bc) || return 1
+    if [[ "$ms" == .* ]]; then
+        ms="0$ms"
+    fi
+    echo "$ms" | sed -e '/\./s/0*$//' -e 's/\.$//'
+}
+
+# When regenerating reports, check the selected modes for recorded startup measurements.
+include_android_macro_results() {
+    if [ "$INCLUDE_MACROBENCHMARK" = true ]; then
+        echo true
+        return
+    fi
+
+    local ref mode file
+    for ref in "$@"; do
+        if [ -z "$ref" ]; then
+            continue
+        fi
+        for mode in "${MODE_ARRAY[@]}"; do
+            file=$(locate_android_result "$RESULTS_DIR/$TIMESTAMP/$ref/android_$mode") || return 1
+            if [ -n "$file" ]; then
+                echo true
+                return
+            fi
+        done
+    done
+    echo false
 }
 
 validate_result_completeness() {
@@ -1418,16 +1473,14 @@ validate_result_completeness() {
             fi
             if [ "$BINARY_METRICS_ONLY" != true ]; then
                 local micro_score
-                micro_score=$(extract_android_micro_score "$android_dir")
-                if [ -z "$micro_score" ]; then
-                    print_error "Missing Android microbenchmark score for $mode in $android_dir"
+                if ! micro_score=$(extract_android_micro_score "$android_dir") || [ -z "$micro_score" ]; then
+                    print_error "Missing or invalid Android microbenchmark score for $mode in $android_dir"
                     failed=true
                 fi
                 if [ "$INCLUDE_MACROBENCHMARK" = true ]; then
                     local macro_score
-                    macro_score=$(extract_android_macro_score "$android_dir")
-                    if [ -z "$macro_score" ]; then
-                        print_error "Missing Android macrobenchmark score for $mode in $android_dir"
+                    if ! macro_score=$(extract_android_macro_score "$android_dir") || [ -z "$macro_score" ]; then
+                        print_error "Missing or invalid Android macrobenchmark score for $mode in $android_dir"
                         failed=true
                     fi
                 fi
@@ -1558,9 +1611,11 @@ EOF
         done
     fi
 
-    # Only include macrobenchmark section if enabled or if results exist
-    if { [ "$benchmark_type" = "android" ] || [ "$benchmark_type" = "all" ]; } &&
-        { [ "$INCLUDE_MACROBENCHMARK" = true ] || [ -f "$RESULTS_DIR/${TIMESTAMP}/android_${baseline_mode}/macro-benchmark-output.txt" ]; }; then
+    local include_macro=false
+    if [ "$benchmark_type" = "android" ] || [ "$benchmark_type" = "all" ]; then
+        include_macro=$(include_android_macro_results .) || return 1
+    fi
+    if [ "$include_macro" = true ]; then
         cat >> "$summary_file" << EOF
 
 ## Android Benchmarks (Macrobenchmark)
@@ -1573,11 +1628,12 @@ EOF
 
         # Collect Android macrobenchmark results
         local baseline_android_score
-        baseline_android_score=$(extract_android_macro_score "$RESULTS_DIR/${TIMESTAMP}/android_${baseline_mode}")
+        baseline_android_score=$(extract_android_macro_score "$RESULTS_DIR/${TIMESTAMP}/android_${baseline_mode}") || return 1
 
         for mode in "${MODE_ARRAY[@]}"; do
             local android_dir="$RESULTS_DIR/${TIMESTAMP}/android_${mode}"
-            local score=$(extract_android_macro_score "$android_dir")
+            local score
+            score=$(extract_android_macro_score "$android_dir") || return 1
 
             # Calculate comparison
             local comparison="-"
@@ -1611,11 +1667,12 @@ EOF
 
         # Collect Android microbenchmark results
         local baseline_android_micro_score
-        baseline_android_micro_score=$(extract_android_micro_score "$RESULTS_DIR/${TIMESTAMP}/android_${baseline_mode}")
+        baseline_android_micro_score=$(extract_android_micro_score "$RESULTS_DIR/${TIMESTAMP}/android_${baseline_mode}") || return 1
 
         for mode in "${MODE_ARRAY[@]}"; do
             local android_dir="$RESULTS_DIR/${TIMESTAMP}/android_${mode}"
-            local score=$(extract_android_micro_score "$android_dir")
+            local score
+            score=$(extract_android_micro_score "$android_dir") || return 1
 
             # Calculate comparison
             local comparison="-"
@@ -2317,17 +2374,9 @@ build_non_ref_benchmark_json() {
 
     # Android macrobenchmark section
     if [ "$benchmark_type" = "android" ] || [ "$benchmark_type" = "all" ]; then
-        local has_macro_results=false
-        for mode in "${MODE_ARRAY[@]}"; do
-            local android_dir="$RESULTS_DIR/${TIMESTAMP}/android_${mode}"
-            local macro_score=$(extract_android_macro_score "$android_dir")
-            if [ -n "$macro_score" ]; then
-                has_macro_results=true
-                break
-            fi
-        done
-
-        if [ "$INCLUDE_MACROBENCHMARK" = true ] || [ "$has_macro_results" = true ]; then
+        local include_macro
+        include_macro=$(include_android_macro_results .) || return 1
+        if [ "$include_macro" = true ]; then
             if [ "$first_test" = false ]; then echo ","; fi
             first_test=false
 
@@ -2353,7 +2402,8 @@ build_non_ref_benchmark_json() {
                 first_mode=false
 
                 local android_dir="$RESULTS_DIR/${TIMESTAMP}/android_${mode}"
-                local score=$(extract_android_macro_score "$android_dir")
+                local score
+                score=$(extract_android_macro_score "$android_dir") || return 1
 
                 echo '        {'
                 echo '          "framework": "'"$mode_name"'",'
@@ -2397,7 +2447,8 @@ build_non_ref_benchmark_json() {
             first_mode=false
 
             local android_dir="$RESULTS_DIR/${TIMESTAMP}/android_${mode}"
-            local score=$(extract_android_micro_score "$android_dir")
+            local score
+            score=$(extract_android_micro_score "$android_dir") || return 1
 
             echo '        {'
             echo '          "framework": "'"$mode_name"'",'
@@ -2611,7 +2662,7 @@ extract_android_macro_score_for_ref() {
     local ref_label="$1"
     local mode="$2"
     local android_dir="$RESULTS_DIR/${TIMESTAMP}/${ref_label}/android_${mode}"
-    extract_android_macro_score "$android_dir"
+    extract_android_macro_score "$android_dir" "${3:-}"
 }
 
 # Extract Android micro score for a ref
@@ -2676,10 +2727,6 @@ generate_comparison_summary() {
             ref2_modes="${ref2_modes}${mode}"
         fi
     done
-
-    # Get ref2 baseline scores for comparisons with modes that only ran on ref1.
-    local ref2_baseline_macro_score=$(extract_android_macro_score_for_ref "$ref2_label" "$baseline_mode")
-    local ref2_baseline_micro_score=$(extract_android_micro_score_for_ref "$ref2_label" "$baseline_mode")
 
     cat > "$summary_file" << EOF
 # Benchmark Comparison: $ref1_label vs $ref2_label
@@ -2882,18 +2929,13 @@ EOF
     fi
 
     if [ "$benchmark_type" = "android" ] || [ "$benchmark_type" = "all" ]; then
-        # Only include macrobenchmark section if enabled or if results exist
-        local has_macro_results=false
-        if [ -n "$ref2_baseline_macro_score" ] || [ -d "$RESULTS_DIR/${TIMESTAMP}/${ref1_label}/android_${baseline_mode}" ]; then
-            # Check if macro results actually exist
-            local macro_json=$(find "$RESULTS_DIR/${TIMESTAMP}/${ref1_label}/android_${baseline_mode}" -name "*benchmarkData.json" -not -path "*/microbenchmark/*" -type f 2>/dev/null | head -1)
-            if [ -n "$macro_json" ]; then
-                has_macro_results=true
-            fi
-        fi
-
-        if [ "$INCLUDE_MACROBENCHMARK" = true ] || [ "$has_macro_results" = true ]; then
-            local baseline_macro_score1=$(extract_android_macro_score_for_ref "$ref1_label" "$baseline_mode")
+        local include_macro
+        include_macro=$(include_android_macro_results "$ref1_label" "$ref2_label") || return 1
+        if [ "$include_macro" = true ]; then
+            # Use the second ref's baseline for modes that ran only on the first ref.
+            local baseline_macro_score1 ref2_baseline_macro_score
+            baseline_macro_score1=$(extract_android_macro_score_for_ref "$ref1_label" "$baseline_mode") || return 1
+            ref2_baseline_macro_score=$(extract_android_macro_score_for_ref "$ref2_label" "$baseline_mode") || return 1
             local baseline_macro_score2="$ref2_baseline_macro_score"
             if [ -z "$baseline_macro_score2" ]; then
                 baseline_macro_score2="$baseline_macro_score1"
@@ -2909,7 +2951,8 @@ Cold startup time including graph initialization (lower is better):
 EOF
 
             for mode in "${MODE_ARRAY[@]}"; do
-                local score1=$(extract_android_macro_score_for_ref "$ref1_label" "$mode")
+                local score1
+                score1=$(extract_android_macro_score_for_ref "$ref1_label" "$mode") || return 1
 
                 # Check if this mode was run on ref2
                 local mode_ran_on_ref2=false
@@ -2925,7 +2968,7 @@ EOF
 
                 if [ "$mode_ran_on_ref2" = true ]; then
                     # Mode was run on ref2, use its result
-                    score2=$(extract_android_macro_score_for_ref "$ref2_label" "$mode")
+                    score2=$(extract_android_macro_score_for_ref "$ref2_label" "$mode") || return 1
                     if [ -n "$score2" ]; then
                         display2=$(printf "%.0f ms" "$score2")
                     fi
@@ -2968,7 +3011,9 @@ EOF
             echo "" >> "$summary_file"
         fi
 
-        local baseline_micro_score1=$(extract_android_micro_score_for_ref "$ref1_label" "$baseline_mode")
+        local baseline_micro_score1 ref2_baseline_micro_score
+        baseline_micro_score1=$(extract_android_micro_score_for_ref "$ref1_label" "$baseline_mode") || return 1
+        ref2_baseline_micro_score=$(extract_android_micro_score_for_ref "$ref2_label" "$baseline_mode") || return 1
         local baseline_micro_score2="$ref2_baseline_micro_score"
         if [ -z "$baseline_micro_score2" ]; then
             baseline_micro_score2="$baseline_micro_score1"
@@ -2984,7 +3029,8 @@ Graph creation and initialization time on Android (lower is better):
 EOF
 
         for mode in "${MODE_ARRAY[@]}"; do
-            local score1=$(extract_android_micro_score_for_ref "$ref1_label" "$mode")
+            local score1
+            score1=$(extract_android_micro_score_for_ref "$ref1_label" "$mode") || return 1
 
             # Check if this mode was run on ref2
             local mode_ran_on_ref2=false
@@ -3000,7 +3046,7 @@ EOF
 
             if [ "$mode_ran_on_ref2" = true ]; then
                 # Mode was run on ref2, use its result
-                score2=$(extract_android_micro_score_for_ref "$ref2_label" "$mode")
+                score2=$(extract_android_micro_score_for_ref "$ref2_label" "$mode") || return 1
                 if [ -n "$score2" ]; then
                     display2="$score2 ms"
                 fi
@@ -3512,18 +3558,11 @@ EOF
     fi
 
     if [ "$benchmark_type" = "android" ] || [ "$benchmark_type" = "all" ]; then
-        # Check if macro results exist
-        local has_macro_results=false
-        for mode in "${MODE_ARRAY[@]}"; do
-            local macro_score=$(extract_android_macro_score_for_ref "$ref_label" "$mode")
-            if [ -n "$macro_score" ]; then
-                has_macro_results=true
-                break
-            fi
-        done
-
-        if [ "$INCLUDE_MACROBENCHMARK" = true ] || [ "$has_macro_results" = true ]; then
-            local baseline_macro_score=$(extract_android_macro_score_for_ref "$ref_label" "$baseline_mode")
+        local include_macro
+        include_macro=$(include_android_macro_results "$ref_label") || return 1
+        if [ "$include_macro" = true ]; then
+            local baseline_macro_score
+            baseline_macro_score=$(extract_android_macro_score_for_ref "$ref_label" "$baseline_mode") || return 1
 
             cat >> "$summary_file" << EOF
 ## Android Benchmarks (Macrobenchmark)
@@ -3535,7 +3574,8 @@ Cold startup time including graph initialization (lower is better):
 EOF
 
             for mode in "${MODE_ARRAY[@]}"; do
-                local score=$(extract_android_macro_score_for_ref "$ref_label" "$mode")
+                local score
+                score=$(extract_android_macro_score_for_ref "$ref_label" "$mode") || return 1
                 local display="${score:-N/A}"
                 local vs_baseline="—"
 
@@ -3553,7 +3593,8 @@ EOF
             echo "" >> "$summary_file"
         fi
 
-        local baseline_micro_score=$(extract_android_micro_score_for_ref "$ref_label" "$baseline_mode")
+        local baseline_micro_score
+        baseline_micro_score=$(extract_android_micro_score_for_ref "$ref_label" "$baseline_mode") || return 1
 
         cat >> "$summary_file" << EOF
 ## Android Benchmarks (Microbenchmark)
@@ -3565,7 +3606,8 @@ Graph creation and initialization time on Android (lower is better):
 EOF
 
         for mode in "${MODE_ARRAY[@]}"; do
-            local score=$(extract_android_micro_score_for_ref "$ref_label" "$mode")
+            local score
+            score=$(extract_android_micro_score_for_ref "$ref_label" "$mode") || return 1
             local display="${score:-N/A}"
             local vs_baseline="—"
 
@@ -3781,16 +3823,9 @@ build_startup_benchmark_json() {
 
     # Android macrobenchmark section (only if enabled or results exist)
     if [ "$benchmark_type" = "android" ] || [ "$benchmark_type" = "all" ]; then
-        local has_macro_results=false
-        for mode in "${MODE_ARRAY[@]}"; do
-            local macro_score=$(extract_android_macro_score_for_ref "$ref1_label" "$mode")
-            if [ -n "$macro_score" ]; then
-                has_macro_results=true
-                break
-            fi
-        done
-
-        if [ "$INCLUDE_MACROBENCHMARK" = true ] || [ "$has_macro_results" = true ]; then
+        local include_macro
+        include_macro=$(include_android_macro_results "$ref1_label" "$ref2_label") || return 1
+        if [ "$include_macro" = true ]; then
             if [ "$first_test" = false ]; then echo ","; fi
             first_test=false
 
@@ -3816,10 +3851,11 @@ build_startup_benchmark_json() {
                 if [ "$first_mode" = false ]; then echo ","; fi
                 first_mode=false
 
-                local score1=$(extract_android_macro_score_for_ref "$ref1_label" "$mode")
+                local score1
+                score1=$(extract_android_macro_score_for_ref "$ref1_label" "$mode") || return 1
                 local score2=""
                 if [ -n "$ref2_label" ]; then
-                    score2=$(extract_android_macro_score_for_ref "$ref2_label" "$mode")
+                    score2=$(extract_android_macro_score_for_ref "$ref2_label" "$mode") || return 1
                 fi
 
                 echo '        {'
@@ -3869,10 +3905,11 @@ build_startup_benchmark_json() {
             if [ "$first_mode" = false ]; then echo ","; fi
             first_mode=false
 
-            local score1=$(extract_android_micro_score_for_ref "$ref1_label" "$mode")
+            local score1
+            score1=$(extract_android_micro_score_for_ref "$ref1_label" "$mode") || return 1
             local score2=""
             if [ -n "$ref2_label" ]; then
-                score2=$(extract_android_micro_score_for_ref "$ref2_label" "$mode")
+                score2=$(extract_android_micro_score_for_ref "$ref2_label" "$mode") || return 1
             fi
 
             echo '        {'
