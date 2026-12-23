@@ -41,6 +41,7 @@ import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
+import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
@@ -67,6 +68,7 @@ import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.isSuspend
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.superClass
 import org.jetbrains.kotlin.name.Name
@@ -1400,9 +1402,15 @@ private constructor(
     fieldInitKey: IrTypeKey?,
   ): IrExpression =
     with(scope) {
-      val parameters = nested.constructor.parameters().regularParameters
+      // Resolve the factory's signature in the graph that constructs it.
+      val constructor = nested.constructor
+      val typeArguments = node.metroGraphOrFail.typeParameters.map { it.defaultType }
+      val remapper = typeRemapperFor(typeArguments, constructor.parentAsClass)
+      val parameters = constructor.parameters(remapper).regularParameters
 
-      irCallConstructor(nested.constructor.symbol, emptyList()).apply {
+      irCallConstructor(constructor.symbol, typeArguments).apply {
+        type = remapper.remapType(constructor.returnType)
+
         for ((i, dependency) in nested.dependencies.withIndex()) {
           val argument = generateBindingArgument(parameters[i], dependency, fieldInitKey)
           arguments[i] = checkNotNull(argument)
