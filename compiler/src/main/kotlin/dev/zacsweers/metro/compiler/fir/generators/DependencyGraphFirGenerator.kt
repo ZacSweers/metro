@@ -63,7 +63,6 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirConstructorSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
-import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.ConeErrorType
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
@@ -407,14 +406,13 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
   }
 
   /** Saves the factory function's return type while Kotlin's resolver for [factory] is usable. */
-  @OptIn(DirectDeclarationsAccess::class, SymbolInternals::class)
+  @OptIn(SymbolInternals::class)
   private fun resolveFactoryReturnType(
     factory: FirClassSymbol<*>,
     context: NestedClassGenerationContext,
   ) {
     val resolver = with(session.compatContext) { context.typeResolverCompat() } ?: return
-    val function: FirFunctionSymbol<*> =
-      factory.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>().singleOrNull() ?: return
+    val function = declaredFactoryFunction(factory) ?: return
 
     val resolved = function.fir.returnTypeRef.resolveInOwner(resolver) ?: return
     factoryReturnTypes.getValue(function, resolved.coneType)
@@ -429,10 +427,8 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
     if (factory == null || factory.typeParameterSymbols.isNotEmpty()) {
       return null
     }
-    // Use the common FIR function type because Kotlin 2.3.0 uses a different named subtype.
-    val sam: FirFunctionSymbol<*> =
-      factory.findSamFunction(session) ?: inheritedFactoryFunction(factory) ?: return null
 
+    val sam = declaredFactoryFunction(factory) ?: inheritedFactoryFunction(factory) ?: return null
     if (sam.typeParameterSymbols.isNotEmpty()) {
       return null
     }
@@ -449,24 +445,28 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
   }
 
   /**
+   * Kotlin can request the graph header while resolving supertypes. Building a member scope here
+   * would start supertype resolution again. The checker validates the full factory scope later. Use
+   * the common FIR function type because Kotlin 2.3.0 uses a different named subtype.
+   */
+  @OptIn(DirectDeclarationsAccess::class)
+  private fun declaredFactoryFunction(factory: FirClassSymbol<*>): FirFunctionSymbol<*>? =
+    factory.declarationSymbols.filterIsInstance<FirNamedFunctionSymbol>().singleOrNull {
+      it.isAbstractBeforeStatus(session)
+    }
+
+  /**
    * A nested factory's scope can be empty while Kotlin resolves the graph header. Read its parent
    * by name. Generic parents need substitutions that only the resolved scope can supply.
    */
-  @OptIn(DirectDeclarationsAccess::class)
   private fun inheritedFactoryFunction(factory: FirClassSymbol<*>): FirFunctionSymbol<*>? {
-    val declaresMembers =
-      factory.declarationSymbols.any { it is FirNamedFunctionSymbol || it is FirPropertySymbol }
-    if (declaresMembers) {
-      return null
-    }
-
     val lookup = session.metroFirBuiltIns.supertypeLookup
     val parent = lookup.directSuperClasses(factory).singleOrNull() ?: return null
     if (parent.typeParameterSymbols.isNotEmpty()) {
       return null
     }
 
-    return parent.findSamFunction(session)
+    return declaredFactoryFunction(parent)
   }
 
   @OptIn(SymbolInternals::class)
