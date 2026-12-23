@@ -1181,6 +1181,78 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
   }
 
+  fun testArrayClassQualifiersKeepComponentTypesAndDimensions() {
+    module.addKotlinStdlibLibrary()
+    val result =
+      validate(
+        """
+        import kotlin.reflect.KClass
+
+        @Qualifier annotation class ArrayClass(val value: KClass<*> = Array<Array<String>>::class)
+
+        @DependencyGraph interface AppGraph {
+          @ArrayClass(Array<String>::class) val strings: String
+          @ArrayClass(Array<Int>::class) val ints: String
+          @ArrayClass(Array<Array<String>>::class) val nested: String
+          @ArrayClass(IntArray::class) val primitives: String
+          @ArrayClass(Array<IntArray>::class) val nestedPrimitives: String
+
+          @Provides @ArrayClass(Array<String>::class) fun strings(): String = "strings"
+          @Provides @ArrayClass(Array<Int?>::class) fun ints(): String = "ints"
+          @Provides @ArrayClass fun nested(): String = "nested"
+          @Provides @ArrayClass(IntArray::class) fun primitives(): String = "primitives"
+          @Provides @ArrayClass(Array<IntArray>::class) fun nestedPrimitives(): String = "nested primitives"
+        }
+        """,
+      )
+
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
+  fun testArrayClassMapKeysKeepComponentTypesAndDimensions() {
+    module.addKotlinStdlibLibrary()
+    val result =
+      validate(
+        """
+        import kotlin.reflect.KClass
+
+        @MapKey annotation class FirstClassKey(val value: KClass<*>)
+        @MapKey annotation class SecondClassKey(val value: KClass<*>)
+
+        @DependencyGraph interface AppGraph {
+          val values: Map<KClass<*>, String>
+
+          @Provides @IntoMap @FirstClassKey(Array<String>::class) fun strings(): String = "strings"
+          @Provides @IntoMap @SecondClassKey(Array<Int>::class) fun ints(): String = "ints"
+          @Provides @IntoMap @ClassKey(Array<Array<String>>::class) fun nested(): String = "nested"
+        }
+        """,
+      )
+
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
+  fun testArrayClassMapKeysIgnoreComponentNullability() {
+    module.addKotlinStdlibLibrary()
+    val result =
+      validate(
+        """
+        import kotlin.reflect.KClass
+
+        @MapKey annotation class ArrayKey(val value: KClass<*> = Array<Int?>::class)
+
+        @DependencyGraph interface AppGraph {
+          val values: Map<KClass<*>, String>
+
+          @Provides @IntoMap @ArrayKey fun first(): String = "first"
+          @Provides @IntoMap @ClassKey(Array<Int>::class) fun second(): String = "second"
+        }
+        """,
+      )
+
+    assertEquals(listOf(MetroDiagnosticId.DUPLICATE_MAP_KEYS), result.diagnostics.map { it.id })
+  }
+
   fun testDuplicateMapKeysSplitBetweenPropertiesAndGetters() {
     val result =
       validate(
