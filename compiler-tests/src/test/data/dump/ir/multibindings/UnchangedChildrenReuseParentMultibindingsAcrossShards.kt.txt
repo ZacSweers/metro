@@ -452,10 +452,7 @@ interface AppGraph {
         private val graph: Shard2
           field = graph
 
-        private val id: Int
-          field = id
-
-        constructor(graph: Shard2, id: Int) /* primary */ {
+        constructor(graph: Shard2) /* primary */ {
           super/*Any*/()
           /* <init>() */
 
@@ -463,11 +460,7 @@ interface AppGraph {
 
         override fun invoke(): T {
           return { // BLOCK
-            val tmp0_id: Int = <this>.#id
-            when {
-              EQEQ(arg0 = tmp0_id, arg1 = 0) -> Two() /*as T */
-              else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
-            }
+            Two() /*as T */
           }
         }
 
@@ -476,7 +469,7 @@ interface AppGraph {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         <this>.#graph = graph
-        <this>.#twoProvider = provider<Provider<Two>, Two>(delegate = SwitchingProvider<Two>(graph = <this>, id = 0))
+        <this>.#twoProvider = provider<Provider<Two>, Two>(delegate = SwitchingProvider<Two>(graph = <this>))
       }
 
       internal val firstAdapter: FirstAdapter
