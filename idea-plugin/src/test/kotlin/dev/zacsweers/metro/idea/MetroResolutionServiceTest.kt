@@ -6877,6 +6877,45 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
   }
 
+  fun testRepeatedLibraryHintsShareOneProviderAcrossScopes() {
+    checkRepeatedLibraryProvider("ScopedApp", "ScopedUser")
+  }
+
+  fun testRepeatedLibraryHintsShareOneCompanionProviderAcrossScopes() {
+    checkRepeatedLibraryProvider("CompanionApp", "CompanionUser")
+  }
+
+  /** The provider appears once in the combined graph and stays available in User alone. */
+  private fun checkRepeatedLibraryProvider(appScope: String, userScope: String) {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.*
+
+          @DependencyGraph($appScope::class, additionalScopes = [$userScope::class])
+          interface CombinedGraph {
+            val combinedCount: Int
+          }
+
+          @DependencyGraph($userScope::class)
+          interface UserGraph {
+            val userCount: Int
+          }
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+
+      for (accessor in listOf("combinedCount", "userCount")) {
+        val consumer = checkNotNull(index.consumerEntryAt(declarations.property(accessor)))
+        val providers = index.resolveConsumer(consumer).perContext.values.single()
+        val names = providers.map { (it.pointer.element as KtNamedDeclaration).name }
+        assertEquals(accessor, listOf("count"), names)
+      }
+    }
+  }
+
   fun testScopeSpecificReplacementsOnGeneratedProviderOrigins() {
     module.withMetroLibFixtureLibrary {
       val file =
