@@ -89,6 +89,7 @@ Changelog
 - **[IR]** Split wide binding expressions that can exceed the JVM method size limit.
 - **[IR]** Suspend creators now await graph extension cleanup if the parent closes during synchronous initialization.
 - **[Runtime]** Read `@ElementsIntoSet` collections after `@IntoSet` providers run, even with tracing or `Provider<Set<T>>`.
+- **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
 - **[FIR/Circuit]** Report conflicting Circuit factory names when factories are generated entirely in IR.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
