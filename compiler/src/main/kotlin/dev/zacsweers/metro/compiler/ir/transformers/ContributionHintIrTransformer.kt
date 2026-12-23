@@ -6,7 +6,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.PLUGIN_ID
-import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.fir.generators.contributionHintBindingScope
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
@@ -55,6 +54,7 @@ import org.jetbrains.kotlin.platform.konan.isNative
 internal class ContributionHintIrTransformer(
   context: IrMetroContext,
   private val hintGenerator: HintGenerator,
+  private val contributionTransformer: ContributionIrTransformer,
 ) : IrMetroContext by context {
 
   // Only executed if generateContributionHintsInFir is enabled
@@ -129,12 +129,7 @@ internal class ContributionHintIrTransformer(
     // exact container ID using the binding scope that FIR resolved for this hint.
     val scope = hint.contributionHintBindingScope ?: return
     val contributingClass = hint.regularParameters.single().type.classOrFail.owner
-    val containerClassId =
-      MetroContributions.containerObjectClassId(
-        contributingClass.classIdOrFail,
-        scope,
-        options.maxGeneratedClassNameLength,
-      )
+    val containerClassId = contributionTransformer.providerContainerId(contributingClass, scope)
     metadataDeclarationRegistrarCompat.addCustomMetadataExtension(
       hint,
       PLUGIN_ID,
@@ -184,12 +179,7 @@ internal class ContributionHintIrTransformer(
   }
 
   private fun IrClass.contributionProviderContainer(scope: ClassId): IrClass? {
-    val containerClassId =
-      MetroContributions.containerObjectClassId(
-        classIdOrFail,
-        scope,
-        options.maxGeneratedClassNameLength,
-      )
+    val containerClassId = contributionTransformer.providerContainerId(this, scope)
     val holderClassId = containerClassId.outerClassId ?: return null
     val holder =
       file.declarations.filterIsInstance<IrClass>().firstOrNull {

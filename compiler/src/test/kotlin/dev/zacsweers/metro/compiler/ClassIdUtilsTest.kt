@@ -131,6 +131,29 @@ class ClassIdUtilsTest {
   }
 
   @Test
+  fun `ordinary holders and their containers keep their names`() {
+    val source = classId("OuterInner")
+    val scope = classId("AppScope")
+    val holder = MetroContributions.holderClassId(source, 150)
+
+    assertThat(holder).isEqualTo(classId("OuterInnerContributions"))
+    assertThat(MetroContributions.containerObjectClassId(source, scope, 150))
+      .isEqualTo(classId("OuterInnerContributions.ToAppScope"))
+    assertThat(MetroContributions.holderClassId(classId("Outer.Inner"), 150)).isNotEqualTo(holder)
+  }
+
+  @Test
+  fun `shortened nested holders distinguish names with equal String hashes`() {
+    val outer = "Outer".repeat(30)
+    val first = classId("$outer.Aa")
+    val second = classId("$outer.BB")
+    assertThat(first.asString().hashCode()).isEqualTo(second.asString().hashCode())
+
+    assertThat(MetroContributions.holderClassId(first, 96))
+      .isNotEqualTo(MetroContributions.holderClassId(second, 96))
+  }
+
+  @Test
   fun `the minimum budget reserves the complete contribution hierarchy`() {
     val limit = 96
     val source = classId("Outer" + "Source".repeat(35) + ".Inner" + "Source".repeat(35))
