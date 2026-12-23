@@ -489,6 +489,11 @@ internal fun List<KtDeclaration>.parameter(name: String): KtParameter {
   }
 }
 
+/** The light JDK lacks this supertype of Int and String. Bounds need their complete hierarchies. */
+internal fun CodeInsightTestFixture.addSerializableStub() {
+  addFileToProject("java/io/Serializable.kt", "package java.io\ninterface Serializable")
+}
+
 internal fun CodeInsightTestFixture.addCircuitStubs() {
   addFileToProject(
     "circuit/Stubs.kt",

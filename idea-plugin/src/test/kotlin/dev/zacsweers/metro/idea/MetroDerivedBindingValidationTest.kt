@@ -136,6 +136,67 @@ class MetroDerivedBindingValidationTest : BasePlatformTestCase() {
     )
   }
 
+  fun testGenericContributionPriorityForAliases() {
+    checkGenericContributionPriority()
+  }
+
+  fun testGenericContributionPriorityForGeneratedProviders() {
+    project.setMetroOptions(
+      MetroDerivedBindingResolutionTest.DERIVED_BINDINGS_OPTION,
+      "generate-contribution-providers" to "true",
+    )
+    checkGenericContributionPriority()
+  }
+
+  /** Only the two unqualified Number patterns compete for priority. */
+  private fun checkGenericContributionPriority() {
+    myFixture.addSerializableStub()
+    val result =
+      validate(
+        """
+        interface Formatter<T>
+        @Inject @ContributesBinding(AppScope::class)
+        class Fallback<T : Number> : Formatter<T>
+        @Inject @ContributesBinding(AppScope::class, priority = 1)
+        class Preferred<N : Number> : Formatter<N>
+        @Inject @ContributesBinding(AppScope::class, priority = 2)
+        class Text<S : CharSequence> : Formatter<S>
+        @Named("other") @Inject @ContributesBinding(AppScope::class)
+        class Other<T : Number> : Formatter<T>
+
+        @DependencyGraph(AppScope::class)
+        interface AppGraph {
+          val numbers: Formatter<Int>
+          val strings: Formatter<String>
+          @Named("other") val other: Formatter<Long>
+        }
+        """,
+      )
+
+    result.assertNoDiagnostics()
+    assertEquals("Preferred", result.binding("test.Formatter<kotlin.Int>").implementationName)
+    assertEquals("Text", result.binding("test.Formatter<kotlin.String>").implementationName)
+    assertEquals("Other", result.binding("test.Formatter<kotlin.Long>").implementationName)
+  }
+
+  fun testGenericContributionPriorityTieRemainsAmbiguous() {
+    val result =
+      validate(
+        """
+        interface Cache<T>
+        @Inject @ContributesBinding(AppScope::class, priority = 1)
+        class First<T> : Cache<T>
+        @Inject @ContributesBinding(AppScope::class, priority = 1)
+        class Second<U> : Cache<U>
+
+        @DependencyGraph(AppScope::class)
+        interface AppGraph { val cache: Cache<String> }
+        """,
+      )
+
+    assertEquals(MetroDiagnosticId.AMBIGUOUS_DERIVED_BINDING, result.diagnostics.single().id)
+  }
+
   fun testAmbiguousDerivedBindingIsReported() {
     val result =
       validate(
