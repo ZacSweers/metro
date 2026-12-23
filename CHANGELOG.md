@@ -58,6 +58,7 @@ Changelog
 - **[IR]** Keep dynamic graph names and constructors stable across incremental builds. Recompile consumers that inline calls to `createDynamicGraph` or `createDynamicGraphFactory`.
 - **[IR]** Keep graph reports separate when names differ only by dots, underscores or hyphens.
 - **[IR]** Keep scoped contributions from generic binding containers in a graph extension's sets and maps.
+- **[IR]** Report a conflict when a contributed interface inherits the graph with different type arguments.
 - **[IR]** Shorten dynamic graph class names when the enclosing class leaves too little room.
 - **[FIR/Circuit]** Report conflicting Circuit factory names when factories are generated entirely in IR.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
