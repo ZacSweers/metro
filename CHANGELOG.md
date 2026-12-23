@@ -86,6 +86,7 @@ Changelog
 - **[IR]** Fix a compiler crash for dynamic graphs with many contributions.
 - **[IR]** Fix nested graph creation calls throwing `UnsupportedOperationException` at runtime.
 - **[IR]** Report an error when an injection recurses indefinitely, such as `Node<T>` requesting `Node<List<T>>`. Previously the compiler could run out of memory.
+- **[IR]** Fix a compiler crash when a graph extension requests a provider from a generic parent.
 - **[IR]** Reject an entry point that extends `Graph<String>` when it contributes to `Graph<Int>`.
 - **[IR]** If a parent closes while a graph extension is initializing, suspend creators now wait for the extension’s cleanup before reporting failure.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.

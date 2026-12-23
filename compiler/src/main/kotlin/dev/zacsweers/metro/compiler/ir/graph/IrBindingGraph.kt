@@ -436,6 +436,9 @@ internal class IrBindingGraph(
    */
   private val ancestorBuilds = mutableMapOf<IrTypeKey, AncestorBuild>()
 
+  /** True when the parent can supply this binding with the same dependencies. */
+  fun canBuildInParent(key: IrTypeKey): Boolean = key in ancestorBuilds
+
   // TODO hoist accessors up and visit in seal?
   private val accessors = mutableMapOf<IrContextualTypeKey, IrBindingStack.Entry>()
   private val lifecycleRoots = mutableMapOf<IrContextualTypeKey, IrBindingStack.Entry>()
