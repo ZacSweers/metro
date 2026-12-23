@@ -48,7 +48,6 @@ import dev.zacsweers.metro.compiler.ir.allCallableMembers
 import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.bindingContainerClasses
-import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.excludedClasses
 import dev.zacsweers.metro.compiler.ir.findGraphFactoryFunction
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
@@ -505,10 +504,9 @@ internal class GraphNodes(
             // substitute type parameters in the container's provider factories and binds callables.
             val substitutedContainers =
               if (klass.typeParameters.isNotEmpty()) {
-                val remapper = klass.deepRemapperFor(parameter.typeKey.type)
                 allContainers.map { container ->
                   if (container.ir == klass) {
-                    container.withTypeSubstitution(remapper)
+                    container.withTypeSubstitution(parameter.typeKey.type)
                   } else {
                     container
                   }
@@ -1404,7 +1402,7 @@ internal class GraphNodes(
           val container =
             if (declaration == graphDeclaration && declaration.typeParameters.isNotEmpty()) {
               val supertype = supertypes.first { it.classOrNull == declaration.symbol }
-              resolvedContainer.withTypeSubstitution(declaration.deepRemapperFor(supertype))
+              resolvedContainer.withTypeSubstitution(supertype)
             } else {
               resolvedContainer
             }
