@@ -11,6 +11,7 @@ import com.intellij.openapi.components.service
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.openapi.progress.runBlockingCancellable
 import com.intellij.openapi.project.DumbService
+import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.psi.PsiElement
 import com.intellij.psi.search.LocalSearchScope
@@ -33,6 +34,7 @@ import dev.zacsweers.metro.idea.model.BindingIndex
 import dev.zacsweers.metro.idea.model.GraphPath
 import dev.zacsweers.metro.idea.model.declarationBinding
 import dev.zacsweers.metro.idea.model.matchingContextEntry
+import java.util.concurrent.atomic.AtomicLong
 import org.jetbrains.kotlin.psi.KtDeclaration
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 
@@ -72,13 +74,12 @@ class MetroUsageTypeProvider : UsageTypeProviderEx {
     if (DumbService.isDumb(project)) return null
 
     val usageDeclaration = element.metroSourceDeclaration() ?: return null
-    val pinnedPath = project.service<GraphContextPinService>().pinnedPath
     val usageTypeCache = project.service<MetroUsageTypeCache>()
     for (usageTarget in targets) {
       val targetElement = (usageTarget as? PsiElementUsageTarget)?.element ?: continue
       if (targetElement.project !== project) continue
       val target = targetElement.metroSourceDeclaration() ?: continue
-      val relationship = usageTypeCache.relationship(target, usageDeclaration, pinnedPath)
+      val relationship = usageTypeCache.relationship(target, usageDeclaration)
       if (relationship != null) return relationship.usageType
     }
     return null
@@ -94,58 +95,69 @@ internal data class CollectedMetroUsages(
   }
 }
 
+/** Labels for a single target. A source edit or graph refresh makes the whole entry stale. */
 internal data class MetroUsageCacheEntry(
-  val target: UsageDeclarationIdentity,
-  val pinnedPath: GraphPath?,
+  val snapshot: MetroUsageSnapshot,
+  val searchId: Long,
   val relationships: Map<UsageDeclarationIdentity, MetroUsageRelationship>,
 )
 
+/** Stores the last search's labels for ordinary Kotlin rows merged with Metro usages. */
 @Service(Service.Level.PROJECT)
-internal class MetroUsageTypeCache {
+internal class MetroUsageTypeCache(private val project: Project) {
+  private val searchIds = AtomicLong()
   private val entries =
-    object :
-      LinkedHashMap<MetroUsageCacheKey, Map<UsageDeclarationIdentity, MetroUsageRelationship>>(
-        16,
-        0.75f,
-        true,
-      ) {
+    object : LinkedHashMap<UsageDeclarationIdentity, MetroUsageCacheEntry>(16, 0.75f, true) {
       override fun removeEldestEntry(
-        eldest:
-          MutableMap.MutableEntry<
-            MetroUsageCacheKey,
-            Map<UsageDeclarationIdentity, MetroUsageRelationship>,
-          >?,
+        eldest: MutableMap.MutableEntry<UsageDeclarationIdentity, MetroUsageCacheEntry>?,
       ): Boolean = size > MAX_USAGE_TARGETS
     }
 
+  /** Keep the original order when a read action retries or a search session reuses its results. */
+  fun beginSearch(): Long = searchIds.incrementAndGet()
+
   fun replace(entry: MetroUsageCacheEntry) {
     synchronized(entries) {
-      entries.keys.removeIf { it.target == entry.target }
-      entries[MetroUsageCacheKey(entry.target, entry.pinnedPath)] = entry.relationships
+      // Two searches can observe the same snapshot but use different scopes.
+      val target = entry.snapshot.target
+      val current = entries[target]
+      if (current != null && current.searchId >= entry.searchId) {
+        return
+      }
+
+      if (entry.snapshot.isCurrent()) {
+        entries[target] = entry
+      }
     }
   }
 
-  fun relationship(
-    target: KtDeclaration,
-    usage: KtDeclaration,
-    pinnedPath: GraphPath?,
-  ): MetroUsageRelationship? {
+  fun relationship(target: KtDeclaration, usage: KtDeclaration): MetroUsageRelationship? {
     val targetIdentity = target.usageIdentity() ?: return null
+    val entry = synchronized(entries) { entries[targetIdentity] } ?: return null
     val usageIdentity = usage.usageIdentity() ?: return null
-    return synchronized(entries) {
-      entries[MetroUsageCacheKey(targetIdentity, pinnedPath)]?.get(usageIdentity)
+    val relationship = entry.relationships[usageIdentity] ?: return null
+
+    return relationship.takeIf { entry.snapshot.isCurrent() }
+  }
+
+  /** Equal source ranges can describe different declarations after an edit. */
+  private fun MetroUsageSnapshot.isCurrent(): Boolean {
+    if (psiModificationCount != PsiModificationTracker.getInstance(project).modificationCount) {
+      return false
     }
+
+    if (pinnedPath != project.service<GraphContextPinService>().pinnedPath) {
+      return false
+    }
+
+    val resolution = project.service<MetroResolutionService>()
+    return indexGenerations.all(resolution::isCurrentGeneration)
   }
 
   private companion object {
     const val MAX_USAGE_TARGETS = 32
   }
 }
-
-private data class MetroUsageCacheKey(
-  val target: UsageDeclarationIdentity,
-  val pinnedPath: GraphPath?,
-)
 
 private class MetroUsage(
   declaration: KtDeclaration,
@@ -204,16 +216,21 @@ internal suspend fun collectMetroUsages(
 ): List<Usage> {
   val project = readAction { element.project }
   if (DumbService.isDumb(project)) return emptyList()
+
+  val cache = project.service<MetroUsageTypeCache>()
+  val searchId = cache.beginSearch()
   val result = retryCancelledIndexBuild {
-    smartReadAction(project) { collectMetroUsagesInReadAction(element, options) }
+    smartReadAction(project) { collectMetroUsagesInReadAction(element, options, searchId) }
   }
-  result.cacheEntry?.let(project.service<MetroUsageTypeCache>()::replace)
+  result.cacheEntry?.let(cache::replace)
   return result.usages
 }
 
-private fun collectMetroUsagesInReadAction(
+/** Collects a snapshot under a read action. The caller publishes it after the read completes. */
+internal fun collectMetroUsagesInReadAction(
   element: PsiElement,
   options: FindUsagesOptions,
+  searchId: Long,
 ): CollectedMetroUsages {
   ProgressManager.checkCanceled()
   val target = element.metroSourceDeclaration() ?: return CollectedMetroUsages.EMPTY
@@ -221,18 +238,22 @@ private fun collectMetroUsagesInReadAction(
   val pinnedPath = project.service<GraphContextPinService>().pinnedPath
   val resolutionService = project.service<MetroResolutionService>()
   val indexes = resolutionService.cachedUsageIndexes(target)
+  if (indexes.isEmpty()) {
+    return CollectedMetroUsages.EMPTY
+  }
 
-  val searchSession = options.fastTrack?.searchSession
-  val searchKey =
+  val snapshot =
     target.usageIdentity()?.let { identity ->
-      MetroUsageSearchKey(
+      MetroUsageSnapshot(
         identity,
-        options.searchScope,
         pinnedPath,
         indexes.map { it.generationToken },
         PsiModificationTracker.getInstance(project).modificationCount,
       )
     }
+  val searchSession = options.fastTrack?.searchSession
+  val scope = options.searchScope
+  val searchKey = snapshot?.let { MetroUsageSearchKey(it, scope) }
   if (searchSession != null && searchKey != null) {
     val cached = searchSession.cachedMetroUsages(searchKey)
     if (cached != null) return cached
@@ -244,15 +265,22 @@ private fun collectMetroUsagesInReadAction(
     for (relation in index.metroUsageRelations(target, pinnedPath)) {
       ProgressManager.checkCanceled()
       val declaration = relation.declaration
-      if (!declaration.isValid || !declaration.canNavigate()) continue
-      if (!options.searchScope.containsElement(declaration)) continue
-      if (!seen.add(relation.key())) continue
-      relations += relation
+      if (!declaration.isValid || !declaration.canNavigate()) {
+        continue
+      }
+
+      if (!scope.containsElement(declaration)) {
+        continue
+      }
+
+      if (seen.add(relation.key())) {
+        relations += relation
+      }
     }
   }
   val result =
     CollectedMetroUsages(
-      cacheEntry = target.metroUsageCacheEntry(pinnedPath, relations),
+      cacheEntry = snapshot?.metroUsageCacheEntry(searchId, relations),
       usages = relations.map { MetroUsage(it.declaration, it.relationship) },
     )
   if (searchSession != null && searchKey != null) {
@@ -283,17 +311,19 @@ private fun KtDeclaration.usageIdentity(): UsageDeclarationIdentity? {
   return UsageDeclarationIdentity(virtualFile, range.startOffset, range.endOffset)
 }
 
-private fun KtDeclaration.metroUsageCacheEntry(
-  pinnedPath: GraphPath?,
+/** When a usage has multiple relationships, the first one determines its group. */
+private fun MetroUsageSnapshot.metroUsageCacheEntry(
+  searchId: Long,
   relations: List<MetroUsageRelation>,
-): MetroUsageCacheEntry? {
-  val targetIdentity = usageIdentity() ?: return null
+): MetroUsageCacheEntry {
   val relationships = linkedMapOf<UsageDeclarationIdentity, MetroUsageRelationship>()
+
   for (relation in relations) {
     val identity = relation.declaration.usageIdentity() ?: continue
     relationships.putIfAbsent(identity, relation.relationship)
   }
-  return MetroUsageCacheEntry(targetIdentity, pinnedPath, relationships)
+
+  return MetroUsageCacheEntry(this, searchId, relationships)
 }
 
 private fun BindingIndex.addUsageRelation(
