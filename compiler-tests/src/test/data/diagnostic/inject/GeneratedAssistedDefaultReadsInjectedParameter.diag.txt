@@ -1,0 +1,1 @@
+/GeneratedAssistedDefaultReadsInjectedParameter.kt:9:47: error: An `@Assisted` default cannot read injected parameter `token`. Compute the value in the class body.
