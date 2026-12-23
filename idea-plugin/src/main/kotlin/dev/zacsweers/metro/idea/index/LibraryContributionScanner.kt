@@ -50,6 +50,7 @@ import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtObjectDeclaration
 
 /** Reads binary contribution declarations before their graph members seed dependency lookup. */
 internal class LibraryContributionScanner(
@@ -62,6 +63,9 @@ internal class LibraryContributionScanner(
   private val pointerManager = SmartPointerManager.getInstance(project)
   private val processedLibraryContributionScopes = hashSetOf<ContributionHintId>()
   private val scannedScopes = hashSetOf<ClassId>()
+
+  // Discovery owns these sets until it publishes the bindings from all hint batches.
+  private val publicContainerScopes = mutableMapOf<GraphDeclarationId, MutableSet<ClassId>>()
 
   /**
    * Each hint owns its visibility checks and extracted metadata. The caller merges successful reads
@@ -90,7 +94,9 @@ internal class LibraryContributionScanner(
       if (!processedLibraryContributionScopes.add(id)) {
         continue
       }
+
       bindings += hint.metadata.bindings
+      addContainerMembers(id, hint.containerMembers, bindings)
       contributions += hint.metadata.contributions
       graphInterfaces += hint.metadata.graphInterfaces
       references += hint.references
@@ -100,6 +106,33 @@ internal class LibraryContributionScanner(
       references,
       dependencies.build(),
     )
+  }
+
+  /** Public hints share one set of container members. Each hint keeps its own replacements. */
+  private fun addContainerMembers(
+    id: ContributionHintId,
+    members: List<GraphInterfaceBinding>,
+    bindings: MutableList<KaBinding>,
+  ) {
+    if (members.isEmpty()) {
+      return
+    }
+
+    val scopes = publicContainerScopes.getOrPut(id.declaration, ::linkedSetOf)
+    scopes += id.scopeId
+    if (scopes.size > 1) {
+      return
+    }
+
+    for (member in members) {
+      ProgressManager.checkCanceled()
+      bindings +=
+        member.data.toKaBinding(
+          member.pointer,
+          originClassId = id.declaration.classId,
+          contributionScopes = scopes,
+        )
+    }
   }
 
   /**
@@ -240,12 +273,14 @@ internal class LibraryContributionScanner(
           GraphDeclarationId(classSymbol.classId, ktClass.containingFile.virtualFile),
           scopeId,
         )
+      val containerMembers = mutableListOf<GraphInterfaceBinding>()
       fun captured(): CapturedHint =
         CapturedHint(
           id,
           LibraryContributions(bindings, contributions, graphInterfaces),
           references,
           dependencies.build(),
+          containerMembers,
         )
 
       // Contribution-provider containers carry @Origin pointing back at the real contributing
@@ -350,8 +385,18 @@ internal class LibraryContributionScanner(
           )
       }
 
+      // Restricted hints and generated providers have their own visibility or scope rules.
+      val isPublicContainer = hintAvailability == null && originClassId == null
+      val shareMembers =
+        isPublicContainer && contribution.kind == ContributionEntry.Kind.BINDING_CONTAINER
+
       for (holder in memberHolders) {
         ProgressManager.checkCanceled()
+
+        // The container also owns its companion's providers.
+        val isCompanion = holder is KtObjectDeclaration && holder.isCompanion()
+        val belongsToContainer = holder == ktClass || isCompanion
+
         val staticMembers =
           (holder.symbol as? KaNamedClassSymbol)
             ?.staticDeclaredMemberScope
@@ -369,7 +414,13 @@ internal class LibraryContributionScanner(
             continue
           }
 
+          val isContainerMember = belongsToContainer && marker == null
           for (data in member.bindingData(this, options, recordFile)) {
+            if (shareMembers && isContainerMember) {
+              containerMembers += GraphInterfaceBinding(ptr(member), data)
+              continue
+            }
+
             bindings +=
               data.toKaBinding(
                 ptr(member),
@@ -454,6 +505,7 @@ internal class LibraryContributionScanner(
     val metadata: LibraryContributions,
     val references: List<LibraryGraphRequest>,
     val dependencies: SourceClassDependencies,
+    val containerMembers: List<GraphInterfaceBinding> = emptyList(),
   )
 }
 
