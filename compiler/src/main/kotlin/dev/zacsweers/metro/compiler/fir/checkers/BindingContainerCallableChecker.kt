@@ -1063,11 +1063,17 @@ internal object BindingContainerCallableChecker :
   }
 
   private fun FirExpression.providerValue(session: FirSession): ProviderValue<FirExpression>? {
-    fun reference(symbol: FirClassSymbol<*>?): ProviderValue<FirExpression> =
-      ProviderValue.Reference(
+    fun reference(symbol: FirClassSymbol<*>?): ProviderValue<FirExpression>? {
+      if (symbol == null) {
+        return null
+      }
+
+      return ProviderValue.Reference(
         this,
-        symbol?.effectiveVisibility(session) == EffectiveVisibility.Public,
+        symbol.classId,
+        symbol.effectiveVisibility(session) == EffectiveVisibility.Public,
       )
+    }
 
     fun resultClass() = resolvedType.toClassSymbolCompat(session)
 

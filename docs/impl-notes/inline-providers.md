@@ -30,6 +30,8 @@ The last condition is intentionally narrow. Metro only records values that can b
 
 Class-referencing values (objects, enum entries, class literals) are only recorded when the referenced class is effectively public. They materialize as direct references at consuming graph sites, possibly in other modules, where a non-public class would be an inaccessible reference that fails IR validation.
 
+Metro keeps calls that return array class literals such as `Array<String>::class`. The class ID alone loses the JVM component type and array dimensions. Primitive arrays such as `IntArray` have distinct class IDs and can still be inlined.
+
 Scoped constant providers are excluded because scope annotations imply identity and caching semantics. When provider inlining is enabled, FIR reports a warning recommending that the user remove the scope annotation if they want the provider to be inlined.
 
 ## Metadata
