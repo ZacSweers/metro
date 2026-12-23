@@ -23,6 +23,7 @@ import dev.zacsweers.metro.compiler.ir.addDeprecatedHiddenAnnotation
 import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
 import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
+import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
 import dev.zacsweers.metro.compiler.ir.copyTo
@@ -48,12 +49,14 @@ import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.replaceAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.requireScope
 import dev.zacsweers.metro.compiler.ir.scopeAnnotations
+import dev.zacsweers.metro.compiler.ir.scopeOrNull
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeIdentity
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.joinSimpleNames
+import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.reserveName
 import dev.zacsweers.metro.compiler.tracing.TraceScope
@@ -197,19 +200,41 @@ internal class ContributionIrTransformer(
     return marker
   }
 
+  private val providerContainerIds = mutableMapOf<IrClass, Map<ClassId, ClassId>>()
+
+  /** Hint metadata and provider generation must name the same container for each scope. */
+  fun providerContainerId(source: IrClass, scope: ClassId): ClassId {
+    val containers =
+      providerContainerIds.getOrPut(source) {
+        val origin = source.classIdOrFail
+        val maxBytes = options.maxGeneratedClassNameLength
+        val holder =
+          MetroContributions.holderClassId(origin, maxBytes) { id ->
+            val existing = source.lookupClass(id)?.owner
+            existing != null && existing.origin != Origins.ContributionProviderHolderDeclaration
+          }
+        val scopes =
+          source.annotationsIn(metroSymbols.classIds.allContributesAnnotations).mapNotNullToSet {
+            it.scopeOrNull()
+          }
+
+        MetroContributions.containerScopes(origin, holder, scopes, maxBytes).entries.associate {
+          (id, scope) ->
+          scope to id
+        }
+      }
+
+    return containers.getValue(scope)
+  }
+
   /** Creates the IR-only equivalent of FIR's generated contribution-provider holder/container. */
   private fun IrClass.getOrCreateContributionProviderContainer(scope: ClassId): IrClass {
-    val containerClassId =
-      MetroContributions.containerObjectClassId(
-        classIdOrFail,
-        scope,
-        options.maxGeneratedClassNameLength,
-      )
+    val containerClassId = providerContainerId(this, scope)
     val holderClassId = checkNotNull(containerClassId.outerClassId)
     val sourceFile = file
     val holder =
       sourceFile.declarations.filterIsInstance<IrClass>().firstOrNull {
-        it.classId == holderClassId
+        it.origin == Origins.ContributionProviderHolderDeclaration && it.classId == holderClassId
       }
         ?: irFactory
           .buildClass {

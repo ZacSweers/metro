@@ -58,6 +58,7 @@ import dev.zacsweers.metro.compiler.fir.scopeArgument
 import dev.zacsweers.metro.compiler.fir.substitutor
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.graph.identity.typeIdentity
+import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.withImplicitClassKey
@@ -94,6 +95,8 @@ import org.jetbrains.kotlin.fir.plugin.createTopLevelClass
 import org.jetbrains.kotlin.fir.references.impl.FirSimpleNamedReference
 import org.jetbrains.kotlin.fir.render
 import org.jetbrains.kotlin.fir.resolve.defaultType
+import org.jetbrains.kotlin.fir.resolve.providers.dependenciesSymbolProvider
+import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.resolve.substitution.substitutorByMap
 import org.jetbrains.kotlin.fir.resolve.toRegularClassSymbol
@@ -120,6 +123,13 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.types.ConstantValueKind
 import org.jetbrains.kotlin.types.Variance
 
+/** Check sources and dependencies separately. The combined provider can re-enter generation. */
+internal fun FirSession.contributionHolderClassId(origin: ClassId): ClassId =
+  MetroContributions.holderClassId(origin, metroFirBuiltIns.options.maxGeneratedClassNameLength) {
+    firProvider.getFirClassifierByFqName(it) != null ||
+      dependenciesSymbolProvider.getClassLikeSymbolByClassId(it) != null
+  }
+
 // TODO a bunch of this could probably be cleaned up now that the functions are generated in IR
 /**
  * Generates `@MetroContribution`-annotated nested contribution classes for
@@ -133,7 +143,6 @@ internal class ContributionsFirGenerator(
 ) : FirDeclarationGenerationExtension(session) {
 
   companion object {
-    /** Suffix appended to the contributing class name for the holder class. */
     /** Prefix for synthetic scoped provider qualifier names. */
     private const val SCOPED_PROVIDER_PREFIX = "metro_scoped_"
   }
@@ -234,18 +243,14 @@ internal class ContributionsFirGenerator(
         session,
         session.classIds.allContributesAnnotations,
       )
-    return buildMap {
-      for (annotation in annotations) {
-        val scope = annotation.resolvedScopeClassId(session, resolver) ?: continue
-        val classId =
-          MetroContributions.containerObjectClassId(
-            contributingClassId,
-            scope,
-            maxGeneratedClassNameLength,
-          )
-        putIfAbsent(classId, scope)
-      }
-    }
+    val scopes = annotations.mapNotNullToSet { it.resolvedScopeClassId(session, resolver) }
+
+    return MetroContributions.containerScopes(
+      contributingClassId,
+      session.contributionHolderClassId(contributingClassId),
+      scopes,
+      maxGeneratedClassNameLength,
+    )
   }
 
   private fun ContributionsHolder.scopeForContainer(containerClassId: ClassId): ClassId? =
@@ -320,10 +325,6 @@ internal class ContributionsFirGenerator(
     register(session.predicates.assistedFactoryAnnotationPredicate)
   }
 
-  /** Computes a deterministic holder ClassId from a contributing class. No scope resolution. */
-  private fun holderClassId(contributingClassId: ClassId): ClassId =
-    MetroContributions.holderClassId(contributingClassId, maxGeneratedClassNameLength)
-
   @ExperimentalTopLevelDeclarationsGenerationApi
   override fun getTopLevelClassIds(): Set<ClassId> {
     if (!generateContributionProviders) return emptySet()
@@ -337,7 +338,7 @@ internal class ContributionsFirGenerator(
         .filterIsInstance<FirClassSymbol<*>>()
 
     return contributingClasses.mapTo(mutableSetOf()) { contributingClass ->
-      val classId = holderClassId(contributingClass.classId)
+      val classId = session.contributionHolderClassId(contributingClass.classId)
       topLevelContributionHolders.getOrCompute(classId) {
         ContributionsHolder(
           contributingClassId = contributingClass.classId,
