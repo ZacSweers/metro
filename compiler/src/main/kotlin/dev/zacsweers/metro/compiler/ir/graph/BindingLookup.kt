@@ -66,12 +66,15 @@ import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.reportCompilerBug
+import dev.zacsweers.metro.compiler.runIf
 import java.util.Collections
 import java.util.TreeSet
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.isMarkedNullable
+import org.jetbrains.kotlin.ir.types.makeNotNull
 import org.jetbrains.kotlin.ir.types.mergeNullability
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeOrNull
@@ -623,8 +626,9 @@ internal class BindingLookup(
   fun finishMultibindings() {
     for ((key, declaration) in multibindsDeclarations) {
       // Nullable and non-null collections need separate bindings for the same contributions.
+      val sourceKey = key.runIf(key.type.isMarkedNullable()) { copy(type = type.makeNotNull()) }
       val isSet = key.type.implements(StandardClassIds.Set)
-      val sources = sourcesByKey[key] ?: sourcesByBindingId[key.contributorId(isSet)]
+      val sources = sourcesByKey[sourceKey] ?: sourcesByBindingId[key.contributorId(isSet)]
       val binding = createMultibinding(key, declaration, sources, isSet)
       multibindings[key] = binding
 
