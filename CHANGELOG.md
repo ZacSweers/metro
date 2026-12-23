@@ -41,6 +41,7 @@ Changelog
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
+- **[IR]** Keep both bindings when a graph factory includes the same container with different type arguments.
 - **[IR]** Keep scoped contributions from generic binding containers in a graph extension's sets and maps.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
