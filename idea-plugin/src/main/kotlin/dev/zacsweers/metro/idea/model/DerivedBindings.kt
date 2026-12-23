@@ -225,16 +225,44 @@ internal class DerivedBindingVerifier(private val subtypeCheck: BoundSubtypeChec
   private class BoundAnswer(val isSubtype: Boolean?)
 }
 
-/** Compares the generic declaration by identity and the key by value. */
+/**
+ * Equal DI keys can name classes with different supertypes in sibling modules. A cached match or
+ * rejection also depends on the hierarchies recorded for the requested type and its arguments.
+ */
 internal class DerivedBindingCacheKey(val template: KaBinding, val key: KaTypeKey) {
   override fun equals(other: Any?): Boolean {
     if (other !is DerivedBindingCacheKey) {
       return false
     }
-    return template === other.template && key == other.key
+
+    if (template !== other.template || key != other.key) {
+      return false
+    }
+
+    return key.type.hasSameHierarchies(other.key.type)
   }
 
+  // Keep hierarchy traversal out of hashing so repeated lookups can skip it entirely.
   override fun hashCode(): Int = 31 * System.identityHashCode(template) + key.hashCode()
+}
+
+/** A bound can depend on a nested argument such as `X` in `Box<List<X>>`. */
+private fun KaTypeSnapshot?.hasSameHierarchies(other: KaTypeSnapshot?): Boolean {
+  if (this === other) {
+    return true
+  }
+
+  if (this == null || other == null) {
+    return false
+  }
+
+  if (hierarchy != other.hierarchy || typeArguments.size != other.typeArguments.size) {
+    return false
+  }
+
+  return typeArguments.indices.all { index ->
+    typeArguments[index].type.hasSameHierarchies(other.typeArguments[index].type)
+  }
 }
 
 /** Holds a null match too, so a failed match isn't recomputed. */
