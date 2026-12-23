@@ -18,6 +18,7 @@ import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.declarations.FirClass
+import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.annotated
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
@@ -52,6 +53,11 @@ internal sealed interface CircuitSymbols {
       )
     val serializablePredicate =
       compat.matchingClasses(annotated(CircuitClassIds.CircuitSerializable.asSingleFqName()))
+
+    // The checker still needs this predicate when factories are generated entirely in IR.
+    override fun FirDeclarationPredicateRegistrar.registerPredicates() {
+      register(injectPredicate)
+    }
 
     fun isUiType(clazz: FirClass, target: CircuitCodegenTarget): Boolean {
       return clazz.implements(target.uiClassId, session)
