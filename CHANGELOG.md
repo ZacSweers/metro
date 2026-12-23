@@ -48,6 +48,7 @@ Changelog
 - **[IR]** Fix a compiler crash when a `Map<Class<*>, V>` entry depends on a chunked set with `@ElementsIntoSet` contributions.
 - **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
+- **[IR]** Honor `@ContributesBinding` priorities for generic bindings with matching type parameters and bounds.
 - **[IR]** Keep both bindings when a graph factory includes the same container with different type arguments.
 - **[IR]** Keep dynamic graph names and constructors stable across incremental builds. Recompile consumers that inline calls to `createDynamicGraph` or `createDynamicGraphFactory`.
 - **[IR]** Keep scoped contributions from generic binding containers in a graph extension's sets and maps.
