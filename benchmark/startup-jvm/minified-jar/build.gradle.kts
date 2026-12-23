@@ -181,7 +181,15 @@ val r8Task =
 
     javaHome.set(providers.systemProperty("java.home"))
     r8Rules.set(r8RulesExtractTask.flatMap { it.r8Rules })
-    customRules.set(customR8RulesFile)
+
+    // The default benchmark keeps its original entry points.
+    if (rootProject.file("app/component/startup-phases.txt").isFile) {
+      inputs.file(customR8RulesFile)
+      customRules.set(layout.projectDirectory.file("phases.pro"))
+    } else {
+      customRules.set(customR8RulesFile)
+    }
+
     r8Jar.set(layout.buildDirectory.file("libs/${project.name}.jar"))
     mapping.set(layout.buildDirectory.file("libs/${project.name}-mapping.txt"))
     configureR8Inputs(componentJar.flatMap { it.archiveFile }, programClasspath, null)

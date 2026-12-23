@@ -21,18 +21,15 @@ import org.openjdk.jmh.infra.IterationParams
 import org.openjdk.jmh.runner.IterationType
 
 /**
- * Benchmarks for Metro graph initialization (startup) performance.
+ * Both JVM runs measure the same startup path. The minified run loads the R8 output at runtime.
  *
- * This benchmark measures the time to create and fully initialize a dependency graph, which is
- * critical for application startup time.
- *
- * Run with: ./gradlew :startup-jvm:jmh
+ * Run with `./gradlew :startup-jvm:jmh` or `./gradlew :startup-jvm-minified:jmh`.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)
-@Warmup(iterations = 3, time = 1, timeUnit = TimeUnit.SECONDS)
-@Measurement(iterations = 5, time = 1, timeUnit = TimeUnit.SECONDS)
+@Warmup(iterations = 4, time = 1, timeUnit = TimeUnit.SECONDS)
+@Measurement(iterations = 10, time = 1, timeUnit = TimeUnit.SECONDS)
 @Fork(2)
 open class StartupBenchmark {
   private var runtimeTraceCaptured = false
@@ -57,10 +54,8 @@ open class StartupBenchmark {
   }
 
   /**
-   * Measures the time to create and fully initialize a Metro dependency graph.
-   *
-   * This simulates a complete cold start scenario where the graph is created and all multibindings
-   * are accessed, exercising the full initialization path.
+   * Measures graph creation and both multibinding reads in a warmed JVM. Each invocation creates a
+   * fresh graph. Only the graph escapes this historical workload.
    */
   @Benchmark
   fun graphCreationAndInitialization(blackhole: Blackhole) {

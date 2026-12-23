@@ -7,10 +7,21 @@ plugins {
 
 dependencies { jmh(project(":app:component")) }
 
+// Both JVM targets compile the same workloads against the original component.
+val phases = rootProject.file("app/component/startup-phases.txt")
+
+kotlin.sourceSets.named("jmh") {
+  val workloads =
+    if (phases.isFile) {
+      phases.readLines()
+    } else {
+      listOf("jmh")
+    }
+  kotlin.setSrcDirs(workloads.map { rootProject.file("startup-jvm/src/$it/kotlin") })
+}
+
 jmh {
-  warmupIterations = 4
-  iterations = 10
-  fork = 2
+  // Let each method choose its own warmup, measurement and fork counts.
   resultFormat = "JSON"
   jvmArgs =
     listOf(
