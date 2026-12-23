@@ -7355,6 +7355,117 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertEquals(1, index.resolveConsumer(accessor).global.size)
   }
 
+  fun testScopeSpecificReplacementsInSource() {
+    checkScopeSpecificReplacements(
+      """
+      abstract class ScopedApp
+      abstract class ScopedUser
+
+      @BindingContainer
+      @ContributesTo(ScopedApp::class)
+      @ContributesTo(ScopedUser::class)
+      object OriginalBindings {
+        @Provides fun originalValue(): String = "original"
+      }
+
+      @BindingContainer
+      @ContributesTo(ScopedApp::class)
+      @ContributesTo(ScopedUser::class, replaces = [OriginalBindings::class])
+      object ReplacementBindings {
+        @Provides fun count(): Int = 2
+      }
+      """
+        .trimIndent(),
+    )
+  }
+
+  fun testScopeSpecificReplacementsInLibraryHints() {
+    module.withMetroLibFixtureLibrary {
+      checkScopeSpecificReplacements("import libtest.*")
+    }
+  }
+
+  fun testScopeSpecificReplacementsOnGeneratedProviderOrigins() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.*
+
+          @DependencyGraph(GeneratedApp::class) interface AppGraph
+          @DependencyGraph(GeneratedUser::class) interface UserGraph
+
+          @DependencyGraph(GeneratedUser::class, excludes = [ScopedServiceImpl::class])
+          interface ExcludedGraph
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+
+      fun contributions(name: String): Set<String> {
+        val graph = index.graphs.single { it.name == name }
+        val query = checkNotNull(index.queryContext(index.contextsFor(graph).single()))
+        return index.contributionsFor(query).map { it.classId!!.shortClassName.asString() }.toSet()
+      }
+
+      assertEquals(setOf("OriginalBindings", "ScopedServiceImpl"), contributions("AppGraph"))
+      assertEquals(setOf("ScopedServiceImpl"), contributions("UserGraph"))
+      assertEquals(setOf("OriginalBindings"), contributions("ExcludedGraph"))
+    }
+  }
+
+  /** The replacement only applies to graphs that include ScopedUser and the replacer. */
+  private fun checkScopeSpecificReplacements(contributions: String) {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        $contributions
+
+        @DependencyGraph(ScopedApp::class)
+        interface AppGraph {
+          val appValue: String
+          val appCount: Int
+        }
+
+        @DependencyGraph(ScopedUser::class)
+        interface UserGraph {
+          val userValue: String
+          @Provides fun userString(): String = "user"
+        }
+
+        @DependencyGraph(ScopedApp::class, additionalScopes = [ScopedUser::class])
+        interface CombinedGraph {
+          val combinedValue: String
+          @Provides fun combinedString(): String = "combined"
+        }
+
+        @DependencyGraph(ScopedUser::class, excludes = [ReplacementBindings::class])
+        interface ExcludedGraph {
+          val excludedValue: String
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+
+    fun checkGraph(name: String, accessor: String, provider: String, vararg expected: String) {
+      val graph = index.graphs.single { it.name == name }
+      val query = checkNotNull(index.queryContext(index.contextsFor(graph).single()))
+      val consumer = checkNotNull(index.consumerEntryAt(declarations.property(accessor)))
+      val bindings = index.bindingsFor(consumer, query)
+      val providers = bindings.map { (it.pointer.element as KtNamedDeclaration).name }
+      assertEquals(name, listOf(provider), providers)
+      val contributions =
+        index.contributionsFor(query).map { it.classId!!.shortClassName.asString() }
+      assertEquals(name, expected.toSet(), contributions.toSet())
+    }
+
+    checkGraph("AppGraph", "appValue", "originalValue", "OriginalBindings", "ReplacementBindings")
+    checkGraph("AppGraph", "appCount", "count", "OriginalBindings", "ReplacementBindings")
+    checkGraph("UserGraph", "userValue", "userString", "ReplacementBindings")
+    checkGraph("CombinedGraph", "combinedValue", "combinedString", "ReplacementBindings")
+    checkGraph("ExcludedGraph", "excludedValue", "originalValue", "OriginalBindings")
+  }
+
   fun testExcludingParentKeepsNestedContainerAndItsReplacements() {
     checkNestedContainerExclusion(
       excluded = "Feature",

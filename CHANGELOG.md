@@ -90,6 +90,7 @@ Changelog
 - **[IR]** Shorten dynamic graph class names when the enclosing class leaves too little room.
 - **[IR]** Suspend creators now await graph extension cleanup if the parent closes during synchronous initialization.
 - **[Runtime]** Read `@ElementsIntoSet` collections after `@IntoSet` providers run, even with tracing or `Provider<Set<T>>`.
+- **[IDEA]** Apply `replaces` only in the scopes where the contribution declares it.
 - **[IDEA]** Clear stale Metro labels in Find Usages after source edits and graph refreshes.
 - **[IDEA]** Fix false unused warnings for graph lifecycle callbacks and Dagger’s `@BindsOptionalOf` declarations.
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.

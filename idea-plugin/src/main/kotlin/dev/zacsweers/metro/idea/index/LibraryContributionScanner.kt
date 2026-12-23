@@ -13,7 +13,6 @@ import com.intellij.psi.search.GlobalSearchScope
 import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.flatMapToSet
 import dev.zacsweers.metro.idea.PLUGIN_ID
 import dev.zacsweers.metro.idea.annotationScopeKeys
 import dev.zacsweers.metro.idea.classLiteralClassId
@@ -269,22 +268,24 @@ internal class LibraryContributionScanner(
       val contributionAnchor = originPsi ?: ktClass
 
       val contributedClassId = originClassId ?: ktClass.getClassId()
-      val classReplaces =
-        classSymbol.annotations
-          .filter { it.classId in options.allContributesAnnotations }
-          .flatMapToSet { classListArgument(it, "replaces") }
       val originSymbol =
         if (originPsi != null && originPsi != ktClass) {
           originPsi.symbol as? KaNamedClassSymbol
         } else {
-          classSymbol
+          null
         }
-      val contributionReplaces =
-        originSymbol
-          ?.annotations
-          ?.filter { it.classId in options.allContributesAnnotations }
-          ?.flatMapToSet { classListArgument(it, "replaces") }
-          .orEmpty() + classReplaces
+
+      // Each hint represents one scope on both the container and its origin.
+      val classReplaces = classSymbol.replacementsByScope(options)[scopeId].orEmpty()
+      val originReplaces = originSymbol?.replacementsByScope(options)?.get(scopeId).orEmpty()
+      val replacementsByScope =
+        if (classReplaces.isEmpty() && originReplaces.isEmpty()) {
+          emptyMap()
+        } else {
+          mapOf(scopeId to (classReplaces + originReplaces))
+        }
+
+      val hintScopes = setOf(scopeId)
       val childType =
         if (classSymbol.hasAnyAnnotation(options.graphExtensionFactoryAnnotations)) {
           graphExtensionFactoryTarget(contributedType, options, recordFile)
@@ -295,11 +296,11 @@ internal class LibraryContributionScanner(
       val contribution =
         ContributionEntry(
           pointerManager.createSmartPsiElementPointer(contributionAnchor),
-          setOf(scopeId),
+          hintScopes,
           contributedClassId,
           hintAvailability,
           kind = (originSymbol ?: classSymbol).contributionKind(options),
-          replaces = contributionReplaces,
+          replacementsByScope = replacementsByScope,
           graphExtension = childReference,
           originClassIds = originClassIds,
         )
@@ -346,12 +347,16 @@ internal class LibraryContributionScanner(
           continue
         }
 
+        if (data.contributionScopes.isNotEmpty() && scopeId !in data.contributionScopes) {
+          continue
+        }
+
         bindings +=
           data.toKaBinding(
             ptr(ktClass),
             originClassId = data.originClassId ?: contributedClassId,
             replaces = data.replaces + classReplaces,
-            contributionScopes = data.contributionScopes.ifEmpty { setOf(scopeId) },
+            contributionScopes = hintScopes,
             hintAvailability = hintAvailability,
           )
       }
@@ -383,7 +388,7 @@ internal class LibraryContributionScanner(
                 implementationName =
                   data.implementationName ?: originClassId?.shortClassName?.asString(),
                 replaces = classReplaces,
-                contributionScopes = setOf(scopeId),
+                contributionScopes = hintScopes,
                 priority = marker?.intArgument("priority") ?: data.priority,
                 isClassContribution = marker != null || data.isClassContribution,
                 hintAvailability = hintAvailability,
