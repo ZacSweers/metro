@@ -6949,6 +6949,73 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertFalse(index.consumerEntryAt(declarations.parameter("required"))!!.isOptional)
   }
 
+  fun testOptionalBindingOnGetterResolvesProvider() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          @get:OptionalBinding val name: String get() = "default"
+          val label: String get() = "label"
+          @Provides fun provideName(): String = "provided"
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val query = checkNotNull(index.queryContext(index.contextsFor(index.graphs.single()).single()))
+
+    val accessor = checkNotNull(index.consumerEntryAt(declarations.property("name")))
+    assertTrue(accessor.isOptional)
+    assertEquals(
+      declarations.function("provideName"),
+      index.bindingsFor(accessor, query).single().pointer.element,
+    )
+    assertNull(index.consumerEntryAt(declarations.property("label")))
+  }
+
+  fun testInheritedOptionalGetterAllowsMissingBinding() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        interface Defaults {
+          @get:OptionalBinding val retries: Int get() = 3
+        }
+
+        @DependencyGraph
+        interface AppGraph : Defaults
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val query = checkNotNull(index.queryContext(index.contextsFor(index.graphs.single()).single()))
+
+    val accessor = index.accessorsFor(query).single()
+    assertTrue(accessor.isOptional)
+    assertTrue(index.bindingsFor(accessor, query).isEmpty())
+
+    val result =
+      project
+        .service<MetroGraphValidationService>()
+        .validate(file, query.graphContext)
+        .requireCompleted()
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
+  fun testDisabledOptionalBindingsIgnoreConcreteGetter() {
+    project.setMetroOptions("optional-binding-behavior" to "DISABLED")
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          @get:OptionalBinding val name: String get() = "default"
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    assertTrue(index.accessorsFor(index.graphs.single()).isEmpty())
+  }
+
   fun testRequireOptionalBindingIgnoresBareDefaults() {
     project.setMetroOptions("optional-binding-behavior" to "REQUIRE_OPTIONAL_BINDING")
     val file =
