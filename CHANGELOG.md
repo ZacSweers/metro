@@ -92,6 +92,7 @@ Changelog
 - **[IR]** Fix a compiler crash when a suspend provider takes a generic graph dependency.
 - **[IR]** Fix false parameter mismatch errors for repeated dependencies, assisted parameters and generic constructors in compiled KLIBs.
 - **[IR]** Fix a compiler crash when a constructor or `@Provides` function uses both a default argument and a suspend binding.
+- **[IR]** Fix missing-binding errors for generic members inherited by suspend assisted factories.
 - **[IR]** Fix compilation failures when a nested suspend factory uses a type parameter from its enclosing graph.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
