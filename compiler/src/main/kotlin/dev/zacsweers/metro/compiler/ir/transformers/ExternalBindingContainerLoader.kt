@@ -32,6 +32,7 @@ import dev.zacsweers.metro.compiler.ir.irCallableMetadata
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isBindingContainer
 import dev.zacsweers.metro.compiler.ir.isCompanionBlockMember
+import dev.zacsweers.metro.compiler.ir.isFactoryCreate
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.metroFunctionOf
 import dev.zacsweers.metro.compiler.ir.metroGraphOrNull
@@ -148,8 +149,11 @@ internal class ExternalBindingContainerLoader(
     return when (signatureCarrier) {
       SignatureCarrier.MIRROR_FUNCTION -> requireDeclarationMirrorFunction()
       SignatureCarrier.CREATOR_FUNCTION ->
-        factoryHelperDeclarationContainer(producerCompanionMode)
-          .requireStaticIshFunction(entry.new_instance_name)
+        factoryHelperDeclarationContainer(producerCompanionMode).requireStaticIshFunction(
+          entry.new_instance_name,
+        ) {
+          !it.isFactoryCreate(this)
+        }
     }
   }
 

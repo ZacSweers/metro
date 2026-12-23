@@ -629,12 +629,15 @@ private constructor(
       val needsNestedSuspendFactory =
         requestsSuspendProvider && !binding.isSuspend && isTransitivelySuspend
 
-      val alwaysCallsDirectly = callsSuspendProviderDirectly || isReifiedProvider
-      val canBypassFactory = requestsInstance || alwaysCallsDirectly
+      // A provider for an omitted default would read the earlier dependency again.
+      val useValueCall =
+        callsSuspendProviderDirectly ||
+          isReifiedProvider ||
+          (!binding.isSuspend &&
+            binding.parameters.needsProviderWrapper(accessType, providerFactory))
 
-      // Capture the dependency providers before wrapping the call so the lambda can drop the graph.
-      val wrapsReifiedCallInProvider = isReifiedProvider && accessType == AccessType.PROVIDER
-      if (wrapsReifiedCallInProvider || callsSuspendProviderDirectly) {
+      // Capture dependencies outside the lambda. With no inputs, use the scalar call below.
+      if (useValueCall && (accessType == AccessType.PROVIDER || callsSuspendProviderDirectly)) {
         val heldCall =
           generateProviderWithHeldDependencies(
             binding,
@@ -651,7 +654,7 @@ private constructor(
         // Generate an IR-only nested SuspendFactory in the graph instead. It calls the
         // provider directly, so this works for reified providers too.
         return generateNestedSuspendFactoryCall(binding, contextualTypeKey, fieldInitKey)
-      } else if (canBypassFactory) {
+      } else if (requestsInstance || useValueCall) {
         val providerFunction = providerFactory.function
 
         // Use binding.parameters instead of providerFactory.parameters because the binding
@@ -1499,10 +1502,10 @@ private constructor(
     }
 
   /**
-   * Wraps a suspend or reified call in a provider that holds only its dependencies.
+   * Wraps a provider call in a lambda that holds only its dependencies.
    *
    * A reified provider's factory can't call the inline helper. The graph wraps the helper call in a
-   * lambda. A suspend provider can also call the source function directly. Both lambdas capture the
+   * lambda. A suspend provider can also call the source function directly. The lambda captures the
    * providers that a factory's `create()` would receive. An instance receiver is held as-is.
    *
    * Generated code looks like:
