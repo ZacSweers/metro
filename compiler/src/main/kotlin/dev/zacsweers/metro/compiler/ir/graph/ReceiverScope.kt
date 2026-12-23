@@ -4,12 +4,14 @@ package dev.zacsweers.metro.compiler.ir.graph
 
 import dev.zacsweers.metro.compiler.ir.graph.sharding.Shard
 import dev.zacsweers.metro.compiler.ir.irGetProperty
+import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.util.parentAsClass
 
 /**
  * Resolves graph and binding reads from a method's dispatch receiver. Each read builds a fresh
@@ -91,6 +93,14 @@ internal sealed class ReceiverScope {
         else -> scope.irGetProperty(ancestor ?: graph(receiver), field)
       }
 
-    return scope.irGetProperty(target, binding.property)
+    val read = scope.irGetProperty(target, binding.property)
+    if (ancestor != null && field != null) {
+      // The parent has already rebound this property's type to the shard's own parameters.
+      val owner = binding.property.parentAsClass
+      if (owner.typeParameters.isNotEmpty()) {
+        read.type = owner.typeRemapperFor(target.type).remapType(read.type)
+      }
+    }
+    return read
   }
 }

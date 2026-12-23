@@ -47,6 +47,7 @@ import dev.zacsweers.metro.compiler.ir.staticGraphCreator
 import dev.zacsweers.metro.compiler.ir.stubExpressionBody
 import dev.zacsweers.metro.compiler.ir.supportsTracing
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
+import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -62,6 +63,7 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.types.defaultType
+import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.defaultType
@@ -122,6 +124,13 @@ internal class GraphEmitter(
             }
             .generate()
 
+        val extension = metroGraph.generatedGraphExtensionData
+        if (extension != null && metroGraph.typeParameters.isNotEmpty()) {
+          // The factory is nested in the extension, so rebind its declarations first.
+          extension.factoryImpl?.remapParentTypes(extension.parentGraph)
+          metroGraph.remapParentTypes(extension.parentGraph)
+        }
+
         for (childResult in validationResult.childValidationResults) {
           generateDependencyGraph(childResult, bindings)
         }
@@ -178,6 +187,11 @@ internal class GraphEmitter(
     ) {
       with(compatContext) { metroGraph.metroDumpKotlinLike() }
     }
+  }
+
+  /** Inherited provider calls and cached dependencies can both refer to the parent's parameters. */
+  private fun IrClass.remapParentTypes(parentGraph: IrClass) {
+    remapTypes(typeRemapperFor(typeParameters.map { it.defaultType }, parentGraph))
   }
 
   private fun reportRuntimeTracingUnavailableOnce(metroGraph: IrClass) {
@@ -267,8 +281,11 @@ internal class GraphEmitter(
     val receiver = samFunction.dispatchReceiverParameter!!
     samFunction.body =
       pluginContext.createIrBuilder(samFunction.symbol).run {
+        val typeArguments = extension?.factoryImpl?.typeParameters.orEmpty().map { it.defaultType }
         val construction =
-          irCallConstructor(graphConstructor.symbol, emptyList()).apply {
+          irCallConstructor(graphConstructor.symbol, typeArguments).apply {
+            type = graphImpl.typeWith(typeArguments)
+
             val storedFields = fields.values.iterator()
             var index = 0
 
