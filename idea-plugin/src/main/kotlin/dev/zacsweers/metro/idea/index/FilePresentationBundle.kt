@@ -20,6 +20,7 @@ import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaGraphDeclaration
 import dev.zacsweers.metro.idea.model.declarationBinding
 import dev.zacsweers.metro.idea.model.matchingContext
+import dev.zacsweers.metro.idea.model.matchingContextBy
 import dev.zacsweers.metro.idea.model.matchingContextEntry
 import dev.zacsweers.metro.idea.model.selectConsumerEntry
 import java.util.IdentityHashMap
@@ -247,10 +248,29 @@ internal class ReverseUsageCandidate(
   val resolvesByContext = resolvesByContext.toMap()
 }
 
+/** The graph and its contributions for each concrete path in presentation order. */
 internal class GraphPresentation(
   val graph: KaGraphDeclaration,
   val contexts: List<GraphContextPresentation>,
-)
+) {
+  /** A stale or ambiguous pin leaves all paths visible. */
+  fun pinnedContext(path: GraphPath?): GraphContextPresentation? {
+    if (path == null) {
+      return null
+    }
+
+    return contexts.matchingContextBy(path) { it.context.path }
+  }
+
+  /** Reuse the full list unless a pin selects a specific context. */
+  fun contextsFor(pinned: GraphContextPresentation?): List<GraphContextPresentation> {
+    return if (pinned == null) {
+      contexts
+    } else {
+      listOf(pinned)
+    }
+  }
+}
 
 internal class GraphContextPresentation(
   val context: GraphContext,
