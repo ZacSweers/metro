@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.canonicalize
+import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardBinding
 import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import org.jetbrains.kotlin.ir.types.IrType
@@ -34,9 +35,8 @@ internal class BindingPropertyCollector(
   private val metroContext: IrMetroContext,
   private val graph: IrBindingGraph,
   private val sortedKeys: List<IrTypeKey>,
-  private val roots: List<IrContextualTypeKey> = emptyList(),
-  /** Injector function roots specifically, these don't create MembersInjector instances. */
-  private val injectorRoots: Set<IrContextualTypeKey> = emptySet(),
+  private val accessors: List<IrContextualTypeKey> = emptyList(),
+  private val injectorRoots: List<IrContextualTypeKey> = emptyList(),
   private val extraKeeps: Collection<IrContextualTypeKey> = emptyList(),
   /** Requests served by cached expressions and the dependency each initializer reads. */
   private val cachedRequests: Map<IrContextualTypeKey, IrContextualTypeKey> = emptyMap(),
@@ -86,6 +86,9 @@ internal class BindingPropertyCollector(
     var scalarRefCount: Int = 0,
     /** The part of [scalarRefCount] that comes from graph accessors. */
     var accessorScalarRefCount: Int = 0,
+    /** The first request points to an earlier node, even when a provider closes a cycle. */
+    val consumer: IrContextualTypeKey? = null,
+    val requiresProvider: Boolean = false,
   ) {
     /**
      * True when only graph accessors read this binding and they can share code. The first of those
@@ -143,6 +146,49 @@ internal class BindingPropertyCollector(
    * provider on every call, so they skip this and inline single-site providers instead.
    */
   private val cachesRepeatedFactoryAccess = !metroContext.options.forceProviderGetters
+
+  /**
+   * Inline collections run inside the consumer's initializer. Follow only that path after depth
+   * limiting has selected the final getters. A switching provider constructs its value directly,
+   * even though we counted factory references when deciding which properties to keep.
+   */
+  fun collectionUse(
+    key: IrContextualTypeKey,
+    properties: Map<IrContextualTypeKey, ShardBinding>,
+  ): CollectionUse {
+    var current = key
+    var usesFactory: Boolean? = null
+
+    while (current !in properties) {
+      val node = nodes.getValue(current)
+      val consumer =
+        node.consumer ?: return CollectionUse(null, usesFactory ?: node.requiresProvider)
+
+      // A wrapper or factory parameter fixes how its argument is built. Other inlined arguments
+      // use their caller's access type.
+      if (usesFactory == null) {
+        val caller = nodes[consumer]?.binding
+        usesFactory =
+          when {
+            caller is IrBinding.CustomWrapper -> false
+            node.requiresProvider -> true
+            caller is IrBinding.ConstructorInjected && !caller.canBypassFactory() -> true
+            caller is IrBinding.AssistedFactory -> true
+            caller is IrBinding.MembersInjected -> true
+            caller is IrBinding.Multibinding && consumer.isMapLazy -> true
+            else -> null
+          }
+      }
+
+      current = consumer
+    }
+
+    val property = properties.getValue(current)
+    val provider = property.contextKey.isWrapped && property.switchingId == null
+    return CollectionUse(property, usesFactory ?: provider)
+  }
+
+  class CollectionUse(val property: ShardBinding?, val usesFactory: Boolean)
 
   /** Only count a converted provider once, when its field is first requested. */
   private val usedCachedRequests = mutableSetOf<IrContextualTypeKey>()
@@ -244,16 +290,27 @@ internal class BindingPropertyCollector(
   fun collect(): Result {
     val keysWithBackingProperties = mutableMapOf<IrContextualTypeKey, CollectedProperty>()
 
-    // Roots (accessors/injectors) + keeps don't get properties themselves, but they contribute to
-    // factory refcounts when they require provider instances so we mark them here.
     // A direct map of providers counts its entries when we visit the map.
-    for (contextKey in roots) {
-      markAccess(
-        contextKey,
-        isFactory = contextKey.requiresProviderInstance,
-        isAccessor = contextKey !in injectorRoots,
-      )
+    for (contextKey in accessors) {
+      markAccess(contextKey, isFactory = contextKey.requiresProviderInstance, isAccessor = true)
     }
+
+    // An inject(target) function calls each member's injection method directly. It reads all the
+    // inputs itself, including inherited ones. A MembersInjector<T> accessor also needs providers
+    // for those same inputs.
+    for (key in injectorRoots) {
+      val injector = graph.requireBinding(key) as IrBinding.MembersInjected
+
+      for (parameter in injector.parameters.nonDispatchParameters) {
+        if (parameter.isAssisted) {
+          continue
+        }
+
+        val dependency = parameter.contextualTypeKey
+        markAccess(dependency, isFactory = dependency.requiresProviderInstance)
+      }
+    }
+
     for (contextKey in extraKeeps) {
       val cachedRequest = cachedRequests[contextKey]
       if (cachedRequest != null) {
@@ -537,14 +594,6 @@ internal class BindingPropertyCollector(
     val hasProviderProperty = keysWithBackingProperties[contextKey]?.isProviderType == true
     val propertyUsesFactory = hasFieldProperty || hasProviderProperty
 
-    // MembersInjected bindings that are injector function roots (like `fun inject(target: T)`)
-    // don't create MembersInjector instances - they call static inject methods directly, so their
-    // dependencies are scalar accesses. Accessor roots (like `val foo: MembersInjector<T>`) DO
-    // create MembersInjector instances, so they remain in factory path.
-    val isInjectorFunctionRoot = binding is IrBinding.MembersInjected && contextKey in injectorRoots
-    val isMembersInjectedInFactoryPath =
-      binding is IrBinding.MembersInjected && !isInjectorFunctionRoot
-
     val hasProviderAccess = propertyUsesFactory || node.factoryRefCount > 0
     if (binding is IrBinding.Multibinding && !hasProviderAccess) {
       val value = contextKey.wrappedType.findMapValueType()
@@ -557,7 +606,7 @@ internal class BindingPropertyCollector(
     val hasMapProviders = contextKey.isMapProvider || contextKey.isMapSuspendProvider
     val hasDeferredMapValues = hasMapProviders || contextKey.isMapLazy
     val usesFactory = hasProviderAccess || hasDeferredMapValues
-    val needsFactoryParameters = usesFactory || isMembersInjectedInFactoryPath
+    val needsFactoryParameters = usesFactory || binding is IrBinding.MembersInjected
     // A shared accessor provider reads its included instance directly.
     val hasFactoryParameters = !isGraphExtension && !usesSharedAccessorProvider(binding)
     val inFactoryPath = hasFactoryParameters && needsFactoryParameters
@@ -596,6 +645,7 @@ internal class BindingPropertyCollector(
         }
       markAccess(
         dependencyKey,
+        consumer = contextKey,
         isFactory = needsFactory && !isSupertypeInjector,
         isRepeated = !dependenciesCreatedAtInitialization || switchingProviderRequestsDependency,
       )
@@ -629,7 +679,10 @@ internal class BindingPropertyCollector(
       // Keep the provider under the entry key even when @Binds points to a graph input.
       val source = graph.requireBinding(entry)
       properties[entry] = CollectedProperty(source, PropertyKind.FIELD, entry)
-      markAccess(entry, isFactory = true, isRepeated = false)
+
+      // For @Binds the entry field builds the target's provider in its own shard.
+      val consumer = entry.takeIf { source is IrBinding.Alias }
+      markAccess(entry, isFactory = true, isRepeated = false, consumer = consumer)
     }
   }
 
@@ -736,6 +789,7 @@ internal class BindingPropertyCollector(
     isFactory: Boolean,
     isAccessor: Boolean = false,
     isRepeated: Boolean = true,
+    consumer: IrContextualTypeKey? = null,
   ) {
     if (contextualTypeKey in cachedRequests) {
       markCachedRequest(contextualTypeKey)
@@ -775,7 +829,13 @@ internal class BindingPropertyCollector(
 
     // Create node lazily if needed (the target may not have been processed yet in reverse order)
     nodes
-      .getOrPut(canonicalKey) { Node(targetBinding) }
+      .getOrPut(canonicalKey) {
+        Node(
+          binding = targetBinding,
+          consumer = consumer,
+          requiresProvider = contextualTypeKey.requiresProviderInstance,
+        )
+      }
       .apply {
         when {
           // Factory parameters need a provider even when their source parameter declares a value.
@@ -819,6 +879,7 @@ internal class BindingPropertyCollector(
     // Child graphs can also read this dependency after graph initialization.
     markAccess(
       canonicalKey,
+      consumer = contextualTypeKey,
       isFactory = canonicalKey.requiresProviderInstance,
       isRepeated = graph.hasReservedKey(canonicalKey.typeKey),
     )

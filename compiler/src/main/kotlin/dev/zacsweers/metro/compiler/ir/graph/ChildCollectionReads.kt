@@ -6,8 +6,6 @@ import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
-import dev.zacsweers.metro.compiler.ir.canonicalize
-import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardBinding
 import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 
@@ -62,7 +60,7 @@ private constructor(
       parent: GraphNode.Local,
       context: BindingPropertyContext,
       requests: Set<IrContextualTypeKey>,
-      properties: List<ShardBinding>,
+      properties: Set<IrContextualTypeKey>,
       children: List<ValidationResult>,
       tracing: Boolean,
     ): ChildCollectionReads? {
@@ -75,7 +73,6 @@ private constructor(
         return null
       }
 
-      val stored = properties.mapTo(mutableSetOf()) { it.contextKey.canonicalize() }
       val reads = mutableMapOf<IrContextualTypeKey, MutableList<Read>>()
       fun visit(result: ValidationResult, ancestor: BindingPropertyContext) {
         val node = result.node
@@ -92,7 +89,7 @@ private constructor(
           }
 
           // An unchanged collection with a property only needs a read of that property.
-          if (key in stored && child.matchesBinding(context, key.typeKey)) {
+          if (key in properties && child.matchesBinding(context, key.typeKey)) {
             continue
           }
 

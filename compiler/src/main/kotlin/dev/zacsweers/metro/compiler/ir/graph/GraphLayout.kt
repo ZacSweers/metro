@@ -32,7 +32,7 @@ import org.jetbrains.kotlin.ir.types.typeWith
 internal class GraphLayout(
   val shards: List<ShardLayout>,
   val cachedProviderContextKeys: Set<IrContextualTypeKey>,
-  val childCollections: ChildCollectionReads?,
+  val multibindings: MultibindingLayout,
 ) {
   val propertyCount = shards.sumOf { it.bindings.size }
 }
@@ -56,8 +56,7 @@ internal fun ValidationResult.layout(
 ): GraphLayout {
   val accessors = node.accessors.map { it.contextKey }
   val injectors = node.injectors.map { it.contextKey }
-  val roots = accessors + injectors
-  val conversions = providerConversions(roots, bindings)
+  val conversions = providerConversions(accessors + injectors, bindings)
   val cachedRequests =
     if (metro.options.forceProviderGetters) {
       emptyMap()
@@ -73,8 +72,8 @@ internal fun ValidationResult.layout(
       metroContext = metro,
       graph = bindingGraph,
       sortedKeys = sealResult.sortedKeys,
-      roots = roots,
-      injectorRoots = injectors.toSet(),
+      accessors = accessors,
+      injectorRoots = injectors,
       extraKeeps = bindingGraph.keeps().toList() + lifecycleKeys,
       cachedRequests = cachedRequests,
       deferredTypes = sealResult.deferredTypes,
@@ -95,15 +94,8 @@ internal fun ValidationResult.layout(
   return GraphLayout(
     shards = shards,
     cachedProviderContextKeys = result.cachedProviderContextKeys,
-    childCollections =
-      ChildCollectionReads.collect(
-        parent = node,
-        context = bindings,
-        requests = result.chunkedCollections,
-        properties = properties,
-        children = childValidationResults,
-        tracing = tracing,
-      ),
+    multibindings =
+      multibindingLayout(bindings, collector, result.chunkedCollections, shards, tracing),
   )
 }
 

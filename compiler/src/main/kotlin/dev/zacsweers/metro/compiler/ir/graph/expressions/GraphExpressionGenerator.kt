@@ -18,13 +18,12 @@ import dev.zacsweers.metro.compiler.ir.convertKClassMapToClassMap
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
 import dev.zacsweers.metro.compiler.ir.graph.BindingProperty
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext
-import dev.zacsweers.metro.compiler.ir.graph.ChildCollectionReads
 import dev.zacsweers.metro.compiler.ir.graph.GraphMetadataReporter
 import dev.zacsweers.metro.compiler.ir.graph.GraphNode
 import dev.zacsweers.metro.compiler.ir.graph.GraphSuspendFactoryGenerator
-import dev.zacsweers.metro.compiler.ir.graph.HelperAccess
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
+import dev.zacsweers.metro.compiler.ir.graph.MultibindingLayout
 import dev.zacsweers.metro.compiler.ir.graph.ReceiverScope
 import dev.zacsweers.metro.compiler.ir.graph.checkAccessorRunsInit
 import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
@@ -89,8 +88,8 @@ private constructor(
 ) : BindingExpressionGenerator<IrBinding>(context, traceScope, tracing) {
 
   class Factory(
-    val childCollections: ChildCollectionReads?,
-    val newMultibindingChunk: (IrClass, Int, HelperAccess) -> IrSimpleFunction,
+    val multibindings: Map<IrContextualTypeKey, MultibindingLayout.Helpers>,
+    val declareMultibindingHelper: (IrClass, MultibindingLayout.Chunk.Local) -> IrSimpleFunction,
     private val context: IrMetroContext,
     private val traceScope: TraceScope,
     val node: GraphNode.Local,
@@ -938,8 +937,8 @@ private constructor(
           // passed on
           val functionParams = binding.accessor.regularParameters
 
-          // First param is always the parent graph (extension graphs are static nested classes)
-          arguments[0] = irGet(thisReceiver)
+          // A graph extension always takes its parent graph first, even in a shard's getter.
+          arguments[0] = receiverScope.graph(thisReceiver)
           for (i in 0 until functionParams.size) {
             arguments[i + 1] = irGet(functionParams[i])
           }

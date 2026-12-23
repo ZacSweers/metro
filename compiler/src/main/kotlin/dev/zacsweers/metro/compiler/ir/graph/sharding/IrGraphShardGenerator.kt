@@ -82,6 +82,7 @@ internal class IrGraphShardGenerator(
   /** Declare every property before an initializer can refer to one in a different shard. */
   fun generateShards(
     layouts: List<ShardLayout>,
+    exposedShards: Set<Int>,
     bindings: BindingPropertyContext,
     diagnosticTag: String,
   ): List<Shard> {
@@ -107,7 +108,10 @@ internal class IrGraphShardGenerator(
 
     val classes =
       layouts.indices.map { index ->
-        graphClass.addShardClass(classNameAllocator.newName("Shard${index + 1}").asName())
+        graphClass.addShardClass(
+          classNameAllocator.newName("Shard${index + 1}").asName(),
+          index in exposedShards,
+        )
       }
     val shards = layouts.mapIndexed { index, layout ->
       classes[index].declareShard(index, layout, bindings)
@@ -222,12 +226,17 @@ internal class IrGraphShardGenerator(
 
 /** Creates the nested class shared by the property and multibinding shard generators. */
 context(context: IrMetroContext)
-internal fun IrClass.addShardClass(shardName: Name): IrClass {
+internal fun IrClass.addShardClass(shardName: Name, exposed: Boolean): IrClass {
   val graphClass = this
   return context.irFactory
     .buildClass {
       name = shardName
-      visibility = DescriptorVisibilities.PRIVATE
+      visibility =
+        if (exposed) {
+          DescriptorVisibilities.INTERNAL
+        } else {
+          DescriptorVisibilities.PRIVATE
+        }
       modality = Modality.FINAL
     }
     .apply {
