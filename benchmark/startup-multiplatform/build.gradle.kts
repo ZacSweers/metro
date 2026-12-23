@@ -46,9 +46,14 @@ benchmark {
     register("jvm")
     register("js")
     register("wasmJs")
-    register("macosArm64")
-    if (enableLinux) register("linuxX64")
-    if (enableWindows) register("mingwX64")
+    // Register only the native compilation selected by the generated project.
+    if (enableMacos) {
+      register("macosArm64")
+    } else if (enableLinux) {
+      register("linuxX64")
+    } else if (enableWindows) {
+      register("mingwX64")
+    }
   }
 
   configurations {
