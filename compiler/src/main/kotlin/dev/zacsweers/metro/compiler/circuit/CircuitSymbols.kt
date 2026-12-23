@@ -5,7 +5,9 @@ package dev.zacsweers.metro.compiler.circuit
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.callableSymbols
+import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.implements
+import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isCompanion
 import dev.zacsweers.metro.compiler.fir.nestedClasses
 import dev.zacsweers.metro.compiler.fir.rawStatusCompat
@@ -23,8 +25,10 @@ import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
 import org.jetbrains.kotlin.fir.extensions.predicate.LookupPredicate.BuilderContext.annotated
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
+import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.coneType
@@ -57,6 +61,26 @@ internal sealed interface CircuitSymbols {
     // The checker still needs this predicate when factories are generated entirely in IR.
     override fun FirDeclarationPredicateRegistrar.registerPredicates() {
       register(injectPredicate)
+    }
+
+    // Keep expect declarations available to contribution discovery.
+    val annotatedSymbols by session.cliCached {
+      session.predicateBasedProvider.getSymbolsByPredicate(injectPredicate)
+    }
+
+    // The checker reports every function that maps to the same factory ID.
+    val functionFactories by session.cliCached {
+      annotatedSymbols
+        .asSequence()
+        .filterIsInstance<FirNamedFunctionSymbol>()
+        .filter { it.callableId.classId == null }
+        .filterNot { it.rawStatusCompat(session).isExpect }
+        .flatMap { function ->
+          function.circuitTargets(session).map { target ->
+            CircuitFunctionFactory(function, target)
+          }
+        }
+        .groupBy { it.target.functionFactoryClassId(it.function) }
     }
 
     fun isUiType(clazz: FirClass, target: CircuitCodegenTarget): Boolean {
@@ -214,6 +238,20 @@ internal sealed interface CircuitSymbols {
     }
   }
 }
+
+/** A top-level function can generate a factory for each Circuit family. */
+internal class CircuitFunctionFactory(
+  val function: FirNamedFunctionSymbol,
+  val target: CircuitCodegenTarget,
+)
+
+/** Generation and conflict checks must use the same package and factory name. */
+internal fun CircuitCodegenTarget.functionFactoryClassId(function: FirFunctionSymbol<*>): ClassId =
+  ClassId(function.callableId.packageName, functionFactoryName(function.name.asString()))
+
+/** Only inspect annotations here. The declaration's types might still be unresolved. */
+internal fun FirBasedSymbol<*>.circuitTargets(session: FirSession): List<CircuitCodegenTarget> =
+  CircuitCodegenTarget.entries.filter { isAnnotatedWithAny(session, setOf(it.injectAnnotation)) }
 
 /**
  * Session accessor for [CircuitSymbols.Fir]. Null if Circuit runtime types aren't on the classpath.
