@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.benchmark.startup.android
 
 import androidx.benchmark.BlackHole
-import androidx.benchmark.ExperimentalBlackHoleApi
 import androidx.benchmark.junit4.BenchmarkRule
 import androidx.benchmark.junit4.measureRepeated
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,10 +20,9 @@ import org.junit.runner.RunWith
  * These benchmarks measure the time to create and initialize a dependency graph in isolation,
  * without the overhead of app startup.
  *
- * Run with: ./gradlew :startup-android:microbenchmark:connectedReleaseAndroidTest
+ * Run with: ./gradlew :startup-android:microbenchmark:connectedBenchmarkAndroidTest
  */
 @RunWith(AndroidJUnit4::class)
-@OptIn(ExperimentalBlackHoleApi::class)
 class GraphInitMicroBenchmark {
 
   @get:Rule val benchmarkRule: BenchmarkRule = BenchmarkRule()
