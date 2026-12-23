@@ -105,6 +105,7 @@
     "patchKlibParams": true,
     "forceEnableFirInIde": false,
     "compilerVersionAliases": {},
+    "enableKotlinVersionCompatibilityChecks": true,
     "parallelThreads": 0,
     "bufferedIcTracking": true,
     "omitRedundantMirrors": false,

@@ -1014,6 +1014,18 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       },
     ),
   ),
+  ENABLE_KOTLIN_VERSION_COMPATIBILITY_CHECKS(
+    RawMetroOption.boolean(
+      name = "enable-kotlin-version-compatibility-checks",
+      defaultValue = true,
+      valueDescription = "<true | false>",
+      description =
+        "Warn when the Kotlin compiler version is outside Metro's supported range. " +
+          "The Gradle plugin runs this check itself and disables the compiler warning.",
+      required = false,
+      allowMultipleOccurrences = false,
+    ),
+  ),
   PARALLEL_THREADS(
     RawMetroOption(
       name = "parallel-threads",
@@ -1425,6 +1437,8 @@ public class MetroOptions(
     MetroOption.COMPILER_VERSION.raw.defaultValue.expectAs<String>().takeUnless(String::isBlank),
   public val compilerVersionAliases: Map<String, String> =
     MetroOption.COMPILER_VERSION_ALIASES.raw.defaultValue.expectAs(),
+  public val enableKotlinVersionCompatibilityChecks: Boolean =
+    MetroOption.ENABLE_KOTLIN_VERSION_COMPATIBILITY_CHECKS.raw.defaultValue.expectAs(),
   public val parallelThreads: Int = MetroOption.PARALLEL_THREADS.raw.defaultValue.expectAs(),
   public val bufferedIcTracking: Boolean =
     MetroOption.BUFFERED_IC_TRACKING.raw.defaultValue.expectAs(),
@@ -1850,6 +1864,8 @@ public class MetroOptions(
     public var pluginOrderSet: Boolean? = base.pluginOrderSet
     public var compilerVersion: String? = base.compilerVersion
     public var compilerVersionAliases: Map<String, String> = base.compilerVersionAliases
+    public var enableKotlinVersionCompatibilityChecks: Boolean =
+      base.enableKotlinVersionCompatibilityChecks
     public var parallelThreads: Int = base.parallelThreads
     public var bufferedIcTracking: Boolean = base.bufferedIcTracking
     public var omitRedundantMirrors: Boolean = base.omitRedundantMirrors
@@ -2234,6 +2250,8 @@ public class MetroOptions(
         MetroOption.COMPILER_VERSION ->
           compilerVersion = value.expectAs<String>().takeUnless(String::isBlank)
         MetroOption.COMPILER_VERSION_ALIASES -> compilerVersionAliases = value.expectAs()
+        MetroOption.ENABLE_KOTLIN_VERSION_COMPATIBILITY_CHECKS ->
+          enableKotlinVersionCompatibilityChecks = value.expectAs()
         MetroOption.PARALLEL_THREADS -> parallelThreads = value.expectAs()
         MetroOption.BUFFERED_IC_TRACKING -> bufferedIcTracking = value.expectAs()
         MetroOption.OMIT_REDUNDANT_MIRRORS -> omitRedundantMirrors = value.expectAs()
@@ -2339,6 +2357,7 @@ public class MetroOptions(
         pluginOrderSet = pluginOrderSet,
         compilerVersion = compilerVersion,
         compilerVersionAliases = compilerVersionAliases.toMap(),
+        enableKotlinVersionCompatibilityChecks = enableKotlinVersionCompatibilityChecks,
         parallelThreads = parallelThreads,
         bufferedIcTracking = bufferedIcTracking,
         omitRedundantMirrors = omitRedundantMirrors,
