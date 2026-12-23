@@ -43,6 +43,7 @@ Changelog
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IDEA]** Apply `replaces` only in the scopes where the contribution declares it.
 - **[IDEA]** Clear stale Metro labels in Find Usages after source edits and graph refreshes.
+- **[IDEA]** Fix duplicate providers when a library contributes a binding container to multiple scopes in a graph.
 - **[IDEA]** Fix false unused warnings for graph lifecycle callbacks and Dagger’s `@BindsOptionalOf` declarations.
 - **[IDEA]** Recognize graph annotation type aliases in the graph browser and the Validate Metro Graph action.
 - **[IDEA]** Resolve graph accessors annotated with `@get:OptionalBinding`.
