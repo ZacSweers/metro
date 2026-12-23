@@ -164,7 +164,8 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
       copyParameters(
         functionBuilder = this,
         sourceParameters = assistedParams,
-        copyParameterDefaults = true,
+        // IR gives each copy its own local declarations and remaps assisted arguments.
+        copyParameterDefaults = false,
       ) { original ->
         // Force a resolved type ref. The source constructor's value parameters can still be at
         // ANNOTATION_ARGUMENTS under LL FIR, so copying their returnTypeRef directly would leave a

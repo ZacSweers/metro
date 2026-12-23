@@ -18,8 +18,10 @@ import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.MemberNamer
 import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
 import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
+import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
+import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
@@ -75,6 +77,7 @@ import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.primaryConstructor
+import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
@@ -417,6 +420,25 @@ internal class AssistedFactoryTransformer(
     val constructorParams = injectConstructor.parameters()
     val assistedParameters =
       constructorParams.regularParameters.filter { parameter -> parameter.isAssisted }
+
+    // Only a generated create() inherits defaults and follows the constructor's assisted order.
+    val generated = samFunction.origin == Origins.GeneratedAssistedFactoryCreateFunction
+    if (generated && samFunction.regularParameters.any { it.defaultValue != null }) {
+      copyParameterDefaultValues(
+        providerFunction = null,
+        sourceMetroParameters = constructorParams,
+        sourceParameters = assistedParameters.map { it.asValueParameter },
+        targetParameters = samFunction.regularParameters,
+        containerParameter = null,
+        copyOnlyStubs = true,
+      )
+
+      // The interface and its implementation own separate copies of the type parameters.
+      val defaultRemapper = targetType.deepRemapperFor(samFunction.returnType)
+      for (parameter in samFunction.regularParameters) {
+        parameter.defaultValue?.remapTypes(defaultRemapper)
+      }
+    }
 
     // Apply substitutions when creating assisted parameter keys
     val assistedParameterKeys = assistedParameters.map { parameter ->
