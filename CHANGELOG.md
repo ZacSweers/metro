@@ -43,6 +43,7 @@ Changelog
 - **[FIR]** Fix a compiler crash when a class inherits injected members from a generic ancestor.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.
 - **[IR]** Fix a compiler crash when Metro splits initialization for a generic graph across methods.
 - **[IR]** Fix invalid IR when Metro shards a generic graph.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
