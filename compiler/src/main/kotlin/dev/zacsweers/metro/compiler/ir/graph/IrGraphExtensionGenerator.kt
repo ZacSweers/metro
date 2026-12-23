@@ -188,7 +188,7 @@ private fun ClassId.nestedNameBudget(): Long =
   NESTED_CLASS_BINARY_NAME_LIMIT - relativeClassName.asString().utf8Size() - 1
 
 /** A numbered collision suffix can use up the last bytes under this owner. */
-private fun IrClass.availableNestedName(base: Name): Name? {
+internal fun IrClass.availableNestedName(base: Name): Name? {
   val budget = classIdOrFail.nestedNameBudget()
   return firstUnusedName(base) { candidate ->
     if (candidate.asString().length > budget) {

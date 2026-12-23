@@ -24,12 +24,14 @@ Changelog
 
 ### Fixes
 
+- **[core]** Fix missing bindings when one class contributes to scopes that share a hint name, such as `org.left.Scope` and `org_left.Scope`. Rebuild libraries affected by hint or provider class name collisions. Then recompile the graphs that use them.
 - **[core]** Fix a bug where classes using Anvil's `@ContributesMultibinding` or a custom `@ContributesIntoSet` annotation still required `@Inject` even with `contributesAsInject` enabled.
 - **[core]** `contributesAsInject` no longer treats Dagger's `@ElementsIntoSet` or `@IntoMap` as `@Inject`.
 - **[core]** Report a `Metro/MultibindingConflict` error when `@Multibinds` declarations for the same set or map disagree on `allowEmpty`. Omitting `allowEmpty` is equivalent to setting it to `false`.
 - **[Compiler]** Keep separate trace files for FIR sessions and IR fragments that share a module name. Trace filenames now end in `-<index>.perfetto-trace`.
 - **[Compiler]** Keep log and lookup entries from every session and fragment in a compilation.
 - **[Compiler]** Fix a crash when the IDE reported a different Kotlin version. Metro ignored `compiler-version` and `compiler-version-aliases` when creating diagnostics and reading IR annotations.
+- **[FIR]** Fix a crash when a contributed interface has a nested class whose name starts with `MetroContribution`.
 - **[FIR]** Fix a scope or other class reference in a contribution annotation resolving to a Kotlin default import, like `kotlin.Result`, when a declaration or explicit import in the file has the same name.
 - **[FIR]** Metro incorrectly marked the generated `invoke()` method for injected composable functions with `@Stable`. It now uses `@NonRestartableComposable`.
 - **[FIR]** Pick up Circuit and Hilt contributions that become visible after the IDE first queries a module.
@@ -38,8 +40,13 @@ Changelog
 - **[FIR]** Fix missing bindings when a generic graph's factory inherits its creation method from a nested interface.
 - **[FIR]** Fix false positives in `INLINABLE_PROVIDES_WARNING` for scoped providers.
 - **[FIR]** Fix an `INTERFACE_WITH_SUPERCLASS` error when a graph excludes a nested binding container.
+- **[FIR/IR]** Fix missing contribution providers when nested classes or scopes share a generated name. Avoid overwriting user classes such as `FooContributions`.
+- **[FIR/IR]** Keep all contribution providers when bound types share a simple name or annotation hashes collide. If a library omitted a provider, graphs can keep a lower-priority binding until you recompile them against the rebuilt library.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
+- **[IR]** Keep dynamic graph names and constructors stable across incremental builds. Recompile consumers that inline calls to `createDynamicGraph` or `createDynamicGraphFactory`.
+- **[IR]** Shorten dynamic graph class names when the enclosing class leaves too little room.
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
 - **[IDEA]** Invalid Metro options in one module no longer block indexing in other modules.
 - **[IDEA]** Keep array component types and dimensions when matching qualifiers and map keys.

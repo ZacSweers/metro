@@ -9,11 +9,11 @@ import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.name.ClassId
 
-private object ContributionHintBindingScope : FirDeclarationDataKey()
+private object ContributionHintBindingScopes : FirDeclarationDataKey()
 
-/** The binding scope whose provider container will be generated in IR for this source hint. */
-internal var FirFunction.contributionHintBindingScope: ClassId? by
-  FirDeclarationDataRegistry.data(ContributionHintBindingScope)
+/** The binding scopes whose provider containers IR will generate for this source hint. */
+internal var FirFunction.contributionHintBindingScopes: Set<ClassId>? by
+  FirDeclarationDataRegistry.data(ContributionHintBindingScopes)
 
-internal val IrSimpleFunction.contributionHintBindingScope: ClassId?
-  get() = (metadata as? FirMetadataSource.Function)?.fir?.contributionHintBindingScope
+internal val IrSimpleFunction.contributionHintBindingScopes: Set<ClassId>?
+  get() = (metadata as? FirMetadataSource.Function)?.fir?.contributionHintBindingScopes

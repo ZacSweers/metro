@@ -223,6 +223,14 @@ abstract class MetroCompilerTest {
     return joinToString(":")
   }
 
+  /** Keep a source path fixed across compilations or control its position in file order. */
+  protected fun sourceAt(path: String, @Language("kotlin") source: String): SourceFile {
+    val file = temporaryFolder.root.resolve(path)
+    file.parentFile.mkdirs()
+    file.writeText(source.trimIndent())
+    return SourceFile.fromPath(file)
+  }
+
   /**
    * Returns a [SourceFile] representation of this [source]. This includes common imports from
    * Metro.
