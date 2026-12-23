@@ -47,6 +47,7 @@ internal fun KaClassSymbol.graphFactoryInputs(
   options: MetroOptions,
   pointerManager: SmartPointerManager,
   graphId: GraphDeclarationId,
+  recordAnnotations: AnnotationDependencyRecorder,
   includeInstanceBindings: Boolean = false,
 ): GraphFactoryInputs =
   with(session) {
@@ -71,6 +72,7 @@ internal fun KaClassSymbol.graphFactoryInputs(
     val instanceBindings = mutableListOf<KaBinding.BoundInstance>()
     callable.symbol.psi?.containingFile?.let(cacheDependencies::add)
     for (parameter in callable.valueParameters) {
+      recordAnnotations(this, parameter.symbol, parameter.symbol.psi)
       if (includeInstanceBindings) {
         val source = parameter.symbol.psi
         if (source != null) {
@@ -102,6 +104,7 @@ internal fun KaClassSymbol.graphFactoryInputs(
               pointerManager,
               cacheDependencies,
               graphId,
+              recordAnnotations,
             )
         }
       } else if (graphDependencies.add(parameterKey)) {
@@ -114,6 +117,7 @@ internal fun KaClassSymbol.graphFactoryInputs(
             pointerManager,
             cacheDependencies,
             graphId,
+            recordAnnotations,
           )
       }
     }
@@ -134,6 +138,7 @@ private fun KaSession.includedGraphDependency(
   pointerManager: SmartPointerManager,
   cacheDependencies: MutableSet<PsiFile>,
   graphId: GraphDeclarationId,
+  recordAnnotations: AnnotationDependencyRecorder,
 ): FactoryInputEntry {
   val bindings = mutableListOf<KaBinding>()
   val ownerElement = parameter.symbol.psi ?: dependencyType.symbol.psi
@@ -159,6 +164,7 @@ private fun KaSession.includedGraphDependency(
       if (symbol is KaNamedFunctionSymbol && callable.valueParameters.isNotEmpty()) continue
       if (callable.receiver != null || callable.returnType.isUnitType) continue
       val source = symbol.psi ?: continue
+      recordAnnotations(this, symbol, source)
       bindings +=
         KaBinding.GraphDependency(
           pointerManager.createSmartPsiElementPointer(source),
@@ -190,6 +196,7 @@ internal fun KaSession.bindingContainerInput(
   pointerManager: SmartPointerManager,
   cacheDependencies: MutableSet<PsiFile>,
   graphId: GraphDeclarationId,
+  recordAnnotations: AnnotationDependencyRecorder,
 ): FactoryInputEntry {
   val bindings = mutableListOf<KaBinding>()
   val consumers = mutableListOf<ConsumerEntry>()
@@ -215,6 +222,7 @@ internal fun KaSession.bindingContainerInput(
         bindings,
         consumers,
         cacheDependencies,
+        recordAnnotations,
         requiresContainerInstance = true,
       )
     }
@@ -232,6 +240,7 @@ internal fun KaSession.bindingContainerInput(
       bindings,
       consumers,
       cacheDependencies,
+      recordAnnotations,
       requiresContainerInstance = false,
     )
   }
@@ -254,6 +263,7 @@ internal fun KaSession.bindingContainerInput(
         bindings,
         consumers,
         cacheDependencies,
+        recordAnnotations,
         requiresContainerInstance = false,
       )
     }
@@ -276,12 +286,18 @@ private fun KaSession.addIncludedContainerCallable(
   bindings: MutableList<KaBinding>,
   consumers: MutableList<ConsumerEntry>,
   cacheDependencies: MutableSet<PsiFile>,
+  recordAnnotations: AnnotationDependencyRecorder,
   requiresContainerInstance: Boolean,
 ) {
   val source = callable.symbol.psi ?: return
   source.containingFile?.let(cacheDependencies::add)
   val dataEntries = callable.bindingData(this, options, cacheDependencies::add)
   if (dataEntries.isEmpty()) return
+
+  // These keys are cached in the factory or dynamic graph's shard as well as the container's.
+  recordAnnotations(this, callable.symbol, source)
+  recordInputAnnotations(callable, recordAnnotations)
+
   val pointer = pointerManager.createSmartPsiElementPointer(source)
   val ownerDependency = containerKey.canonicalContextKey().takeIf { requiresContainerInstance }
   for (data in dataEntries) {

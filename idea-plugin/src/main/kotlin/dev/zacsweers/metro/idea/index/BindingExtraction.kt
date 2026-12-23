@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.idea.index
 
 import com.intellij.openapi.roots.ProjectFileIndex
+import com.intellij.psi.PsiElement
 import com.intellij.psi.PsiFile
 import com.intellij.psi.SmartPointerManager
 import com.intellij.psi.SmartPsiElementPointer
@@ -158,6 +159,20 @@ internal class CallableBindingView(
 ) {
   /** Context parameters come before value parameters, like in the source declaration. */
   val dependencyParameters: List<CallableParameterView> = contextParameters + valueParameters
+}
+
+/** Records the annotation declarations read by the file shard that owns a key. */
+internal typealias AnnotationDependencyRecorder = KaSession.(KaAnnotated, PsiElement?) -> Unit
+
+/** A binding can cache its inputs even when those inputs have no independent consumer. */
+internal fun KaSession.recordInputAnnotations(
+  callable: CallableBindingView,
+  recordAnnotations: AnnotationDependencyRecorder,
+) {
+  callable.receiver?.symbol?.let { recordAnnotations(this, it, it.psi) }
+  for (parameter in callable.dependencyParameters) {
+    recordAnnotations(this, parameter.symbol, parameter.symbol.psi)
+  }
 }
 
 /** Checks whether a callable belongs to its enclosing class's static scope. */
