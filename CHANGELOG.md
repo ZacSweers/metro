@@ -57,6 +57,7 @@ Changelog
 - **[FIR/IR]** Share a scoped class's instance across generated providers when a graph combines scopes. Factory names changed for scopes with one binding from that class. Recompile affected libraries and graphs together.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[IR]** Detect diverging generic providers when a graph extension checks its parent for suspend bindings.
 - **[IR]** Fix a compiler crash when `@Binds` supplies a concrete implementation of `Map`.
 - **[IR]** Fix a compiler crash when a `@Provides` default argument refers to `this` in an object binding container.
 - **[IR]** Fix a compiler crash when a `Map<Class<*>, V>` entry depends on a chunked set with `@ElementsIntoSet` contributions.
@@ -76,6 +77,7 @@ Changelog
 - **[IR]** Keep scoped contributions from generic binding containers in a graph extension's sets and maps.
 - **[IR]** Preserve `T & Any` in generic `@ContributesBinding` aliases from other modules.
 - **[IR]** Report a conflict when a contributed interface inherits the graph with different type arguments.
+- **[IR]** Report an error when injected dependencies keep expanding a generic type, such as `Node<T>` requesting `Node<List<T>>`.
 - **[IR]** Shorten dynamic graph class names when the enclosing class leaves too little room.
 - **[FIR/Circuit]** Report conflicting Circuit factory names when factories are generated entirely in IR.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.

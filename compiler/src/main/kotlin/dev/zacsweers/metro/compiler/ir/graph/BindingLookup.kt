@@ -320,6 +320,44 @@ internal class BindingLookup(
   val divergentDerivedBindings: Map<IrTypeKey, DivergentDerivedBinding>
     field: MutableMap<IrTypeKey, DivergentDerivedBinding> = mutableMapOf()
 
+  /** Each rejected class request and the class that kept growing below it. */
+  val expandingClassBindings: Map<IrTypeKey, ClassId>
+    field: MutableMap<IrTypeKey, ClassId> = mutableMapOf()
+
+  /** Check larger specializations and wide first inputs before the next substitution. */
+  private val smallestRequest = mutableMapOf<IrTypeKey, Int>()
+
+  /** Class-only lookahead leaves the graph's first requester and provider choices untouched. */
+  private val checkedExpansions = mutableSetOf<IrTypeKey>()
+
+  /** Avoid substituting an over-budget request again when no provider can match its next edge. */
+  private val providerClasses by irLazy {
+    buildSet {
+      bindingsCache.keys.mapNotNullTo(this) { it.classId }
+      lazyParentKeys.keys.mapNotNullTo(this) { it.classId }
+      genericBindingIndex.keys.mapTo(this) { it.classId }
+    }
+  }
+
+  /** A wide declaration mustn't let a different argument grow arbitrarily deep. */
+  private val declaredTypes by irLazy {
+    val declared =
+      bindingsCache.asSequence().filterNot { (key, binding) ->
+        binding is IrBinding.MembersInjected || key in derivedBindings
+      }
+    val outputs = declared.map { it.key } + lazyParentKeys.keys
+    val generic = genericBindingIndex.values.asSequence().flatten()
+    val sizes = outputs.map { it.type.classTypeSize() } + generic.map { it.patternSize }
+    var nodes = 0
+    var depth = 0
+    for (size in sizes) {
+      nodes = maxOf(nodes, size.nodes)
+      depth = maxOf(depth, size.depth)
+    }
+
+    ClassTypeSize(nodes, depth)
+  }
+
   /**
    * The key of the binding that first requested each key this lookup resolved. Roots map to null.
    * The binding stack only holds the current request, so the derived stage walks these links to see
@@ -412,6 +450,9 @@ internal class BindingLookup(
     ambiguousDerivedBindings.clear()
     overlappingDerivedBindings.clear()
     divergentDerivedBindings.clear()
+    expandingClassBindings.clear()
+    smallestRequest.clear()
+    checkedExpansions.clear()
     requesterKeys.clear()
   }
 
@@ -1115,6 +1156,15 @@ internal class BindingLookup(
       return emptySet()
     }
 
+    if (key.hasTypeArgs) {
+      val growing = checkClassExpansion(key, currentBindings, stack)
+      if (growing != null) {
+        expandingClassBindings[key] = growing
+        decisionCapture?.missing(contextKey, stack)
+        return emptySet()
+      }
+    }
+
     // Finally, fall back to the class-based lookup, which caches its result.
     val classBindings: Set<IrBinding> =
       lookupClassBinding(contextKey, currentBindings, stack)
@@ -1146,6 +1196,108 @@ internal class BindingLookup(
 
     decisionCapture?.selected(contextKey, stack, remappedBindings, classBindings)
     return remappedBindings
+  }
+
+  /** An exact binding or a matching provider ends the class-only path. */
+  context(context: IrMetroContext)
+  private fun IrTypeKey.hasProvider(): Boolean {
+    val registered = bindingsCache[this]
+    if (registered != null) {
+      return registered !is IrBinding.MembersInjected
+    }
+
+    if (this in lazyParentKeys) {
+      return true
+    }
+
+    val id = classId ?: return false
+    return genericBindingCandidatesFor(id, qualifier).any { it.inferTypeArguments(this) != null }
+  }
+
+  /**
+   * Check a growing specialization before a full factory remap can duplicate its arguments. Use
+   * private lookup caches so the real graph still selects providers and aliases in breadth-first
+   * order.
+   */
+  context(context: IrMetroContext)
+  private fun checkClassExpansion(
+    root: IrTypeKey,
+    currentBindings: ScatterMap<IrTypeKey, IrBinding>,
+    stack: IrBindingStack,
+  ): ClassId? {
+    if (root in checkedExpansions || root.hasStarArgument) {
+      return null
+    }
+
+    expandingClassBindings[root]?.let {
+      return it
+    }
+
+    val request = root.classRequest() ?: return null
+    val size = root.type.classTypeSize().nodes
+    val previous = smallestRequest[request.template]
+    if (previous == null || size <= previous) {
+      smallestRequest[request.template] = size
+      if (size <= EXTRA_TYPE_NODES) {
+        return null
+      }
+    }
+
+    val probe =
+      BindingLookup(
+        metroContext,
+        sourceGraph,
+        findClassFactory,
+        findMemberInjectors,
+        null,
+        bindingLookupCache,
+      )
+    val path = ClassExpansionPath(declaredTypes)
+
+    /** Resolve the declaration once for all its specializations in this walk. */
+    fun descend(request: ClassRequest) {
+      val template = IrContextualTypeKey(request.template)
+      val candidates = probe.lookupClassBinding(template, currentBindings, stack)
+      val binding = candidates.singleOrNull { it.typeKey == request.template } ?: return
+      if (binding !is IrBinding.InjectedClassBinding<*> && binding !is IrBinding.MembersInjected) {
+        return
+      }
+
+      val scope = binding.scope
+      if (scope != null && parentContext?.containsScope(scope) == true) {
+        return
+      }
+
+      path.push(request, binding)
+    }
+
+    descend(request)
+    while (true) {
+      val key = path.next() ?: break
+      if (key in currentBindings || key in checkedExpansions) {
+        continue
+      }
+
+      if (key.hasProvider() || key.hasStarArgument) {
+        continue
+      }
+
+      val child = key.classRequest() ?: continue
+      val grows =
+        path.grows(child) { dependency ->
+          // A provider can stop the next trip just after the key crosses the limit.
+          dependency.classId in providerClasses && child.substitute(dependency).hasProvider()
+        }
+      if (grows) {
+        return child.type.rawType().classId
+      }
+
+      descend(child)
+    }
+
+    // A failed probe may leave siblings unchecked. Cache only complete walks.
+    checkedExpansions += path.visited
+    return null
   }
 
   /**

@@ -55,7 +55,7 @@ internal class IrSuspendBindingValidator(
       IrBinding,
       IrBindingStack.Entry,
     > {
-    val analysis = SuspendBindingAnalysis(bindings::get)
+    val analysis = SuspendBindingAnalysis({ key, _ -> bindings[key] })
     val requests = buildList {
       for (accessor in node.accessors) {
         val declaration = accessor.metroFunction.ir

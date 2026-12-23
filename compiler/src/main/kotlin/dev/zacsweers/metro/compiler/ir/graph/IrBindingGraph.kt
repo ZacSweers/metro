@@ -230,7 +230,9 @@ internal class IrBindingGraph(
     val analysis =
       parentSuspendBindingAnalysis
         ?: SuspendBindingAnalysis(
-            findBinding = { findBinding(it, allowLookup = true) },
+            findBinding = { key, requester ->
+              findBinding(key, allowLookup = true, requestingKey = requester)
+            },
             currentGraphGeneration = { graphGeneration },
           )
           .also { parentSuspendBindingAnalysis = it }
@@ -409,7 +411,8 @@ internal class IrBindingGraph(
       onSortedKey = if (parentReader != null) ::recordAncestorBuild else null,
       // Rejected derivations get their own report in validateBindings.
       reportsMissingKeyElsewhere = { key ->
-        _bindingLookup?.divergentDerivedBindings?.containsKey(key) == true
+        _bindingLookup?.divergentDerivedBindings?.containsKey(key) == true ||
+          _bindingLookup?.expandingClassBindings?.containsKey(key) == true
       },
     )
 
@@ -585,19 +588,37 @@ internal class IrBindingGraph(
     return instanceKey in reservedContextKeys
   }
 
-  fun findBinding(key: IrTypeKey, allowLookup: Boolean = false): IrBinding? =
-    realGraph[key]
-      ?: run {
-        if (allowLookup) {
-          bindingLookup
-            .lookup(IrContextualTypeKey(key), realGraph.bindings, IrBindingStack.empty()) { _, _ ->
-              // handled separately
-            }
-            .firstOrNull()
-        } else {
-          null
-        }
+  /**
+   * A child can check suspend dependencies before this graph is populated. Generic providers need
+   * the same requester link here as during normal graph discovery.
+   */
+  fun findBinding(
+    key: IrTypeKey,
+    allowLookup: Boolean = false,
+    requestingKey: IrTypeKey? = null,
+  ): IrBinding? {
+    realGraph[key]?.let {
+      return it
+    }
+    if (!allowLookup) {
+      return null
+    }
+
+    val request = IrContextualTypeKey(key)
+    val stack =
+      if (requestingKey != null && !bindingLookup.hasNoGenericBindingCandidates) {
+        val entry = IrBindingStack.Entry.simpleTypeRef(request).withRequestingKey(requestingKey)
+        newBindingStack().apply { push(entry) }
+      } else {
+        IrBindingStack.empty()
       }
+
+    return bindingLookup
+      .lookup(request, realGraph.bindings, stack) { _, _ ->
+        // Duplicates are reported when this graph is sealed.
+      }
+      .firstOrNull()
+  }
 
   /**
    * The last key of each `@Binds` alias chain, stored for every key along a resolved chain. Child
@@ -811,7 +832,7 @@ internal class IrBindingGraph(
     bindings: ScatterMap<IrTypeKey, IrBinding>,
   ): IrTypeKey? {
     if (!metroContext.options.enableSuspendProviders) return null
-    val suspendKeys = SuspendBindingAnalysis(bindings::get).analyze(cycleKeys)
+    val suspendKeys = SuspendBindingAnalysis({ key, _ -> bindings[key] }).analyze(cycleKeys)
     return cycleKeys.firstOrNull { it in suspendKeys }
   }
 
@@ -1757,6 +1778,16 @@ internal class IrBindingGraph(
     reportAmbiguousDerivedBindings()
     reportDerivedBindingOverlaps()
     reportDivergentDerivedBindings()
+
+    // Siblings can reach the same growing class. Report it once.
+    for (id in
+      bindingLookup.expandingClassBindings.values.toSortedSet(compareBy { it.asString() })) {
+      val message =
+        "[${MetroDiagnosticId.GENERIC.fullId}] Resolving `${id.relativeClassName}` keeps requesting larger types. " +
+          "Check the injected dependencies or provide an explicit binding to end the chain."
+
+      reportError(node.sourceGraph, message, metroDiagnostics.METRO_ERROR)
+    }
 
     val suspendProvidersEnabled = metroContext.options.enableSuspendProviders
     var hasDirectSuspendBinding = false
