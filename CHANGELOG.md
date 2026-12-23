@@ -37,6 +37,7 @@ Changelog
 - **[Compiler]** Keep log and lookup entries from every session and fragment in a compilation.
 - **[Compiler]** Fix a crash when the IDE reported a different Kotlin version. Metro ignored `compiler-version` and `compiler-version-aliases` when creating diagnostics and reading IR annotations.
 - **[FIR]** Avoid re-entering supertype resolution when a factory returns a generic graph.
+- **[FIR]** Fix a compiler crash when a class inherits injected members from a generic ancestor.
 - **[FIR]** Fix a crash when a contributed interface has a nested class whose name starts with `MetroContribution`.
 - **[FIR]** Fix a crash when a graph extension and its contributed factory share multiple scopes.
 - **[FIR]** Fix a crash when Dagger's `@BindsOptionalOf` returns `Optional<*>` or `Optional<T>`.
