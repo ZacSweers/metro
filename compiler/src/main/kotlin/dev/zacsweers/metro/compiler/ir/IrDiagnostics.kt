@@ -147,9 +147,15 @@ internal fun <A : Any> IrMetroContext.reportCompat(
   var reportedSeverity = factory.severity
   val sourceElement = effectiveDeclaration?.sourceElement()
   if (effectiveDeclaration?.fileOrNull == null || sourceElement == null) {
-    // Report through message collector for now
-    // If we have a source element, report the diagnostic directly
-    if (sourceElement != null) {
+    // Apply the original diagnostic's warning level before switching reporting paths.
+    val effectiveSeverity =
+      with(compatContext) { factory.getEffectiveSeverityCompat(languageVersionSettings) }
+    if (effectiveSeverity == null) {
+      return
+    }
+
+    // Keep warnings on the collector so explicit warning levels survive -Werror.
+    if (sourceElement != null && effectiveSeverity == Severity.ERROR) {
       // TODO https://youtrack.jetbrains.com/issue/KT-83491
       // val sourcelessFactory = factory.asSourcelessFactory()
       val sourcelessFactory = metroDiagnostics.SOURCELESS_METRO_ERROR
@@ -174,12 +180,7 @@ internal fun <A : Any> IrMetroContext.reportCompat(
       }
       return
     }
-    // Apply configured warning levels before sending diagnostics to the collector.
-    val effectiveSeverity =
-      with(compatContext) { factory.getEffectiveSeverityCompat(languageVersionSettings) }
-    if (effectiveSeverity == null) {
-      return
-    }
+
     reportedSeverity = effectiveSeverity
     val severity = effectiveSeverity.convertSeverity()
     val location = effectiveDeclaration?.locationOrNull()
