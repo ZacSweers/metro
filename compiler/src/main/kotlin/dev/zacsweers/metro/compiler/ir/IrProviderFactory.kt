@@ -13,7 +13,6 @@ import dev.zacsweers.metro.compiler.ir.parameters.remapTypes
 import dev.zacsweers.metro.compiler.ir.transformers.factoryHelperDeclarationContainer
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
-import dev.zacsweers.metro.compiler.runIf
 import dev.zacsweers.metro.compiler.syntheticScopedQualifierName
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
@@ -460,9 +459,6 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
           annotationOwner,
           callableMetadata.function,
         )
-      val hasInstanceDependency =
-        callableMetadata.function.dispatchReceiverParameter != null &&
-          callableMetadata.function.parentClassOrNull?.isObject != true
 
       // Validate and optionally patch parameter types due to
       // https://github.com/ZacSweers/metro/issues/1556
@@ -471,35 +467,10 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
           factoryClass = clazz,
           helperOwner = clazz.factoryHelperDeclarationContainer(companionMode),
           newInstanceFunctionName = callableMetadata.newInstanceName!!.asString(),
-          signatureFunction = signatureFunction,
-          signatureParams = {
-            if (signatureCarrier == SignatureCarrier.MIRROR_FUNCTION) {
-              signatureFunction.parameters().nonDispatchParameters
-            } else {
-              callableMetadata.function.parameters().nonDispatchParameters
-            }
-          },
+          // The reconstructed signature restores the provider's dispatch receiver.
+          signatureFunction = callableMetadata.function,
           reportingFunction = callableMetadata.function,
-          signatureTypeParameters = {
-            if (signatureCarrier == SignatureCarrier.MIRROR_FUNCTION) {
-              signatureFunction.typeParameters
-            } else {
-              callableMetadata.function.typeParameters
-            }
-          },
-          primaryConstructorParamOffset =
-            if (hasInstanceDependency) {
-              1
-            } else {
-              0
-            },
-        ) {
-          it
-            .parameters()
-            .regularParameters
-            // Instance providers carry their owner as the first helper argument.
-            .runIf(hasInstanceDependency) { drop(1) }
-        }
+        )
 
       if (hadUnpatchedMismatch) {
         return null
@@ -512,6 +483,7 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
             callableMetadata.isPropertyAccessor,
             callableMetadata.function,
           )
+
       val lazyParams = irLazy { callableMetadata.function.parameters() }
       val computedInlinedValue =
         inlinedValue
