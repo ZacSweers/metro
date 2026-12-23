@@ -93,6 +93,7 @@ Changelog
 - **[Runtime]** Read `@ElementsIntoSet` collections after `@IntoSet` providers run, even with tracing or `Provider<Set<T>>`.
 - **[IDEA]** Apply `replaces` only in the scopes where the contribution declares it.
 - **[IDEA]** Clear stale Metro labels in Find Usages after source edits and graph refreshes.
+- **[IDEA]** Fix duplicate providers when a library contributes a binding container to multiple scopes in a graph.
 - **[IDEA]** Fix false unused warnings for graph lifecycle callbacks and Dagger’s `@BindsOptionalOf` declarations.
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
 - **[IDEA]** Invalid Metro options in one module no longer block indexing in other modules.

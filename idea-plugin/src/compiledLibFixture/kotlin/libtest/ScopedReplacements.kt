@@ -40,3 +40,17 @@ interface ScopedService
 @ContributesBinding(GeneratedApp::class)
 @ContributesBinding(GeneratedUser::class, replaces = [OriginalBindings::class])
 class ScopedServiceImpl : ScopedService
+
+abstract class CompanionApp
+
+abstract class CompanionUser
+
+/** The companion provides one binding through both container hints. */
+@BindingContainer
+@ContributesTo(CompanionApp::class)
+@ContributesTo(CompanionUser::class)
+interface CompanionBindings {
+  companion object {
+    @Provides fun count(): Int = 2
+  }
+}
