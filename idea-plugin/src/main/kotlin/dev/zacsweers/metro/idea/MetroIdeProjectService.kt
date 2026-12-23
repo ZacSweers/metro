@@ -12,6 +12,7 @@ import com.intellij.openapi.util.Key
 import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
+import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.circuit.CircuitClassIds
 import java.util.concurrent.atomic.AtomicReference
@@ -46,16 +47,12 @@ internal class MetroIdeModuleState(
 
 /** Lazily caches Metro annotation ClassId groups used by PSI/UAST checks. */
 internal class MetroIdeAnnotationClassIds(private val options: MetroOptions) {
-  val bindingContainerCallableAnnotations: Set<ClassId> by lazy {
-    buildSet {
-      addAll(options.bindsAnnotations)
-      addAll(options.providesAnnotations)
-      addAll(options.multibindsAnnotations)
-    }
-  }
+  val bindingContainerCallableAnnotations: Set<ClassId>
+    get() = options.bindingCallableAnnotations
 
   val functionAnnotations: Set<ClassId> by lazy {
-    functionAnnotations(options.injectAnnotations)
+    // Generated graphs call lifecycle hooks on graph members.
+    functionAnnotations(options.injectAnnotations) + MetroClassIds.lifecycleCallbacks
   }
 
   val topLevelFunctionAnnotations: Set<ClassId> by lazy {
