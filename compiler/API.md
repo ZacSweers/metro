@@ -141,7 +141,9 @@ class FactoryExtension : MetroCompilerExtension {
 }
 ```
 
-Use `firSessionComponent` to share discovery within a FIR session. Kotlin attaches components after it constructs the generators. Read them lazily in callbacks. A generator can receive callbacks before all annotations resolve. Retry incomplete lookups when more symbols become available. Register source checks with `firCheckers` and their diagnostics with `firDiagnostics`.
+Register session components, checkers and diagnostics in your Kotlin plugin's `FirExtensionRegistrar`. Install it from your `CompilerPluginRegistrar`.
+
+Session components let generators and checkers share discovery results. Kotlin attaches components after it constructs the generators. Read them lazily in callbacks. A generator can receive callbacks before all annotations resolve. Retry incomplete lookups when more symbols become available.
 
 Use `irDeclarations` for classes that FIR didn't generate in the selected mode. Each IR hook takes a factory for an `IrGenerationExtension`. Metro skips these factories in the IDE. All declaration generators run before any `irBodies` hook. Metro then indexes the module. Keep graph contribution queries read-only.
 

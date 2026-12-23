@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.hilt
 import dev.zacsweers.metro.compiler.api.MetroCompilerExtension
 import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
 import org.jetbrains.kotlin.builtins.StandardNames
+import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 
 /** Registers Hilt discovery and graph contributions for a single compilation. */
 public class HiltCompilerExtension : MetroCompilerExtension {
@@ -14,7 +15,7 @@ public class HiltCompilerExtension : MetroCompilerExtension {
     }
 
     arrayKey(HiltSymbols.InstallIn, StandardNames.DEFAULT_VALUE_PARAMETER)
-    firSessionComponent(::HiltSessionComponent)
+    firRegistrars += HiltFirExtensionRegistrar()
     firContributions { session -> session.hilt }
 
     if (options.generateClassesInIr) {
@@ -22,5 +23,11 @@ public class HiltCompilerExtension : MetroCompilerExtension {
     } else {
       firDeclarations { session -> HiltFirDeclarationExtension(session, options) }
     }
+  }
+}
+
+private class HiltFirExtensionRegistrar : FirExtensionRegistrar() {
+  override fun ExtensionRegistrarContext.configurePlugin() {
+    +::HiltSessionComponent
   }
 }

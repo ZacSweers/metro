@@ -54,18 +54,6 @@ internal class MetroFirExtensionRegistrar(
       +{ session: FirSession -> FirAccessorOverrideStatusTransformer(session) }
     }
 
-    for (component in extensions.components) {
-      +component
-    }
-
-    for (checker in extensions.checkers) {
-      +checker
-    }
-
-    for (container in extensions.diagnostics) {
-      registerDiagnosticContainers(container)
-    }
-
     // Register the composite declaration generator that includes external extensions
     +compositeDeclarationGenerator()
 

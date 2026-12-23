@@ -132,10 +132,14 @@ private class ContributionSnapshotChecker(session: FirSession) :
   private val snapshot by lazy {
     for (sourceSet in session.allSessions) {
       val builtIns = sourceSet.metroFirBuiltIns
+
       for (provider in builtIns.contributionProviders) {
-        if (provider is FirContributionProvider) {
-          provider.snapshotForIr()?.let(builtIns.extensions::addSnapshot)
+        if (provider !is FirContributionProvider) {
+          continue
         }
+
+        val snapshot = provider.snapshotForIr() ?: continue
+        builtIns.extensions.irContributions { snapshot }
       }
     }
   }

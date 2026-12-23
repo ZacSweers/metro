@@ -203,7 +203,13 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       if (!valid) return
     }
 
-    with(compatContext) { registerFirExtensionCompat(firRegistrar) }
+    with(compatContext) {
+      registerFirExtensionCompat(firRegistrar)
+
+      for (registrar in extensions.firRegistrars) {
+        registerFirExtensionCompat(registrar)
+      }
+    }
 
     if (!isIde) {
       val lookupTracker = configuration[CommonConfigurationKeys.LOOKUP_TRACKER]

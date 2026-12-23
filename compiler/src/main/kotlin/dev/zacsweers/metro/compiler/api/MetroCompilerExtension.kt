@@ -11,10 +11,8 @@ import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.checkers.KeyParameters
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
-import org.jetbrains.kotlin.diagnostics.KtDiagnosticsContainer
 import org.jetbrains.kotlin.fir.FirSession
-import org.jetbrains.kotlin.fir.analysis.extensions.FirAdditionalCheckersExtension
-import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
+import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
@@ -27,7 +25,7 @@ public fun interface MetroCompilerExtension {
   public fun MetroExtensionRegistrar.register()
 }
 
-/** Collects the hooks for one compilation before Kotlin creates its sessions. */
+/** Collects the hooks and contribution providers for one compilation. */
 public class MetroExtensionRegistrar
 internal constructor(
   public val options: MetroOptions,
@@ -36,36 +34,15 @@ internal constructor(
 ) {
   internal val classIds: ClassIds = ClassIds.fromOptions(options)
 
-  internal val components = mutableListOf<FirExtensionSessionComponent.Factory>()
-  internal val checkers = mutableListOf<FirAdditionalCheckersExtension.Factory>()
-  internal val diagnostics = mutableListOf<KtDiagnosticsContainer>()
+  internal val firRegistrars = mutableListOf<FirExtensionRegistrar>()
   internal val declarationFactories =
     mutableListOf<(FirSession) -> MetroFirDeclarationGenerationExtension>()
   internal val hintFactories = mutableListOf<(FirSession) -> FirContributionHintProvider>()
   private val firProviders = mutableListOf<(FirSession) -> ContributionProvider>()
-  private val snapshots = mutableListOf<ContributionProvider>()
   private val irProviders = mutableListOf<(IrPluginContext) -> ContributionProvider>()
   internal val arrayKeys = mutableMapOf<ClassId, KeyParameters>()
   private val declarations = mutableListOf<() -> IrGenerationExtension>()
   private val bodies = mutableListOf<() -> IrGenerationExtension>()
-
-  /**
-   * Share discovery results between FIR generators and checkers in one session. Kotlin attaches
-   * components after it constructs generators. Read them lazily inside generator callbacks.
-   */
-  public fun firSessionComponent(factory: FirExtensionSessionComponent.Factory) {
-    components += factory
-  }
-
-  /** Run the extension's source checks alongside Metro's. */
-  public fun firCheckers(factory: FirAdditionalCheckersExtension.Factory) {
-    checkers += factory
-  }
-
-  /** Register diagnostics reported by the extension's checkers. */
-  public fun firDiagnostics(container: KtDiagnosticsContainer) {
-    diagnostics += container
-  }
 
   /**
    * Generate declarations before Metro's own generators. Metro also collects hints from any
@@ -136,14 +113,10 @@ internal constructor(
   internal val hasFirProviders: Boolean
     get() = firProviders.isNotEmpty()
 
-  // Each platform checker has its own lazy initializer and appends to the same list.
-  @Synchronized
-  internal fun addSnapshot(snapshot: ContributionProvider) {
-    snapshots += snapshot
-  }
-
   internal fun createIrProviders(context: IrPluginContext): List<ContributionProvider> =
-    irProviders.map { it(context) } + snapshots
+    irProviders.map {
+      it(context)
+    }
 
   /** Register all declaration generators first, followed by the body generators. */
   internal fun registerIrExtensions(register: (IrGenerationExtension) -> Unit) {

@@ -4,6 +4,9 @@ package dev.zacsweers.metro.compiler.circuit
 
 import dev.zacsweers.metro.compiler.api.MetroCompilerExtension
 import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
+import dev.zacsweers.metro.compiler.compat.CompatContext
+import org.jetbrains.kotlin.fir.FirSession
+import org.jetbrains.kotlin.fir.extensions.FirExtensionRegistrar
 
 /** Registers the Circuit generators and checks selected for this compilation. */
 public class CircuitCompilerExtension : MetroCompilerExtension {
@@ -13,11 +16,7 @@ public class CircuitCompilerExtension : MetroCompilerExtension {
     }
 
     val compat = compatContext
-    val diagnostics = CircuitDiagnostics(compat)
-    firDiagnostics(diagnostics)
-    firSessionComponent { session -> CircuitSymbols.Fir(session, diagnostics, compat) }
-    firCheckers(::CircuitFirCheckers)
-    firCheckers(::CircuitSerializableFirCheckers)
+    firRegistrars += CircuitFirExtensionRegistrar(compat)
 
     if (options.generateCircuitFactoriesInFir) {
       firDeclarations { CircuitFirExtension(it, compat) }
@@ -44,5 +43,16 @@ public class CircuitCompilerExtension : MetroCompilerExtension {
 
     irBodies { CircuitIrExtension.create(classIds, compat) }
     irBodies { CircuitSerializableIrExtension.create(options.generateClassesInIr, compat) }
+  }
+}
+
+private class CircuitFirExtensionRegistrar(private val compat: CompatContext) :
+  FirExtensionRegistrar() {
+  override fun ExtensionRegistrarContext.configurePlugin() {
+    val diagnostics = CircuitDiagnostics(compat)
+    +{ session: FirSession -> CircuitSymbols.Fir(session, diagnostics, compat) }
+    +::CircuitFirCheckers
+    +::CircuitSerializableFirCheckers
+    registerDiagnosticContainers(diagnostics)
   }
 }
