@@ -354,7 +354,7 @@ internal class GraphMemberExtractor(
       val declaration = graphCallableReference(view, psi)
       for ((index, parameter) in view.valueParameters.withIndex()) {
         val source = parameter.symbol.psi as? KtElement ?: psi
-        val site = consumedSite(parameter.returnType, parameter.symbol, options)
+        val site = consumedSite(parameter.returnType, parameter.symbol, options, onDeclarationFile)
         recordRequestedType(this, parameter.returnType)
         recordAnnotations(this, parameter.symbol, source)
         target.consumers +=
@@ -428,7 +428,7 @@ internal class GraphMemberExtractor(
     target: GraphMemberTarget,
     isOptional: Boolean,
   ) {
-    val site = consumedSite(view.returnType, view.symbol, options)
+    val site = consumedSite(view.returnType, view.symbol, options, onDeclarationFile)
     recordRequestedType(this, view.returnType)
     target.consumers +=
       ConsumerEntry(
@@ -460,7 +460,7 @@ internal class GraphMemberExtractor(
       graphId?.classId
         ?: (declaration as? KtCallableDeclaration)?.containingClassOrObject?.containerClassId()
     var addedBinding = false
-    for (data in callable.bindingData(this, options)) {
+    for (data in callable.bindingData(this, options, onDeclarationFile)) {
       checkCanceled()
       val templates = target.bindingTemplates
       if (templates != null) {
@@ -567,12 +567,12 @@ internal class GraphMemberExtractor(
         ?: symbol.valueParameters.single().returnType
     val targetType = targetParameterType.fullyExpandedType as? KaClassType ?: return
     val targetSymbol = targetType.symbol as? KaNamedClassSymbol ?: return
-    for (owner in memberInjectOwners(targetSymbol, onDeclarationFile)) {
+    for (owner in memberInjectOwners(targetSymbol)) {
       checkCanceled()
       owner.classId?.let(injectedMemberOwnerIds::add)
     }
     for (site in
-      memberInjectSites(targetType, options) { dependencyType ->
+      memberInjectSites(targetType, options, onDeclarationFile) { dependencyType ->
         checkCanceled()
         recordRequestedType(this, dependencyType)
       }) {
@@ -615,6 +615,7 @@ internal class GraphMemberExtractor(
         symbol,
         type,
         options,
+        onDeclarationFile,
         containerId = containerId,
         graphId = graphId,
       )

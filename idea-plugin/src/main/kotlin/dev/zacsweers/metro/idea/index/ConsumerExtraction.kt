@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.idea.index
 
+import com.intellij.psi.PsiFile
 import com.intellij.psi.SmartPsiElementPointer
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.idea.model.ConsumerEntry
@@ -18,13 +19,14 @@ internal fun KaSession.dependencyConsumer(
   symbol: KaCallableSymbol,
   type: KaType,
   options: MetroOptions,
+  onDeclarationFile: (PsiFile) -> Unit,
   originClassId: ClassId? = null,
   contributionScopes: Set<ClassId> = emptySet(),
   containerId: ClassId? = null,
   memberOwnerClassId: ClassId? = null,
   graphId: GraphDeclarationId? = null,
 ): ConsumerEntry {
-  val site = consumedSite(type, symbol, options)
+  val site = consumedSite(type, symbol, options, onDeclarationFile)
   return ConsumerEntry(
     pointer,
     site.contextKey,
