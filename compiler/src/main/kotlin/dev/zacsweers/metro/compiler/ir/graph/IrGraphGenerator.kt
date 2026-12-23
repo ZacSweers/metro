@@ -59,6 +59,7 @@ import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import dev.zacsweers.metro.compiler.ir.transformers.addMemberInjection
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
+import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.usesKlib
 import dev.zacsweers.metro.compiler.ir.withIrBuilder
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
@@ -109,6 +110,7 @@ import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.properties
+import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.ir.util.statements
 import org.jetbrains.kotlin.load.java.JavaDescriptorVisibilities
 import org.jetbrains.kotlin.load.java.JvmAbi
@@ -397,6 +399,14 @@ internal class IrGraphGenerator(
       }
 
       trace("Generate lifecycle close") { lifecycle.implementClose() }
+
+      // Build all cross-shard reads with graph types before rebinding each shard's declarations.
+      if (graphClass.typeParameters.isNotEmpty() && propertyShards.size > 1) {
+        for (shard in propertyShards) {
+          val owner = shard.shardClass
+          owner.remapTypes(typeRemapperFor(owner.typeParameters.map { it.defaultType }, graphClass))
+        }
+      }
 
       // A collection can need its own shards even when all binding properties fit in the graph.
       val shardCount =
@@ -1049,13 +1059,19 @@ internal class IrGraphGenerator(
     propertyShards: List<Shard>,
     constructorStatements: MutableList<InitStatement>,
   ) {
+    val graphArguments = graphClass.typeParameters.map { it.defaultType }
+
     for (shard in propertyShards) {
       val shardField = shard.field ?: continue
+      val field = checkNotNull(shardField.backingField)
+
       constructorStatements.add { graphThisReceiver ->
         irSetField(
           irGet(graphThisReceiver),
-          shardField.backingField!!,
-          irCallConstructor(shard.shardClass.primaryConstructor!!.symbol, emptyList()).apply {
+          field,
+          irCallConstructor(shard.shardClass.primaryConstructor!!.symbol, graphArguments).apply {
+            type = field.type
+
             // Pass graph instance if shard needs it for cross-shard access
             if (shard.graphParam != null) {
               arguments[0] = irGet(graphThisReceiver)
