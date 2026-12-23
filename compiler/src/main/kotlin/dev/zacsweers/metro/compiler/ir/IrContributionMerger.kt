@@ -57,6 +57,7 @@ import org.jetbrains.kotlin.name.ClassId
 internal class IrContributionMerger(
   metroContext: IrMetroContext,
   private val contributionData: IrContributionData,
+  private val extensionContributions: IrExtensionContributions.Factory,
 ) : IrMetroContext by metroContext {
 
   // All cache access stays on the main compiler thread.
@@ -146,7 +147,7 @@ internal class IrContributionMerger(
       return this
     }
 
-    val resolver = IrExtensionContributions(this@IrContributionMerger, graphType, caller)
+    val resolver = extensionContributions.create(graphType.requireSimpleType(caller), caller)
     val combined = supertypes.toSortedSet(supertypes.comparator())
     for (existing in supertypes) {
       val id = existing.rawType().classIdOrFail

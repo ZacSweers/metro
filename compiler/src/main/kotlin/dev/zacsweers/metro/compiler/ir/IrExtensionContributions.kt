@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir
 
+import dev.zacsweers.metro.Assisted
+import dev.zacsweers.metro.AssistedInject
 import dev.zacsweers.metro.compiler.ExtensionSupertypes
 import dev.zacsweers.metro.compiler.api.GraphContribution
 import dev.zacsweers.metro.compiler.boundError
@@ -17,12 +19,13 @@ import org.jetbrains.kotlin.ir.util.isSubtypeOf
 import org.jetbrains.kotlin.name.ClassId
 
 /** Resolves each contribution against the graph as implemented at this call site. */
+@AssistedInject
 internal class IrExtensionContributions(
   context: IrMetroContext,
-  graph: IrType,
-  private val caller: IrDeclaration,
+  @Assisted graph: IrSimpleType,
+  @Assisted private val caller: IrDeclaration,
 ) : ExtensionSupertypes<IrType>(), IrMetroContext by context {
-  private val parameters = (graph as? IrSimpleType)?.arguments.orEmpty()
+  private val parameters = graph.arguments
 
   init {
     addInheritedTypes(graph, graph.rawType().classIdOrFail)

@@ -136,6 +136,7 @@ internal constructor(
   internal val hasFirProviders: Boolean
     get() = firProviders.isNotEmpty()
 
+  // Each platform checker has its own lazy initializer and appends to the same list.
   @Synchronized
   internal fun addSnapshot(snapshot: ContributionProvider) {
     snapshots += snapshot
