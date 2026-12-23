@@ -41,7 +41,9 @@ Changelog
 - **[FIR]** Fix an `INTERFACE_WITH_SUPERCLASS` error when a graph excludes a nested binding container.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[IR]** Detect diverging generic providers when a graph extension checks its parent for suspend bindings.
 - **[IR]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
+- **[IR]** Report an error when injected dependencies keep expanding a generic type, such as `Node<T>` requesting `Node<List<T>>`.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.
