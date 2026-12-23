@@ -31,7 +31,6 @@ import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
 import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.qualifierAnnotation
-import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.renderSourceLocation
@@ -488,7 +487,9 @@ internal class BindingGraphGenerator(
             // Track as locally declared for unused key reporting
             bindingLookup.trackDeclaredKey(paramTypeKey)
 
-            val rawType = creatorParam.type.rawType()
+            // A factory input can be a graph type parameter. Only classes can alias a graph.
+            val rawType = creatorParam.type.rawTypeOrNull() ?: return@forEach
+
             // Add the original type too as an alias
             val regularGraph = rawType.sourceGraphIfMetroGraph
             if (regularGraph != rawType) {

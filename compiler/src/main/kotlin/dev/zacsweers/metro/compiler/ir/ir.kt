@@ -22,6 +22,7 @@ import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ifNotEmpty
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
+import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.factoryArgumentSlots
@@ -2363,11 +2364,17 @@ internal fun typeRemapperFor(
 
   return typeRemapperFor(
     buildMap {
-      typeParameterOwners.forEach { owner ->
+      // Extensions copy their parent's parameters in order. Inherited bindings can still
+      // reference any ancestor's copy when we emit a shard or a switching provider.
+      fun addOwner(owner: IrTypeParametersContainer) {
         owner.typeParameters.zip(concreteTypes).forEach { (parameter, concreteType) ->
           put(parameter.symbol, concreteType)
         }
+
+        (owner as? IrClass)?.generatedGraphExtensionData?.parentGraph?.let(::addOwner)
       }
+
+      typeParameterOwners.forEach(::addOwner)
     },
   )
 }

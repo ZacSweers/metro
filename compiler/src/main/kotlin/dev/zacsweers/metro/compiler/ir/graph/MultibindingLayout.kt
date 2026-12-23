@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.graph.sharding.MultibindingShards
 import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardBinding
+import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
@@ -87,7 +88,8 @@ internal fun ValidationResult.multibindingLayout(
     }
   }
 
-  val children =
+  // Collect child reads only when a helper can be shared.
+  val children by irLazy {
     ChildCollectionReads.collect(
       parent = node,
       context = bindings,
@@ -96,6 +98,7 @@ internal fun ValidationResult.multibindingLayout(
       children = childValidationResults,
       tracing = tracing,
     )
+  }
 
   // Reserve property helpers first, then accessor helpers in declaration order.
   val ordered = mutableSetOf<IrContextualTypeKey>()
@@ -128,10 +131,15 @@ internal fun ValidationResult.multibindingLayout(
     // A self-contained shard has no path to an ancestor graph.
     val hasGraph = shard == null || shards[shard].needsGraph
     val parent = bindings.takeIf { hasAncestor && hasGraph }
-    val genericReceiver = shard == null && node.metroGraphOrFail.typeParameters.isNotEmpty()
-    val canShare = !genericReceiver && use.property?.switchingId == null
 
-    val childReads = children.takeIf { canShare }
+    // A generic graph can share helpers only through a shard.
+    val genericReceiver = shard == null && node.metroGraphOrFail.typeParameters.isNotEmpty()
+    val childReads =
+      if (genericReceiver || use.property?.switchingId != null) {
+        null
+      } else {
+        children
+      }
 
     fun chunks(entries: List<IrTypeKey>) =
       placement.chunks(receiver, collection, entries, parent, childReads)

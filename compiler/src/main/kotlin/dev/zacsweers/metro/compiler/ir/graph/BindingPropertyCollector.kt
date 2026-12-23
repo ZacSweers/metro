@@ -287,9 +287,12 @@ internal class BindingPropertyCollector(
 
       // These can use switching providers
       is MembersInjected,
-      is CustomWrapper,
+      is CustomWrapper -> true
+
+      // A parent's provider can capture other factories. None of them should retain the child
+      // when the parent can supply the same binding and dependencies.
       is ConstructorInjected,
-      is Provided -> true
+      is Provided -> !graph.canBuildInParent(binding.typeKey)
     }
   }
 

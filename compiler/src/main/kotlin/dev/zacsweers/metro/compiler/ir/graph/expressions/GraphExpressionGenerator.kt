@@ -40,6 +40,7 @@ import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider as wrapTypeInPr
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
+import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.letIf
@@ -943,27 +944,28 @@ private constructor(
       val extensionImpl = bindingPropertyContext.graphExtensionImpls.getValue(binding.typeKey)
       val accessor = suspendAccessor ?: binding.accessor
 
-      if (options.enableGraphImplClassAsReturnType) {
-        // This is probably not the right spot to change the return type, but the IrClass
-        // implementation is not exposed otherwise.
-        accessor.returnType = extensionImpl.defaultType
-      }
-
       checkAccessorRunsInit(extensionImpl, accessor)
 
       // The innermost provider runs the constructor when the wrapper is invoked.
       val canSuspend = suspendAccessor != null || contextualTypeKey.isWrappedInSuspendProvider
-      irCreateExtension(
+      val creation =
+        irCreateExtension(
           extensionImpl,
           receiverScope.graph(thisReceiver),
           canSuspend,
           accessor.regularParameters,
         )
-        .toTargetType(
-          actual = AccessType.INSTANCE,
-          contextualTypeKey = contextualTypeKey,
-          bindingKind = binding.diagnosticTypeName,
-        )
+      if (options.enableGraphImplClassAsReturnType) {
+        // This is probably not the right spot to change the return type, but the IrClass
+        // implementation is not exposed otherwise.
+        accessor.returnType = creation.type
+      }
+
+      creation.toTargetType(
+        actual = AccessType.INSTANCE,
+        contextualTypeKey = contextualTypeKey,
+        bindingKind = binding.diagnosticTypeName,
+      )
     }
 
   /** Every creator passes the owning graph first, even from a shard or a sibling. */
@@ -973,7 +975,10 @@ private constructor(
     isSuspendCreator: Boolean,
     factoryParameters: List<IrValueParameter> = emptyList(),
   ): IrExpression {
-    val construction = irCallConstructor(child.primaryConstructor!!.symbol, emptyList())
+    // A sibling can request the child through an alias. Its parent supplies the type arguments.
+    val typeArguments = owner.type.requireSimpleType().arguments.map { it.typeOrFail }
+    val construction = irCallConstructor(child.primaryConstructor!!.symbol, typeArguments)
+    construction.type = child.typeWith(typeArguments)
     construction.arguments[0] = owner
 
     // Only factory methods supply additional instance parameters.
@@ -1000,15 +1005,13 @@ private constructor(
           )
 
       val constructor = factoryImpl.primaryConstructor!!
-      val parameters = constructor.parameters()
-      irCallConstructor(
-          constructor.symbol,
-          binding.accessor.typeParameters.map { it.defaultType },
-        )
+      val typeArguments = node.metroGraphOrFail.typeParameters.map { it.defaultType }
+      irCallConstructor(constructor.symbol, typeArguments)
         .apply {
-          // Pass the parent graph instance
-          val graphBinding =
-            bindingGraph.requireBinding(parameters.regularParameters.single().typeKey)
+          type = factoryImpl.typeWith(typeArguments)
+
+          // Lookup uses the parent key recorded before the factory copied its type parameters.
+          val graphBinding = bindingGraph.requireBinding(binding.dependencies.single().typeKey)
           arguments[0] =
             generateBindingCode(
               graphBinding,

@@ -217,10 +217,10 @@ internal class GraphNodes(
     private val graphExtensions = mutableMapOf<IrTypeKey, MutableList<GraphExtensionAccessor>>()
     private val injectors = mutableListOf<InjectorFunction>()
     private val includedGraphNodes = mutableMapOf<IrTypeKey, GraphNode>()
-    // A static child uses a star projection to refer to an unspecialized parent.
+    // Rebuilding a generic parent for a grandchild must preserve its star-projected lookup key.
     private val graphTypeKey =
       IrTypeKey(
-        if (metroGraph?.typeParameters?.isNotEmpty() == true) {
+        if (this.metroGraph?.typeParameters?.isNotEmpty() == true) {
           graphDeclaration.symbol.starProjectedType
         } else {
           graphDeclaration.typeWith()

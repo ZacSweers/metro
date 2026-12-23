@@ -69,7 +69,7 @@ import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
-import org.jetbrains.kotlin.ir.types.starProjectedType
+import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.addChild
 import org.jetbrains.kotlin.ir.util.addFakeOverrides
@@ -172,10 +172,12 @@ internal class SyntheticGraphGenerator(
         }
         .apply {
           // An accessor returning Factory<String> fixes the type of the generated override.
-          if (method.factoryType != null) {
-            superTypes = listOf(method.factoryType)
-          } else {
-            superTypes = listOf(factoryInterface.symbol.defaultType)
+          superTypes = listOf(method.factoryType ?: factoryInterface.symbol.defaultType)
+
+          // A static extension factory passes its own copy of the graph arguments to the child.
+          if (hasParentGraph) {
+            typeParameters = copyTypeParametersFrom(parentGraph)
+          } else if (method.factoryType == null) {
             typeParameters = copyTypeParametersFrom(factoryInterface)
           }
 
@@ -194,7 +196,7 @@ internal class SyntheticGraphGenerator(
         if (hasParentGraph) {
           addValueParameter(
             name = parentGraph.parentGraphParamName,
-            type = parentGraph.symbol.starProjectedType,
+            type = parentGraph.symbol.typeWithParameters(factoryImpl.typeParameters),
           )
         }
 
@@ -271,6 +273,10 @@ internal class SyntheticGraphGenerator(
     graphImpl.contributionDecisions = contributions?.contributionDecisions
 
     graphImpl.apply {
+      if (parentGraph != null) {
+        typeParameters = copyTypeParametersFrom(parentGraph)
+      }
+
       createThisReceiverParameter()
 
       // Add a @DependencyGraph(...) annotation
@@ -303,11 +309,11 @@ internal class SyntheticGraphGenerator(
         isFakeOverride = true
       }
       .apply {
-        // Static children capture the parent instance without referencing its type parameters.
+        // Each static extension owns the type parameters used to read its parent.
         if (parentGraph != null) {
           addValueParameter(
             parentGraph.parentGraphParamName.decapitalizeUS(),
-            parentGraph.symbol.starProjectedType,
+            parentGraph.symbol.typeWithParameters(graphImpl.typeParameters),
             Origins.ParentGraphParam,
           )
         }
