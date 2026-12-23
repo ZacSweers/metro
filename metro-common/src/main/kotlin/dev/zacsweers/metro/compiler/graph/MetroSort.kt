@@ -311,7 +311,8 @@ public fun analyze(input: AnalysisInput, ensureActive: () -> Unit = {}): Analysi
  *    the common case where one `Provider<T>` breaks a cycle.
  * 4. If the only candidate failed, return empty. Otherwise, try all candidates together. Return
  *    empty if a cycle remains because no combination of deferrals can break it.
- * 5. Try the remaining candidates alone in priority order. The first successful candidate wins.
+ * 5. Try the remaining candidates alone in priority order. Skip candidates outside the last failed
+ *    search's path. The first successful candidate wins.
  * 6. Remove candidates in reverse priority order while the remaining graph stays acyclic. This
  *    keeps preferred candidates and ensures that every remaining candidate is necessary.
  *
@@ -420,10 +421,15 @@ private fun findMinimalDeferralSet(
 
   for (index in 1..sortedCandidates.lastIndex) {
     ensureActive()
+    val candidate = sortedCandidates[index]
+    if (!cycleChecker.mayBreakLastCycle(candidate)) {
+      continue
+    }
+
     singleDeferral.clear()
-    singleDeferral.set(sortedCandidates[index])
+    singleDeferral.set(candidate)
     if (cycleChecker.isAcyclicWith(singleDeferral)) {
-      return intArrayOf(vertices[sortedCandidates[index]])
+      return intArrayOf(vertices[candidate])
     }
   }
 
@@ -432,7 +438,7 @@ private fun findMinimalDeferralSet(
   var remainingCount = sortedCandidates.size
   for (index in sortedCandidates.lastIndex downTo 0) {
     ensureActive()
-    // Every single candidate was already tested, so two remaining candidates are both necessary.
+    // Both remaining candidates are necessary because no singleton can break every cycle.
     if (remainingCount == 2) {
       break
     }

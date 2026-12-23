@@ -67,6 +67,12 @@ internal class IntCycleChecker(
   }
 
   /**
+   * A failed check leaves a cycle on the DFS stack. A single deferral must remove an edge on that
+   * cycle. The stack can also contain vertices on the way to the cycle.
+   */
+  fun mayBreakLastCycle(vertex: Int): Boolean = cycleStart == NO_VERTEX || inStack[vertex]
+
+  /**
    * Returns one cycle in traversal order, or null if there is none. Each vertex appears once.
    *
    * The failed traversal leaves its active path in the frames. The cycle is the part of that path
