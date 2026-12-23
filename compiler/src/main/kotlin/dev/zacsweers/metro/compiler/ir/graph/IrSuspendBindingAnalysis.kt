@@ -18,19 +18,20 @@ import org.jetbrains.kotlin.ir.types.IrType
  * lets its behavior be tested with small fake bindings instead of compiler IR.
  *
  * Child graphs can query their parent before the parent graph is sealed. The same analysis instance
- * therefore accepts more bindings as the parent grows and updates its earlier answers. Final graph
- * validation uses these rules after the full binding set is available.
+ * therefore accepts more bindings as the parent grows and updates its earlier answers. The parent
+ * uses the requester to detect divergent generic providers. Final graph validation uses these rules
+ * after the full binding set is available.
  *
  * Reading a multibinding's dependencies freezes its current set of contributions. The graph
  * prevents later contributions from being added, so the dependency edges cached here remain valid.
  */
 internal class SuspendBindingAnalysis(
-  findBinding: (IrTypeKey) -> IrBinding?,
+  findBinding: (key: IrTypeKey, requestingKey: IrTypeKey?) -> IrBinding?,
   currentGraphGeneration: () -> Int = { 0 },
 ) {
   internal val rules =
     SuspendBindingRules<IrType, IrTypeKey, IrContextualTypeKey, IrBinding>(
-      findBinding = findBinding,
+      findBinding = { key -> findBinding(key, null) },
       bindingCanPassThrough = { binding, dependency ->
         binding is IrBinding.GraphDependency && binding.canPassThrough(dependency)
       },
@@ -38,7 +39,7 @@ internal class SuspendBindingAnalysis(
 
   private val worklist =
     SuspendBindingWorklist(
-      findBinding = { key, _ -> findBinding(key) },
+      findBinding = findBinding,
       bindingIsSuspend = { it.isSuspend },
       skipDependencyTraversal = { it is IrBinding.AssistedFactory },
       rules = rules,
