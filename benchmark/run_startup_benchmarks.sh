@@ -13,6 +13,9 @@ cd "$SCRIPT_DIR"
 # Source common utilities
 source "$SCRIPT_DIR/benchmark-utils.sh"
 
+# Older refs checked out during comparisons may predate the selector.
+JMH_SELECTOR=$(<"$SCRIPT_DIR/select_startup_jmh.jq")
+
 # Output directory
 RESULTS_DIR="startup-benchmark-results"
 TIMESTAMP=$(date +"%Y%m%d_%H%M%S")
@@ -1290,35 +1293,44 @@ run_android_benchmark() {
     run_android_benchmark_only "$mode"
 }
 
-# Extract JMH score from results
+# Fresh timing runs require JSON. Historical reports may only have a JMH text log.
 validate_jmh_result_file() {
     local results_file="$1"
     local description="$2"
-    if ! jq -e '
-        [
-          .[]
-          | select(.benchmark | endswith(".graphCreationAndInitialization"))
-          | select(.primaryMetric.scoreUnit == "ms/op")
-          | select(.primaryMetric.score | type == "number")
-        ]
-        | length == 1
-    ' "$results_file" > /dev/null 2>&1; then
-        print_error "Missing or invalid JMH score for $description in $results_file"
+    local score
+    if ! score=$(extract_jmh_score "$results_file" "${3:-run}") || [ -z "$score" ]; then
+        print_error "Missing or invalid JMH score for $description in $results_file" >&2
         return 1
     fi
 }
 
+# An absent mode has no score. A present JSON result must pass the same checks as a fresh run.
 extract_jmh_score() {
     local results_file="$1"
-    if [ -f "$results_file" ]; then
-        # Extract score from JSON results (average time in ms)
-        if command -v jq &> /dev/null; then
-            jq -r '.[0].primaryMetric.score // empty' "$results_file" 2>/dev/null || echo ""
-        else
-            # Fallback: grep from text output
-            grep -oP 'graphCreationAndInitialization\s+avgt\s+\d+\s+\K[\d.]+' "$results_file" 2>/dev/null || echo ""
-        fi
+    local context="${2:-report}"
+    if [ "$context" = report ] && [ "$BINARY_METRICS_ONLY" = true ]; then
+        return 0
     fi
+
+    if [ -e "$results_file" ] || [ "$context" = run ]; then
+        jq -ser "$JMH_SELECTOR | .primaryMetric.score" "$results_file"
+        return
+    fi
+
+    # Format: StartupBenchmark.graphCreationAndInitialization  avgt   10  0.329 ± 0.090  ms/op
+    local log score
+    for log in "${results_file%/*}/results.txt" "${results_file%/*}/jmh-output.txt"; do
+        if [ -f "$log" ]; then
+            score=$(awk '
+                $1 ~ /(^|[.])graphCreationAndInitialization$/ && $2 == "avgt" { score = $4 }
+                END { print score }
+            ' "$log") || return 1
+            if [ -n "$score" ]; then
+                echo "$score"
+                return
+            fi
+        fi
+    done
 }
 
 # Extract Android macrobenchmark score from results
@@ -1364,6 +1376,7 @@ validate_result_completeness() {
     local base_dir="$1"
     local benchmark_type="$2"
     local modes="$3"
+    local context="${4:-run}"
     local failed=false
 
     IFS=',' read -ra VALIDATION_MODES <<< "$modes"
@@ -1379,15 +1392,8 @@ validate_result_completeness() {
                     print_error "Incomplete JVM JAR metrics for $mode in $jvm_dir"
                     failed=true
                 fi
-            else
-                local jvm_score=""
-                if [ -f "$jvm_dir/results.json" ]; then
-                    jvm_score=$(extract_jmh_score "$jvm_dir/results.json")
-                fi
-                if [ -z "$jvm_score" ]; then
-                    print_error "Missing JVM JMH score for $mode in $jvm_dir/results.json"
-                    failed=true
-                fi
+            elif ! validate_jmh_result_file "$jvm_dir/results.json" "$mode JVM" "$context"; then
+                failed=true
             fi
         fi
 
@@ -1398,12 +1404,7 @@ validate_result_completeness() {
                 failed=true
             fi
             if [ "$BINARY_METRICS_ONLY" != true ]; then
-                local r8_score=""
-                if [ -f "$r8_dir/results.json" ]; then
-                    r8_score=$(extract_jmh_score "$r8_dir/results.json")
-                fi
-                if [ -z "$r8_score" ]; then
-                    print_error "Missing R8 JMH score for $mode in $r8_dir/results.json"
+                if ! validate_jmh_result_file "$r8_dir/results.json" "$mode R8 JVM" "$context"; then
                     failed=true
                 fi
             fi
@@ -1482,29 +1483,12 @@ Graph creation and initialization time (lower is better):
 EOF
 
     # Collect JVM results
-    local baseline_jvm_score=""
-    if [ -f "$RESULTS_DIR/${TIMESTAMP}/jvm_${baseline_mode}/results.json" ]; then
-        baseline_jvm_score=$(extract_jmh_score "$RESULTS_DIR/${TIMESTAMP}/jvm_${baseline_mode}/results.json")
-    fi
+    local baseline_jvm_score
+    baseline_jvm_score=$(extract_jmh_score "$RESULTS_DIR/${TIMESTAMP}/jvm_${baseline_mode}/results.json") || return 1
 
     for mode in "${MODE_ARRAY[@]}"; do
-        local jvm_dir="$RESULTS_DIR/${TIMESTAMP}/jvm_${mode}"
-        local score=""
-
-        # Try to get score from JSON first, then text output
-        if [ -f "$jvm_dir/results.json" ]; then
-            score=$(extract_jmh_score "$jvm_dir/results.json")
-        fi
-
-        # Fallback: parse from results.txt or jmh-output.txt
-        if [ -z "$score" ] && [ -f "$jvm_dir/results.txt" ]; then
-            # Format: StartupBenchmark.graphCreationAndInitialization  avgt   10  0.329 ± 0.090  ms/op
-            score=$(grep 'graphCreationAndInitialization' "$jvm_dir/results.txt" 2>/dev/null | awk '{print $4}' || echo "")
-        fi
-        if [ -z "$score" ] && [ -f "$jvm_dir/jmh-output.txt" ]; then
-            # Parse from the summary line at the end
-            score=$(grep 'graphCreationAndInitialization' "$jvm_dir/jmh-output.txt" 2>/dev/null | grep 'avgt' | tail -1 | awk '{print $4}' || echo "")
-        fi
+        local score
+        score=$(extract_jmh_score "$RESULTS_DIR/${TIMESTAMP}/jvm_${mode}/results.json") || return 1
 
         # Calculate comparison
         local comparison="-"
@@ -1537,14 +1521,8 @@ EOF
     fi
 
     if [ "$has_r8_results" = true ]; then
-        local baseline_jvm_r8_score=""
-        local r8_dir="$RESULTS_DIR/${TIMESTAMP}/jvm-r8_${baseline_mode}"
-        if [ -f "$r8_dir/results.json" ]; then
-            baseline_jvm_r8_score=$(extract_jmh_score "$r8_dir/results.json")
-        fi
-        if [ -z "$baseline_jvm_r8_score" ] && [ -f "$r8_dir/jmh-output.txt" ]; then
-            baseline_jvm_r8_score=$(grep 'graphCreationAndInitialization' "$r8_dir/jmh-output.txt" 2>/dev/null | grep 'avgt' | tail -1 | awk '{print $4}' || echo "")
-        fi
+        local baseline_jvm_r8_score
+        baseline_jvm_r8_score=$(extract_jmh_score "$RESULTS_DIR/${TIMESTAMP}/jvm-r8_${baseline_mode}/results.json") || return 1
 
         cat >> "$summary_file" << EOF
 
@@ -1562,14 +1540,8 @@ EOF
                 continue
             fi
 
-            local r8_score=""
-            if [ -f "$jvm_r8_dir/results.json" ]; then
-                r8_score=$(extract_jmh_score "$jvm_r8_dir/results.json")
-            fi
-            if [ -z "$r8_score" ] && [ -f "$jvm_r8_dir/jmh-output.txt" ]; then
-                r8_score=$(grep 'graphCreationAndInitialization' "$jvm_r8_dir/jmh-output.txt" 2>/dev/null | grep 'avgt' | tail -1 | awk '{print $4}' || echo "")
-            fi
-
+            local r8_score
+            r8_score=$(extract_jmh_score "$jvm_r8_dir/results.json") || return 1
             if [ -z "$r8_score" ]; then
                 continue
             fi
@@ -1811,7 +1783,7 @@ generate_non_ref_html_report() {
     print_header "Generating HTML Report"
 
     local json_data
-    json_data=$(build_non_ref_benchmark_json "$benchmark_type")
+    json_data=$(build_non_ref_benchmark_json "$benchmark_type") || return 1
 
     cat > "$html_file" << 'HTMLHEAD'
 <!DOCTYPE html>
@@ -2267,17 +2239,8 @@ build_non_ref_benchmark_json() {
             if [ "$first_mode" = false ]; then echo ","; fi
             first_mode=false
 
-            local score=""
-            local jvm_dir="$RESULTS_DIR/${TIMESTAMP}/jvm_${mode}"
-            if [ -f "$jvm_dir/results.json" ]; then
-                score=$(extract_jmh_score "$jvm_dir/results.json")
-            fi
-            if [ -z "$score" ] && [ -f "$jvm_dir/results.txt" ]; then
-                score=$(grep 'graphCreationAndInitialization' "$jvm_dir/results.txt" 2>/dev/null | awk '{print $4}' || echo "")
-            fi
-            if [ -z "$score" ] && [ -f "$jvm_dir/jmh-output.txt" ]; then
-                score=$(grep 'graphCreationAndInitialization' "$jvm_dir/jmh-output.txt" 2>/dev/null | grep 'avgt' | tail -1 | awk '{print $4}' || echo "")
-            fi
+            local score
+            score=$(extract_jmh_score "$RESULTS_DIR/${TIMESTAMP}/jvm_${mode}/results.json") || return 1
 
             echo '        {'
             echo '          "framework": "'"$mode_name"'",'
@@ -2328,17 +2291,8 @@ build_non_ref_benchmark_json() {
                     *) continue ;;
                 esac
 
-                local score=""
-                local jvm_r8_dir="$RESULTS_DIR/${TIMESTAMP}/jvm-r8_${mode}"
-                if [ -f "$jvm_r8_dir/results.json" ]; then
-                    score=$(extract_jmh_score "$jvm_r8_dir/results.json")
-                fi
-                if [ -z "$score" ] && [ -f "$jvm_r8_dir/results.txt" ]; then
-                    score=$(grep 'graphCreationAndInitialization' "$jvm_r8_dir/results.txt" 2>/dev/null | awk '{print $4}' || echo "")
-                fi
-                if [ -z "$score" ] && [ -f "$jvm_r8_dir/jmh-output.txt" ]; then
-                    score=$(grep 'graphCreationAndInitialization' "$jvm_r8_dir/jmh-output.txt" 2>/dev/null | grep 'avgt' | tail -1 | awk '{print $4}' || echo "")
-                fi
+                local score
+                score=$(extract_jmh_score "$RESULTS_DIR/${TIMESTAMP}/jvm-r8_${mode}/results.json") || return 1
 
                 # Skip if no R8 results for this mode
                 if [ -z "$score" ]; then
@@ -2640,54 +2594,16 @@ run_benchmarks_for_ref() {
         print_error "No modes were run for $ref_label"
         return 1
     fi
-    validate_result_completeness "$ref_dir" "$benchmark_type" "$completed_modes"
+    validate_result_completeness "$ref_dir" "$benchmark_type" "$completed_modes" || return 1
     print_success "Completed benchmarks for $ref_label"
 }
 
-# Extract JMH score for a ref
+# Both JVM targets write the same JMH result format under the ref directory.
 extract_jmh_score_for_ref() {
     local ref_label="$1"
     local mode="$2"
-    local jvm_dir="$RESULTS_DIR/${TIMESTAMP}/${ref_label}/jvm_${mode}"
-    local score=""
-
-    # Try to get score from JSON first, then text output
-    if [ -f "$jvm_dir/results.json" ]; then
-        score=$(extract_jmh_score "$jvm_dir/results.json")
-    fi
-
-    # Fallback: parse from results.txt or jmh-output.txt
-    if [ -z "$score" ] && [ -f "$jvm_dir/results.txt" ]; then
-        score=$(grep 'graphCreationAndInitialization' "$jvm_dir/results.txt" 2>/dev/null | awk '{print $4}' || echo "")
-    fi
-    if [ -z "$score" ] && [ -f "$jvm_dir/jmh-output.txt" ]; then
-        score=$(grep 'graphCreationAndInitialization' "$jvm_dir/jmh-output.txt" 2>/dev/null | grep 'avgt' | tail -1 | awk '{print $4}' || echo "")
-    fi
-
-    echo "$score"
-}
-
-# Extract JMH R8 score for a ref
-extract_jmh_r8_score_for_ref() {
-    local ref_label="$1"
-    local mode="$2"
-    local jvm_dir="$RESULTS_DIR/${TIMESTAMP}/${ref_label}/jvm-r8_${mode}"
-    local score=""
-
-    # Try to get score from JSON first, then text output
-    if [ -f "$jvm_dir/results.json" ]; then
-        score=$(extract_jmh_score "$jvm_dir/results.json")
-    fi
-
-    # Fallback: parse from results.txt or jmh-output.txt
-    if [ -z "$score" ] && [ -f "$jvm_dir/results.txt" ]; then
-        score=$(grep 'graphCreationAndInitialization' "$jvm_dir/results.txt" 2>/dev/null | awk '{print $4}' || echo "")
-    fi
-    if [ -z "$score" ] && [ -f "$jvm_dir/jmh-output.txt" ]; then
-        score=$(grep 'graphCreationAndInitialization' "$jvm_dir/jmh-output.txt" 2>/dev/null | grep 'avgt' | tail -1 | awk '{print $4}' || echo "")
-    fi
-
-    echo "$score"
+    local target="${3:-jvm}"
+    extract_jmh_score "$RESULTS_DIR/${TIMESTAMP}/${ref_label}/${target}_${mode}/results.json"
 }
 
 # Extract Android macro score for a ref
@@ -2762,8 +2678,6 @@ generate_comparison_summary() {
     done
 
     # Get ref2 baseline scores for comparisons with modes that only ran on ref1.
-    local ref2_baseline_jvm_score=$(extract_jmh_score_for_ref "$ref2_label" "$baseline_mode")
-    local baseline_jvm_r8_score2=$(extract_jmh_r8_score_for_ref "$ref2_label" "$baseline_mode")
     local ref2_baseline_macro_score=$(extract_android_macro_score_for_ref "$ref2_label" "$baseline_mode")
     local ref2_baseline_micro_score=$(extract_android_micro_score_for_ref "$ref2_label" "$baseline_mode")
 
@@ -2794,7 +2708,10 @@ The Koin benchmarks deserve a couple notes because the work is not exactly like-
 EOF
 
     if [ "$benchmark_type" = "jvm" ] || [ "$benchmark_type" = "all" ]; then
-        local baseline_jvm_score1=$(extract_jmh_score_for_ref "$ref1_label" "$baseline_mode")
+        local ref2_baseline_jvm_score
+        ref2_baseline_jvm_score=$(extract_jmh_score_for_ref "$ref2_label" "$baseline_mode") || return 1
+        local baseline_jvm_score1
+        baseline_jvm_score1=$(extract_jmh_score_for_ref "$ref1_label" "$baseline_mode") || return 1
         local baseline_jvm_score2="$ref2_baseline_jvm_score"
         if [ -z "$baseline_jvm_score2" ]; then
             baseline_jvm_score2="$baseline_jvm_score1"
@@ -2810,7 +2727,8 @@ Graph creation and initialization time (lower is better):
 EOF
 
         for mode in "${MODE_ARRAY[@]}"; do
-            local score1=$(extract_jmh_score_for_ref "$ref1_label" "$mode")
+            local score1
+            score1=$(extract_jmh_score_for_ref "$ref1_label" "$mode") || return 1
 
             # Check if this mode was run on ref2
             local mode_ran_on_ref2=false
@@ -2826,7 +2744,7 @@ EOF
 
             if [ "$mode_ran_on_ref2" = true ]; then
                 # Mode was run on ref2, use its result
-                score2=$(extract_jmh_score_for_ref "$ref2_label" "$mode")
+                score2=$(extract_jmh_score_for_ref "$ref2_label" "$mode") || return 1
                 if [ -n "$score2" ]; then
                     display2="$score2 ms"
                 fi
@@ -2881,7 +2799,10 @@ EOF
         done
 
         if [ "$has_r8_results" = true ]; then
-            local baseline_jvm_r8_score1=$(extract_jmh_r8_score_for_ref "$ref1_label" "$baseline_mode")
+            local baseline_jvm_r8_score2
+            baseline_jvm_r8_score2=$(extract_jmh_score_for_ref "$ref2_label" "$baseline_mode" jvm-r8) || return 1
+            local baseline_jvm_r8_score1
+            baseline_jvm_r8_score1=$(extract_jmh_score_for_ref "$ref1_label" "$baseline_mode" jvm-r8) || return 1
             if [ -z "$baseline_jvm_r8_score2" ]; then
                 baseline_jvm_r8_score2="$baseline_jvm_r8_score1"
             fi
@@ -2896,7 +2817,8 @@ Graph creation and initialization time with R8 optimization (lower is better):
 EOF
 
             for mode in "${MODE_ARRAY[@]}"; do
-                local score1=$(extract_jmh_r8_score_for_ref "$ref1_label" "$mode")
+                local score1
+                score1=$(extract_jmh_score_for_ref "$ref1_label" "$mode" jvm-r8) || return 1
 
                 # Skip if no R8 results for this mode
                 if [ -z "$score1" ] && ! mode_was_run_for_ref "$ref2_label" "$mode" "jvm-r8"; then
@@ -2916,7 +2838,7 @@ EOF
                 local diff="-"
 
                 if [ "$mode_ran_on_ref2" = true ]; then
-                    score2=$(extract_jmh_r8_score_for_ref "$ref2_label" "$mode")
+                    score2=$(extract_jmh_score_for_ref "$ref2_label" "$mode" jvm-r8) || return 1
                     if [ -n "$score2" ]; then
                         display2="$score2 ms"
                     fi
@@ -3507,7 +3429,8 @@ EOF
     IFS=',' read -ra MODE_ARRAY <<< "$MODES"
 
     if [ "$benchmark_type" = "jvm" ] || [ "$benchmark_type" = "all" ]; then
-        local baseline_jvm_score=$(extract_jmh_score_for_ref "$ref_label" "$baseline_mode")
+        local baseline_jvm_score
+        baseline_jvm_score=$(extract_jmh_score_for_ref "$ref_label" "$baseline_mode") || return 1
 
         cat >> "$summary_file" << EOF
 ## JVM Benchmarks (JMH)
@@ -3519,7 +3442,8 @@ Graph creation and initialization time (lower is better):
 EOF
 
         for mode in "${MODE_ARRAY[@]}"; do
-            local score=$(extract_jmh_score_for_ref "$ref_label" "$mode")
+            local score
+            score=$(extract_jmh_score_for_ref "$ref_label" "$mode") || return 1
             local display="${score:-N/A}"
             local vs_baseline="—"
 
@@ -3550,7 +3474,8 @@ EOF
         done
 
         if [ "$has_r8_results" = true ]; then
-            local baseline_jvm_r8_score=$(extract_jmh_r8_score_for_ref "$ref_label" "$baseline_mode")
+            local baseline_jvm_r8_score
+            baseline_jvm_r8_score=$(extract_jmh_score_for_ref "$ref_label" "$baseline_mode" jvm-r8) || return 1
 
             cat >> "$summary_file" << EOF
 ## JVM Benchmarks - R8 Minified (JMH)
@@ -3562,7 +3487,8 @@ Graph creation and initialization time with R8 optimization (lower is better):
 EOF
 
             for mode in "${MODE_ARRAY[@]}"; do
-                local score=$(extract_jmh_r8_score_for_ref "$ref_label" "$mode")
+                local score
+                score=$(extract_jmh_score_for_ref "$ref_label" "$mode" jvm-r8) || return 1
 
                 # Skip if no R8 results for this mode
                 if [ -z "$score" ]; then
@@ -3754,10 +3680,11 @@ build_startup_benchmark_json() {
             if [ "$first_mode" = false ]; then echo ","; fi
             first_mode=false
 
-            local score1=$(extract_jmh_score_for_ref "$ref1_label" "$mode")
+            local score1
+            score1=$(extract_jmh_score_for_ref "$ref1_label" "$mode") || return 1
             local score2=""
             if [ -n "$ref2_label" ]; then
-                score2=$(extract_jmh_score_for_ref "$ref2_label" "$mode")
+                score2=$(extract_jmh_score_for_ref "$ref2_label" "$mode") || return 1
             fi
 
             echo '        {'
@@ -3815,10 +3742,11 @@ build_startup_benchmark_json() {
                     *) continue ;;
                 esac
 
-                local score1=$(extract_jmh_r8_score_for_ref "$ref1_label" "$mode")
+                local score1
+                score1=$(extract_jmh_score_for_ref "$ref1_label" "$mode" jvm-r8) || return 1
                 local score2=""
                 if [ -n "$ref2_label" ]; then
-                    score2=$(extract_jmh_r8_score_for_ref "$ref2_label" "$mode")
+                    score2=$(extract_jmh_score_for_ref "$ref2_label" "$mode" jvm-r8) || return 1
                 fi
 
                 # Skip if no R8 results for this mode in either ref
@@ -4167,7 +4095,7 @@ generate_html_report() {
 
     # Build JSON data
     local json_data
-    json_data=$(build_startup_benchmark_json "$ref1_label" "$ref2_label" "$modes" "$benchmark_type")
+    json_data=$(build_startup_benchmark_json "$ref1_label" "$ref2_label" "$modes" "$benchmark_type") || return 1
 
     # Generate HTML
     cat > "$html_file" << 'HTMLHEAD'
@@ -5042,7 +4970,7 @@ run_single() {
     run_benchmarks_for_ref "$SINGLE_REF" "$benchmark_type" "$ref_label" false "$use_current_state"
 
     # Generate summary
-    generate_single_summary "$ref_label" "$benchmark_type"
+    generate_single_summary "$ref_label" "$benchmark_type" || return 1
 
     print_final_results "$RESULTS_DIR/${TIMESTAMP}"
 }
@@ -5128,7 +5056,7 @@ run_compare() {
     run_benchmarks_for_ref "$COMPARE_REF2" "$benchmark_type" "$ref2_label" true
 
     # Generate comparison summary
-    generate_comparison_summary "$ref1_label" "$ref2_label" "$benchmark_type"
+    generate_comparison_summary "$ref1_label" "$ref2_label" "$benchmark_type" || return 1
 
     print_final_results "$RESULTS_DIR/${TIMESTAMP}"
 
@@ -5256,8 +5184,8 @@ main() {
             ;;
         summary)
             # Just regenerate the summary from existing results
-            validate_result_completeness "$RESULTS_DIR/${TIMESTAMP}" "$COMPARE_BENCHMARK_TYPE" "$MODES"
-            generate_summary "$COMPARE_BENCHMARK_TYPE"
+            validate_result_completeness "$RESULTS_DIR/${TIMESTAMP}" "$COMPARE_BENCHMARK_TYPE" "$MODES" report || return 1
+            generate_summary "$COMPARE_BENCHMARK_TYPE" || return 1
             print_final_results "$RESULTS_DIR/${TIMESTAMP}"
             ;;
         single)
@@ -5278,4 +5206,6 @@ main() {
     esac
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi
