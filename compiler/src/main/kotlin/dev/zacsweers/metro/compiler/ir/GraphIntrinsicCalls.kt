@@ -90,7 +90,7 @@ internal class GraphIntrinsicCalls(symbols: Symbols, private val headerMode: Boo
   }
 
   fun lowerEach(lower: (IrDeclaration, Boolean) -> Unit) {
-    // The first call determines a shared dynamic graph's owner and constructor parameter order.
+    // The first call determines a shared dynamic graph's owner and visibility.
     // Inline calls must make the same choice when Kotlin omits other bodies from a header.
     inlineOwners.forEach { lower(it, true) }
     inlineOwners.clear()
