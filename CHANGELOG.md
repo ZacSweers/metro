@@ -90,6 +90,7 @@ Changelog
 - **[IR]** Suspend creators now await graph extension cleanup if the parent closes during synchronous initialization.
 - **[Runtime]** Read `@ElementsIntoSet` collections after `@IntoSet` providers run, even with tracing or `Provider<Set<T>>`.
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
+- **[IDEA]** Keep array component types and dimensions when matching qualifiers and map keys.
 - **[IDEA]** Refresh bindings and requests after edits to qualifiers, scopes, map keys or nested annotation defaults.
 - **[IDEA]** Refresh generic binding matches when a type argument gains or loses a supertype.
 - **[FIR/Circuit]** Report conflicting Circuit factory names when factories are generated entirely in IR.
