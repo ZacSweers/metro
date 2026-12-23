@@ -9,16 +9,11 @@ message DependencyGraphProto {
   // Required boolean "isGraph"
   bool is_graph = 1;
 
-  // Provider factory entries with extended metadata
-  // If is_graph is true, this includes _all_ inherited classes' factories too
+  // Each graph or container records its own provider factories.
   repeated ProviderFactoryProto provider_factories = 2;
 
-  // Set of accessor callable names (strings)
-  repeated string accessor_callable_names = 3;
-
-  // Bit field to represent which accessor indices are multibindings
-  // Stored as multiple 32-bit integers to support >32 accessors
-  repeated int32 multibinding_accessor_indices = 4;
+  // Consumers discover accessors on the graph declaration.
+  reserved 3, 4;
 
   // Set of all transitively included binding container class IDs (strings)
   repeated string included_binding_containers = 5;
