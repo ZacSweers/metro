@@ -5844,6 +5844,64 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
   }
 
+  fun testLibraryDefiniteGenericContributionUsesNullableFallback() {
+    checkDefiniteGenericContribution("AliasWithFallback", nullable = listOf("FallbackEncoder"))
+  }
+
+  fun testLibraryDefiniteGenericContributionAliasRejectsNullable() {
+    checkDefiniteGenericContribution(
+      "AliasAlone",
+      nullable = emptyList(),
+      nonNull = "NonNullEncoder",
+    )
+  }
+
+  fun testLibraryDefiniteGenericContributionProviderRejectsNullable() {
+    checkDefiniteGenericContribution(
+      "ProviderAlone",
+      nullable = emptyList(),
+      nonNull = "ProvidedEncoder",
+    )
+  }
+
+  /** A compiled `Encoder<T & Any>` can only satisfy the non-null request. */
+  private fun checkDefiniteGenericContribution(
+    scope: String,
+    nullable: List<String>,
+    nonNull: String? = null,
+  ) {
+    project.setMetroOptions(MetroDerivedBindingResolutionTest.DERIVED_BINDINGS_OPTION)
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.Encoder
+          import libtest.$scope
+
+          @DependencyGraph($scope::class)
+          interface AppGraph {
+            val nullable: Encoder<String?>
+            val nonNull: Encoder<String>
+          }
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+
+      fun implementations(name: String): List<String?> {
+        val consumer = checkNotNull(index.consumerEntryAt(declarations.property(name)))
+        return index.resolveConsumer(consumer).perContext.values.single().map {
+          it.implementationName
+        }
+      }
+
+      assertEquals(nullable, implementations("nullable"))
+      if (nonNull != null) {
+        assertEquals(listOf(nonNull), implementations("nonNull"))
+      }
+    }
+  }
+
   fun testRepeatedLibraryAliasesKeepTheirOwnPriorities() {
     module.withMetroLibFixtureLibrary {
       val file =

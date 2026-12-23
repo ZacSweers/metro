@@ -276,6 +276,7 @@ tasks.named<KotlinJvmCompile>("compileCompiledLibFixtureKotlin") {
   val pluginId = libs.versions.pluginId.get()
   val options =
     listOf(
+      "enable-derived-bindings=true",
       "generate-contribution-hints-in-fir=true",
       "generate-classes-in-ir=true",
       "generate-contribution-providers=true",

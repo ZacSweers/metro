@@ -43,6 +43,7 @@ Changelog
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IDEA]** Apply `replaces` only in the scopes where the contribution declares it.
 - **[IDEA]** Fix duplicate providers when a library contributes a binding container to multiple scopes in a graph.
+- **[IDEA]** Preserve `T & Any` when resolving generic contributions from compiled libraries.
 - **[IDEA]** Show and validate extensions contributed in the module that creates a dynamic graph.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
