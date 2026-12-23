@@ -18,14 +18,21 @@ class CompilerExtensionTest {
     checkExtension(FirConsumerProject())
   }
 
-  private fun checkExtension(consumer: MetroProject) {
-    val compilerVersion = System.getProperty("metro.buildKotlinVersion")
-    val plugin = ExtensionProject(compilerVersion).gradleProject
+  @Test
+  fun `a separately compiled plugin generates a factory used by a graph`() {
+    checkExtension(FactoryConsumerProject(), FactoryExtensionProject())
+  }
+
+  private fun checkExtension(
+    consumer: AppProject,
+    extension: ExtensionProject = EntryPointExtensionProject(),
+  ) {
+    val plugin = extension.gradleProject
     val services = plugin.rootDir.resolve("src/main/resources/META-INF/services")
     services.mkdirs()
     services
       .resolve("dev.zacsweers.metro.compiler.api.MetroCompilerExtension")
-      .writeText("test.EntryPointExtension\n")
+      .writeText("test.${extension.serviceName}\n")
 
     build(plugin.rootDir, ":jar")
 
@@ -39,8 +46,10 @@ class CompilerExtensionTest {
   }
 
   // Compile the extension against Metro's Kotlin metadata even when the app uses an older compiler.
-  private class ExtensionProject(private val compilerVersion: String) :
-    MetroProject(multiplatform = false, reportsEnabled = false, kotlinVersion = compilerVersion) {
+  private abstract class ExtensionProject(
+    val serviceName: String,
+    private val compilerVersion: String = System.getProperty("metro.buildKotlinVersion"),
+  ) : MetroProject(multiplatform = false, reportsEnabled = false, kotlinVersion = compilerVersion) {
 
     override fun StringBuilder.onBuildScript() {
       appendLine(
@@ -54,7 +63,9 @@ class CompilerExtensionTest {
           .trimIndent(),
       )
     }
+  }
 
+  private class EntryPointExtensionProject : ExtensionProject("EntryPointExtension") {
     override fun sources() =
       listOf(
         source(
@@ -86,6 +97,89 @@ class CompilerExtensionTest {
       )
   }
 
+  private class FactoryExtensionProject : ExtensionProject("FactoryExtension") {
+    override fun sources() =
+      listOf(
+        source(
+          """
+        import dev.zacsweers.metro.compiler.api.*
+        import dev.zacsweers.metro.compiler.api.fir.MetroFirDeclarationGenerationExtension
+        import dev.zacsweers.metro.compiler.compat.CompatContext
+        import org.jetbrains.kotlin.GeneratedDeclarationKey
+        import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
+        import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
+        import org.jetbrains.kotlin.backend.common.lower.DeclarationIrBuilder
+        import org.jetbrains.kotlin.fir.FirSession
+        import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
+        import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
+        import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+        import org.jetbrains.kotlin.fir.types.constructClassLikeType
+        import org.jetbrains.kotlin.ir.builders.*
+        import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+        import org.jetbrains.kotlin.ir.symbols.UnsafeDuringIrConstructionAPI
+        import org.jetbrains.kotlin.name.CallableId
+        import org.jetbrains.kotlin.name.ClassId
+        import org.jetbrains.kotlin.name.Name
+
+        private val message = ClassId.fromString("test/Message")
+        private val create = CallableId(ClassId.fromString("test/Message.Companion"), Name.identifier("create"))
+        private object FactoryKey : GeneratedDeclarationKey()
+
+        class FactoryExtension : MetroCompilerExtension {
+          override fun MetroExtensionRegistrar.register() {
+            firDeclarations { FactoryDeclaration(it, compatContext) }
+            irBodies { FactoryBody(compatContext) }
+          }
+        }
+
+        private class FactoryDeclaration(session: FirSession, private val compat: CompatContext) :
+          MetroFirDeclarationGenerationExtension(session) {
+          override fun getCallableNamesForClass(
+            classSymbol: FirClassSymbol<*>,
+            context: MemberGenerationContext,
+          ): Set<Name> {
+            return if (classSymbol.classId == create.classId) {
+              setOf(create.callableName)
+            } else {
+              emptySet()
+            }
+          }
+
+          override fun generateFunctions(
+            callableId: CallableId,
+            context: MemberGenerationContext?,
+          ): List<FirNamedFunctionSymbol> {
+            if (context == null || callableId != create) {
+              return emptyList()
+            }
+
+            val function = with(compat) {
+              createMemberFunction(context.owner, FactoryKey, create.callableName, message.constructClassLikeType())
+            }
+            return listOf(function.symbol as FirNamedFunctionSymbol)
+          }
+        }
+
+        private class FactoryBody(private val compat: CompatContext) : IrGenerationExtension {
+          @OptIn(UnsafeDuringIrConstructionAPI::class)
+          override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
+            val finder = with(compat) { pluginContext.finderForSourceCompat(moduleFragment.files.single()) }
+            val function = finder.findFunctions(create).single()
+            val constructor = finder.findConstructors(message).single()
+
+            function.owner.body = DeclarationIrBuilder(pluginContext, function).irBlockBody {
+              val instance = irCallConstructor(constructor, emptyList())
+              instance.arguments[0] = irString("OK")
+              +irReturn(instance)
+            }
+          }
+        }
+        """,
+          includeDefaultImports = false,
+        ),
+      )
+  }
+
   private abstract class AppProject : MetroProject(multiplatform = false, reportsEnabled = false) {
     override fun StringBuilder.onBuildScript() {
       appendLine(
@@ -101,6 +195,29 @@ class CompilerExtensionTest {
           .trimIndent(),
       )
     }
+  }
+
+  private class FactoryConsumerProject : AppProject() {
+    override fun sources() =
+      listOf(
+        source(
+          """
+        class Message(val text: String) {
+          companion object
+        }
+
+        @DependencyGraph
+        interface Graph {
+          val message: Message
+
+          @Provides fun provideMessage(): Message = Message.create()
+        }
+
+        fun main(): String = createGraph<Graph>().message.text
+        """,
+          "Main",
+        ),
+      )
   }
 
   private class FirConsumerProject : AppProject() {
