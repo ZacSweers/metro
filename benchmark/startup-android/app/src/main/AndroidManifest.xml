@@ -28,12 +28,17 @@
             android:shell="true"
             android:enabled="true" />
 
+        <!-- Macrobenchmark's connected profiler expects its own trace output path. -->
+        <receiver
+            android:name="androidx.tracing.profiler.ConnectedProfilerTracingReceiver"
+            tools:node="remove" />
+
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
             android:exported="false"
             tools:node="merge">
-            <!-- Use BenchmarkApplication's TraceDriver when adb flushes traces. -->
+            <!-- BenchmarkApplication owns the driver for Metro traces. -->
             <meta-data
                 android:name="androidx.tracing.profiler.ConnectedProfilerTracingInitializer"
                 android:value="androidx.startup"
