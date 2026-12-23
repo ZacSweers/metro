@@ -13,6 +13,8 @@ Changelog
 - **[FIR]** Starting with Kotlin `2.5.20-dev-7612`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-8861`, other compiler plugins can add members to Metro's generated graph companions.
+- **[IR]** Omit the ID and dispatch check from switching providers with one binding.
+- **[IR]** Skip redundant provider fields for constructor arguments in switching providers.
 - **[IR]** `Metro/MissingBinding` now points out when a direct graph extension declares the requested binding.
 - **[IR]** Build `Map<K, Provider<V>>` on demand for direct requests.
 - **[IR]** Allocate fewer graph shards by filling gaps left by dependency cycles and provider adapters.
