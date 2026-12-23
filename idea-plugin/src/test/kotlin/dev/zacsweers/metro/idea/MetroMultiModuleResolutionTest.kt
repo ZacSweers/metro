@@ -12,6 +12,7 @@ import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.roots.ModuleOrderEntry
 import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.ProjectRootModificationTracker
+import com.intellij.psi.PsiAnnotationMethod
 import com.intellij.psi.PsiDocumentManager
 import com.intellij.psi.PsiManager
 import com.intellij.psi.SmartPointerManager
@@ -42,12 +43,16 @@ import java.util.IdentityHashMap
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
+import org.jetbrains.kotlin.analysis.api.analyze
+import org.jetbrains.kotlin.analysis.api.permissions.allowAnalysisOnEdt
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModuleProvider
 import org.jetbrains.kotlin.config.CompilerSettings
 import org.jetbrains.kotlin.idea.facet.KotlinFacetType
 import org.jetbrains.kotlin.idea.facet.initializeIfNeeded
 import org.jetbrains.kotlin.idea.serialization.updateCompilerArguments
 import org.jetbrains.kotlin.idea.workspaceModel.KotlinFacetBridgeFactory
+import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedDeclaration
 import org.jetbrains.kotlin.psi.KtObjectDeclaration
@@ -2127,6 +2132,42 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
 
     assertTrue(session.resolveConsumer(unrelated).candidateBindings.isEmpty())
     assertEquals(listOf(local), session.consumersFor(provider))
+  }
+
+  fun testJavaAnnotationDefaultsUseTheRequestingModule() {
+    val uses =
+      listOf("app", "bridge").associateWith { module ->
+        fixture.addFileToProject(
+          "$module/shared/Route.java",
+          """
+          package shared;
+
+          public @interface Route {
+            String value() default "$module";
+          }
+          """
+            .trimIndent(),
+        )
+
+        fixture.addFileToProject("$module/test/Use.kt", "package test\n@shared.Route class Use")
+          as KtFile
+      }
+
+    IndexingTestUtil.waitUntilIndexesAreReady(fixture.project)
+    val id = ClassId.topLevel(FqName("shared.Route"))
+
+    // Call the Java fallback directly so a successful UAST lookup can't mask a scope leak.
+    for ((module, use) in uses) {
+      val defaultValue = allowAnalysisOnEdt {
+        analyze(use) {
+          val type = checkNotNull(findJavaAnnotationClass(id))
+          val method = type.methods.filterIsInstance<PsiAnnotationMethod>().single()
+          method.defaultValue?.text
+        }
+      }
+
+      assertEquals("\"$module\"", defaultValue)
+    }
   }
 
   fun testSameFqnGraphsInUnrelatedModulesKeepTheirOwnAccessors() {
