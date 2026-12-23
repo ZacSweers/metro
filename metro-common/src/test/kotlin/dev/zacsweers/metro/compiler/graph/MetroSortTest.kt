@@ -592,6 +592,40 @@ class MetroSortTest : TraceScope by TraceScope.noop() {
   }
 
   @Test
+  fun `traversal visits grow linearly for two linked provider rings`() {
+    fun sortChecks(size: Int): Int {
+      val middle = size / 2
+      val adjacency = sortedMapOf<Int, SortedSet<Int>>()
+
+      repeat(size) { vertex ->
+        adjacency[vertex] = sortedSetOf((vertex + size - 1) % size)
+      }
+
+      // Close each half of the ring to make two cycles in one component.
+      adjacency.getValue(0) += middle - 1
+      adjacency.getValue(middle) += size - 1
+
+      val preferred = setOf(1, middle + 1)
+      var checks = 0
+      val result =
+        metroSort(
+          fullAdjacency = adjacency,
+          isDeferrable = { _, _ -> true },
+          isImplicitlyDeferrable = preferred::contains,
+          onCycle = { fail("Deferring one binding in each ring breaks every cycle") },
+          ensureActive = { checks++ },
+        )
+
+      assertEquals(preferred, result.deferredTypes)
+      return checks
+    }
+
+    val smaller = sortChecks(128)
+    val larger = sortChecks(256)
+    assertTrue(larger < smaller * 3, "Traversal checks grew from $smaller to $larger")
+  }
+
+  @Test
   fun `a sole deferral candidate can still leave a hard cycle`() {
     val adjacency =
       sortedMapOf(
