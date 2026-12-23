@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798005520366,
+  "lastUpdate": 1798005574651,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31640,6 +31640,62 @@ window.BENCHMARK_DATA = {
             "value": 18204.834,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -2.32%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d9e6559b~1",
+          "message": "[before] Place multibinding helpers during graph layout (#3",
+          "timestamp": "2026-12-23T00:03:11-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d9e6559b2a0c6387ed782224783b9d0a1c337a1a"
+        },
+        "date": 1798005574651,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15982.807,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d9e6559b2a0c6387ed782224783b9d0a1c337a1a",
+          "message": "[after] Place multibinding helpers during graph layout (#3",
+          "timestamp": "2026-12-23T00:03:11-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d9e6559b2a0c6387ed782224783b9d0a1c337a1a"
+        },
+        "date": 1798005574652,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15517.810000000001,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -2.91%"
           }
         ]
       }

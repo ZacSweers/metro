@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798005520207,
+  "lastUpdate": 1798005574447,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -31640,6 +31640,62 @@ window.BENCHMARK_DATA = {
             "value": 0.06865310971780474,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: +0.26%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d9e6559b~1",
+          "message": "[before] Place multibinding helpers during graph layout (#3",
+          "timestamp": "2026-12-23T00:03:11-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d9e6559b2a0c6387ed782224783b9d0a1c337a1a"
+        },
+        "date": 1798005574447,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06358092152558473,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d9e6559b2a0c6387ed782224783b9d0a1c337a1a",
+          "message": "[after] Place multibinding helpers during graph layout (#3",
+          "timestamp": "2026-12-23T00:03:11-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d9e6559b2a0c6387ed782224783b9d0a1c337a1a"
+        },
+        "date": 1798005574448,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06448215197830034,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +1.42%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
