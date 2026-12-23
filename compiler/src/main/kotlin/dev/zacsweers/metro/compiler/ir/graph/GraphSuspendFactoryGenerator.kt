@@ -14,11 +14,13 @@ import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.buildBlockBody
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
+import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter.AssistedParameterKey.Companion.toAssistedParameterKey
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
+import dev.zacsweers.metro.compiler.ir.parameters.remapTypes
 import dev.zacsweers.metro.compiler.ir.parametersAsProviderArguments
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
@@ -270,6 +272,25 @@ internal class GraphSuspendFactoryGenerator(
   ): NestedSuspendFactory =
     cache.getOrPut(binding.typeKey) { generateAssistedImpl(binding, injectors, buildTargetCall) }
 
+  /** Resolve declared and inherited member types before choosing the factory's provider fields. */
+  private fun memberInjections(
+    target: IrBinding.ConstructorInjected,
+    injectors: List<MemberInjectClass>,
+  ): List<Pair<IrSimpleFunction, Parameters>> {
+    if (injectors.isEmpty()) {
+      return emptyList()
+    }
+
+    val remapper = target.type.deepRemapperFor(target.typeKey.type)
+    return injectors
+      .filter { it.injectorClass != null }
+      .flatMap { injector ->
+        injector.declaredInjectFunctions.map { (function, params) ->
+          function to params.remapTypes(remapper)
+        }
+      }
+  }
+
   private fun generateAssistedImpl(
     binding: IrBinding.AssistedFactory,
     injectors: List<MemberInjectClass>,
@@ -282,10 +303,7 @@ internal class GraphSuspendFactoryGenerator(
 
     // Member injection plan: each static inject function with its (non-suspend) member deps. The
     // deps become extra constructor fields so the override can resolve them after construction.
-    val injectFunctions: List<Pair<IrSimpleFunction, Parameters>> =
-      injectors
-        .filter { it.injectorClass != null }
-        .flatMap { injector -> injector.declaredInjectFunctions.entries.map { it.key to it.value } }
+    val injectFunctions = memberInjections(target, injectors)
     val memberParams = injectFunctions.flatMap { (_, params) -> params.regularParameters }
 
     // A generic @AssistedFactory interface leaves type-parameter references in the SAM's copied
@@ -361,12 +379,11 @@ internal class GraphSuspendFactoryGenerator(
                   callingFunction = overrideFunction,
                   instanceReceiver = instance,
                   injectFunctions = injectFunctions,
-                ) { parameters, typeRemapper ->
+                ) { parameters, _ ->
                   parametersAsProviderArguments(
                     parameters = parameters,
                     receiver = localDispatchReceiver,
                     parametersToFields = fieldsByParam,
-                    typeRemapper = typeRemapper,
                   )
                 }
                 +irReturn(irGet(instance))
