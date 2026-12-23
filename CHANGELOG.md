@@ -42,6 +42,7 @@ Changelog
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IDEA]** Fix false unused warnings for graph lifecycle callbacks and Dagger’s `@BindsOptionalOf` declarations.
 - **[IDEA]** Recognize graph annotation type aliases in the graph browser and the Validate Metro Graph action.
+- **[IDEA]** Resolve graph accessors annotated with `@get:OptionalBinding`.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.
