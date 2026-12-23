@@ -242,7 +242,7 @@ internal class MultibindingExpressionGenerator(
       }
     }
 
-    // A static helper needs its own copy of the switching provider's type parameter.
+    // Static helpers can use type parameters from the graph, shard and switching provider.
     if (chunk.isStatic && owner.typeParameters.isNotEmpty()) {
       val typeParameters = helper.copyTypeParametersFrom(owner)
 
@@ -250,7 +250,14 @@ internal class MultibindingExpressionGenerator(
         typeParameter.variance = Variance.INVARIANT
       }
 
-      helper.remapTypes(typeRemapperFor(typeParameters.map { it.defaultType }, owner))
+      val remapper =
+        typeRemapperFor(
+          typeParameters.map { it.defaultType },
+          owner,
+          receiverScope.shard?.shardClass ?: owner,
+          factory.node.metroGraphOrFail,
+        )
+      helper.remapTypes(remapper)
     }
 
     if (chunk.sharedKey != null) {
