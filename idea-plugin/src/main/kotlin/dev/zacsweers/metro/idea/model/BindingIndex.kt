@@ -685,7 +685,11 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
           buildSet {
             for ((index, contribution) in byId[id].orEmpty().withIndex()) {
               checkCanceledEvery(index)
-              addAll(contribution.replaces)
+              for ((scope, targets) in contribution.replacementsByScope) {
+                if (scope in scopes) {
+                  addAll(targets)
+                }
+              }
             }
           }
         },
