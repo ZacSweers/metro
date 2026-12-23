@@ -205,7 +205,8 @@ internal class LibraryContributionScanner(
         dependencies.build(),
       )
     val function = hint.pointer.element ?: return empty()
-    val containerId = function.providerContainerId()
+    val providerData = function.providerContainerData()
+    val containerId = providerData?.let { MetroHints.providerContainerId(hint.scopeId, it) }
 
     // A public container can expose providers from an internal implementation.
     val requiresVisibilityCheck = hint.isNonPublic && containerId == null
@@ -224,6 +225,7 @@ internal class LibraryContributionScanner(
       context,
       availability,
       dependencies,
+      hasProviderData = providerData != null,
     ) ?: empty()
   }
 
@@ -234,6 +236,7 @@ internal class LibraryContributionScanner(
     context: KtElement,
     hintAvailability: HintAvailability?,
     dependencies: SourceClassDependencies.Builder,
+    hasProviderData: Boolean,
   ): CapturedHint? =
     analyze(context) {
       val bindings = mutableListOf<KaBinding>()
@@ -257,6 +260,14 @@ internal class LibraryContributionScanner(
         (contributedType as? KaClassType)?.symbol as? KaNamedClassSymbol ?: return@analyze null
       val classSymbol =
         if (containerId == null) {
+          // A shared hint may also represent a direct @ContributesTo on the source.
+          if (hasProviderData) {
+            val directScopes = source.scopeKeys(options.contributesToAnnotations)
+            if (scopeId !in directScopes.orEmpty()) {
+              return@analyze null
+            }
+          }
+
           source
         } else {
           val sourceId = source.classId ?: return@analyze null
@@ -597,8 +608,8 @@ internal fun sourceUseSitesByModule(
   return result
 }
 
-/** FIR hints for IR-generated providers record the container ID on the single hint in the file. */
-private fun KtNamedFunction.providerContainerId(): ClassId? {
+/** One binary hint can name containers for several scopes with the same flattened name. */
+private fun KtNamedFunction.providerContainerData(): String? {
   val file = containingKtFile.virtualFile ?: return null
   if (file.extension != "class") {
     return null
@@ -615,7 +626,7 @@ private fun KtNamedFunction.providerContainerId(): ClassId? {
   val hint = pkg.functionList.singleOrNull() ?: return null
   val plugin =
     hint.compilerPluginDataList.singleOrNull { names.getString(it.pluginId) == PLUGIN_ID }
-  return plugin?.let { ClassId.fromString(it.data.toStringUtf8()) }
+  return plugin?.data?.toStringUtf8()
 }
 
 /** Mirrors the compiler's validation before bypassing the source hint's visibility. */

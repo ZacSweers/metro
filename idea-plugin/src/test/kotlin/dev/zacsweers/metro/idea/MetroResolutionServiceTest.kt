@@ -6186,6 +6186,79 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
   }
 
+  fun testLibraryIrProvidersWithCollidingScopePaths() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest_names.Reader
+          import libtest_names.Writer
+
+          @DependencyGraph(libtest.names.Scope::class)
+          interface ReadGraph {
+            val reader: Reader
+            val otherWriter: Writer
+          }
+
+          @DependencyGraph(libtest_names.Scope::class)
+          interface WriteGraph {
+            val writer: Writer
+            val otherReader: Reader
+          }
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+
+      fun implementations(name: String): List<String?> {
+        val consumer = checkNotNull(index.consumerEntryAt(declarations.property(name)))
+        return index.resolveConsumer(consumer).candidateBindings.map { it.implementationName }
+      }
+
+      assertEquals(listOf("SharedProvider"), implementations("reader"))
+      assertEquals(listOf("SharedProvider"), implementations("writer"))
+      assertTrue(implementations("otherReader").isEmpty())
+      assertTrue(implementations("otherWriter").isEmpty())
+    }
+  }
+
+  fun testLibraryIrProviderSkipsUnrelatedScopeWithSameHint() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          @DependencyGraph(libtest.names_Scope::class)
+          interface OtherGraph
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+      val graph = checkNotNull(index.graphEntryAt(declarations.klass("OtherGraph")))
+
+      val contributions = index.contributionsForScopes(graph.scopeKeys)
+      assertFalse(contributions.any { it.classId?.shortClassName?.asString() == "SharedMarker" })
+    }
+  }
+
+  fun testLibraryIrProviderKeepsDirectContributionWithSameHint() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          @DependencyGraph(libtest.names_Scope::class)
+          interface DirectGraph {
+            val label: String
+          }
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+      val consumer = checkNotNull(index.consumerEntryAt(declarations.property("label")))
+
+      assertEquals("provides", index.bindingsFor(consumer).single().label)
+    }
+  }
+
   fun testLibraryDefaultPriorityIgnoresRankEnabledByConsumer() {
     project.setMetroOptions(
       "custom-contributes-binding" to "libtest/LibRankedBinding",
