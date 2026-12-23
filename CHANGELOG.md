@@ -51,6 +51,7 @@ Changelog
 - **[IR]** Keep both bindings when a graph factory includes the same container with different type arguments.
 - **[IR]** Keep dynamic graph names and constructors stable across incremental builds. Recompile consumers that inline calls to `createDynamicGraph` or `createDynamicGraphFactory`.
 - **[IR]** Keep scoped contributions from generic binding containers in a graph extension's sets and maps.
+- **[IR]** Preserve `T & Any` in generic `@ContributesBinding` aliases from other modules.
 - **[IR]** Shorten dynamic graph class names when the enclosing class leaves too little room.
 - **[Runtime]** Read `@ElementsIntoSet` collections after `@IntoSet` providers run, even with tracing or `Provider<Set<T>>`.
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
