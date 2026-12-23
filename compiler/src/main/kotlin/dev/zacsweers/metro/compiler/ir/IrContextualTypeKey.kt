@@ -227,21 +227,10 @@ internal class IrContextualTypeKey(
      * [asContextualTypeKey]/[asWrappedType].
      */
     private fun baseWrappedType(type: IrType): WrappedType<IrType> {
-      if (type is IrSimpleType && type.arguments.size == 2) {
-        if (type.classOrNull?.owner?.classId == StandardClassIds.Map) {
-          if (type.hasStarArgument()) {
-            return Canonical(type)
-          }
-
-          return WrappedType.Map(
-            type.arguments[0].typeOrFail,
-            Canonical(type.arguments[1].typeOrFail),
-          ) {
-            type
-          }
-        }
+      val map = type.mapTypeOrNull() ?: return Canonical(type)
+      return WrappedType.Map(map.arguments[0].typeOrFail, Canonical(map.arguments[1].typeOrFail)) {
+        type
       }
-      return Canonical(type)
     }
 
     /** Left for backward compat */
@@ -627,6 +616,19 @@ internal fun IrContextualTypeKey.remapType(remapper: TypeRemapper): IrContextual
   )
 }
 
+/** A `@Binds` target can implement Map without declaring its key and value as type parameters. */
+private fun IrType.mapTypeOrNull(): IrSimpleType? {
+  if (this !is IrSimpleType || arguments.size != 2) {
+    return null
+  }
+
+  if (classOrNull?.owner?.classId != StandardClassIds.Map || hasStarArgument()) {
+    return null
+  }
+
+  return this
+}
+
 internal fun WrappedType<IrType>.withCanonicalType(type: IrType): WrappedType<IrType> {
   return when (this) {
     is Canonical -> Canonical(type)
@@ -637,7 +639,7 @@ internal fun WrappedType<IrType>.withCanonicalType(type: IrType): WrappedType<Ir
       WrappedType.SuspendLazy(innerType.withCanonicalType(type), lazyType)
     is WrappedType.Lazy -> WrappedType.Lazy(innerType.withCanonicalType(type), lazyType)
     is WrappedType.Map -> {
-      val simpleType = type.requireSimpleType()
+      val simpleType = type.mapTypeOrNull() ?: return Canonical(type)
       WrappedType.Map(
         keyType = simpleType.arguments[0].typeOrFail,
         valueType = valueType.withCanonicalType(simpleType.arguments[1].typeOrFail),
