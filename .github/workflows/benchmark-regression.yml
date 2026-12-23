@@ -20,6 +20,10 @@ jobs:
     # Run on push to main, or on PRs with 'run-benchmarks' label
     if: github.event_name == 'push' || (github.event_name == 'pull_request' && github.event.label.name == 'run-benchmarks')
     runs-on: ubuntu-latest
+    outputs:
+      baseline_score: ${{ steps.compare.outputs.baseline_score }}
+      current_score: ${{ steps.compare.outputs.current_score }}
+      delta_pct: ${{ steps.compare.outputs.delta_pct }}
 
     steps:
       - name: Checkout
@@ -51,6 +55,10 @@ jobs:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           cache-read-only: true
 
+      # The baseline can predate the JMH selector.
+      - name: Save startup result readers before switching refs
+        run: cp benchmark/{select_startup_jmh.jq,compare_startup_jmh.py} "$RUNNER_TEMP/"
+
       # Run baseline benchmark
       - name: Checkout baseline (${{ steps.refs.outputs.baseline_name }})
         run: git checkout ${{ steps.refs.outputs.baseline_ref }}
@@ -59,57 +67,7 @@ jobs:
         run: |
           cd benchmark
           ./run_startup_benchmarks.sh jvm --modes metro --count 500
-
-      - name: Save baseline results
-        id: baseline
-        run: |
-          # JMH produces results.json
-          json_path=$(find benchmark/startup-benchmark-results -name "results.json" 2>/dev/null | head -1)
-          if [ -z "$json_path" ]; then
-            echo "No baseline results.json found"
-            exit 1
-          fi
-
-          # Extract score
-          score=$(python3 -c "import json; data=json.load(open('$json_path')); print(data[0]['primaryMetric']['score'])")
-          echo "score=$score" >> $GITHUB_OUTPUT
-
-          # Extract allocation rate (B/op)
-          alloc_rate=$(python3 -c "import json; data=json.load(open('$json_path')); print(data[0].get('secondaryMetrics', {}).get('·gc.alloc.rate.norm', {}).get('score', 0))")
-          echo "alloc_rate=$alloc_rate" >> $GITHUB_OUTPUT
-
-          # Copy to temp location
-          mkdir -p /tmp/benchmark-baseline
-          cp "$json_path" /tmp/benchmark-baseline/results.json
-
-          # Create modified JSON with renamed benchmark for charting
-          python3 -c "
-          import json
-          with open('$json_path') as f:
-              data = json.load(f)
-          data[0]['benchmark'] = 'baseline'
-          with open('/tmp/benchmark-baseline/baseline.json', 'w') as f:
-              json.dump(data, f)
-          "
-          echo "json_path=/tmp/benchmark-baseline/baseline.json" >> $GITHUB_OUTPUT
-
-          # Extract binary metrics from class-metrics.json
-          class_metrics=$(find benchmark/startup-benchmark-results -name "class-metrics.json" 2>/dev/null | head -1)
-          if [ -n "$class_metrics" ] && [ -f "$class_metrics" ]; then
-            cp "$class_metrics" /tmp/benchmark-baseline/class-metrics.json
-            fields=$(python3 -c "import json; data=json.load(open('$class_metrics')); print(data.get('fields', 0))")
-            methods=$(python3 -c "import json; data=json.load(open('$class_metrics')); print(data.get('methods', 0))")
-            size_bytes=$(python3 -c "import json; data=json.load(open('$class_metrics')); print(data.get('total_size_bytes', 0))")
-            size_kb=$(python3 -c "print(f'{$size_bytes / 1024:.1f}')")
-            echo "fields=$fields" >> $GITHUB_OUTPUT
-            echo "methods=$methods" >> $GITHUB_OUTPUT
-            echo "size_kb=$size_kb" >> $GITHUB_OUTPUT
-          else
-            echo "No class-metrics.json found, skipping binary metrics"
-            echo "fields=0" >> $GITHUB_OUTPUT
-            echo "methods=0" >> $GITHUB_OUTPUT
-            echo "size_kb=0" >> $GITHUB_OUTPUT
-          fi
+          mv startup-benchmark-results "$RUNNER_TEMP/startup-baseline"
 
       # Run current benchmark
       - name: Checkout current (${{ steps.refs.outputs.current_name }})
@@ -118,116 +76,34 @@ jobs:
       - name: Run current benchmark
         run: |
           cd benchmark
-          # Clean previous results
-          rm -rf startup-benchmark-results
           ./run_startup_benchmarks.sh jvm --modes metro --count 500
-
-      - name: Save current results
-        id: current
-        run: |
-          # JMH produces results.json
-          json_path=$(find benchmark/startup-benchmark-results -name "results.json" 2>/dev/null | head -1)
-          if [ -z "$json_path" ]; then
-            echo "No current results.json found"
-            exit 1
-          fi
-
-          # Extract score
-          score=$(python3 -c "import json; data=json.load(open('$json_path')); print(data[0]['primaryMetric']['score'])")
-          echo "score=$score" >> $GITHUB_OUTPUT
-
-          # Extract allocation rate (B/op)
-          alloc_rate=$(python3 -c "import json; data=json.load(open('$json_path')); print(data[0].get('secondaryMetrics', {}).get('·gc.alloc.rate.norm', {}).get('score', 0))")
-          echo "alloc_rate=$alloc_rate" >> $GITHUB_OUTPUT
-
-          # Copy to temp location
-          mkdir -p /tmp/benchmark-current
-          cp "$json_path" /tmp/benchmark-current/results.json
-
-          # Create modified JSON with renamed benchmark for charting
-          python3 -c "
-          import json
-          with open('$json_path') as f:
-              data = json.load(f)
-          data[0]['benchmark'] = 'current'
-          with open('/tmp/benchmark-current/current.json', 'w') as f:
-              json.dump(data, f)
-          "
-          echo "json_path=/tmp/benchmark-current/current.json" >> $GITHUB_OUTPUT
-
-          # Extract binary metrics from class-metrics.json
-          class_metrics=$(find benchmark/startup-benchmark-results -name "class-metrics.json" 2>/dev/null | head -1)
-          if [ -n "$class_metrics" ] && [ -f "$class_metrics" ]; then
-            cp "$class_metrics" /tmp/benchmark-current/class-metrics.json
-            fields=$(python3 -c "import json; data=json.load(open('$class_metrics')); print(data.get('fields', 0))")
-            methods=$(python3 -c "import json; data=json.load(open('$class_metrics')); print(data.get('methods', 0))")
-            size_bytes=$(python3 -c "import json; data=json.load(open('$class_metrics')); print(data.get('total_size_bytes', 0))")
-            size_kb=$(python3 -c "print(f'{$size_bytes / 1024:.1f}')")
-            echo "fields=$fields" >> $GITHUB_OUTPUT
-            echo "methods=$methods" >> $GITHUB_OUTPUT
-            echo "size_kb=$size_kb" >> $GITHUB_OUTPUT
-          else
-            echo "No class-metrics.json found, skipping binary metrics"
-            echo "fields=0" >> $GITHUB_OUTPUT
-            echo "methods=0" >> $GITHUB_OUTPUT
-            echo "size_kb=0" >> $GITHUB_OUTPUT
-          fi
 
       - name: Calculate delta and check regression
         id: compare
         run: |
-          baseline=${{ steps.baseline.outputs.score }}
-          current=${{ steps.current.outputs.score }}
-          baseline_alloc=${{ steps.baseline.outputs.alloc_rate }}
-          current_alloc=${{ steps.current.outputs.alloc_rate }}
-
-          delta_pct=$(python3 -c "
-          baseline = $baseline
-          current = $current
-          delta = ((current - baseline) / baseline) * 100
-          print(f'{delta:.2f}')
-          ")
-
-          alloc_delta_pct=$(python3 -c "
-          baseline = $baseline_alloc
-          current = $current_alloc
-          if baseline == 0:
-              print('0.00')
-          else:
-              delta = ((current - baseline) / baseline) * 100
-              print(f'{delta:.2f}')
-          ")
-
-          echo "delta_pct=$delta_pct" >> $GITHUB_OUTPUT
-          echo "alloc_delta_pct=$alloc_delta_pct" >> $GITHUB_OUTPUT
-
-          # Check if regression (>5% slower)
-          is_regression=$(python3 -c "print('true' if $delta_pct > 5 else 'false')")
-          echo "is_regression=$is_regression" >> $GITHUB_OUTPUT
+          python3 "$RUNNER_TEMP/compare_startup_jmh.py" \
+            "$RUNNER_TEMP/startup-baseline" benchmark/startup-benchmark-results \
+            "$RUNNER_TEMP/startup-artifacts" >> "$GITHUB_OUTPUT"
 
       - name: Add summary
         run: |
-          baseline_score=${{ steps.baseline.outputs.score }}
-          current_score=${{ steps.current.outputs.score }}
+          baseline_score=${{ steps.compare.outputs.baseline_score }}
+          current_score=${{ steps.compare.outputs.current_score }}
           delta_pct=${{ steps.compare.outputs.delta_pct }}
-          
-          baseline_alloc=${{ steps.baseline.outputs.alloc_rate }}
-          current_alloc=${{ steps.current.outputs.alloc_rate }}
-          alloc_delta_pct=${{ steps.compare.outputs.alloc_delta_pct }}
-          
+
+          baseline_alloc_kb=${{ steps.compare.outputs.baseline_alloc_kb }}
+          current_alloc_kb=${{ steps.compare.outputs.current_alloc_kb }}
+          alloc_delta=${{ steps.compare.outputs.alloc_delta }}
+
           is_regression=${{ steps.compare.outputs.is_regression }}
 
           # Binary metrics
-          baseline_fields=${{ steps.baseline.outputs.fields }}
-          baseline_methods=${{ steps.baseline.outputs.methods }}
-          baseline_size_kb=${{ steps.baseline.outputs.size_kb }}
-          current_fields=${{ steps.current.outputs.fields }}
-          current_methods=${{ steps.current.outputs.methods }}
-          current_size_kb=${{ steps.current.outputs.size_kb }}
-          
-          # Format alloc rate to KB
-          baseline_alloc_kb=$(python3 -c "print(f'{$baseline_alloc / 1024:.2f}')")
-          current_alloc_kb=$(python3 -c "print(f'{$current_alloc / 1024:.2f}')")
+          baseline_fields=${{ steps.compare.outputs.baseline_fields }}
+          baseline_methods=${{ steps.compare.outputs.baseline_methods }}
+          baseline_size_kb=${{ steps.compare.outputs.baseline_size_kb }}
+          current_fields=${{ steps.compare.outputs.current_fields }}
+          current_methods=${{ steps.compare.outputs.current_methods }}
+          current_size_kb=${{ steps.compare.outputs.current_size_kb }}
 
           echo "## Multiplatform Startup Benchmark" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
@@ -240,7 +116,7 @@ jobs:
           echo "| Metric | ${{ steps.refs.outputs.baseline_name }} (baseline) | ${{ steps.refs.outputs.current_name }} (current) | Delta |" >> $GITHUB_STEP_SUMMARY
           echo "|---|---|---|---|" >> $GITHUB_STEP_SUMMARY
           echo "| **Score (ms/op)** | ${baseline_score} | ${current_score} | **${delta_pct}%** |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Alloc (KB/op)** | ${baseline_alloc_kb} | ${current_alloc_kb} | **${alloc_delta_pct}%** |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Alloc (KB/op)** | ${baseline_alloc_kb} | ${current_alloc_kb} | **${alloc_delta}** |" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
 
           # Add binary metrics table if we have data
@@ -275,15 +151,12 @@ jobs:
         uses: actions/github-script@v9
         with:
           script: |
-            const baselineFields = '${{ steps.baseline.outputs.fields }}';
-            const currentFields = '${{ steps.current.outputs.fields }}';
-            const baselineMethods = '${{ steps.baseline.outputs.methods }}';
-            const currentMethods = '${{ steps.current.outputs.methods }}';
-            const baselineSize = '${{ steps.baseline.outputs.size_kb }}';
-            const currentSize = '${{ steps.current.outputs.size_kb }}';
-            
-            const baselineAlloc = (${{ steps.baseline.outputs.alloc_rate }} / 1024).toFixed(2);
-            const currentAlloc = (${{ steps.current.outputs.alloc_rate }} / 1024).toFixed(2);
+            const baselineFields = '${{ steps.compare.outputs.baseline_fields }}';
+            const currentFields = '${{ steps.compare.outputs.current_fields }}';
+            const baselineMethods = '${{ steps.compare.outputs.baseline_methods }}';
+            const currentMethods = '${{ steps.compare.outputs.current_methods }}';
+            const baselineSize = '${{ steps.compare.outputs.baseline_size_kb }}';
+            const currentSize = '${{ steps.compare.outputs.current_size_kb }}';
 
             let binaryMetrics = '';
             if (baselineFields !== '0' || currentFields !== '0') {
@@ -311,9 +184,9 @@ jobs:
 
             | Metric | Baseline | Current | Delta |
             |---|---|---|---|
-            | **Score (ms/op)** | ${{ steps.baseline.outputs.score }} | ${{ steps.current.outputs.score }} | **${{ steps.compare.outputs.delta_pct }}%** |
-            | **Alloc (KB/op)** | ${baselineAlloc} | ${currentAlloc} | **${{ steps.compare.outputs.alloc_delta_pct }}%** |
-            
+            | **Score (ms/op)** | ${{ steps.compare.outputs.baseline_score }} | ${{ steps.compare.outputs.current_score }} | **${{ steps.compare.outputs.delta_pct }}%** |
+            | **Alloc (KB/op)** | ${{ steps.compare.outputs.baseline_alloc_kb }} | ${{ steps.compare.outputs.current_alloc_kb }} | **${{ steps.compare.outputs.alloc_delta }}** |
+
             ${binaryMetrics}
             The startup benchmark shows a >5% regression. Please investigate.
 
@@ -324,9 +197,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: startup-benchmark-results
-          path: |
-            /tmp/benchmark-baseline/
-            /tmp/benchmark-current/
+          path: ${{ runner.temp }}/startup-artifacts/
           retention-days: 7
 
       - name: Restore original checkout
@@ -582,12 +453,6 @@ jobs:
             cp main-checkout/docs/site-assets/benchmarks/{index.html,dashboard.css,dashboard.js} "$destination/"
           done
 
-      - name: Download startup benchmark results
-        uses: actions/download-artifact@v8
-        with:
-          name: startup-benchmark-results
-          path: /tmp/startup-results
-
       - name: Download build benchmark results
         uses: actions/download-artifact@v8
         with:
@@ -596,6 +461,9 @@ jobs:
 
       - name: Append startup benchmark results (sawtooth format)
         env:
+          BASELINE_VALUE: ${{ needs.benchmark.outputs.baseline_score }}
+          CURRENT_VALUE: ${{ needs.benchmark.outputs.current_score }}
+          DELTA_PCT: ${{ needs.benchmark.outputs.delta_pct }}
           COMMIT_SHA: ${{ github.sha }}
           GITHUB_ACTOR: ${{ github.actor }}
           REPO_URL: https://github.com/${{ github.repository }}
@@ -604,22 +472,6 @@ jobs:
 
           # Get commit info
           COMMIT_SHORT="${COMMIT_SHA:0:8}"
-
-          # Read baseline and current values
-          baseline_json="/tmp/startup-results/benchmark-baseline/baseline.json"
-          current_json="/tmp/startup-results/benchmark-current/current.json"
-
-          export BASELINE_VALUE=$(python3 -c "import json; print(json.load(open('$baseline_json'))[0]['primaryMetric']['score'])")
-          export CURRENT_VALUE=$(python3 -c "import json; print(json.load(open('$current_json'))[0]['primaryMetric']['score'])")
-
-          # Calculate delta
-          export DELTA_PCT=$(python3 -c "
-          baseline = $BASELINE_VALUE
-          current = $CURRENT_VALUE
-          delta = ((current - baseline) / baseline) * 100
-          sign = '+' if delta > 0 else ''
-          print(f'{sign}{delta:.2f}')
-          ")
 
           # Get commit details from main checkout (not gh-pages)
           export COMMIT_MSG=$(git -C ../main-checkout log -1 --format='%s' 2>/dev/null || echo "Commit $COMMIT_SHORT")
@@ -641,6 +493,8 @@ jobs:
           baseline_value = float(os.environ['BASELINE_VALUE'])
           current_value = float(os.environ['CURRENT_VALUE'])
           delta_pct = os.environ['DELTA_PCT']
+          if float(delta_pct) > 0:
+              delta_pct = '+' + delta_pct
           commit_msg = os.environ['COMMIT_MSG']
           commit_author = os.environ['COMMIT_AUTHOR']
           commit_time = os.environ['COMMIT_TIME']
