@@ -3,11 +3,13 @@
 package dev.zacsweers.metro.compiler.ir.parameters
 
 import dev.drewhamilton.poko.Poko
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.compareTo
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.fir.generators.firInjectedConstructor
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrAnnotationContext
+import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
@@ -16,8 +18,10 @@ import dev.zacsweers.metro.compiler.ir.contextParameters
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.irLazy
+import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
+import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.descriptors.isObject
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrFunction
@@ -285,4 +289,74 @@ internal fun Parameters.remapTypes(remapper: TypeRemapper): Parameters {
     contextParameters = contextParameters.map { it.remapTypes(remapper) },
     ir = ir?.let { it.deepCopyWithSymbols(it.parent, remapper) },
   )
+}
+
+/**
+ * Matches the signature's arguments to the producer's `create()` parameters. The producer keeps
+ * each default in a separate slot. Its optional binding settings can differ from this graph's. Only
+ * repeated required arguments have no matching parameter name.
+ */
+context(context: IrMetroContext)
+internal fun Parameters.factoryArgumentSlots(
+  create: IrFunction,
+  defaultUsesSuspendProvider: Boolean = false,
+): List<Int> {
+  val stored = create.regularParameters
+  val instance = dispatchReceiverParameter
+  val instanceSlot =
+    if (instance == null) {
+      -1
+    } else {
+      // Context and extension receivers precede the container in create().
+      val owner = instance.type.rawTypeOrNull()
+      val position = stored.indexOfFirst {
+        it.name == MetroIds.Names.instance && it.type.rawTypeOrNull() == owner
+      }
+      if (position < 0) {
+        reportCompilerBug("Missing factory instance for $callableId")
+      }
+
+      position
+    }
+
+  val required = mutableMapOf<IrContextualTypeKey, Int>()
+  var next = 0
+  return buildList {
+    if (instance != null) {
+      add(instanceSlot)
+      required[instance.toFactoryProviderKey(defaultUsesSuspendProvider)] = instanceSlot
+    }
+
+    for (parameter in nonDispatchParameters) {
+      if (parameter.isAssisted) {
+        continue
+      }
+
+      if (next == instanceSlot) {
+        next++
+      }
+
+      val field = stored.getOrNull(next)
+      val key = parameter.toFactoryProviderKey(defaultUsesSuspendProvider)
+      val shared = required[key]
+      if (shared != null && field?.name != parameter.name) {
+        add(shared)
+        continue
+      }
+
+      // A local create() can retain a Kotlin default for a required binding. For binaries,
+      // only the producer's metadata tells us which inputs have their own slots.
+      val hasDefault =
+        if (create.isExternalParent) {
+          field?.defaultValue != null
+        } else {
+          parameter.hasDefault
+        }
+      if (!hasDefault) {
+        required[key] = next
+      }
+
+      add(next++)
+    }
+  }
 }

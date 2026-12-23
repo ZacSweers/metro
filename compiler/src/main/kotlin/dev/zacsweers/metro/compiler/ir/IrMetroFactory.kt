@@ -128,9 +128,8 @@ internal sealed class IrMetroFactory {
   context(context: IrMetroContext, scope: IrBuilderWithScope)
   fun <T> createArguments(
     typeKey: IrTypeKey,
-    computeArgs:
-      IrBuilderWithScope.(createFunction: IrSimpleFunction, parameters: Parameters) -> List<T>,
-  ): List<T> {
+    computeArgs: IrBuilderWithScope.(createFunction: IrSimpleFunction, parameters: Parameters) -> T,
+  ): T {
     val creator = createSignatureFor(typeKey)
     return scope.computeArgs(creator.function, creator.parameters)
   }
