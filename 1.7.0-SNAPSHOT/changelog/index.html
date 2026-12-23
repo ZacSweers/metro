@@ -9209,6 +9209,7 @@
 </ul>
 <h3 id="enhancements">Enhancements<a class="headerlink" href="#enhancements" title="Permanent link">&para;</a></h3>
 <ul>
+<li><strong>[Compiler]</strong> Compiler extensions can contribute generic interfaces such as <code>EntryPoint&lt;T&gt;</code> to <code>Graph&lt;T&gt;</code>. Migrate to <a href="../compiler/API/"><code>MetroCompilerExtension</code></a> and recompile your extension.</li>
 <li><strong>[FIR]</strong> Starting with Kotlin <code>2.5.20-dev-7612</code>, top-level function injection no longer causes incremental builds to recompile files that only use <code>@Inject</code> on classes, constructors, or members.</li>
 <li><strong>[FIR]</strong> Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.</li>
 <li><strong>[FIR]</strong> Starting with Kotlin <code>2.5.20-dev-8861</code>, other compiler plugins can add members to Metro&rsquo;s generated graph companions.</li>
@@ -9240,6 +9241,7 @@
 <li><strong>[FIR/IR/Circuit]</strong> Fix a <code>ClassCastException</code> when injecting a <code>Map</code> or <code>Lazy&lt;*&gt;</code> into a <code>@CircuitInject</code> class.</li>
 <li><strong>[FIR/IR/Circuit]</strong> Circuit factories now call the secondary constructor marked <code>@Inject</code> when a class has one.</li>
 <li><strong>[FIR/IR/Circuit]</strong> Check only the injected constructor of a <code>@CircuitInject</code> class. Circuit factories now accept injected dependencies named <code>screen</code> or <code>factory</code> and match screen and navigator arguments by type.</li>
+<li><strong>[IR]</strong> Fix Hilt entry points leaking into graphs with similarly named scopes such as <code>Feature.Scope</code> and <code>Feature_Scope</code>.</li>
 <li><strong>[IR]</strong> Fix a compiler crash when an unwrapped map key uses its default value.</li>
 <li><strong>[IR]</strong> Ignore Dagger&rsquo;s <code>@BindsOptionalOf</code> when Dagger interop is disabled so Metro generates the graph accessor.</li>
 <li><strong>[IR]</strong> Report duplicate bindings instead of crashing when two accessors on the same <code>@Includes</code> input supply the same binding, such as <code>Lazy&lt;T&gt;</code> and <code>T</code>.</li>
@@ -12126,7 +12128,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 19:33:21 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 02:50:50 UTC">December 23, 2026</span>
   </span>
 
     

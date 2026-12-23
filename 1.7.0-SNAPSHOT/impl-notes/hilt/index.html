@@ -2052,14 +2052,14 @@
 <h2 id="main-files">Main Files<a class="headerlink" href="#main-files" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>compiler/.../hilt/HiltSymbols.kt</code>: Hilt <code>ClassId</code>s, FIR predicates, standard component IDs, and canonical component scopes.</li>
-<li><code>compiler/.../hilt/HiltComponentScopeMapping.kt</code>: component-to-scope mapping, including user-defined <code>@DefineComponent</code> scope lookup and per-consumer in-round <code>@InstallIn</code> scans.</li>
+<li><code>HiltComponentScopeMapping</code> maps components to scopes and discovers source declarations annotated with <code>@InstallIn</code>. It also resolves scopes on user-defined <code>@DefineComponent</code> interfaces.</li>
 <li><code>compiler/.../hilt/HiltAggregatedDepsScanner.kt</code>: parses compiled Hilt <code>@AggregatedDeps</code> markers from <code>hilt_aggregated_deps</code>.</li>
 <li><code>compiler/.../hilt/HiltFirDeclarationExtension.kt</code>: emits contribution hints and contribution targets for in-round Hilt modules and entry points.</li>
-<li><code>compiler/.../hilt/HiltContributionExtension.kt</code>: contributes Hilt entry points during FIR supertype merging.</li>
-<li><code>compiler/.../hilt/HiltIrContributionExtension.kt</code>: contributes Hilt modules and entry points to IR-only merge paths.</li>
+<li><code>HiltCompilerExtension</code> registers the Hilt hooks when interop is enabled.</li>
+<li><code>HiltSessionComponent</code> shares discovery across the FIR generators and checkers. It publishes module IDs, entry point IDs and marker names to <code>HiltContributions</code> for IR.</li>
 <li><code>compiler/.../api/fir/MetroFirDeclarationGenerationExtension.kt</code>: exposes <code>getContributionTargets()</code> so interop layers can ask Metro to generate the same nested contribution type as <code>@ContributesTo</code>.</li>
-<li><code>compiler/.../api/ir/MetroIrContributionExtension.kt</code>: exposes IR-side binding-container and supertype contribution hooks.</li>
-<li><code>compiler/.../fir/generators/ContributedInterfaceSupertypeGenerator.kt</code>: treats <code>@InstallIn(component)</code> modules as matching a graph scope when the component maps to that scope.</li>
+<li><code>ContributionProvider</code> supplies binding containers and supertypes for a scope.</li>
+<li><code>ContributedInterfaceSupertypeGenerator</code> asks the Hilt provider whether a binary hint matches the graph’s scope.</li>
 <li><code>compiler/.../fir/generators/ContributionsFirGenerator.kt</code>: generates nested contribution interfaces for extension-provided <code>ContributionTarget</code>s.</li>
 </ul>
 <h2 id="discovery-paths">Discovery Paths<a class="headerlink" href="#discovery-paths" title="Permanent link">&para;</a></h2>
@@ -2074,7 +2074,7 @@
 <ul>
 <li>Hilt&rsquo;s processor writes <code>@AggregatedDeps</code> markers.</li>
 <li><code>HiltAggregatedDepsScanner</code> parses marker fields into component/module/entry-point class IDs.</li>
-<li>FIR merge paths use <code>HiltContributionExtension</code>; IR-only paths use <code>HiltIrContributionExtension</code>.</li>
+<li>FIR queries the session component directly. Metro calls <code>snapshotForIr()</code> after annotation resolution so IR can merge graphs that never ran a FIR query.</li>
 </ul>
 <h2 id="component-scope-mapping">Component Scope Mapping<a class="headerlink" href="#component-scope-mapping" title="Permanent link">&para;</a></h2>
 <p>The built-in Hilt component mapping is:</p>
@@ -2099,8 +2099,8 @@
 <li>For <code>@InstallIn</code> class-array arguments, use the <code>installInComponents(...)</code> helpers with either a <code>MetroFirTypeResolver</code> or <code>TypeResolveService</code>.</li>
 </ul>
 <h2 id="cache-invariant">Cache Invariant<a class="headerlink" href="#cache-invariant" title="Permanent link">&para;</a></h2>
-<p><code>HiltComponentScopeMapping</code> keeps its <code>@InstallIn</code> scan local to each consumer. The CLI reuses each scan once the compiler has indexed the declarations. The IDE repeats the scan because it may have resolved more symbols since the previous read.</p>
-<p><code>MetroFirCaches</code> shares successful component-to-scope lookups within the session. An early FIR phase can encounter a user-defined <code>@DefineComponent</code> before its annotations are ready. Leaving the cache empty in that case lets later consumers such as IR retry the lookup.</p>
+<p>The CLI shares the <code>@InstallIn</code> scan within a FIR session. The IDE repeats it because more symbols can become available after the previous read.</p>
+<p><code>HiltComponentScopeMapping</code> caches resolved scopes for the session. A user-defined <code>@DefineComponent</code> may still be missing its annotations during an early FIR query. A later query can retry that lookup before IR receives the results.</p>
 <h2 id="hint-modes">Hint Modes<a class="headerlink" href="#hint-modes" title="Permanent link">&para;</a></h2>
 <p>FIR hint generation calls <code>HiltFirDeclarationExtension.getContributionHints()</code> and supports cross-module Metro-only Hilt interop for modules and entry points.</p>
 <p>IR hint generation only visits classes with Metro contribution annotations, so plain Hilt classes do not get Metro hints in that mode. Cross-module Hilt-only inputs are still supported through Hilt&rsquo;s <code>@AggregatedDeps</code> markers. Same-module inputs are handled by the in-round scan.</p>
@@ -2113,7 +2113,7 @@
 <li><code>GENERATE_CONTRIBUTION_HINTS_IN_FIR</code>: needed for cross-module Metro-only Hilt tests.</li>
 </ul>
 <p><code>Ksp2AdditionalSourceProvider</code> loads all <code>dagger.hilt.processor.*</code> KSP processors for <code>ENABLE_HILT_KSP</code>. Loading only <code>AggregatedDepsProcessor</code> is not enough because Hilt&rsquo;s processors coordinate validation across multiple processors.</p>
-<p>The compiler-test registrar wires the Hilt extensions explicitly instead of relying on ServiceLoader.</p>
+<p>The compiler tests load the bundled Hilt service through the same registration code as the Gradle plugin.</p>
 <h2 id="current-limitations">Current Limitations<a class="headerlink" href="#current-limitations" title="Permanent link">&para;</a></h2>
 <ul>
 <li><code>@TestInstallIn</code> and <code>@CustomTestApplication</code> are not supported.</li>
@@ -2145,7 +2145,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 21, 2026 02:20:20 UTC">December 21, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 02:42:42 UTC">December 23, 2026</span>
   </span>
 
     
