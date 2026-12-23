@@ -7,9 +7,6 @@ import androidx.tracing.AbstractTraceDriver
 import androidx.tracing.wire.TraceDriver
 import androidx.tracing.wire.TraceSink
 import androidx.tracing.wire.createPerfettoFile
-import dev.zacsweers.metro.benchmark.app.component.AppComponent
-import dev.zacsweers.metro.benchmark.app.component.createAndInitialize
-import dev.zacsweers.metro.benchmark.app.component.createAndInitializeForBenchmarkTracing
 
 /**
  * Owns the optional Android runtime trace driver for startup benchmarks.
@@ -34,15 +31,6 @@ class BenchmarkRuntimeTracing(private val context: Context) {
       val sink = TraceSink(context = context, fileProvider = { directory.createPerfettoFile() })
       TraceDriver(context, sink, isCategoryEnabled = { true })
     }
-  }
-
-  fun createAndInitializeGraph(): AppComponent {
-    val driver = traceDriver
-    if (driver == null) {
-      return createAndInitialize()
-    }
-
-    return createAndInitializeForBenchmarkTracing(driver.tracer)
   }
 
   fun createTraceDriver(): AbstractTraceDriver {
