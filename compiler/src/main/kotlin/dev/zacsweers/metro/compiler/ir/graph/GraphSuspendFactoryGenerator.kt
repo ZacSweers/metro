@@ -47,6 +47,7 @@ import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
@@ -89,16 +90,10 @@ internal class GraphSuspendFactoryGenerator(
   private val classNameAllocator: NameAllocator,
 ) : IrMetroContext by metroContext {
 
-  /**
-   * @property memberParams the target's non-suspend member-inject params held as extra constructor
-   *   fields (empty unless this is an assisted impl with member injection). Callers append these to
-   *   the target params they pass when constructing the impl so the ctor args line up with the
-   *   generated fields.
-   */
+  /** [dependencies] lists the supplied parameters in the private constructor's field order. */
   class NestedSuspendFactory(
-    val irClass: IrClass,
     val constructor: IrConstructor,
-    val memberParams: List<Parameter> = emptyList(),
+    val dependencies: List<Parameter>,
   )
 
   private val cache = mutableMapOf<IrTypeKey, NestedSuspendFactory>()
@@ -108,10 +103,9 @@ internal class GraphSuspendFactoryGenerator(
    *
    * @param orderedParams the source callable's parameters in call order, the same order
    *   `generateBindingArguments` maps args (dispatch receiver for non-object provides, context
-   *   params, extension receiver, regular params; assisted excluded). The generated constructor's
-   *   parameters align 1:1 with this list.
+   *   params, extension receiver, regular params; assisted excluded).
    * @param buildSourceCall builds the source constructor/function call given resolved arg
-   *   expressions aligned with [orderedParams].
+   *   expressions aligned with [orderedParams]. A null entry requests the Kotlin default.
    */
   fun getOrGenerate(
     binding: IrBinding,
@@ -132,26 +126,30 @@ internal class GraphSuspendFactoryGenerator(
         superTypes = listOf(irBuiltIns.anyType, supertype)
       }
 
+  /** A binding overrides the Kotlin default when the graph supplies one. */
+  private fun usesDefault(param: Parameter): Boolean =
+    param.hasDefault && bindingGraph.requireBinding(param.contextualTypeKey) is IrBinding.Absent
+
   /**
-   * Adds a primary constructor with one parameter and backing field per entry in [orderedParams].
-   * Each entry in [paramFields] records how to read the corresponding field.
+   * Adds a primary constructor with one parameter and backing field per entry in [dependencies].
+   * Each entry in [fieldsByParam] records how to read the corresponding field.
    *
    * The factory holds the graph or container instance directly. Dependencies include the extension
    * receiver. Each is held as a SuspendProvider<X> when it suspends in this graph, or as a
    * Provider<X> otherwise. Declared wrappers keep their type.
    */
   private fun IrClass.addDepsConstructor(
-    orderedParams: List<Parameter>,
-    paramFields: MutableList<FactoryParameterField>,
+    dependencies: List<Parameter>,
+    fieldsByParam: MutableMap<Parameter, FactoryParameterField>,
   ): IrConstructor {
     val factoryClass = this
     return addConstructor { isPrimary = true }
       .apply {
         val fieldNameAllocator = NameAllocator(mode = NameAllocator.Mode.COUNT)
         val factoryThisReceiver = factoryClass.thisReceiverOrFail
-        val paramInits =
-          ArrayList<Pair<org.jetbrains.kotlin.ir.declarations.IrValueParameter, IrField>>()
-        for (param in orderedParams) {
+        val paramInits = ArrayList<Pair<IrValueParameter, IrField>>()
+
+        for (param in dependencies) {
           val holdInstance = param.isGraphInstance || param.kind == IrParameterKind.DispatchReceiver
           val ctxKey = param.contextualTypeKey
           val fieldKey =
@@ -178,7 +176,7 @@ internal class GraphSuspendFactoryGenerator(
               .apply { with(compatContext) { addBackingFieldCompat { type = fieldType } } }
           val field = property.backingField!!
           paramInits += valueParam to field
-          paramFields += FactoryParameterField(param, field, AccessType.of(fieldKey))
+          fieldsByParam[param] = FactoryParameterField(param, field, AccessType.of(fieldKey))
         }
 
         buildBlockBody {
@@ -188,6 +186,22 @@ internal class GraphSuspendFactoryGenerator(
           }
         }
       }
+  }
+
+  /** Only omitted defaults lack a field. Keep their positions in the source call. */
+  private fun IrBuilderWithScope.sourceArgument(
+    dependency: FactoryParameterField?,
+    receiver: IrValueParameter,
+  ): IrExpression? {
+    val (param, field, access) = dependency ?: return null
+
+    return typeAsProviderArgument(
+      param.contextualTypeKey,
+      irGetField(irGet(receiver), field),
+      isAssisted = false,
+      isGraphInstance = param.isGraphInstance,
+      actualAccess = access,
+    )
   }
 
   private fun generate(
@@ -203,8 +217,9 @@ internal class GraphSuspendFactoryGenerator(
         metroSymbols.metroSuspendFactory.typeWith(boundType),
       )
 
-    val paramFields = ArrayList<FactoryParameterField>(orderedParams.size)
-    val constructor = factoryClass.addDepsConstructor(orderedParams, paramFields)
+    val dependencies = orderedParams.filterNot(::usesDefault)
+    val fieldsByParam = mutableMapOf<Parameter, FactoryParameterField>()
+    val constructor = factoryClass.addDepsConstructor(dependencies, fieldsByParam)
 
     // suspend override fun invoke(): T
     factoryClass
@@ -222,21 +237,15 @@ internal class GraphSuspendFactoryGenerator(
 
         body =
           withIrBuilder(symbol) {
-            val args = paramFields.map { (param, field, access) ->
-              val fieldAccess = irGetField(irGet(localDispatchReceiver), field)
-              typeAsProviderArgument(
-                param.contextualTypeKey,
-                fieldAccess,
-                isAssisted = false,
-                isGraphInstance = param.isGraphInstance,
-                actualAccess = access,
-              )
+            val args = orderedParams.map { param ->
+              sourceArgument(fieldsByParam[param], localDispatchReceiver)
             }
+
             irExprBodySafe(buildSourceCall(args))
           }
       }
 
-    return NestedSuspendFactory(factoryClass, constructor)
+    return NestedSuspendFactory(constructor, dependencies)
   }
 
   /**
@@ -269,7 +278,7 @@ internal class GraphSuspendFactoryGenerator(
     val target = binding.targetBinding
     val samFunction = binding.function
     val ctorParams = target.classFactory.targetFunctionParameters.regularParameters
-    val nonAssistedParams = ctorParams.filterNot { it.isAssisted }
+    val nonAssistedParams = ctorParams.filterNot { it.isAssisted || usesDefault(it) }
 
     // Member injection plan: each static inject function with its (non-suspend) member deps. The
     // deps become extra constructor fields so the override can resolve them after construction.
@@ -295,9 +304,8 @@ internal class GraphSuspendFactoryGenerator(
     // One combined constructor holds fields for both the target's non-assisted ctor deps and its
     // member deps, in that order. The call site supplies args in the same order.
     val combinedParams = nonAssistedParams + memberParams
-    val paramFields = ArrayList<FactoryParameterField>(combinedParams.size)
-    val constructor = implClass.addDepsConstructor(combinedParams, paramFields)
-    val fieldsByParam = paramFields.associateBy { it.param }
+    val fieldsByParam = mutableMapOf<Parameter, FactoryParameterField>()
+    val constructor = implClass.addDepsConstructor(combinedParams, fieldsByParam)
 
     // Suspend SAM override: assisted params flow straight through to the target constructor,
     // non-assisted deps resolve from the fields.
@@ -339,14 +347,7 @@ internal class GraphSuspendFactoryGenerator(
                     )
                 irGet(samParam)
               } else {
-                val (_, field, access) = fieldsByParam.getValue(param)
-                typeAsProviderArgument(
-                  param.contextualTypeKey,
-                  irGetField(irGet(localDispatchReceiver), field),
-                  isAssisted = false,
-                  isGraphInstance = param.isGraphInstance,
-                  actualAccess = access,
-                )
+                sourceArgument(fieldsByParam[param], localDispatchReceiver)
               }
             }
             if (injectFunctions.isEmpty()) {
@@ -374,6 +375,6 @@ internal class GraphSuspendFactoryGenerator(
           }
       }
 
-    return NestedSuspendFactory(implClass, constructor, memberParams)
+    return NestedSuspendFactory(constructor, combinedParams)
   }
 }
