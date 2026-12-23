@@ -60,7 +60,7 @@ internal class KaTypeSnapshot(
  * Supertype snapshots have no hierarchy of their own. `Int` has the supertype `Comparable<Int>`,
  * which mentions `Int` again, so recording them at every depth would never end.
  */
-internal class KaTypeHierarchy(
+internal data class KaTypeHierarchy(
   val supertypes: List<KaTypeSnapshot>?,
   val parameterVariances: List<Variance>,
 )
