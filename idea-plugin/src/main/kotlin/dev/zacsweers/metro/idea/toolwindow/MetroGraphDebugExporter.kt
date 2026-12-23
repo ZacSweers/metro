@@ -591,7 +591,11 @@ private class GraphDebugReport(
   private fun annotationValue(value: KaAnnotationValueSnapshot): String =
     when (value) {
       is KaAnnotationValueSnapshot.Literal -> "<redacted>"
-      is KaAnnotationValueSnapshot.KClassRef -> "${classId(value.classId)}::class"
+      is KaAnnotationValueSnapshot.KClassRef -> {
+        val type = value.arrayType?.let(::structuralType) ?: classId(value.classId)
+        "$type::class"
+      }
+
       is KaAnnotationValueSnapshot.EnumEntry ->
         value.callableId?.asSingleFqName()?.asString()?.let(::singleLine) ?: "<unresolved enum>"
       is KaAnnotationValueSnapshot.Array ->
