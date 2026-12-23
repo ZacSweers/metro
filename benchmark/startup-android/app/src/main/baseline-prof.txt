@@ -1,0 +1,10 @@
+# Launch the app and resolve both sets before displaying their total.
+Ldev/zacsweers/metro/benchmark/startup/android/BenchmarkApplication;
+HSPLdev/zacsweers/metro/benchmark/startup/android/BenchmarkApplication;->onCreate()V
+HSPLdev/zacsweers/metro/benchmark/startup/android/BenchmarkApplicationKt;->contributionCount(Ldev/zacsweers/metro/benchmark/app/component/AppComponent;)I
+Ldev/zacsweers/metro/benchmark/app/component/AppComponentKt;
+HSPLdev/zacsweers/metro/benchmark/app/component/AppComponentKt;->createStartupGraph(Ljava/lang/Object;)Ldev/zacsweers/metro/benchmark/app/component/AppComponent;
+HSPLdev/zacsweers/metro/benchmark/app/component/AppComponentKt;->resolveStartupPlugins(Ldev/zacsweers/metro/benchmark/app/component/AppComponent;)Ljava/util/Set;
+HSPLdev/zacsweers/metro/benchmark/app/component/AppComponentKt;->resolveStartupInitializers(Ldev/zacsweers/metro/benchmark/app/component/AppComponent;)Ljava/util/Set;
+Ldev/zacsweers/metro/benchmark/startup/android/MainActivity;
+HSPLdev/zacsweers/metro/benchmark/startup/android/MainActivity;->onCreate(Landroid/os/Bundle;)V
