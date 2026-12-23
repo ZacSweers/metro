@@ -50,6 +50,7 @@ Changelog
 - **[IR]** Fix a compiler crash when a constructor or `@Provides` function uses both a default argument and a suspend binding.
 - **[IR]** Fix a compiler crash when a suspend or reified provider takes the same dependency more than once.
 - **[IR]** Fix a compiler crash when a suspend provider takes a generic graph dependency.
+- **[IR]** Fix invalid types in suspend factories generated for generic graphs.
 - **[IR]** Fix KLIB qualifier checks for repeated dependencies, assisted arguments and generic constructors.
 - **[IR]** Honor `@ContributesBinding` priorities for generic bindings with matching type parameters and bounds.
 - **[IR]** Honor the configured warning level for declarations from other modules.
