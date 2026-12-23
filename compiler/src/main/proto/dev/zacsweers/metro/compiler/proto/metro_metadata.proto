@@ -67,17 +67,19 @@ enum SignatureCarrier {
 }
 
 message InlinedProviderProto {
+  // Old literals lost integer widths and array component types. Unknown tags use the provider.
+  reserved 1;
+
   // Current provider inlining materializes a value directly at the call site. If a future
   // inlineable shape needs different semantics (for example, dependency passthrough), add a new
   // field here rather than overloading InlinedValueProto.
   oneof kind {
-    InlinedValueProto value = 1;
+    InlinedValueProto value = 2;
   }
 }
 
 message InlinedValueProto {
   oneof kind {
-    // Byte and Short constants are widened and materialized using the target type.
     int32 int_value = 1;
     int64 long_value = 2;
     float float_value = 3;
@@ -89,6 +91,9 @@ message InlinedValueProto {
     string object_class_id = 9;
     EnumEntryProto enum_value = 10;
     string class_literal_class_id = 11;
+    // The declared return type can hide the literal's kind.
+    int32 byte_value = 12;
+    int32 short_value = 13;
   }
 }
 

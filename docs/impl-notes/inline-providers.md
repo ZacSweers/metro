@@ -32,6 +32,8 @@ Class-referencing values (objects, enum entries, class literals) are only record
 
 Metro keeps calls that return array class literals such as `Array<String>::class`. The class ID alone loses the JVM component type and array dimensions. Primitive arrays such as `IntArray` have distinct class IDs and can still be inlined.
 
+Metro also keeps calls that return unsigned constants. Their IR literal kinds are identical to those of signed integers.
+
 Scoped constant providers are excluded because scope annotations imply identity and caching semantics. When provider inlining is enabled, FIR reports a warning recommending that the user remove the scope annotation if they want the provider to be inlined.
 
 ## Metadata
