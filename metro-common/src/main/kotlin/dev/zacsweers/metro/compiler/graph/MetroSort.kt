@@ -1317,6 +1317,16 @@ public fun <T : Comparable<T>> buildFullAdjacency(
   sourceToTarget: (T) -> Iterable<T>,
   ensureActive: () -> Unit = {},
   onMissing: (source: T, missing: T) -> Unit,
+): SortedMap<T, SortedSet<T>> =
+  buildFullAdjacency(map, sourceToTarget, { it }, ensureActive, onMissing)
+
+/** Keeps the request that produced each missing key so callers can report its source. */
+internal inline fun <T : Comparable<T>, Request> buildFullAdjacency(
+  map: ScatterMap<T, *>,
+  requestsFor: (T) -> Iterable<Request>,
+  targetKey: (Request) -> T,
+  ensureActive: () -> Unit,
+  onMissing: (source: T, request: Request) -> Unit,
 ): SortedMap<T, SortedSet<T>> {
   /**
    * Sort our map keys and list values here for better performance later (avoiding needing to
@@ -1328,15 +1338,15 @@ public fun <T : Comparable<T>> buildFullAdjacency(
     ensureActive()
     val dependencies = adjacency.getOrPut(key, ::sortedSetOf)
 
-    for (targetKey in sourceToTarget(key)) {
+    for (request in requestsFor(key)) {
       ensureActive()
-      if (targetKey !in map) {
-        // may throw, or silently allow
-        onMissing(key, targetKey)
-        // If we got here, this missing target is allowable (i.e. a default value). Just ignore it
-        continue
+      val target = targetKey(request)
+      if (target in map) {
+        dependencies += target
+      } else {
+        // A default can satisfy a request without adding an edge.
+        onMissing(key, request)
       }
-      dependencies += targetKey
     }
   }
   return adjacency
