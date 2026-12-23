@@ -7,6 +7,17 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase
 import dev.zacsweers.metro.compiler.MetroOptions.DiagnosticSeverity
 
 class MetroIdeProjectServiceTest : BasePlatformTestCase() {
+  fun testMalformedCompilerVersionAliasDisablesModule() {
+    project.setMetroOptions("compiler-version-aliases" to "missingTarget")
+
+    try {
+      val state = project.service<MetroIdeProjectService>().state(module)
+      assertFalse(state.isEnabled)
+    } finally {
+      project.clearMetroOptions()
+    }
+  }
+
   fun testRepeatedDiagnosticLevelsKeepEveryOverride() {
     project.setMetroOptions(
       "diagnostic-level" to "MAP_KEY_WITHOUT_CONTRIBUTES_INTO_MAP:warning",
