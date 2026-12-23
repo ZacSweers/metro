@@ -27,6 +27,9 @@ private const val INITIAL_VALUE = 512
  * 1. The binding has a property (scoped, assisted, or factoryRefCount > 1)
  * 2. The binding is accessed via Provider/Lazy (factoryRefCount > 0)
  *
+ * A switching provider calls an injectable constructor directly when it can bypass the factory. Its
+ * arguments then use the same access types as an ordinary constructor call.
+ *
  * Multibindings are tracked by their [IrContextualTypeKey] (stripped of outer scalar wrappers) to
  * distinguish variants like `Map<K, V>` vs `Map<K, Provider<V>>`, which require different code
  * generation.
@@ -169,8 +172,8 @@ internal class BindingPropertyCollector(
 
   /**
    * Inline collections run inside the consumer's initializer. Follow only that path after depth
-   * limiting has selected the final getters. A switching provider constructs its value directly,
-   * even though we counted factory references when deciding which properties to keep.
+   * limiting has selected the final getters. A switching provider can construct its value directly
+   * even when the graph stores it in a provider field.
    */
   fun collectionUse(
     key: IrContextualTypeKey,
@@ -614,16 +617,10 @@ internal class BindingPropertyCollector(
       }
     }
 
-    // Provider properties and direct provider requests pass providers to their dependencies.
-    //
-    // Graph extensions are never in a factory path - their dependencies (just the parent graph)
-    // are accessed as scalar values. If Provider access is needed for the extension itself,
-    // the getter call is wrapped in InstanceFactory at the call site.
-    val hasFieldProperty = keysWithBackingProperties[contextKey]?.propertyKind == PropertyKind.FIELD
-    val hasProviderProperty = keysWithBackingProperties[contextKey]?.isProviderType == true
-    val propertyUsesFactory = hasFieldProperty || hasProviderProperty
-
-    val hasProviderAccess = propertyUsesFactory || node.factoryRefCount > 0
+    val property = keysWithBackingProperties[contextKey]
+    val hasFieldProperty = property?.propertyKind == PropertyKind.FIELD
+    val hasProviderProperty = hasFieldProperty || property?.isProviderType == true
+    val hasProviderAccess = hasProviderProperty || node.factoryRefCount > 0
     if (binding is IrBinding.Multibinding && !hasProviderAccess) {
       val value = contextKey.wrappedType.findMapValueType()
       if (value is WrappedType.Provider) {
@@ -634,21 +631,36 @@ internal class BindingPropertyCollector(
 
     val hasMapProviders = contextKey.isMapProvider || contextKey.isMapSuspendProvider
     val hasDeferredMapValues = hasMapProviders || contextKey.isMapLazy
-    val usesFactory = hasProviderAccess || hasDeferredMapValues
-    val needsFactoryParameters = usesFactory || binding is IrBinding.MembersInjected
-    // A shared accessor provider reads its included instance directly.
-    val hasFactoryParameters = !isGraphExtension && !usesSharedAccessorProvider(binding)
-    val inFactoryPath = hasFactoryParameters && needsFactoryParameters
+    val switches = hasFieldProperty && shouldUseSwitchingProvider(binding, PropertyKind.FIELD)
+    val inFactoryPath =
+      when {
+        // Extensions read their parent directly. InstanceFactory wraps the getter on demand.
+        isGraphExtension -> false
+        // A shared accessor provider reads its included instance directly.
+        usesSharedAccessorProvider(binding) -> false
+        binding is IrBinding.MembersInjected -> true
+        binding is IrBinding.ConstructorInjected &&
+          metroContext.options.enableSwitchingProviders -> {
+          // A switch calls the constructor directly unless the factory must inject members.
+          val usesFactory = hasProviderAccess && !switches
+          usesFactory || !binding.canBypassFactory()
+        }
 
-    // Mark dependencies as factory accesses if:
-    // - Explicitly Provider<T> or Lazy<T>
-    // - This binding is in a factory path (factory.create() takes Provider params)
-    //
-    // For MembersInjected bindings with supertypes, skip dependencies that are covered by
-    // supertype injectors to avoid double-counting. The supertype injectors will be processed
-    // separately and their dependencies will be counted then.
+        else -> hasProviderAccess || hasDeferredMapValues
+      }
+
+    // Count provider and lazy requests, plus the provider arguments to factory.create().
+    // Each supertype injector counts its own dependencies.
     val supertypeDependencies =
       if (binding is IrBinding.MembersInjected) binding.supertypeDependencies else emptySet()
+
+    // Inline factories and subtype injectors take the member inputs directly.
+    val implicitInjectorKeys =
+      when (binding) {
+        is IrBinding.MembersInjected -> binding.supertypeMembersInjectorKeys
+        is IrBinding.ConstructorInjected if !hasProviderAccess -> binding.injectedMembers
+        else -> emptySet()
+      }
 
     val hasOnlyFactoryAccess = node.factoryRefCount > 0 && node.scalarRefCount == 0
     val factoryCreatedAtInitialization = hasOnlyFactoryAccess && !node.hasRepeatedFactoryAccess
@@ -656,10 +668,10 @@ internal class BindingPropertyCollector(
 
     for (dependency in binding.dependencies) {
       // Skip dependencies covered by supertype injectors
-      if (dependency in supertypeDependencies) continue
-      // Supertype injector nodes describe inherited parameters without creating another injector.
-      val isSupertypeInjector =
-        binding is IrBinding.MembersInjected && dependency in binding.supertypeMembersInjectorKeys
+      if (dependency in supertypeDependencies) {
+        continue
+      }
+
       val needsFactory = inFactoryPath || dependency.requiresProviderInstance
       val switchingProviderRequestsDependency =
         dependency.requiresProviderInstance &&
@@ -675,7 +687,7 @@ internal class BindingPropertyCollector(
       markAccess(
         dependencyKey,
         consumer = contextKey,
-        isFactory = needsFactory && !isSupertypeInjector,
+        isFactory = needsFactory && dependency !in implicitInjectorKeys,
         isRepeated = !dependenciesCreatedAtInitialization || switchingProviderRequestsDependency,
       )
     }
