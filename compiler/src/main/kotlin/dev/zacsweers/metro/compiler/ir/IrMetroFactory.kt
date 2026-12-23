@@ -112,7 +112,8 @@ internal sealed class IrMetroFactory {
       return signature.invoke(computeArgs)
     }
 
-    val resolved = resolveCreator(typeKey, name) { it.name == name }
+    val resolved =
+      resolveCreator(typeKey, name) { it.name == name && !it.isFactoryCreate(factoryClass) }
     newInstanceSignature = resolved
     return resolved.invoke(computeArgs)
   }
@@ -141,7 +142,14 @@ internal sealed class IrMetroFactory {
       return signature
     }
 
-    val resolved = resolveCreator(typeKey, MetroIds.Names.create) { it.name in createFunctionNames }
+    val resolved =
+      resolveCreator(typeKey, MetroIds.Names.create) {
+        if (this is ProviderFactory.Metro) {
+          it.isFactoryCreate(factoryClass)
+        } else {
+          it.name in createFunctionNames
+        }
+      }
     createSignature = resolved
     return resolved
   }

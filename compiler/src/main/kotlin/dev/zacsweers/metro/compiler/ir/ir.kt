@@ -1883,13 +1883,22 @@ internal fun IrClass.requireSimpleFunction(name: String) =
       "No function $name in class $classId. Available: ${functions.joinToString { it.name.asString() }}",
     )
 
+/** A provider named `create` adds a second overload that returns the provided value. */
+internal fun IrFunction.isFactoryCreate(factoryClass: IrClass): Boolean =
+  name == MetroIds.Names.create && returnType.classOrNull == factoryClass.symbol
+
 /**
  * Finds a static-ish helper named [name] in this static-ish declaration container. Companion-block
  * helpers share their class with instance members, like a factory's `invoke()` override. A provider
  * named `invoke` gets a helper with that same name.
  */
-internal fun IrClass.requireStaticIshFunction(name: String): IrSimpleFunction {
-  return simpleFunctions().firstOrNull { it.isStaticIsh && it.name.asString() == name }
+internal fun IrClass.requireStaticIshFunction(
+  name: String,
+  matches: (IrSimpleFunction) -> Boolean = { true },
+): IrSimpleFunction {
+  return simpleFunctions().firstOrNull {
+    it.isStaticIsh && it.name.asString() == name && matches(it)
+  }
     ?: reportCompilerBug(
       "No static-ish function $name in class $classId. Available: ${functions.joinToString { it.name.asString() }}",
     )
@@ -2532,7 +2541,10 @@ internal fun checkSignatureCarrierParamMismatches(
 
   val signature = signatureParams ?: signatureFunction.parameters()
   val source = signature.nonDispatchParameters
-  val create = helperOwner.requireStaticIshFunction(MetroIds.StringNames.CREATE)
+  val create =
+    helperOwner.requireStaticIshFunction(MetroIds.StringNames.CREATE) {
+      it.isFactoryCreate(factoryClass)
+    }
   val fields = create.regularParameters
   val slots = signature.factoryArgumentSlots(create, signatureFunction.isSuspend, fields)
   val instanceOffset =
@@ -2584,7 +2596,10 @@ internal fun checkSignatureCarrierParamMismatches(
   }
 
   // newInstance() keeps every assisted and repeated argument in its source position.
-  val newInstance = helperOwner.requireStaticIshFunction(newInstanceFunctionName)
+  val newInstance =
+    helperOwner.requireStaticIshFunction(newInstanceFunctionName) {
+      !it.isFactoryCreate(factoryClass)
+    }
   val arguments = newInstance.regularParameters
   newInstance.checkArity(arguments, instanceOffset + source.size)
 
