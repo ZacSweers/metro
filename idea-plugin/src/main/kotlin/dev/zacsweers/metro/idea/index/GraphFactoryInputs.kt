@@ -291,7 +291,7 @@ private fun KaSession.addIncludedContainerCallable(
 ) {
   val source = callable.symbol.psi ?: return
   source.containingFile?.let(cacheDependencies::add)
-  val dataEntries = callable.bindingData(this, options)
+  val dataEntries = callable.bindingData(this, options, cacheDependencies::add)
   if (dataEntries.isEmpty()) return
 
   // These keys are cached in the factory or dynamic graph's shard as well as the container's.
