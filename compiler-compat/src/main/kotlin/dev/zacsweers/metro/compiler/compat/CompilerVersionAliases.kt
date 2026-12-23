@@ -27,9 +27,9 @@ public object CompilerVersionAliases {
     userAliases: Map<String, String> = emptyMap(),
   ): KotlinToolingVersion? {
     val versionString = version.toString()
-    // User aliases take priority
-    // Then check built-in aliases
-    val alias = userAliases[versionString] ?: BUILT_IN_COMPILER_VERSION_ALIASES[versionString]
+    // User aliases take priority and retain their exact spelling. Built-in keys use lowercase.
+    val alias =
+      userAliases[versionString] ?: BUILT_IN_COMPILER_VERSION_ALIASES[versionString.lowercase()]
     return when (alias) {
       null -> version // No alias found, return original
       CLI_ONLY -> null // Explicitly marked as CLI-only

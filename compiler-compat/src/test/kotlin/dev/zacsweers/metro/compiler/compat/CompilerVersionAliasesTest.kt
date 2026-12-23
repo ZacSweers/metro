@@ -15,6 +15,13 @@ class CompilerVersionAliasesTest {
   }
 
   @Test
+  fun `built-in prerelease aliases ignore classifier case`() {
+    val version = KotlinToolingVersion("2.5.20-beta1")
+    val resolved = CompilerVersionAliases.map(version)
+    assertThat(resolved).isEqualTo(KotlinToolingVersion("2.5.20-dev-7612"))
+  }
+
+  @Test
   fun `user alias takes priority over built-in`() {
     val version = KotlinToolingVersion("2.3.255-dev-255")
     val userAliases = mapOf("2.3.255-dev-255" to "2.3.20-Beta2")

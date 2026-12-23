@@ -23,6 +23,26 @@ import org.jetbrains.kotlin.config.JVMConfigurationKeys
 import org.jetbrains.kotlin.config.languageVersionSettings
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 
+/** Explicit versions bypass IDE aliases. A named Beta or RC still needs its branch's adapter. */
+internal fun resolveCompilerVersion(
+  version: KotlinToolingVersion,
+  aliases: Map<String, String>,
+  isOverride: Boolean,
+): KotlinToolingVersion? {
+  val selected =
+    if (isOverride) {
+      version
+    } else {
+      CompilerVersionAliases.map(version, aliases) ?: return null
+    }
+
+  return when (selected.maturity) {
+    KotlinToolingVersion.Maturity.BETA,
+    KotlinToolingVersion.Maturity.RC -> CompilerVersionAliases.map(selected)
+    else -> selected
+  }
+}
+
 public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
 
   public override val pluginId: String = PLUGIN_ID
@@ -32,7 +52,9 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
 
   override fun ExtensionStorage.registerExtensions(configuration: CompilerConfiguration) {
     val enabled = configuration.metroOptionValue(MetroOption.ENABLED).expectAs<Boolean>()
-    if (!enabled) return
+    if (!enabled) {
+      return
+    }
 
     val compilerVersion =
       configuration
@@ -44,18 +66,19 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
         .metroOptionValue(MetroOption.COMPILER_VERSION_ALIASES)
         .expectAs<Map<String, String>>()
 
-    val version =
+    val rawVersion =
       compilerVersion?.let(::KotlinToolingVersion)
-        ?: CompatContext.Factory.loadCompilerVersionOrNull()?.let { rawVersion ->
-          CompilerVersionAliases.map(rawVersion, compilerVersionAliases)
-            ?: run {
-              System.err.println(
-                "[METRO] Skipping enabling Metro extensions in IDE. " +
-                  "Detected Kotlin version '$rawVersion' is not supported for IDE use (CLI_ONLY).",
-              )
-              return
-            }
-        }
+        ?: CompatContext.Factory.loadCompilerVersionOrNull()
+    val version = rawVersion?.let {
+      resolveCompilerVersion(it, compilerVersionAliases, isOverride = compilerVersion != null)
+    }
+    if (rawVersion != null && version == null) {
+      System.err.println(
+        "[METRO] Skipping enabling Metro extensions in IDE. " +
+          "Detected Kotlin version '$rawVersion' is not supported for IDE use (CLI_ONLY).",
+      )
+      return
+    }
 
     val isIde = configuration.isIdeMode(version)
 
