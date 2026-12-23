@@ -43,6 +43,7 @@ internal fun copyParameterDefaultValues(
   wrapInProvider: Boolean = false,
   isTopLevelFunction: Boolean = false,
   preserveAllDefaults: Boolean = false,
+  copyOnlyStubs: Boolean = false,
   receiverExpression: (() -> IrExpression)? = null,
 ) {
   if (sourceParameters.isEmpty()) {
@@ -117,6 +118,11 @@ internal fun copyParameterDefaultValues(
     val defaultValue = parameter.defaultValue ?: continue
 
     val targetParameter = targetParameters[index]
+    // FIR omits the stub when Metro requires an argument with a Kotlin default.
+    if (copyOnlyStubs && targetParameter.defaultValue == null) {
+      continue
+    }
+
     val copiedDefault =
       defaultValue
         .deepCopyWithSymbols(initialParent = parameter.parent)
