@@ -88,6 +88,7 @@ Changelog
 - **[IR]** Report an error when an injection recurses indefinitely, such as `Node<T>` requesting `Node<List<T>>`. Previously the compiler could run out of memory.
 - **[IR]** Fix a compiler crash when a suspend or reified provider takes the same dependency more than once.
 - **[IR]** Fix a compiler crash when a suspend provider takes a generic graph dependency.
+- **[IR]** Fix false parameter mismatch errors for repeated dependencies, assisted parameters and generic constructors in compiled KLIBs.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
