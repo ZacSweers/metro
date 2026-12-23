@@ -44,6 +44,7 @@ Changelog
 - **[IR]** Fix a compiler crash when Metro splits initialization for a generic graph across methods.
 - **[IR]** Fix invalid IR when Metro shards a generic graph.
 - **[IR]** Fix JVM method size errors in graph and shard constructors with many dependency cycles.
+- **[IR]** Split wide binding expressions that can exceed the JVM method size limit.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.

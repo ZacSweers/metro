@@ -22,6 +22,8 @@ internal data class ShardBinding(
   /** Member kind used by [MemberNamer] when allocating this binding's property name. */
   val kind: MemberNamer.Kind,
   val isScoped: Boolean,
+  /** Estimated size of the expression in the initializer or switching branch. */
+  val expressionSize: Int = 1,
   /** An adapter for an interop provider is a separate property from the Metro provider. */
   val isConvertedProvider: Boolean = false,
   /**
