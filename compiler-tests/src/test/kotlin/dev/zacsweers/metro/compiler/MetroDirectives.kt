@@ -52,6 +52,9 @@ object MetroDirectives : SimpleDirectivesContainer() {
     }
   val OMIT_REDUNDANT_MIRRORS by
     valueDirective("Omit redundant generated declaration mirrors.") { it.toBooleanStrict() }
+  val ENABLE_KLIB_PARAMS_CHECK by directive("Check generated factory parameter qualifiers.")
+  val PATCH_KLIB_PARAMS by
+    valueDirective("Patch mismatched factory parameter qualifiers.") { it.toBooleanStrict() }
   val ENABLE_PRIVATE_PROVIDER_PROPERTIES by
     directive("Enable private @Provides properties and their property mirrors.")
   val PUBLIC_SCOPED_PROVIDER_SEVERITY by
