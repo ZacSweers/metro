@@ -59,6 +59,7 @@ import dev.zacsweers.metro.compiler.joinSimpleNames
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.reserveName
+import dev.zacsweers.metro.compiler.syntheticScopedQualifierName
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import dev.zacsweers.metro.compiler.withImplicitClassKey
@@ -102,11 +103,8 @@ import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.name.ClassId
-import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.types.Variance
-
-private const val SCOPED_PROVIDER_PREFIX = "metro_scoped_"
 
 /**
  * Generates binding functions on FIR markers, IR-only contribution classes and provider holders.
@@ -167,6 +165,7 @@ internal class ContributionIrTransformer(
     declaration: IrClass,
     scope: ClassId,
     scopedContributions: List<Contribution>,
+    sharedInstance: Contribution.BindingContribution?,
   ): IrClass? {
     val bindings = scopedContributions.filterIsInstance<Contribution.BindingContribution>()
     if (bindings.isEmpty()) {
@@ -177,7 +176,13 @@ internal class ContributionIrTransformer(
       // Contribution providers live on a generated @BindingContainer object.
       val container = declaration.getOrCreateContributionProviderContainer(scope)
       if (container.classIdOrFail !in transformedContributions) {
-        generateContributionProviderFunctions(container, declaration, scope, bindings)
+        generateContributionProviderFunctions(
+          container,
+          declaration,
+          scope,
+          bindings,
+          sharedInstance,
+        )
         transformTopLevelContributionProvider(container, declaration)
 
         // The provider body transformation copies constructor defaults onto the parameters.
@@ -360,18 +365,13 @@ internal class ContributionIrTransformer(
     originClass: IrClass,
     scopeClassId: ClassId,
     contributions: List<Contribution.BindingContribution>,
+    sharedInstance: Contribution.BindingContribution?,
   ) {
     // Mirrors ContributionsFirGenerator's provider functions for classes that no longer get FIR
     // generated contribution-provider containers in IR-only mode.
-    val useSyntheticScopedProvider = originClass.scopeAnnotations().any() && contributions.size > 1
     val scopedFunctionName =
       syntheticScopedFunctionName(originClass, container.classIdOrFail, scopeClassId)
-    val syntheticQualifierName =
-      if (useSyntheticScopedProvider) {
-        syntheticScopedQualifierName(originClass.classIdOrFail)
-      } else {
-        null
-      }
+    val syntheticQualifierName by irLazy { syntheticScopedQualifierName(originClass.classIdOrFail) }
 
     val injectConstructor =
       if (originClass.isObject) {
@@ -389,11 +389,11 @@ internal class ContributionIrTransformer(
       }
     }
 
-    val scopedInstanceType by irLazy { syntheticScopedType(originClass, contributions) }
+    val scopedInstanceType = sharedInstance?.let { syntheticScopedType(originClass, it) }
 
     // Kotlin metadata exposes these functions as members of the container object.
     // Give both kinds of provider a dispatch receiver so downstream calls match the emitted code.
-    if (useSyntheticScopedProvider && container.functions.none { it.name == scopedFunctionName }) {
+    if (scopedInstanceType != null && container.functions.none { it.name == scopedFunctionName }) {
       container
         .addFunction {
           name = nameAllocator.newGeneratedName(scopedFunctionName)
@@ -408,7 +408,7 @@ internal class ContributionIrTransformer(
           originClass.scopeAnnotations().firstOrNull()?.let {
             addAnnotationCompat(it.ir.deepCopyWithSymbols())
           }
-          addAnnotationCompat(buildNamedAnnotation(syntheticQualifierName!!))
+          addAnnotationCompat(buildNamedAnnotation(syntheticQualifierName))
           copyContributionTypeParameters(originClass)
         }
     }
@@ -437,6 +437,7 @@ internal class ContributionIrTransformer(
         contributionProviderFunctionName(
           parentClassId = container.classIdOrFail,
           legacyName = legacyName,
+          wrapsSingleBinding = scopedInstanceType != null && contributions.size == 1,
           contributingClassId = originClass.classIdOrFail,
           scopeClassId = scopeClassId,
           kind =
@@ -477,9 +478,9 @@ internal class ContributionIrTransformer(
         .apply {
           setDispatchReceiver(container.thisReceiverOrFail.copyTo(this))
 
-          if (useSyntheticScopedProvider) {
+          if (scopedInstanceType != null) {
             addValueParameter(MetroIds.Names.instance, scopedInstanceType).apply {
-              addAnnotationCompat(buildNamedAnnotation(syntheticQualifierName!!))
+              addAnnotationCompat(buildNamedAnnotation(syntheticQualifierName))
             }
             body =
               context.createIrBuilder(symbol).run {
@@ -508,7 +509,7 @@ internal class ContributionIrTransformer(
             }
             is Contribution.ContributesBinding -> {}
           }
-          if (!useSyntheticScopedProvider) {
+          if (scopedInstanceType == null) {
             originClass.scopeAnnotations().firstOrNull()?.let {
               addAnnotationCompat(it.ir.deepCopyWithSymbols())
             }
@@ -521,20 +522,15 @@ internal class ContributionIrTransformer(
 
   /**
    * Returns the key type of the synthetic scoped provider. Non-generic classes use `Any?`. Generic
-   * classes use the first bound type in this container. FIR checks that it carries every class type
+   * classes use the first bound type across all scopes. FIR checks that it carries every class type
    * parameter.
    */
   private fun syntheticScopedType(
     originClass: IrClass,
-    contributions: List<Contribution.BindingContribution>,
+    contribution: Contribution.BindingContribution,
   ): IrType {
     if (originClass.typeParameters.isEmpty()) {
       return irBuiltIns.anyNType
-    }
-
-    val contribution = contributions.firstOrNull()
-    if (contribution == null) {
-      reportCompilerBug("No binding contribution for ${originClass.classIdOrFail}")
     }
 
     val boundType = boundTypeResolver.resolveBoundType(originClass, contribution.annotation)
@@ -580,9 +576,6 @@ internal class ContributionIrTransformer(
     )
   }
 
-  private fun syntheticScopedQualifierName(contributingClassId: ClassId): String =
-    "$SCOPED_PROVIDER_PREFIX${contributingClassId.asString()}"
-
   private fun syntheticScopedFunctionName(
     contributingClass: IrClass,
     containerClassId: ClassId,
@@ -604,7 +597,7 @@ internal class ContributionIrTransformer(
     )
 
   private fun IrFunction.buildNamedAnnotation(name: String): IrConstructorCall {
-    val namedClassId = ClassId.topLevel(FqName("${MetroIds.FqNames.metroRuntimePackage}.Named"))
+    val namedClassId = MetroIds.ClassIds.metroNamed
     val constructor =
       lookupClass(namedClassId)?.owner?.primaryConstructor?.symbol
         ?: reportCompilerBug("No constructor found for @Named")
