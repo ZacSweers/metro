@@ -26,6 +26,7 @@ Changelog
 
 ### Fixes
 
+- **[core]** Fix Metro ignoring `@ContributesBinding` priorities for equivalent generic bindings, including bindings that use different type parameter names.
 - **[core]** Fix missing bindings when scope names differ only by dots and underscores, such as `org.left.Scope` and `org_left.Scope`. Recompile affected libraries before rebuilding their graphs.
 - **[core]** Fix a bug where classes using Anvil's `@ContributesMultibinding` or a custom `@ContributesIntoSet` annotation still required `@Inject` even with `contributesAsInject` enabled.
 - **[core]** `contributesAsInject` no longer treats Dagger's `@ElementsIntoSet` or `@IntoMap` as `@Inject`.
