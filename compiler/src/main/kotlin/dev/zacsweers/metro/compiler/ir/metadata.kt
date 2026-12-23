@@ -3,14 +3,10 @@
 package dev.zacsweers.metro.compiler.ir
 
 import androidx.collection.MutableScatterMap
-import dev.zacsweers.metro.compiler.BitFieldBuilder
 import dev.zacsweers.metro.compiler.CompanionMode
 import dev.zacsweers.metro.compiler.METADATA_VERSION
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.PLUGIN_ID
-import dev.zacsweers.metro.compiler.ir.graph.GraphNode
-import dev.zacsweers.metro.compiler.ir.graph.IrBinding
-import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
 import dev.zacsweers.metro.compiler.proto.AssistedFactoryImplProto
 import dev.zacsweers.metro.compiler.proto.CompanionMode as CompanionModeProto
 import dev.zacsweers.metro.compiler.proto.DependencyGraphProto
@@ -123,40 +119,11 @@ internal var IrClass.metroMetadata: MetroMetadata?
     }
   }
 
-context(context: IrMetroContext)
-internal fun GraphNode.graphMetadata(
-  bindingGraph: IrBindingGraph,
-  declarations: MetroDeclarations,
-): MetroMetadata {
-  val multibindingAccessors = BitFieldBuilder()
-  val accessorNames =
-    accessors
-      .sortedBy { it.metroFunction.ir.name.asString() }
-      .onEachIndexed { index, (contextKey, _, _) ->
-        val isMultibindingAccessor =
-          bindingGraph.requireBinding(contextKey) is IrBinding.Multibinding
-        if (isMultibindingAccessor) {
-          multibindingAccessors.set(index)
-        }
-      }
-      .map { it.metroFunction.ir.name.asString() }
-
-  return declarations
-    .findBindingContainer(sourceGraph)
-    .graphMetadata(
-      accessorNames = accessorNames,
-      multibindingAccessorIndices = multibindingAccessors.build().toIntList(),
-    )
-}
-
 /**
  * Downstream compilers discover accessors from the class and only need the graph's own factories.
  */
 context(context: IrMetroContext)
-internal fun BindingContainer?.graphMetadata(
-  accessorNames: Collection<String> = emptyList(),
-  multibindingAccessorIndices: List<Int> = emptyList(),
-): MetroMetadata {
+internal fun BindingContainer?.graphMetadata(): MetroMetadata {
   // Consumers resolve factories from included binding containers independently.
   val graphProto =
     createGraphProto(
@@ -164,8 +131,6 @@ internal fun BindingContainer?.graphMetadata(
       providerFactories = this?.providerFactories?.values.orEmpty().toSet(),
       generateClassesInIr = context.options.generateClassesInIr,
       companionMode = context.options.companionMode,
-      accessorNames = accessorNames,
-      multibindingAccessorIndices = multibindingAccessorIndices,
     )
   return createMetroMetadata(dependency_graph = graphProto)
 }
@@ -190,8 +155,6 @@ private fun createGraphProto(
   providerFactories: Collection<ProviderFactory> = emptyList(),
   generateClassesInIr: Boolean,
   companionMode: CompanionMode,
-  accessorNames: Collection<String> = emptyList(),
-  multibindingAccessorIndices: List<Int> = emptyList(),
   includedBindingContainers: Collection<String> = emptyList(),
 ): DependencyGraphProto {
   return DependencyGraphProto(
@@ -226,8 +189,6 @@ private fun createGraphProto(
           )
         }
         .sortedBy { it.class_id },
-    accessor_callable_names = accessorNames.sorted(),
-    multibinding_accessor_indices = multibindingAccessorIndices,
     included_binding_containers = includedBindingContainers.sorted(),
     companion_mode = companionMode.toProto(),
   )
