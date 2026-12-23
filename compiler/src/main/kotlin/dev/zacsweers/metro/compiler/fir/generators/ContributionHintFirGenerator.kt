@@ -18,7 +18,10 @@ import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.resolvedScopeClassId
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.fir.visibility
+import dev.zacsweers.metro.compiler.getAndAdd
+import dev.zacsweers.metro.compiler.getOrInit
 import dev.zacsweers.metro.compiler.ir.transformers.HintGenerator
+import dev.zacsweers.metro.compiler.mapNotNullToSet
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.caches.FirCache
@@ -78,23 +81,20 @@ internal class ContributionHintFirGenerator(
   }
 
   /**
-   * Each hint overload maps its contributing class to the scope of its IR-generated provider
-   * container, if any.
+   * Scopes such as org.left.Scope and org_left.Scope share a hint name. Keep each binding scope so
+   * IR can record all provider containers for the same source class.
    */
   private val contributedClassesByScope:
-    FirCache<Unit, Map<CallableId, Map<FirClassSymbol<*>, ClassId?>>, Unit> =
+    FirCache<Unit, Map<CallableId, Map<FirClassSymbol<*>, Set<ClassId>>>, Unit> =
     session.firCachesFactory.createCache { _, _ ->
-      val callableIds = mutableMapOf<CallableId, MutableMap<FirClassSymbol<*>, ClassId?>>()
+      val callableIds =
+        mutableMapOf<CallableId, MutableMap<FirClassSymbol<*>, MutableSet<ClassId>>>()
 
       fun hintsFor(scope: ClassId) =
         callableIds.getOrPut(MetroHints.hintCallableId(scope)) { mutableMapOf() }
 
-      val builtIns = session.metroFirBuiltIns
-      val generateContributionProviders = builtIns.options.generateContributionProviders
-      val generateClassesInIr = builtIns.options.generateClassesInIr
-
-      val contributingClasses = contributedClassSymbols()
-      for (contributingClass in contributingClasses) {
+      val options = session.metroFirBuiltIns.options
+      for (contributingClass in contributedClassSymbols()) {
         val contributions =
           contributingClass
             .annotationsIn(session, session.classIds.allContributesAnnotations)
@@ -107,60 +107,44 @@ internal class ContributionHintFirGenerator(
         val typeResolver =
           session.metroFirCaches.typeResolverFactory.create(contributingClass) ?: continue
 
-        val useContributionProviders =
-          generateContributionProviders && contributingClass.usesContributionProviderPath(session)
-        val useIrContainer = generateClassesInIr && useContributionProviders
-        val otherScopes = mutableSetOf<ClassId>()
-        for (annotation in contributions) {
-          val scope = annotation.resolvedScopeClassId(session, typeResolver) ?: continue
-          val needsContainer =
-            useIrContainer &&
-              annotation.toAnnotationClassIdSafe(session) in
-                session.classIds.contributesBindingLikeAnnotations
-          if (!needsContainer) {
-            otherScopes += scope
-            continue
+        val useProviders = contributingClass.usesContributionProviderPath(session)
+        if (useProviders && !options.generateClassesInIr) {
+          // FIR-generated provider containers can be used directly as hint parameters.
+          val source = contributingClass.classId
+          val scopes = contributions.mapNotNullToSet {
+            it.resolvedScopeClassId(session, typeResolver)
+          }
+          val containers =
+            MetroContributions.containerScopes(
+              source,
+              session.contributionHolderClassId(source),
+              scopes,
+              options.maxGeneratedClassNameLength,
+            )
+
+          for ((containerId, scope) in containers) {
+            val container =
+              session.symbolProvider.getClassLikeSymbolByClassId(containerId) as? FirClassSymbol<*>
+                ?: continue
+            hintsFor(scope).getOrInit(container)
           }
 
-          // Use the source class until IR generates the container.
-          val hints = hintsFor(scope)
-
-          // Skip the container ID when two binding scopes produce the same hint name.
-          val ambiguous = contributingClass in hints && hints[contributingClass] != scope
-          hints[contributingClass] =
-            if (ambiguous) {
-              null
-            } else {
-              scope
-            }
+          continue
         }
 
-        val useFirContainer = !generateClassesInIr && useContributionProviders
-        val referenceContainer =
-          useFirContainer &&
-            contributions.any { annotation ->
-              val classId = annotation.toAnnotationClassIdSafe(session) ?: return@any false
-              classId !in session.classIds.contributesToAnnotations
-            }
-
-        for (scope in otherScopes) {
-          if (!referenceContainer) {
-            // Process @ContributesTo last so it can't hide a binding in the same scope.
-            hintsFor(scope).putIfAbsent(contributingClass, null)
-            continue
+        // A direct @ContributesTo keeps any binding scopes already recorded on the source hint.
+        for (annotation in contributions) {
+          val scope = annotation.resolvedScopeClassId(session, typeResolver) ?: continue
+          val hints = hintsFor(scope)
+          val needsContainer =
+            useProviders &&
+              annotation.toAnnotationClassIdSafe(session) in
+                session.classIds.contributesBindingLikeAnnotations
+          if (needsContainer) {
+            hints.getAndAdd(contributingClass, scope)
+          } else {
+            hints.getOrInit(contributingClass)
           }
-
-          // FIR-generated provider containers can be used directly as hint parameters.
-          val containerClassId =
-            MetroContributions.containerObjectClassId(
-              contributingClass.classId,
-              scope,
-              builtIns.options.maxGeneratedClassNameLength,
-            )
-          val containerSymbol =
-            session.symbolProvider.getClassLikeSymbolByClassId(containerClassId)
-              as? FirClassSymbol<*> ?: continue
-          hintsFor(scope)[containerSymbol] = null
         }
       }
 
@@ -171,7 +155,7 @@ internal class ContributionHintFirGenerator(
           val classSymbol =
             session.symbolProvider.getClassLikeSymbolByClassId(hint.contributingClassId)
               as? FirClassSymbol<*> ?: return@forEach
-          hintsFor(hint.scope).putIfAbsent(classSymbol, null)
+          hintsFor(hint.scope).getOrInit(classSymbol)
         }
 
       callableIds
@@ -207,9 +191,17 @@ internal class ContributionHintFirGenerator(
       contributedClassesByScope.getValue(Unit, Unit)[callableId] ?: return emptyList()
     return contributionsToScope.entries
       .sortedBy { it.key.classId.asFqNameString() }
-      .map { (contributingClass, bindingScope) ->
-        val containingFileName =
-          HintGenerator.hintFileName(contributingClass.classId, callableId.callableName)
+      .map { (contributingClass, bindingScopes) ->
+        // An IR-only provider hint uses its source as the parameter. Keep nested and top-level
+        // source names distinct when Kotlin emits the hint file facades.
+        val source = contributingClass.classId
+        val fileOwner =
+          if (bindingScopes.isNotEmpty() && source.isNestedClass) {
+            session.contributionHolderClassId(source)
+          } else {
+            source
+          }
+        val containingFileName = HintGenerator.hintFileName(fileOwner, callableId.callableName)
         with(session.compatContext) {
             createTopLevelFunction(
               Keys.ContributionHint,
@@ -223,8 +215,8 @@ internal class ContributionHintFirGenerator(
           }
           .apply {
             markAsDeprecatedHidden(session)
-            if (bindingScope != null) {
-              contributionHintBindingScope = bindingScope
+            if (bindingScopes.isNotEmpty()) {
+              contributionHintBindingScopes = bindingScopes
             }
           }
           .symbol as FirNamedFunctionSymbol

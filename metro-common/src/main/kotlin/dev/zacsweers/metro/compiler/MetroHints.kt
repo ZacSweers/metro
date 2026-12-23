@@ -26,4 +26,24 @@ public object MetroHints {
   public fun hintCallableId(scopeClassId: ClassId): CallableId {
     return CallableId(packageFqName, hintFunctionName(scopeClassId))
   }
+
+  /**
+   * A single container ID has no scope tag. For multiple containers, each scope ID occupies one
+   * line and its container ID the next. Callers check the container's visibility, scope and origin.
+   */
+  public fun providerContainerId(scopeClassId: ClassId, data: String): ClassId? {
+    if ('\n' !in data) {
+      return ClassId.fromString(data)
+    }
+
+    val scope = scopeClassId.asString()
+    val entries = data.split('\n')
+    for (index in 0 until entries.lastIndex step 2) {
+      if (entries[index] == scope) {
+        return ClassId.fromString(entries[index + 1])
+      }
+    }
+
+    return null
+  }
 }

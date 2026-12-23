@@ -52,6 +52,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaKotlinPropertySymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedFunctionSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin
 import org.jetbrains.kotlin.analysis.api.symbols.KaValueParameterSymbol
@@ -370,7 +371,7 @@ private fun KaAnnotationSnapshot.resolveImplicitClassKey(
 /**
  * Computes the bindings originated by this declaration: `@Provides`/`@Binds`/`@Multibinds`
  * callables, injected classes, contributed bindings, and instance-binding factory parameters.
- * [onDeclarationFile] records files read for inherited member injection metadata.
+ * [onDeclarationFile] tracks files read for inherited member injection and generic bounds.
  */
 internal fun KtDeclaration.bindingData(
   session: KaSession,
@@ -378,9 +379,10 @@ internal fun KtDeclaration.bindingData(
   onDeclarationFile: ((PsiFile) -> Unit)? = null,
 ): List<BindingData> {
   return when (this) {
-    is KtPropertyAccessor -> property.bindingData(session, options)
+    is KtPropertyAccessor -> property.bindingData(session, options, onDeclarationFile)
     is KtNamedFunction,
-    is KtProperty -> (this as KtCallableDeclaration).callableBindingData(session, options)
+    is KtProperty ->
+      (this as KtCallableDeclaration).callableBindingData(session, options, onDeclarationFile)
     is KtParameter -> instanceBindingData(session, options)
     is KtClassOrObject -> classBindingData(session, options, onDeclarationFile)
     is KtConstructor<*> ->
@@ -392,10 +394,11 @@ internal fun KtDeclaration.bindingData(
 private fun KtCallableDeclaration.callableBindingData(
   session: KaSession,
   options: MetroOptions,
+  onDeclarationFile: ((PsiFile) -> Unit)?,
 ): List<BindingData> =
   with(session) {
     val symbol = this@callableBindingData.symbol as? KaCallableSymbol ?: return@with emptyList()
-    callableBindingView(symbol).bindingData(session, options)
+    callableBindingView(symbol).bindingData(session, options, onDeclarationFile)
   }
 
 /** Recover the source contribution from a generated library member's container. */
@@ -416,6 +419,7 @@ private fun KaSession.generatedElementId(
 internal fun CallableBindingView.bindingData(
   session: KaSession,
   options: MetroOptions,
+  onDeclarationFile: ((PsiFile) -> Unit)?,
 ): List<BindingData> =
   with(session) {
     val callable = this@bindingData
@@ -469,10 +473,14 @@ internal fun CallableBindingView.bindingData(
     when {
       annotations.isBinds -> {
         val source = callable.receiver ?: callable.valueParameters.singleOrNull()
-        if (source == null) return@with emptyList()
+        if (source == null) {
+          return@with emptyList()
+        }
+
+        // Alias inputs use this key directly and skip ordinary parameter extraction.
         val sourceType = source.returnType
-        val consumedKey =
-          contextualTypeKey(sourceType, qualifierAnnotation(source.symbol, options), options)
+        val sourceQualifier = qualifierAnnotation(source.symbol, options)
+        val consumedKey = contextualTypeKey(sourceType, sourceQualifier, options, onDeclarationFile)
         val implementationName =
           (sourceType.fullyExpandedType as? KaClassType)?.classId?.shortClassName?.asString()
         val elementKey = typeKey(returnType, qualifier)
@@ -488,7 +496,13 @@ internal fun CallableBindingView.bindingData(
             mapKey = mapKeyInfo,
             isGraphPrivate = annotations.isGraphPrivate,
             genericSignature =
-              genericBindingSignature(symbol, elementKey, contribution?.bindingId, options),
+              genericBindingSignature(
+                symbol,
+                elementKey,
+                contribution?.bindingId,
+                options,
+                onDeclarationFile,
+              ),
           ),
         )
       }
@@ -498,7 +512,8 @@ internal fun CallableBindingView.bindingData(
         // scope.
         val implementationName =
           (returnType.fullyExpandedType as? KaClassType)?.classId?.shortClassName?.asString()
-        val wrappedContextKey = contextualTypeKey(returnType, qualifier, options).withDefault(true)
+        val wrappedContextKey =
+          contextualTypeKey(returnType, qualifier, options, onDeclarationFile).withDefault(true)
         listOf(
           BindingData(
             optionalTypeKey(returnType, qualifier),
@@ -545,7 +560,9 @@ internal fun CallableBindingView.bindingData(
         val contribution = multibindingContribution(elementKey)
         // Extension receivers on provider callables are dependencies, same as value parameters.
         val receiverDependency =
-          callable.receiver?.let { dependencyKey(it.returnType, it.symbol, options) }
+          callable.receiver?.let {
+            dependencyKey(it.returnType, it.symbol, options, onDeclarationFile)
+          }
         val dependencies =
           listOfNotNull(receiverDependency) +
             callable.dependencyParameters
@@ -553,7 +570,7 @@ internal fun CallableBindingView.bindingData(
                 checkCanceledEvery(index)
                 !parameter.symbol.hasAnyAnnotation(options.assistedAnnotations)
               }
-              .map { dependencyKey(it.returnType, it.symbol, options) }
+              .map { dependencyKey(it.returnType, it.symbol, options, onDeclarationFile) }
         listOf(
           BindingData(
             elementKey,
@@ -566,7 +583,13 @@ internal fun CallableBindingView.bindingData(
             mapKey = mapKeyInfo,
             isGraphPrivate = annotations.isGraphPrivate,
             genericSignature =
-              genericBindingSignature(symbol, elementKey, contribution?.bindingId, options),
+              genericBindingSignature(
+                symbol,
+                elementKey,
+                contribution?.bindingId,
+                options,
+                onDeclarationFile,
+              ),
           ),
         )
       }
@@ -575,34 +598,57 @@ internal fun CallableBindingView.bindingData(
   }
 
 /**
- * The type parameters of a generic `@Provides` or `@Binds` function, or null for any other
- * callable. A generic function's [pattern] mentions its type parameters, so the index keeps it out
- * of exact-key lookup. Generic multibinding contributions stay ordinary bindings because FIR
- * rejects them.
+ * The type parameters of a provider, alias or contributed class. A generic [pattern] belongs in
+ * derived lookup. Generic multibinding contributions stay ordinary bindings because FIR rejects
+ * them.
  *
  * Each type parameter's identity comes from its occurrence in [pattern]. That keeps it equal to the
- * occurrences in dependency keys, which were read through the same callable view. Library
- * declarations compiled with derived bindings, so they're always enabled.
+ * occurrences in dependency keys from the same declaration. Library declarations compiled with
+ * derived bindings, so they're always enabled.
  */
 private fun KaSession.genericBindingSignature(
-  symbol: KaCallableSymbol,
+  symbol: KaSymbol,
   pattern: KaTypeKey,
   multibindingId: String?,
   options: MetroOptions,
+  onDeclarationFile: ((PsiFile) -> Unit)?,
 ): GenericBindingSignature? {
   if (multibindingId != null) {
     return null
   }
 
-  val function = symbol as? KaNamedFunctionSymbol ?: return null
-  val typeParameters = function.typeParameters
-  if (typeParameters.isEmpty()) {
-    return null
-  }
+  val fallbackOwner: String
+  val providerName: String
+  val typeParameters =
+    when (symbol) {
+      is KaNamedFunctionSymbol -> {
+        val parameters =
+          symbol.typeParameters.ifEmpty {
+            return null
+          }
+
+        val id = symbol.callableId
+        fallbackOwner = id?.toString().orEmpty()
+        providerName = id?.asSingleFqName()?.asString() ?: symbol.name.asString()
+        parameters
+      }
+
+      is KaNamedClassSymbol -> {
+        val parameters =
+          symbol.typeParameters.ifEmpty {
+            return null
+          }
+
+        val id = symbol.classId
+        fallbackOwner = id?.asString().orEmpty()
+        providerName = id?.asSingleFqName()?.asString() ?: symbol.name.asString()
+        parameters
+      }
+
+      else -> return null
+    }
 
   val patternParameters = typeParametersIn(pattern.type.identity)
-  val callableId = function.callableId
-  val fallbackOwner = callableId?.toString().orEmpty()
 
   val parameters = typeParameters.mapIndexed { index, parameter ->
     checkCanceledEvery(index)
@@ -612,13 +658,15 @@ private fun KaSession.genericBindingSignature(
         ?: TypeIdentity.TypeParameter(fallbackOwner, -1, name)
 
     // Bound checks read each bound's declared variances and its arguments' supertypes.
-    val upperBounds = parameter.upperBounds.map { typeSnapshot(it, captureHierarchy = true) }
+    val upperBounds =
+      parameter.upperBounds.map {
+        typeSnapshot(it, captureHierarchy = true, onDeclarationFile = onDeclarationFile)
+      }
     GenericTypeParameter(name, identity, upperBounds)
   }
 
-  val providerName = callableId?.asSingleFqName()?.asString() ?: function.name.asString()
   val isLibrary =
-    function.origin == KaSymbolOrigin.LIBRARY || function.origin == KaSymbolOrigin.JAVA_LIBRARY
+    symbol.origin == KaSymbolOrigin.LIBRARY || symbol.origin == KaSymbolOrigin.JAVA_LIBRARY
 
   return GenericBindingSignature(
     parameters,
@@ -694,7 +742,7 @@ private fun KtClassOrObject.classBindingData(
 
     val ownsInjectBinding = injectConstructor != null && !usesContributionProvider
     val constructorDependencies =
-      injectConstructorDependencyKeys(classSymbol, options, injectConstructor)
+      injectConstructorDependencyKeys(classSymbol, options, injectConstructor, onDeclarationFile)
     val memberInjectionOwnerIds =
       if (ownsInjectBinding) {
         memberInjectOwnerClassIds(classSymbol)
@@ -790,6 +838,12 @@ private fun KtClassOrObject.classBindingData(
 
       when {
         isBindingAnnotation && !isMultibindingBindingContribution -> {
+          val signature =
+            genericBindingSignature(classSymbol, elementKey, null, options, onDeclarationFile)
+          if (signature?.isEnabled == false) {
+            continue
+          }
+
           result +=
             BindingData(
               key = elementKey,
@@ -804,6 +858,7 @@ private fun KtClassOrObject.classBindingData(
               dependencies = providerDependencies,
               memberInjectionOwnerIds = memberInjectionOwnerIds,
               isClassContribution = true,
+              genericSignature = signature,
             )
         }
 
@@ -1005,6 +1060,7 @@ internal fun KaSession.injectConstructorDependencyKeys(
   classSymbol: KaNamedClassSymbol,
   options: MetroOptions,
   constructor: KaConstructorSymbol? = findInjectConstructorSymbol(classSymbol, options),
+  onDeclarationFile: ((PsiFile) -> Unit)? = null,
 ): List<KaContextualTypeKey> {
   return constructor
     ?.valueParameters
@@ -1013,7 +1069,7 @@ internal fun KaSession.injectConstructorDependencyKeys(
       checkCanceledEvery(index)
       !parameter.hasAnyAnnotation(options.assistedAnnotations)
     }
-    .map { dependencyKey(it, options) }
+    .map { dependencyKey(it, options, onDeclarationFile) }
 }
 
 /**
@@ -1046,7 +1102,9 @@ internal fun KaSession.assistedFactoryBinding(
     targetType?.let { typeKey(it, qualifier = null) },
     originClassId = classSymbol.classId,
     targetConstructorDependencies =
-      targetType?.let { injectConstructorDependencyKeys(it, options, onDependencyType) }.orEmpty(),
+      targetType
+        ?.let { injectConstructorDependencyKeys(it, options, onDeclarationFile, onDependencyType) }
+        .orEmpty(),
     targetMemberDependencies =
       targetType
         ?.let { memberInjectDependencyKeys(it, options, onDeclarationFile, onDependencyType) }
@@ -1062,13 +1120,14 @@ internal fun KaSession.assistedFactoryBinding(
 internal fun KaSession.injectConstructorDependencyKeys(
   classType: KaClassType,
   options: MetroOptions,
+  onDeclarationFile: ((PsiFile) -> Unit)? = null,
   onDependencyType: ((KaType) -> Unit)? = null,
 ): List<KaContextualTypeKey> {
   val classSymbol = classType.symbol as? KaNamedClassSymbol ?: return emptyList()
   val constructor = findInjectConstructorSymbol(classSymbol, options) ?: return emptyList()
   val typeParameters = classSymbol.typeParameters
   if (typeParameters.isEmpty() && onDependencyType == null) {
-    return injectConstructorDependencyKeys(classSymbol, options, constructor)
+    return injectConstructorDependencyKeys(classSymbol, options, constructor, onDeclarationFile)
   }
 
   val substitutions = typeParameters.mapIndexedNotNull { index, parameter ->
@@ -1077,7 +1136,7 @@ internal fun KaSession.injectConstructorDependencyKeys(
     parameter to argument
   }
   if (substitutions.isEmpty() && onDependencyType == null) {
-    return injectConstructorDependencyKeys(classSymbol, options, constructor)
+    return injectConstructorDependencyKeys(classSymbol, options, constructor, onDeclarationFile)
   }
 
   val substitutor = if (substitutions.isEmpty()) null else createSubstitutor(substitutions.toMap())
@@ -1089,7 +1148,7 @@ internal fun KaSession.injectConstructorDependencyKeys(
     .map { parameter ->
       val dependencyType = substitutor?.substitute(parameter.returnType) ?: parameter.returnType
       onDependencyType?.invoke(dependencyType)
-      dependencyKey(dependencyType, parameter, options)
+      dependencyKey(dependencyType, parameter, options, onDeclarationFile)
     }
 }
 
@@ -1108,7 +1167,8 @@ internal fun KaSession.memberInjectDependencyKeys(
   options: MetroOptions,
   onDeclarationFile: ((PsiFile) -> Unit)? = null,
 ): List<KaContextualTypeKey> {
-  return memberInjectSites(classSymbol, options, onDeclarationFile).map { it.key }
+  val owners = memberInjectOwners(classSymbol, onDeclarationFile)
+  return declaredMemberInjectSites(owners, options, onDeclarationFile).map { it.key }
 }
 
 /** Resolves direct and inherited member injections through the target's specialized type scope. */
@@ -1130,16 +1190,14 @@ internal fun KaSession.memberInjectSites(
 ): List<MemberInjectSite> {
   val classSymbol = classType.symbol as? KaNamedClassSymbol ?: return emptyList()
   val owners = memberInjectOwners(classSymbol, onDeclarationFile)
-  if (
-    classSymbol.typeParameters.isEmpty() &&
-      classType.typeArguments.isEmpty() &&
-      owners.size == 1 &&
-      onDependencyType == null
-  ) {
-    return memberInjectSites(classSymbol, options)
+  val hasNoTypeArguments = classSymbol.typeParameters.isEmpty() && classType.typeArguments.isEmpty()
+  val useDeclaredMembers = owners.size == 1 && onDependencyType == null
+  if (hasNoTypeArguments && useDeclaredMembers) {
+    return declaredMemberInjectSites(owners, options, onDeclarationFile)
   }
 
-  val scope = classType.scope ?: return memberInjectSites(classSymbol, options)
+  val scope =
+    classType.scope ?: return declaredMemberInjectSites(owners, options, onDeclarationFile)
   val ownerIds = owners.mapNotNullTo(linkedSetOf()) { it.classId }
   val result = mutableListOf<MemberInjectSite>()
   for ((index, signature) in scope.getCallableSignatures().withIndex()) {
@@ -1161,7 +1219,7 @@ internal fun KaSession.memberInjectSites(
             MemberInjectSite(
               ownerId,
               symbol.psi as? KtElement,
-              dependencyKey(view.returnType, symbol, options),
+              dependencyKey(view.returnType, symbol, options, onDeclarationFile),
             )
         }
       }
@@ -1173,7 +1231,7 @@ internal fun KaSession.memberInjectSites(
             MemberInjectSite(
               ownerId,
               parameter.symbol.psi as? KtElement ?: symbol.psi as? KtElement,
-              dependencyKey(parameter.returnType, parameter.symbol, options),
+              dependencyKey(parameter.returnType, parameter.symbol, options, onDeclarationFile),
             )
           }
         }
@@ -1184,15 +1242,16 @@ internal fun KaSession.memberInjectSites(
   return result
 }
 
-internal fun KaSession.memberInjectSites(
-  classSymbol: KaNamedClassSymbol,
+/** Reuse the owners found while checking inheritance when no specialized scope is needed. */
+private fun KaSession.declaredMemberInjectSites(
+  owners: List<KaNamedClassSymbol>,
   options: MetroOptions,
-  onDeclarationFile: ((PsiFile) -> Unit)? = null,
+  onDeclarationFile: ((PsiFile) -> Unit)?,
 ): List<MemberInjectSite> {
   val result = mutableListOf<MemberInjectSite>()
-  for ((index, owner) in memberInjectOwners(classSymbol, onDeclarationFile).withIndex()) {
+  for ((index, owner) in owners.withIndex()) {
     checkCanceledEvery(index)
-    collectDeclaredMemberInjectKeys(owner, options, result)
+    collectDeclaredMemberInjectKeys(owner, options, result, onDeclarationFile)
   }
   return result
 }
@@ -1233,6 +1292,7 @@ private fun KaSession.collectDeclaredMemberInjectKeys(
   classSymbol: KaNamedClassSymbol,
   options: MetroOptions,
   result: MutableList<MemberInjectSite>,
+  onDeclarationFile: ((PsiFile) -> Unit)?,
 ) {
   val injectIds = options.allInjectAnnotations
   for ((index, callable) in classSymbol.declaredMemberScope.callables.withIndex()) {
@@ -1249,7 +1309,7 @@ private fun KaSession.collectDeclaredMemberInjectKeys(
             MemberInjectSite(
               classSymbol.classId,
               callable.psi as? KtElement,
-              dependencyKey(callable, options),
+              dependencyKey(callable, options, onDeclarationFile),
             )
         }
       }
@@ -1260,7 +1320,7 @@ private fun KaSession.collectDeclaredMemberInjectKeys(
             MemberInjectSite(
               classSymbol.classId,
               parameter.psi as? KtElement ?: callable.psi as? KtElement,
-              dependencyKey(parameter, options),
+              dependencyKey(parameter, options, onDeclarationFile),
             )
           }
         }

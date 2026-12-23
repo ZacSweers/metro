@@ -352,7 +352,7 @@ internal class FileShardBuilder(
               target.containingClassOrObject?.containerClassId()
             }
           (target.symbol as? KaAnnotated)?.let { recordAnnotationDependencies(it, target) }
-          val dataEntries = target.bindingData(this, options)
+          val dataEntries = target.bindingData(this, options, cacheDependencies::add)
 
           // A generic function's own type parameters only become concrete in each derived binding.
           // Its parameters that mention them aren't requests on their own.
@@ -603,6 +603,14 @@ internal class FileShardBuilder(
       val classSymbol = ktClass.symbol as? KaNamedClassSymbol ?: return@analyze
       val scopeKeys = classSymbol.scopeKeys(options.allContributesAnnotations) ?: return@analyze
       recordAnnotationDependencies(classSymbol, ktClass)
+
+      // A disabled generic binding must also stay out of the scope's replacement plan.
+      val disabledGeneric =
+        !options.enableDerivedBindings && classSymbol.typeParameters.isNotEmpty()
+      if (disabledGeneric && classSymbol.hasAnyAnnotation(options.contributesBindingAnnotations)) {
+        return@analyze
+      }
+
       val kind = classSymbol.contributionKind(options)
       val replaces =
         classSymbol.annotations
@@ -950,6 +958,7 @@ internal class FileShardBuilder(
         symbol,
         type,
         options,
+        cacheDependencies::add,
         originClassId = originClassId,
         contributionScopes = contributionScopes,
         containerId = containerId,

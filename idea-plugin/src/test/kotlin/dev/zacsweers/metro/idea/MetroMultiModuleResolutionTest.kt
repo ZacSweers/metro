@@ -31,6 +31,7 @@ import dev.zacsweers.metro.idea.index.ConsumerOwnershipBundle
 import dev.zacsweers.metro.idea.index.MetroResolutionService
 import dev.zacsweers.metro.idea.model.BindingIndex
 import dev.zacsweers.metro.idea.model.BindingIndexBuilder
+import dev.zacsweers.metro.idea.model.ConsumerEntry
 import dev.zacsweers.metro.idea.model.ContributionEntry
 import dev.zacsweers.metro.idea.model.GraphDeclarationId
 import dev.zacsweers.metro.idea.model.HintAvailability
@@ -3674,6 +3675,138 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
     val exactResult =
       validation.validate(appFile, appIndex.contextsFor(exactGraph).single()).requireCompleted()
     assertEquals(emptyList<MetroDiagnosticId>(), exactResult.diagnostics.map { it.id })
+  }
+
+  fun testDerivedBindingMatchDoesNotHideAMissingBindingInAnotherModule() {
+    checkDerivedBindingOrder(validFirst = true)
+  }
+
+  fun testDerivedBindingRejectionDoesNotHideAProviderInAnotherModule() {
+    checkDerivedBindingOrder(validFirst = false)
+  }
+
+  /** Each order starts with a fresh project. The two requests share an index and a provider. */
+  private fun checkDerivedBindingOrder(validFirst: Boolean) {
+    val (app, bridge) = addDerivedBindingGraphs()
+    val service = fixture.project.service<MetroResolutionService>()
+    val index = service.awaitIndex(app)
+    assertSame(index, service.awaitIndex(bridge))
+
+    val appConsumer = index.boxConsumer(app)
+    val bridgeConsumer = index.boxConsumer(bridge)
+    assertEquals(appConsumer.key, bridgeConsumer.key)
+    val template = index.genericBindingsFor(appConsumer).single()
+    assertSame(template, index.genericBindingsFor(bridgeConsumer).single())
+
+    val validation = fixture.project.service<MetroGraphValidationService>()
+    val files =
+      if (validFirst) {
+        listOf(app, bridge)
+      } else {
+        listOf(bridge, app)
+      }
+
+    for (file in files) {
+      val graph = index.graphs.single { it.pointer.virtualFile == file.virtualFile }
+      val offset = file.declarationsIncludingNested().property("value").textOffset
+      val targets = metroEditorTargets(index, file, offset, null).navigation.single().bindings
+      val context = index.contextsFor(graph).single()
+      val result = validation.validateOffEdt(file, context).requireCompleted()
+
+      if (file == app) {
+        assertEquals(template.pointer, targets.single().pointer)
+        assertEmpty(result.diagnostics)
+      } else {
+        assertEmpty(targets)
+        assertEquals(MetroDiagnosticId.MISSING_BINDING, result.diagnostics.single().id)
+      }
+    }
+  }
+
+  fun testDerivedBindingIsReusedForEquivalentHierarchies() {
+    val (app, bridge) = addDerivedBindingGraphs(bridgeClass = "class X : Marker")
+    val index = fixture.project.service<MetroResolutionService>().awaitIndex(app)
+    val appKey = index.boxConsumer(app).key
+    val bridgeKey = index.boxConsumer(bridge).key
+    assertNotSame(appKey.type, bridgeKey.type)
+
+    val template = index.bindings.single { it.genericSignature != null }
+    val binding = checkNotNull(index.derivedBindingFor(template, appKey))
+    assertSame(binding, index.derivedBindingFor(template, bridgeKey))
+  }
+
+  fun testDerivedBindingChecksKnownHierarchyAfterAnUncheckedMatch() {
+    val (app, bridge) = addDerivedBindingGraphs()
+    val bridgeModule = checkNotNull(ModuleUtilCore.findModuleForPsiElement(bridge))
+    bridgeModule.setModuleMetroOptions("enable-derived-bindings" to "false")
+    IndexingTestUtil.waitUntilIndexesAreReady(fixture.project)
+
+    val index = fixture.project.service<MetroResolutionService>().awaitIndex(app)
+    val template = index.bindings.single { it.genericSignature != null }
+
+    val unchecked = index.derivedBindingFor(template, index.boxConsumer(bridge).key)
+    assertFalse(checkNotNull(unchecked?.derivation).boundsVerified)
+
+    val known = index.derivedBindingFor(template, index.boxConsumer(app).key)
+    assertTrue(checkNotNull(known?.derivation).boundsVerified)
+  }
+
+  /**
+   * Read the indexed request without resolving it so each test controls which match is cached
+   * first.
+   */
+  private fun BindingIndex.boxConsumer(file: KtFile): ConsumerEntry {
+    val property = file.declarationsIncludingNested().property("value")
+    return consumerEntriesAt(property).single()
+  }
+
+  /** The two definitions of `shared.X` can have different supertypes. */
+  private fun addDerivedBindingGraphs(bridgeClass: String = "class X"): Pair<KtFile, KtFile> {
+    fixture.project.setMetroOptions(MetroDerivedBindingResolutionTest.DERIVED_BINDINGS_OPTION)
+    fixture.addFileToProject(
+      "library/lib/Boxes.kt",
+      """
+      package lib
+
+      import dev.zacsweers.metro.*
+
+      interface Marker
+      interface Box<T>
+
+      @BindingContainer
+      object Boxes {
+        @Provides fun <T : Marker> box(): Box<T> = error("unused")
+      }
+      """
+        .trimIndent(),
+    )
+
+    fun addGraph(module: String, name: String, declaration: String): KtFile {
+      return fixture.addFileToProject(
+        "$module/shared/$name.kt",
+        """
+        package shared
+
+        import dev.zacsweers.metro.*
+        import lib.*
+
+        $declaration
+
+        @DependencyGraph(bindingContainers = [Boxes::class])
+        interface $name {
+          val value: Box<X>
+        }
+        """
+          .trimIndent(),
+      ) as KtFile
+    }
+
+    val app = addGraph("app", "AppGraph", "class X : Marker")
+    val bridge = addGraph("bridge", "BridgeGraph", bridgeClass)
+    PsiDocumentManager.getInstance(fixture.project).commitAllDocuments()
+    IndexingTestUtil.waitUntilIndexesAreReady(fixture.project)
+
+    return app to bridge
   }
 
   fun testSessionSettlesBoundsForKeysFromAModuleWithoutDerivedBindings() {

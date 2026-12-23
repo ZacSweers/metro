@@ -28,12 +28,12 @@ internal class GenericTypeParameter(
 )
 
 /**
- * The session-free view of a generic provider or binds declaration that the derived stage needs.
+ * The session-free view of a generic provider, alias or contributed class.
  *
  * The declaration's [KaBinding.typeKey] is the pattern. Its type parameters are the variables.
- * [providerName] is the fully qualified function name that diagnostics show. [isEnabled] is false
- * when the declaring source module disables derived bindings. The compiler plugin's own FIR check
- * flags those declarations, so resolution ignores them.
+ * [providerName] is the fully qualified declaration name that diagnostics show. [isEnabled] is
+ * false when the declaring source module disables derived bindings. The compiler plugin's own FIR
+ * check flags those declarations, so resolution ignores them.
  */
 internal class GenericBindingSignature(
   val typeParameters: List<GenericTypeParameter>,
@@ -225,16 +225,44 @@ internal class DerivedBindingVerifier(private val subtypeCheck: BoundSubtypeChec
   private class BoundAnswer(val isSubtype: Boolean?)
 }
 
-/** Compares the generic declaration by identity and the key by value. */
+/**
+ * Equal DI keys can name classes with different supertypes in sibling modules. A cached match or
+ * rejection also depends on the hierarchies recorded for the requested type and its arguments.
+ */
 internal class DerivedBindingCacheKey(val template: KaBinding, val key: KaTypeKey) {
   override fun equals(other: Any?): Boolean {
     if (other !is DerivedBindingCacheKey) {
       return false
     }
-    return template === other.template && key == other.key
+
+    if (template !== other.template || key != other.key) {
+      return false
+    }
+
+    return key.type.hasSameHierarchies(other.key.type)
   }
 
+  // Keep hierarchy traversal out of hashing so repeated lookups can skip it entirely.
   override fun hashCode(): Int = 31 * System.identityHashCode(template) + key.hashCode()
+}
+
+/** A bound can depend on a nested argument such as `X` in `Box<List<X>>`. */
+private fun KaTypeSnapshot?.hasSameHierarchies(other: KaTypeSnapshot?): Boolean {
+  if (this === other) {
+    return true
+  }
+
+  if (this == null || other == null) {
+    return false
+  }
+
+  if (hierarchy != other.hierarchy || typeArguments.size != other.typeArguments.size) {
+    return false
+  }
+
+  return typeArguments.indices.all { index ->
+    typeArguments[index].type.hasSameHierarchies(other.typeArguments[index].type)
+  }
 }
 
 /** Holds a null match too, so a failed match isn't recomputed. */
@@ -449,6 +477,11 @@ private fun KaBinding.instantiate(
 internal fun KaBinding.isAlphaEquivalentTo(other: KaBinding): Boolean {
   val signature = genericSignature ?: return false
   val otherSignature = other.genericSignature ?: return false
+
+  // A declaration being edited can have unused type parameters that the pattern can't infer.
+  if (signature.typeParameters.size != otherSignature.typeParameters.size) {
+    return false
+  }
 
   if (typeKey.qualifier?.identity != other.typeKey.qualifier?.identity) {
     return false

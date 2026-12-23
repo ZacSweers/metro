@@ -220,8 +220,8 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     get() = lookups.genericBindingsByRawKey.isNotEmpty()
 
   /**
-   * Derived bindings by generic declaration and requested key, with bounds checked from snapshots
-   * only. Matching is pure, so every query for the same pair shares one binding object.
+   * Requests for the same generic declaration and key share one binding when their recorded
+   * hierarchies agree. Only snapshot matches belong in this index.
    */
   private val derivedBindings = ConcurrentHashMap<DerivedBindingCacheKey, DerivedBindingResult>()
 
@@ -1979,6 +1979,20 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val containers: Map<KaTypeKey, GraphDeclarationId>,
   )
 
+  /** Renamed type parameters compete only when the pattern, qualifier and bounds agree. */
+  private class GenericPriorityKey(private val template: KaBinding) {
+    override fun equals(other: Any?): Boolean {
+      if (other !is GenericPriorityKey) {
+        return false
+      }
+
+      // Repeated lookups must find the same declaration even while its pattern is incomplete.
+      return template === other.template || template.isAlphaEquivalentTo(other.template)
+    }
+
+    override fun hashCode(): Int = template.typeKey.genericLookupKey().hashCode()
+  }
+
   private data class MapPriorityKey(
     val multibindingId: String,
     val mapKeyValue: String,
@@ -2091,10 +2105,11 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       ensureActive = ProgressManager::checkCanceled,
       conflictKeySelector = { binding ->
         val multibindingId = binding.multibindingId
-        if (multibindingId == null) {
-          binding.typeKey
-        } else {
-          MapPriorityKey(multibindingId, checkNotNull(binding.mapKeyValue))
+        when {
+          multibindingId != null ->
+            MapPriorityKey(multibindingId, checkNotNull(binding.mapKeyValue))
+          binding.genericSignature != null -> GenericPriorityKey(binding)
+          else -> binding.typeKey
         }
       },
       prioritySelector = KaBinding::priority,
