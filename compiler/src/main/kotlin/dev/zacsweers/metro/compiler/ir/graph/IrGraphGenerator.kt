@@ -17,6 +17,7 @@ import dev.zacsweers.metro.compiler.ir.MemberNamer
 import dev.zacsweers.metro.compiler.ir.MetroDeclarations
 import dev.zacsweers.metro.compiler.ir.RuntimeTracingAvailability
 import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
+import dev.zacsweers.metro.compiler.ir.addDefaultConstructor
 import dev.zacsweers.metro.compiler.ir.allocateName
 import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.buildBlockBody
@@ -34,8 +35,8 @@ import dev.zacsweers.metro.compiler.ir.graph.expressions.ProviderExpressionOrigi
 import dev.zacsweers.metro.compiler.ir.graph.expressions.ProviderExpressionRequest
 import dev.zacsweers.metro.compiler.ir.graph.expressions.RuntimeTraceEmitter
 import dev.zacsweers.metro.compiler.ir.graph.sharding.IrGraphShardGenerator
-import dev.zacsweers.metro.compiler.ir.graph.sharding.MultibindingShards
 import dev.zacsweers.metro.compiler.ir.graph.sharding.Shard
+import dev.zacsweers.metro.compiler.ir.graph.sharding.addShardClass
 import dev.zacsweers.metro.compiler.ir.instanceFactory
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irGetProperty
@@ -183,7 +184,6 @@ internal class IrGraphGenerator(
     }
 
   private val functionNameAllocators = mutableMapOf<IrClass, NameAllocator>()
-  private val multibindingShards = MultibindingShards(metroContext, graphClass, classNameAllocator)
 
   private fun functionNamesFor(owner: IrClass): NameAllocator =
     functionNameAllocators.getOrPut(owner) {
@@ -305,11 +305,6 @@ internal class IrGraphGenerator(
         )
       }
 
-      val expressionGeneratorFactory =
-        trace("Create expression generator factory") {
-          createExpressionGeneratorFactory(traceContextProperty)
-        }
-
       codegenStats?.providerProperties =
         layout.shards.sumOf { shard -> shard.bindings.count { !it.isConvertedProvider } }
       codegenStats?.scopedProviderProperties =
@@ -326,10 +321,22 @@ internal class IrGraphGenerator(
               propertyNameAllocator = propertyNameAllocator,
               classNameAllocator = classNameAllocator,
             )
-            .generateShards(layout.shards, bindingPropertyContext, diagnosticTag)
+            .generateShards(
+              layout.shards,
+              layout.multibindings.exposedShards,
+              bindingPropertyContext,
+              diagnosticTag,
+            )
         }
 
-      multibindingShards.registerShards(propertyShards)
+      val expressionGeneratorFactory =
+        trace("Create expression generator factory") {
+          createExpressionGeneratorFactory(
+            traceContextProperty,
+            declareHelperOwners(propertyShards),
+          )
+        }
+
       for (shard in propertyShards) {
         trace("Process shard ${shard.shardClass.name}") {
           processShard(
@@ -387,7 +394,7 @@ internal class IrGraphGenerator(
 
       // A collection can need its own shards even when all binding properties fit in the graph.
       val shardCount =
-        propertyShards.count { !it.isGraphAsShard } + multibindingShards.additionalShardCount
+        propertyShards.count { !it.isGraphAsShard } + layout.multibindings.additionalShardCount
       codegenStats?.shards = shardCount
       if (shardCount == 0 && propertyShards.isNotEmpty()) {
         warnIfShardingThresholdNotReached(layout.propertyCount)
@@ -465,10 +472,19 @@ internal class IrGraphGenerator(
 
   private fun createExpressionGeneratorFactory(
     traceContextProperty: IrProperty?,
+    helperOwners: List<IrClass> = emptyList(),
   ): GraphExpressionGenerator.Factory {
     return GraphExpressionGenerator.Factory(
-      newMultibindingChunk = ::newMultibindingChunk,
-      childCollections = layout.childCollections,
+      multibindings = layout.multibindings.collections,
+      declareMultibindingHelper = { receiver, chunk ->
+        val owner = chunk.staticOwner?.let { helperOwners[it] } ?: receiver
+        owner.addFunction(
+          functionNamesFor(owner).newName("addMultibindingChunk"),
+          irBuiltIns.unitType,
+          visibility = chunk.visibility,
+          isStatic = chunk.isStatic,
+        )
+      },
       context = this@IrGraphGenerator,
       traceScope = this@IrGraphGenerator,
       node = node,
@@ -482,39 +498,25 @@ internal class IrGraphGenerator(
     )
   }
 
-  /** Only create a helper when this graph can't call an inherited one. */
-  private fun newMultibindingChunk(
-    receiver: IrClass,
-    entryCount: Int,
-    access: HelperAccess,
-  ): IrSimpleFunction {
-    val owner = multibindingShards.ownerFor(receiver, entryCount)
-    val isLocal = owner == receiver
-
-    // Extensions may be relocated outside the parent class. Their calls need access to the
-    // helper's declaring class and to the instance it accepts as a receiver.
-    if (access == HelperAccess.RELOCATED) {
-      if (owner != graphClass) {
-        owner.visibility = DescriptorVisibilities.INTERNAL
-      }
-
-      if (receiver != graphClass) {
-        receiver.visibility = DescriptorVisibilities.INTERNAL
-      }
+  /** A static helper can use a spare slot in a property shard or a class of its own. */
+  private fun declareHelperOwners(shards: List<Shard>): List<IrClass> {
+    val helpers = layout.multibindings
+    if (helpers.collections.isEmpty()) {
+      return emptyList()
     }
 
-    // Calling a static helper on another shard never reads that shard during initialization.
-    return owner.addFunction(
-      functionNamesFor(owner).newName("addMultibindingChunk"),
-      irBuiltIns.unitType,
-      visibility =
-        if (isLocal && access == HelperAccess.LOCAL) {
-          DescriptorVisibilities.PRIVATE
-        } else {
-          DescriptorVisibilities.INTERNAL
-        },
-      isStatic = !isLocal,
-    )
+    return buildList {
+      for (shard in shards) {
+        add(shard.shardClass)
+      }
+
+      repeat(helpers.additionalShardCount) {
+        val name = classNameAllocator.newName("MultibindingShard").asName()
+        val owner = graphClass.addShardClass(name, size in helpers.exposedShards)
+        owner.addDefaultConstructor()
+        add(owner)
+      }
+    }
   }
 
   private fun warnIfShardingThresholdNotReached(bindingCount: Int) {

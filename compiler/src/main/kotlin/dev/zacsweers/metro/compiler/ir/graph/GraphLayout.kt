@@ -32,7 +32,7 @@ import org.jetbrains.kotlin.ir.types.typeWith
 internal class GraphLayout(
   val shards: List<ShardLayout>,
   val cachedProviderContextKeys: Set<IrContextualTypeKey>,
-  val childCollections: ChildCollectionReads?,
+  val multibindings: MultibindingLayout,
 ) {
   val propertyCount = shards.sumOf { it.bindings.size }
 }
@@ -95,15 +95,8 @@ internal fun ValidationResult.layout(
   return GraphLayout(
     shards = shards,
     cachedProviderContextKeys = result.cachedProviderContextKeys,
-    childCollections =
-      ChildCollectionReads.collect(
-        parent = node,
-        context = bindings,
-        requests = result.chunkedCollections,
-        properties = properties,
-        children = childValidationResults,
-        tracing = tracing,
-      ),
+    multibindings =
+      multibindingLayout(bindings, collector, result.chunkedCollections, shards, tracing),
   )
 }
 

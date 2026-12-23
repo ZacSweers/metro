@@ -120,11 +120,13 @@ internal class BindingPropertyContext(
 
   // A direct map and its provider use different builders. A child can skip an incompatible
   // helper on its parent and still reuse one from its grandparent.
-  private val chunks by irLazy { mutableMapOf<IrType, MutableMap<IrTypeKey, MultibindingChunk>>() }
+  private val chunks by irLazy {
+    mutableMapOf<IrContextualTypeKey, MutableMap<IrTypeKey, MultibindingChunk>>()
+  }
 
   /** Records a helper so extension graphs can find it with [reusableChunk]. */
-  fun registerChunk(builderType: IrType, chunk: MultibindingChunk) {
-    val byFirstKey = chunks.getOrPut(builderType) { mutableMapOf() }
+  fun registerChunk(collection: IrContextualTypeKey, chunk: MultibindingChunk) {
+    val byFirstKey = chunks.getOrPut(collection) { mutableMapOf() }
     byFirstKey[chunk.keys.first()] = chunk
   }
 
@@ -136,14 +138,14 @@ internal class BindingPropertyContext(
    * dependency of an inherited entry without changing the entry's key.
    */
   fun reusableChunk(
-    builderType: IrType,
+    collection: IrContextualTypeKey,
     entries: List<IrTypeKey>,
     start: Int,
   ): MultibindingChunk? {
     val first = entries[start]
     var ancestor = parent
     while (ancestor != null) {
-      val chunk = ancestor.chunks[builderType]?.get(first)
+      val chunk = ancestor.chunks[collection]?.get(first)
       if (chunk != null && matchesEntries(ancestor, chunk.keys, start, entries)) {
         return chunk
       }
