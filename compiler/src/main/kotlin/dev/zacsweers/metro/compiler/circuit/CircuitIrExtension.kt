@@ -98,22 +98,14 @@ import org.jetbrains.kotlin.name.Name
 
 /** Generates Circuit factory declarations before Metro's IR pipeline consumes them. */
 public class CircuitIrDeclarationGenerationExtension(
-  classIds: ClassIds,
+  private val classIds: ClassIds,
   private val compatContext: CompatContext,
 ) : IrGenerationExtension {
-  private val wrapperTypes = classIds.circuitWrapperTypes
-  private val assistedFactoryAnnotations = classIds.assistedFactoryAnnotations
-  private val injectAnnotations = classIds.circuitInjectAnnotations
-  private val qualifierAnnotations = classIds.qualifierAnnotations
-
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
     val targetResolver =
       CircuitIrFactoryTargetResolver(
         pluginContext = pluginContext,
-        wrapperTypes = wrapperTypes,
-        assistedFactoryAnnotations = assistedFactoryAnnotations,
-        injectAnnotations = injectAnnotations,
-        qualifierAnnotations = qualifierAnnotations,
+        classIds = classIds,
         compatContext = compatContext,
       )
     CircuitIrFactoryDeclarationGenerator(
@@ -135,23 +127,19 @@ public class CircuitIrDeclarationGenerationExtension(
  * transforms.
  */
 public class CircuitIrExtension(
-  classIds: ClassIds,
+  private val classIds: ClassIds,
   private val compatContext: CompatContext,
   private val headerMode: Boolean,
 ) : IrGenerationExtension {
-  private val injectAnnotations = classIds.circuitInjectAnnotations
-
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    // Circuit runs as a separate IR extension before Metro's main IR pipeline, so it cannot use
-    // the DI-provided Symbols instance. Keep this local helper Circuit-focused and pass only the
-    // Metro configuration bits this extension actually needs.
+    // Circuit runs before Metro's main IR pipeline creates its shared Symbols instance.
     val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
     val transformer =
       CircuitIrFactoryTransformer(
         pluginContext = pluginContext,
         headerMode = headerMode,
         symbols = symbols,
-        injectAnnotations = injectAnnotations,
+        classIds = classIds,
         compatContext = compatContext,
       )
     moduleFragment.transformChildrenVoid(transformer)
@@ -160,13 +148,11 @@ public class CircuitIrExtension(
 
 private class CircuitIrFactoryTargetResolver(
   private val pluginContext: IrPluginContext,
-  private val wrapperTypes: Set<ClassId>,
-  private val assistedFactoryAnnotations: Set<ClassId>,
-  private val injectAnnotations: Set<ClassId>,
-  private val qualifierAnnotations: Set<ClassId>,
+  private val classIds: ClassIds,
   override val compatContext: CompatContext,
 ) : IrAnnotationContext {
   private val hierarchy = ClassHierarchy(pluginContext.irBuiltIns)
+  private val wrapperTypes by lazy { classIds.circuitWrapperTypes }
   private val builtinsFinder by lazy {
     with(compatContext) { pluginContext.finderForBuiltinsCompat() }
   }
@@ -184,11 +170,13 @@ private class CircuitIrFactoryTargetResolver(
       targetClass.classIdOrFail.createNestedClassId(codegenTarget.nestedFactoryName)
     val factoryType = determineFactoryTypeForTarget(targetClass, codegenTarget) ?: return null
     val instantiationType =
-      InstantiationType.forClass(targetClass.isAnnotatedWithAny(assistedFactoryAnnotations))
+      InstantiationType.forClass(
+        targetClass.isAnnotatedWithAny(classIds.assistedFactoryAnnotations),
+      )
 
     val constructor =
       if (instantiationType == InstantiationType.CLASS) {
-        targetClass.circuitInjectConstructor(injectAnnotations)
+        targetClass.circuitInjectConstructor(classIds)
       } else {
         null
       }
@@ -337,16 +325,16 @@ private class CircuitIrFactoryTargetResolver(
 
   private fun IrAnnotationContainer.qualifierAnnotation(): IrConstructorCall? {
     return annotationsCompat().firstOrNull { annotation ->
-      annotation.symbol.owner.parentAsClass.isAnnotatedWithAny(qualifierAnnotations)
+      annotation.symbol.owner.parentAsClass.isAnnotatedWithAny(classIds.qualifierAnnotations)
     }
   }
 }
 
 context(context: IrAnnotationContext)
-private fun IrClass.circuitInjectConstructor(injectAnnotations: Set<ClassId>): IrConstructor? =
+private fun IrClass.circuitInjectConstructor(classIds: ClassIds): IrConstructor? =
   findInjectableConstructor(
     onlyUsePrimaryConstructor = false,
-    injectAnnotations = injectAnnotations,
+    injectAnnotations = classIds.circuitInjectAnnotations,
   )
 
 private class CircuitIrFactoryDeclarationGenerator(
@@ -504,7 +492,7 @@ private class CircuitIrFactoryTransformer(
   private val pluginContext: IrPluginContext,
   private val headerMode: Boolean,
   private val symbols: CircuitSymbols.Ir,
-  private val injectAnnotations: Set<ClassId>,
+  private val classIds: ClassIds,
   override val compatContext: CompatContext,
 ) : IrElementTransformerVoid(), IrAnnotationContext {
   private val builtinsFinder by lazy {
@@ -709,7 +697,7 @@ private class CircuitIrFactoryTransformer(
 
     val constructor =
       circuitTargetInfo.originalConstructorSymbol
-        ?: targetClass.owner.circuitInjectConstructor(injectAnnotations)?.symbol
+        ?: targetClass.owner.circuitInjectConstructor(classIds)?.symbol
     checkNotNull(constructor) {
       "Could not find injectable constructor for Circuit target: $targetClassId"
     }
