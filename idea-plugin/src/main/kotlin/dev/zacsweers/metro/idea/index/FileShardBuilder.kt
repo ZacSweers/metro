@@ -590,6 +590,14 @@ internal class FileShardBuilder(
       val classSymbol = ktClass.symbol as? KaNamedClassSymbol ?: return@analyze
       val scopeKeys = classSymbol.scopeKeys(options.allContributesAnnotations) ?: return@analyze
       recordAnnotationDependencies(classSymbol, ktClass)
+
+      // A disabled generic binding must also stay out of the scope's replacement plan.
+      val disabledGeneric =
+        !options.enableDerivedBindings && classSymbol.typeParameters.isNotEmpty()
+      if (disabledGeneric && classSymbol.hasAnyAnnotation(options.contributesBindingAnnotations)) {
+        return@analyze
+      }
+
       val kind = classSymbol.contributionKind(options)
       val factoryType = classSymbol.defaultType as? KaClassType
       val childType =
