@@ -51,10 +51,8 @@ public class CircuitSerializableIrDeclarationGenerationExtension(
   private val compatContext: CompatContext,
 ) : IrGenerationExtension {
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
     CircuitSerializableIrDeclarationGenerator(
         pluginContext = pluginContext,
-        symbols = symbols,
         compatContext = compatContext,
       )
       .generateDeclarationShells(moduleFragment)
@@ -75,12 +73,10 @@ public class CircuitSerializableIrExtension(
   private val headerMode: Boolean,
 ) : IrGenerationExtension {
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
     moduleFragment.transformChildrenVoid(
       CircuitSerializableIrTransformer(
         pluginContext = pluginContext,
         headerMode = headerMode,
-        symbols = symbols,
         generateClassesInIr = generateClassesInIr,
         compatContext = compatContext,
       ),
@@ -90,7 +86,6 @@ public class CircuitSerializableIrExtension(
 
 private class CircuitSerializableIrDeclarationGenerator(
   private val pluginContext: IrPluginContext,
-  private val symbols: CircuitSymbols.Ir,
   override val compatContext: CompatContext,
 ) : IrAnnotationContext {
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
@@ -151,7 +146,7 @@ private class CircuitSerializableIrDeclarationGenerator(
     serializedClass: IrClass,
     scopeClass: IrClassSymbol,
   ) {
-    val registrationType = symbols.serializerRegistration ?: return
+    val registrationType = generationSupport.symbols.serializerRegistration ?: return
     val registrationClass =
       pluginContext.irFactory
         .buildClass {
@@ -203,7 +198,6 @@ private class CircuitSerializableIrDeclarationGenerator(
 private class CircuitSerializableIrTransformer(
   private val pluginContext: IrPluginContext,
   private val headerMode: Boolean,
-  private val symbols: CircuitSymbols.Ir,
   private val generateClassesInIr: Boolean,
   override val compatContext: CompatContext,
 ) : IrElementTransformerVoid(), IrAnnotationContext {
@@ -222,6 +216,7 @@ private class CircuitSerializableIrTransformer(
     registrationClass: IrClass,
     origin: CircuitOrigins.SerializerRegistrationClass,
   ) {
+    val symbols = generationSupport.symbols
     val registerFunction =
       symbols.serializerRegisterFunction(registrationClass)
         ?: error(

@@ -9,14 +9,10 @@ import org.jetbrains.kotlin.name.ClassId
 /** FIR declaration origin keys and IR origins for Circuit-generated declarations. */
 internal object CircuitOrigins {
   /** Key for generated Circuit factory classes. */
-  data class FactoryClass(val target: CircuitCodegenTarget, val type: FactoryType?) :
-    GeneratedDeclarationKey()
+  object FactoryClass : GeneratedDeclarationKey()
 
   /** Key for generated Circuit factory constructors. */
   object FactoryConstructor : GeneratedDeclarationKey()
-
-  /** Key for generated Circuit factory `create()` functions. */
-  object FactoryCreateFunction : GeneratedDeclarationKey()
 
   /** Key for a generated Circuit serializer registration class. */
   data class SerializerRegistrationClass(val serializedType: ClassId) : GeneratedDeclarationKey()
@@ -28,9 +24,8 @@ internal object CircuitOrigins {
   object SerializerRegistrationFunction : GeneratedDeclarationKey()
 
   // IR Origins
-  //  val IrFactoryClass = IrDeclarationOrigin.GeneratedByPlugin(FactoryClass)
+  val IrFactoryClass = IrDeclarationOrigin.GeneratedByPlugin(FactoryClass)
   val IrFactoryConstructor = IrDeclarationOrigin.GeneratedByPlugin(FactoryConstructor)
-  val IrFactoryCreateFunction = IrDeclarationOrigin.GeneratedByPlugin(FactoryCreateFunction)
   val IrSerializerRegistrationConstructor =
     IrDeclarationOrigin.GeneratedByPlugin(SerializerRegistrationConstructor)
   val IrSerializerRegistrationFunction =
