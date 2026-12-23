@@ -483,20 +483,23 @@ internal class BindingLookup(
     }
   }
 
+  /** Keep the same contribution order across graphs. */
+  private fun sourcesFor(key: IrTypeKey): MutableSet<IrTypeKey> =
+    sourcesByKey.getOrPut(key) { TreeSet() }
+
   private inline fun registerMultibindingContribution(
     sourceBindingKey: IrTypeKey,
     collectionKey: () -> IrTypeKey,
   ) {
     val bindingId = sourceBindingKey.multibindingBindingId ?: return
 
+    // Different specializations of Entries<T> share the ID for T.
+    val declaredType = sourceBindingKey.multibindingKeyData?.multibindingTypeKey?.type
     val sources =
-      sourcesByBindingId.getOrPut(bindingId) {
-        // A generic container's ID still names T after substitution. Its entry can join a local
-        // contribution to the same concrete collection.
-        val key = collectionKey()
-
-        // Keep the same contribution order across graphs.
-        sourcesByKey.getOrPut(key) { TreeSet() }
+      if (declaredType == sourceBindingKey.type) {
+        sourcesByBindingId.getOrPut(bindingId) { sourcesFor(collectionKey()) }
+      } else {
+        sourcesFor(collectionKey())
       }
 
     if (!sources.add(sourceBindingKey)) {
