@@ -455,6 +455,13 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
           callableMetadata.function,
         )
 
+      val realDecl =
+        realDeclaration
+          ?: lookupRealDeclaration(
+            callableMetadata.isPropertyAccessor,
+            callableMetadata.function,
+          )
+
       // Validate and optionally patch parameter types due to
       // https://github.com/ZacSweers/metro/issues/1556
       val hadUnpatchedMismatch =
@@ -464,7 +471,7 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
           newInstanceFunctionName = callableMetadata.newInstanceName!!.asString(),
           // The reconstructed signature restores the provider's dispatch receiver.
           signatureFunction = callableMetadata.function,
-          reportingFunction = callableMetadata.function,
+          reportingFunction = realDecl as? IrFunction,
         )
 
       if (hadUnpatchedMismatch) {
@@ -472,13 +479,6 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
       }
 
       val transformedContextKey = signatureContextKey.withIrTypeKey(typeKey)
-      val realDecl =
-        realDeclaration
-          ?: lookupRealDeclaration(
-            callableMetadata.isPropertyAccessor,
-            callableMetadata.function,
-          )
-
       val lazyParams = irLazy { callableMetadata.function.parameters() }
       val computedInlinedValue =
         inlinedValue

@@ -186,8 +186,8 @@ internal fun IrConstructorCall.toIrCallableMetadata(
       if (creatorCarriesInstance) {
         val instanceParameter = regularParameters.firstOrNull()
         if (instanceParameter?.name != MetroIds.Names.instance) {
-          reportCompilerBug(
-            "Expected an instance parameter on new-instance signature carrier for $callableId",
+          signatureFunction.invalidFactoryParameters(
+            "is missing the instance parameter for $callableId",
           )
         }
         parameters = parameters.filterNot { it === instanceParameter }
