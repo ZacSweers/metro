@@ -43,6 +43,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModuleProvider
 import org.jetbrains.kotlin.config.CompilerSettings
+import org.jetbrains.kotlin.idea.facet.KotlinFacet
 import org.jetbrains.kotlin.idea.facet.KotlinFacetType
 import org.jetbrains.kotlin.idea.facet.initializeIfNeeded
 import org.jetbrains.kotlin.idea.serialization.updateCompilerArguments
@@ -129,6 +130,46 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
       ),
       state.optionsFingerprint,
     )
+  }
+
+  fun testInvalidModuleOptionsOnlyExcludeThatModuleUntilCorrected() {
+    val appGraph =
+      fixture.addFileToProject(
+        "app/test/AppGraph.kt",
+        "package test\n@dev.zacsweers.metro.DependencyGraph interface AppGraph",
+      )
+    val bridgeGraph =
+      fixture.addFileToProject(
+        "bridge/test/BridgeGraph.kt",
+        "package test\n@dev.zacsweers.metro.DependencyGraph interface BridgeGraph",
+      )
+    val bridge = checkNotNull(ModuleUtilCore.findModuleForPsiElement(bridgeGraph))
+    bridge.setModuleMetroOptions("function-chunking-factor" to "NaN")
+
+    val service = fixture.project.service<MetroResolutionService>()
+    val initial = service.awaitIndex(appGraph)
+    assertEquals(listOf("AppGraph"), initial.graphs.map { it.name })
+    assertSame(initial, service.cachedIndex(appGraph))
+    assertSame(BindingIndex.EMPTY, service.awaitIndex(bridgeGraph))
+
+    // Correct the same facet so recovery depends on the settings tracker.
+    val facet = checkNotNull(KotlinFacet.get(bridge))
+    runInEdtAndWait {
+      runWriteAction {
+        facet.configuration.settings.updateCompilerArguments {
+          pluginOptions =
+            arrayOf(
+              "plugin:$PLUGIN_ID:enabled=true",
+              "plugin:$PLUGIN_ID:function-chunking-factor=0.5",
+            )
+        }
+        FacetManager.getInstance(bridge).facetConfigurationChanged(facet)
+      }
+    }
+
+    val recovered = service.awaitIndex(bridgeGraph)
+    assertEquals(setOf("AppGraph", "BridgeGraph"), recovered.graphs.map { it.name }.toSet())
+    assertSame(recovered, service.cachedIndex(appGraph))
   }
 
   fun testInactiveBrowserMissDoesNotBuildAfterAnEdit() {
