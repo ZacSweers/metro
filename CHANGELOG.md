@@ -49,6 +49,7 @@ Changelog
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IR]** Fix a compiler crash when a suspend or reified provider takes the same dependency more than once.
 - **[IR]** Fix a compiler crash when a suspend provider takes a generic graph dependency.
+- **[IR]** Fix KLIB qualifier checks for repeated dependencies, assisted arguments and generic constructors.
 - **[IR]** Honor `@ContributesBinding` priorities for generic bindings with matching type parameters and bounds.
 - **[IR]** Honor the configured warning level for declarations from other modules.
 - **[IR]** Preserve `T & Any` in generic `@ContributesBinding` aliases from other modules.

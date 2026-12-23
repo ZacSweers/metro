@@ -155,6 +155,11 @@ class MetroExtensionRegistrarConfigurator(
       omitRedundantMirrors =
         module.directives[MetroDirectives.OMIT_REDUNDANT_MIRRORS].lastOrNull() ?: false
 
+      enableKlibParamsCheck = MetroDirectives.ENABLE_KLIB_PARAMS_CHECK in module.directives
+      module.directives.singleOrZeroValue(MetroDirectives.PATCH_KLIB_PARAMS)?.let {
+        patchKlibParams = it
+      }
+
       val shouldGenerateContributionHintsInFir =
         MetroDirectives.GENERATE_CONTRIBUTION_HINTS_IN_FIR in module.directives ||
           testServices.shouldGenerateContributionHintsInFirForBackend()
