@@ -677,6 +677,7 @@ jobs:
           ./test_compare_startup_jmh.sh
           ./test_graph_sharding.sh
           ./test_android_results.sh
+          ./test_android_compilation.sh
 
       - name: Build Metro benchmark
         run: |

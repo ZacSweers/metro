@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.benchmark.startup.android
 
 import android.app.Application
-import androidx.tracing.AbstractTraceDriver
 import androidx.tracing.trace
 import dev.zacsweers.metro.benchmark.app.component.AppComponent
 import dev.zacsweers.metro.benchmark.app.component.createStartupGraph
@@ -11,8 +10,9 @@ import dev.zacsweers.metro.benchmark.app.component.resolveStartupInitializers
 import dev.zacsweers.metro.benchmark.app.component.resolveStartupPlugins
 
 /** Retains one graph across the launch and details screens. */
-class BenchmarkApplication : Application(), AbstractTraceDriver.Factory {
-  private val runtimeTracing by lazy { BenchmarkRuntimeTracing(this) }
+class BenchmarkApplication : Application() {
+  var runtimeTracing: BenchmarkRuntimeTracing? = null
+    private set
 
   lateinit var appGraph: AppComponent
     private set
@@ -22,18 +22,13 @@ class BenchmarkApplication : Application(), AbstractTraceDriver.Factory {
 
   override fun onCreate() {
     super.onCreate()
-    val tracer =
-      if (BuildConfig.METRO_RUNTIME_TRACING) {
-        create().tracer
-      } else {
-        null
-      }
+    if (BuildConfig.METRO_RUNTIME_TRACING) {
+      runtimeTracing = BenchmarkRuntimeTracing(this)
+    }
+
+    val tracer = runtimeTracing?.tracer
     appGraph = trace("graphCreation") { createStartupGraph(tracer) }
     initialCount = trace("graphFirstResolution") { contributionCount(appGraph) }
-  }
-
-  override fun create(): AbstractTraceDriver {
-    return runtimeTracing.createTraceDriver()
   }
 }
 

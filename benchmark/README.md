@@ -244,7 +244,7 @@ This tests Metro's ability to work with existing Anvil codebases and validates t
 
 ## Startup Benchmarks
 
-The startup benchmarks measure the time required to create and initialize the generated dependency graph. JVM, R8, and Android invoke the same direct, non-tracing `createAndInitialize()` entry point. The runners stop on missing or failed benchmark output.
+The combined JMH benchmarks and the Android microbenchmark call `createAndInitialize()` on the generated graph. The Android app measures creation and first resolution separately. The runners stop on missing or failed output.
 
 ### JVM Startup Benchmarks
 
@@ -371,7 +371,23 @@ The published Android comparison uses [AndroidX Microbenchmark](https://develope
 ./run_startup_benchmarks.sh android --seed 0
 ```
 
-An AndroidX Macrobenchmark that measures application startup is available through `--include-macrobenchmark`. It is diagnostic and is not part of the published framework comparison.
+The microbenchmark packages its own component without R8. Use the optional [Macrobenchmark](https://developer.android.com/topic/performance/benchmarking/macrobenchmark-overview) to measure the minified app on a physical device. Leave generated runtime tracing off.
+
+```bash
+./run_startup_benchmarks.sh android --modes metro --include-macrobenchmark --seed 0
+```
+
+The summary shows time from cold launch to first display with `CompilationMode.None`. In `android_<mode>/compilation.tsv`, compare this with `graphCreation` and `graphFirstResolution`. Both run before the first frame. The app displays the total number of plugins and initializers. When Macrobenchmark taps that count, `graphNavigation` measures the second read of both sets. The test checks that the count stays the same.
+
+[ArtMetric](https://developer.android.com/reference/kotlin/androidx/benchmark/macro/ArtMetric) covers the whole journey. Unsupported class load metrics appear as `unavailable`. For process allocation and GC totals, launch the app separately with the boolean extra `reportRuntimeStats` and read the `MetroStartup` log.
+
+A cold launch can use precompiled code. The table compares None, Partial and Full on one minified APK. Partial requires the app's [Baseline Profile](https://developer.android.com/topic/performance/baselineprofiles/overview). Full is a diagnostic control. Check the ART compiler filter in `art-*.txt`. The test rejects a mismatch. An unavailable filter leaves the profile effect unverified.
+
+[ART can skip merging small profiles](https://source.android.com/docs/core/runtime/configure). If Partial reports `verify`, the test retries compilation with `--force-merge-profile` on supported devices before the first launch. Dry runs and tests with compilation disabled skip the retry.
+
+For paired runs, install both APKs once. Let the device cool between runs. Repeat `startupNone` to measure variance. Alternate `startupNone` and `startupPartial` in both orders. Run `startupFull` separately. Macrobenchmark resets compilation before each test.
+
+Compare the packaged profile with `mapping.txt` and the surviving DEX methods. Test [DEX metadata installation](https://developer.android.com/topic/performance/baselineprofiles/manually-create-measure) separately because [clearing local profiles](https://source.android.com/docs/core/runtime/jit-compiler) leaves that metadata available. For a [Startup Profile](https://developer.android.com/topic/performance/startupprofiles/overview) layout comparison, keep the Baseline Profile and compilation mode fixed. Verify profile coverage in both builds because R8 can inline different methods.
 
 ### Runtime Tracing
 
@@ -390,15 +406,9 @@ kotlin generate-projects.main.kts --mode metro --count 500 --enable-runtime-trac
 ./run_startup_benchmarks.sh android --modes metro --include-macrobenchmark --enable-runtime-tracing
 ```
 
-When enabled, the generated Metro `AppComponent` uses a `@DependencyGraph.Factory` that accepts an
-AndroidX `Tracer`. JVM benchmarks create a `TraceDriver` automatically and copy trace files into the
-benchmark result directory under `metro-runtime-traces/`. Android macrobenchmarks launch the target
-app normally, flush the app-owned AndroidX trace driver after each startup iteration, and pull trace
-files from the target app's external media directory into the Android result tree. Microbenchmarks
-write directly to their additional-output directory.
+The generated Metro `AppComponent` uses a `@DependencyGraph.Factory` that accepts an AndroidX `Tracer`. JVM benchmarks create a `TraceDriver` and copy traces into `metro-runtime-traces/`. The Android app flushes its trace after the second graph read. The runner copies completed traces from the app's external media directory. Microbenchmarks write directly to their additional-output directory.
 
-This is a diagnostic mode. Runtime tracing adds trace recording, serialization, and flush work to the
-measured path, so use it to inspect startup behavior rather than to compare framework timings.
+Use tracing for diagnosis. Recording and exporting traces adds work to the measured journey.
 
 ### Running All Startup Benchmarks
 
