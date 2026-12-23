@@ -53,7 +53,9 @@ Changelog
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
+- **[IR]** Keep dynamic graph names and constructors stable across incremental builds. Recompile consumers that inline calls to `createDynamicGraph` or `createDynamicGraphFactory`.
 - **[IR]** Keep graph reports separate when names differ only by dots, underscores or hyphens.
+- **[IR]** Shorten dynamic graph class names when the enclosing class leaves too little room.
 - **[FIR/Circuit]** Report conflicting Circuit factory names when factories are generated entirely in IR.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.

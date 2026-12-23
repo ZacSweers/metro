@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler
 
 import com.google.common.truth.Truth.assertThat
 import com.tschuchort.compiletesting.KotlinCompilation.ExitCode
+import com.tschuchort.compiletesting.SourceFile
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import java.net.URLClassLoader
 import org.intellij.lang.annotations.Language
@@ -488,6 +489,141 @@ class HeaderModeTest : MetroCompilerTest() {
     )
   }
 
+  @Test
+  fun inlineDynamicFactorySurvivesNewCallerInSameFile() {
+    checkEarlierInlineFactory(
+      """
+      inline fun other(block: (AppGraph) -> String): String =
+        block(createDynamicGraphFactory<AppGraph.Factory>(First, Second).create())
+      """,
+    )
+  }
+
+  @Test
+  fun inlineDynamicFactorySurvivesNewMemberCaller() {
+    checkEarlierInlineFactory(
+      """
+      object Other {
+        inline fun other(block: (AppGraph) -> String): String =
+          block(createDynamicGraphFactory<AppGraph.Factory>(First, Second).create())
+      }
+      """,
+    )
+  }
+
+  @Test
+  fun inlineDynamicMemberSurvivesCollidingContainerNames() {
+    assumeTrue(kotlinVersion >= KotlinToolingVersion("2.5.0-Beta1"))
+    val original =
+      """
+      inline fun read(block: (AppGraph) -> String): String =
+        block(createDynamicGraph<AppGraph>(BB))
+      """
+    val added =
+      """
+      inline fun other(block: (AppGraph) -> String): String =
+        block(createDynamicGraph<AppGraph>(Aa))
+      """
+
+    checkHeader(
+      """
+      @BindingContainer object Aa
+      @BindingContainer object BB
+      @DependencyGraph interface AppGraph
+      """,
+      """
+      fun box(): String = Library.read { "OK" }
+      """,
+      headerFlags = listOf("-Xheader-mode-type=any"),
+      headerFiles = listOf(source("object Library { $original }", "Calls")),
+      fullFiles = listOf(source("object Library { $added $original }", "Calls")),
+    )
+  }
+
+  @Test
+  fun inlineDynamicGraphsSurviveReversedFileOrder() {
+    assumeTrue(kotlinVersion >= KotlinToolingVersion("2.5.0-Beta1"))
+
+    fun aa(dir: String) =
+      sourceAt(
+        "$dir/Aa.kt",
+        """
+        package test
+        import dev.zacsweers.metro.*
+        inline fun aa(block: (AppGraph) -> String): String =
+          block(createDynamicGraph<AppGraph>(First, Second))
+        """,
+      )
+
+    fun bb(dir: String) =
+      sourceAt(
+        "$dir/BB.kt",
+        """
+        package test
+        import dev.zacsweers.metro.*
+        inline fun bb(block: (AppGraph) -> String): String =
+          block(createDynamicGraph<AppGraph>(Second, First))
+        """,
+      )
+
+    checkHeader(
+      """
+      @BindingContainer object First
+      @BindingContainer object Second
+      @DependencyGraph interface AppGraph
+      """,
+      """
+      fun box(): String = aa { a ->
+        bb { b ->
+          check(a::class != b::class)
+          "OK"
+        }
+      }
+      """,
+      headerFlags = listOf("-Xheader-mode-type=any"),
+      // Reverse the paths too. The compiler can sort its inputs.
+      headerFiles = listOf(aa("0"), bb("1")),
+      fullFiles = listOf(bb("0"), aa("1")),
+    )
+  }
+
+  /** Inline the original constructor in a consumer before adding a second library call. */
+  private fun checkEarlierInlineFactory(@Language("kotlin") added: String) {
+    assumeTrue(kotlinVersion >= KotlinToolingVersion("2.5.0-Beta1"))
+    val original =
+      """
+      inline fun read(block: (AppGraph) -> String): String =
+        block(
+          createDynamicGraphFactory<AppGraph.Factory>(
+            Second.also { calls += "second" },
+            First.also { calls += "first" },
+          ).create()
+        )
+      """
+
+    checkHeader(
+      """
+      val calls = mutableListOf<String>()
+      @BindingContainer object First
+      @BindingContainer object Second
+      @DependencyGraph interface AppGraph {
+        @DependencyGraph.Factory interface Factory {
+          fun create(): AppGraph
+        }
+      }
+      """,
+      """
+      fun box(): String = read {
+        check(calls == listOf("second", "first"))
+        "OK"
+      }
+      """,
+      headerFlags = listOf("-Xheader-mode-type=any"),
+      headerFiles = listOf(source(original, "Calls")),
+      fullFiles = listOf(source(added + original, "Calls")),
+    )
+  }
+
   private fun checkGraphFactory(options: MetroOptions.Builder) {
     checkHeader(
       """
@@ -521,6 +657,8 @@ class HeaderModeTest : MetroCompilerTest() {
     @Language("kotlin") consumer: String,
     options: MetroOptions.Builder = optionsBuilder,
     headerFlags: List<String> = emptyList(),
+    headerFiles: List<SourceFile> = emptyList(),
+    fullFiles: List<SourceFile> = emptyList(),
   ) {
     val file = source(library.trimIndent(), "Library")
     val compilerFlags =
@@ -532,6 +670,7 @@ class HeaderModeTest : MetroCompilerTest() {
     val header =
       compile(
         file,
+        *headerFiles.toTypedArray(),
         optionsBuilder = options,
         compilationBlock = {
           kotlincArguments += compilerFlags
@@ -549,6 +688,7 @@ class HeaderModeTest : MetroCompilerTest() {
     val full =
       compile(
         file,
+        *fullFiles.toTypedArray(),
         optionsBuilder = options,
         compilationBlock = { kotlincArguments += compilerFlags },
       )
