@@ -953,31 +953,60 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     return NearestFactoryInputOwners(dependencyOwners.toMap(), containerOwners.toMap())
   }
 
+  /** Follow just the requested declarations when a pinned path survives an index rebuild. */
   internal fun findContext(
     session: BindingResolutionSession,
     path: GraphPath,
   ): GraphContext? {
-    val graphSegment = path.segments.firstOrNull() ?: return null
-    for ((graphIndex, graph) in graphs.withIndex()) {
-      checkCanceledEvery(graphIndex)
-      if (graph.declarationId != graphSegment) continue
-      for ((contextIndex, context) in contextsFor(session, graph).withIndex()) {
-        checkCanceledEvery(contextIndex)
-        if (context.path == path) return context
+    val first = path.segments.firstOrNull() ?: return null
+
+    // Each graph appears in its own ancestor lookup even when it has no file.
+    val candidates =
+      first.file?.let(::graphEntriesInFile) ?: lookups.graphsByReachableAncestor[first].orEmpty()
+
+    for ((index, graph) in candidates.withIndex()) {
+      checkCanceledEvery(index)
+      if (graph.declarationId != first) {
+        continue
       }
+
+      if (session.hasComputedContextsFor(graph)) {
+        for ((contextIndex, context) in session.contextsFor(graph).withIndex()) {
+          checkCanceledEvery(contextIndex)
+          if (context.path == path) {
+            return context
+          }
+        }
+
+        continue
+      }
+
+      val chain = buildChains(session, graph, setOf(graph), path).firstOrNull() ?: continue
+      return buildContext(session, chain.graphs, chain.dynamicGraph)
     }
+
     return null
   }
 
+  /** A path identifies one child when every declaration in the chain has a class ID. */
   internal fun extensionContextsOf(
     session: BindingResolutionSession,
     parent: GraphContext,
   ): List<GraphContext> {
     val queryContext = queryContext(session, parent) ?: return emptyList()
+    val hasExactParentPath = parent.chain.all { it.classId != null }
+
     return buildList {
       for ((extensionIndex, extension) in extensionsOf(session, queryContext).withIndex()) {
         checkCanceledEvery(extensionIndex)
-        for ((contextIndex, child) in contextsFor(session, extension).withIndex()) {
+        if (hasExactParentPath && extension.classId != null) {
+          val segments = listOf(extension.declarationId) + parent.path.segments
+          session.findContext(parent.path.copy(segments = segments))?.let(::add)
+          continue
+        }
+
+        // Local declarations in the same file share a path. Match their actual declarations.
+        for ((contextIndex, child) in session.contextsFor(extension).withIndex()) {
           checkCanceledEvery(contextIndex)
           if (
             child.chain.drop(1) == parent.chain && child.dynamicGraph?.id == parent.dynamicGraph?.id
@@ -1030,10 +1059,12 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     graph: KaGraphDeclaration,
   ): List<GraphContext> {
     val chains = buildChains(session, graph, visited = setOf(graph))
-    return chains.mapIndexed { index, chain ->
-      checkCanceledEvery(index)
-      buildContext(session, chain.graphs, chain.dynamicGraph)
-    }
+    return chains
+      .mapIndexed { index, chain ->
+        checkCanceledEvery(index)
+        session.reuseExactContext(buildContext(session, chain.graphs, chain.dynamicGraph))
+      }
+      .toList()
   }
 
   /** Match the exact root declaration even when two modules declare the same class name. */
@@ -1096,27 +1127,53 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     session: BindingResolutionSession,
     graph: KaGraphDeclaration,
     visited: Set<KaGraphDeclaration>,
-  ): List<GraphChain> = buildList {
+    path: GraphPath? = null,
+  ): Sequence<GraphChain> = sequence {
+    // Each visited declaration accounts for one path segment.
+    val parentId = path?.segments?.getOrNull(visited.size)
+    val atRequestedRoot = path != null && parentId == null
+
+    // Probe all parents at the requested root to rule out a truncated extension path.
+    val parentPath = path.takeUnless { atRequestedRoot }
+    var hasParent = false
+
     for (parent in potentialParentsOf(graph, visited)) {
       ProgressManager.checkCanceled()
-      val parentChains = buildChains(session, parent, visited + parent)
+      if (parentId != null && parent.declarationId != parentId) {
+        continue
+      }
+
+      val parentChains = buildChains(session, parent, visited + parent, parentPath)
 
       for ((index, chain) in parentChains.withIndex()) {
         checkCanceledEvery(index)
-        if (canCreateExtension(session, chain.graphs, chain.dynamicGraph, graph)) {
-          add(GraphChain(listOf(graph) + chain.graphs, chain.dynamicGraph))
+        if (!canCreateExtension(session, chain.graphs, chain.dynamicGraph, graph)) {
+          continue
         }
+
+        if (atRequestedRoot) {
+          return@sequence
+        }
+
+        hasParent = true
+        yield(GraphChain(listOf(graph) + chain.graphs, chain.dynamicGraph))
       }
     }
 
-    // An extension without a visible parent still has a standalone context.
-    if (isEmpty()) {
-      val root = listOf(graph)
-      add(GraphChain(root, dynamicGraph = null))
+    if (hasParent || parentId != null) {
+      return@sequence
+    }
 
-      for ((index, dynamicGraph) in dynamicGraphsFor(graph).withIndex()) {
-        checkCanceledEvery(index)
-        add(GraphChain(root, dynamicGraph))
+    // An extension without a visible parent still has a standalone context.
+    val root = listOf(graph)
+    if (path?.dynamicGraphId == null) {
+      yield(GraphChain(root, dynamicGraph = null))
+    }
+
+    for ((index, dynamicGraph) in dynamicGraphsFor(graph).withIndex()) {
+      checkCanceledEvery(index)
+      if (path == null || path.dynamicGraphId == dynamicGraph.id) {
+        yield(GraphChain(root, dynamicGraph))
       }
     }
   }
@@ -1371,7 +1428,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
           ancestorSegments,
           context.dynamicGraph?.id,
         )
-      val ancestorContext = findContext(session, ancestorPath) ?: continue
+      val ancestorContext = session.findContext(ancestorPath) ?: continue
       val ancestorQueryContext = queryContext(session, ancestorContext) ?: continue
       val ancestorStructure = structureFor(session, ancestorQueryContext)
       for ((candidateIndex, binding) in candidates.withIndex()) {

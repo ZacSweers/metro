@@ -5,7 +5,6 @@ package dev.zacsweers.metro.idea.model
 import com.intellij.openapi.progress.ProgressManager
 import com.intellij.psi.SmartPsiElementPointer
 import java.util.IdentityHashMap
-import org.jetbrains.annotations.TestOnly
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.psi.KtElement
@@ -17,6 +16,7 @@ import org.jetbrains.kotlin.psi.KtElement
  */
 internal class BindingResolutionSession internal constructor(val index: BindingIndex) {
   private val graphContexts = HashMap<KaGraphDeclaration, List<GraphContext>>()
+  private val exactContexts = HashMap<GraphPath, GraphContext>()
   private val plannedGraphQueries = HashMap<GraphContext, PlannedGraphQuery>()
   private val consumerResolutions = HashMap<ConsumerEntry, ConsumerResolution>()
   /** Custom query views can share a graph context while applying different visibility scopes. */
@@ -110,7 +110,23 @@ internal class BindingResolutionSession internal constructor(val index: BindingI
   }
 
   /** Finds the current index's context for a path retained across an index rebuild. */
-  fun findContext(path: GraphPath): GraphContext? = index.findContext(this, path)
+  fun findContext(path: GraphPath): GraphContext? {
+    return exactContexts.getOrPut(path) { index.findContext(this, path) ?: return null }
+  }
+
+  /** Query plans use context identity. Local graphs can share a path. */
+  internal fun reuseExactContext(context: GraphContext): GraphContext {
+    if (exactContexts.isEmpty()) {
+      return context
+    }
+
+    val exact = exactContexts[context.path] ?: return context
+    return if (exact.chain == context.chain) {
+      exact
+    } else {
+      context
+    }
+  }
 
   /** Concrete child contexts created directly from [parent]'s exact graph path. */
   fun extensionContextsOf(parent: GraphContext): List<GraphContext> {
@@ -179,7 +195,7 @@ internal class BindingResolutionSession internal constructor(val index: BindingI
     build: () -> List<GraphContext>,
   ): List<GraphContext> = graphContexts.getOrPut(graph, build)
 
-  @TestOnly
+  /** Checks for a complete listing before an exact lookup. */
   internal fun hasComputedContextsFor(graph: KaGraphDeclaration): Boolean {
     return graph in graphContexts
   }
