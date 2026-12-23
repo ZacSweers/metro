@@ -46,9 +46,9 @@ public suspend fun closeGraphChildren(state: GraphLifecycleState) {
  * Tracks [child] with [parent] like [GraphLifecycleState.addCloseableChild], for a child whose
  * `close()` suspends.
  *
- * Generated code calls this from the suspend function that runs the child's init callbacks. A child
- * that registers from its constructor has nowhere to await its `close()`, so it calls
- * [GraphLifecycleState.addChild] and stays open if [parent] is already closed.
+ * Suspend creators call this after the child's init callbacks finish. A synchronous creator can't
+ * await `close()`. It calls [GraphLifecycleState.addChild] and leaves the child open if [parent] is
+ * already closed.
  */
 public suspend fun addSuspendCloseableChild(
   parent: GraphLifecycleState,
