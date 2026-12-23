@@ -429,6 +429,31 @@ class HeaderModeTest : MetroCompilerTest() {
   }
 
   @Test
+  fun inlineDynamicGraphIgnoresNonInlineSetter() {
+    assumeTrue(kotlinVersion >= KotlinToolingVersion("2.5.0-Beta1"))
+    checkHeader(
+      """
+      @BindingContainer object First
+      @BindingContainer object Second
+      @DependencyGraph interface AppGraph
+      object Other {
+        var graph: AppGraph?
+          inline get() = null
+          set(value) {
+            createDynamicGraph<AppGraph>(First, Second)
+          }
+      }
+      inline fun read(block: (AppGraph) -> String): String =
+        block(createDynamicGraph<AppGraph>(Second, First))
+      """,
+      """
+      fun box(): String = read { "OK" }
+      """,
+      headerFlags = listOf("-Xheader-mode-type=any"),
+    )
+  }
+
+  @Test
   fun inlineDynamicGraphUsesSameConstructorAsFullLibrary() {
     assumeTrue(kotlinVersion >= KotlinToolingVersion("2.5.0-Beta1"))
     checkHeader(
