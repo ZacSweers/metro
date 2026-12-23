@@ -58,6 +58,7 @@ Changelog
 - **[IR]** Fix a compiler crash when `@Binds` supplies a concrete implementation of `Map`.
 - **[IR]** Fix a compiler crash when a `@Provides` default argument refers to `this` in an object binding container.
 - **[IR]** Fix a compiler crash when a `Map<Class<*>, V>` entry depends on a chunked set with `@ElementsIntoSet` contributions.
+- **[IR]** Fix a compiler crash when a constructor or `@Provides` function uses both a default argument and a suspend binding.
 - **[IR]** Fix a compiler crash when a suspend or reified provider takes the same dependency more than once.
 - **[IR]** Fix a compiler crash when a suspend provider takes a generic graph dependency.
 - **[IR]** Fix dynamic graph linkage failures when a property has both inline and non-inline accessors.
