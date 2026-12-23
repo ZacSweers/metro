@@ -42,6 +42,7 @@ Changelog
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IR]** Honor `@ContributesBinding` priorities for generic bindings with matching type parameters and bounds.
 - **[IR]** Preserve `T & Any` in generic `@ContributesBinding` aliases from other modules.
+- **[IDEA]** Apply priorities to generic contributions with equivalent type parameters and bounds.
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
 - **[IDEA]** Refresh generic binding matches when a type argument gains or loses a supertype.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
