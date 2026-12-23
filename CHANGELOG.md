@@ -84,6 +84,7 @@ Changelog
 - **[IR]** Fix a compiler crash for dynamic graphs with many contributions.
 - **[IR]** Fix nested graph creation calls throwing `UnsupportedOperationException` at runtime.
 - **[IR]** Report an error when an injection recurses indefinitely, such as `Node<T>` requesting `Node<List<T>>`. Previously the compiler could run out of memory.
+- **[IR]** Fix a compiler crash when `@Binds` supplies a concrete implementation of `Map`.
 - **[IR]** Fix a compiler crash when a `Map<Class<*>, V>` entry depends on a chunked set with `@ElementsIntoSet` contributions.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix one set of contributions disappearing when a graph factory includes the same container with two different type arguments.
