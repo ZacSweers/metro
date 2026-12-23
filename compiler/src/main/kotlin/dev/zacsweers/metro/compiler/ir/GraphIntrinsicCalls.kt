@@ -7,6 +7,7 @@ import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationParent
 import org.jetbrains.kotlin.ir.declarations.IrFunction
+import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.visitors.IrVisitor
 
@@ -14,7 +15,8 @@ import org.jetbrains.kotlin.ir.visitors.IrVisitor
  * Records the outer member containing each graph intrinsic. Lowering that member after local
  * generation restores the scopes of nested lambdas, local classes and initializers.
  */
-internal class GraphIntrinsicCalls(symbols: Symbols) : IrVisitor<Unit, Unit>() {
+internal class GraphIntrinsicCalls(symbols: Symbols, private val headerMode: Boolean) :
+  IrVisitor<Unit, Unit>() {
   private val intrinsics by irLazy {
     setOf(
       symbols.metroCreateGraph,
@@ -25,12 +27,33 @@ internal class GraphIntrinsicCalls(symbols: Symbols) : IrVisitor<Unit, Unit>() {
     )
   }
   private val owners = linkedSetOf<IrDeclaration>()
+  private val inlineOwners = linkedSetOf<IrDeclaration>()
   private var found = false
 
   fun collect(member: IrDeclaration) {
+    val isInline = member.hasInlineBody()
+    if (headerMode && !isInline) {
+      return
+    }
+
     found = false
     member.acceptChildren(this, Unit)
     if (found) {
+      record(member, isInline)
+    }
+  }
+
+  private fun IrDeclaration.hasInlineBody(): Boolean =
+    when (this) {
+      is IrFunction -> isInline
+      is IrProperty -> getter?.isInline == true || setter?.isInline == true
+      else -> false
+    }
+
+  private fun record(member: IrDeclaration, isInline: Boolean) {
+    if (isInline) {
+      inlineOwners += member
+    } else if (!headerMode) {
       owners += member
     }
   }
@@ -56,13 +79,21 @@ internal class GraphIntrinsicCalls(symbols: Symbols) : IrVisitor<Unit, Unit>() {
 
   /** Factory helpers and compatibility bridges can copy a default before its source is lowered. */
   fun copiedDefault(source: IrDeclarationParent, target: IrDeclarationParent) {
-    if (source is IrFunction && source in owners) {
-      owners += target as IrFunction
+    if (source !is IrFunction || target !is IrFunction) {
+      return
+    }
+
+    if (source in owners || source in inlineOwners) {
+      record(target, target.isInline)
     }
   }
 
-  fun lowerEach(lower: (IrDeclaration) -> Unit) {
-    owners.forEach(lower)
+  fun lowerEach(lower: (IrDeclaration, Boolean) -> Unit) {
+    // The first call determines a shared dynamic graph's owner and constructor parameter order.
+    // Inline calls must make the same choice when Kotlin omits other bodies from a header.
+    inlineOwners.forEach { lower(it, true) }
+    inlineOwners.clear()
+    owners.forEach { lower(it, false) }
     owners.clear()
   }
 }

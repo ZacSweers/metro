@@ -31,6 +31,7 @@ internal constructor(
   public val options: MetroOptions,
   public val compatContext: CompatContext,
   public val isIde: Boolean,
+  internal val headerMode: Boolean,
 ) {
   internal val classIds: ClassIds = ClassIds.fromOptions(options)
 

@@ -47,21 +47,12 @@ import org.jetbrains.kotlin.name.ClassId
 /**
  * Generates Circuit serializer registration declarations before Metro's IR pipeline consumes them.
  */
-public class CircuitSerializableIrDeclarationGenerationExtension
-private constructor(private val compatContext: CompatContext) : IrGenerationExtension {
-  public companion object {
-    public fun create(
-      compatContext: CompatContext,
-    ): CircuitSerializableIrDeclarationGenerationExtension {
-      return CircuitSerializableIrDeclarationGenerationExtension(compatContext)
-    }
-  }
-
+public class CircuitSerializableIrDeclarationGenerationExtension(
+  private val compatContext: CompatContext,
+) : IrGenerationExtension {
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
     CircuitSerializableIrDeclarationGenerator(
         pluginContext = pluginContext,
-        symbols = symbols,
         compatContext = compatContext,
       )
       .generateDeclarationShells(moduleFragment)
@@ -79,25 +70,13 @@ private constructor(private val compatContext: CompatContext) : IrGenerationExte
 public class CircuitSerializableIrExtension(
   private val generateClassesInIr: Boolean,
   private val compatContext: CompatContext,
+  private val headerMode: Boolean,
 ) : IrGenerationExtension {
-  public companion object {
-    public fun create(
-      generateClassesInIr: Boolean,
-      compatContext: CompatContext,
-    ): CircuitSerializableIrExtension {
-      return CircuitSerializableIrExtension(
-        generateClassesInIr = generateClassesInIr,
-        compatContext = compatContext,
-      )
-    }
-  }
-
   override fun generate(moduleFragment: IrModuleFragment, pluginContext: IrPluginContext) {
-    val symbols = CircuitSymbols.Ir(with(compatContext) { pluginContext.finderForBuiltinsCompat() })
     moduleFragment.transformChildrenVoid(
       CircuitSerializableIrTransformer(
         pluginContext = pluginContext,
-        symbols = symbols,
+        headerMode = headerMode,
         generateClassesInIr = generateClassesInIr,
         compatContext = compatContext,
       ),
@@ -107,7 +86,6 @@ public class CircuitSerializableIrExtension(
 
 private class CircuitSerializableIrDeclarationGenerator(
   private val pluginContext: IrPluginContext,
-  private val symbols: CircuitSymbols.Ir,
   override val compatContext: CompatContext,
 ) : IrAnnotationContext {
   private val generationSupport = CircuitIrGenerationSupport(pluginContext, compatContext)
@@ -168,7 +146,7 @@ private class CircuitSerializableIrDeclarationGenerator(
     serializedClass: IrClass,
     scopeClass: IrClassSymbol,
   ) {
-    val registrationType = symbols.serializerRegistration ?: return
+    val registrationType = generationSupport.symbols.serializerRegistration ?: return
     val registrationClass =
       pluginContext.irFactory
         .buildClass {
@@ -219,7 +197,7 @@ private class CircuitSerializableIrDeclarationGenerator(
 
 private class CircuitSerializableIrTransformer(
   private val pluginContext: IrPluginContext,
-  private val symbols: CircuitSymbols.Ir,
+  private val headerMode: Boolean,
   private val generateClassesInIr: Boolean,
   override val compatContext: CompatContext,
 ) : IrElementTransformerVoid(), IrAnnotationContext {
@@ -238,6 +216,7 @@ private class CircuitSerializableIrTransformer(
     registrationClass: IrClass,
     origin: CircuitOrigins.SerializerRegistrationClass,
   ) {
+    val symbols = generationSupport.symbols
     val registerFunction =
       symbols.serializerRegisterFunction(registrationClass)
         ?: error(
@@ -254,6 +233,14 @@ private class CircuitSerializableIrTransformer(
       // FIR carries Metro's origin data separately. Materialize the annotation before Metro's IR
       // pipeline reads the generated contribution.
       generationSupport.addMetadataVisibleOrigin(registrationClass, serializedClass)
+    }
+
+    if (registerFunction.isFakeOverride) {
+      registerFunction.finalizeFakeOverride(registrationClass.thisReceiver!!)
+    }
+    registerFunction.modality = Modality.FINAL
+    if (headerMode) {
+      return
     }
 
     val serializerFunction =
@@ -278,10 +265,6 @@ private class CircuitSerializableIrTransformer(
             "its builder parameter.",
         )
 
-    if (registerFunction.isFakeOverride) {
-      registerFunction.finalizeFakeOverride(registrationClass.thisReceiver!!)
-    }
-    registerFunction.modality = Modality.FINAL
     registerFunction.body =
       pluginContext.createIrBuilder(registerFunction.symbol).irBlockBody {
         val serializerCall = irInvoke(callee = serializerFunction)

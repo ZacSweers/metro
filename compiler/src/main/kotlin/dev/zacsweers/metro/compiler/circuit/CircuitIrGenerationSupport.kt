@@ -33,6 +33,9 @@ internal class CircuitIrGenerationSupport(
     with(compatContext) { pluginContext.finderForBuiltinsCompat() }
   }
 
+  // Circuit runs before Metro's main IR pipeline creates its shared Symbols instance.
+  val symbols by lazy { CircuitSymbols.Ir(builtinsFinder) }
+
   val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat by lazy {
     compatContext.createIrGeneratedDeclarationsRegistrar(pluginContext)
   }

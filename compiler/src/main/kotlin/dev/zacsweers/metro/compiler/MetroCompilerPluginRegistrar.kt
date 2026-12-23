@@ -13,10 +13,13 @@ import dev.zacsweers.metro.compiler.tracing.TraceContext
 import java.util.ServiceLoader
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSeverity
 import org.jetbrains.kotlin.cli.common.messages.CompilerMessageSourceLocation
+import org.jetbrains.kotlin.cli.common.messages.GroupingMessageCollector
 import org.jetbrains.kotlin.cli.common.messages.MessageCollector
 import org.jetbrains.kotlin.compiler.plugin.CompilerPluginRegistrar
+import org.jetbrains.kotlin.config.AnalysisFlags
 import org.jetbrains.kotlin.config.CommonConfigurationKeys
 import org.jetbrains.kotlin.config.CompilerConfiguration
+import org.jetbrains.kotlin.config.JVMConfigurationKeys
 import org.jetbrains.kotlin.config.languageVersionSettings
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
 
@@ -180,7 +183,12 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
         options.reportsDir.value?.let(::CompilerReportWriter)
       }
 
-    val extensions = MetroExtensionRegistrar(options, compatContext, isIde)
+    val supportsHeaderMode = !isIde && kotlinVersionSupportsHeaderModeFlag(version)
+    val headerMode =
+      supportsHeaderMode && configuration.languageVersionSettings.getFlag(AnalysisFlags.headerMode)
+    val skipBodies = !isIde && configuration.getBoolean(JVMConfigurationKeys.SKIP_BODIES)
+    val extensions =
+      MetroExtensionRegistrar(options, compatContext, isIde, headerMode = headerMode || skipBodies)
     val service = MetroCompilerExtension::class.java
     for (extension in ServiceLoader.load(service, service.classLoader) + additionalExtensions) {
       with(extension) { extensions.register() }
@@ -217,7 +225,7 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
         configuration[CommonConfigurationKeys.EXPECT_ACTUAL_TRACKER, ExpectActualTracker.DoNothing]
       with(compatContext) {
         extensions.registerIrExtensions { registerIrExtensionCompat(it) }
-        registerIrExtensionCompat(
+        val irExtension =
           MetroIrGenerationExtension(
             messageCollector = messageCollector,
             extensions = extensions,
@@ -226,11 +234,34 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
             traceContext = traceContext,
             reports = reports,
             diagnostics = firRegistrar.diagnostics,
-          ),
-        )
+          )
+        registerIrExtensionCompat(irExtension)
+
+        // Kapt skips IR plugins on purpose when it generates Java stubs.
+        if (headerMode && !skipBodies) {
+          val collector = configuration.messageCollectorCompat()
+          registerDisposable { irExtension.warnIfIrSkipped(collector) }
+        }
       }
     }
   }
+}
+
+// Kotlin can skip FIR2IR for compilation headers when the module has no inline declarations.
+private fun MetroIrGenerationExtension.warnIfIrSkipped(collector: MessageCollector) {
+  if (irStarted || collector.hasErrors()) {
+    return
+  }
+
+  // A regular warning would report a -Werror failure after Kotlin chose a successful exit code.
+  collector.report(
+    CompilerMessageSeverity.FIXED_WARNING,
+    "Metro may not work correctly with FIR-only header compilation. " +
+      "Use -Xheader-mode-type=any to include Metro-generated declarations.",
+  )
+
+  // The CLI flushes diagnostics before disposing compiler plugins.
+  (collector as? GroupingMessageCollector)?.flush()
 }
 
 private class DebugMessageCollector(private val delegate: MessageCollector) : MessageCollector {

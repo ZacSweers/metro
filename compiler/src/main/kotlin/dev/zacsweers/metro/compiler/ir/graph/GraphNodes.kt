@@ -44,15 +44,10 @@ import dev.zacsweers.metro.compiler.ir.MetroDeclarations
 import dev.zacsweers.metro.compiler.ir.MetroSimpleFunction
 import dev.zacsweers.metro.compiler.ir.MultibindsCallable
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
-import dev.zacsweers.metro.compiler.ir.addAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.allCallableMembers
 import dev.zacsweers.metro.compiler.ir.annotationClass
-import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.bindingContainerClasses
-import dev.zacsweers.metro.compiler.ir.classReferenceArgument
-import dev.zacsweers.metro.compiler.ir.classReferenceArrayArgument
-import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.excludedClasses
 import dev.zacsweers.metro.compiler.ir.findGraphFactoryFunction
@@ -81,7 +76,6 @@ import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.render
 import dev.zacsweers.metro.compiler.ir.reportCompat
-import dev.zacsweers.metro.compiler.ir.scopeAnnotations
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.supertypes
@@ -98,7 +92,6 @@ import dev.zacsweers.metro.compiler.tracing.trace
 import java.util.EnumSet
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.IrElement
-import org.jetbrains.kotlin.ir.builders.irCall
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
@@ -220,7 +213,6 @@ internal class GraphNodes(
     private val bindsCallables = mutableMapOf<IrTypeKey, MutableList<BindsCallable>>()
     private val multibindsCallables = mutableSetOf<MultibindsCallable>()
     private val optionalKeys = mutableMapOf<IrTypeKey, MutableSet<BindsOptionalOfCallable>>()
-    private val scopes = mutableSetOf<IrAnnotation>()
     private val providerFactories = mutableMapOf<IrTypeKey, MutableList<ProviderFactory>>()
     private var parentGraph: GraphNode? = null
     private val graphExtensions = mutableMapOf<IrTypeKey, MutableList<GraphExtensionAccessor>>()
@@ -248,18 +240,12 @@ internal class GraphNodes(
     private val dependencyGraphAnno =
       cachedDependencyGraphAnno
         ?: graphDeclaration.annotationsIn(metroSymbols.dependencyGraphAnnotations).singleOrNull()
-    private val aggregationScopes = mutableSetOf<ClassId>()
     private val isGraph = dependencyGraphAnno != null
-    private val supertypes = buildList {
-      val implementation = metroGraph ?: graphDeclaration
-      add(implementation.symbol.starProjectedType)
-      addAll(implementation.supertypes())
-
-      // Inherited providers use the source graph's dispatch receiver type.
-      if (implementation.typeParameters.isNotEmpty() && graphDeclaration != implementation) {
-        add(graphDeclaration.defaultType)
-      }
-    }
+    private val hierarchy =
+      GraphSupertypes(metroContext, graphDeclaration, metroGraph, dependencyGraphAnno)
+    private val supertypes = hierarchy.types
+    private val scopes = hierarchy.scopes
+    private val aggregationScopes = hierarchy.aggregationScopes
 
     private var hasGraphExtensions = false
     private var hasErrors = false
@@ -393,45 +379,6 @@ internal class GraphNodes(
 
       val factory = originalCreator ?: creator as? GraphNode.Creator.Factory
       return factory?.function
-    }
-
-    private fun computeDeclaredScopes(): Set<IrAnnotation> {
-      return buildSet {
-        val implicitScope =
-          dependencyGraphAnno
-            ?.classReferenceArgument(MetroIds.Names.scope, fallbackIndex = 0)
-            ?.let { scopeArg ->
-              scopeArg.classType.rawTypeOrNull()?.let {
-                aggregationScopes += it.classIdOrFail
-              }
-              // Create a synthetic SingleIn(scope)
-              pluginContext.createIrBuilder(graphDeclaration.symbol).run {
-                irCall(metroSymbols.metroSingleInConstructor).apply { arguments[0] = scopeArg }
-              }
-            }
-
-        if (implicitScope != null) {
-          add(IrAnnotation(implicitScope))
-          val additionalScopeArgs =
-            dependencyGraphAnno.classReferenceArrayArgument(
-              MetroIds.Names.additionalScopes,
-              fallbackIndex = 1,
-            )
-          for (scopeArg in additionalScopeArgs) {
-            scopeArg.classType.rawTypeOrNull()?.let {
-              aggregationScopes += it.classIdOrFail
-            }
-            val newAnno =
-              pluginContext.createIrBuilder(graphDeclaration.symbol).run {
-                irCall(metroSymbols.metroSingleInConstructor).apply {
-                  arguments[0] = scopeArg
-                }
-              }
-            add(IrAnnotation(newAnno))
-          }
-        }
-        addAll(graphDeclaration.scopeAnnotations())
-      }
     }
 
     /** Use the original extension parameters when reporting unused inputs. */
@@ -883,56 +830,8 @@ internal class GraphNodes(
 
       val nonNullMetroGraph = metroGraph ?: graphDeclaration.metroGraphOrFail
 
-      val declaredScopes = trace("Compute declared scopes") { computeDeclaredScopes() }
-      scopes += declaredScopes
-      val graphExtensionSupertypes = mutableSetOf<ClassId>()
-
+      val graphExtensionSupertypes = hierarchy.collectAnnotations()
       trace("Collect supertypes") {
-        trace("Walk supertype annotations") {
-          val graphExtensionFactoryClassIds = metroSymbols.classIds.graphExtensionFactoryAnnotations
-          val scopeAnnotationClassIds = metroSymbols.scopeAnnotations
-          // Cache meta-annotation checks per annotation class. The same annotation classes (e.g.
-          // @Singleton, user scope annotations) tend to appear across many supertypes; without
-          // this cache we'd re-walk each annotation class's own annotations to decide if it's a
-          // scope marker on every supertype.
-          val scopeMarkerCache = HashMap<IrClass, Boolean>()
-
-          supertypes.forEachIndexed { i, type ->
-            // Index 0 is this class, which we've already computed above
-            if (i == 0) return@forEachIndexed
-            val clazz = type.classOrFail.owner
-
-            // Platform supertypes (kotlin.*, java.*, android.*, etc.) can't carry Metro scope
-            // annotations or `@GraphExtension.Factory` markers — skip them before walking their
-            // annotation list.
-            if (clazz.classId?.isPlatformType() == true) return@forEachIndexed
-
-            // Single pass over the class's annotations: collect scope annotations AND detect
-            // @GraphExtension.Factory marker annotations in one walk (was previously two walks,
-            // scopeAnnotations() + isAnnotatedWithAny()).
-            var isExtensionFactory = false
-            for (anno in clazz.annotationsCompat()) {
-              val annoClass = anno.type.classOrNull?.owner ?: continue
-              if (!isExtensionFactory) {
-                val annoClassId = annoClass.classId
-                if (annoClassId != null && annoClassId in graphExtensionFactoryClassIds) {
-                  isExtensionFactory = true
-                }
-              }
-              val isScopeMarker =
-                scopeMarkerCache.getOrPut(annoClass) {
-                  annoClass.isAnnotatedWithAny(scopeAnnotationClassIds)
-                }
-              if (isScopeMarker) {
-                scopes += IrAnnotation(anno)
-              }
-            }
-            if (isExtensionFactory) {
-              graphExtensionSupertypes += clazz.classIdOrFail
-            }
-          }
-        }
-
         // The findBindingContainer lookup can be expensive on first-touch (parses the class's
         // declarations). Tracing it separately and per-supertype makes the outliers visible.
         trace("Find supertype binding containers") {
@@ -946,20 +845,6 @@ internal class GraphNodes(
             }
           }
         }
-      }
-
-      // Copy inherited scopes onto this graph for faster lookups downstream
-      // Note this is only for scopes inherited from supertypes, not from extended parent graphs
-      val inheritedScopes = (scopes - declaredScopes).map { it.ir }
-      if (graphDeclaration.origin.isSyntheticGeneratedGraph) {
-        // If it's a contributed/dynamic graph, just add it directly as these are not visible to
-        // metadata anyway
-        graphDeclaration.addAnnotationsCompat(inheritedScopes)
-      } else {
-        metadataDeclarationRegistrarCompat.addMetadataVisibleAnnotationsToElement(
-          graphDeclaration,
-          inheritedScopes,
-        )
       }
 
       fun IrSimpleFunction.overriddenFactoryMethod(): IrSimpleFunction? {

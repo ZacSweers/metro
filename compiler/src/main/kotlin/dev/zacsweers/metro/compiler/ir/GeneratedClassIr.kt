@@ -208,6 +208,10 @@ internal fun IrClass.addMetadataVisibleDefaultConstructor() {
 /** Creates the hidden factory header before intrinsics or graph generation need its instance. */
 context(context: IrMetroContext)
 internal fun IrClass.getOrCreateGraphFactoryImplClassShell(): IrClass {
+  nestedClassOrNull(MetroIds.Names.Impl)?.let {
+    return it
+  }
+
   val factoryClass = this
   return getOrCreateMetadataVisibleHiddenNestedClass(
       name = MetroIds.Names.Impl,
@@ -221,6 +225,11 @@ internal fun IrClass.getOrCreateGraphFactoryImplClassShell(): IrClass {
       addMetadataVisibleDefaultConstructor()
       addFakeOverrides(context.irTypeSystemContext)
     }
+}
+
+internal fun IrClass.staticGraphCreator(): IrSimpleFunction = functions.single {
+  it.origin == Origins.MetroGraphCreatorsObjectInvokeDeclaration ||
+    it.origin == Origins.MetroGraphFactoryCompanionGetter
 }
 
 /**

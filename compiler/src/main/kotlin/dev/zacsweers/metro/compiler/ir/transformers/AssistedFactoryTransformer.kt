@@ -55,7 +55,6 @@ import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetField
 import org.jetbrains.kotlin.ir.declarations.IrClass
-import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.symbols.IrTypeParameterSymbol
 import org.jetbrains.kotlin.ir.types.IrSimpleType
@@ -192,10 +191,6 @@ internal class AssistedFactoryTransformer(
     val createFunction =
       generateCreateFunction(implClass, declaration, targetType, isExternal = false, samFunction)
 
-    // For in-compilation, add constructor and implement bodies
-    val injectConstructor =
-      targetType.findInjectableConstructor(onlyUsePrimaryConstructor = false)!!
-
     // Add constructor
     implClass
       .addConstructor {
@@ -213,14 +208,16 @@ internal class AssistedFactoryTransformer(
       }
 
     // Implement the body in a second pass since we need the full structure
-    implementImplClass(
+    implementImplClass(implClass, declaration, samFunction, targetType, createFunction)
+
+    generateCompatibilityBridges(
       implClass,
-      declaration,
-      samFunction,
-      targetType,
-      injectConstructor,
-      createFunction,
+      listOf(createFunction),
+      // Assisted implementations use their enclosing factory's proto metadata for binary stubs.
+      registerAsMetadataVisible = false,
     )
+
+    implClass.dumpToMetroLog()
 
     return GeneratedAssistedFactory(
       AssistedFactoryImpl.Metro(createFunction),
@@ -379,7 +376,6 @@ internal class AssistedFactoryTransformer(
     declaration: IrClass,
     samFunction: IrSimpleFunction,
     targetType: IrClass,
-    injectConstructor: IrConstructor,
     createFunction: IrSimpleFunction,
   ) {
     // Get the SAM function from the impl class (it's a fake override)
@@ -391,6 +387,13 @@ internal class AssistedFactoryTransformer(
           it.overriddenSymbols.contains(samFunction.symbol)
       }
 
+    implSamFunction.finalizeFakeOverride(implClass.thisReceiverOrFail)
+    if (headerMode) {
+      return
+    }
+
+    val injectConstructor =
+      targetType.findInjectableConstructor(onlyUsePrimaryConstructor = false)!!
     val returnType = implSamFunction.returnType
 
     // Extract type substitutions from the factory's type args and SAM return type
@@ -442,7 +445,6 @@ internal class AssistedFactoryTransformer(
         .single()
 
     implSamFunction.apply {
-      finalizeFakeOverride(implClass.thisReceiverOrFail)
       val functionParams =
         regularParameters.zip(creatorFunction.parameterKeys).associate { (valueParam, paramKey) ->
           paramKey to valueParam
@@ -496,14 +498,6 @@ internal class AssistedFactoryTransformer(
           )
         }
     }
-    generateCompatibilityBridges(
-      implClass,
-      listOf(createFunction),
-      // Assisted implementations use their enclosing factory's proto metadata for binary stubs.
-      registerAsMetadataVisible = false,
-    )
-
-    implClass.dumpToMetroLog()
   }
 
   /** Represents a parsed function in an `@AssistedFactory`-annotated interface. */

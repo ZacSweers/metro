@@ -38,12 +38,12 @@ import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.metroDumpKotlinLike
-import dev.zacsweers.metro.compiler.ir.nestedClassOrNull
 import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.requireNestedClass
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
+import dev.zacsweers.metro.compiler.ir.staticGraphCreator
 import dev.zacsweers.metro.compiler.ir.stubExpressionBody
 import dev.zacsweers.metro.compiler.ir.supportsTracing
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
@@ -387,11 +387,7 @@ internal class GraphEmitter(
     companionCreator: IrSimpleFunction?,
     metroGraph: IrClass,
   ) {
-    val staticCreator =
-      sourceGraph.functions.single {
-        it.origin == Origins.MetroGraphCreatorsObjectInvokeDeclaration ||
-          it.origin == Origins.MetroGraphFactoryCompanionGetter
-      }
+    val staticCreator = sourceGraph.staticGraphCreator()
     val constructsGraph = staticCreator.origin == Origins.MetroGraphCreatorsObjectInvokeDeclaration
 
     // Compatibility creators delegate to a companion creator of the same kind. A companion that
@@ -477,10 +473,6 @@ internal class GraphEmitter(
   }
 
   private fun IrClass.graphFactoryImplClass(): IrClass {
-    nestedClassOrNull(MetroIds.Names.Impl)?.let {
-      return it
-    }
-
     return if (options.generateClassesInIr) {
       getOrCreateGraphFactoryImplClassShell()
     } else {

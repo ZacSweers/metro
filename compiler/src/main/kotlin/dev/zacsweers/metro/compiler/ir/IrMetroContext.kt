@@ -56,6 +56,7 @@ internal interface IrMetroContext :
   val metadataDeclarationRegistrarCompat: IrGeneratedDeclarationsRegistrarCompat
   val metroSymbols: Symbols
   val options: MetroOptions
+  val headerMode: Boolean
   val coroutinesRuntimeAvailability: CoroutinesRuntimeAvailability
   val irTypeSystemContext: IrTypeSystemContext
 
@@ -128,6 +129,7 @@ internal class IrMetroContextImpl(
   symbols: Symbols,
   override val coroutinesRuntimeAvailability: CoroutinesRuntimeAvailability,
   override val options: MetroOptions,
+  override val headerMode: Boolean,
   override val icCapabilities: IcCapabilities,
   override val memberNamer: MemberNamer,
   rawLookupTracker: LookupTracker?,
@@ -139,7 +141,7 @@ internal class IrMetroContextImpl(
   reportWriter: CompilerReportWriter?,
 ) : IrMetroContext, IrPluginContext by pluginContext {
   override val metroSymbols: Symbols = symbols
-  override val graphIntrinsics = GraphIntrinsicCalls(symbols)
+  override val graphIntrinsics = GraphIntrinsicCalls(symbols, headerMode)
   override val classMetadata = IrMetroMetadata(this)
   override val reports = reportWriter?.let(::IrReportSink)
 

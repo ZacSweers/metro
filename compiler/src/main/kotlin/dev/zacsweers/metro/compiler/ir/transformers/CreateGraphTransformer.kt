@@ -61,6 +61,7 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 /** The enclosing declarations of an intrinsic, including calls in property initializers. */
 internal class CallSiteContext(
   val file: IrFile,
+  val inInlineBody: Boolean,
   val enclosingClass: IrClass?,
   val declaration: IrDeclaration,
   val scopeOwner: IrSymbol,
@@ -81,8 +82,11 @@ internal class CreateGraphTransformer(
   private val IrCall.targetGraphType: IrType
     get() = typeArguments[0] ?: reportCompilerBug("Missing type argument for ${symbol.owner.name}")
 
+  private var inInlineBody = false
+
   fun lower(): List<GraphToProcess> {
-    graphIntrinsics.lowerEach { member ->
+    graphIntrinsics.lowerEach { member, isInline ->
+      inInlineBody = isInline
       // A copied default must use the scope and receiver of its new owner.
       withinScope(member.file) {
         val owner = member.parent
@@ -217,6 +221,7 @@ internal class CreateGraphTransformer(
   private fun callSite() =
     CallSiteContext(
       file = currentFile,
+      inInlineBody = inInlineBody,
       enclosingClass = currentClass?.irElement as? IrClass,
       declaration =
         currentScope?.irElement as? IrDeclaration

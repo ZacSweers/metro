@@ -4,11 +4,13 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.compiler.ExitProcessingException
+import dev.zacsweers.metro.compiler.ir.graph.GraphSupertypes
 import dev.zacsweers.metro.compiler.ir.transformers.LocalCodegen
 import dev.zacsweers.metro.compiler.tracing.TraceContext
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
+import org.jetbrains.kotlin.ir.util.parentAsClass
 
 @Inject
 internal class MetroIrPipeline(
@@ -72,8 +74,16 @@ internal class MetroIrPipeline(
         classHierarchy.startGraphAnalysis()
 
         // SyntheticGraphGenerator already merged the dynamic graph headers at their call sites.
-        trace("Graph transformers") {
-          processing.dependencyGraphTransformer.processGraphs(graphs + syntheticGraphs)
+        if (headerMode) {
+          trace("Write graph headers") {
+            for (graph in graphs) {
+              writeGraphHeader(graph, local.index)
+            }
+          }
+        } else {
+          trace("Graph transformers") {
+            processing.dependencyGraphTransformer.processGraphs(graphs + syntheticGraphs)
+          }
         }
       }
     } catch (_: ExitProcessingException) {
@@ -81,5 +91,21 @@ internal class MetroIrPipeline(
     } finally {
       trace("Flush IC tracking") { flushIcTracking() }
     }
+  }
+
+  private fun writeGraphHeader(graph: GraphToProcess, local: LocalDeclarationIndex) {
+    val (declaration, annotation, impl) = graph
+    GraphSupertypes(metroContext, declaration, impl, annotation).collectAnnotations()
+
+    // A downstream createGraphFactory call can be the first reference to the hidden object.
+    impl.graphFactoryFunction?.parentAsClass?.getOrCreateGraphFactoryImplClassShell()
+
+    if (options.companionMode.generatesBlockCreators) {
+      metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(
+        declaration.staticGraphCreator(),
+      )
+    }
+
+    impl.metroMetadata = local.containers[declaration].graphMetadata()
   }
 }

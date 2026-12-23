@@ -477,6 +477,10 @@ internal class BindingContainerTransformer(
             typeRemapper = { type -> factoryTypeRemapper.remapType(type) },
             wrapInSuspendProvider = reference.isSuspend,
           ) { parameter, irParam ->
+            if (headerMode) {
+              return@addParameters
+            }
+
             val fieldName =
               fieldNameAllocator.allocateName(memberNamer, MemberNamer.Kind.PROVIDER) {
                 irParam.name.asString()
@@ -508,6 +512,9 @@ internal class BindingContainerTransformer(
     // TODO DRY this up with the constructor injection override
     trace("Implement invoke") {
       invokeFunction.finalizeFakeOverride(factoryCls.thisReceiverOrFail)
+      if (!invokeFunction.needsFactoryBody()) {
+        return@trace
+      }
 
       // The factory's own type parameters can't be reified, so it can't call a reified helper.
       val callsReifiedHelper = bytecodeFunction.typeParameters.any { it.isReified }
