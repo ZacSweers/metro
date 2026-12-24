@@ -1,0 +1,5 @@
+/Home.kt:25:5: error: @CircuitInject function homeSubCircuit generates HomeSubCircuitFactory, which conflicts with another Circuit codegen function. Rename one of the functions.
+
+/Home.kt:29:5: error: @CircuitInject function HomeSubCircuit generates HomeSubCircuitFactory, which conflicts with another Circuit codegen function. Rename one of the functions.
+
+/Home.kt:33:5: error: @SubCircuitInject function Home generates HomeSubCircuitFactory, which conflicts with another Circuit codegen function. Rename one of the functions.
