@@ -331,7 +331,7 @@ metro {
 
 With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:function-chunking-factor=0.5`.
 
-Metro multiplies `statements-per-init-fun`, [`multibinding-chunk-size`](#multibinding-chunk-size), [`multibinding-getter-threshold`](#multibinding-getter-threshold) and the inline binding depth limit by this factor and rounds down. Disabled chunking stays disabled.
+Metro multiplies `statements-per-init-fun`, [`multibinding-chunk-size`](#multibinding-chunk-size), [`multibinding-getter-threshold`](#multibinding-getter-threshold) and the depth and size limits for inline bindings by this factor and rounds down. Disabled chunking stays disabled.
 
 ### `multibinding-chunk-size`
 
