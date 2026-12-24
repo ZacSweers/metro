@@ -29,6 +29,7 @@ Changelog
 - **[core]** Fix a bug where classes using Anvil's `@ContributesMultibinding` or a custom `@ContributesIntoSet` annotation still required `@Inject` even with `contributesAsInject` enabled.
 - **[core]** `contributesAsInject` no longer treats Dagger's `@ElementsIntoSet` or `@IntoMap` as `@Inject`.
 - **[core]** Report a `Metro/MultibindingConflict` error when `@Multibinds` declarations for the same set or map disagree on `allowEmpty`. Omitting `allowEmpty` is equivalent to setting it to `false`.
+- **[Compiler]** Fix graphs overwriting each other’s reports when names differ only by dots, underscores or hyphens.
 - **[Compiler]** Keep separate trace files for FIR sessions and IR fragments that share a module name. Trace filenames now end in `-<index>.perfetto-trace`.
 - **[Compiler]** Keep log and lookup entries from every session and fragment in a compilation.
 - **[Compiler]** Fix a crash when the IDE reported a different Kotlin version. Metro ignored `compiler-version` and `compiler-version-aliases` when creating diagnostics and reading IR annotations.
@@ -38,12 +39,14 @@ Changelog
 - **[FIR]** Fix `SUPERTYPE_APPEARS_TWICE` when a graph's companion object already implements its factory interface.
 - **[FIR]** Fix missing bindings when a contribution uses a nested type alias for its scope.
 - **[FIR]** Fix missing bindings when a generic graph's factory inherits its creation method from a nested interface.
+- **[FIR]** Fix a crash when Dagger's `@BindsOptionalOf` returns `Optional<*>` or `Optional<T>`.
 - **[FIR]** Fix false positives in `INLINABLE_PROVIDES_WARNING` for scoped providers.
 - **[FIR]** Fix an `INTERFACE_WITH_SUPERCLASS` error when a graph excludes a nested binding container.
 - **[FIR]** Fix a compiler crash when a class inherits injected members from a generic ancestor.
 - **[FIR/Circuit]** Report duplicate Circuit factory names when `generateClassesInIr` is enabled.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.
 - **[IR]** Fix a compiler crash when Metro splits initialization for a generic graph across methods.
 - **[IR]** Fix invalid IR when Metro shards a generic graph.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
@@ -115,6 +118,7 @@ Changelog
 
 - **[core]** **One-time upgrade note:** When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.
 - **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now still keeps `Feature.Bindings`. Previously Metro would sometimes exclude nested classes.
+- **[Compiler]** If a script reads metadata dumps, update it to use paths such as `graph-metadata/org/example/AppGraph.kt`. Read accessor names from the JSON report. The raw dump no longer lists them.
 
 ### Contributors
 

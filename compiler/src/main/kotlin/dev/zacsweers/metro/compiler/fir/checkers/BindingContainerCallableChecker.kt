@@ -229,19 +229,19 @@ internal object BindingContainerCallableChecker :
           )
         } else {
           // If it's wrapped in Optional, report a warning because it's probably not what they mean
-          val isOptional =
-            declaration.returnTypeRef.coneTypeOrNull?.classId == MetroIds.ClassIds.JavaOptional
-          if (isOptional) {
-            val genericType =
-              declaration.returnTypeRef.coneType.typeArguments
-                .first()
-                .type!!
-                .classId!!
-                .shortClassName
+          val returnType = declaration.returnTypeRef.coneTypeOrNull
+          if (returnType?.classId == MetroIds.ClassIds.JavaOptional) {
+            val argument = returnType.typeArguments.singleOrNull()?.type
+            val target =
+              argument?.classId?.shortClassName?.asString() ?: argument?.render(short = true)
+
+            // A star projection can't stand alone as a suggested return type.
+            val example = target?.let { " (i.e. `$it`)" }.orEmpty()
+            val optional = "Optional<${target ?: "*"}>"
             reporter.reportOn(
               declaration.returnTypeRef.source ?: source,
               metroDiagnostics.BINDS_OPTIONAL_OF_WARNING,
-              "@BindsOptionalOf declarations usually just return the target type directly (i.e. `$genericType`) but this suspiciously returns `Optional<$genericType>`, which would result callers to use `Optional<Optional<$genericType>>`. If this is really what you intend, you can suppress this warning.",
+              "@BindsOptionalOf declarations usually just return the target type directly$example but this suspiciously returns `$optional`, which would result callers to use `Optional<$optional>`. If this is really what you intend, you can suppress this warning.",
             )
           }
         }

@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.expectAs
 import dev.zacsweers.metro.compiler.graph.WrappedType
+import dev.zacsweers.metro.compiler.graphMetadataDumpPath
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
@@ -64,7 +65,6 @@ import dev.zacsweers.metro.compiler.ir.usesKlib
 import dev.zacsweers.metro.compiler.ir.withIrBuilder
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.wrapInSuspendProvider
-import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -411,14 +411,13 @@ internal class IrGraphGenerator(
 
       if (!graphClass.origin.isSyntheticGeneratedGraph) {
         trace("Generate Metro metadata") {
-          val metroMetadata = node.graphMetadata(bindingGraph, metroDeclarations)
+          val metroMetadata =
+            metroDeclarations.findBindingContainer(node.sourceGraph).graphMetadata()
 
-          writeDiagnostic(
-            "graph-metadata",
-            { "${node.sourceGraph.kotlinFqName.asString().replace(".", "-")}.kt" },
-          ) {
-            metroMetadata.toString()
-          }
+          reports?.write(
+            graphMetadataDumpPath(node.sourceGraph.kotlinFqName.asString()),
+            metroMetadata.toString(),
+          )
 
           // Write the metadata to the metroGraph class, as that's what downstream readers are
           // looking at and is the most complete view

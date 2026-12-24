@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.transformers
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.compiler.ExampleGraph
 import dev.zacsweers.metro.compiler.MetroCompilerTest
+import dev.zacsweers.metro.compiler.callProperty
 import dev.zacsweers.metro.compiler.companionObjectClass
 import dev.zacsweers.metro.compiler.createGraphWithNoArgs
 import dev.zacsweers.metro.compiler.generatedImpl
@@ -16,6 +17,43 @@ import dev.zacsweers.metro.provider
 import org.junit.Test
 
 class BindingContainerTransformerTest : MetroCompilerTest() {
+
+  @Test
+  fun `a corrected upstream provider signature still compiles`() {
+    val library =
+      compile(
+        source(
+          """
+          @BindingContainer
+          class Bindings {
+            @Provides private fun Int.label(): String = "item " + this
+          }
+          """
+            .trimIndent(),
+        ),
+      )
+
+    // The helper and the factory store the extension receiver in different positions.
+    val result =
+      compile(
+        source(
+          """
+          @DependencyGraph(bindingContainers = [Bindings::class])
+          interface ExampleGraph {
+            val label: String
+
+            @Provides fun value(): Int = 1
+          }
+          """
+            .trimIndent(),
+        ),
+        previousCompilationResult = library,
+        optionsBuilder = optionsBuilder.enableKlibParamsCheck(true),
+      )
+
+    val graph = result.ExampleGraph.generatedImpl().createGraphWithNoArgs()
+    assertThat(graph.callProperty<String>("label")).isEqualTo("item 1")
+  }
 
   @Test
   fun `simple function provider`() {
