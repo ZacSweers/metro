@@ -94,13 +94,12 @@ internal class IrGraphShardGenerator(
     // A small graph declares the properties directly on its implementation class.
     val single = layouts.singleOrNull()
     if (single != null) {
-      val properties = graphClass.declareProperties(single, propertyNameAllocator, null, bindings)
       return listOf(
         Shard(
           index = 0,
           shardClass = graphClass,
           layout = single,
-          properties = properties,
+          properties = graphClass.declareProperties(single, propertyNameAllocator, null, bindings),
           propertyNameAllocator = propertyNameAllocator,
           classNameAllocator = classNameAllocator,
         ),
@@ -179,7 +178,7 @@ internal class IrGraphShardGenerator(
     names: NameAllocator,
     shardField: IrProperty?,
     bindings: BindingPropertyContext,
-  ): Map<IrContextualTypeKey, ShardProperty> {
+  ): Shard.Properties {
     // Nested shards use the shortest names whenever the graph uses shortened names.
     val nested = shardField != null
     val shorten = nested && memberNamer != MemberNamer.Descriptive
@@ -189,6 +188,23 @@ internal class IrGraphShardGenerator(
       } else {
         memberNamer
       }
+
+    fun declareDispatcher(type: IrType?, hint: String): IrProperty? {
+      if (type == null) {
+        return null
+      }
+
+      val property = addProperty {
+        name = names.allocateName(namer, MemberNamer.Kind.PROVIDER) { hint }.asName()
+        visibility = DescriptorVisibilities.PRIVATE
+      }
+      return property.ensureInitialized(PropertyKind.FIELD, type)
+    }
+
+    // Small graphs run field initializers in declaration order. Declare each dispatcher before
+    // the first provider that reads it.
+    val synchronousDispatcher = declareDispatcher(layout.synchronous.dispatcherType, "dispatcher")
+    val suspendDispatcher = declareDispatcher(layout.suspending.dispatcherType, "suspendDispatcher")
     val properties = mutableMapOf<IrContextualTypeKey, ShardProperty>()
 
     for (binding in layout.bindings) {
@@ -214,7 +230,7 @@ internal class IrGraphShardGenerator(
       bindings.put(key, property, shardField)
     }
 
-    return properties
+    return Shard.Properties(synchronousDispatcher, suspendDispatcher, properties)
   }
 
   private fun IrClass.addReference(name: Name, type: IrType): IrProperty {
