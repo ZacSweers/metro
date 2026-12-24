@@ -58,6 +58,7 @@ internal object MetroIds {
     const val REPLACES = "replaces"
     const val SCOPE = "scope"
     const val STABLE = "Stable"
+    const val SWITCHING_PROVIDER = "switchingProvider"
   }
 
   object FqNames {
@@ -142,6 +143,10 @@ internal object MetroIds {
     val metroOrigin = MetroClassIds.origin
     val metroProvider = MetroClassIds.provider
     val metroSuspendProvider = MetroClassIds.suspendProvider
+    val metroSwitchingProvider =
+      ClassId(FqNames.metroRuntimeInternalPackage, "SwitchingProvider".asName())
+    val metroSuspendSwitchingProvider =
+      ClassId(FqNames.metroRuntimeInternalPackage, "SuspendSwitchingProvider".asName())
     val metroSuspendLazy = MetroClassIds.suspendLazy
     val metroSyncSuspendProvider =
       ClassId(FqNames.metroRuntimeInternalPackage, "SyncSuspendProvider".asName())
