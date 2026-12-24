@@ -42,14 +42,6 @@ Changelog
 - **[FIR]** Fix an `INTERFACE_WITH_SUPERCLASS` error when a graph excludes a nested binding container.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
-- **[IDEA]** Apply `replaces` only in the scopes where the contribution declares it.
-- **[IDEA]** Clear stale Metro labels in Find Usages after source edits and graph refreshes.
-- **[IDEA]** Fix duplicate providers when a library contributes a binding container to multiple scopes in a graph.
-- **[IDEA]** Fix false unused warnings for graph lifecycle callbacks and Dagger’s `@BindsOptionalOf` declarations.
-- **[IDEA]** Preserve `T & Any` when resolving generic contributions from compiled libraries.
-- **[IDEA]** Recognize graph annotation type aliases in the graph browser and the Validate Metro Graph action.
-- **[IDEA]** Resolve graph accessors annotated with `@get:OptionalBinding`.
-- **[IDEA]** Show and validate extensions contributed in the module that creates a dynamic graph.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.
@@ -98,6 +90,14 @@ Changelog
 - **[IDEA]** Report graph accessors that expose a `@GraphPrivate` binding.
 - **[IDEA]** Check provider scopes declared on property getters.
 - **[IDEA]** Resolve `@field:` qualifiers on providers and injected properties.
+- **[IDEA]** Apply `replaces` only in the scopes where the contribution declares it.
+- **[IDEA]** Clear stale Metro labels in Find Usages after source edits and graph refreshes.
+- **[IDEA]** Fix duplicate providers when a library contributes a binding container to multiple scopes in a graph.
+- **[IDEA]** Fix false unused warnings for graph lifecycle callbacks and Dagger’s `@BindsOptionalOf` declarations.
+- **[IDEA]** Preserve `T & Any` when resolving generic contributions from compiled libraries.
+- **[IDEA]** Recognize graph annotation type aliases in the graph browser and the Validate Metro Graph action.
+- **[IDEA]** Resolve graph accessors annotated with `@get:OptionalBinding`.
+- **[IDEA]** Show and validate extensions contributed in the module that creates a dynamic graph.
 
 ### Changes
 
