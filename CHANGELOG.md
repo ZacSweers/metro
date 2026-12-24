@@ -19,6 +19,20 @@ Changelog
 - **[IR]** When `parallel-threads` is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.
 - **[IR]** Omit the ID and dispatch check from switching providers with one binding.
 - **[IR]** Skip redundant provider fields for constructor arguments in switching providers.
+- **[IR]** Metro now allocates fewer objects for scoped bindings when creating graphs with switching providers enabled.
+
+    ```text
+    Before (3 caches, 3 switching providers)
+      Cache<A> --> SwitchingProvider(graph, 0)
+      Cache<B> --> SwitchingProvider(graph, 1)
+      Cache<C> --> SwitchingProvider(graph, 2)
+
+    After (3 caches, 1 switching provider)
+      Cache<A>(0) ──┐
+      Cache<B>(1) ──┼──► SwitchingProvider(graph)
+      Cache<C>(2) ──┘
+    ```
+
 - **[compat]** Add support for Kotlin `2.5.20-Beta1`.
 - **[compat]** Move Kotlin 2.5.20 dev support from `2.5.20-dev-6103` to `2.5.20-dev-8861`.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-7612`.
