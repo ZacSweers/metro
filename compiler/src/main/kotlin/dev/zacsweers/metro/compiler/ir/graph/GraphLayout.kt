@@ -24,6 +24,8 @@ import dev.zacsweers.metro.compiler.suffixIfNot
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.diagnosticTag
 import dev.zacsweers.metro.compiler.tracing.trace
+import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeWith
 
 /**
@@ -41,9 +43,36 @@ internal class ShardLayout(
   val bindings: List<ShardBinding>,
   val needsGraph: Boolean,
   val initializeInConstructor: Boolean,
-  val synchronous: List<SwitchingBinding>,
-  val suspending: List<SwitchingBinding>,
+  val synchronous: SwitchingProviderLayout,
+  val suspending: SwitchingProviderLayout,
 )
+
+/** A shard can share one dispatcher for synchronous bindings and another for suspend bindings. */
+internal class SwitchingProviderLayout(
+  val bindings: List<SwitchingBinding>,
+  /** Null when each binding keeps its own provider. */
+  val dispatcherType: IrType?,
+  val allScoped: Boolean,
+)
+
+context(metro: IrMetroContext)
+private fun switchingProviderLayout(
+  bindings: List<SwitchingBinding>,
+  isSuspend: Boolean,
+): SwitchingProviderLayout {
+  // Count deferred providers too. They get their scoped wrapper in setDelegate().
+  // Sharing saves one allocation for each scoped binding after the first.
+  val scopedCount = bindings.count { it.binding.isScoped() }
+  val canShare = metro.options.enableSwitchingProviders && scopedCount >= 2
+  val dispatcherType =
+    when {
+      !canShare -> null
+      isSuspend -> metro.metroSymbols.metroSuspendSwitchingProvider?.defaultType
+      else -> metro.metroSymbols.metroSwitchingProvider?.defaultType
+    }
+
+  return SwitchingProviderLayout(bindings, dispatcherType, allScoped = scopedCount == bindings.size)
+}
 
 /**
  * Group properties and assign switching provider IDs before generating initializers. Validation
@@ -136,13 +165,22 @@ private fun ValidationResult.shardLayout(
       }
       .asReversed()
 
-  val fieldCount = properties.count { it.propertyKind == PropertyKind.FIELD }
+  val syncLayout = switchingProviderLayout(synchronous, isSuspend = false)
+  val suspendLayout = switchingProviderLayout(suspending, isSuspend = true)
+  var fieldCount = properties.count { it.propertyKind == PropertyKind.FIELD }
+  if (syncLayout.dispatcherType != null) {
+    fieldCount++
+  }
+  if (suspendLayout.dispatcherType != null) {
+    fieldCount++
+  }
+
   return ShardLayout(
     bindings = properties,
     needsGraph = needsGraph,
     initializeInConstructor = fieldCount <= metro.options.statementsPerInitFun,
-    synchronous = synchronous,
-    suspending = suspending,
+    synchronous = syncLayout,
+    suspending = suspendLayout,
   )
 }
 
