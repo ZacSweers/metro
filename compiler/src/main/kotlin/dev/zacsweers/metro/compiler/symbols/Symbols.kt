@@ -360,21 +360,20 @@ internal class Symbols(
     metroSuspendProvider.requireSimpleFunction("invoke")
   }
 
-  // Older runtimes support only a separate switching provider for each binding.
-  val metroSwitchingProvider: IrClassSymbol? by irLazy {
-    builtinsFinder.findClass(ClassIds.metroSwitchingProvider)
+  val metroSwitchingProvider: IrClassSymbol by irLazy {
+    builtinsFinder.findClass(ClassIds.metroSwitchingProvider)!!
   }
 
-  val metroSuspendSwitchingProvider: IrClassSymbol? by irLazy {
-    builtinsFinder.findClass(ClassIds.metroSuspendSwitchingProvider)
+  val metroSuspendSwitchingProvider: IrClassSymbol by irLazy {
+    builtinsFinder.findClass(ClassIds.metroSuspendSwitchingProvider)!!
   }
 
   val switchingProviderInvoke: IrSimpleFunctionSymbol by irLazy {
-    checkNotNull(metroSwitchingProvider).requireSimpleFunction(StringNames.INVOKE)
+    metroSwitchingProvider.requireSimpleFunction(StringNames.INVOKE)
   }
 
   val suspendSwitchingProviderInvoke: IrSimpleFunctionSymbol by irLazy {
-    checkNotNull(metroSuspendSwitchingProvider).requireSimpleFunction(StringNames.INVOKE)
+    metroSuspendSwitchingProvider.requireSimpleFunction(StringNames.INVOKE)
   }
 
   val metroSyncSuspendProvider: IrClassSymbol by irLazy {

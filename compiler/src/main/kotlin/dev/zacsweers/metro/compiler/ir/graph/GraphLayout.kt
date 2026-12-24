@@ -67,8 +67,8 @@ private fun switchingProviderLayout(
   val dispatcherType =
     when {
       !canShare -> null
-      isSuspend -> metro.metroSymbols.metroSuspendSwitchingProvider?.defaultType
-      else -> metro.metroSymbols.metroSwitchingProvider?.defaultType
+      isSuspend -> metro.metroSymbols.metroSuspendSwitchingProvider.defaultType
+      else -> metro.metroSymbols.metroSwitchingProvider.defaultType
     }
 
   return SwitchingProviderLayout(bindings, dispatcherType, allScoped = scopedCount == bindings.size)
