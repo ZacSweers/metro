@@ -1,1 +1,0 @@
-/ExtensionConflictingInheritedInterfaceInIr.kt:16:11: error: Conflicting supertypes for test.EntryPoint: test.EntryPoint<kotlin.Int> from test.Graph and test.EntryPoint<kotlin.String> from test.Origin.

@@ -1,3 +1,0 @@
-parity.extension.AppGraph
-parity.extension.ParentApi
-parity.extension.ChildValue

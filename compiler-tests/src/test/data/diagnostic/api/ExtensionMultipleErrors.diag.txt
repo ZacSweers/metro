@@ -1,3 +1,0 @@
-/ExtensionMultipleErrors.kt:10:11: error: Cannot resolve test.EntryPoint contributed by test.Origin.
-
-/ExtensionMultipleErrors.kt:10:11: error: Cannot resolve test.OtherEntryPoint contributed by test.Origin.

@@ -1,1 +1,0 @@
-/ExtensionConflictingSupertypesInIr.kt:14:11: error: Conflicting supertypes for test.EntryPoint: test.EntryPoint<kotlin.Int> from test.IntOrigin and test.EntryPoint<kotlin.String> from test.Origin.

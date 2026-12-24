@@ -1,3 +1,0 @@
-/GraphFactoriesFailsWithMoreThanOneAbstractFunction.kt:10:9: error: @DependencyGraph.Factory declarations must have exactly one abstract function but found 2.
-
-/GraphFactoriesFailsWithMoreThanOneAbstractFunction.kt:11:9: error: @DependencyGraph.Factory declarations must have exactly one abstract function but found 2.

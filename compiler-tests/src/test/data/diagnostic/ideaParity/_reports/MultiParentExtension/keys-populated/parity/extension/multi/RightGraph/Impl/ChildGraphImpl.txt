@@ -1,2 +1,0 @@
-parity.extension.multi.ParentValue
-parity.extension.multi.RightGraph

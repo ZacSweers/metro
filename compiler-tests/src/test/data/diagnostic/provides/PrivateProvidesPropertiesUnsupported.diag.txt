@@ -1,3 +1,0 @@
-/PrivateProvidesPropertiesUnsupported.kt:6:13: error: `@Provides` properties cannot be private yet.
-
-/PrivateProvidesPropertiesUnsupported.kt:8:17: error: `@Provides` properties cannot be private yet.

@@ -1,1 +1,0 @@
-/ExtensionConflictingInheritedInterface.kt:14:19: error: Type parameter 'T' of 'interface EntryPoint<T> : Any' has inconsistent values: Int, String.

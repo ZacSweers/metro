@@ -1,3 +1,0 @@
-/MultibindsIsNotAllowed.kt:7:27: error: @Multibinds declarations cannot be suspend functions. They have no body to suspend in.
-
-/MultibindsIsNotAllowed.kt:11:36: error: @Multibinds declarations cannot be suspend functions. They have no body to suspend in.
