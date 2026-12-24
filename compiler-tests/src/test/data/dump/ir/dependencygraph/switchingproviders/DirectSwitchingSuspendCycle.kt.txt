@@ -1,0 +1,102 @@
+@DependencyGraph(scope = AppScope::class, bindingContainers = [Bindings::class])
+interface AppGraph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : AppGraph {
+    private class SwitchingSuspendProvider : SuspendSwitchingProvider {
+      private val graph: Impl
+        field = graph
+
+      constructor(graph: Impl) /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      override suspend fun invoke(id: Int): Any? {
+        return { // BLOCK
+          val tmp0_selector: Int = id.div(other = 2)
+          when {
+            EQEQ(arg0 = tmp0_selector, arg1 = 0) -> <this>.invoke2(id = id)
+            EQEQ(arg0 = tmp0_selector, arg1 = 1) -> <this>.invoke3(id = id)
+            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
+          }
+        }
+      }
+
+      private suspend fun invoke2(id: Int): Any? {
+        return { // BLOCK
+          val tmp0_graph: AppGraph.Impl = <this>.#graph
+          when {
+            EQEQ(arg0 = id, arg1 = 0) -> Service(session = tmp0_graph.#sessionSuspendProvider.invoke()) /*as Any? */
+            EQEQ(arg0 = id, arg1 = 1) -> Bindings.session(source = tmp0_graph.#sourceSuspendProvider.invoke(), service = tmp0_graph.#serviceSuspendProvider) /*as Any? */
+            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
+          }
+        }
+      }
+
+      private suspend fun invoke3(id: Int): Any? {
+        return { // BLOCK
+          when {
+            EQEQ(arg0 = id, arg1 = 2) -> Bindings.source() /*as Any? */
+            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
+          }
+        }
+      }
+
+    }
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+      <this>.init()
+      <this>.init2()
+      SuspendDelegateFactory/* companion */.setDelegate<Session>(delegateFactory = <this>.#sessionSuspendProvider, delegate = SuspendDoubleCheck/* companion */.switchingProvider<Session>(dispatcher = <this>.#suspendDispatcher, id = 1))
+    }
+
+    private fun init() {
+      <this>.#suspendDispatcher = SwitchingSuspendProvider(graph = <this>)
+      <this>.#sourceSuspendProvider = SuspendDoubleCheck/* companion */.switchingProvider<Source>(dispatcher = <this>.#suspendDispatcher, id = 2)
+    }
+
+    private fun init2() {
+      <this>.#sessionSuspendProvider = SuspendDelegateFactory<Session>()
+      <this>.#serviceSuspendProvider = SuspendDoubleCheck/* companion */.switchingProvider<Service>(dispatcher = <this>.#suspendDispatcher, id = 0)
+    }
+
+    override val service: SuspendProvider<Service>
+      override get(): SuspendProvider<Service> {
+        return <this>.#serviceSuspendProvider
+      }
+
+    private val serviceSuspendProvider: SuspendProvider<Service>
+
+    private val sessionSuspendProvider: SuspendProvider<Session>
+
+    private val sourceSuspendProvider: SuspendProvider<Source>
+
+    private val suspendDispatcher: SuspendSwitchingProvider
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): AppGraph {
+      return Impl()
+    }
+
+  }
+
+  abstract val service: SuspendProvider<Service>
+    abstract get
+
+}
