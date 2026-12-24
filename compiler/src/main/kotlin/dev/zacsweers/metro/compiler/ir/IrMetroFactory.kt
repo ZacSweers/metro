@@ -135,6 +135,11 @@ internal sealed class IrMetroFactory {
     return scope.computeArgs(creator.function, creator.parameters)
   }
 
+  /** A factory can share one provider across several constructor arguments. */
+  context(context: IrMetroContext)
+  fun createArgumentCount(typeKey: IrTypeKey): Int =
+    createSignatureFor(typeKey).parameters.nonDispatchParameters.size
+
   context(context: IrMetroContext)
   private fun createSignatureFor(typeKey: IrTypeKey): ResolvedCreator {
     val signature = createSignature

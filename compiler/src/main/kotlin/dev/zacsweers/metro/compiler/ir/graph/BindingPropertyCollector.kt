@@ -62,6 +62,8 @@ internal class BindingPropertyCollector(
      * GETTER properties when accessed via Provider (e.g., multibindings with factoryRefCount > 0).
      */
     val isProviderType: Boolean = propertyKind == PropertyKind.FIELD,
+    /** The limiter fills this in before the layout groups fields and switch cases. */
+    var expressionSize: Int = 1,
   )
 
   data class Result(
@@ -87,6 +89,8 @@ internal class BindingPropertyCollector(
     /** Whether a factory is requested from code that can run repeatedly after graph creation. */
     var hasRepeatedFactoryAccess: Boolean = false,
     var scalarRefCount: Int = 0,
+    /** The factory takes provider handles even for scalar constructor parameters. */
+    var usesFactoryParameters: Boolean = false,
     /** The part of [scalarRefCount] that comes from graph accessors. */
     var accessorScalarRefCount: Int = 0,
     /** The first request points to an earlier node, even when a provider closes a cycle. */
@@ -108,6 +112,11 @@ internal class BindingPropertyCollector(
    * Provider<V>>.
    */
   private val nodes = HashMap<IrContextualTypeKey, Node>(INITIAL_VALUE)
+
+  private val maxInlineBindingSize = metroContext.options.maxInlineBindingSize
+
+  // A small graph can inline the same binding at many argument positions.
+  private var dependencyCount = 0
   private val chunkedCollections = mutableSetOf<IrContextualTypeKey>()
 
   /**
@@ -394,13 +403,26 @@ internal class BindingPropertyCollector(
     visitKeys(sortedKeys.asReversed())
 
     val maxInlineBindingDepth = metroContext.options.maxInlineBindingDepth
-    if (reachableKeys.size >= maxInlineBindingDepth) {
+    // A traced constructor inlines about 300 bytes of span and metadata handling.
+    val callSize =
+      if (metroContext.options.enableRuntimeTracing) {
+        38
+      } else {
+        1
+      }
+
+    // Each scalar argument may need a provider invocation.
+    val mayBeWide = 2 * dependencyCount + reachableKeys.size > maxInlineBindingSize / callSize
+    if (reachableKeys.size >= maxInlineBindingDepth || mayBeWide) {
       BindingExpressionDepthLimiter(
           graph = graph,
           sortedKeys = sortedKeys,
           reachableKeys = reachableKeys,
           properties = keysWithBackingProperties,
           maxInlineBindingDepth = maxInlineBindingDepth,
+          maxInlineBindingSize = maxInlineBindingSize,
+          callSize = callSize,
+          factoryParameterCount = ::factoryParameterCount,
           requiresProviderGetter = { contextKey ->
             val node = nodes[contextKey]
             node != null && node.factoryRefCount > 0 && node.scalarRefCount == 0
@@ -462,6 +484,20 @@ internal class BindingPropertyCollector(
     )
   }
 
+  /** Count shared parameters only when sizing a factory call. Direct calls use every argument. */
+  private fun factoryParameterCount(binding: IrBinding): Int? {
+    if (nodes[binding.contextualTypeKey]?.usesFactoryParameters != true) {
+      return null
+    }
+
+    // Suspend factories are generated on the graph and have their own signature.
+    if (binding !is IrBinding.ConstructorInjected || graph.isTransitivelySuspend(binding.typeKey)) {
+      return binding.dependencies.size
+    }
+
+    return context(metroContext) { binding.classFactory.createArgumentCount(binding.typeKey) }
+  }
+
   /**
    * Process a single binding node, determining if it needs a property and marking its dependencies.
    */
@@ -482,6 +518,7 @@ internal class BindingPropertyCollector(
       return
     }
     val node = nodes.getOrPut(contextKey) { Node(binding) }
+    dependencyCount += binding.dependencies.size
 
     if (binding is IrBinding.Multibinding && binding.needsChunks(metroContext.options)) {
       chunkedCollections += contextKey
@@ -622,6 +659,10 @@ internal class BindingPropertyCollector(
 
         else -> hasProviderAccess || hasDeferredMapValues
       }
+
+    // A switching provider calls the @Provides method with scalar arguments.
+    val switchedMethod = switches && binding is IrBinding.Provided
+    node.usesFactoryParameters = inFactoryPath && !switchedMethod
 
     // Count provider and lazy requests, plus the provider arguments to factory.create().
     // Each supertype injector counts its own dependencies.
