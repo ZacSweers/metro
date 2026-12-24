@@ -149,7 +149,14 @@ internal class IrGraphGenerator(
   private val diagnosticTag = graphClass.diagnosticTag
   private val bindingGraph = validationResult.bindingGraph
   private val sealResult = validationResult.sealResult
-  private val graphExtensionImpls = validationResult.graphExtensionImpls
+
+  init {
+    if (node.lifecycleClose?.isSuspend == true) {
+      for (child in validationResult.childValidationResults) {
+        child.node.prepareChildRegistration()
+      }
+    }
+  }
 
   private val propertyNameAllocator =
     trace("Init propertyNameAllocator") {
@@ -483,7 +490,6 @@ internal class IrGraphGenerator(
       traceContextProperty = traceContextProperty,
       bindingGraph = bindingGraph,
       metroDeclarations = metroDeclarations,
-      graphExtensionImpls = graphExtensionImpls,
       codegenStats = codegenStats,
       suspendFactoryGenerator = suspendFactoryGenerator,
     )
@@ -1726,7 +1732,8 @@ internal class IrGraphGenerator(
     // this so each accessor still reports its own entry point. The return type matters because
     // interop accessors with the same key can convert the value differently.
     val canShareAccessors = graphClass.runtimeTraceContextProperty == null
-    val firstAccessors = mutableMapOf<Pair<IrContextualTypeKey, IrType>, IrSimpleFunction>()
+    val firstAccessors =
+      mutableMapOf<Triple<IrContextualTypeKey, IrType, Boolean>, IrSimpleFunction>()
     val accessorProviders = mutableMapOf<Pair<IrContextualTypeKey, IrType>, IrProperty>()
 
     // Implement abstract getters for accessors
@@ -1747,8 +1754,10 @@ internal class IrGraphGenerator(
         if (declarationToFinalize.isFakeOverride) {
           declarationToFinalize.finalizeFakeOverride(graphClass.thisReceiverOrFail)
         }
-        val accessorKey = contextualTypeKey to irFunction.returnType
-        val firstAccessor = firstAccessors[accessorKey]
+
+        // Only a suspend accessor can await cleanup for a rejected child behind a binding alias.
+        val accessorKey = Triple(contextualTypeKey, irFunction.returnType, irFunction.isSuspend)
+        val firstAccessor = firstAccessors.putIfAbsent(accessorKey, irFunction)
         if (canShareAccessors && firstAccessor != null) {
           body =
             withIrBuilder(symbol) {
@@ -1762,14 +1771,13 @@ internal class IrGraphGenerator(
             }
           return@apply
         }
-        firstAccessors[accessorKey] = irFunction
 
         fun IrBuilderWithScope.accessorExpression(thisReceiver: IrValueParameter): IrExpression {
           return typeAsProviderArgument(
             contextualTypeKey,
             expressionGeneratorFactory
               .create(thisReceiver)
-              .generateBindingCode(binding, contextualTypeKey = contextualTypeKey),
+              .generateAccessor(binding, contextualTypeKey, irFunction),
             isAssisted = false,
             isGraphInstance = false,
             actualAccess = BindingExpressionGenerator.AccessType.of(contextualTypeKey),
@@ -1792,7 +1800,7 @@ internal class IrGraphGenerator(
         val cacheConvertedProvider = needsConvertedProvider && !options.forceProviderGetters
         val accessorProvider =
           if (cacheConvertedProvider && !passesThroughGraphDependency) {
-            accessorProviders.getOrPut(accessorKey) {
+            accessorProviders.getOrPut(contextualTypeKey to irFunction.returnType) {
               val property =
                 graphClass.createBindingProperty(
                   contextualTypeKey,
@@ -1977,7 +1985,7 @@ internal class IrGraphGenerator(
                       contextKey,
                       expressionGeneratorFactory
                         .create(irFunction.dispatchReceiverParameter!!)
-                        .generateBindingCode(binding = binding, contextualTypeKey = contextKey),
+                        .generateAccessor(binding, contextKey, irFunction),
                       isAssisted = false,
                       isGraphInstance = false,
                       actualAccess = BindingExpressionGenerator.AccessType.of(contextKey),

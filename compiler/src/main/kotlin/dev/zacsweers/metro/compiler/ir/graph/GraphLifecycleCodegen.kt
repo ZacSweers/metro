@@ -52,8 +52,27 @@ import org.jetbrains.kotlin.name.Name
 /** The `GraphLifecycleState` field of a closeable graph. Its extensions read it to register. */
 internal var IrClass.lifecycleStateField: IrField? by irAttribute(copyByDefault = false)
 
-/** The function that suspend creators call to run a graph's suspend init callbacks. */
-private var IrClass.lifecycleInitFunction: IrSimpleFunction? by irAttribute(copyByDefault = false)
+/** A child can have both synchronous and suspend creators. */
+private var IrClass.lifecycleInitFunctions: List<IrSimpleFunction>? by
+  irAttribute(copyByDefault = false)
+
+/**
+ * All creators share a constructor. A sibling's suspend provider can create this child even when
+ * its only declared accessor is synchronous. The sibling may be emitted after this child's init
+ * methods are complete, so declare suspend registration up front. A factory fixes the creator.
+ */
+context(context: IrMetroContext)
+internal fun GraphNode.Local.prepareChildRegistration() {
+  if (lifecycleClose?.isSuspend != true) {
+    return
+  }
+
+  val child = metroGraphOrFail
+  val factory = checkNotNull(child.generatedGraphExtensionData).factoryFunction
+  if (factory == null || factory.isSuspend) {
+    child.getOrCreateLifecycleInitFunction(isSuspendCreator = true)
+  }
+}
 
 /**
  * Declares `metroInit()` the first time something needs it.
@@ -63,10 +82,14 @@ private var IrClass.lifecycleInitFunction: IrSimpleFunction? by irAttribute(copy
  * so this picks a name that none of its supertypes use.
  */
 context(context: IrMetroContext)
-private fun IrClass.getOrCreateLifecycleInitFunction(): IrSimpleFunction {
-  lifecycleInitFunction?.let {
-    return it
-  }
+private fun IrClass.getOrCreateLifecycleInitFunction(isSuspendCreator: Boolean): IrSimpleFunction {
+  val functions = lifecycleInitFunctions.orEmpty()
+  functions
+    .firstOrNull { it.isSuspend == isSuspendCreator }
+    ?.let {
+      return it
+    }
+
   val function =
     addFunction(
         unusedFunctionName("metroInit"),
@@ -74,10 +97,11 @@ private fun IrClass.getOrCreateLifecycleInitFunction(): IrSimpleFunction {
         visibility = DescriptorVisibilities.INTERNAL,
       )
       .apply {
-        isSuspend = true
+        isSuspend = isSuspendCreator
         body = context.createIrBuilder(symbol).irBlockBody {}
       }
-  lifecycleInitFunction = function
+
+  lifecycleInitFunctions = functions + function
   return function
 }
 
@@ -113,12 +137,16 @@ internal fun IrClass.suspendInitCallback(): IrSimpleFunction? =
     }
   }
 
+/** Creators must call `metroInit()` when registration or an init callback can suspend. */
+context(context: IrMetroContext)
+internal fun IrClass.needsLifecycleInit(): Boolean =
+  lifecycleInitFunctions != null || suspendInitCallback() != null
+
 /**
- * Returns the graph built by [construction], after its suspend init callbacks run.
+ * Runs any work the constructor can't do before returning the new graph.
  *
- * Suspend init callbacks can't run in the constructor, so a suspend creator calls `metroInit()` on
- * the new instance before it returns it. Other creators, and graphs without suspend init callbacks,
- * return [construction] unchanged.
+ * A suspend creator can await init callbacks and close a rejected child. A synchronous creator of
+ * the same child calls its own version of `metroInit()` to register it without awaiting cleanup.
  */
 context(context: IrMetroContext)
 internal fun IrBuilderWithScope.irInitializedGraph(
@@ -126,11 +154,11 @@ internal fun IrBuilderWithScope.irInitializedGraph(
   construction: IrExpression,
   isSuspendCreator: Boolean,
 ): IrExpression {
-  val runsInitInConstructor = graph.suspendInitCallback() == null
-  if (!isSuspendCreator || runsInitInConstructor) {
+  if (!graph.needsLifecycleInit()) {
     return construction
   }
-  val init = graph.getOrCreateLifecycleInitFunction()
+
+  val init = graph.getOrCreateLifecycleInitFunction(isSuspendCreator)
   return irBlock(resultType = construction.type) {
     val instance = irTemporary(construction, "graph")
     +irInvoke(dispatchReceiver = irGet(instance), callee = init.symbol)
@@ -161,8 +189,9 @@ internal fun checkAccessorRunsInit(graph: IrClass, accessor: IrSimpleFunction) {
  * `metroInit()` instead, which every suspend creator calls. FIR and [GraphNodes] reject non-suspend
  * ways to create such a graph.
  *
- * A closeable extension registers with its parent's state after init. Closing a graph closes its
- * registered children first and then runs its own close callbacks.
+ * A closeable extension registers with its parent's state after init. A suspend creator can await a
+ * rejected child's suspend close. Registration then moves to `metroInit()` for all its creators.
+ * Closing a graph closes its registered children first and then runs its own close callbacks.
  *
  * The generated code for a closeable extension looks roughly like this. A root graph skips the
  * `parent` calls. The `trace` spans only appear when runtime tracing is on.
@@ -180,8 +209,8 @@ internal fun checkAccessorRunsInit(graph: IrClass, accessor: IrSimpleFunction) {
  *     parent.metroLifecycle.addCloseableChild(this, metroLifecycle)
  *   }
  *
- *   // Only generated with a suspend init callback. Suspend creators call it before returning the
- *   // graph, like `ChildGraphImpl(this).also { it.metroInit() }`.
+ *   // Creators call this before returning the graph when init or registration can suspend.
+ *   // For example, `ChildGraphImpl(this).also { it.metroInit() }`.
  *   internal suspend fun metroInit() { ... }
  *
  *   override fun close() {
@@ -235,33 +264,39 @@ internal class IrGraphLifecycleGenerator(
     )
   }
 
-  /**
-   * Runs non-suspend init callbacks and registers with the parent at the end of the constructor.
-   */
+  /** Synchronous init stays in the constructor even if the creator handles registration. */
   fun IrStatementsBuilder<*>.finishConstructor(receiver: IrValueParameter) {
     if (hasSuspendInit) {
       return
     }
+
     if (hasInitCallbacks) {
       +irLifecyclePhase(GraphLifecyclePhase.INIT, receiver, isSuspend = false) {
         invokeCallbacks(GraphLifecyclePhase.INIT, receiver)
       }
     }
-    registerWithParent(receiver, isSuspend = false)
+
+    if (graphClass.lifecycleInitFunctions == null) {
+      registerWithParent(receiver, isSuspend = false)
+    }
   }
 
-  /** Fills in `metroInit()` with the init callbacks when one of them suspends. */
+  /**
+   * A sibling emitted later can call the suspend function declared by [prepareChildRegistration].
+   */
   fun implementInitFunction() {
-    if (!hasSuspendInit) {
-      return
-    }
-    val init = graphClass.getOrCreateLifecycleInitFunction()
-    val receiver = checkNotNull(init.dispatchReceiverParameter)
-    init.buildBlockBody {
-      +irLifecyclePhase(GraphLifecyclePhase.INIT, receiver, isSuspend = true) {
-        invokeCallbacks(GraphLifecyclePhase.INIT, receiver)
+    for (init in graphClass.lifecycleInitFunctions.orEmpty()) {
+      val receiver = checkNotNull(init.dispatchReceiverParameter)
+      init.buildBlockBody {
+        if (hasSuspendInit) {
+          check(init.isSuspend) { "Suspend init requires a suspend creator for $graphName." }
+          +irLifecyclePhase(GraphLifecyclePhase.INIT, receiver, isSuspend = true) {
+            invokeCallbacks(GraphLifecyclePhase.INIT, receiver)
+          }
+        }
+
+        registerWithParent(receiver, isSuspend = init.isSuspend)
       }
-      registerWithParent(receiver, isSuspend = true)
     }
   }
 
@@ -349,8 +384,8 @@ internal class IrGraphLifecycleGenerator(
    *
    * The parent can close while this graph runs its init callbacks. Registration then fails, and the
    * runtime closes this graph first because nothing else would. A graph whose `close()` suspends
-   * can only be closed that way from `metroInit()`, which [isSuspend] marks. Its constructor has
-   * nowhere to await `close()`, so registration there only fails.
+   * can only be closed that way from a suspend creator. Synchronous creators report the rejection
+   * and leave the child open.
    */
   private fun IrStatementsBuilder<*>.registerWithParent(
     receiver: IrValueParameter,

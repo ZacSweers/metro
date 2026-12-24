@@ -269,7 +269,7 @@ internal fun FirClassSymbol<*>.collectAbstractFunctions(
  * factory's members may not have a resolved status yet.
  */
 @OptIn(SymbolInternals::class)
-private fun FirCallableSymbol<*>.isAbstractBeforeStatus(session: FirSession): Boolean {
+internal fun FirCallableSymbol<*>.isAbstractBeforeStatus(session: FirSession): Boolean {
   // Resolved statuses and explicit modifiers both set a modality.
   val modality = rawStatusCompat(session).modality
   if (modality != null) {

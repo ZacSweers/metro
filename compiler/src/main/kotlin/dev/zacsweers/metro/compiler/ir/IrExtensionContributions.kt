@@ -28,7 +28,10 @@ internal class IrExtensionContributions(
   private val parameters = graph.arguments
 
   init {
-    addInheritedTypes(graph, graph.rawType().classIdOrFail)
+    // A contributed interface can extend the graph with different type arguments.
+    val graphId = graph.rawType().classIdOrFail
+    add(graphId, graph, graphId)
+    addInheritedTypes(graph, graphId)
   }
 
   /** An intermediate interface can already supply a specialization of the same entry point. */

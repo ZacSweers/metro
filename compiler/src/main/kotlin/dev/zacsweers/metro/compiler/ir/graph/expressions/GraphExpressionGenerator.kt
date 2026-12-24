@@ -28,6 +28,7 @@ import dev.zacsweers.metro.compiler.ir.graph.ReceiverScope
 import dev.zacsweers.metro.compiler.ir.graph.checkAccessorRunsInit
 import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.graph.irInitializedGraph
+import dev.zacsweers.metro.compiler.ir.graph.needsLifecycleInit
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.lookupClass
@@ -38,6 +39,7 @@ import dev.zacsweers.metro.compiler.ir.parameters.wrapInProvider as wrapTypeInPr
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
+import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.letIf
@@ -80,7 +82,6 @@ private constructor(
   private val bindingPropertyContext: BindingPropertyContext,
   override val bindingGraph: IrBindingGraph,
   private val metroDeclarations: MetroDeclarations,
-  private val graphExtensionImpls: Map<IrTypeKey, IrClass>,
   private val codegenStats: GraphMetadataReporter.CodegenStats?,
   private val receiverScope: ReceiverScope,
   tracing: RuntimeTraceEmitter?,
@@ -96,7 +97,6 @@ private constructor(
     val bindingPropertyContext: BindingPropertyContext,
     private val bindingGraph: IrBindingGraph,
     private val metroDeclarations: MetroDeclarations,
-    private val graphExtensionImpls: Map<IrTypeKey, IrClass>,
     private val codegenStats: GraphMetadataReporter.CodegenStats?,
     private val traceContextProperty: IrProperty?,
     private val suspendFactoryGenerator: GraphSuspendFactoryGenerator,
@@ -113,7 +113,6 @@ private constructor(
         bindingPropertyContext = bindingPropertyContext,
         bindingGraph = bindingGraph,
         metroDeclarations = metroDeclarations,
-        graphExtensionImpls = graphExtensionImpls,
         codegenStats = codegenStats,
         traceScope = traceScope,
         receiverScope = receiverScope,
@@ -279,7 +278,7 @@ private constructor(
         is Absent -> generateAbsentCode(binding)
         is BoundInstance ->
           generateBoundInstanceCode(binding, contextualTypeKey, accessType, bindingKind)
-        is GraphExtension -> generateGraphExtensionCode(binding, contextualTypeKey, bindingKind)
+        is GraphExtension -> generateGraphExtensionCode(binding, contextualTypeKey)
         is GraphExtensionFactory ->
           generateGraphExtensionFactoryCode(binding, contextualTypeKey, bindingKind)
         is GraphDependency ->
@@ -914,42 +913,99 @@ private constructor(
       }
     }
 
+  /** A shared getter can't await cleanup for a suspend accessor of the same child. */
+  context(scope: IrBuilderWithScope)
+  fun generateAccessor(
+    binding: IrBinding,
+    contextualTypeKey: IrContextualTypeKey,
+    accessor: IrSimpleFunction,
+  ): IrExpression {
+    if (!accessor.isSuspend || AccessType.of(contextualTypeKey) != AccessType.INSTANCE) {
+      return generateBindingCode(binding, contextualTypeKey)
+    }
+
+    // A direct creator can supply a synthetic extension binding absent from the graph.
+    val target =
+      if (binding is IrBinding.Alias) {
+        bindingGraph.findAliasTarget(binding.typeKey)
+      } else {
+        binding
+      }
+
+    if (target is IrBinding.GraphExtension) {
+      val extension = bindingPropertyContext.graphExtensionImpls.getValue(target.typeKey)
+      if (extension.needsLifecycleInit()) {
+        return generateGraphExtensionCode(target, contextualTypeKey, accessor)
+      }
+    }
+
+    // A sibling can expose an alias whose implementation only the parent can resolve.
+    if (target is IrBinding.GraphDependency && target.token != null) {
+      val property = resolveTokenBindingProperty(target.token)
+      val child = bindingPropertyContext.childForSuspendAccess(property)
+      if (child != null) {
+        val owner = ancestorGraphAccess(checkNotNull(property.ownerGraphKey))
+        return scope.irCreateExtension(child, owner, isSuspendCreator = true)
+      }
+    }
+
+    return generateBindingCode(binding, contextualTypeKey)
+  }
+
   context(scope: IrBuilderWithScope)
   private fun generateGraphExtensionCode(
     binding: IrBinding.GraphExtension,
     contextualTypeKey: IrContextualTypeKey,
-    bindingKind: String,
+    suspendAccessor: IrSimpleFunction? = null,
   ): IrExpression =
     with(scope) {
-      val extensionImpl = graphExtensionImpls.getValue(binding.typeKey)
+      val extensionImpl = bindingPropertyContext.graphExtensionImpls.getValue(binding.typeKey)
+      val accessor = suspendAccessor ?: binding.accessor
 
+      checkAccessorRunsInit(extensionImpl, accessor)
+
+      // The innermost provider runs the constructor when the wrapper is invoked.
+      val canSuspend = suspendAccessor != null || contextualTypeKey.isWrappedInSuspendProvider
+      val creation =
+        irCreateExtension(
+          extensionImpl,
+          receiverScope.graph(thisReceiver),
+          canSuspend,
+          accessor.regularParameters,
+        )
       if (options.enableGraphImplClassAsReturnType) {
         // This is probably not the right spot to change the return type, but the IrClass
         // implementation is not exposed otherwise.
-        binding.accessor.returnType = extensionImpl.defaultType
+        accessor.returnType = creation.type
       }
 
-      checkAccessorRunsInit(extensionImpl, binding.accessor)
-      val ctor = extensionImpl.primaryConstructor!!
-      irCallConstructor(ctor.symbol, emptyList())
-        .apply {
-          // If this function has parameters, they're factory instance params and need to be
-          // passed on
-          val functionParams = binding.accessor.regularParameters
-
-          // A graph extension always takes its parent graph first, even in a shard's getter.
-          arguments[0] = receiverScope.graph(thisReceiver)
-          for (i in 0 until functionParams.size) {
-            arguments[i + 1] = irGet(functionParams[i])
-          }
-        }
-        .let { irInitializedGraph(extensionImpl, it, binding.accessor.isSuspend) }
-        .toTargetType(
-          actual = AccessType.INSTANCE,
-          contextualTypeKey = contextualTypeKey,
-          bindingKind = bindingKind,
-        )
+      creation.toTargetType(
+        actual = AccessType.INSTANCE,
+        contextualTypeKey = contextualTypeKey,
+        bindingKind = binding.diagnosticTypeName,
+      )
     }
+
+  /** Every creator passes the owning graph first, even from a shard or a sibling. */
+  private fun IrBuilderWithScope.irCreateExtension(
+    child: IrClass,
+    owner: IrExpression,
+    isSuspendCreator: Boolean,
+    factoryParameters: List<IrValueParameter> = emptyList(),
+  ): IrExpression {
+    // A sibling can request the child through an alias. Its parent supplies the type arguments.
+    val typeArguments = owner.type.requireSimpleType().arguments.map { it.typeOrFail }
+    val construction = irCallConstructor(child.primaryConstructor!!.symbol, typeArguments)
+    construction.type = child.typeWith(typeArguments)
+    construction.arguments[0] = owner
+
+    // Only factory methods supply additional instance parameters.
+    for ((index, parameter) in factoryParameters.withIndex()) {
+      construction.arguments[index + 1] = irGet(parameter)
+    }
+
+    return irInitializedGraph(child, construction, isSuspendCreator)
+  }
 
   context(scope: IrBuilderWithScope)
   private fun generateGraphExtensionFactoryCode(
@@ -958,7 +1014,8 @@ private constructor(
     bindingKind: String,
   ): IrExpression =
     with(scope) {
-      val extensionImpl = graphExtensionImpls.getValue(binding.extensionTypeKey)
+      val extensionImpl =
+        bindingPropertyContext.graphExtensionImpls.getValue(binding.extensionTypeKey)
       val factoryImpl =
         extensionImpl.generatedGraphExtensionData?.factoryImpl
           ?: reportCompilerBug(
@@ -966,15 +1023,13 @@ private constructor(
           )
 
       val constructor = factoryImpl.primaryConstructor!!
-      val parameters = constructor.parameters()
-      irCallConstructor(
-          constructor.symbol,
-          binding.accessor.typeParameters.map { it.defaultType },
-        )
+      val typeArguments = node.metroGraphOrFail.typeParameters.map { it.defaultType }
+      irCallConstructor(constructor.symbol, typeArguments)
         .apply {
-          // Pass the parent graph instance
-          val graphBinding =
-            bindingGraph.requireBinding(parameters.regularParameters.single().typeKey)
+          type = factoryImpl.typeWith(typeArguments)
+
+          // Lookup uses the parent key recorded before the factory copied its type parameters.
+          val graphBinding = bindingGraph.requireBinding(binding.dependencies.single().typeKey)
           arguments[0] =
             generateBindingCode(
               graphBinding,
@@ -1802,14 +1857,35 @@ private constructor(
     val wrapsGetter =
       AccessType.of(bindingProperty.storedKey) == AccessType.INSTANCE &&
         accessType != AccessType.INSTANCE
+
+    // Invoke the constructor in the suspend provider so it can await cleanup on rejection.
+    val child =
+      if (accessType == AccessType.SUSPEND_PROVIDER && wrapsGetter) {
+        bindingPropertyContext.childForSuspendAccess(bindingProperty)
+      } else {
+        null
+      }
+
     val defersGetter = wrapsGetter && deferGetter
-    if (ownerGraphKey == null || !defersGetter) {
+    val capturesAncestor = ownerGraphKey != null && defersGetter
+    if (child == null && !capturesAncestor) {
       return transform(generatePropertyAccess(bindingProperty))
     }
+
     return scope.irBlock {
       val owner =
-        createAndAddTemporaryVariable(ancestorGraphAccess(ownerGraphKey), nameHint = "bindingOwner")
-      +transform(receiverScope.read(thisReceiver, bindingProperty, irGet(owner)))
+        if (ownerGraphKey == null) {
+          receiverScope.graph(thisReceiver)
+        } else {
+          val ancestor = ancestorGraphAccess(ownerGraphKey)
+          irGet(createAndAddTemporaryVariable(ancestor, nameHint = "bindingOwner"))
+        }
+
+      if (child == null) {
+        +transform(receiverScope.read(thisReceiver, bindingProperty, owner))
+      } else {
+        +transform(irCreateExtension(child, owner, isSuspendCreator = true))
+      }
     }
   }
 

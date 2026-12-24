@@ -14,6 +14,7 @@ import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrExpression
@@ -53,6 +54,8 @@ internal class BindingPropertyContext(
   graph: ValidationResult,
   private val parent: BindingPropertyContext? = null,
 ) {
+  val graphExtensionImpls = graph.graphExtensionImpls
+
   private val graphKey = graph.node.typeKey
   private val bindingGraph = graph.bindingGraph
   private val sortedKeys = graph.sealResult.sortedKeys
@@ -78,6 +81,26 @@ internal class BindingPropertyContext(
   /** Release the parent's reference as soon as the child starts generating its own properties. */
   fun child(graph: ValidationResult): BindingPropertyContext =
     pendingChildren?.remove(graph.bindingGraph) ?: BindingPropertyContext(graph, this)
+
+  /** A sibling can request a child through the synchronous getter on their common parent. */
+  context(context: IrMetroContext)
+  fun childForSuspendAccess(property: BindingProperty): IrClass? {
+    val ownerKey = property.ownerGraphKey
+    val owner =
+      if (ownerKey == null) {
+        this
+      } else {
+        checkNotNull(findAncestorContext(ownerKey))
+      }
+
+    val key = property.storedKey.typeKey
+    val child = owner.graphExtensionImpls[key] ?: return null
+    if (owner.bindingGraph.findBinding(key) !is IrBinding.GraphExtension) {
+      return null
+    }
+
+    return child.takeIf { it.needsLifecycleInit() }
+  }
 
   /** Factory parameters can request either the parent implementation or its source interface. */
   context(metro: IrMetroContext)

@@ -1,0 +1,1 @@
+/ExtensionConflictingGraphTypeInIr.kt:14:11: error: Conflicting supertypes for test.Graph: test.Graph<kotlin.Int> from test.Graph and test.Graph<kotlin.String> from test.Origin.
