@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798094950794,
+  "lastUpdate": 1798096381124,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31864,6 +31864,62 @@ window.BENCHMARK_DATA = {
             "value": 19785.2,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -1.82%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "f9b26f85~1",
+          "message": "[before] Remove unused providers and single-case dispatch (",
+          "timestamp": "2026-12-24T06:18:27Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/f9b26f85a851c5b6d0a4715434b8cfe35fc04229"
+        },
+        "date": 1798096381124,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15052.499,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "f9b26f85a851c5b6d0a4715434b8cfe35fc04229",
+          "message": "[after] Remove unused providers and single-case dispatch (",
+          "timestamp": "2026-12-24T06:18:27Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/f9b26f85a851c5b6d0a4715434b8cfe35fc04229"
+        },
+        "date": 1798096381125,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15168.198999999999,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +0.77%"
           }
         ]
       }
