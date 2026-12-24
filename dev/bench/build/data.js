@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798010202108,
+  "lastUpdate": 1798094950794,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31808,6 +31808,62 @@ window.BENCHMARK_DATA = {
             "value": 21542.652,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +2.72%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d740fed3~1",
+          "message": "[before] Preserve generic types across graph shards (#3331)",
+          "timestamp": "2026-12-24T05:37:17Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d740fed39ee3c65c5104d8ecc20766d7d5484f37"
+        },
+        "date": 1798094950794,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20152.845999999998,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d740fed39ee3c65c5104d8ecc20766d7d5484f37",
+          "message": "[after] Preserve generic types across graph shards (#3331)",
+          "timestamp": "2026-12-24T05:37:17Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d740fed39ee3c65c5104d8ecc20766d7d5484f37"
+        },
+        "date": 1798094950795,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 19785.2,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -1.82%"
           }
         ]
       }

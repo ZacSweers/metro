@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798010201810,
+  "lastUpdate": 1798094950603,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -31808,6 +31808,62 @@ window.BENCHMARK_DATA = {
             "value": 0.10014909015456927,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: -1.57%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d740fed3~1",
+          "message": "[before] Preserve generic types across graph shards (#3331)",
+          "timestamp": "2026-12-24T05:37:17Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d740fed39ee3c65c5104d8ecc20766d7d5484f37"
+        },
+        "date": 1798094950603,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.09076352109158038,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d740fed39ee3c65c5104d8ecc20766d7d5484f37",
+          "message": "[after] Preserve generic types across graph shards (#3331)",
+          "timestamp": "2026-12-24T05:37:17Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d740fed39ee3c65c5104d8ecc20766d7d5484f37"
+        },
+        "date": 1798094950604,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.09295840150881532,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +2.42%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
