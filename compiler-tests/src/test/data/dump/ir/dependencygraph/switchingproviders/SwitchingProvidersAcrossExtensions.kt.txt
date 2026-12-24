@@ -50,32 +50,31 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
+    private val dispatcher: SwitchingProvider
+      field = SwitchingProvider(graph = <this>)
+
     private val scopedClassProvider: Provider<ScopedClass>
-      field = provider<Provider<ScopedClass>, ScopedClass>(delegate = SwitchingProvider<ScopedClass>(graph = <this>, id = 1))
+      field = switchingProvider<ScopedClass>(dispatcher = <this>.#dispatcher, id = 1)
 
     private val provideStringProvider: Provider<String>
-      field = provider<Provider<String>, String>(delegate = SwitchingProvider<String>(graph = <this>, id = 0))
+      field = switchingProvider<String>(dispatcher = <this>.#dispatcher, id = 0)
 
-    private class SwitchingProvider<T : Any?> : Provider<T> {
+    private class SwitchingProvider : SwitchingProvider {
       private val graph: Impl
         field = graph
 
-      private val id: Int
-        field = id
-
-      constructor(graph: Impl, id: Int) /* primary */ {
+      constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         /* <init>() */
 
       }
 
-      override fun invoke(): T {
+      override fun invoke(id: Int): Any? {
         return { // BLOCK
-          val tmp0_id: Int = <this>.#id
           when {
-            EQEQ(arg0 = tmp0_id, arg1 = 0) -> <this>.#graph.provideString() /*as T */
-            EQEQ(arg0 = tmp0_id, arg1 = 1) -> ScopedClass() /*as T */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
+            EQEQ(arg0 = id, arg1 = 0) -> <this>.#graph.provideString() /*as Any? */
+            EQEQ(arg0 = id, arg1 = 1) -> ScopedClass() /*as Any? */
+            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
           }
         }
       }
