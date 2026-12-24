@@ -9230,6 +9230,7 @@
 <li><strong>[core]</strong> Fix a bug where classes using Anvil&rsquo;s <code>@ContributesMultibinding</code> or a custom <code>@ContributesIntoSet</code> annotation still required <code>@Inject</code> even with <code>contributesAsInject</code> enabled.</li>
 <li><strong>[core]</strong> <code>contributesAsInject</code> no longer treats Dagger&rsquo;s <code>@ElementsIntoSet</code> or <code>@IntoMap</code> as <code>@Inject</code>.</li>
 <li><strong>[core]</strong> Report a <code>Metro/MultibindingConflict</code> error when <code>@Multibinds</code> declarations for the same set or map disagree on <code>allowEmpty</code>. Omitting <code>allowEmpty</code> is equivalent to setting it to <code>false</code>.</li>
+<li><strong>[Compiler]</strong> Fix graphs overwriting each other’s reports when names differ only by dots, underscores or hyphens.</li>
 <li><strong>[Compiler]</strong> Keep separate trace files for FIR sessions and IR fragments that share a module name. Trace filenames now end in <code>-&lt;index&gt;.perfetto-trace</code>.</li>
 <li><strong>[Compiler]</strong> Keep log and lookup entries from every session and fragment in a compilation.</li>
 <li><strong>[Compiler]</strong> Fix a crash when the IDE reported a different Kotlin version. Metro ignored <code>compiler-version</code> and <code>compiler-version-aliases</code> when creating diagnostics and reading IR annotations.</li>
@@ -9239,12 +9240,14 @@
 <li><strong>[FIR]</strong> Fix <code>SUPERTYPE_APPEARS_TWICE</code> when a graph&rsquo;s companion object already implements its factory interface.</li>
 <li><strong>[FIR]</strong> Fix missing bindings when a contribution uses a nested type alias for its scope.</li>
 <li><strong>[FIR]</strong> Fix missing bindings when a generic graph&rsquo;s factory inherits its creation method from a nested interface.</li>
+<li><strong>[FIR]</strong> Fix a crash when Dagger&rsquo;s <code>@BindsOptionalOf</code> returns <code>Optional&lt;*&gt;</code> or <code>Optional&lt;T&gt;</code>.</li>
 <li><strong>[FIR]</strong> Fix false positives in <code>INLINABLE_PROVIDES_WARNING</code> for scoped providers.</li>
 <li><strong>[FIR]</strong> Fix an <code>INTERFACE_WITH_SUPERCLASS</code> error when a graph excludes a nested binding container.</li>
 <li><strong>[FIR]</strong> Fix a compiler crash when a class inherits injected members from a generic ancestor.</li>
 <li><strong>[FIR/Circuit]</strong> Report duplicate Circuit factory names when <code>generateClassesInIr</code> is enabled.</li>
 <li><strong>[FIR/IR]</strong> Fix a missing map key error when a property declares <code>@IntoMap</code> and its getter declares the key, or vice versa.</li>
 <li><strong>[FIR/IR]</strong> Metro now converts Anvil&rsquo;s <code>rank</code> to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module&rsquo;s interop setting no longer affects that priority.</li>
+<li><strong>[IR]</strong> Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.</li>
 <li><strong>[IR]</strong> Fix a compiler crash when Metro splits initialization for a generic graph across methods.</li>
 <li><strong>[IR]</strong> Fix invalid IR when Metro shards a generic graph.</li>
 <li><strong>[FIR/IR/Circuit]</strong> Fix a <code>ClassCastException</code> when injecting a <code>Map</code> or <code>Lazy&lt;*&gt;</code> into a <code>@CircuitInject</code> class.</li>
@@ -9316,6 +9319,7 @@
 <ul>
 <li><strong>[core]</strong> <strong>One-time upgrade note:</strong> When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.</li>
 <li><strong>[core]</strong> If <code>Feature</code> and <code>Feature.Bindings</code> both contribute to a graph, excluding <code>Feature</code> now still keeps <code>Feature.Bindings</code>. Previously Metro would sometimes exclude nested classes.</li>
+<li><strong>[Compiler]</strong> If a script reads metadata dumps, update it to use paths such as <code>graph-metadata/org/example/AppGraph.kt</code>. Read accessor names from the JSON report. The raw dump no longer lists them.</li>
 </ul>
 <h3 id="contributors">Contributors<a class="headerlink" href="#contributors" title="Permanent link">&para;</a></h3>
 <p>Special thanks to the following contributors for contributing to this release!</p>
@@ -12156,7 +12160,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 17:06:12 UTC">December 24, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 24, 2026 17:31:23 UTC">December 24, 2026</span>
   </span>
 
     
