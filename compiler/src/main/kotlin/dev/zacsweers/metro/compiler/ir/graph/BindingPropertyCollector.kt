@@ -89,6 +89,8 @@ internal class BindingPropertyCollector(
     var scalarRefCount: Int = 0,
     /** The part of [scalarRefCount] that comes from graph accessors. */
     var accessorScalarRefCount: Int = 0,
+    /** Whether any switching provider reaches this binding through plain value requests. */
+    var hasScalarReadFromSwitch: Boolean = false,
     /** The first request points to an earlier node, even when a provider closes a cycle. */
     val consumer: IrContextualTypeKey? = null,
     val requiresProvider: Boolean = false,
@@ -603,6 +605,8 @@ internal class BindingPropertyCollector(
     val hasMapProviders = contextKey.isMapProvider || contextKey.isMapSuspendProvider
     val hasDeferredMapValues = hasMapProviders || contextKey.isMapLazy
     val switches = hasFieldProperty && shouldUseSwitchingProvider(binding, PropertyKind.FIELD)
+    val readsValueFromSwitch = node.hasScalarReadFromSwitch && !hasProviderAccess
+    val inSwitchPath = switches || readsValueFromSwitch
     val inFactoryPath =
       when {
         // Extensions read their parent directly. InstanceFactory wraps the getter on demand.
@@ -610,13 +614,9 @@ internal class BindingPropertyCollector(
         // A shared accessor provider reads its included instance directly.
         usesSharedAccessorProvider(binding) -> false
         binding is IrBinding.MembersInjected -> true
-        binding is IrBinding.ConstructorInjected &&
-          metroContext.options.enableSwitchingProviders -> {
-          // A switch calls the constructor directly unless the factory must inject members.
-          val usesFactory = hasProviderAccess && !switches
-          usesFactory || !binding.canBypassFactory()
-        }
-
+        // Cache factory inputs even when a switch reaches the factory through direct calls.
+        // A graph with only plain value requests can still construct those inputs on demand.
+        binding is IrBinding.ConstructorInjected && inSwitchPath -> !binding.canBypassFactory()
         else -> hasProviderAccess || hasDeferredMapValues
       }
 
@@ -660,6 +660,7 @@ internal class BindingPropertyCollector(
         consumer = contextKey,
         isFactory = needsFactory && dependency !in implicitInjectorKeys,
         isRepeated = !dependenciesCreatedAtInitialization || switchingProviderRequestsDependency,
+        fromSwitch = inSwitchPath,
       )
     }
   }
@@ -802,6 +803,7 @@ internal class BindingPropertyCollector(
     isAccessor: Boolean = false,
     isRepeated: Boolean = true,
     consumer: IrContextualTypeKey? = null,
+    fromSwitch: Boolean = false,
   ) {
     if (contextualTypeKey in cachedRequests) {
       markCachedRequest(contextualTypeKey)
@@ -868,6 +870,9 @@ internal class BindingPropertyCollector(
           }
           else -> {
             scalarRefCount++
+            if (fromSwitch) {
+              hasScalarReadFromSwitch = true
+            }
             if (isAccessor) {
               accessorScalarRefCount++
             }
