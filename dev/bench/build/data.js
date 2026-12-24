@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798096381124,
+  "lastUpdate": 1798132042087,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -31920,6 +31920,62 @@ window.BENCHMARK_DATA = {
             "value": 15168.198999999999,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +0.77%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "22888be1~1",
+          "message": "[before] Optimize away redundant dependency scans (#3337)",
+          "timestamp": "2026-12-24T16:13:03Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/22888be1efa92a5188b2986e660df362f3e6dfee"
+        },
+        "date": 1798132042087,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14308.876,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "22888be1efa92a5188b2986e660df362f3e6dfee",
+          "message": "[after] Optimize away redundant dependency scans (#3337)",
+          "timestamp": "2026-12-24T16:13:03Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/22888be1efa92a5188b2986e660df362f3e6dfee"
+        },
+        "date": 1798132042088,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14558.053,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +1.74%"
           }
         ]
       }
