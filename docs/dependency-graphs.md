@@ -1000,9 +1000,11 @@ Switching providers defer binding class initialization until the binding is requ
 
 This is analogous to Dagger's `fastInit` option.
 
-I’d _only_ enable switching providers if you’ve benchmarked them and the difference is worth it. Each switching provider holds a reference to the graph for as long as the provider lives.
+You should _only_ enable switching providers if you’ve benchmarked them and the difference is worth it. Holding on to an unscoped switching provider keeps its graph or shard alive.
 
-Switching providers also support [suspend providers](coroutines.md).
+When two or more scoped bindings can use the same switch, they share one dispatcher. Each binding still has its own cache. Metro counts synchronous and [suspend providers](coroutines.md) separately in each [graph shard](#sharding).
+
+A shared dispatcher also holds a reference to its graph or shard. Each scoped provider drops its reference to the dispatcher once it caches its value.
 
 ```kotlin
 // The graph
@@ -1016,22 +1018,23 @@ interface AppGraph {
 
 // Generated structure for a graph with switching providers (factory calls expanded)
 class Impl : AppGraph {
-  private val provider1: Provider<String> = DoubleCheck.provider(SwitchingProvider<String>(this, 0))
-  private val provider2: Provider<Int> = DoubleCheck.provider(SwitchingProvider<Int>(this, 1))
+  private val dispatcher = SwitchingProvider(this)
+  private val provideStringProvider: Provider<String> = DoubleCheck.switchingProvider(dispatcher, 1)
+  private val provideIntProvider: Provider<Int> = DoubleCheck.switchingProvider(dispatcher, 0)
 
-  override val stringLength: Int get() = provider2()
+  override val stringLength: Int get() = provideIntProvider()
 
-  private class SwitchingProvider<T>(private val graph: Impl, private val id: Int) : Provider<T> {
-    override operator fun invoke(): T {
-      return when (id) {
-        0 -> graph.provideString() as T
-        1 -> graph.provideInt(graph.provider1()) as T
-        else -> error("Unknown provider ID: $id")
-      }
+  private class SwitchingProvider(private val graph: Impl) : SwitchingProvider {
+    override operator fun invoke(id: Int): Any? = when (id) {
+      0 -> graph.provideInt(graph.provideStringProvider())
+      1 -> graph.provideString()
+      else -> error("Unexpected SwitchingProvider id: $id")
     }
   }
 }
 ```
+
+The first read of `stringLength` calls `dispatcher(0)`. That branch needs a string, so `provideStringProvider` calls `dispatcher(1)`. Later reads of `stringLength` return the cached `Int` directly.
 
 !!! Configuration
 

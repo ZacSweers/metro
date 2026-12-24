@@ -71,9 +71,11 @@ Source factories deduplicate non-assisted parameters without defaults by their n
 
 ### Graph fields
 
-When a suspend binding needs a graph field, it is stored as `SuspendProvider<T>`. A generated non-suspend getter could not invoke it. Eligible fields use `SwitchingSuspendProvider<T>` when switching providers are enabled.
+When a suspend binding needs a graph field, it is stored as `SuspendProvider<T>`. A generated non-suspend getter could not invoke it. Metro uses `SuspendDoubleCheck` to cache scoped suspend bindings. Dependency cycles that pass through a suspend provider use `SuspendDelegateFactory`.
 
-Scoped suspend fields are wrapped in `SuspendDoubleCheck`. Dependency cycles that pass through a suspend provider use `SuspendDelegateFactory`.
+With [switching providers](performance.md#switching-providers) enabled, Metro generates a separate `SwitchingSuspendProvider` for eligible suspend fields. When a shard has at least two eligible scoped suspend bindings, this class implements the `SuspendSwitchingProvider` interface from `runtime-coroutines`. Each scoped field gets its own cache from `SuspendDoubleCheck.switchingProvider(suspendDispatcher, id)`. The cache calls `suspendDispatcher(id)` on first use and releases its reference to the dispatcher after successful initialization.
+
+Each cache has its own mutex, so independent bindings can initialize concurrently. The [initialization marker](#runtime-behavior) identifies the cache. One binding can request another through the same dispatcher. A recursive request for the same cache still fails.
 
 `BindingPropertyCollector` remains the source of truth for graph fields. It canonicalizes outer scalar wrappers while preserving map value structure, and `ParentContext` carries parent-owned fields into child graphs. Suspend bindings do not use a separate graph-field collection path.
 
