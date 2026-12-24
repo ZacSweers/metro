@@ -17,8 +17,6 @@ Changelog
 - **[IR]** Build `Map<K, Provider<V>>` on demand for direct requests.
 - **[IR]** Allocate fewer graph shards by filling gaps left by dependency cycles and provider adapters.
 - **[IR]** When `parallel-threads` is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.
-- **[IDEA]** Skip repeated scans of graph contexts in Code Vision and gutter markers.
-- **[IDEA]** Skip unrelated parent paths when resolving a pinned graph extension.
 - **[compat]** Add support for Kotlin `2.5.20-Beta1`.
 - **[compat]** Move Kotlin 2.5.20 dev support from `2.5.20-dev-6103` to `2.5.20-dev-8861`.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-7612`.
@@ -92,13 +90,13 @@ Changelog
 - **[IDEA]** Report graph accessors that expose a `@GraphPrivate` binding.
 - **[IDEA]** Check provider scopes declared on property getters.
 - **[IDEA]** Resolve `@field:` qualifiers on providers and injected properties.
-- **[IDEA]** Apply `replaces` only in the scopes where the contribution declares it.
+- **[IDEA]** Fix `replaces` hiding a binding outside the replacement’s scope.
 - **[IDEA]** Clear stale Metro labels in Find Usages after source edits and graph refreshes.
 - **[IDEA]** Fix duplicate providers when a library contributes a binding container to multiple scopes in a graph.
 - **[IDEA]** Fix false unused warnings for graph lifecycle callbacks and Dagger’s `@BindsOptionalOf` declarations.
-- **[IDEA]** Preserve `T & Any` when resolving generic contributions from compiled libraries.
+- **[IDEA]** Fix the IDE losing the non-null constraint on `T & Any` in contributions from compiled libraries.
 - **[IDEA]** Recognize graph annotation type aliases in the graph browser and the Validate Metro Graph action.
-- **[IDEA]** Resolve graph accessors annotated with `@get:OptionalBinding`.
+- **[IDEA]** Fix false missing-binding errors on getters annotated with `@get:OptionalBinding`.
 - **[IDEA]** Show and validate extensions contributed in the module that creates a dynamic graph.
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
 - **[IDEA]** Invalid Metro options in one module no longer block indexing in other modules.
