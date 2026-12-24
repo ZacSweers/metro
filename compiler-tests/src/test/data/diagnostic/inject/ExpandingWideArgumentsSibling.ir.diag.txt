@@ -1,0 +1,1 @@
+/ExpandingWideArgumentsSibling.kt:13:11: error: [Metro/Error] Resolving `Loop` keeps requesting larger types. Check the injected dependencies or provide an explicit binding to end the chain.

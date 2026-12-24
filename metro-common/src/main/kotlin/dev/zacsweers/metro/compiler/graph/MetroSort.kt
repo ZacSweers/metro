@@ -311,7 +311,8 @@ public fun analyze(input: AnalysisInput, ensureActive: () -> Unit = {}): Analysi
  *    the common case where one `Provider<T>` breaks a cycle.
  * 4. If the only candidate failed, return empty. Otherwise, try all candidates together. Return
  *    empty if a cycle remains because no combination of deferrals can break it.
- * 5. Try the remaining candidates alone in priority order. The first successful candidate wins.
+ * 5. Try the remaining candidates alone in priority order. Skip candidates outside the last failed
+ *    search's path. The first successful candidate wins.
  * 6. Remove candidates in reverse priority order while the remaining graph stays acyclic. This
  *    keeps preferred candidates and ensures that every remaining candidate is necessary.
  *
@@ -420,10 +421,15 @@ private fun findMinimalDeferralSet(
 
   for (index in 1..sortedCandidates.lastIndex) {
     ensureActive()
+    val candidate = sortedCandidates[index]
+    if (!cycleChecker.mayBreakLastCycle(candidate)) {
+      continue
+    }
+
     singleDeferral.clear()
-    singleDeferral.set(sortedCandidates[index])
+    singleDeferral.set(candidate)
     if (cycleChecker.isAcyclicWith(singleDeferral)) {
-      return intArrayOf(vertices[sortedCandidates[index]])
+      return intArrayOf(vertices[candidate])
     }
   }
 
@@ -432,7 +438,7 @@ private fun findMinimalDeferralSet(
   var remainingCount = sortedCandidates.size
   for (index in sortedCandidates.lastIndex downTo 0) {
     ensureActive()
-    // Every single candidate was already tested, so two remaining candidates are both necessary.
+    // Both remaining candidates are necessary because no singleton can break every cycle.
     if (remainingCount == 2) {
       break
     }
@@ -1317,6 +1323,16 @@ public fun <T : Comparable<T>> buildFullAdjacency(
   sourceToTarget: (T) -> Iterable<T>,
   ensureActive: () -> Unit = {},
   onMissing: (source: T, missing: T) -> Unit,
+): SortedMap<T, SortedSet<T>> =
+  buildFullAdjacency(map, sourceToTarget, { it }, ensureActive, onMissing)
+
+/** Keeps the request that produced each missing key so callers can report its source. */
+internal inline fun <T : Comparable<T>, Request> buildFullAdjacency(
+  map: ScatterMap<T, *>,
+  requestsFor: (T) -> Iterable<Request>,
+  targetKey: (Request) -> T,
+  ensureActive: () -> Unit,
+  onMissing: (source: T, request: Request) -> Unit,
 ): SortedMap<T, SortedSet<T>> {
   /**
    * Sort our map keys and list values here for better performance later (avoiding needing to
@@ -1328,15 +1344,15 @@ public fun <T : Comparable<T>> buildFullAdjacency(
     ensureActive()
     val dependencies = adjacency.getOrPut(key, ::sortedSetOf)
 
-    for (targetKey in sourceToTarget(key)) {
+    for (request in requestsFor(key)) {
       ensureActive()
-      if (targetKey !in map) {
-        // may throw, or silently allow
-        onMissing(key, targetKey)
-        // If we got here, this missing target is allowable (i.e. a default value). Just ignore it
-        continue
+      val target = targetKey(request)
+      if (target in map) {
+        dependencies += target
+      } else {
+        // A default can satisfy a request without adding an edge.
+        onMissing(key, request)
       }
-      dependencies += targetKey
     }
   }
   return adjacency

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.fir.generators
 
+import com.intellij.openapi.progress.ProcessCanceledException
 import dev.zacsweers.metro.compiler.MemberInjectorNames
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
@@ -43,6 +44,7 @@ import dev.zacsweers.metro.compiler.mapToArray
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
+import kotlin.coroutines.cancellation.CancellationException
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
@@ -250,31 +252,51 @@ internal class InjectedClassFirGenerator(session: FirSession) :
       }
     }
 
+    /** Only a factory without type parameters or dependencies can be an object. */
     @OptIn(SymbolInternals::class)
-    fun parentClassHasMemberInjections(
+    fun factoryKind(
       session: FirSession,
       typeResolver: CompatTypeResolver?,
+      isIde: Boolean = session.isIde(),
+    ): ClassKind =
+      when {
+        classSymbol.typeParameterSymbols.isNotEmpty() -> ClassKind.CLASS
+        hasDependencies -> ClassKind.CLASS
+        classSymbol.fir.metroGeneratedInjectClassData?.hasConstructorParams == true ->
+          ClassKind.CLASS
+        // FIR can ask for the factory before it resolves the parent.
+        parentClassHasMemberInjections(session, typeResolver, isIde) -> ClassKind.CLASS
+        else -> ClassKind.OBJECT
+      }
+
+    @OptIn(SymbolInternals::class)
+    private fun parentClassHasMemberInjections(
+      session: FirSession,
+      typeResolver: CompatTypeResolver?,
+      isIde: Boolean,
     ): Boolean {
       val resolver =
         MetroFirTypeResolver.Factory(session).forOwner(classSymbol, typeResolver) ?: return false
 
-      return classSymbol.fir.superTypeRefs.any {
+      return classSymbol.fir.superTypeRefs.any { supertype ->
         val resolved =
-          if (it is FirResolvedTypeRef) {
-            it.coneType
+          if (supertype is FirResolvedTypeRef) {
+            supertype.coneType
+          } else if (!isIde) {
+            resolver.resolveType(supertype)
           } else {
-            if (session.isIde()) {
-              try {
-                resolver.resolveType(it)
-              } catch (_: Exception) {
-                // Generic type resolution may fail during IDE indexing because
-                // this isn't a deep resolve
-                return@any false
+            try {
+              resolver.resolveType(supertype)
+            } catch (failure: Exception) {
+              if (failure is CancellationException || failure is ProcessCanceledException) {
+                throw failure
               }
-            } else {
-              resolver.resolveType(it)
+
+              // Shallow resolution during IDE indexing can miss generic types.
+              return@any false
             }
           }
+
         val clazz = resolved.toRegularClassSymbol(session) ?: return@any false
         // The registered predicate makes this marker available during supertype resolution.
         clazz.classKind == ClassKind.CLASS &&
@@ -520,26 +542,11 @@ internal class InjectedClassFirGenerator(session: FirSession) :
         val classId = owner.classId.createNestedClassId(name)
         val injectedClass = injectedClasses.getValueIfComputed(classId) ?: return null
 
-        // Supertypes are not yet resolved in this phase, so we
-        // need to separately check them here
-        val parentHasInjections =
-          injectedClass.parentClassHasMemberInjections(
+        val classKind =
+          injectedClass.factoryKind(
             session,
             with(session.compatContext) { context.typeResolverCompat() },
           )
-
-        @OptIn(SymbolInternals::class)
-        val generatedWithParameters =
-          injectedClass.classSymbol.fir.metroGeneratedInjectClassData?.hasConstructorParams == true
-        val needsParameters = injectedClass.hasDependencies || generatedWithParameters
-        val hasTypeParameters = injectedClass.classSymbol.typeParameterSymbols.isNotEmpty()
-        val needsInstance = hasTypeParameters || parentHasInjections
-        val classKind =
-          if (needsInstance || needsParameters) {
-            ClassKind.CLASS
-          } else {
-            ClassKind.OBJECT
-          }
 
         createNestedClass(
             owner,

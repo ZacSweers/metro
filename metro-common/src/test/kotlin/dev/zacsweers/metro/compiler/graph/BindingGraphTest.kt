@@ -125,6 +125,31 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
   }
 
   @Test
+  fun `unreachable bindings keep the last required request saved during population`() {
+    val graph =
+      StringGraph(
+        newBindingStack = { StringBindingStack("AppGraph") },
+        newBindingStackEntry = { request, _, _ ->
+          StringBindingStack.Entry(request, usage = "is requested as $request")
+        },
+      )
+    val optional = StringContextualTypeKey.create("Missing".typeKey, hasDefault = true)
+    graph.tryPut(
+      "Unused"
+        .typeKey
+        .toBinding(
+          "Missing".contextualTypeKey,
+          "Lazy<Missing>".contextualTypeKey,
+          optional,
+        ),
+    )
+
+    val failure = assertFailsWith<IllegalStateException> { graph.prepareSeal() }
+
+    assertThat(failure).hasMessageThat().contains("Missing is requested as Lazy<Missing>")
+  }
+
+  @Test
   fun `dependencies with defaults can all remain absent`() {
     val optional = StringContextualTypeKey.create("Missing".typeKey, hasDefault = true)
     val graph = newStringBindingGraph()
@@ -229,6 +254,107 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
       }
       assertThat(createdEntries).hasSize(4)
     }
+  }
+
+  @Test
+  fun `siblings keep their request sites and enqueue their shared binding once`() {
+    val stack = StringBindingStack("AppGraph")
+    val shared = "Shared".typeKey.toBinding()
+    val consumers =
+      List(32) { i ->
+        val request = StringContextualTypeKey.create(shared.typeKey, hasDefault = i % 2 == 0)
+        "Consumer$i".typeKey.toBinding(request)
+      }
+    val resolved = mutableListOf<StringBinding>()
+    var checks = 0
+    val graph =
+      MutableBindingGraph(
+        newBindingStack = { stack },
+        newBindingStackEntry = { request: StringContextualTypeKey, _: StringBinding?, _ ->
+          StringBindingStack.Entry(request)
+        },
+        computeBindings = { request, current, _ ->
+          assertThat(request.typeKey in current).isFalse()
+          setOf(shared)
+        },
+        onExistingBinding = { _, _, _ -> error("The shared leaf is still in the queue") },
+        onDependencyResolved = { caller, request, binding ->
+          assertThat(binding).isSameInstanceAs(shared)
+          assertThat(request).isSameInstanceAs(checkNotNull(caller).dependencies.single())
+          resolved += caller
+          checks = 0
+        },
+      )
+
+    for (consumer in consumers) {
+      graph.tryPut(consumer, stack)
+    }
+
+    // Only the shared leaf should check cancellation on dequeue after the final sibling.
+    val prepared =
+      graph.prepareSeal(
+        shrinkUnusedBindings = false,
+        ensureActive = { checks++ },
+        onPopulated = { assertThat(checks).isEqualTo(1) },
+      )
+    prepared.finish(prepared.analyze())
+
+    assertThat(resolved).containsExactlyElementsIn(consumers)
+    assertThat(graph[shared.typeKey]).isSameInstanceAs(shared)
+  }
+
+  @Test
+  fun `a transient result leaves room for a real binding and its dependencies`() {
+    val stack = StringBindingStack("AppGraph")
+    val leaf = "Leaf".typeKey
+    val optional = StringContextualTypeKey.create(leaf, hasDefault = true)
+    val absent =
+      object : BaseBinding<String, StringTypeKey, StringContextualTypeKey> by leaf.toBinding() {
+        override val isTransient = true
+      }
+    val dep = "Dependency".typeKey.toBinding()
+    val real = leaf.toBinding(dep.typeKey)
+    val graph =
+      MutableBindingGraph<
+        String,
+        StringTypeKey,
+        StringContextualTypeKey,
+        BaseBinding<String, StringTypeKey, StringContextualTypeKey>,
+        StringBindingStack.Entry,
+        StringBindingStack,
+      >(
+        newBindingStack = { stack },
+        newBindingStackEntry = { request, _, _ -> StringBindingStack.Entry(request) },
+        computeBindings = { request, _, _ ->
+          when {
+            request.hasDefault -> setOf(absent)
+            request.typeKey == leaf -> setOf(real)
+            else -> setOf(dep)
+          }
+        },
+      )
+    graph.tryPut("Consumer".typeKey.toBinding(optional, leaf.contextualTypeKey), stack)
+
+    val prepared = graph.prepareSeal(shrinkUnusedBindings = false)
+    prepared.finish(prepared.analyze())
+
+    assertThat(graph[leaf]).isSameInstanceAs(real)
+    assertThat(graph[dep.typeKey]).isSameInstanceAs(dep)
+  }
+
+  @Test
+  fun `shared results keep each extra binding`() {
+    val shared = "Leaf".contextualTypeKey
+    var lookups = 0
+    val graph = newStringBindingGraph { request, _, _ ->
+      setOf(request.typeKey.toBinding(), "Extra${lookups++}".typeKey.toBinding())
+    }
+    graph.tryPut("Consumer".typeKey.toBinding(shared, shared))
+
+    val prepared = graph.prepareSeal(shrinkUnusedBindings = false)
+    val result = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(prepared.analyze()))
+
+    assertThat(result.sortedKeys).containsAtLeast("Extra0".typeKey, "Extra1".typeKey)
   }
 
   @Test
@@ -513,6 +639,44 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
         """
           .trimIndent(),
       )
+  }
+
+  @Test
+  fun `preparation scans absent defaults once`() {
+    for (count in listOf(64, 128)) {
+      val dependencies = absentDefaults(count)
+      val graph = newStringBindingGraph()
+      graph.tryPut("Consumer".typeKey.toBinding(dependencies))
+
+      graph.prepareSeal(onPopulated = { dependencies.reads = 0 })
+
+      assertThat(dependencies.reads).isEqualTo(count)
+    }
+  }
+
+  @Test
+  fun `preparation checks cancellation while scanning absent defaults`() {
+    val dependencies = absentDefaults(64)
+    val graph = newStringBindingGraph()
+    graph.tryPut("Consumer".typeKey.toBinding(dependencies))
+
+    assertFailsWith<BindingGraphCancellationException> {
+      graph.prepareSeal(
+        onPopulated = { dependencies.reads = 0 },
+        ensureActive = {
+          if (graph.sealed && dependencies.reads == 8) {
+            throw BindingGraphCancellationException()
+          }
+        },
+      )
+    }
+  }
+
+  /** Each omitted argument requests a distinct key. */
+  private fun absentDefaults(count: Int): CountingDependencyList {
+    val requests =
+      List(count) { StringContextualTypeKey.create("Missing$it".typeKey, hasDefault = true) }
+    return CountingDependencyList(requests)
   }
 
   @Test

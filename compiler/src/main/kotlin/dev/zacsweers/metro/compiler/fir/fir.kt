@@ -118,7 +118,6 @@ import org.jetbrains.kotlin.fir.types.ConeDefinitelyNotNullType
 import org.jetbrains.kotlin.fir.types.ConeFlexibleType
 import org.jetbrains.kotlin.fir.types.ConeIntersectionType
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
-import org.jetbrains.kotlin.fir.types.ConeKotlinTypeProjection
 import org.jetbrains.kotlin.fir.types.ConeStarProjection
 import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
 import org.jetbrains.kotlin.fir.types.ConeTypeProjection
@@ -1550,53 +1549,36 @@ internal fun FirClassSymbol<*>.directCallableSymbols(): List<FirCallableSymbol<*
   return collected
 }
 
-// Build a complete substitution map that includes mappings for ancestor type parameters
+/** Maps inherited member types to the type parameters of the generated injector or provider. */
 internal fun buildFullSubstitutionMap(
   targetClass: FirClassSymbol<*>,
   directMappings: Map<FirTypeParameterSymbol, ConeKotlinType>,
   session: FirSession,
 ): Map<FirTypeParameterSymbol, ConeKotlinType> {
-  return buildSubstitutionMapInner(targetClass, directMappings, session, full = true)
-}
+  // Only classes can declare injected members.
+  val superTypes =
+    lookupSuperTypes(
+      symbols = listOf(targetClass),
+      lookupInterfaces = false,
+      deep = true,
+      useSiteSession = session,
+      substituteTypes = true,
+    )
 
-private fun buildSubstitutionMapInner(
-  targetClass: FirClassSymbol<*>,
-  directMappings: Map<FirTypeParameterSymbol, ConeKotlinType>,
-  session: FirSession,
-  full: Boolean,
-): Map<FirTypeParameterSymbol, ConeKotlinType> {
-  val result = mutableMapOf<FirTypeParameterSymbol, ConeKotlinType>()
+  // FIR expresses each ancestor's arguments in terms of the target class.
+  val result = directMappings.toMutableMap()
+  val substitutor = substitutorByMap(directMappings, session)
 
-  // Start with the direct mappings for the target class
-  result.putAll(directMappings)
+  for (superType in superTypes) {
+    val type = superType.expectAs<ConeKotlinType>()
+    if (type.typeArguments.isEmpty()) {
+      continue
+    }
 
-  // Walk up the inheritance chain and collect substitutions
-  var currentClass: FirClassSymbol<*>? = targetClass
-  while (currentClass != null) {
-    val superType =
-      currentClass.resolvedSuperTypes.firstOrNull {
-        it.classId != session.builtinTypes.anyType.coneType.expectAs<ConeKotlinType>().classId
-      }
-
-    if (superType is ConeClassLikeType && superType.typeArguments.isNotEmpty()) {
-      val superClass = superType.toRegularClassSymbol(session)
-      if (superClass != null) {
-        // Map ancestor type parameters to their concrete types in the inheritance chain
-        superClass.typeParameterSymbols.zip(superType.typeArguments).forEach { (param, arg) ->
-          if (arg is ConeKotlinTypeProjection) {
-            // Apply existing substitutions to the argument type
-            val substitutor = substitutorByMap(result, session)
-            val substitutedType = substitutor.substituteOrNull(arg.type) ?: arg.type
-            result[param] = substitutedType
-          }
-        }
-      }
-      currentClass = superClass
-    } else if (!full) {
-      // Shallow one-layer
-      break
-    } else {
-      break
+    val superClass = type.toRegularClassSymbol(session) ?: continue
+    for ((parameter, argument) in superClass.typeParameterSymbols.zip(type.typeArguments)) {
+      val argumentType = argument.type ?: continue
+      result[parameter] = substitutor.substituteOrSelf(argumentType)
     }
   }
 

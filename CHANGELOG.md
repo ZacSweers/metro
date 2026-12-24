@@ -40,6 +40,7 @@ Changelog
 - **[FIR]** Fix missing bindings when a generic graph's factory inherits its creation method from a nested interface.
 - **[FIR]** Fix false positives in `INLINABLE_PROVIDES_WARNING` for scoped providers.
 - **[FIR]** Fix an `INTERFACE_WITH_SUPERCLASS` error when a graph excludes a nested binding container.
+- **[FIR]** Fix a compiler crash when a class inherits injected members from a generic ancestor.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IR]** Fix a compiler crash when Metro splits initialization for a generic graph across methods.
@@ -78,7 +79,9 @@ Changelog
 - **[IR]** Fix `createDynamicGraph()` throwing `UnsupportedOperationException` in a contributed class's default constructor argument.
 - **[IR]** Fix a compiler crash for dynamic graphs with many contributions.
 - **[IR]** Fix nested graph creation calls throwing `UnsupportedOperationException` at runtime.
+- **[IR]** Report an error when an injection recurses indefinitely, such as `Node<T>` requesting `Node<List<T>>`. Previously the compiler could run out of memory.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
+- **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.

@@ -222,7 +222,7 @@ public open class MutableBindingGraph<
       trace("Build adjacency list") {
         buildFullAdjacency(
           map = bindings,
-          sourceToTarget = { key ->
+          requestsFor = { key ->
             val binding = bindings.getValue(key)
             if (binding.isImplicitlyDeferrable) {
               implicitlyDeferrableKeys += key
@@ -233,14 +233,14 @@ public open class MutableBindingGraph<
               var deferrableTargets: MutableSet<TypeKey>? = null
               for (dependency in dependencies) {
                 ensureActive()
-                val targetKey = dependency.typeKey
                 if (dependency.isDeferrable) {
                   if (deferrableTargets == null) {
                     deferrableTargets = HashSet()
                   }
-                  deferrableTargets.add(targetKey)
+                  deferrableTargets.add(dependency.typeKey)
                 }
-                yield(targetKey)
+
+                yield(dependency)
               }
 
               val targets = deferrableTargets
@@ -259,20 +259,19 @@ public open class MutableBindingGraph<
             }
               .asIterable()
           },
+          targetKey = { it.typeKey },
           ensureActive = ensureActive,
-        ) { source, missing ->
-          val binding = bindings.getValue(source)
-          // Adjacency merges requests for the same type. Any required request must be reported.
-          val contextKey =
-            binding.dependencies.firstOrNull {
-              ensureActive()
-              it.typeKey == missing && !it.hasDefault
-            }
-          if (contextKey != null) {
-            missingEdges.getOrPut(source) { mutableMapOf() }[missing] = contextKey
-            missingBindings.getOrPut(missing) {
-              stack.newBindingStackEntry(contextKey, binding, roots)
-            }
+        ) { source, request ->
+          if (request.hasDefault) {
+            return@buildFullAdjacency
+          }
+
+          // Keep the first required request when several parameters share an edge.
+          val missing = request.typeKey
+          val requests = missingEdges.getOrPut(source) { mutableMapOf() }
+          requests.putIfAbsent(missing, request)
+          missingBindings.getOrPut(missing) {
+            stack.newBindingStackEntry(request, bindings.getValue(source), roots)
           }
         }
       }
@@ -474,15 +473,28 @@ public open class MutableBindingGraph<
     // so that the graph is fully populated before we start validating it and avoid mutating
     // it while we're validating it.
     val bindingQueue = ArrayDeque<Binding>(bindings.size * 2)
-    bindings.forEachValue { binding ->
-      ensureActive()
-      bindingQueue.add(binding)
+    val scheduled = HashMap<TypeKey, Binding>(bindings.size)
+
+    // Siblings can resolve the same class or member injector before its first dequeue.
+    fun enqueue(binding: Binding) {
+      val key = binding.typeKey
+      val previous = scheduled.putIfAbsent(key, binding)
+      if (previous != null) {
+        // An absent result must leave room for a later binding with dependencies.
+        if (!previous.isTransient || binding.isTransient) {
+          return
+        }
+
+        scheduled[key] = binding
+      }
+
+      bindingQueue.addLast(binding)
     }
 
-    // Tracks type keys whose dependencies have already been walked. Bindings may appear in the
-    // queue more than once (e.g. when multiple paths resolve to the same class-based binding or
-    // shared member-injector ancestors) and this avoids re-walking their dependency lists.
-    val visited = HashSet<TypeKey>(bindings.size)
+    bindings.forEachValue { binding ->
+      ensureActive()
+      enqueue(binding)
+    }
 
     trace("Populate bindings") {
       while (bindingQueue.isNotEmpty()) {
@@ -492,8 +504,6 @@ public open class MutableBindingGraph<
         if (typeKey !in bindings && !binding.isTransient) {
           bindings[typeKey] = binding
         }
-
-        if (!visited.add(typeKey)) continue
 
         for (depKey in binding.dependencies) {
           ensureActive()
@@ -518,7 +528,7 @@ public open class MutableBindingGraph<
             if (newBindings.isNotEmpty()) {
               for (newBinding in newBindings) {
                 ensureActive()
-                bindingQueue.addLast(newBinding)
+                enqueue(newBinding)
               }
               onDependencyResolved?.let { onResolved ->
                 newBindings
