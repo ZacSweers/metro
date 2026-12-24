@@ -90,6 +90,12 @@ Changelog
 - **[IDEA]** Report graph accessors that expose a `@GraphPrivate` binding.
 - **[IDEA]** Check provider scopes declared on property getters.
 - **[IDEA]** Resolve `@field:` qualifiers on providers and injected properties.
+- **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
+- **[IDEA]** Invalid Metro options in one module no longer block indexing in other modules.
+- **[IDEA]** Keep array component types and dimensions when matching qualifiers and map keys.
+- **[IDEA]** Refresh bindings and requests after edits to qualifiers, scopes, map keys or nested annotation defaults.
+- **[IDEA]** Refresh generic binding matches when a type argument gains or loses a supertype.
+- **[IDEA]** Use the requesting module's annotation defaults, including nested annotations and Java array class literals.
 
 ### Changes
 

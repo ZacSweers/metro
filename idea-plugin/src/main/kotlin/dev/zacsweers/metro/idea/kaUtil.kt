@@ -7,14 +7,17 @@ import com.intellij.psi.PsiAnnotation
 import com.intellij.psi.PsiAnnotationMemberValue
 import com.intellij.psi.PsiAnnotationMethod
 import com.intellij.psi.PsiArrayInitializerMemberValue
+import com.intellij.psi.PsiArrayType
 import com.intellij.psi.PsiClass
 import com.intellij.psi.PsiClassObjectAccessExpression
 import com.intellij.psi.PsiClassType
 import com.intellij.psi.PsiEnumConstant
+import com.intellij.psi.PsiPrimitiveType
 import com.intellij.psi.PsiReferenceExpression
-import com.intellij.psi.search.GlobalSearchScope
+import com.intellij.psi.PsiType
 import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroOptions
+import dev.zacsweers.metro.idea.index.typeSnapshot
 import dev.zacsweers.metro.idea.model.KaAnnotationSnapshot
 import dev.zacsweers.metro.idea.model.KaAnnotationValueSnapshot
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
@@ -25,12 +28,15 @@ import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.symbols.KaPropertySymbol
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.builtins.jvm.JavaToKotlinClassMap
+import org.jetbrains.kotlin.idea.base.psi.classIdIfNonLocal
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
-import org.jetbrains.kotlin.psi.KtClassLiteralExpression
+import org.jetbrains.kotlin.name.StandardClassIds
+import org.jetbrains.kotlin.psi.KtExpression
 import org.jetbrains.kotlin.psi.KtParameter
+import org.jetbrains.kotlin.types.Variance
 import org.jetbrains.uast.UAnnotation
 import org.jetbrains.uast.UCallExpression
 import org.jetbrains.uast.UClassLiteralExpression
@@ -44,7 +50,10 @@ internal fun KaAnnotated.hasAnyAnnotation(classIds: Set<ClassId>): Boolean {
 
 /** Converts a resolved [KaAnnotation] to its session-free structured snapshot. */
 @OptIn(KaExperimentalApi::class)
-internal fun KaSession.toKaAnnotationSnapshot(annotation: KaAnnotation): KaAnnotationSnapshot? {
+internal fun KaSession.toKaAnnotationSnapshot(
+  annotation: KaAnnotation,
+  expandingDefaults: Set<KtExpression> = emptySet(),
+): KaAnnotationSnapshot? {
   val classId = annotation.classId ?: return null
   val explicitArguments = annotation.arguments.associateBy { it.name }
   val constructorParameters = annotation.constructorSymbol?.valueParameters.orEmpty()
@@ -52,7 +61,7 @@ internal fun KaSession.toKaAnnotationSnapshot(annotation: KaAnnotation): KaAnnot
     return KaAnnotationSnapshot(
       classId,
       explicitArguments.toSortedMap(compareBy { it.asString() }).map { (name, value) ->
-        name to toValueSnapshot(value.expression)
+        name to toValueSnapshot(value.expression, expandingDefaults)
       },
       isPositional = false,
     )
@@ -67,7 +76,7 @@ internal fun KaSession.toKaAnnotationSnapshot(annotation: KaAnnotation): KaAnnot
   for (parameter in constructorParameters) {
     val explicit = explicitArguments[parameter.name]
     if (explicit != null) {
-      snapshots += parameter.name to toValueSnapshot(explicit.expression)
+      snapshots += parameter.name to toValueSnapshot(explicit.expression, expandingDefaults)
       continue
     }
 
@@ -75,18 +84,21 @@ internal fun KaSession.toKaAnnotationSnapshot(annotation: KaAnnotation): KaAnnot
       snapshots += parameter.name to KaAnnotationValueSnapshot.Absent
       continue
     }
+
+    // Reading Kotlin defaults as arguments keeps nested calls and their constructor order.
     val kotlinDefault = (parameter.psi as? KtParameter)?.defaultValue
-    val kotlinValue = kotlinDefault?.evaluate()?.value
-    if (kotlinValue != null) {
-      snapshots += parameter.name to KaAnnotationValueSnapshot.Literal(kotlinValue)
+    // Incomplete source can refer back to a default we're already expanding.
+    if (kotlinDefault != null && kotlinDefault in expandingDefaults) {
+      snapshots += parameter.name to KaAnnotationValueSnapshot.Unsupported
       continue
     }
 
-    val kotlinClassLiteral = kotlinDefault as? KtClassLiteralExpression
-    val classLiteralType = kotlinClassLiteral?.receiverExpression?.expressionType
-    val classLiteralId = (classLiteralType?.fullyExpandedType as? KaClassType)?.classId
-    if (classLiteralId != null) {
-      snapshots += parameter.name to KaAnnotationValueSnapshot.KClassRef(classLiteralId)
+    val kotlinValue =
+      kotlinDefault?.evaluateAsAnnotationValue()?.let {
+        toValueSnapshot(it, expandingDefaults + kotlinDefault)
+      }
+    if (kotlinValue != null && kotlinValue != KaAnnotationValueSnapshot.Unsupported) {
+      snapshots += parameter.name to kotlinValue
       continue
     }
 
@@ -108,11 +120,7 @@ internal fun KaSession.toKaAnnotationSnapshot(annotation: KaAnnotation): KaAnnot
     }
 
     if (!didResolveClass) {
-      val project = annotation.psi?.project ?: annotation.constructorSymbol?.psi?.project
-      resolvedClass = project?.let {
-        JavaPsiFacade.getInstance(it)
-          .findClass(classId.asFqNameString(), GlobalSearchScope.allScope(it))
-      }
+      resolvedClass = findJavaAnnotationClass(classId)
       didResolveClass = true
     }
     val javaDefault =
@@ -127,87 +135,109 @@ internal fun KaSession.toKaAnnotationSnapshot(annotation: KaAnnotation): KaAnnot
   return KaAnnotationSnapshot(classId, snapshots)
 }
 
-internal fun KaSession.toValueSnapshot(
+/** A sibling module can declare the same annotation with different defaults. */
+@OptIn(KaExperimentalApi::class)
+internal fun KaSession.findJavaAnnotationClass(classId: ClassId): PsiClass? =
+  JavaPsiFacade.getInstance(useSiteModule.project)
+    .findClass(classId.asFqNameString(), analysisScope)
+
+private fun KaSession.toValueSnapshot(
   annotationValue: KaAnnotationValue,
+  expandingDefaults: Set<KtExpression>,
 ): KaAnnotationValueSnapshot {
   return when (annotationValue) {
     is KaAnnotationValue.ConstantValue ->
       KaAnnotationValueSnapshot.Literal(annotationValue.value.value)
     is KaAnnotationValue.EnumEntryValue ->
       KaAnnotationValueSnapshot.EnumEntry(annotationValue.callableId)
-    // classId may be unpopulated for binary-deserialized values; the type still carries it
-    is KaAnnotationValue.ClassLiteralValue ->
-      KaAnnotationValueSnapshot.KClassRef(
-        annotationValue.classId ?: (annotationValue.type as? KaClassType)?.classId,
-      )
+    is KaAnnotationValue.ClassLiteralValue -> {
+      // Binary annotations can omit the class ID even when the type is available.
+      val type = annotationValue.type.fullyExpandedType as? KaClassType
+      if (type?.classId == StandardClassIds.Array) {
+        KaAnnotationValueSnapshot.KClassRef(type.classId, typeSnapshot(type))
+      } else {
+        KaAnnotationValueSnapshot.KClassRef(annotationValue.classId ?: type?.classId)
+      }
+    }
+
     is KaAnnotationValue.ArrayValue ->
-      KaAnnotationValueSnapshot.Array(annotationValue.values.map { toValueSnapshot(it) })
+      KaAnnotationValueSnapshot.Array(
+        annotationValue.values.map { toValueSnapshot(it, expandingDefaults) },
+      )
     is KaAnnotationValue.NestedAnnotationValue ->
-      toKaAnnotationSnapshot(annotationValue.annotation)?.let {
+      toKaAnnotationSnapshot(annotationValue.annotation, expandingDefaults)?.let {
         KaAnnotationValueSnapshot.Nested(it)
       } ?: KaAnnotationValueSnapshot.Unsupported
     else -> KaAnnotationValueSnapshot.Unsupported
   }
 }
 
+context(session: KaSession)
 private fun UExpression.toValueSnapshot(): KaAnnotationValueSnapshot? {
-  if (this is UClassLiteralExpression) {
-    val classType = type as? PsiClassType ?: return null
-    val qualifiedName = classType.resolve()?.qualifiedName ?: return null
-    return KaAnnotationValueSnapshot.KClassRef(classIdForJavaName(qualifiedName))
+  val javaValue = (sourcePsi as? PsiAnnotationMemberValue)?.toValueSnapshot()
+  if (javaValue != null) {
+    return javaValue
   }
+
+  if (this is UClassLiteralExpression) {
+    return type?.classLiteral()
+  }
+
   if (this is UReferenceExpression) {
     val target = resolve()
     if (target is PsiEnumConstant) {
-      val owner = target.containingClass?.qualifiedName ?: return null
-      return KaAnnotationValueSnapshot.EnumEntry(
-        CallableId(ClassId.topLevel(FqName(owner)), Name.identifier(target.name)),
-      )
+      return target.enumEntry()
     }
   }
-  if (this is UCallExpression && returnType is com.intellij.psi.PsiArrayType) {
-    return KaAnnotationValueSnapshot.Array(valueArguments.mapNotNull { it.toValueSnapshot() })
+
+  if (this is UCallExpression && returnType is PsiArrayType) {
+    // An incomplete array can't match an explicit argument with fewer elements.
+    val values = valueArguments.map { it.toValueSnapshot() ?: return null }
+    return KaAnnotationValueSnapshot.Array(values)
   }
+
   val value = evaluate() ?: return null
   return KaAnnotationValueSnapshot.Literal(value)
 }
 
-private fun PsiAnnotationMemberValue.toValueSnapshot(): KaAnnotationValueSnapshot? {
+context(session: KaSession)
+private fun PsiAnnotationMemberValue.toValueSnapshot(
+  enclosingAnnotations: Set<PsiAnnotation> = emptySet(),
+): KaAnnotationValueSnapshot? {
   return when (this) {
     is PsiArrayInitializerMemberValue ->
-      KaAnnotationValueSnapshot.Array(initializers.mapNotNull { it.toValueSnapshot() })
-    is PsiClassObjectAccessExpression -> {
-      val classType = operand.type as? PsiClassType ?: return null
-      val qualifiedName = classType.resolve()?.qualifiedName ?: return null
-      KaAnnotationValueSnapshot.KClassRef(classIdForJavaName(qualifiedName))
-    }
-    is PsiReferenceExpression -> {
-      val target = resolve()
-      if (target is PsiEnumConstant) {
-        val owner = target.containingClass?.qualifiedName ?: return null
-        KaAnnotationValueSnapshot.EnumEntry(
-          CallableId(ClassId.topLevel(FqName(owner)), Name.identifier(target.name)),
-        )
-      } else {
-        val value =
-          JavaPsiFacade.getInstance(project)
-            .constantEvaluationHelper
-            .computeConstantExpression(this)
-        value?.let(KaAnnotationValueSnapshot::Literal)
-      }
-    }
-    is PsiAnnotation -> {
-      val qualifiedName = qualifiedName ?: return null
-      val values =
-        parameterList.attributes.mapNotNull { attribute ->
-          val name = Name.identifier(attribute.name ?: "value")
-          attribute.value?.toValueSnapshot()?.let { name to it }
-        }
-      KaAnnotationValueSnapshot.Nested(
-        KaAnnotationSnapshot(ClassId.topLevel(FqName(qualifiedName)), values, isPositional = false),
+      KaAnnotationValueSnapshot.Array(
+        initializers.map { it.toValueSnapshot(enclosingAnnotations) ?: return null },
       )
+    is PsiClassObjectAccessExpression -> operand.type.classLiteral()
+    is PsiAnnotation -> {
+      // A cyclic Java default revisits the same PSI node.
+      if (this in enclosingAnnotations) {
+        return KaAnnotationValueSnapshot.Unsupported
+      }
+
+      val annotationType = resolveAnnotationType() ?: return null
+      val classId = annotationType.classIdIfNonLocal ?: return null
+
+      // Read in declaration order and include omitted members of nested annotations.
+      val nestedPath = enclosingAnnotations + this
+      val values =
+        annotationType.methods.filterIsInstance<PsiAnnotationMethod>().map { method ->
+          val argument = findAttributeValue(method.name) ?: return null
+          val value = argument.toValueSnapshot(nestedPath) ?: return null
+          Name.identifier(method.name) to value
+        }
+
+      KaAnnotationValueSnapshot.Nested(KaAnnotationSnapshot(classId, values))
     }
+
     else -> {
+      // An enum key must retain its declaring class.
+      val target = (this as? PsiReferenceExpression)?.resolve()
+      if (target is PsiEnumConstant) {
+        return target.enumEntry()
+      }
+
       val value =
         JavaPsiFacade.getInstance(project).constantEvaluationHelper.computeConstantExpression(this)
       value?.let(KaAnnotationValueSnapshot::Literal)
@@ -215,9 +245,50 @@ private fun PsiAnnotationMemberValue.toValueSnapshot(): KaAnnotationValueSnapsho
   }
 }
 
-private fun classIdForJavaName(qualifiedName: String): ClassId {
-  val fqName = FqName(qualifiedName)
-  return JavaToKotlinClassMap.mapJavaToKotlin(fqName) ?: ClassId.topLevel(fqName)
+/** Java's `int[][]` is `Array<IntArray>`. The specialized class takes one dimension. */
+context(session: KaSession)
+private fun PsiType.classLiteral(): KaAnnotationValueSnapshot.KClassRef? {
+  var dimensions = arrayDimensions
+  val id =
+    when (val element = deepComponentType) {
+      is PsiClassType -> {
+        // Preserve the enclosing class of nested declarations.
+        val javaId = element.resolve()?.classIdIfNonLocal ?: return null
+        JavaToKotlinClassMap.mapJavaToKotlin(javaId.asSingleFqName()) ?: javaId
+      }
+
+      is PsiPrimitiveType -> {
+        val boxed = element.boxedTypeName ?: return null
+        val primitive = JavaToKotlinClassMap.mapJavaToKotlin(FqName(boxed)) ?: return null
+        if (dimensions == 0) {
+          return KaAnnotationValueSnapshot.KClassRef(primitive)
+        }
+
+        dimensions--
+        StandardClassIds.primitiveArrayTypeByElementType[primitive] ?: return null
+      }
+
+      else -> return null
+    }
+
+  if (dimensions == 0) {
+    return KaAnnotationValueSnapshot.KClassRef(id)
+  }
+
+  // Build the same array type that an explicit Kotlin class literal supplies.
+  var type = session.typeCreator.classType(id) {}
+  repeat(dimensions) {
+    val component = session.typeCreator.typeProjection(Variance.INVARIANT, type)
+    type = session.typeCreator.classType(StandardClassIds.Array) { typeArgument(component) }
+  }
+
+  return KaAnnotationValueSnapshot.KClassRef(StandardClassIds.Array, session.typeSnapshot(type))
+}
+
+/** The containing class distinguishes a nested enum from a package with the same name. */
+private fun PsiEnumConstant.enumEntry(): KaAnnotationValueSnapshot.EnumEntry? {
+  val owner = containingClass?.classIdIfNonLocal ?: return null
+  return KaAnnotationValueSnapshot.EnumEntry(CallableId(owner, Name.identifier(name)))
 }
 
 /** Read property sites in the same order as IR. */

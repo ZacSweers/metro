@@ -25,6 +25,8 @@ import dev.zacsweers.metro.compiler.graph.generatedMultibindingElementId
 import dev.zacsweers.metro.idea.graph.MetroGraphValidationService
 import dev.zacsweers.metro.idea.index.AutomaticRefreshWindow
 import dev.zacsweers.metro.idea.index.ConsumerOwnershipBundle
+import dev.zacsweers.metro.idea.index.FileShard
+import dev.zacsweers.metro.idea.index.FileShardBuilder
 import dev.zacsweers.metro.idea.index.IndexBuildFile
 import dev.zacsweers.metro.idea.index.IndexBuildPhase
 import dev.zacsweers.metro.idea.index.IndexBuildProgress
@@ -3638,6 +3640,335 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
       assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
     } finally {
       settings.resolveFromLibraries = previousResolveFromLibraries
+    }
+  }
+
+  fun testBindsInputQualifierRoleEditsRefreshProvider() {
+    checkInputQualifierEdits("@Binds fun bind(@Tag impl: Impl<String>): Service<String>")
+  }
+
+  fun testBindsReceiverQualifierRoleEditsRefreshProvider() {
+    checkInputQualifierEdits("@Binds fun @receiver:Tag Impl<String>.bind(): Service<String>")
+  }
+
+  fun testGenericInputQualifierRoleEditsRefreshProvider() {
+    project.setMetroOptions(MetroDerivedBindingResolutionTest.DERIVED_BINDINGS_OPTION)
+    checkInputQualifierEdits("@Provides fun <T> bind(@Tag impl: Impl<T>): Service<T> = impl")
+  }
+
+  fun testGenericReceiverQualifierRoleEditsRefreshProvider() {
+    project.setMetroOptions(MetroDerivedBindingResolutionTest.DERIVED_BINDINGS_OPTION)
+    checkInputQualifierEdits("@Provides fun <T> @receiver:Tag Impl<T>.bind(): Service<T> = this")
+  }
+
+  /** A binding keeps its input key even when the editor doesn't create a separate consumer. */
+  private fun checkInputQualifierEdits(callable: String) {
+    val plain = "package test\nannotation class Tag"
+    val marked = "package test\n@dev.zacsweers.metro.Qualifier annotation class Tag"
+    val annotation = myFixture.addFileToProject("test/Tag.kt", plain) as KtFile
+    val providers =
+      myFixture.addFileToProject(
+        "test/Providers.kt",
+        """
+        package test
+        import dev.zacsweers.metro.*
+
+        interface Service<T>
+        class Impl<T> : Service<T>
+
+        @BindingContainer interface Providers {
+          $callable
+        }
+        """
+          .trimIndent(),
+      ) as KtFile
+    val graph =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph(bindingContainers = [Providers::class])
+        interface AppGraph { val service: Service<String> }
+        """,
+      )
+
+    val provider = providers.declarationsIncludingNested().function("bind")
+    checkAnnotationEdits(graph, annotation, plain, marked) { index, markedNow ->
+      val cold = coldShard(providers)
+      val expected = cold.bindings.single().dependencies.single().typeKey
+      assertEquals(markedNow, expected.qualifier != null)
+
+      val binding = index.bindingEntriesAt(provider).single()
+      assertEquals("Stale input for $callable", expected, binding.dependencies.single().typeKey)
+    }
+  }
+
+  fun testQualifierRoleEditsRefreshGraphInjectorMember() {
+    val plain = "package test\nannotation class Tag"
+    val marked = "package test\n@dev.zacsweers.metro.Qualifier annotation class Tag"
+    val annotation = myFixture.addFileToProject("test/Tag.kt", plain) as KtFile
+    val target =
+      myFixture.addFileToProject(
+        "test/Screen.kt",
+        """
+        package test
+        import dev.zacsweers.metro.Inject
+
+        class Screen {
+          @field:Inject @field:Tag lateinit var label: String
+        }
+        """
+          .trimIndent(),
+      ) as KtFile
+    val graph =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph
+        interface AppGraph { fun inject(screen: Screen) }
+        """,
+      )
+
+    val label = target.declarationsIncludingNested().property("label")
+    checkAnnotationEdits(graph, annotation, plain, marked) { index, markedNow ->
+      val cold = coldShard(graph)
+      val expected = cold.consumers.single().key
+      assertEquals(markedNow, expected.qualifier != null)
+      val request = index.consumers.single { it.injectedMemberPointer?.element == label }
+      assertEquals("Stale graph injector request", expected, request.key)
+      assertEquals("Stale member", expected, checkNotNull(index.consumerEntryAt(label)).key)
+    }
+  }
+
+  fun testIncludedDependencyRoleEditsRefreshAccessor() {
+    checkIncludedRoleEdits("interface Inputs { @Tag val label: String }") {
+      it is KaBinding.GraphDependency
+    }
+  }
+
+  fun testIncludedContainerRoleEditsRefreshProvider() {
+    checkIncludedRoleEdits(
+      """@BindingContainer interface Inputs { @Provides @Tag fun label(): String = error("unused") }""",
+    ) {
+      it.includedContainerKey != null
+    }
+  }
+
+  /** The factory owns these bindings independently of the included type's source shard. */
+  private fun checkIncludedRoleEdits(input: String, select: (KaBinding) -> Boolean) {
+    val plain = "package test\nannotation class Tag"
+    val marked = "package test\n@dev.zacsweers.metro.Qualifier annotation class Tag"
+    val annotation = myFixture.addFileToProject("test/Tag.kt", plain) as KtFile
+    myFixture.addFileToProject(
+      "test/Inputs.kt",
+      "package test\nimport dev.zacsweers.metro.*\n$input",
+    )
+    val graph =
+      myFixture.configureMetroFile(
+        """
+      @DependencyGraph interface AppGraph {
+        val label: String
+        @DependencyGraph.Factory interface Factory {
+          fun create(@Includes inputs: Inputs): AppGraph
+        }
+      }
+      """,
+      )
+
+    checkAnnotationEdits(graph, annotation, plain, marked) { index, markedNow ->
+      val cold = coldShard(graph)
+      val actual = index.bindings.single(select)
+      val expected = cold.factoryInputs.single().bindings.single(select)
+      assertEquals("Cold lookup", markedNow, expected.typeKey.qualifier != null)
+      assertEquals("Stale included input", expected.typeKey, actual.typeKey)
+    }
+  }
+
+  fun testQualifierRoleEditsRefreshProvider() {
+    checkRoleEdits("Qualifier") { it.typeKey.qualifier != null }
+  }
+
+  fun testScopeRoleEditsRefreshProvider() {
+    checkRoleEdits("Scope") { it.scope != null }
+  }
+
+  fun testMapKeyRoleEditsRefreshProvider() {
+    checkRoleEdits("MapKey") { it.mapKey != null }
+  }
+
+  /**
+   * Each edit changes only the marker declaration. The provider and graph keep their original PSI.
+   */
+  private fun checkRoleEdits(role: String, hasRole: (KaBinding) -> Boolean) {
+    val plain = "package test\nannotation class Tag(val name: String)"
+    val marked = "package test\n@dev.zacsweers.metro.$role annotation class Tag(val name: String)"
+    val annotation = myFixture.addFileToProject("test/Tag.kt", plain) as KtFile
+    val (intoMap, request) =
+      if (role == "MapKey") {
+        "@IntoMap" to "Map<String, String>"
+      } else {
+        "" to "String"
+      }
+    val providers =
+      myFixture.addFileToProject(
+        "test/Providers.kt",
+        """
+        package test
+        import dev.zacsweers.metro.*
+
+        @BindingContainer object Providers {
+          @Provides $intoMap @Tag("main") fun label(): String = "main"
+        }
+        """
+          .trimIndent(),
+      ) as KtFile
+    val graph =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph(bindingContainers = [Providers::class])
+        interface AppGraph { val label: $request }
+        """,
+      )
+
+    val provider = providers.declarationsIncludingNested().function("label")
+    checkAnnotationEdits(graph, annotation, plain, marked) { index, markedNow ->
+      val cold = coldShard(providers)
+      assertEquals(markedNow, hasRole(cold.bindings.single()))
+      val binding = index.bindingEntriesAt(provider).single()
+      assertEquals("Stale @$role", markedNow, hasRole(binding))
+    }
+  }
+
+  fun testNestedQualifierDefaultEditsRefreshProvider() {
+    val initial = "package test\nannotation class Tag(val name: String = \"main\")"
+    val annotation = myFixture.addFileToProject("test/Tag.kt", initial) as KtFile
+    myFixture.addFileToProject(
+      "test/Route.kt",
+      "package test\n@dev.zacsweers.metro.Qualifier annotation class Route(val tags: Array<Tag>)",
+    )
+    val graph =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph interface AppGraph {
+          @Route([Tag("main")]) val service: String
+          @Provides @Route([Tag()]) fun provideService(): String = "main"
+        }
+        """,
+      )
+
+    val provider = graph.declarationsIncludingNested().function("provideService")
+    checkAnnotationEdits(graph, annotation, initial, initial.replace("main", "other")) {
+      index,
+      changed ->
+      val cold = coldShard(graph)
+      assertEquals(
+        cold.bindings.single().typeKey,
+        index.bindingEntriesAt(provider).single().typeKey,
+      )
+      val request = index.consumers.single()
+      assertEquals(changed, index.resolveConsumer(request).uniformBindings.orEmpty().isEmpty())
+    }
+  }
+
+  fun testLifecycleQualifierDefaultEditsRefreshParameter() {
+    myFixture.addFileToProject(
+      "dev/zacsweers/metro/OnGraphInit.kt",
+      "package dev.zacsweers.metro\nannotation class OnGraphInit",
+    )
+    val initial =
+      """
+      package test
+      @dev.zacsweers.metro.Qualifier annotation class Tag(val name: String = "main")
+      """
+        .trimIndent()
+    val annotation = myFixture.addFileToProject("test/Tag.kt", initial) as KtFile
+    myFixture.addFileToProject(
+      "test/Providers.kt",
+      """
+      package test
+      import dev.zacsweers.metro.*
+
+      @BindingContainer object Providers {
+        @Provides @Tag("main") fun main(): String = "main"
+        @Provides @Tag("other") fun other(): String = "other"
+      }
+      """
+        .trimIndent(),
+    )
+    val graph =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph(bindingContainers = [Providers::class])
+        interface AppGraph {
+          @OnGraphInit fun start(@Tag label: String) {}
+        }
+        """,
+      )
+
+    val other = initial.replace("main", "other")
+    checkAnnotationEdits(graph, annotation, initial, other) { index, changed ->
+      val cold = coldShard(graph)
+      val request = index.consumers.single { it.lifecycleRequest != null }
+      assertEquals(cold.consumers.single().key, request.key)
+      val expected =
+        if (changed) {
+          "other"
+        } else {
+          "main"
+        }
+      val binding = index.resolveConsumer(request).uniformBindings.orEmpty().single()
+      assertEquals(expected, (binding.pointer.element as KtNamedDeclaration).name)
+    }
+  }
+
+  /** Read the current file without reusing the cached shard under test. */
+  private fun coldShard(file: KtFile): FileShard = allowAnalysisOnEdt {
+    FileShardBuilder(project, file.metroIdeState().options).buildShard(file)
+  }
+
+  /** Exercise the same edit in both directions under automatic and manual refresh. */
+  private fun checkAnnotationEdits(
+    graph: KtFile,
+    annotation: KtFile,
+    initial: String,
+    changed: String,
+    checkIndex: (BindingIndex, Boolean) -> Unit,
+  ) {
+    val unrelated =
+      myFixture.addFileToProject(
+        "test/Unrelated.kt",
+        "package test\n@dev.zacsweers.metro.Inject class Unrelated",
+      ) as KtFile
+    val control = unrelated.declarationsIncludingNested().klass("Unrelated")
+    val service = project.service<MetroResolutionService>()
+    val first = service.awaitIndex(graph)
+    val unchanged = first.bindingEntriesAt(control).single()
+    checkIndex(first, false)
+
+    val settings = MetroSettings.getInstance(project).state
+    val previousMode = settings.automaticallyRefreshGraphData
+    val documents = PsiDocumentManager.getInstance(project)
+    val document = checkNotNull(documents.getDocument(annotation))
+    try {
+      for (automatic in listOf(true, false)) {
+        settings.automaticallyRefreshGraphData = automatic
+        service.settingsChanged()
+        for (text in listOf(changed, initial)) {
+          WriteCommandAction.runWriteCommandAction(project) { document.setText(text) }
+          documents.commitAllDocuments()
+          val index =
+            if (automatic) {
+              service.awaitIndex(graph)
+            } else {
+              checkNotNull(service.refreshGraphData())
+              awaitCoordinator(service)
+              service.cachedIndex(graph)
+            }
+
+          assertSame(unchanged, index.bindingEntriesAt(control).single())
+          checkIndex(index, text == changed)
+        }
+      }
+    } finally {
+      settings.automaticallyRefreshGraphData = previousMode
+      service.settingsChanged()
     }
   }
 
@@ -8214,6 +8545,61 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     val updatedConsumer = updated.consumerEntryAt(declarations.property("service"))!!
     assertNotSame(initial, updated)
     assertTrue(updated.resolveConsumer(updatedConsumer).uniformBindings.orEmpty().isEmpty())
+  }
+
+  fun testJavaArrayClassDefaultMatchesKotlinLiteral() {
+    checkJavaArrayClassDefault("String[]", "Array<String>")
+  }
+
+  fun testJavaNestedArrayClassDefaultKeepsDimensions() {
+    checkJavaArrayClassDefault("String[][]", "Array<Array<String>>")
+  }
+
+  fun testJavaPrimitiveArrayClassDefaultKeepsPrimitiveComponent() {
+    checkJavaArrayClassDefault("int[][]", "Array<IntArray>")
+  }
+
+  fun testJavaBoxedArrayClassDefaultKeepsBoxedComponent() {
+    checkJavaArrayClassDefault("Integer[]", "Array<Int>")
+  }
+
+  /** Java defaults and explicit Kotlin arguments must produce the same qualifier key. */
+  private fun checkJavaArrayClassDefault(javaType: String, kotlinType: String) {
+    module.addKotlinStdlibLibrary()
+
+    // Java PSI needs the component declarations even when Kotlin supplies the built-in types.
+    for (name in listOf("String", "Integer")) {
+      myFixture.addFileToProject("java/lang/$name.java", "package java.lang; public class $name {}")
+    }
+
+    myFixture.addFileToProject(
+      "test/Tag.java",
+      """
+      package test;
+
+      @dev.zacsweers.metro.Qualifier
+      public @interface Tag {
+        Class<?> value() default $javaType.class;
+      }
+      """
+        .trimIndent(),
+    )
+    val graph =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph interface AppGraph {
+          @Tag($kotlinType::class) val label: String
+          @Provides @Tag fun provideLabel(): String = "main"
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(graph)
+    val declarations = graph.declarationsIncludingNested()
+    val expected = index.consumerEntryAt(declarations.property("label"))!!.key
+    val actual = index.bindingEntriesAt(declarations.function("provideLabel")).single().typeKey
+
+    assertNotNull(expected.qualifier)
+    assertEquals(expected, actual)
   }
 
   fun testQualifierEnumClassAndArrayDefaultsMatchExplicitValues() {
