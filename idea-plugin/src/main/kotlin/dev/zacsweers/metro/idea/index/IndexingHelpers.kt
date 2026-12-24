@@ -20,6 +20,8 @@ import dev.zacsweers.metro.idea.model.KaContextualTypeKey
 import dev.zacsweers.metro.idea.model.KaTypeKey
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotated
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
+import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
 import org.jetbrains.kotlin.analysis.api.symbols.KaCallableSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
@@ -30,12 +32,25 @@ import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtConstructor
+import org.jetbrains.kotlin.psi.KtFile
 import org.jetbrains.kotlin.psi.KtNamedFunction
 import org.jetbrains.kotlin.psi.KtParameter
 import org.jetbrains.kotlin.psi.psiUtil.containingClassOrObject
 
-internal fun shortNames(classIds: Set<ClassId>): Set<String> {
-  return classIds.mapToSet { it.shortClassName.asString() }
+/** Only use explicit annotation imports at file scope. Nested declarations can shadow them. */
+internal fun KtFile.explicitAnnotationImports(ids: Set<ClassId>): Map<String, ClassId> {
+  val byName = ids.associateBy { it.asSingleFqName() }
+  return buildMap {
+    for (directive in importDirectives) {
+      ProgressManager.checkCanceled()
+      if (directive.isAllUnder) {
+        continue
+      }
+
+      val id = byName[directive.importedFqName] ?: continue
+      put(directive.aliasName ?: id.shortClassName.asString(), id)
+    }
+  }
 }
 
 /** The immediate origin owns a generated contribution even when it has an origin of its own. */
@@ -86,6 +101,7 @@ internal fun BindingData.toKaBinding(
   isClassContribution: Boolean = this.isClassContribution,
   hintAvailability: HintAvailability? = null,
   ownerDependency: KaContextualTypeKey? = null,
+  key: KaTypeKey = this.key,
 ): KaBinding {
   return when (kind) {
     BindingData.Kind.CONSTRUCTOR_INJECTED ->
@@ -217,6 +233,46 @@ internal fun KaAnnotated.scopeKeys(annotationClassIds: Set<ClassId>): Set<ClassI
   return annotations.flatMapToSet { annotationScopeKeys(it) }
 }
 
+/** Repeated annotations can replace different contributions in each scope. */
+internal fun KaAnnotated.replacementsByScope(options: MetroOptions): Map<ClassId, Set<ClassId>> {
+  return buildMap {
+    fun addReplacements(annotation: KaAnnotation) {
+      val targets = classListArgument(annotation, "replaces")
+      if (targets.isEmpty()) {
+        return
+      }
+
+      for (scope in annotationScopeKeys(annotation)) {
+        put(scope, get(scope).orEmpty() + targets)
+      }
+    }
+
+    for (annotation in annotations) {
+      val id = annotation.classId ?: continue
+      if (id in options.allContributesAnnotations) {
+        addReplacements(annotation)
+        continue
+      }
+
+      // JVM libraries can wrap repeated annotations in the annotation's nested Container.
+      val outer = id.outerClassId ?: continue
+      if (
+        outer !in options.allContributesAnnotations || id.shortClassName.asString() != "Container"
+      ) {
+        continue
+      }
+
+      val value = annotation.arguments.singleOrNull()?.expression as? KaAnnotationValue.ArrayValue
+      for (element in value?.values.orEmpty()) {
+        val nested = (element as? KaAnnotationValue.NestedAnnotationValue)?.annotation ?: continue
+        if (nested.classId == outer) {
+          addReplacements(nested)
+        }
+      }
+    }
+  }
+}
+
 /**
  * Whether the class itself, rather than one of its constructors, carries inject semantics. Both
  * inject-constructor selectors below and in BindingExtraction share this decision. They keep their
@@ -246,18 +302,22 @@ internal fun KaSession.findInjectConstructor(
 }
 
 /**
- * Whether a consumer permits absence: a native `@OptionalBinding`/`@OptionalDependency` marker, or
- * a defaulted parameter under `DEFAULT` behavior. Under `REQUIRE_OPTIONAL_BINDING` only the
- * annotation counts; `DISABLED` never treats a site as optional.
+ * Checks for optional markers such as `@OptionalBinding` and `@OptionalDependency`. A property can
+ * carry `@OptionalBinding` on its getter. `REQUIRE_OPTIONAL_BINDING` requires a marker. `DEFAULT`
+ * also accepts parameters with defaults. `DISABLED` ignores both.
  */
 internal fun KaCallableSymbol.isOptionalConsumer(options: MetroOptions): Boolean {
   val behavior = options.optionalBindingBehavior
-  if (behavior == OptionalBindingBehavior.DISABLED) return false
-  if (hasAnyAnnotation(options.optionalBindingAnnotations)) return true
-  if (!behavior.requiresAnnotatedParameters) {
-    return (this as? KaValueParameterSymbol)?.hasDefaultValue == true
+  if (behavior == OptionalBindingBehavior.DISABLED) {
+    return false
   }
-  return false
+
+  if (hasBindingAnnotation(options.optionalBindingAnnotations)) {
+    return true
+  }
+
+  val parameter = this as? KaValueParameterSymbol ?: return false
+  return !behavior.requiresAnnotatedParameters && parameter.hasDefaultValue
 }
 
 internal fun KtCallableDeclaration.isAnnotatedWithAny(classIds: Set<ClassId>): Boolean {

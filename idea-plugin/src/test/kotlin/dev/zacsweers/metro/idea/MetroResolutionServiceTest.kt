@@ -615,6 +615,43 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertEquals(listOf("test.AliasedService"), index.bindings.map { it.typeKey.renderedType })
   }
 
+  fun testGraphTypeAliasNamedInject() {
+    myFixture.addFileToProject(
+      "test/AppGraph.kt",
+      """
+      package test
+
+      typealias Inject = dev.zacsweers.metro.DependencyGraph
+      @Inject interface AppGraph
+      """
+        .trimIndent(),
+    )
+
+    val index = project.service<MetroResolutionService>().awaitIndex(module)
+
+    assertEquals(listOf("AppGraph"), index.graphs.map { it.name })
+    assertTrue(index.bindings.isEmpty())
+  }
+
+  fun testNestedGraphAliasShadowsImportedInject() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        import dev.zacsweers.metro.Inject
+
+        @Inject class Service
+        object Owner {
+          typealias Inject = dev.zacsweers.metro.DependencyGraph
+          @Inject interface AppGraph
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+
+    assertEquals(listOf("AppGraph"), index.graphs.map { it.name })
+    assertEquals(listOf("test.Service"), index.bindings.map { it.typeKey.renderedType })
+  }
+
   fun testGraphDiscoveredThroughAnnotationTypeAliasAfterEdits() {
     val source =
       """
@@ -6175,6 +6212,64 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
   }
 
+  fun testLibraryDefiniteGenericContributionUsesNullableFallback() {
+    checkDefiniteGenericContribution("AliasWithFallback", nullable = listOf("FallbackEncoder"))
+  }
+
+  fun testLibraryDefiniteGenericContributionAliasRejectsNullable() {
+    checkDefiniteGenericContribution(
+      "AliasAlone",
+      nullable = emptyList(),
+      nonNull = "NonNullEncoder",
+    )
+  }
+
+  fun testLibraryDefiniteGenericContributionProviderRejectsNullable() {
+    checkDefiniteGenericContribution(
+      "ProviderAlone",
+      nullable = emptyList(),
+      nonNull = "ProvidedEncoder",
+    )
+  }
+
+  /** A compiled `Encoder<T & Any>` can only satisfy the non-null request. */
+  private fun checkDefiniteGenericContribution(
+    scope: String,
+    nullable: List<String>,
+    nonNull: String? = null,
+  ) {
+    project.setMetroOptions(MetroDerivedBindingResolutionTest.DERIVED_BINDINGS_OPTION)
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.Encoder
+          import libtest.$scope
+
+          @DependencyGraph($scope::class)
+          interface AppGraph {
+            val nullable: Encoder<String?>
+            val nonNull: Encoder<String>
+          }
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+
+      fun implementations(name: String): List<String?> {
+        val consumer = checkNotNull(index.consumerEntryAt(declarations.property(name)))
+        return index.resolveConsumer(consumer).perContext.values.single().map {
+          it.implementationName
+        }
+      }
+
+      assertEquals(nullable, implementations("nullable"))
+      if (nonNull != null) {
+        assertEquals(listOf(nonNull), implementations("nonNull"))
+      }
+    }
+  }
+
   fun testRepeatedLibraryAliasesKeepTheirOwnPriorities() {
     module.withMetroLibFixtureLibrary {
       val file =
@@ -6839,6 +6934,73 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertFalse(index.consumerEntryAt(declarations.parameter("required"))!!.isOptional)
   }
 
+  fun testOptionalBindingOnGetterResolvesProvider() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          @get:OptionalBinding val name: String get() = "default"
+          val label: String get() = "label"
+          @Provides fun provideName(): String = "provided"
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val query = checkNotNull(index.queryContext(index.contextsFor(index.graphs.single()).single()))
+
+    val accessor = checkNotNull(index.consumerEntryAt(declarations.property("name")))
+    assertTrue(accessor.isOptional)
+    assertEquals(
+      declarations.function("provideName"),
+      index.bindingsFor(accessor, query).single().pointer.element,
+    )
+    assertNull(index.consumerEntryAt(declarations.property("label")))
+  }
+
+  fun testInheritedOptionalGetterAllowsMissingBinding() {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        interface Defaults {
+          @get:OptionalBinding val retries: Int get() = 3
+        }
+
+        @DependencyGraph
+        interface AppGraph : Defaults
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val query = checkNotNull(index.queryContext(index.contextsFor(index.graphs.single()).single()))
+
+    val accessor = index.accessorsFor(query).single()
+    assertTrue(accessor.isOptional)
+    assertTrue(index.bindingsFor(accessor, query).isEmpty())
+
+    val result =
+      project
+        .service<MetroGraphValidationService>()
+        .validate(file, query.graphContext)
+        .requireCompleted()
+    assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
+  }
+
+  fun testDisabledOptionalBindingsIgnoreConcreteGetter() {
+    project.setMetroOptions("optional-binding-behavior" to "DISABLED")
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @DependencyGraph
+        interface AppGraph {
+          @get:OptionalBinding val name: String get() = "default"
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    assertTrue(index.accessorsFor(index.graphs.single()).isEmpty())
+  }
+
   fun testRequireOptionalBindingIgnoresBareDefaults() {
     project.setMetroOptions("optional-binding-behavior" to "REQUIRE_OPTIONAL_BINDING")
     val file =
@@ -7176,6 +7338,156 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertTrue(index.contributionsFor(queryContext).isEmpty())
     // Global resolution still sees it as a candidate
     assertEquals(1, index.resolveConsumer(accessor).global.size)
+  }
+
+  fun testScopeSpecificReplacementsInSource() {
+    checkScopeSpecificReplacements(
+      """
+      abstract class ScopedApp
+      abstract class ScopedUser
+
+      @BindingContainer
+      @ContributesTo(ScopedApp::class)
+      @ContributesTo(ScopedUser::class)
+      object OriginalBindings {
+        @Provides fun originalValue(): String = "original"
+      }
+
+      @BindingContainer
+      @ContributesTo(ScopedApp::class)
+      @ContributesTo(ScopedUser::class, replaces = [OriginalBindings::class])
+      object ReplacementBindings {
+        @Provides fun count(): Int = 2
+      }
+      """
+        .trimIndent(),
+    )
+  }
+
+  fun testScopeSpecificReplacementsInLibraryHints() {
+    module.withMetroLibFixtureLibrary {
+      checkScopeSpecificReplacements("import libtest.*")
+    }
+  }
+
+  fun testRepeatedLibraryHintsShareOneProviderAcrossScopes() {
+    checkRepeatedLibraryProvider("ScopedApp", "ScopedUser")
+  }
+
+  fun testRepeatedLibraryHintsShareOneCompanionProviderAcrossScopes() {
+    checkRepeatedLibraryProvider("CompanionApp", "CompanionUser")
+  }
+
+  /** The provider appears once in the combined graph and stays available in User alone. */
+  private fun checkRepeatedLibraryProvider(appScope: String, userScope: String) {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.*
+
+          @DependencyGraph($appScope::class, additionalScopes = [$userScope::class])
+          interface CombinedGraph {
+            val combinedCount: Int
+          }
+
+          @DependencyGraph($userScope::class)
+          interface UserGraph {
+            val userCount: Int
+          }
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val declarations = file.declarationsIncludingNested()
+
+      for (accessor in listOf("combinedCount", "userCount")) {
+        val consumer = checkNotNull(index.consumerEntryAt(declarations.property(accessor)))
+        val providers = index.resolveConsumer(consumer).perContext.values.single()
+        val names = providers.map { (it.pointer.element as KtNamedDeclaration).name }
+        assertEquals(accessor, listOf("count"), names)
+      }
+    }
+  }
+
+  fun testScopeSpecificReplacementsOnGeneratedProviderOrigins() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.*
+
+          @DependencyGraph(GeneratedApp::class) interface AppGraph
+          @DependencyGraph(GeneratedUser::class) interface UserGraph
+
+          @DependencyGraph(GeneratedUser::class, excludes = [ScopedServiceImpl::class])
+          interface ExcludedGraph
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+
+      fun contributions(name: String): Set<String> {
+        val graph = index.graphs.single { it.name == name }
+        val query = checkNotNull(index.queryContext(index.contextsFor(graph).single()))
+        return index.contributionsFor(query).map { it.classId!!.shortClassName.asString() }.toSet()
+      }
+
+      assertEquals(setOf("OriginalBindings", "ScopedServiceImpl"), contributions("AppGraph"))
+      assertEquals(setOf("ScopedServiceImpl"), contributions("UserGraph"))
+      assertEquals(setOf("OriginalBindings"), contributions("ExcludedGraph"))
+    }
+  }
+
+  /** The replacement only applies to graphs that include ScopedUser and the replacer. */
+  private fun checkScopeSpecificReplacements(contributions: String) {
+    val file =
+      myFixture.configureMetroFile(
+        """
+        $contributions
+
+        @DependencyGraph(ScopedApp::class)
+        interface AppGraph {
+          val appValue: String
+          val appCount: Int
+        }
+
+        @DependencyGraph(ScopedUser::class)
+        interface UserGraph {
+          val userValue: String
+          @Provides fun userString(): String = "user"
+        }
+
+        @DependencyGraph(ScopedApp::class, additionalScopes = [ScopedUser::class])
+        interface CombinedGraph {
+          val combinedValue: String
+          @Provides fun combinedString(): String = "combined"
+        }
+
+        @DependencyGraph(ScopedUser::class, excludes = [ReplacementBindings::class])
+        interface ExcludedGraph {
+          val excludedValue: String
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+
+    fun checkGraph(name: String, accessor: String, provider: String, vararg expected: String) {
+      val graph = index.graphs.single { it.name == name }
+      val query = checkNotNull(index.queryContext(index.contextsFor(graph).single()))
+      val consumer = checkNotNull(index.consumerEntryAt(declarations.property(accessor)))
+      val bindings = index.bindingsFor(consumer, query)
+      val providers = bindings.map { (it.pointer.element as KtNamedDeclaration).name }
+      assertEquals(name, listOf(provider), providers)
+      val contributions =
+        index.contributionsFor(query).map { it.classId!!.shortClassName.asString() }
+      assertEquals(name, expected.toSet(), contributions.toSet())
+    }
+
+    checkGraph("AppGraph", "appValue", "originalValue", "OriginalBindings", "ReplacementBindings")
+    checkGraph("AppGraph", "appCount", "count", "OriginalBindings", "ReplacementBindings")
+    checkGraph("UserGraph", "userValue", "userString", "ReplacementBindings")
+    checkGraph("CombinedGraph", "combinedValue", "combinedString", "ReplacementBindings")
+    checkGraph("ExcludedGraph", "excludedValue", "originalValue", "OriginalBindings")
   }
 
   fun testExcludingParentKeepsNestedContainerAndItsReplacements() {

@@ -685,7 +685,11 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
           buildSet {
             for ((index, contribution) in byId[id].orEmpty().withIndex()) {
               checkCanceledEvery(index)
-              addAll(contribution.replaces)
+              for ((scope, targets) in contribution.replacementsByScope) {
+                if (scope in scopes) {
+                  addAll(targets)
+                }
+              }
             }
           }
         },
@@ -771,6 +775,19 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     return session.cachedContextsFor(graph) { buildContexts(session, graph) }
   }
 
+  /** The compilation that merges contributions owns visibility for the entire path. */
+  private fun graphResolutionView(
+    session: BindingResolutionSession,
+    root: KaGraphDeclaration,
+    dynamicGraph: DynamicGraphCall?,
+  ): ResolutionModuleView? {
+    return if (dynamicGraph == null) {
+      session.resolutionViewFor(root.sourceIdentity, root.pointer)
+    } else {
+      session.resolutionViewFor(dynamicGraph.sourceIdentity, dynamicGraph.pointer)
+    }
+  }
+
   internal fun queryContext(
     session: BindingResolutionSession,
     context: GraphContext,
@@ -778,9 +795,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     session.plannedQuery(context)?.let {
       return it.queryContext
     }
-    val sourceIdentity = context.dynamicGraph?.sourceIdentity ?: context.rootGraph.sourceIdentity
-    val pointer = context.dynamicGraph?.pointer ?: context.rootGraph.pointer
-    val view = session.resolutionViewFor(sourceIdentity, pointer) ?: return null
+    val view = graphResolutionView(session, context.rootGraph, context.dynamicGraph) ?: return null
     val aggregateSelection =
       selectContributions(
         context.scopes,
@@ -942,31 +957,60 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     return NearestFactoryInputOwners(dependencyOwners.toMap(), containerOwners.toMap())
   }
 
+  /** Follow just the requested declarations when a pinned path survives an index rebuild. */
   internal fun findContext(
     session: BindingResolutionSession,
     path: GraphPath,
   ): GraphContext? {
-    val graphSegment = path.segments.firstOrNull() ?: return null
-    for ((graphIndex, graph) in graphs.withIndex()) {
-      checkCanceledEvery(graphIndex)
-      if (graph.declarationId != graphSegment) continue
-      for ((contextIndex, context) in contextsFor(session, graph).withIndex()) {
-        checkCanceledEvery(contextIndex)
-        if (context.path == path) return context
+    val first = path.segments.firstOrNull() ?: return null
+
+    // Each graph appears in its own ancestor lookup even when it has no file.
+    val candidates =
+      first.file?.let(::graphEntriesInFile) ?: lookups.graphsByReachableAncestor[first].orEmpty()
+
+    for ((index, graph) in candidates.withIndex()) {
+      checkCanceledEvery(index)
+      if (graph.declarationId != first) {
+        continue
       }
+
+      if (session.hasComputedContextsFor(graph)) {
+        for ((contextIndex, context) in session.contextsFor(graph).withIndex()) {
+          checkCanceledEvery(contextIndex)
+          if (context.path == path) {
+            return context
+          }
+        }
+
+        continue
+      }
+
+      val chain = buildChains(session, graph, setOf(graph), path).firstOrNull() ?: continue
+      return buildContext(session, chain.graphs, chain.dynamicGraph)
     }
+
     return null
   }
 
+  /** A path identifies one child when every declaration in the chain has a class ID. */
   internal fun extensionContextsOf(
     session: BindingResolutionSession,
     parent: GraphContext,
   ): List<GraphContext> {
     val queryContext = queryContext(session, parent) ?: return emptyList()
+    val hasExactParentPath = parent.chain.all { it.classId != null }
+
     return buildList {
       for ((extensionIndex, extension) in extensionsOf(session, queryContext).withIndex()) {
         checkCanceledEvery(extensionIndex)
-        for ((contextIndex, child) in contextsFor(session, extension).withIndex()) {
+        if (hasExactParentPath && extension.classId != null) {
+          val segments = listOf(extension.declarationId) + parent.path.segments
+          session.findContext(parent.path.copy(segments = segments))?.let(::add)
+          continue
+        }
+
+        // Local declarations in the same file share a path. Match their actual declarations.
+        for ((contextIndex, child) in session.contextsFor(extension).withIndex()) {
           checkCanceledEvery(contextIndex)
           if (
             child.chain.drop(1) == parent.chain && child.dynamicGraph?.id == parent.dynamicGraph?.id
@@ -1008,32 +1052,40 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     }
   }
 
+  /** Each parent edge must be visible to the same caller as the rest of the chain. */
+  private class GraphChain(
+    val graphs: List<KaGraphDeclaration>,
+    val dynamicGraph: DynamicGraphCall?,
+  )
+
   private fun buildContexts(
     session: BindingResolutionSession,
     graph: KaGraphDeclaration,
   ): List<GraphContext> {
-    return buildList {
-      for ((chainIndex, chain) in buildChains(session, graph, visited = setOf(graph)).withIndex()) {
-        checkCanceledEvery(chainIndex)
-        add(buildContext(session, chain, dynamicGraph = null))
-        val root = chain.last()
-        val rootReference =
-          root.classId?.let { classId -> GraphReference(classId, root.pointer.virtualFile) }
-        for ((dynamicIndex, dynamicGraph) in
-          rootReference?.let(lookups.dynamicGraphsByTarget::get).orEmpty().withIndex()) {
-          checkCanceledEvery(dynamicIndex)
-          add(buildContext(session, chain, dynamicGraph))
-        }
+    val chains = buildChains(session, graph, visited = setOf(graph))
+    return chains
+      .mapIndexed { index, chain ->
+        checkCanceledEvery(index)
+        session.reuseExactContext(buildContext(session, chain.graphs, chain.dynamicGraph))
       }
-    }
+      .toList()
   }
 
-  private fun buildChains(
-    session: BindingResolutionSession,
+  /** Match the exact root declaration even when two modules declare the same class name. */
+  private fun dynamicGraphsFor(root: KaGraphDeclaration): List<DynamicGraphCall> {
+    val classId = root.classId ?: return emptyList()
+    val reference = GraphReference(classId, root.pointer.virtualFile)
+    return lookups.dynamicGraphsByTarget[reference].orEmpty()
+  }
+
+  /** A contributed factory is a candidate until the root's compilation selects it. */
+  private fun potentialParentsOf(
     graph: KaGraphDeclaration,
     visited: Set<KaGraphDeclaration>,
-  ): List<List<KaGraphDeclaration>> {
-    if (!graph.isExtension) return listOf(listOf(graph))
+  ): Set<KaGraphDeclaration> {
+    if (!graph.isExtension) {
+      return emptySet()
+    }
 
     val parents = linkedSetOf<KaGraphDeclaration>()
     for ((referenceIndex, reference) in graph.selfReferences.withIndex()) {
@@ -1041,42 +1093,93 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       for ((candidateIndex, candidate) in
         lookups.potentialParentsByReference[reference].orEmpty().withIndex()) {
         checkCanceledEvery(candidateIndex)
-        if (candidate !in visited) parents += candidate
+        if (candidate !in visited) {
+          parents += candidate
+        }
       }
     }
-    if (parents.isEmpty()) return listOf(listOf(graph))
 
-    val chains = mutableListOf<List<KaGraphDeclaration>>()
-    for (parent in parents) {
+    return parents
+  }
+
+  /** Check the selected parent surface in the module that will create the extension. */
+  private fun canCreateExtension(
+    session: BindingResolutionSession,
+    parentChain: List<KaGraphDeclaration>,
+    dynamicGraph: DynamicGraphCall?,
+    extension: KaGraphDeclaration,
+  ): Boolean {
+    val view = graphResolutionView(session, parentChain.last(), dynamicGraph) ?: return false
+    val visible =
+      isVisibleFrom(
+        extension.pointer,
+        extension.sourceIdentity,
+        null,
+        view.module,
+        view.resolutionScope,
+      )
+    if (!visible) {
+      return false
+    }
+
+    val parent = selectedGraphComposition(session, parentChain, view.module, view.resolutionScope)
+    return parent.composition.extensionCreations.any(extension.selfReferences::contains)
+  }
+
+  /** Start each dynamic variant at the root so its caller decides every edge below it. */
+  private fun buildChains(
+    session: BindingResolutionSession,
+    graph: KaGraphDeclaration,
+    visited: Set<KaGraphDeclaration>,
+    path: GraphPath? = null,
+  ): Sequence<GraphChain> = sequence {
+    // Each visited declaration accounts for one path segment.
+    val parentId = path?.segments?.getOrNull(visited.size)
+    val atRequestedRoot = path != null && parentId == null
+
+    // Probe all parents at the requested root to rule out a truncated extension path.
+    val parentPath = path.takeUnless { atRequestedRoot }
+    var hasParent = false
+
+    for (parent in potentialParentsOf(graph, visited)) {
       ProgressManager.checkCanceled()
-      val parentChains = buildChains(session, parent, visited + parent)
-      for ((chainIndex, parentChain) in parentChains.withIndex()) {
-        checkCanceledEvery(chainIndex)
-        val root = parentChain.last()
-        val view = session.resolutionViewFor(root.sourceIdentity, root.pointer) ?: continue
-        if (
-          !isVisibleFrom(
-            graph.pointer,
-            graph.sourceIdentity,
-            null,
-            view.module,
-            view.resolutionScope,
-          )
-        )
+      if (parentId != null && parent.declarationId != parentId) {
+        continue
+      }
+
+      val parentChains = buildChains(session, parent, visited + parent, parentPath)
+
+      for ((index, chain) in parentChains.withIndex()) {
+        checkCanceledEvery(index)
+        if (!canCreateExtension(session, chain.graphs, chain.dynamicGraph, graph)) {
           continue
-        val composition =
-          selectedGraphComposition(
-              session,
-              parentChain,
-              view.module,
-              view.resolutionScope,
-            )
-            .composition
-        if (composition.extensionCreations.none(graph.selfReferences::contains)) continue
-        chains += listOf(graph) + parentChain
+        }
+
+        if (atRequestedRoot) {
+          return@sequence
+        }
+
+        hasParent = true
+        yield(GraphChain(listOf(graph) + chain.graphs, chain.dynamicGraph))
       }
     }
-    return chains.ifEmpty { listOf(listOf(graph)) }
+
+    if (hasParent || parentId != null) {
+      return@sequence
+    }
+
+    // An extension without a visible parent still has a standalone context.
+    val root = listOf(graph)
+    if (path?.dynamicGraphId == null) {
+      yield(GraphChain(root, dynamicGraph = null))
+    }
+
+    for ((index, dynamicGraph) in dynamicGraphsFor(graph).withIndex()) {
+      checkCanceledEvery(index)
+      if (path == null || path.dynamicGraphId == dynamicGraph.id) {
+        yield(GraphChain(root, dynamicGraph))
+      }
+    }
   }
 
   private fun buildContext(
@@ -1329,7 +1432,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
           ancestorSegments,
           context.dynamicGraph?.id,
         )
-      val ancestorContext = findContext(session, ancestorPath) ?: continue
+      val ancestorContext = session.findContext(ancestorPath) ?: continue
       val ancestorQueryContext = queryContext(session, ancestorContext) ?: continue
       val ancestorStructure = structureFor(session, ancestorQueryContext)
       for ((candidateIndex, binding) in candidates.withIndex()) {

@@ -92,6 +92,14 @@ Changelog
 - **[IDEA]** Report graph accessors that expose a `@GraphPrivate` binding.
 - **[IDEA]** Check provider scopes declared on property getters.
 - **[IDEA]** Resolve `@field:` qualifiers on providers and injected properties.
+- **[IDEA]** Fix `replaces` hiding a binding outside the replacement’s scope.
+- **[IDEA]** Clear stale Metro labels in Find Usages after source edits and graph refreshes.
+- **[IDEA]** Fix duplicate providers when a library contributes a binding container to multiple scopes in a graph.
+- **[IDEA]** Fix false unused warnings for graph lifecycle callbacks and Dagger’s `@BindsOptionalOf` declarations.
+- **[IDEA]** Fix the IDE losing the non-null constraint on `T & Any` in contributions from compiled libraries.
+- **[IDEA]** Recognize graph annotation type aliases in the graph browser and the Validate Metro Graph action.
+- **[IDEA]** Fix false missing-binding errors on getters annotated with `@get:OptionalBinding`.
+- **[IDEA]** Show and validate extensions contributed in the module that creates a dynamic graph.
 - **[IDEA]** Fix incorrect derived bindings when modules define the same type with different supertypes.
 - **[IDEA]** Invalid Metro options in one module no longer block indexing in other modules.
 - **[IDEA]** Keep array component types and dimensions when matching qualifiers and map keys.

@@ -35,10 +35,13 @@ import dev.zacsweers.metro.idea.model.BindingIndexBuilder
 import dev.zacsweers.metro.idea.model.ConsumerEntry
 import dev.zacsweers.metro.idea.model.ContributionEntry
 import dev.zacsweers.metro.idea.model.GraphDeclarationId
+import dev.zacsweers.metro.idea.model.GraphPath
 import dev.zacsweers.metro.idea.model.HintAvailability
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.sourcePointerIdentity
 import dev.zacsweers.metro.idea.navigation.metroEditorTargets
+import dev.zacsweers.metro.idea.toolwindow.MetroTreeNode
+import dev.zacsweers.metro.idea.toolwindow.MetroTreeStructure
 import java.util.IdentityHashMap
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.atomic.AtomicBoolean
@@ -1817,6 +1820,122 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
         .diagnostics
         .isEmpty(),
     )
+  }
+
+  fun testDynamicGraphIncludesOnlyExtensionsVisibleToItsCaller() {
+    fixture.addFileToProject(
+      "library/lib/Root.kt",
+      """
+      package lib
+
+      import dev.zacsweers.metro.*
+
+      @DependencyGraph(AppScope::class)
+      interface Root {
+        val value: String
+
+        @Provides fun provideReal(): String = "real"
+      }
+
+      @BindingContainer
+      object FakeBindings {
+        @Provides fun provideFake(): String = "fake"
+      }
+      """
+        .trimIndent(),
+    )
+
+    fun addCaller(module: String): KtFile {
+      return fixture.addFileToProject(
+        "$module/$module/Caller.kt",
+        """
+        package $module
+
+        import dev.zacsweers.metro.*
+        import lib.*
+
+        val graph = createDynamicGraph<Root>(FakeBindings)
+        """
+          .trimIndent(),
+      ) as KtFile
+    }
+
+    val app = addCaller("app")
+    val sibling = addCaller("bridge")
+    val childFile =
+      fixture.addFileToProject(
+        "app/app/Child.kt",
+        """
+        package app
+
+        import dev.zacsweers.metro.*
+
+        @GraphExtension
+        interface Child {
+          val value: String
+
+          @GraphExtension.Factory
+          @ContributesTo(AppScope::class)
+          interface Factory {
+            fun createChild(): Child
+          }
+        }
+        """
+          .trimIndent(),
+      ) as KtFile
+    val documents = PsiDocumentManager.getInstance(fixture.project)
+    val service = fixture.project.service<MetroResolutionService>()
+    val validation = fixture.project.service<MetroGraphValidationService>()
+    val tree = MetroTreeStructure(fixture.project) { "" }
+
+    fun checkPaths(expectedDiagnostics: List<MetroDiagnosticId>) {
+      documents.commitAllDocuments()
+      IndexingTestUtil.waitUntilIndexesAreReady(fixture.project)
+      val index = service.awaitIndex(app)
+      val root = index.graphs.single { it.name == "Root" }
+      val child = index.graphs.single { it.name == "Child" }
+      val roots = index.contextsFor(root)
+      assertEquals(
+        setOf(null, app.virtualFile, sibling.virtualFile),
+        roots.mapTo(mutableSetOf()) { it.path.dynamicGraphId?.callerFile },
+      )
+
+      val caller = roots.single { it.path.dynamicGraphId?.callerFile == app.virtualFile }
+      val path =
+        GraphPath(listOf(child.declarationId, root.declarationId), caller.path.dynamicGraphId)
+      assertEquals(listOf(child), index.extensionsOf(checkNotNull(index.queryContext(caller))))
+      val rows = tree.getChildElements(tree.rootElement).filterIsInstance<MetroTreeNode.Graph>()
+      assertEquals(listOf(path), rows.filter { it.graph == child }.map { it.context.path })
+
+      val session = index.createResolutionSession()
+      val context = checkNotNull(session.findContext(path))
+      val value = childFile.declarationsIncludingNested().property("value")
+      val consumer = checkNotNull(index.consumerEntryAt(value))
+      val bindings = session.bindingsFor(consumer, checkNotNull(session.queryContext(context)))
+      val provider = bindings.single().pointer.element as KtNamedDeclaration
+      assertEquals("provideFake", provider.name)
+
+      for (other in roots - caller) {
+        assertNull(session.findContext(path.copy(dynamicGraphId = other.path.dynamicGraphId)))
+        assertTrue(session.extensionContextsOf(other).isEmpty())
+      }
+
+      val results = validation.validateWithExtensions(app, root)
+      val rootDiagnostics = roots.associate { it.path to emptyList<MetroDiagnosticId>() }
+      val diagnostics = results.associate { result ->
+        result.context.path to result.requireCompleted().diagnostics.map { it.id }
+      }
+      assertEquals(rootDiagnostics + (path to expectedDiagnostics), diagnostics)
+    }
+
+    checkPaths(emptyList())
+
+    // Only the app's dynamic child should report the new missing binding after a refresh.
+    val document = checkNotNull(documents.getDocument(childFile))
+    WriteCommandAction.runWriteCommandAction(fixture.project) {
+      document.insertString(document.text.lastIndexOf('}'), "  val missing: Int\n")
+    }
+    checkPaths(listOf(MetroDiagnosticId.MISSING_BINDING))
   }
 
   fun testDynamicGraphCannotEnableRanksForLibraryContributions() {

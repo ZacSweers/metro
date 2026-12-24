@@ -13,7 +13,6 @@ import com.intellij.psi.search.GlobalSearchScope
 import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.MetroOptions
-import dev.zacsweers.metro.compiler.flatMapToSet
 import dev.zacsweers.metro.idea.PLUGIN_ID
 import dev.zacsweers.metro.idea.annotationScopeKeys
 import dev.zacsweers.metro.idea.classLiteralClassId
@@ -29,8 +28,10 @@ import dev.zacsweers.metro.idea.model.GraphReference
 import dev.zacsweers.metro.idea.model.HintAvailability
 import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.model.KaGraphDeclaration
+import dev.zacsweers.metro.idea.model.KaTypeKey
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.KaPlatformInterface
+import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.analyze
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotationValue
@@ -51,6 +52,7 @@ import org.jetbrains.kotlin.psi.KtCallableDeclaration
 import org.jetbrains.kotlin.psi.KtClassOrObject
 import org.jetbrains.kotlin.psi.KtElement
 import org.jetbrains.kotlin.psi.KtNamedFunction
+import org.jetbrains.kotlin.psi.KtObjectDeclaration
 
 /** Reads binary contribution declarations before their graph members seed dependency lookup. */
 internal class LibraryContributionScanner(
@@ -63,6 +65,9 @@ internal class LibraryContributionScanner(
   private val pointerManager = SmartPointerManager.getInstance(project)
   private val processedLibraryContributionScopes = hashSetOf<ContributionHintId>()
   private val scannedScopes = hashSetOf<ClassId>()
+
+  // Discovery owns these sets until it publishes the bindings from all hint batches.
+  private val publicContainerScopes = mutableMapOf<GraphDeclarationId, MutableSet<ClassId>>()
 
   /**
    * Each hint owns its visibility checks and extracted metadata. The caller merges successful reads
@@ -91,7 +96,9 @@ internal class LibraryContributionScanner(
       if (!processedLibraryContributionScopes.add(id)) {
         continue
       }
+
       bindings += hint.metadata.bindings
+      addContainerMembers(id, hint.containerMembers, bindings)
       contributions += hint.metadata.contributions
       graphInterfaces += hint.metadata.graphInterfaces
       references += hint.references
@@ -101,6 +108,33 @@ internal class LibraryContributionScanner(
       references,
       dependencies.build(),
     )
+  }
+
+  /** Public hints share one set of container members. Each hint keeps its own replacements. */
+  private fun addContainerMembers(
+    id: ContributionHintId,
+    members: List<GraphInterfaceBinding>,
+    bindings: MutableList<KaBinding>,
+  ) {
+    if (members.isEmpty()) {
+      return
+    }
+
+    val scopes = publicContainerScopes.getOrPut(id.declaration, ::linkedSetOf)
+    scopes += id.scopeId
+    if (scopes.size > 1) {
+      return
+    }
+
+    for (member in members) {
+      ProgressManager.checkCanceled()
+      bindings +=
+        member.data.toKaBinding(
+          member.pointer,
+          originClassId = id.declaration.classId,
+          contributionScopes = scopes,
+        )
+    }
   }
 
   /**
@@ -241,12 +275,14 @@ internal class LibraryContributionScanner(
           GraphDeclarationId(classSymbol.classId, ktClass.containingFile.virtualFile),
           scopeId,
         )
+      val containerMembers = mutableListOf<GraphInterfaceBinding>()
       fun captured(): CapturedHint =
         CapturedHint(
           id,
           LibraryContributions(bindings, contributions, graphInterfaces),
           references,
           dependencies.build(),
+          containerMembers,
         )
 
       // Contribution-provider containers carry @Origin pointing back at the real contributing
@@ -258,22 +294,24 @@ internal class LibraryContributionScanner(
       val contributionAnchor = originPsi ?: ktClass
 
       val contributedClassId = originClassId ?: ktClass.getClassId()
-      val classReplaces =
-        classSymbol.annotations
-          .filter { it.classId in options.allContributesAnnotations }
-          .flatMapToSet { classListArgument(it, "replaces") }
       val originSymbol =
         if (originPsi != null && originPsi != ktClass) {
           originPsi.symbol as? KaNamedClassSymbol
         } else {
-          classSymbol
+          null
         }
-      val contributionReplaces =
-        originSymbol
-          ?.annotations
-          ?.filter { it.classId in options.allContributesAnnotations }
-          ?.flatMapToSet { classListArgument(it, "replaces") }
-          .orEmpty() + classReplaces
+
+      // Each hint represents one scope on both the container and its origin.
+      val classReplaces = classSymbol.replacementsByScope(options)[scopeId].orEmpty()
+      val originReplaces = originSymbol?.replacementsByScope(options)?.get(scopeId).orEmpty()
+      val replacementsByScope =
+        if (classReplaces.isEmpty() && originReplaces.isEmpty()) {
+          emptyMap()
+        } else {
+          mapOf(scopeId to (classReplaces + originReplaces))
+        }
+
+      val hintScopes = setOf(scopeId)
       val childType =
         if (classSymbol.hasAnyAnnotation(options.graphExtensionFactoryAnnotations)) {
           graphExtensionFactoryTarget(contributedType, options, recordFile)
@@ -281,14 +319,15 @@ internal class LibraryContributionScanner(
           null
         }
       val childReference = childType?.graphReference()
+      val contributingClass = originSymbol ?: classSymbol
       val contribution =
         ContributionEntry(
           pointerManager.createSmartPsiElementPointer(contributionAnchor),
-          setOf(scopeId),
+          hintScopes,
           contributedClassId,
           hintAvailability,
-          kind = (originSymbol ?: classSymbol).contributionKind(options),
-          replaces = contributionReplaces,
+          kind = contributingClass.contributionKind(options),
+          replacementsByScope = replacementsByScope,
           graphExtension = childReference,
           originClassIds = originClassIds,
         )
@@ -335,18 +374,32 @@ internal class LibraryContributionScanner(
           continue
         }
 
+        if (data.contributionScopes.isNotEmpty() && scopeId !in data.contributionScopes) {
+          continue
+        }
+
         bindings +=
           data.toKaBinding(
             ptr(ktClass),
             originClassId = data.originClassId ?: contributedClassId,
             replaces = data.replaces + classReplaces,
-            contributionScopes = data.contributionScopes.ifEmpty { setOf(scopeId) },
+            contributionScopes = hintScopes,
             hintAvailability = hintAvailability,
           )
       }
 
+      // Restricted hints and generated providers have their own visibility or scope rules.
+      val isPublicContainer = hintAvailability == null && originClassId == null
+      val shareMembers =
+        isPublicContainer && contribution.kind == ContributionEntry.Kind.BINDING_CONTAINER
+
       for (holder in memberHolders) {
         ProgressManager.checkCanceled()
+
+        // The container also owns its companion's providers.
+        val isCompanion = holder is KtObjectDeclaration && holder.isCompanion()
+        val belongsToContainer = holder == ktClass || isCompanion
+
         val staticMembers =
           (holder.symbol as? KaNamedClassSymbol)
             ?.staticDeclaredMemberScope
@@ -356,23 +409,36 @@ internal class LibraryContributionScanner(
         val members =
           (holder.declarations.filterIsInstance<KtCallableDeclaration>() + staticMembers).distinct()
         for (member in members) {
+          val memberSymbol = member.symbol
           val marker =
-            member.symbol.annotations.singleOrNull {
-              it.classId == MetroClassIds.metroContribution
-            }
+            memberSymbol.annotations.singleOrNull { it.classId == MetroClassIds.metroContribution }
           if (marker != null && scopeId !in annotationScopeKeys(marker)) {
             continue
           }
 
+          val isContainerMember = belongsToContainer && marker == null
           for (data in member.bindingData(this, options, recordFile)) {
+            if (shareMembers && isContainerMember) {
+              containerMembers += GraphInterfaceBinding(ptr(member), data)
+              continue
+            }
+
+            val key =
+              if (marker != null && memberSymbol is KaNamedFunctionSymbol) {
+                contributionKey(data.key, memberSymbol, contributingClass)
+              } else {
+                data.key
+              }
+
             bindings +=
               data.toKaBinding(
                 ptr(member),
+                key = key,
                 originClassId = contributedClassId,
                 implementationName =
                   data.implementationName ?: originClassId?.shortClassName?.asString(),
                 replaces = classReplaces,
-                contributionScopes = setOf(scopeId),
+                contributionScopes = hintScopes,
                 priority = marker?.intArgument("priority") ?: data.priority,
                 isClassContribution = marker != null || data.isClassContribution,
                 hintAvailability = hintAvailability,
@@ -382,6 +448,33 @@ internal class LibraryContributionScanner(
       }
       captured()
     }
+
+  /**
+   * Binary aliases and providers can lose `T & Any`. The contributing class keeps it on the
+   * supertype. Use the generated function's type parameters so its dependencies still match.
+   */
+  private fun KaSession.contributionKey(
+    declared: KaTypeKey,
+    function: KaNamedFunctionSymbol,
+    origin: KaNamedClassSymbol,
+  ): KaTypeKey {
+    val parameters = function.typeParameters
+    if (parameters.isEmpty() || parameters.size != origin.typeParameters.size) {
+      return declared
+    }
+
+    val target = declared.type.classId ?: return declared
+    val supertype =
+      origin.superTypes.singleOrNull { (it.fullyExpandedType as? KaClassType)?.classId == target }
+        ?: return declared
+
+    val substitutions =
+      origin.typeParameters.zip(parameters) { parameter, generated ->
+        parameter to typeCreator.typeParameterType(generated)
+      }
+    val type = createSubstitutor(substitutions.toMap()).substitute(supertype)
+    return typeKey(type, declared.qualifier)
+  }
 
   /**
    * Public hints stop at the first module containing the declaration. Internal/private hints retain
@@ -449,6 +542,7 @@ internal class LibraryContributionScanner(
     val metadata: LibraryContributions,
     val references: List<LibraryGraphRequest>,
     val dependencies: SourceClassDependencies,
+    val containerMembers: List<GraphInterfaceBinding> = emptyList(),
   )
 }
 
