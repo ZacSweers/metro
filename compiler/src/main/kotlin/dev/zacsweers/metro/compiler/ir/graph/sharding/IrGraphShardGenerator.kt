@@ -29,8 +29,9 @@ import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.types.IrType
-import org.jetbrains.kotlin.ir.types.typeWith
+import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.addChild
+import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.name.Name
@@ -111,6 +112,7 @@ internal class IrGraphShardGenerator(
         graphClass.addShardClass(
           classNameAllocator.newName("Shard${index + 1}").asName(),
           index in exposedShards,
+          copyGraphParameters = graphClass.typeParameters.isNotEmpty(),
         )
       }
     val shards = layouts.mapIndexed { index, layout ->
@@ -137,7 +139,8 @@ internal class IrGraphShardGenerator(
     bindings: BindingPropertyContext,
   ): Shard {
     val fieldName = propertyNameAllocator.newName("shard${index + 1}").asName()
-    val field = graphClass.addReference(fieldName, typeWith())
+    val shardType = symbol.typeWithParameters(graphClass.typeParameters)
+    val field = graphClass.addReference(fieldName, shardType)
     val names =
       NameAllocator(mode = NameAllocator.Mode.COUNT).apply {
         reserveName(MetroIds.StringNames.GRAPH)
@@ -226,7 +229,11 @@ internal class IrGraphShardGenerator(
 
 /** Creates the nested class shared by the property and multibinding shard generators. */
 context(context: IrMetroContext)
-internal fun IrClass.addShardClass(shardName: Name, exposed: Boolean): IrClass {
+internal fun IrClass.addShardClass(
+  shardName: Name,
+  exposed: Boolean,
+  copyGraphParameters: Boolean = false,
+): IrClass {
   val graphClass = this
   return context.irFactory
     .buildClass {
@@ -241,6 +248,12 @@ internal fun IrClass.addShardClass(shardName: Name, exposed: Boolean): IrClass {
     }
     .apply {
       superTypes = listOf(context.irBuiltIns.anyType)
+
+      // Static helpers own their type parameters.
+      if (copyGraphParameters) {
+        typeParameters = copyTypeParametersFrom(graphClass)
+      }
+
       createThisReceiverParameter()
       parent = graphClass
       graphClass.addChild(this)

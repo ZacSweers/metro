@@ -220,8 +220,8 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     get() = lookups.genericBindingsByRawKey.isNotEmpty()
 
   /**
-   * Derived bindings by generic declaration and requested key, with bounds checked from snapshots
-   * only. Matching is pure, so every query for the same pair shares one binding object.
+   * Requests for the same generic declaration and key share one binding when their recorded
+   * hierarchies agree. Only snapshot matches belong in this index.
    */
   private val derivedBindings = ConcurrentHashMap<DerivedBindingCacheKey, DerivedBindingResult>()
 

@@ -5,6 +5,7 @@ package dev.zacsweers.metro.idea
 import com.intellij.openapi.application.readAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.service
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.module.Module
 import com.intellij.openapi.module.ModuleUtilCore
 import com.intellij.openapi.project.Project
@@ -13,6 +14,7 @@ import com.intellij.psi.PsiElement
 import com.intellij.psi.util.CachedValueProvider
 import com.intellij.psi.util.CachedValuesManager
 import dev.zacsweers.metro.compiler.MetroClassIds
+import dev.zacsweers.metro.compiler.MetroOption
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.circuit.CircuitClassIds
 import java.util.concurrent.atomic.AtomicReference
@@ -126,11 +128,7 @@ class MetroIdeProjectService(
     val modificationCountBefore = settingsTracker.modificationCount
     val state =
       CachedValuesManager.getManager(project).getCachedValue(module) {
-        val optionStrings = module.metroPluginOptionStrings()
-        CachedValueProvider.Result.create(
-          MetroIdeModuleState(parseMetroOptions(optionStrings), optionStrings),
-          settingsTracker,
-        )
+        CachedValueProvider.Result.create(module.readMetroState(), settingsTracker)
       }
     val modificationCountAfter = settingsTracker.modificationCount
     if (modificationCountBefore == modificationCountAfter) {
@@ -239,16 +237,32 @@ private fun Module.metroPluginOptionStrings(): List<String> {
     .sorted()
 }
 
-private fun parseMetroOptions(optionStrings: List<String>): MetroOptions {
-  val arguments = optionStrings.mapNotNull { argument ->
+/** Skip a misconfigured module until the settings tracker invalidates its cached state. */
+private fun Module.readMetroState(): MetroIdeModuleState {
+  val optionStrings = metroPluginOptionStrings()
+  val builder = MetroOptions.builder()
+  for (argument in optionStrings) {
     val option = argument.removePrefix(METRO_PLUGIN_OPTION_PREFIX)
     val key = option.substringBefore('=', missingDelimiterValue = "")
     if (key.isEmpty()) {
-      return@mapNotNull null
+      continue
     }
 
-    key to option.substringAfter('=')
+    try {
+      builder.applyRawOption(key, option.substringAfter('='))
+    } catch (failure: RuntimeException) {
+      // The alias parser unpacks each entry as a pair.
+      val missingAliasTarget =
+        key == MetroOption.COMPILER_VERSION_ALIASES.raw.name && failure is IndexOutOfBoundsException
+      if (failure !is IllegalArgumentException && !missingAliasTarget) {
+        throw failure
+      }
+
+      logger<MetroIdeProjectService>()
+        .warn("Metro disabled for module '$name' because option '$key' is invalid.")
+      return DEFAULT_METRO_IDE_STATE
+    }
   }
 
-  return MetroOptions.buildOptions { applyRawOptions(arguments) }
+  return MetroIdeModuleState(builder.build(), optionStrings)
 }

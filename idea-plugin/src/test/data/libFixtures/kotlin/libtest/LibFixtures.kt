@@ -94,6 +94,20 @@ interface LibAnalytics
 /** Exercises annotation defaults when the qualifier declaration is only available as a binary. */
 @Qualifier annotation class LibEndpoint(val name: String = "main", val version: Int = 1)
 
+/** The nested declarations must retain their containing class in binary defaults. */
+class LibOptions {
+  enum class Mode { DEBUG, RELEASE }
+  class Target
+  annotation class Tag(val name: String, val version: Int = 1)
+}
+
+@Qualifier
+annotation class LibRoute(
+  val mode: LibOptions.Mode = LibOptions.Mode.DEBUG,
+  val target: KClass<*> = LibOptions.Target::class,
+  val tags: Array<LibOptions.Tag> = [LibOptions.Tag("first"), LibOptions.Tag("second")],
+)
+
 /** Resolvable on demand as a constructor-injected library class. */
 @Inject @SingleIn(AppScope::class) class LibHttpClient
 

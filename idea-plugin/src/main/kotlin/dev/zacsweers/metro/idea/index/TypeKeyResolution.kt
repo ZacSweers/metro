@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.idea.index
 
+import com.intellij.psi.PsiFile
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.graph.buildWrappedType
@@ -31,6 +32,7 @@ import org.jetbrains.kotlin.analysis.api.symbols.KaClassKind
 import org.jetbrains.kotlin.analysis.api.symbols.KaClassLikeSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaNamedClassSymbol
 import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolModality
+import org.jetbrains.kotlin.analysis.api.symbols.KaSymbolOrigin
 import org.jetbrains.kotlin.analysis.api.types.KaClassErrorType
 import org.jetbrains.kotlin.analysis.api.types.KaClassType
 import org.jetbrains.kotlin.analysis.api.types.KaDefinitelyNotNullType
@@ -103,10 +105,12 @@ internal fun KaSession.optionalTypeKey(
  * [captureHierarchy] also records a [KaTypeHierarchy] for each class type in [type], at every
  * depth. Derived bindings read it to check type parameter bounds after the session ends. It walks
  * each class type's supertypes, so callers only ask for it when derived bindings are enabled.
+ * [onDeclarationFile] lets the requesting shard track the source declarations read on that walk.
  */
 internal fun KaSession.typeSnapshot(
   type: KaType,
   captureHierarchy: Boolean = false,
+  onDeclarationFile: ((PsiFile) -> Unit)? = null,
 ): KaTypeSnapshot {
   val expanded = type.fullyExpandedType
   val classType = expanded as? KaClassType
@@ -114,7 +118,7 @@ internal fun KaSession.typeSnapshot(
 
   val hierarchy =
     if (captureHierarchy && classType != null) {
-      typeHierarchy(classType)
+      typeHierarchy(classType, onDeclarationFile)
     } else {
       null
     }
@@ -128,7 +132,7 @@ internal fun KaSession.typeSnapshot(
       when (argument) {
         is KaTypeArgumentWithVariance ->
           KaTypeArgumentSnapshot.Typed(
-            typeSnapshot(argument.type, captureHierarchy),
+            typeSnapshot(argument.type, captureHierarchy, onDeclarationFile),
             argument.variance,
           )
         else -> KaTypeArgumentSnapshot.Star
@@ -147,9 +151,33 @@ internal fun KaSession.typeSnapshot(
 }
 
 /** Records what a later subtype check on [type] needs. See [KaTypeHierarchy]. */
-private fun KaSession.typeHierarchy(type: KaClassType): KaTypeHierarchy {
+private fun KaSession.typeHierarchy(
+  type: KaClassType,
+  onDeclarationFile: ((PsiFile) -> Unit)?,
+): KaTypeHierarchy {
+  fun recordDeclaration(candidate: KaType) {
+    if (onDeclarationFile == null) {
+      return
+    }
+
+    val symbol = (candidate as? KaClassType)?.symbol ?: return
+    if (symbol.origin == KaSymbolOrigin.LIBRARY || symbol.origin == KaSymbolOrigin.JAVA_LIBRARY) {
+      return
+    }
+
+    symbol.psi?.containingFile?.let(onDeclarationFile)
+  }
+
+  recordDeclaration(type)
+
   // Supertype snapshots don't capture a hierarchy, which keeps this from recursing forever.
-  val supertypes = type.allSupertypes.map { supertype -> typeSnapshot(supertype) }.toList()
+  val supertypes =
+    type.allSupertypes
+      .map { supertype ->
+        recordDeclaration(supertype)
+        typeSnapshot(supertype)
+      }
+      .toList()
   val classSymbol = type.symbol as? KaNamedClassSymbol
   val parameterVariances = classSymbol?.typeParameters.orEmpty().map { it.variance }
   return KaTypeHierarchy(supertypes, parameterVariances)
@@ -325,16 +353,17 @@ internal fun KaSession.contextualTypeKey(
   type: KaType,
   qualifier: KaAnnotationSnapshot?,
   options: MetroOptions,
+  onDeclarationFile: ((PsiFile) -> Unit)? = null,
 ): KaContextualTypeKey {
   val declaredType = type.fullyExpandedType
-  val wrappedType = declaredType.asWrappedType(options)
+  val wrappedType = declaredType.asWrappedType(options, onDeclarationFile)
   val keySnapshot = wrappedType.canonicalType()
   // Canonical and map nodes already hold a snapshot of the full declared type.
   val rawSnapshot =
     when (wrappedType) {
       is WrappedType.Canonical,
       is WrappedType.Map -> keySnapshot
-      else -> typeSnapshot(declaredType, captureHierarchy = options.enableDerivedBindings)
+      else -> typeSnapshot(declaredType, options.enableDerivedBindings, onDeclarationFile)
     }
 
   return KaContextualTypeKey(
@@ -345,7 +374,10 @@ internal fun KaSession.contextualTypeKey(
 }
 
 context(session: KaSession)
-private fun KaType.asWrappedType(options: MetroOptions): WrappedType<KaTypeSnapshot> {
+private fun KaType.asWrappedType(
+  options: MetroOptions,
+  onDeclarationFile: ((PsiFile) -> Unit)?,
+): WrappedType<KaTypeSnapshot> {
   // Navigate over live KaTypes via the shared algorithm, then snapshot each node so the result can
   // outlive the analysis session. Mirrors FirContextualTypeKey/IrContextualTypeKey's asWrappedType.
   val wrapped =
@@ -369,7 +401,7 @@ private fun KaType.asWrappedType(options: MetroOptions): WrappedType<KaTypeSnaps
     )
   // A requested key's type arguments can become a generic provider's type arguments.
   return wrapped.mapTypes {
-    session.typeSnapshot(it, captureHierarchy = options.enableDerivedBindings)
+    session.typeSnapshot(it, options.enableDerivedBindings, onDeclarationFile)
   }
 }
 
@@ -385,6 +417,7 @@ internal fun KaSession.consumedSite(
   type: KaType,
   symbol: KaCallableSymbol,
   options: MetroOptions,
+  onDeclarationFile: ((PsiFile) -> Unit)? = null,
 ): ConsumedSite {
   val returnType = type.fullyExpandedType
   val qualifier = qualifierAnnotation(symbol, options)
@@ -403,7 +436,7 @@ internal fun KaSession.consumedSite(
     return ConsumedSite(contextKey, isAbstractType = false, typeClassId = JAVA_OPTIONAL_CLASS_ID)
   }
 
-  val contextKey = contextualTypeKey(returnType, qualifier, options)
+  val contextKey = contextualTypeKey(returnType, qualifier, options, onDeclarationFile)
   val classSymbol = contextKey.typeKey.type.classId?.let { findClass(it) }
   val isAbstract =
     classSymbol != null &&
@@ -424,17 +457,22 @@ internal fun KaSession.consumedSite(
 internal fun KaSession.dependencyKey(
   symbol: KaCallableSymbol,
   options: MetroOptions,
+  onDeclarationFile: ((PsiFile) -> Unit)? = null,
 ): KaContextualTypeKey {
-  return dependencyKey(symbol.returnType, symbol, options)
+  return dependencyKey(symbol.returnType, symbol, options, onDeclarationFile)
 }
 
-/** Resolves a dependency key using [type] after use-site generic substitution. */
+/**
+ * Resolves a dependency key after use-site substitution. An included container can introduce a
+ * concrete type argument that doesn't appear in the original provider declaration.
+ */
 internal fun KaSession.dependencyKey(
   type: KaType,
   symbol: KaCallableSymbol,
   options: MetroOptions,
+  onDeclarationFile: ((PsiFile) -> Unit)? = null,
 ): KaContextualTypeKey {
-  val site = consumedSite(type, symbol, options)
+  val site = consumedSite(type, symbol, options, onDeclarationFile)
   return site.contextKey.withDefault(symbol.isOptionalConsumer(options))
 }
 
