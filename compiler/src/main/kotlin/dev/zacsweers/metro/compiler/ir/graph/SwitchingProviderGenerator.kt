@@ -184,7 +184,12 @@ internal class SwitchingProviderGenerator(
 
     // The nested class owns its type parameters. Rebind the graph reference and invoke bodies.
     if (graphTypeParameters.isNotEmpty()) {
-      val remapper = typeRemapperFor(graphTypeParameters.map { it.defaultType }, graphOrShardClass)
+      val remapper =
+        typeRemapperFor(
+          graphTypeParameters.map { it.defaultType },
+          graphOrShardClass,
+          expressionGeneratorFactory.node.metroGraphOrFail,
+        )
       switchingClass.remapTypes(remapper)
     }
 
