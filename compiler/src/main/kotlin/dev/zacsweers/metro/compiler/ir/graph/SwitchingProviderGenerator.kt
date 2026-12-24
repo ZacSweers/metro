@@ -247,18 +247,18 @@ internal class SwitchingProviderGenerator(
   /**
    * Adds the `invoke(): T` function that implements Provider<T> or SuspendProvider<T>.
    *
-   * If there are more bindings than [MetroOptions.statementsPerInitFun], bindings are grouped by
-   * their ID divided by that limit. The main function selects one private helper directly to avoid
-   * both JVM method size limits and a linear chain of helper calls.
+   * Divide each ID by [MetroOptions.bindingChunkSize] to select its group. Wide cases can end a
+   * group early. The main function selects one private helper directly to avoid both JVM method
+   * size limits and a linear chain of helper calls.
    */
   private fun IrClass.addInvokeFunction(
     typeParam: IrTypeParameter,
     graphProperty: IrProperty,
     idProperty: IrProperty,
   ) {
-    val chunkSize = options.statementsPerInitFun
+    val chunkSize = options.bindingChunkSize
 
-    if (switchingBindings.size <= chunkSize) {
+    if (switchingBindings.last().id < chunkSize) {
       addMainInvokeFunction(
         bindings = switchingBindings,
         typeParam = typeParam,

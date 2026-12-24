@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir.graph
 
 import androidx.collection.MutableObjectIntMap
+import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -40,7 +41,8 @@ internal class GraphLayout(
 internal class ShardLayout(
   val bindings: List<ShardBinding>,
   val needsGraph: Boolean,
-  val initializeInConstructor: Boolean,
+  val fieldChunks: BindingChunks,
+  val delegateChunks: BindingChunks,
   val synchronous: List<SwitchingBinding>,
   val suspending: List<SwitchingBinding>,
 )
@@ -99,15 +101,72 @@ internal fun ValidationResult.layout(
   )
 }
 
-/** Assign dense IDs after filtering, separately for each generated switch. */
+/**
+ * Keep the configured statement limit and end a group early if the next expression won't fit. Only
+ * that group shrinks. A single large expression can use a whole method.
+ */
+internal class BindingChunks(options: MetroOptions) {
+  private val statementLimit = options.bindingChunkSize
+  private val sizeLimit = options.maxInlineBindingSize
+  private var used = 0
+  private var count = 0
+  private val boundaries = mutableListOf<Int>()
+
+  val fitsInConstructor: Boolean
+    get() = boundaries.isEmpty()
+
+  /** Leave unused IDs at the end of a short group so division still selects the right helper. */
+  fun add(size: Int): Int {
+    var slot = count - (boundaries.lastOrNull() ?: 0)
+    val tooWide = slot > 0 && size > sizeLimit - used
+
+    if (slot == statementLimit || tooWide) {
+      boundaries += count
+      slot = 0
+      used = 0
+    }
+
+    count++
+    used += size
+
+    return boundaries.size * statementLimit + slot
+  }
+
+  /** Apply the same boundaries to the initializer statements in layout order. */
+  fun <T> forEachChunk(items: List<T>, action: (List<T>) -> Unit) {
+    check(items.size == count)
+    var start = 0
+
+    for (end in boundaries) {
+      action(items.subList(start, end))
+      start = end
+    }
+
+    action(items.subList(start, count))
+  }
+}
+
+/** Each generated provider owns an independent series of dense switches. */
+private class SwitchLayout(options: MetroOptions) {
+  val bindings = mutableListOf<SwitchingBinding>()
+  private val chunks = BindingChunks(options)
+
+  fun add(property: ShardBinding): Int {
+    val id = chunks.add(property.expressionSize)
+    bindings += SwitchingBinding(id, property.binding, property.contextKey)
+    return id
+  }
+}
+
+/** Assign IDs after filtering, separately for each generated switch. */
 context(metro: IrMetroContext)
 private fun ValidationResult.shardLayout(
   bindings: List<ShardBinding>,
   collector: BindingPropertyCollector,
   needsGraph: Boolean,
 ): ShardLayout {
-  val synchronous = mutableListOf<SwitchingBinding>()
-  val suspending = mutableListOf<SwitchingBinding>()
+  val synchronous = SwitchLayout(metro.options)
+  val suspending = SwitchLayout(metro.options)
 
   // Assign switch IDs in reverse initialization order within each shard.
   val properties =
@@ -130,19 +189,41 @@ private fun ValidationResult.shardLayout(
             synchronous
           }
 
-        val id = dispatch.size
-        dispatch += SwitchingBinding(id, binding, property.contextKey)
-        property.copy(switchingId = id)
+        property.copy(switchingId = dispatch.add(property))
       }
       .asReversed()
 
-  val fieldCount = properties.count { it.propertyKind == PropertyKind.FIELD }
+  val fieldChunks = BindingChunks(metro.options)
+  val delegateChunks = BindingChunks(metro.options)
+
+  for (property in properties) {
+    if (property.propertyKind != PropertyKind.FIELD) {
+      continue
+    }
+
+    // Only the switch body constructs the value. Its field stores the provider.
+    val size =
+      if (property.switchingId == null) {
+        property.expressionSize
+      } else {
+        1
+      }
+    if (property.isDeferred) {
+      // The field holds a placeholder until the graph installs its delegate.
+      fieldChunks.add(1)
+      delegateChunks.add(size)
+    } else {
+      fieldChunks.add(size)
+    }
+  }
+
   return ShardLayout(
     bindings = properties,
     needsGraph = needsGraph,
-    initializeInConstructor = fieldCount <= metro.options.statementsPerInitFun,
-    synchronous = synchronous,
-    suspending = suspending,
+    fieldChunks = fieldChunks,
+    delegateChunks = delegateChunks,
+    synchronous = synchronous.bindings,
+    suspending = suspending.bindings,
   )
 }
 
@@ -347,6 +428,7 @@ private fun ValidationResult.shardBinding(
     nameHint = binding.nameHint.decapitalizeUS().suffixIfNot(suffix).asName(),
     kind = kind,
     isScoped = binding.isScoped(),
+    expressionSize = property.expressionSize,
   )
 }
 
