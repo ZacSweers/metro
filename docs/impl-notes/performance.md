@@ -416,9 +416,9 @@ A direct request for a multibound `Map<K, Provider<V>>` builds a fresh map on ea
 
 `MetroOptions` applies [`function-chunking-factor`](../performance.md#function-chunking-factor) when it computes the limits that generators read. Serialization and `toBuilder()` use the original inputs so rebuilding the options applies the factor only once.
 
-### Binding expression depth
+### Binding expression depth and size
 
-`BindingExpressionDepthLimiter` inserts uncached helper getters when an eligible binding chain reaches the depth limit. The default is 64 bindings. Graphs with fewer reachable bindings than the effective limit skip the analysis before allocating any limiter state.
+`BindingExpressionDepthLimiter` inserts uncached helper getters when a binding chain reaches the depth limit or an expression grows too large. The default depth limit is 64 bindings. Small graphs skip the analysis if both the number of reachable keys and the total number of inputs fit the limits.
 
 Only ordinary constructor bindings and provided bindings can receive these helper getters. Assisted bindings and other special binding shapes are excluded.
 
@@ -437,7 +437,9 @@ val root: A
   get() = A(B(C(d)))
 ```
 
-The example uses a short chain to show the shape. Real getters are inserted only when a chain reaches the internal depth limit.
+A shallow tree can also exceed the JVM method size limit. Metro counts each occurrence of an inlined expression. A field read costs one unit. Reading a scalar from a provider costs two. Runtime tracing adds code to each constructor call, so the compiler splits traced expressions earlier.
+
+The default size limit is 768 units (about 6 KiB of JVM bytecode). When an expression exceeds the limit, Metro targets one third of the limit per helper. Smaller helpers give R8 more room to inline constructors. The extra getters can increase method count and native code size.
 
 Each getter creates a new value when read. It must not become a backing field because unscoped bindings need to remain unscoped.
 
@@ -485,7 +487,7 @@ private fun init2() {
 
 The short example represents the real 25-initializer limit. Other constructor setup and delegate connections are not included in that count. Cycle delegates are connected only after their required provider fields exist.
 
-`statements-per-init-fun` controls this limit. The same limit also bounds switching-provider dispatch helpers.
+`statements-per-init-fun` sets an upper bound for both initializers and switching-provider dispatch helpers. Metro can use smaller groups when the expressions in a group are large.
 
 ### Multibinding builders
 

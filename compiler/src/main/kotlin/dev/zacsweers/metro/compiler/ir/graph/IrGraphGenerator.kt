@@ -1135,7 +1135,7 @@ internal class IrGraphGenerator(
         shardExprContext
       }
     val fieldInitExprContext =
-      if (shard.layout.initializeInConstructor) {
+      if (shard.layout.fieldChunks.fitsInConstructor) {
         constructorExprContext
       } else {
         shardExprContext
@@ -1170,7 +1170,7 @@ internal class IrGraphGenerator(
       }
 
     trace("Generate shard chunking") {
-      if (shard.isGraphAsShard && shard.layout.initializeInConstructor) {
+      if (shard.isGraphAsShard && shard.layout.fieldChunks.fitsInConstructor) {
         // A small graph can use final fields with their own initializers.
         for ((property, init) in shardPropertyInitializers) {
           property.initFinal { init(thisReceiverParameter) }
@@ -1184,18 +1184,14 @@ internal class IrGraphGenerator(
               }
             }
           }
-        shard.addInitializers(
-          assignments,
-          statements,
-          inConstructor = shard.layout.initializeInConstructor,
-        )
+        shard.addInitializers(assignments, statements, shard.layout.fieldChunks)
       }
 
       // Install delegates last because each one can read any field in the shard.
       if (shardDeferredProperties.isNotEmpty()) {
-        val delegatesInConstructor = shardDeferredProperties.size <= options.statementsPerInitFun
+        val chunks = shard.layout.delegateChunks
         val delegateContext =
-          if (delegatesInConstructor) {
+          if (chunks.fitsInConstructor) {
             constructorExprContext
           } else {
             shardExprContext
@@ -1208,7 +1204,7 @@ internal class IrGraphGenerator(
             expressionGeneratorFactory,
           )
         }
-        shard.addInitializers(delegates, statements, inConstructor = delegatesInConstructor)
+        shard.addInitializers(delegates, statements, chunks)
       }
     }
 
@@ -1412,16 +1408,16 @@ internal class IrGraphGenerator(
   private fun Shard.addInitializers(
     statements: List<InitStatement>,
     constructor: MutableList<InitStatement>,
-    inConstructor: Boolean,
+    chunks: BindingChunks,
   ) {
-    if (inConstructor) {
+    if (chunks.fitsInConstructor) {
       constructor += statements
       return
     }
 
     // Init functions share the shard's name allocator with multibinding helpers.
     val names = functionNamesFor(shardClass)
-    for (chunk in statements.chunked(options.statementsPerInitFun)) {
+    chunks.forEachChunk(statements) { chunk ->
       val init =
         shardClass.addFunction(
           names.newName("init"),
