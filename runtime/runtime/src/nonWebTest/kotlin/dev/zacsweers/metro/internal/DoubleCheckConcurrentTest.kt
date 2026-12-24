@@ -104,6 +104,27 @@ class DoubleCheckConcurrentTest {
     assertEquals(2, values.size)
   }
 
+  @Test
+  fun switchingProvidersInitializeOncePerId() = runBlocking {
+    val mutex = Mutex(locked = true)
+    val delegates = List(2) { CoroutineLatchedProvider(mutex) }
+    val dispatcher = SwitchingProvider { id -> delegates[id]() }
+    val providers =
+      delegates.indices.map { id -> DoubleCheck.switchingProvider<Any>(dispatcher, id) }
+
+    val results = List(20) { i -> async(Dispatchers.Default) { providers[i % providers.size]() } }
+
+    mutex.unlock()
+    val values = results.awaitAll()
+
+    for ((index, value) in values.withIndex()) {
+      assertSame(values[index % providers.size], value)
+    }
+
+    assertEquals(listOf(1, 1), delegates.map { it.provisions.load() })
+    assertEquals(providers.size, values.toSet().size)
+  }
+
   class CoroutineLatchedProvider(private val mutex: Mutex) : Provider<Any> {
     val provisions = AtomicInt(0)
 

@@ -28,7 +28,7 @@ public class DoubleCheck<T> private constructor(provider: Provider<T>) :
     @JvmStatic
     @JsStatic
     public fun <P : Provider<T>, T> provider(delegate: P): Provider<T> {
-      if (delegate is DoubleCheck<*>) {
+      if (delegate is DoubleCheck<*> || delegate is DoubleCheckSwitchingProvider<*>) {
         /*
          * This should be a rare case, but if we have a scoped @Binds that delegates to a scoped
          * binding, we shouldn't cache the value again.
@@ -46,12 +46,19 @@ public class DoubleCheck<T> private constructor(provider: Provider<T>) :
         @Suppress("UNCHECKED_CAST") val lazy = provider as Lazy<T>
         // Avoids memoizing a value that is already memoized.
         // NOTE: There is a pathological case where Provider<P> may implement Lazy<L>, but P and L
-        // are different types using covariant return on get(). Right now this is used with
-        // DoubleCheck<T> exclusively, which is implemented such that P and L are always
-        // the same, so it will be fine for that case.
+        // are different types. In Dagger this can happen with a covariant return type on get().
+        // In Metro, invoke() and value can have unrelated types. The cast is safe for DoubleCheck<T>
+        // and DoubleCheckSwitchingProvider<T> because both inherit Provider<T> and Lazy<T> from
+        // MemoizingProvider with the same T.
         return lazy
       }
       return DoubleCheck(provider)
     }
+
+    /** Caches the value of binding [id] from the shared [dispatcher]. */
+    @JvmStatic
+    @JsStatic
+    public fun <T> switchingProvider(dispatcher: SwitchingProvider, id: Int): Provider<T> =
+      DoubleCheckSwitchingProvider(dispatcher, id)
   }
 }

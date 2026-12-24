@@ -10,6 +10,7 @@ import dev.zacsweers.metro.SuspendProvider
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -21,7 +22,53 @@ private val UNINITIALIZED_SUSPEND = Any()
  * A [SuspendProvider] implementation that memoizes the value returned from a delegate
  * [SuspendProvider]. The delegate is released after successful initialization.
  *
- * Modeled after [BaseDoubleCheck], with synchronization provided by a coroutine Mutex.
+ * See [MemoizingSuspendProvider] for the initialization rules.
+ */
+public class SuspendDoubleCheck<T> private constructor(provider: SuspendProvider<T>) :
+  MemoizingSuspendProvider<T, SuspendProvider<T>>(provider) {
+  // Keep the delegate typed as SuspendProvider<T> so invocation dispatches through the interface.
+  // On Kotlin/JS a fun interface instance isn't a callable JS function. Invoking it through
+  // the suspend function type `suspend () -> T` fails at runtime.
+  override suspend fun invoke(): T = getOrInitialize { it.invoke() }
+
+  public companion object {
+    /** Returns a [SuspendProvider] that caches the value from the given delegate provider. */
+    public fun <T> provider(delegate: SuspendProvider<T>): SuspendProvider<T> {
+      if (delegate is MemoizingSuspendProvider<*, *>) {
+        // Avoid double-wrapping a memoizing provider, as in DoubleCheck.provider.
+        // A scoped @Binds can delegate to an already scoped binding.
+        return delegate
+      }
+
+      return SuspendDoubleCheck(delegate)
+    }
+
+    /** Caches the value of suspend binding [id] from the shared [dispatcher]. */
+    public fun <T> switchingProvider(
+      dispatcher: SuspendSwitchingProvider,
+      id: Int,
+    ): SuspendProvider<T> = SuspendDoubleCheckSwitchingProvider(dispatcher, id)
+
+    /** Returns a [SuspendLazy] that caches the value from the given delegate provider. */
+    public fun <T> lazy(delegate: SuspendProvider<T>): SuspendLazy<T> {
+      if (delegate is SuspendLazy<*>) {
+        // Avoids memoizing a value that is already memoized, same pattern as DoubleCheck.lazy.
+        // The cast assumes invoke() and await() return the same type. SuspendDoubleCheck and
+        // SuspendDoubleCheckSwitchingProvider inherit SuspendProvider<T> and SuspendLazy<T> from
+        // MemoizingSuspendProvider, so both calls share the same T and the same cached value.
+        @Suppress("UNCHECKED_CAST")
+        return delegate as SuspendLazy<T>
+      }
+
+      return SuspendDoubleCheck(delegate)
+    }
+  }
+}
+
+/**
+ * Caches one suspend binding and releases its delegate after successful initialization. Modeled
+ * after [MemoizingProvider], with synchronization provided by a coroutine [Mutex]. Each binding has
+ * its own mutex even when several bindings share a [SuspendSwitchingProvider].
  *
  * Semantics on all platforms:
  * - Single-flight. One caller runs the initializer and concurrent callers suspend and share its
@@ -33,22 +80,24 @@ private val UNINITIALIZED_SUSPEND = Any()
  *   coroutines. Independent calls outside that initialization chain still wait normally. Separate
  *   initialization chains can still deadlock if each holds one cache and requests the other.
  */
-public class SuspendDoubleCheck<T> private constructor(provider: SuspendProvider<T>) :
+public sealed class MemoizingSuspendProvider<T, D : Any>(delegate: D) :
   SuspendProvider<T>, SuspendLazy<T> {
-  // Stored as SuspendProvider (not `suspend () -> T`) so invocation dispatches through the
-  // interface. On Kotlin/JS a fun interface instance is not a callable JS function, so invoking
-  // it through the suspend function type fails at runtime.
-  private var provider: SuspendProvider<T>? = provider
+  private var delegate: D? = delegate
   private val mutex = Mutex()
   @Volatile private var _value: Any? = UNINITIALIZED_SUSPEND
 
-  override suspend fun invoke(): T {
+  // Only inline the fast path so both providers share the state machine for initialization.
+  internal suspend inline fun getOrInitialize(crossinline initialize: suspend (D) -> T): T {
     val result1 = _value
     if (result1 !== UNINITIALIZED_SUSPEND) {
       @Suppress("UNCHECKED_CAST")
       return result1 as T
     }
 
+    return initializeOnce { initialize(delegate!!) }
+  }
+
+  private suspend fun initializeOnce(block: suspend CoroutineScope.() -> T): T {
     val initialization = currentCoroutineContext()[SuspendDoubleCheckInitialization]
     check(initialization?.contains(this) != true) {
       "A suspend value was requested recursively while it was still being initialized. The " +
@@ -61,11 +110,11 @@ public class SuspendDoubleCheck<T> private constructor(provider: SuspendProvider
       if (result2 !== UNINITIALIZED_SUSPEND) {
         @Suppress("UNCHECKED_CAST") (result2 as T)
       } else {
-        val typedValue = withSuspendDoubleCheckInitialization(this) { provider!!.invoke() }
+        val typedValue = withSuspendDoubleCheckInitialization(this, block)
         _value = typedValue
-        // Null out the reference to the provider. We are never going to need it again, so we
+        // Null out the reference to the delegate. We are never going to need it again, so we
         // can make it eligible for GC.
-        provider = null
+        delegate = null
         typedValue
       }
     }
@@ -81,34 +130,11 @@ public class SuspendDoubleCheck<T> private constructor(provider: SuspendProvider
     } else {
       "SuspendDoubleCheck(value=<not initialized>)"
     }
-
-  public companion object {
-    /** Returns a [SuspendProvider] that caches the value from the given delegate provider. */
-    public fun <T> provider(delegate: SuspendProvider<T>): SuspendProvider<T> {
-      if (delegate is SuspendDoubleCheck<*>) {
-        // Avoid double-wrapping a SuspendDoubleCheck, same pattern as DoubleCheck.provider
-        @Suppress("UNCHECKED_CAST")
-        return delegate as SuspendProvider<T>
-      }
-      return SuspendDoubleCheck(delegate)
-    }
-
-    /** Returns a [SuspendLazy] that caches the value from the given delegate provider. */
-    public fun <T> lazy(delegate: SuspendProvider<T>): SuspendLazy<T> {
-      if (delegate is SuspendLazy<*>) {
-        // Avoids memoizing a value that is already memoized, same pattern as DoubleCheck.lazy. This
-        // also covers SuspendDoubleCheck, which is itself a SuspendLazy.
-        @Suppress("UNCHECKED_CAST")
-        return delegate as SuspendLazy<T>
-      }
-      return SuspendDoubleCheck(delegate)
-    }
-  }
 }
 
-/** Tracks the [SuspendDoubleCheck] initializers in the current call chain. */
+/** Tracks the [MemoizingSuspendProvider] initializers in the current call chain. */
 private class SuspendDoubleCheckInitialization(
-  private val owner: SuspendDoubleCheck<*>,
+  private val owner: MemoizingSuspendProvider<*, *>,
   private val parent: SuspendDoubleCheckInitialization?,
 ) : AbstractCoroutineContextElement(Key) {
   // Cleared once the initialization attempt that created this marker completes. A coroutine
@@ -123,7 +149,7 @@ private class SuspendDoubleCheckInitialization(
     active = false
   }
 
-  fun contains(owner: SuspendDoubleCheck<*>): Boolean {
+  fun contains(owner: MemoizingSuspendProvider<*, *>): Boolean {
     var current: SuspendDoubleCheckInitialization? = this
     while (current != null) {
       if (current.active && current.owner === owner) {
@@ -137,8 +163,8 @@ private class SuspendDoubleCheckInitialization(
 
 /** Runs [block] with an initialization marker added to its coroutine context. */
 private suspend fun <T> withSuspendDoubleCheckInitialization(
-  owner: SuspendDoubleCheck<*>,
-  block: suspend () -> T,
+  owner: MemoizingSuspendProvider<*, *>,
+  block: suspend CoroutineScope.() -> T,
 ): T {
   val initialization =
     SuspendDoubleCheckInitialization(
@@ -146,7 +172,7 @@ private suspend fun <T> withSuspendDoubleCheckInitialization(
       parent = currentCoroutineContext()[SuspendDoubleCheckInitialization],
     )
   return try {
-    withContext(initialization) { block() }
+    withContext(initialization, block)
   } finally {
     // Invalidate the marker once this attempt finishes so children that inherited it are not
     // blocked by a stale cycle check on a later retry.

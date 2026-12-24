@@ -26,15 +26,16 @@ internal fun syntheticThreadId(): Long = SyntheticThread.id
 
 /**
  * A reentrant initialization guard. Not a general-purpose lock: it protects the one-time
- * initialization in [BaseDoubleCheck], so the contended path is rare (a first-read race per
- * instance) and the uncontended fast path never touches any process-wide state.
+ * initialization in [MemoizingProvider], so the contended path is rare (a first-read race per
+ * instance). An uncontended caller acquires the guard with a single compare-and-set on [owner]
+ * without locking the shared parker. Cached reads skip the guard entirely.
  *
  * [GraphChildren] also holds it for single map operations when graph extensions register and close.
  * Those sections are a few instructions long, so they rarely contend either.
  *
- * Each guard has its own [owner] field, so unrelated [BaseDoubleCheck] instances can initialize at
- * the same time. Contended callers share a process-wide parker (see [awaitGuardRelease]) only while
- * they go to sleep or are woken; provider code never runs under that shared parker. On Apple
+ * Each guard has its own [owner] field, so unrelated [MemoizingProvider] instances can initialize
+ * at the same time. Contended callers share a process-wide parker (see [awaitGuardRelease]) only
+ * while they go to sleep or are woken; provider code never runs under that shared parker. On Apple
  * platforms, waiters additionally donate their QoS class to the initializing thread while parked.
  */
 public actual open class DoubleCheckInitGuard actual constructor() {
