@@ -80,6 +80,7 @@ import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetField
 import org.jetbrains.kotlin.ir.builders.irGetObject
 import org.jetbrains.kotlin.ir.builders.irIfNull
+import org.jetbrains.kotlin.ir.builders.irInt
 import org.jetbrains.kotlin.ir.builders.irNull
 import org.jetbrains.kotlin.ir.builders.irReturn
 import org.jetbrains.kotlin.ir.builders.irString
@@ -1426,6 +1427,32 @@ internal fun IrExpression.doubleCheck(symbols: Symbols, typeKey: IrTypeKey): IrE
       args = listOf(this@doubleCheck),
     )
   }
+
+/** Creates a scoped provider for one binding on this shared dispatcher. */
+context(scope: IrBuilderWithScope)
+internal fun IrExpression.doubleCheckSwitchingProvider(
+  symbols: Symbols,
+  typeKey: IrTypeKey,
+  id: Int,
+  isSuspend: Boolean,
+): IrExpression {
+  val factory =
+    if (isSuspend) {
+      symbols.suspendDoubleCheckSwitchingProvider
+        ?: reportCompilerBug(
+          "SuspendDoubleCheck.switchingProvider not found. Ensure the metro-runtime-coroutines dependency is on the classpath.",
+        )
+    } else {
+      symbols.metroFrameworkSymbols.doubleCheckSwitchingProvider
+    }
+
+  return scope.irInvoke(
+    callee = factory,
+    typeHint = factory.owner.returnType.rawType().typeWith(typeKey.type),
+    typeArgs = listOf(typeKey.type),
+    args = listOf(this, scope.irInt(id)),
+  )
+}
 
 context(context: IrMetroContext, scope: IrBuilderWithScope)
 internal fun IrExpression.suspendDoubleCheckLazy(
