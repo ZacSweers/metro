@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798136778481,
+  "lastUpdate": 1798138246562,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32088,6 +32088,62 @@ window.BENCHMARK_DATA = {
             "value": 20826.496000000003,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -1.29%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "e1bba882~1",
+          "message": "[before] Validate and clean up graph extensions (#3338)",
+          "timestamp": "2026-12-24T18:03:04Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/e1bba8820574e0fc68a86c63af8b5b9ab6564105"
+        },
+        "date": 1798138246562,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13177.644,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "e1bba8820574e0fc68a86c63af8b5b9ab6564105",
+          "message": "[after] Validate and clean up graph extensions (#3338)",
+          "timestamp": "2026-12-24T18:03:04Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/e1bba8820574e0fc68a86c63af8b5b9ab6564105"
+        },
+        "date": 1798138246563,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13223.77,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +0.35%"
           }
         ]
       }
