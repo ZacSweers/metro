@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.ir.graph.sharding
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.MemberNamer
+import dev.zacsweers.metro.compiler.ir.graph.CacheSlot
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.PropertyKind
 import org.jetbrains.kotlin.ir.types.IrType
@@ -36,4 +37,5 @@ internal data class ShardBinding(
    * Null means this binding does not use a switching provider.
    */
   val switchingId: Int? = null,
+  val cacheSlot: CacheSlot? = null,
 )

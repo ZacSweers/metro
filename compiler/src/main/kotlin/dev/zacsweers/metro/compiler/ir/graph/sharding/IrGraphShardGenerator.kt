@@ -16,6 +16,7 @@ import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
 import dev.zacsweers.metro.compiler.ir.graph.PropertyKind
 import dev.zacsweers.metro.compiler.ir.graph.ShardLayout
+import dev.zacsweers.metro.compiler.ir.graph.SwitchingProviderLayout
 import dev.zacsweers.metro.compiler.ir.graph.ensureInitialized
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
@@ -29,6 +30,7 @@ import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.addChild
 import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
@@ -189,26 +191,60 @@ internal class IrGraphShardGenerator(
         memberNamer
       }
 
-    fun declareDispatcher(type: IrType?, hint: String): IrProperty? {
-      if (type == null) {
-        return null
-      }
-
+    fun field(type: IrType, hint: String, sharedAcrossShards: Boolean): IrProperty {
       val property = addProperty {
         name = names.allocateName(namer, MemberNamer.Kind.PROVIDER) { hint }.asName()
-        visibility = DescriptorVisibilities.PRIVATE
+        visibility =
+          if (nested && sharedAcrossShards) {
+            DescriptorVisibilities.INTERNAL
+          } else {
+            DescriptorVisibilities.PRIVATE
+          }
       }
-      return property.ensureInitialized(PropertyKind.FIELD, type)
+
+      return property.ensureInitialized(PropertyKind.FIELD, type, DescriptorVisibilities.PRIVATE)
+    }
+
+    fun declareSwitch(group: SwitchingProviderLayout, isSuspend: Boolean): Shard.SwitchingFields? {
+      val type = group.dispatcherType ?: return null
+      val hint =
+        if (isSuspend) {
+          "suspendDispatcher"
+        } else {
+          "dispatcher"
+        }
+      val dispatcher = field(type, hint, sharedAcrossShards = false)
+      val cache =
+        when {
+          group.cacheSize == 0 -> null
+          isSuspend ->
+            field(metroSymbols.suspendIndexedBindingCache.defaultType, "suspendCache", true)
+          else -> field(metroSymbols.indexedBindingCache.defaultType, "cache", true)
+        }
+
+      return Shard.SwitchingFields(dispatcher, cache)
     }
 
     // Small graphs run field initializers in declaration order. Declare each dispatcher before
     // the first provider that reads it.
-    val synchronousDispatcher = declareDispatcher(layout.synchronous.dispatcherType, "dispatcher")
-    val suspendDispatcher = declareDispatcher(layout.suspending.dispatcherType, "suspendDispatcher")
+    val synchronous = declareSwitch(layout.synchronous, isSuspend = false)
+    val suspending = declareSwitch(layout.suspending, isSuspend = true)
     val properties = mutableMapOf<IrContextualTypeKey, ShardProperty>()
 
     for (binding in layout.bindings) {
       val key = binding.contextKey
+      val slot = binding.cacheSlot
+      if (slot != null) {
+        val fields =
+          if (key.isWrappedInSuspendProvider) {
+            suspending
+          } else {
+            synchronous
+          }
+        bindings.put(key, checkNotNull(fields?.cache), shardField, cacheSlot = slot)
+        continue
+      }
+
       val property = addProperty {
         name = names.allocateName(namer, binding.kind) { binding.nameHint.asString() }.asName()
         visibility =
@@ -230,7 +266,7 @@ internal class IrGraphShardGenerator(
       bindings.put(key, property, shardField)
     }
 
-    return Shard.Properties(synchronousDispatcher, suspendDispatcher, properties)
+    return Shard.Properties(synchronous, suspending, properties)
   }
 
   private fun IrClass.addReference(name: Name, type: IrType): IrProperty {

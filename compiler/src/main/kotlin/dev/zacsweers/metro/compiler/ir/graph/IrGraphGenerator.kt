@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.compiler.ir.graph
 
 import dev.zacsweers.metro.compiler.DEFAULT_KEYS_PER_GRAPH_SHARD
-import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
@@ -58,7 +57,6 @@ import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.suspendDoubleCheck
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
-import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import dev.zacsweers.metro.compiler.ir.transformers.addMemberInjection
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
@@ -67,6 +65,7 @@ import dev.zacsweers.metro.compiler.ir.usesKlib
 import dev.zacsweers.metro.compiler.ir.withIrBuilder
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.wrapInSuspendProvider
+import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -89,6 +88,7 @@ import org.jetbrains.kotlin.ir.builders.irExprBody
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
 import org.jetbrains.kotlin.ir.builders.irImplicitCast
+import org.jetbrains.kotlin.ir.builders.irInt
 import org.jetbrains.kotlin.ir.builders.irNull
 import org.jetbrains.kotlin.ir.builders.irSetField
 import org.jetbrains.kotlin.ir.builders.irString
@@ -109,7 +109,6 @@ import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.constructors
 import org.jetbrains.kotlin.ir.util.functions
-import org.jetbrains.kotlin.ir.util.isSubtypeOf
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
@@ -318,13 +317,6 @@ internal class IrGraphGenerator(
         )
       }
 
-      codegenStats?.providerProperties =
-        layout.shards.sumOf { shard -> shard.bindings.count { !it.isConvertedProvider } }
-      codegenStats?.scopedProviderProperties =
-        layout.shards.sumOf { shard ->
-          shard.bindings.count { it.isScoped }
-        }
-
       val propertyShards =
         trace("Generate shards") {
           IrGraphShardGenerator(
@@ -341,6 +333,8 @@ internal class IrGraphGenerator(
               diagnosticTag,
             )
         }
+
+      reportProviderProperties(propertyShards)
 
       val expressionGeneratorFactory =
         trace("Create expression generator factory") {
@@ -443,6 +437,24 @@ internal class IrGraphGenerator(
     }
 
     return bindingPropertyContext
+  }
+
+  private fun reportProviderProperties(shards: List<Shard>) {
+    val stats = codegenStats ?: return
+
+    // Each indexed binding has a switch ID but shares its cache field with other bindings.
+    val properties = shards.flatMap { it.properties.bindings.values }
+    val providers = properties.map { it.shardBinding }.filterNot { it.isConvertedProvider }
+    val scoped = providers.filter { it.isScoped }
+    stats.providerProperties = providers.size
+    stats.scopedProviderProperties = scoped.size
+
+    writeDiagnostic("keys-providerProperties", "$diagnosticTag.txt") {
+      providers.joinToString("\n") { it.typeKey.toString() }
+    }
+    writeDiagnostic("keys-scopedProviderProperties", "$diagnosticTag.txt") {
+      scoped.joinToString("\n") { it.typeKey.toString() }
+    }
   }
 
   /**
@@ -1104,13 +1116,14 @@ internal class IrGraphGenerator(
 
     fun switchingProvider(
       layout: SwitchingProviderLayout,
-      dispatcher: IrProperty?,
+      fields: Shard.SwitchingFields?,
       isSuspend: Boolean,
     ): SwitchingProviderGenerator.SwitchingProvider? {
       if (layout.bindings.isEmpty()) {
         return null
       }
 
+      val dispatcher = fields?.dispatcher
       val provider =
         SwitchingProviderGenerator(
             metroContext = metroContext,
@@ -1127,6 +1140,20 @@ internal class IrGraphGenerator(
       if (dispatcher != null) {
         shardPropertyInitializers +=
           dispatcher to { thisReceiver -> provider.constructShared(this, thisReceiver) }
+
+        val cache = fields.cache
+        if (cache != null) {
+          val constructor = cache.backingField!!.type.rawType().constructors.single().symbol
+          shardPropertyInitializers +=
+            cache to
+              { thisReceiver ->
+                irInvoke(
+                  callee = constructor,
+                  args =
+                    listOf(irGetProperty(irGet(thisReceiver), dispatcher), irInt(layout.cacheSize)),
+                )
+              }
+        }
       }
 
       return provider
@@ -1139,13 +1166,13 @@ internal class IrGraphGenerator(
           synchronous =
             switchingProvider(
               shard.layout.synchronous,
-              properties.synchronousDispatcher,
+              properties.synchronous,
               isSuspend = false,
             ),
           suspending =
             switchingProvider(
               shard.layout.suspending,
-              properties.suspendDispatcher,
+              properties.suspending,
               isSuspend = true,
             ),
         )
@@ -1692,13 +1719,6 @@ internal class IrGraphGenerator(
       return false
     }
 
-    // An @Binds alias can reuse the same provider even when invariance makes the subtype check
-    // fail.
-    val isMetroProvider = requested.providerType == MetroIds.ClassIds.metroProvider
-    if (isMetroProvider && requested.innerType.isScalarLeaf()) {
-      return false
-    }
-
     if (this is IrBinding.GraphDependency && canPassThrough(key)) {
       return false
     }
@@ -1708,7 +1728,7 @@ internal class IrGraphGenerator(
       return false
     }
 
-    return !stored.storedKey.toIrType().isSubtypeOf(returnType, irTypeSystemContext)
+    return requested.needsAccessorAdapter(stored.storedKey, returnType)
   }
 
   private fun GraphNode.Local.implementOverrides(

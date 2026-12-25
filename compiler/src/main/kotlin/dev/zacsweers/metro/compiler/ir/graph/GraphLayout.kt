@@ -2,7 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
+import androidx.collection.IntList
+import androidx.collection.MutableIntList
 import androidx.collection.MutableObjectIntMap
+import dev.zacsweers.metro.compiler.IndexedBindingCacheMode
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
@@ -13,15 +16,12 @@ import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.graph.SwitchingProviderGenerator.SwitchingBinding
 import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardBinding
-import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
 import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.wrapInSuspendProvider
-import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.suffixIfNot
 import dev.zacsweers.metro.compiler.tracing.TraceScope
-import dev.zacsweers.metro.compiler.tracing.diagnosticTag
 import dev.zacsweers.metro.compiler.tracing.trace
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
@@ -51,33 +51,20 @@ internal class SwitchingProviderLayout(
   val bindings: List<SwitchingBinding>,
   /** Null when each binding keeps its own provider. */
   val dispatcherType: IrType?,
-)
+  val cacheSize: Int,
+) {
+  val fieldCount: Int
+    get() =
+      when {
+        dispatcherType == null -> 0
+        cacheSize == 0 -> 1
+        else -> 2
+      }
+}
 
 /** The graph reuses scoped values and assisted factory instances. Assisted products stay fresh. */
 internal fun IrBinding.requiresMemoizedProvider(): Boolean =
   isScoped() || this is IrBinding.AssistedFactory
-
-context(metro: IrMetroContext)
-private fun switchingProviderLayout(
-  bindings: List<SwitchingBinding>,
-  isSuspend: Boolean,
-): SwitchingProviderLayout {
-  // Deferred providers get their memoizer in setDelegate().
-  val hasMemoized = bindings.any { it.binding.requiresMemoizedProvider() }
-
-  // Even a lone assisted factory uses the dispatcher to build its implementation on first use.
-  val hasAssistedFactory = bindings.any { it.binding is IrBinding.AssistedFactory }
-  val needsDispatcher = (hasMemoized && bindings.size > 1) || hasAssistedFactory
-  val canShare = metro.options.enableSwitchingProviders && needsDispatcher
-  val dispatcherType =
-    when {
-      !canShare -> null
-      isSuspend -> metro.metroSymbols.metroSuspendSwitchingProvider.defaultType
-      else -> metro.metroSymbols.metroSwitchingProvider.defaultType
-    }
-
-  return SwitchingProviderLayout(bindings, dispatcherType)
-}
 
 /**
  * Group properties and assign switching provider IDs before generating initializers. Validation
@@ -113,7 +100,7 @@ internal fun ValidationResult.layout(
       deferredTypes = sealResult.deferredTypes,
       reachableKeys = sealResult.reachableKeys,
       reusableBinding = { bindings.reusableBinding(it) },
-      accessorsCanShareCode = !tracing,
+      tracing = tracing,
     )
   val result = trace("Collect binding properties") { collector.collect() }
 
@@ -140,45 +127,107 @@ private fun ValidationResult.shardLayout(
   collector: BindingPropertyCollector,
   needsGraph: Boolean,
 ): ShardLayout {
-  val synchronous = mutableListOf<SwitchingBinding>()
-  val suspending = mutableListOf<SwitchingBinding>()
+  val synchronous = MutableIntList(0)
+  val suspending = MutableIntList(0)
 
   // Assign switch IDs in reverse initialization order within each shard.
-  val properties =
-    bindings
-      .asReversed()
-      .map { property ->
-        if (property.isConvertedProvider) {
-          return@map property
-        }
+  for (index in bindings.indices.reversed()) {
+    val property = bindings[index]
+    if (property.isConvertedProvider) {
+      continue
+    }
 
-        val binding = property.binding
-        if (!collector.shouldUseSwitchingProvider(binding, property.propertyKind)) {
-          return@map property
-        }
+    val binding = property.binding
+    if (!collector.shouldUseSwitchingProvider(binding, property.propertyKind)) {
+      continue
+    }
 
-        val dispatch =
-          if (bindingGraph.isSuspend(binding, property.contextKey)) {
-            suspending
-          } else {
-            synchronous
-          }
+    if (bindingGraph.isSuspend(binding, property.contextKey)) {
+      suspending += index
+    } else {
+      synchronous += index
+    }
+  }
 
-        val id = dispatch.size
-        dispatch += SwitchingBinding(id, binding, property.contextKey)
-        property.copy(switchingId = id)
+  val properties = bindings.toMutableList()
+
+  fun layout(indices: IntList, isSuspend: Boolean): SwitchingProviderLayout {
+    // Count deferred providers too. They get their memoizer in setDelegate().
+    val memoizedCount = indices.count { bindings[it].binding.requiresMemoizedProvider() }
+    val threshold = metro.options.indexedBindingCacheThreshold
+    val dispatch = ArrayList<SwitchingBinding>(indices.size)
+
+    fun assignId(index: Int, slot: CacheSlot? = null) {
+      val id = dispatch.size
+      val property = bindings[index]
+      properties[index] = property.copy(switchingId = id, cacheSlot = slot)
+      dispatch += SwitchingBinding(id, property.binding, property.contextKey)
+    }
+
+    // Count the groups separately so providers can't push a small value cache over the threshold.
+    fun indexGroup(group: IntList, storesProvider: Boolean) {
+      if (group.size < threshold) {
+        return
       }
-      .asReversed()
 
-  val syncLayout = switchingProviderLayout(synchronous, isSuspend = false)
-  val suspendLayout = switchingProviderLayout(suspending, isSuspend = true)
-  var fieldCount = properties.count { it.propertyKind == PropertyKind.FIELD }
-  if (syncLayout.dispatcherType != null) {
-    fieldCount++
+      group.forEach { index ->
+        assignId(index, CacheSlot(dispatch.size, storesProvider))
+      }
+    }
+
+    // Indexed bindings get consecutive IDs from zero. The fields keep their initialization order.
+    val mode = metro.options.indexedBindingCache
+    val canIndex = metro.options.enableSwitchingProviders && mode != IndexedBindingCacheMode.NONE
+    if (canIndex && memoizedCount >= threshold) {
+      val values = MutableIntList(0)
+      val providers = MutableIntList(0)
+      indices.forEach { index ->
+        val binding = bindings[index].binding
+        if (!collector.canIndex(binding)) {
+          return@forEach
+        }
+
+        if (!collector.needsProviderSlot(binding)) {
+          values += index
+        } else if (mode == IndexedBindingCacheMode.ALL) {
+          providers += index
+        }
+      }
+
+      indexGroup(values, storesProvider = false)
+      indexGroup(providers, storesProvider = true)
+    }
+
+    val cacheSize = dispatch.size
+    indices.forEach { index ->
+      if (properties[index].cacheSlot == null) {
+        assignId(index)
+      }
+    }
+
+    // An unscoped provider can double as the dispatcher for a single memoized binding.
+    val canReuseDispatcher = memoizedCount > 0 && indices.size > 1
+
+    // Even a lone assisted factory uses the dispatcher to build its implementation on first use.
+    val needsDispatcher =
+      canReuseDispatcher || dispatch.any { it.binding is IrBinding.AssistedFactory }
+    val canShare = metro.options.enableSwitchingProviders && needsDispatcher
+    val dispatcherType =
+      when {
+        cacheSize == 0 && !canShare -> null
+        isSuspend -> metro.metroSymbols.metroSuspendSwitchingProvider.defaultType
+        else -> metro.metroSymbols.metroSwitchingProvider.defaultType
+      }
+
+    return SwitchingProviderLayout(dispatch, dispatcherType, cacheSize = cacheSize)
   }
-  if (suspendLayout.dispatcherType != null) {
-    fieldCount++
+
+  val syncLayout = layout(synchronous, isSuspend = false)
+  val suspendLayout = layout(suspending, isSuspend = true)
+  val bindingFields = properties.count {
+    it.propertyKind == PropertyKind.FIELD && it.cacheSlot == null
   }
+  val fieldCount = bindingFields + syncLayout.fieldCount + suspendLayout.fieldCount
 
   return ShardLayout(
     bindings = properties,
@@ -273,14 +322,6 @@ private fun ValidationResult.shardBindings(
         else -> kind == PropertyKind.GETTER && bindings.reusableBinding(requestedKey) != null
       }
     }
-
-  val tag = node.metroGraphOrFail.diagnosticTag
-  writeDiagnostic("keys-providerProperties", "$tag.txt") {
-    properties.joinToString("\n") { it.binding.typeKey.toString() }
-  }
-  writeDiagnostic("keys-scopedProviderProperties", "$tag.txt") {
-    properties.filter { it.binding.isScoped() }.joinToString("\n") { it.binding.typeKey.toString() }
-  }
 
   val byKey = mutableMapOf<IrTypeKey, MutableList<ShardBinding>>()
   for (property in properties) {
