@@ -325,6 +325,36 @@ internal class BindingPropertyCollector(
     return !node.hasEagerAdapter
   }
 
+  /**
+   * Stored assisted factories capture providers during graph construction. Two factories can also
+   * share a stored target. Check the final fields because sharding can inline that target.
+   */
+  fun eagerAssistedInputs(shards: List<List<ShardBinding>>): Set<IrTypeKey> {
+    if (!indexingEnabled || assistedTargetCounts.isEmpty()) {
+      return emptySet()
+    }
+
+    if (metroContext.options.indexedBindingCache != IndexedBindingCacheMode.ALL) {
+      return emptySet()
+    }
+
+    return buildSet {
+      for (shard in shards) {
+        for (property in shard) {
+          if (property.propertyKind != PropertyKind.FIELD || property.isConvertedProvider) {
+            continue
+          }
+
+          val binding = property.binding
+          val sharedTarget = binding is IrBinding.ConstructorInjected && binding.isAssisted
+          if (sharedTarget || binding is IrBinding.AssistedFactory) {
+            binding.dependencies.mapNotNullTo(this) { graph.findAliasTarget(it.typeKey)?.typeKey }
+          }
+        }
+      }
+    }
+  }
+
   /** A factory can need a provider even for a plain value parameter. Check the final counts. */
   fun needsProviderSlot(binding: IrBinding): Boolean {
     val node = nodes.getValue(binding.nodeKey())

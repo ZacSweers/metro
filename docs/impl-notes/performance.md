@@ -583,6 +583,8 @@ Providers used by adapters during graph construction keep their fields. So do de
 
 The `indexed-binding-cache-threshold` compiler option sets the minimum number of eligible bindings per group in each switch. It defaults to `8` and accepts any positive integer. For example, a switch with eight values and seven providers indexes only the values at the default threshold. Lowering the threshold to `7` lets both groups use the array in `all` mode.
 
+An assisted factory stored in a field captures its providers when the graph is built. The same applies when two factories share a stored target. If those factories capture every eligible provider in a switch, Metro keeps the provider fields unless the switch already needs an array for values.
+
 Metro assigns consecutive IDs to indexed values first, then indexed providers. Each ID doubles as the array index. The remaining bindings get IDs after the last slot. Each group keeps its reverse initialization order.
 
 For example, if 100 scoped bindings need only their values, their IDs run from 0 through 99. All 100 slots start empty. If the app reads ten distinct bindings, only those ten slots need guards.
