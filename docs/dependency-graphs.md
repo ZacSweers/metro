@@ -1051,7 +1051,7 @@ metro {
 | `value_only` | Scoped values that every caller requests directly. |
 | `all` | The same values, plus a provider for each binding that needs one. |
 
-A `Provider` or `Lazy` request puts a binding in the provider group. A generated factory can also need a provider for a plain value parameter. Metro counts eligible values and providers separately. Each group needs [at least eight bindings in the same switch](impl-notes/performance.md#switching-providers) to use the array. Smaller groups keep their fields.
+A `Provider` or `Lazy` request puts a binding in the provider group. A generated factory can also need a provider for a plain value parameter. Metro counts eligible values and providers separately. Each group needs [at least eight bindings in the same switch](impl-notes/performance.md#switching-providers) to use the array. Smaller groups keep their fields. Metro also keeps the fields if assisted factories capture the whole provider group at startup and no values use the array.
 
 Suppose the graph exposes `val client: Client` and you also inject a `Provider<Client>`. In `value_only`, Metro keeps the provider in a field. In `all`, the provider can use one slot in the array. Either way, both requests return the same scoped client.
 

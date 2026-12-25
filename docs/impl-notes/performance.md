@@ -575,7 +575,7 @@ The `indexed-binding-cache` compiler option defaults to `none`. It has no effect
 
 Metro counts bindings that only need a value separately from bindings that need a provider. A `Provider` or `Lazy` request puts a binding in the second group. A factory can also need a provider for a plain value parameter. If Metro has to create an adapter during graph construction, its provider keeps a field. Deferred cycles, bindings shared with child graphs and `@Provides` contributions to sets and maps still need fields.
 
-Each group needs at least eight eligible bindings in the same switch to use the array. Metro assigns IDs to indexed values first, then indexed providers, then the remaining bindings. Each group keeps its reverse initialization order. The ID doubles as the array index.
+Each group needs at least eight eligible bindings in the same switch to use the array. Metro skips a provider-only array when stored assisted factories or their shared targets capture every eligible provider during graph construction. Metro assigns IDs to indexed values first, then indexed providers, then the remaining bindings. Each group keeps its reverse initialization order. The ID doubles as the array index.
 
 For example, if 100 bindings need only their values, their IDs run from 0 through 99. All 100 slots start empty. If the app reads ten distinct bindings, only those ten slots need guards.
 

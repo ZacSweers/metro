@@ -102,10 +102,11 @@ internal fun ValidationResult.layout(
 
   val properties = shardBindings(result, bindings, conversions)
   val groups = groupByShard(properties)
+  val eagerAssistedInputs = collector.eagerAssistedInputs(groups)
   val nested = groups.size > 1
   val shards = groups.map { group ->
     val readsGraph = nested && needsGraph(group, bindings, tracing)
-    shardLayout(group, collector, readsGraph)
+    shardLayout(group, collector, eagerAssistedInputs, readsGraph)
   }
 
   return GraphLayout(
@@ -125,6 +126,7 @@ context(metro: IrMetroContext)
 private fun ValidationResult.shardLayout(
   bindings: List<ShardBinding>,
   collector: BindingPropertyCollector,
+  eagerAssistedInputs: Set<IrTypeKey>,
   needsGraph: Boolean,
 ): ShardLayout {
   val synchronous = mutableListOf<Int>()
@@ -175,6 +177,12 @@ private fun ValidationResult.shardLayout(
     // Count the groups separately so providers can't push a small value cache over the threshold.
     fun indexGroup(group: List<Int>, storesProvider: Boolean) {
       if (group.size < MIN_INDEXED_BINDINGS) {
+        return
+      }
+
+      // A new array can't defer any work if stored assisted factories need every provider.
+      val providerOnly = storesProvider && dispatch.isEmpty()
+      if (providerOnly && group.all { bindings[it].typeKey in eagerAssistedInputs }) {
         return
       }
 
