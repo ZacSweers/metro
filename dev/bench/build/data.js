@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798138246562,
+  "lastUpdate": 1798183339186,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32144,6 +32144,62 @@ window.BENCHMARK_DATA = {
             "value": 13223.77,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +0.35%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "9dbb0d13~1",
+          "message": "[before] Reduce SwitchingProvider allocations (#3340)",
+          "timestamp": "2026-12-25T01:24:54-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/9dbb0d1399081a6c9cef185af456dcc97dad2723"
+        },
+        "date": 1798183339186,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 17940.617000000002,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "9dbb0d1399081a6c9cef185af456dcc97dad2723",
+          "message": "[after] Reduce SwitchingProvider allocations (#3340)",
+          "timestamp": "2026-12-25T01:24:54-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/9dbb0d1399081a6c9cef185af456dcc97dad2723"
+        },
+        "date": 1798183339187,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 18383.376,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +2.47%"
           }
         ]
       }
