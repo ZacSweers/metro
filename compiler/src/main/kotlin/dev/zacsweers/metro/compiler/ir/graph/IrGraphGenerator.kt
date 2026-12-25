@@ -1693,7 +1693,8 @@ internal class IrGraphGenerator(
       return false
     }
 
-    // An @Binds alias can reuse the same provider even when invariance makes the subtype check fail.
+    // An @Binds alias can reuse the same provider even when invariance makes the subtype check
+    // fail.
     val isMetroProvider = requested.providerType == MetroIds.ClassIds.metroProvider
     if (isMetroProvider && requested.innerType.isScalarLeaf()) {
       return false
