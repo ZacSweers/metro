@@ -56,6 +56,10 @@ Use `src/test/data/box/` to exercise generated code. The runner compiles the fix
 
 The JVM and JS suites share box fixtures. The fast-init suites enable switching providers. The contribution-provider suites enable generated contribution providers. The standard JS suite follows the Gradle defaults for IR class generation and redundant mirrors. The JVM has separate suites for IR-generated classes. To run the JVM variant that omits redundant mirrors, add `-Pmetro.testOmitRedundantMirrors=true`. For cases that require a full multiplatform build, use the [integration tests](../samples/integration-tests/).
 
+Add `// TEST_SWITCHING_PROVIDER_MODES` to a box fixture to exercise switching providers in all three cache modes. The regular suites use `NONE`, the contribution provider suites use `VALUE_ONLY`, and the FastInit suites use `ALL`. The runner checks that the fixture constructs an `IndexedBindingCache` or `SuspendIndexedBindingCache` and reads the expected kind of slot. It checks all modules together. Older compilers run the `VALUE_ONLY` fixtures with contribution providers disabled.
+
+By default, the fixture needs at least eight eligible scoped values in one switch. Use `// INDEXED_BINDING_CACHE_THRESHOLD: 2` to exercise a smaller graph. The check expects a cache in `VALUE_ONLY` and `ALL`. If only provider slots reach the threshold, add `// EXPECT_INDEXED_PROVIDER_SLOTS` so the check expects a cache only in `ALL`. To pin a bytecode test to one mode, set `ENABLE_SWITCHING_PROVIDERS` and `INDEXED_BINDING_CACHE` explicitly.
+
 Fixtures under `box/suspend/` can call `runBlocking` for suspend blocks that complete synchronously. To use the helper in another box directory, add `// WITH_COROUTINES`.
 
 If a fixture exercises the sample Metro compiler extensions, add `// WITH_SAMPLE_EXTENSIONS`. [Sample extension fixture](src/test/data/box/api/MetroFirExtensionSample.kt)
