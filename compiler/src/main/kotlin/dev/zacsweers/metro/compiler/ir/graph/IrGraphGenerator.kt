@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.ir.graph
 
 import dev.zacsweers.metro.compiler.DEFAULT_KEYS_PER_GRAPH_SHARD
+import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
@@ -1683,6 +1684,33 @@ internal class IrGraphGenerator(
     .apply { with(compatContext) { addBackingFieldCompat { type = fieldType } } }
     .initFinal { initializerExpression() }
 
+  private fun IrBinding.shouldCacheAccessorProvider(
+    key: IrContextualTypeKey,
+    returnType: IrType,
+  ): Boolean {
+    val requested = key.wrappedType as? WrappedType.Provider ?: return false
+    if (options.forceProviderGetters) {
+      return false
+    }
+
+    // An @Binds alias can reuse the same provider even when invariance makes the subtype check fail.
+    val isMetroProvider = requested.providerType == MetroIds.ClassIds.metroProvider
+    if (isMetroProvider && requested.innerType.isScalarLeaf()) {
+      return false
+    }
+
+    if (this is IrBinding.GraphDependency && canPassThrough(key)) {
+      return false
+    }
+
+    val stored = bindingPropertyContext.get(key) ?: return false
+    if (stored.property.backingField == null || !stored.storedKey.isWrappedInProvider) {
+      return false
+    }
+
+    return !stored.storedKey.toIrType().isSubtypeOf(returnType, irTypeSystemContext)
+  }
+
   private fun GraphNode.Local.implementOverrides(
     expressionGeneratorFactory: GraphExpressionGenerator.Factory,
     constructorStatements: MutableList<InitStatement>,
@@ -1744,22 +1772,8 @@ internal class IrGraphGenerator(
           )
         }
 
-        val providerProperty = bindingPropertyContext.get(contextualTypeKey)
-        val hasStoredProvider =
-          providerProperty?.property?.backingField != null &&
-            providerProperty.storedKey.isWrappedInProvider
-        val convertsProvider =
-          contextualTypeKey.wrappedType is WrappedType.Provider &&
-            providerProperty
-              ?.storedKey
-              ?.toIrType()
-              ?.isSubtypeOf(irFunction.returnType, irTypeSystemContext) == false
-        val passesThroughGraphDependency =
-          binding is IrBinding.GraphDependency && binding.canPassThrough(contextualTypeKey)
-        val needsConvertedProvider = hasStoredProvider && convertsProvider
-        val cacheConvertedProvider = needsConvertedProvider && !options.forceProviderGetters
         val accessorProvider =
-          if (cacheConvertedProvider && !passesThroughGraphDependency) {
+          if (binding.shouldCacheAccessorProvider(contextualTypeKey, irFunction.returnType)) {
             accessorProviders.getOrPut(contextualTypeKey to irFunction.returnType) {
               val property =
                 graphClass.createBindingProperty(
