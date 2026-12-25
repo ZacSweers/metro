@@ -20,6 +20,9 @@ import kotlin.concurrent.Volatile
 
 internal val UNINITIALIZED = Any()
 
+// An empty switching cache slot holds null, so a cached null needs its own marker.
+internal val CACHED_NULL = Any()
+
 /**
  * A [Lazy] and [Provider] implementation that memoizes the value returned from a delegate
  * [Provider]. The provider instance is released after it returns successfully.
