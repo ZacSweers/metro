@@ -1,18 +1,5 @@
-/*
- * Copyright (C) 2016 The Dagger Authors.
- *
- * Licensed under the Apache License, Version 2.0 (the "License");
- * you may not use this file except in compliance with the License.
- * You may obtain a copy of the License at
- *
- * http://www.apache.org/licenses/LICENSE-2.0
- *
- * Unless required by applicable law or agreed to in writing, software
- * distributed under the License is distributed on an "AS IS" BASIS,
- * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
- * See the License for the specific language governing permissions and
- * limitations under the License.
- */
+// Copyright (C) 2026 Zac Sweers
+// SPDX-License-Identifier: Apache-2.0
 @file:OptIn(ExperimentalMetroCoroutinesApi::class)
 
 package dev.zacsweers.metro.internal
@@ -78,15 +65,16 @@ class SuspendSwitchingProviderTest {
   @Test
   fun `ordinary and indexed calls resume with their own IDs`() = runTest {
     val calls = mutableListOf<Int>()
-    val dispatcher = object : SuspendSwitchingProvider, SuspendProvider<Int> {
-      override suspend fun invoke(): Int = invoke(3)
+    val dispatcher =
+      object : SuspendSwitchingProvider, SuspendProvider<Int> {
+        override suspend fun invoke(): Int = invoke(3)
 
-      override suspend fun invoke(id: Int): Int {
-        calls += id
-        yield()
-        return id
+        override suspend fun invoke(id: Int): Int {
+          calls += id
+          yield()
+          return id
+        }
       }
-    }
     val ordinary = SuspendDoubleCheck.provider(dispatcher)
     val indexed = SuspendDoubleCheck.switchingProvider<Int>(dispatcher, 7)
 
