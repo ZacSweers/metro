@@ -10,7 +10,7 @@ val metroGradlePluginPortalMirrorUrl =
 // Use the same groups on Central and its mirror across all builds. Keep IntelliJ Platform
 // artifacts on JetBrains repositories so a rate limit on Central can't block them.
 val metroMavenCentralContent =
-  Action<RepositoryContentDescriptor> {
+  Action<InclusiveRepositoryContentDescriptor> {
     includeGroupAndSubgroups("aopalliance")
     includeGroupAndSubgroups("ch.randelshofer")
     includeGroupAndSubgroups("co.touchlab")
@@ -22,7 +22,6 @@ val metroMavenCentralContent =
     includeGroupAndSubgroups("com.dynatrace.hash4j")
     includeGroupAndSubgroups("com.esotericsoftware")
     includeGroupAndSubgroups("com.fasterxml")
-    includeGroupAndSubgroups("com.github")
     includeGroup("com.google")
     includeGroupAndSubgroups("com.google.auto")
     includeGroupAndSubgroups("com.google.code")
@@ -36,7 +35,6 @@ val metroMavenCentralContent =
     includeGroupAndSubgroups("com.google.inject")
     includeGroupAndSubgroups("com.google.j2objc")
     includeGroupAndSubgroups("com.google.jimfs")
-    includeGroupAndSubgroups("com.google.protobuf")
     includeGroupAndSubgroups("com.google.testparameterinjector")
     includeGroupAndSubgroups("com.google.truth")
     includeGroupAndSubgroups("com.googlecode")
@@ -44,7 +42,6 @@ val metroMavenCentralContent =
     includeGroupAndSubgroups("com.h2database")
     includeGroupAndSubgroups("com.ibm")
     includeGroupAndSubgroups("com.jakewharton")
-    includeGroupAndSubgroups("com.jgoodies")
     includeGroupAndSubgroups("com.miglayout")
     includeGroupAndSubgroups("com.palantir")
     includeGroupAndSubgroups("com.slack")
@@ -58,7 +55,6 @@ val metroMavenCentralContent =
     includeGroupAndSubgroups("commons-logging")
     includeGroupAndSubgroups("de.cketti.unicode")
     includeGroupAndSubgroups("dev.drewhamilton")
-    includeGroupAndSubgroups("dev.zacsweers")
     includeGroupAndSubgroups("dk.brics")
     includeGroupAndSubgroups("io.github")
     includeGroupAndSubgroups("io.insert-koin")
@@ -103,7 +99,6 @@ val metroMavenCentralContent =
     includeGroupAndSubgroups("org.javadelight")
     includeGroupAndSubgroups("org.jboss")
     includeGroupAndSubgroups("org.jdom")
-    includeGroupAndSubgroups("org.jetbrains")
     includeGroupAndSubgroups("org.jsoup")
     includeGroupAndSubgroups("org.jspecify")
     includeGroupAndSubgroups("org.junit")
@@ -132,30 +127,76 @@ val metroMavenCentralContent =
     includeGroupAndSubgroups("software")
     includeGroupAndSubgroups("tools.jackson")
     includeGroupAndSubgroups("xmlpull")
-
-    // These JetBrains plugins publish their markers and implementations to the Plugin Portal.
-    excludeModule(
-      "org.jetbrains.intellij.platform",
-      "org.jetbrains.intellij.platform.gradle.plugin",
-    )
-    excludeModule("org.jetbrains.intellij.platform", "intellij-platform-gradle-plugin")
-    excludeModule(
-      "org.jetbrains.kotlinx.benchmark",
-      "org.jetbrains.kotlinx.benchmark.gradle.plugin",
-    )
-    excludeModule("org.jetbrains.kotlinx", "kotlinx-benchmark-plugin")
   }
 
-val metroMavenCentralMirror =
-  Action<RepositoryHandler> {
-    // Prefer the mirror to avoid Maven Central rate limits and outages.
-    maven(metroMavenCentralMirrorUrl).content(metroMavenCentralContent)
+// An exclusive rule would also block a local build or a JetBrains-patched dependency.
+fun RepositoryHandler.includeGroups(
+  vararg repositories: ArtifactRepository,
+  shared: Boolean,
+  groups: Action<InclusiveRepositoryContentDescriptor>,
+) {
+  if (shared) {
+    repositories.forEach { it.content(groups) }
+  } else {
+    exclusiveContent {
+      forRepositories(*repositories)
+      filter(groups)
+    }
   }
+}
+
+// Keep both endpoints in the same filter without changing their search order.
+fun RepositoryHandler.filterMavenCentral(
+  mirror: MavenArtifactRepository,
+  central: MavenArtifactRepository?,
+  localMetro: Boolean,
+  intellijPlatform: Boolean,
+) {
+  val repositories = listOfNotNull(mirror, central).toTypedArray()
+  exclusiveContent {
+    forRepositories(*repositories)
+    filter(metroMavenCentralContent)
+  }
+
+  includeGroups(*repositories, shared = localMetro) {
+    includeGroupAndSubgroups("dev.zacsweers")
+  }
+
+  // IntelliJ publishes patched versions of these libraries in its own repositories.
+  includeGroups(*repositories, shared = intellijPlatform) {
+    includeGroupAndSubgroups("com.github")
+    includeGroupAndSubgroups("com.google.protobuf")
+    includeGroupAndSubgroups("com.jgoodies")
+  }
+
+  // Kotlin dev builds and IDE dependencies also resolve from JetBrains.
+  for (repository in repositories) {
+    repository.content {
+      includeGroupAndSubgroups("org.jetbrains")
+
+      // These JetBrains plugins publish their markers and implementations to the Plugin Portal.
+      excludeModule(
+        "org.jetbrains.intellij.platform",
+        "org.jetbrains.intellij.platform.gradle.plugin",
+      )
+      excludeModule("org.jetbrains.intellij.platform", "intellij-platform-gradle-plugin")
+      excludeModule(
+        "org.jetbrains.kotlinx.benchmark",
+        "org.jetbrains.kotlinx.benchmark.gradle.plugin",
+      )
+      excludeModule("org.jetbrains.kotlinx", "kotlinx-benchmark-plugin")
+    }
+  }
+}
 
 val metroMavenCentralRepositories =
   Action<RepositoryHandler> {
-    metroMavenCentralMirror.execute(this)
-    mavenCentral().content(metroMavenCentralContent)
+    filterMavenCentral(
+      maven(metroMavenCentralMirrorUrl),
+      mavenCentral(),
+      localMetro = false,
+      intellijPlatform = true,
+    )
   }
 
 val metroGoogleRepository =
@@ -195,13 +236,17 @@ extra["metroSettingsRepositories"] =
       repositoryOption("kotlinIntellijDependencies", default = true)
     val firstMavenRepository = options["metro.repositories.firstMavenRepository"] as URI?
 
-    fun RepositoryContentDescriptor.includePlugin(id: String, module: String, group: String = id) {
+    fun InclusiveRepositoryContentDescriptor.includePlugin(
+      id: String,
+      module: String,
+      group: String = id,
+    ) {
       includeModule(id, "$id.gradle.plugin")
       includeModule(group, module)
     }
 
     val pluginPortalContent =
-      Action<RepositoryContentDescriptor> {
+      Action<InclusiveRepositoryContentDescriptor> {
         includePlugin("com.gradle.develocity", "develocity-gradle-plugin", group = "com.gradle")
         includePlugin("me.champeau.jmh", "jmh-gradle-plugin")
         includePlugin("me.tylerbwong.gradle.metalava", "plugin")
@@ -220,19 +265,30 @@ extra["metroSettingsRepositories"] =
       }
 
     fun RepositoryHandler.addMetroRepositories(forPlugins: Boolean) {
+      val useIdeStarter = !forPlugins && includeIdeStarter
       val overrideRepository = firstMavenRepository?.let { maven(it) }
-      metroMavenCentralMirror.execute(this)
+
+      // Prefer the mirror to avoid Maven Central rate limits and outages.
+      val centralMirror = maven(metroMavenCentralMirrorUrl)
 
       if (!forPlugins || !buildLogic) {
         metroGoogleRepository.execute(this)
       }
 
       val usePluginPortal = forPlugins || buildLogic
-      if (usePluginPortal) {
-        maven(metroGradlePluginPortalMirrorUrl).content(pluginPortalContent)
-      }
+      val portalMirror =
+        if (usePluginPortal) {
+          maven(metroGradlePluginPortalMirrorUrl)
+        } else {
+          null
+        }
 
-      val localRepository = if (includeMavenLocal) mavenLocal() else null
+      val localRepository =
+        if (includeMavenLocal) {
+          mavenLocal()
+        } else {
+          null
+        }
       if (!buildLogic) {
         val kotlinRepositoryBase = "https://redirector.kotlinlang.org/maven"
         val kotlinBootstrap =
@@ -246,11 +302,10 @@ extra["metroSettingsRepositories"] =
         if (includeKotlinIntellijDependencies) {
           // Publications used by IJ
           // https://kotlinlang.slack.com/archives/C7L3JB43G/p1757001642402909
-          maven("$kotlinRepositoryBase/intellij-dependencies/") {
-            content {
-              includeGroupAndSubgroups("com.jetbrains")
-              includeGroupAndSubgroups("org.jetbrains")
-            }
+          val dependencies = maven("$kotlinRepositoryBase/intellij-dependencies/")
+          dependencies.content { includeGroupAndSubgroups("org.jetbrains") }
+          includeGroups(dependencies, shared = useIdeStarter) {
+            includeGroupAndSubgroups("com.jetbrains")
           }
         }
 
@@ -259,8 +314,7 @@ extra["metroSettingsRepositories"] =
           val devRepositories: Set<ArtifactRepository> =
             setOfNotNull(overrideRepository, localRepository, kotlinBootstrap)
 
-          // A repository named in exclusiveContent only serves content that matches the filter.
-          // The override and local repositories also hold other artifacts, such as Metro's own.
+          // Keep local Metro publications eligible alongside Kotlin dev builds.
           configureEach {
             if (this !in devRepositories) {
               content {
@@ -275,25 +329,37 @@ extra["metroSettingsRepositories"] =
         }
       }
 
-      if (usePluginPortal) {
-        gradlePluginPortal().content(pluginPortalContent)
+      if (portalMirror != null) {
+        val portal = gradlePluginPortal()
+        exclusiveContent {
+          forRepositories(portalMirror, portal)
+          filter(pluginPortalContent)
+        }
       }
 
-      if (!forPlugins && includeIdeStarter) {
+      if (useIdeStarter) {
         maven("https://www.jetbrains.com/intellij-repository/releases")
         maven("https://www.jetbrains.com/intellij-repository/snapshots")
         maven("https://cache-redirector.jetbrains.com/intellij-dependencies")
       }
 
-      if (!forPlugins || includePluginMavenCentral) {
-        mavenCentral {
-          content(metroMavenCentralContent)
-          if (buildLogic) {
-            // The Central mirror serves the Kotlin Gradle plugin's dependencies.
-            content { excludeGroup("org.jetbrains.kotlin") }
-          }
+      val central =
+        if (!forPlugins || includePluginMavenCentral) {
+          mavenCentral()
+        } else {
+          null
         }
+      if (buildLogic) {
+        // The Central mirror serves the Kotlin Gradle plugin's dependencies.
+        central?.content { excludeGroup("org.jetbrains.kotlin") }
       }
+
+      filterMavenCentral(
+        centralMirror,
+        central,
+        localMetro = localRepository != null || overrideRepository != null,
+        intellijPlatform = useIdeStarter,
+      )
     }
 
     pluginManagement.repositories { addMetroRepositories(forPlugins = true) }
