@@ -4,9 +4,11 @@
 
 package dev.zacsweers.metro.internal
 
+import kotlin.concurrent.atomics.AtomicArray
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.atomicArrayOfNulls
 import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.contracts.ExperimentalContracts
@@ -123,3 +125,7 @@ internal expect fun parkerWait(lockOwner: Long)
 
 /** Broadcasts the process-wide parker condvar; must be called with the parker mutex held. */
 internal expect fun parkerBroadcast()
+
+@ExperimentalAtomicApi
+public actual fun newIndexedBindingCacheSlots(size: Int): AtomicArray<Any?> =
+  atomicArrayOfNulls<Any>(size)

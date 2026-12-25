@@ -20,6 +20,9 @@ import kotlin.concurrent.Volatile
 
 internal val UNINITIALIZED = Any()
 
+// An empty switching cache slot holds null, so a cached null needs its own marker.
+internal val CACHED_NULL = Any()
+
 /**
  * A [Lazy] and [Provider] implementation that memoizes the value returned from a delegate
  * [Provider]. The provider instance is released after it returns successfully.
@@ -92,8 +95,7 @@ public sealed class MemoizingProvider<T, D : Any>(delegate: D) :
  * scoped provider handed out more than one object. Boxed primitives and value classes can also fail
  * this check if each call boxes them separately.
  */
-@Suppress("NOTHING_TO_INLINE")
-internal inline fun reentrantCheck(currentInstance: Any?, newInstance: Any?): Any? {
+internal fun reentrantCheck(currentInstance: Any?, newInstance: Any?): Any? {
   val isReentrant = currentInstance !== UNINITIALIZED
   check(!isReentrant || currentInstance === newInstance) {
     "Scoped provider was invoked recursively returning different results: $currentInstance & $newInstance. This is likely due to a circular dependency."
