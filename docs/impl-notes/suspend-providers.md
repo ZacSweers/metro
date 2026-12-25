@@ -75,7 +75,13 @@ When a suspend binding needs a graph field, it is stored as `SuspendProvider<T>`
 
 With [switching providers](performance.md#switching-providers) enabled, Metro generates a separate `SwitchingSuspendProvider` for eligible suspend fields. When a shard has at least two eligible scoped suspend bindings, this class implements the `SuspendSwitchingProvider` interface from `runtime-coroutines`. Each scoped field gets its own cache from `SuspendDoubleCheck.switchingProvider(suspendDispatcher, id)`. The cache calls `suspendDispatcher(id)` on first use and releases its reference to the dispatcher after successful initialization.
 
-Each cache has its own mutex, so independent bindings can initialize concurrently. The [initialization marker](#runtime-behavior) identifies the cache. One binding can request another through the same dispatcher. A recursive request for the same cache still fails.
+The `indexed-binding-cache` option defaults to `none`. Both `value_only` and `all` let Metro cache scoped suspend values by ID. Metro counts suspend bindings separately from synchronous ones. The [same threshold](performance.md#switching-providers) applies to each group of values and providers in a suspend switch.
+
+For an indexed binding that only needs a value, generated code calls `suspendCache.get<T>(id)` on the `SuspendIndexedBindingCache`. The first caller installs a temporary provider in the slot. Other callers for that binding wait on the provider's mutex. Once initialization succeeds, the result replaces the provider and later reads skip the mutex. If initialization fails or is cancelled, the next caller retries with the same provider.
+
+In `all` mode, a binding that needs a provider can also use the array. Its slot keeps the provider after initialization. Direct reads call `suspendCache.provider<T>(id)()`. Callers that request a `SuspendProvider<T>` or `SuspendLazy<T>` share the same provider and mutex.
+
+Independent bindings can initialize concurrently because each has its own mutex. The [initialization marker](#runtime-behavior) uses that mutex to identify the binding. One binding can request another through the same dispatcher, but it can't request itself during initialization.
 
 `BindingPropertyCollector` remains the source of truth for graph fields. It canonicalizes outer scalar wrappers while preserving map value structure, and `ParentContext` carries parent-owned fields into child graphs. Suspend bindings do not use a separate graph-field collection path.
 
@@ -115,7 +121,9 @@ Provider-framework conversion runs at each wrapper layer. On JS it wraps every f
 
 A successful result, including `null`, is cached and the delegate reference is released. If the delegate fails or is cancelled, the cache remains empty so a waiting or later caller can retry. Cancelling a caller that is waiting for the mutex does not cancel the caller already invoking the delegate.
 
-Each initialization attempt adds a linked marker to its coroutine context. Structured child coroutines inherit it. A request for a cache already in that active chain fails before trying to acquire the same mutex. The marker is deactivated when the attempt finishes, so a child that outlives a failed or cancelled attempt can request the cache later without being mistaken for a cycle. Callers outside the active chain wait normally.
+Each initialization attempt adds a marker to the coroutine context. The marker links to the previous one, and structured child coroutines inherit the chain. If a request finds its binding's mutex in that chain, it fails before trying to acquire the mutex again. Callers outside the chain wait normally.
+
+When the attempt ends, its marker drops the reference to the mutex. A child that outlives a failed or cancelled attempt can then retry the binding without Metro reporting a cycle.
 
 These markers do not coordinate separate initialization chains. Two independently launched coroutines can deadlock if each initializes one cache and then requests the other. Static graph validation catches cycles visible in the dependency graph. Dynamic provider and lazy calls must avoid acquiring caches in opposite orders.
 

@@ -567,9 +567,21 @@ interface AppGraph {
 }
 ```
 
-Metro assigns consecutive IDs in reverse initialization order so the backend can generate switch dispatch. IDs start at 0 in each shard. Suspend provider fields use a separate [`SwitchingSuspendProvider`](suspend-providers.md#graph-fields) with its own IDs. Metro splits large switches into helper methods using the same initialization chunk size.
+Metro assigns consecutive IDs so the backend can generate a switch. IDs start at 0 in each shard. Suspend bindings use a separate [`SwitchingSuspendProvider`](suspend-providers.md#graph-fields) with its own IDs. Metro splits large switches into helper methods using the same chunk size as graph initialization.
 
-When a switch has at least two eligible scoped bindings, the graph or shard stores one [shared dispatcher](../dependency-graphs.md#switching-providers). Each scoped provider stores its own ID and calls `dispatcher(id)` directly on a cache miss. For N scoped bindings, one dispatcher replaces N switching-provider instances. This saves N − 1 allocations at graph initialization and keeps all N caches separate.
+When two or more eligible scoped bindings use the same switch, the graph or shard stores one [shared dispatcher](../dependency-graphs.md#switching-providers). Each scoped provider stores its own ID and calls `dispatcher(id)` directly on a cache miss. Sharing one dispatcher across N scoped bindings saves N − 1 allocations when the graph is created. Each binding still caches its own value.
+
+The `indexed-binding-cache` compiler option defaults to `none`. It has no effect when switching providers are disabled. In `value_only` mode, a switch can cache scoped values in one atomic array. In `all` mode, providers can share that array too.
+
+Metro counts bindings that only need a value separately from bindings that need a provider. A `Provider` or `Lazy` request puts a binding in the second group. A factory can also need a provider for a plain value parameter. If Metro has to create an adapter during graph construction, its provider keeps a field. Deferred cycles, bindings shared with child graphs and `@Provides` contributions to sets and maps still need fields.
+
+Each group needs at least eight eligible bindings in the same switch to use the array. Metro assigns IDs to indexed values first, then indexed providers, then the remaining bindings. Each group keeps its reverse initialization order. The ID doubles as the array index.
+
+For example, if 100 bindings need only their values, their IDs run from 0 through 99. All 100 slots start empty. If the app reads ten distinct bindings, only those ten slots need guards.
+
+The first caller installs a guard in the value slot. Once initialization succeeds, the cached value replaces the guard. If initialization fails before the slot has a value, the next caller retries with the same guard. Different slots can initialize concurrently.
+
+A provider slot holds one provider for the life of the graph. Metro creates it on first use. If another binding requests the value directly, the generated code calls that same provider. The provider releases its dispatcher once it caches the value. [Suspend bindings](suspend-providers.md#graph-fields) follow the same rule.
 
 If every binding in the switch is scoped, the shared dispatcher only stores the graph or shard reference. If the switch also has unscoped bindings, the generated class implements both the provider and dispatcher interfaces. Each unscoped provider forwards `invoke()` to `invoke(id)` with its stored ID on every call.
 
@@ -579,7 +591,7 @@ Switching providers have several tradeoffs:
 
 - They can reduce eager class loading and graph initialization work.
 - They add dispatch on each unscoped call and on scoped cache misses.
-- Each switching provider retains its graph or shard. A scoped cache releases its reference to the dispatcher after successful initialization. The graph or shard keeps its dispatcher field for its lifetime.
+- Each switching provider holds a reference to its graph or shard. A scoped provider drops its reference to the dispatcher once it caches its value. The graph or shard keeps the dispatcher and any shared array for its lifetime.
 
 ## Generated binary size
 
@@ -700,6 +712,7 @@ Use ordinary box tests for small generated shapes and IR dump tests when generat
 | `enable-graph-sharding`           | `true`        | Allows large graphs to use nested shards            |
 | `keys-per-graph-shard`            | `2000`        | Sets the target number of bindings per shard        |
 | `enable-switching-providers`      | `false`       | Keeps ordinary binding-specific provider generation |
+| `indexed-binding-cache`           | `none`        | Keeps a separate provider for each scoped binding   |
 | `merged-supertype-chunk-size`     | `0`           | Leaves contribution supertypes unchunked            |
 | `multibinding-chunk-size`         | `64`          | Limits entries per multibinding helper              |
 | `multibinding-getter-threshold`   | `25`          | Gives larger single-reader multibindings a getter   |

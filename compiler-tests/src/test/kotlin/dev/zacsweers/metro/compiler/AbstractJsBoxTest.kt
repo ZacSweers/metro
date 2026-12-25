@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import org.jetbrains.kotlin.test.builders.RegisteredDirectivesBuilder
 import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
+import org.jetbrains.kotlin.test.builders.configureIrHandlersStep
 import org.jetbrains.kotlin.test.directives.ConfigurationDirectives.WITH_STDLIB
 import org.jetbrains.kotlin.test.services.EnvironmentBasedStandardLibrariesPathProvider
 import org.jetbrains.kotlin.test.services.KotlinStandardLibrariesPathProvider
@@ -23,6 +24,8 @@ open class AbstractJsBoxTest : KotlinJsBoxTestBase() {
       useSourcePreprocessor(::KotlinTestImportPreprocessor)
 
       useMetaTestConfigurators(::MetroTestConfigurator)
+
+      configureIrHandlersStep { useHandlers(::MetroSwitchingProviderHandler) }
 
       defaultDirectives {
         commonMetroTestDirectives()
@@ -48,15 +51,12 @@ private val MIN_OMIT_MIRRORS_VERSION = KotlinToolingVersion("2.4.0")
 open class AbstractJsFastInitBoxTest : AbstractJsBoxTest() {
   override fun RegisteredDirectivesBuilder.configureVariant() {
     MetroDirectives.ENABLE_SWITCHING_PROVIDERS.with(true)
+    MetroDirectives.SWITCHING_PROVIDER_TEST_MODE.with(IndexedBindingCacheMode.ALL)
   }
 }
 
 open class AbstractJsContributionProvidersBoxTest : AbstractJsBoxTest() {
   override fun RegisteredDirectivesBuilder.configureVariant() {
-    // Top-level contribution providers on JS require Kotlin 2.3.21 or newer.
-    MetroDirectives.MIN_COMPILER_VERSION.with("2.3.21")
-    MetroDirectives.GENERATE_CONTRIBUTION_HINTS.with(true)
-    +MetroDirectives.GENERATE_CONTRIBUTION_HINTS_IN_FIR
-    MetroDirectives.GENERATE_CONTRIBUTION_PROVIDERS.with(true)
+    contributionProviderDirectives("2.3.21")
   }
 }

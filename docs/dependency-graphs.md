@@ -1036,8 +1036,28 @@ class Impl : AppGraph {
 
 The first read of `stringLength` calls `dispatcher(0)`. That branch needs a string, so `provideStringProvider` calls `dispatcher(1)`. Later reads of `stringLength` return the cached `Int` directly.
 
+By default, the graph creates a provider for each scoped binding at startup. You can defer that work by enabling `indexed-binding-cache`. Metro gives each eligible binding a slot in an array shared by the switch. The binding's ID doubles as its array index. The slot stays empty until the first request.
+
+```kotlin
+metro {
+  enableSwitchingProviders.set(true)
+  compilerOptions.put("indexed-binding-cache", "value_only")
+}
+```
+
+| Mode | What Metro stores in the array |
+| --- | --- |
+| `none` (default) | Nothing. Each scoped binding keeps its provider field. |
+| `value_only` | Scoped values that every caller requests directly. |
+| `all` | The same values, plus a provider for each binding that needs one. |
+
+A `Provider` or `Lazy` request puts a binding in the provider group. A generated factory can also need a provider for a plain value parameter. Metro counts eligible values and providers separately. Each group needs [at least eight bindings in the same switch](impl-notes/performance.md#switching-providers) to use the array. Smaller groups keep their fields.
+
+Suppose the graph exposes `val client: Client` and you also inject a `Provider<Client>`. In `value_only`, Metro keeps the provider in a field. In `all`, the provider can use one slot in the array. Either way, both requests return the same scoped client.
+
 !!! Configuration
 
     | Gradle Extension Property | Gradle/System Property | Compiler Option | Description |
     | ------------------ | --------------- | --------------- | ----------- |
     | enableSwitchingProviders | `metro.enableSwitchingProviders` | `enable-switching-providers` | Enable/disable switching providers (default: `false`) |
+    | | | `indexed-binding-cache` | Cache scoped values or providers in a shared array. Choose `none` (default), `value_only`, or `all`. Requires switching providers. |

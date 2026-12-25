@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.ir.graph.expressions
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
 import dev.zacsweers.metro.compiler.ir.instanceFactory
@@ -124,9 +125,11 @@ internal abstract class BindingExpressionGenerator<T : IrBinding>(
           }
         }
         INSTANCE -> {
+          // The lookup key strips wrappers inside maps, such as Lazy in Map<String, Lazy<Account>>.
+          val valueType = contextualTypeKey.canonicalize().toIrType()
           when (actual) {
-            PROVIDER -> unwrapProvider(contextualTypeKey.typeKey.type)
-            SUSPEND_PROVIDER -> unwrapSuspendProvider(contextualTypeKey.typeKey.type)
+            PROVIDER -> unwrapProvider(valueType)
+            SUSPEND_PROVIDER -> unwrapSuspendProvider(valueType)
             else -> this
           }
         }

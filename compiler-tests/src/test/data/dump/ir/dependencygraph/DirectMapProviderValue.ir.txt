@@ -1,0 +1,217 @@
+FILE fqName:<root> fileName:/DirectMapProviderValue.kt
+  CLASS INTERFACE name:AppGraph modality:ABSTRACT visibility:public superTypes:[kotlin.Any]
+    annotations:
+      DependencyGraph(scope = AppScope::class, additionalScopes = <null>, excludes = <null>, bindingContainers = <null>)
+    thisReceiver: VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> type:<root>.AppGraph
+    CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.GraphImplClassDeclaration] CLASS name:Impl modality:FINAL visibility:public superTypes:[<root>.AppGraph]
+      annotations:
+        Deprecated(message = "This synthesized declaration should not be used directly", replaceWith = <null>, level = DeprecationLevel.HIDDEN)
+        MetroImplMarker
+      thisReceiver: VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> type:<root>.AppGraph.Impl
+      PROPERTY name:provideAccountsProvider visibility:private modality:FINAL [val]
+        FIELD PROPERTY_BACKING_FIELD name:provideAccountsProvider type:dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Int>> visibility:public/*package*/ [final]
+          EXPRESSION_BODY
+            CALL 'public final fun provider <P, T> (delegate: P of dev.zacsweers.metro.internal.DoubleCheck.provider): dev.zacsweers.metro.Provider<T of dev.zacsweers.metro.internal.DoubleCheck.provider> declared in dev.zacsweers.metro.internal.DoubleCheck' type=dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Int>> origin=null
+              TYPE_ARG P: dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Int>>
+              TYPE_ARG T: kotlin.collections.Map<kotlin.String, kotlin.Int>
+              ARG delegate: CALL 'public final fun create (instance: <root>.AppGraph): <root>.AppGraph.ProvideAccountsMetroFactory declared in <root>.AppGraph.ProvideAccountsMetroFactory' type=<root>.AppGraph.ProvideAccountsMetroFactory origin=null
+                ARG instance: GET_VAR '<this>: <root>.AppGraph.Impl declared in <root>.AppGraph.Impl' type=<root>.AppGraph.Impl origin=null
+      CONSTRUCTOR GENERATED[dev.zacsweers.metro.compiler.fir.Keys.Default] visibility:private returnType:<root>.AppGraph.Impl [primary]
+        BLOCK_BODY
+          DELEGATING_CONSTRUCTOR_CALL 'public constructor <init> () declared in kotlin.Any'
+          INSTANCE_INITIALIZER_CALL classDescriptor='CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.GraphImplClassDeclaration] CLASS name:Impl modality:FINAL visibility:public superTypes:[<root>.AppGraph]' type=kotlin.Unit
+      FUN FAKE_OVERRIDE name:equals visibility:public modality:OPEN returnType:kotlin.Boolean [fake_override,operator]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        VALUE_PARAMETER kind:Regular name:other index:1 type:kotlin.Any?
+        overridden:
+          public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in <root>.AppGraph
+      FUN FAKE_OVERRIDE name:hashCode visibility:public modality:OPEN returnType:kotlin.Int [fake_override]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        overridden:
+          public open fun hashCode (): kotlin.Int declared in <root>.AppGraph
+      FUN FAKE_OVERRIDE name:provideAccounts visibility:public modality:OPEN returnType:kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> [fake_override]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph
+        annotations:
+          Provides
+          SingleIn(scope = AppScope::class)
+        overridden:
+          public open fun provideAccounts (): kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> declared in <root>.AppGraph
+      FUN FAKE_OVERRIDE name:toString visibility:public modality:OPEN returnType:kotlin.String [fake_override]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        overridden:
+          public open fun toString (): kotlin.String declared in <root>.AppGraph
+      PROPERTY name:accounts visibility:public modality:FINAL [val]
+        overridden:
+          public abstract accounts: kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> declared in <root>.AppGraph
+        FUN name:<get-accounts> visibility:public modality:FINAL returnType:kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>>
+          VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph.Impl
+          correspondingProperty: PROPERTY name:accounts visibility:public modality:FINAL [val]
+          overridden:
+            public abstract fun <get-accounts> (): kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> declared in <root>.AppGraph
+          BLOCK_BODY
+            RETURN type=kotlin.Nothing from='public final fun <get-accounts> (): kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> declared in <root>.AppGraph.Impl'
+              CALL 'public abstract fun invoke (): T of dev.zacsweers.metro.Provider declared in dev.zacsweers.metro.Provider' type=kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> origin=null
+                ARG <this>: GET_FIELD 'FIELD PROPERTY_BACKING_FIELD name:provideAccountsProvider type:dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Int>> visibility:public/*package*/ [final]' type=dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Int>> origin=null
+                  receiver: GET_VAR '<this>: <root>.AppGraph.Impl declared in <root>.AppGraph.Impl.<get-accounts>' type=<root>.AppGraph.Impl origin=null
+      PROPERTY name:provider visibility:public modality:FINAL [val]
+        overridden:
+          public abstract provider: dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>>> declared in <root>.AppGraph
+        FUN name:<get-provider> visibility:public modality:FINAL returnType:dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>>>
+          VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph.Impl
+          correspondingProperty: PROPERTY name:provider visibility:public modality:FINAL [val]
+          overridden:
+            public abstract fun <get-provider> (): dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>>> declared in <root>.AppGraph
+          BLOCK_BODY
+            RETURN type=kotlin.Nothing from='public final fun <get-provider> (): dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>>> declared in <root>.AppGraph.Impl'
+              GET_FIELD 'FIELD PROPERTY_BACKING_FIELD name:provideAccountsProvider type:dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Int>> visibility:public/*package*/ [final]' type=dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Int>> origin=null
+                receiver: GET_VAR '<this>: <root>.AppGraph.Impl declared in <root>.AppGraph.Impl.<get-provider>' type=<root>.AppGraph.Impl origin=null
+    CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.MetroGraphCreatorsObjectDeclaration] OBJECT name:Companion modality:FINAL visibility:public [companion] superTypes:[kotlin.Any]
+      thisReceiver: VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> type:<root>.AppGraph.Companion
+      CONSTRUCTOR GENERATED[dev.zacsweers.metro.compiler.fir.Keys.Default] visibility:private returnType:<root>.AppGraph.Companion [primary]
+        BLOCK_BODY
+          DELEGATING_CONSTRUCTOR_CALL 'public constructor <init> () declared in kotlin.Any'
+          INSTANCE_INITIALIZER_CALL classDescriptor='CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.MetroGraphCreatorsObjectDeclaration] OBJECT name:Companion modality:FINAL visibility:public [companion] superTypes:[kotlin.Any]' type=kotlin.Unit
+      FUN FAKE_OVERRIDE name:equals visibility:public modality:OPEN returnType:kotlin.Boolean [fake_override,operator]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        VALUE_PARAMETER kind:Regular name:other index:1 type:kotlin.Any?
+        overridden:
+          public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in kotlin.Any
+      FUN FAKE_OVERRIDE name:hashCode visibility:public modality:OPEN returnType:kotlin.Int [fake_override]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        overridden:
+          public open fun hashCode (): kotlin.Int declared in kotlin.Any
+      FUN FAKE_OVERRIDE name:toString visibility:public modality:OPEN returnType:kotlin.String [fake_override]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        overridden:
+          public open fun toString (): kotlin.String declared in kotlin.Any
+      FUN GENERATED[dev.zacsweers.metro.compiler.fir.Keys.MetroGraphCreatorsObjectInvokeDeclaration] name:invoke visibility:public modality:FINAL returnType:<root>.AppGraph [operator]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph.Companion
+        annotations:
+          GraphFactoryInvokeFunctionMarker
+          JvmStatic
+          JsStatic
+        BLOCK_BODY
+          RETURN type=kotlin.Nothing from='public final fun invoke (): <root>.AppGraph declared in <root>.AppGraph.Companion'
+            CONSTRUCTOR_CALL 'private constructor <init> () declared in <root>.AppGraph.Impl' type=<root>.AppGraph.Impl origin=null
+    CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.ProviderFactoryClassDeclaration] CLASS name:ProvideAccountsMetroFactory modality:FINAL visibility:public superTypes:[kotlin.Any; dev.zacsweers.metro.internal.Factory<kotlin.collections.Map<kotlin.String, kotlin.Int>>]
+      annotations:
+        Deprecated(message = "This synthesized declaration should not be used directly", replaceWith = <null>, level = DeprecationLevel.HIDDEN)
+        CallableMetadata(callableName = "provideAccounts", propertyName = "", startOffset = 199, endOffset = 296, newInstanceName = "provideAccounts", isCompanionBlockMember = <null>)
+      thisReceiver: VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> type:<root>.AppGraph.ProvideAccountsMetroFactory
+      FIELD name:instance type:<root>.AppGraph visibility:private [final]
+        EXPRESSION_BODY
+          GET_VAR 'instance: <root>.AppGraph declared in <root>.AppGraph.ProvideAccountsMetroFactory.<init>' type=<root>.AppGraph origin=null
+      CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.ProviderFactoryCompanionDeclaration] OBJECT name:Companion modality:FINAL visibility:public [companion] superTypes:[kotlin.Any]
+        thisReceiver: VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> type:<root>.AppGraph.ProvideAccountsMetroFactory.Companion
+        CONSTRUCTOR GENERATED[dev.zacsweers.metro.compiler.fir.Keys.Default] visibility:private returnType:<root>.AppGraph.ProvideAccountsMetroFactory.Companion [primary]
+          BLOCK_BODY
+            DELEGATING_CONSTRUCTOR_CALL 'public constructor <init> () declared in kotlin.Any'
+            INSTANCE_INITIALIZER_CALL classDescriptor='CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.ProviderFactoryCompanionDeclaration] OBJECT name:Companion modality:FINAL visibility:public [companion] superTypes:[kotlin.Any]' type=kotlin.Unit
+        FUN FAKE_OVERRIDE name:equals visibility:public modality:OPEN returnType:kotlin.Boolean [fake_override,operator]
+          VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+          VALUE_PARAMETER kind:Regular name:other index:1 type:kotlin.Any?
+          overridden:
+            public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in kotlin.Any
+        FUN FAKE_OVERRIDE name:hashCode visibility:public modality:OPEN returnType:kotlin.Int [fake_override]
+          VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+          overridden:
+            public open fun hashCode (): kotlin.Int declared in kotlin.Any
+        FUN FAKE_OVERRIDE name:toString visibility:public modality:OPEN returnType:kotlin.String [fake_override]
+          VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+          overridden:
+            public open fun toString (): kotlin.String declared in kotlin.Any
+        FUN GENERATED[dev.zacsweers.metro.compiler.fir.Keys.FactoryCreateFunction] name:create visibility:public modality:FINAL returnType:<root>.AppGraph.ProvideAccountsMetroFactory
+          VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph.ProvideAccountsMetroFactory.Companion
+          VALUE_PARAMETER GENERATED[dev.zacsweers.metro.compiler.fir.Keys.InstanceParameter] kind:Regular name:instance index:1 type:<root>.AppGraph
+          annotations:
+            HiddenFromObjC
+            JvmStatic
+            JsStatic
+          BLOCK_BODY
+            RETURN type=kotlin.Nothing from='public final fun create (instance: <root>.AppGraph): <root>.AppGraph.ProvideAccountsMetroFactory declared in <root>.AppGraph.ProvideAccountsMetroFactory.Companion'
+              CONSTRUCTOR_CALL 'private constructor <init> (instance: <root>.AppGraph) declared in <root>.AppGraph.ProvideAccountsMetroFactory' type=<root>.AppGraph.ProvideAccountsMetroFactory origin=null
+                ARG instance: GET_VAR 'instance: <root>.AppGraph declared in <root>.AppGraph.ProvideAccountsMetroFactory.Companion.create' type=<root>.AppGraph origin=null
+        FUN GENERATED[dev.zacsweers.metro.compiler.fir.Keys.FactoryNewInstanceFunction] name:provideAccounts visibility:public modality:FINAL returnType:kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>>
+          VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph.ProvideAccountsMetroFactory.Companion
+          VALUE_PARAMETER GENERATED[dev.zacsweers.metro.compiler.fir.Keys.InstanceParameter] kind:Regular name:instance index:1 type:<root>.AppGraph
+          annotations:
+            HiddenFromObjC
+            JvmStatic
+            JsStatic
+          BLOCK_BODY
+            RETURN type=kotlin.Nothing from='public final fun provideAccounts (instance: <root>.AppGraph): kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> declared in <root>.AppGraph.ProvideAccountsMetroFactory.Companion'
+              CALL 'public open fun provideAccounts (): kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> declared in <root>.AppGraph' type=kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> origin=null
+                ARG <this>: GET_VAR 'instance: <root>.AppGraph declared in <root>.AppGraph.ProvideAccountsMetroFactory.Companion.provideAccounts' type=<root>.AppGraph origin=null
+      CONSTRUCTOR visibility:private returnType:<root>.AppGraph.ProvideAccountsMetroFactory [primary]
+        VALUE_PARAMETER GENERATED[dev.zacsweers.metro.compiler.fir.Keys.InstanceParameter] kind:Regular name:instance index:0 type:<root>.AppGraph
+        annotations:
+          HiddenFromObjC
+        BLOCK_BODY
+          DELEGATING_CONSTRUCTOR_CALL 'public constructor <init> () declared in kotlin.Any'
+          INSTANCE_INITIALIZER_CALL classDescriptor='CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.ProviderFactoryClassDeclaration] CLASS name:ProvideAccountsMetroFactory modality:FINAL visibility:public superTypes:[kotlin.Any; dev.zacsweers.metro.internal.Factory<kotlin.collections.Map<kotlin.String, kotlin.Int>>]' type=<root>.AppGraph.ProvideAccountsMetroFactory
+      FUN FAKE_OVERRIDE name:equals visibility:public modality:OPEN returnType:kotlin.Boolean [fake_override,operator]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        VALUE_PARAMETER kind:Regular name:other index:1 type:kotlin.Any?
+        overridden:
+          public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in kotlin.Any
+      FUN FAKE_OVERRIDE name:hashCode visibility:public modality:OPEN returnType:kotlin.Int [fake_override]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        overridden:
+          public open fun hashCode (): kotlin.Int declared in kotlin.Any
+      FUN FAKE_OVERRIDE name:toString visibility:public modality:OPEN returnType:kotlin.String [fake_override]
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+        overridden:
+          public open fun toString (): kotlin.String declared in kotlin.Any
+      FUN name:declarationMirror visibility:public modality:FINAL returnType:kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>>
+        VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph.ProvideAccountsMetroFactory
+        annotations:
+          SingleIn(scope = AppScope::class)
+          ComptimeOnly
+          HiddenFromObjC
+        BLOCK_BODY
+          RETURN type=kotlin.Nothing from='public final fun declarationMirror (): kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> declared in <root>.AppGraph.ProvideAccountsMetroFactory'
+            CALL 'public final fun error (message: kotlin.Any): kotlin.Nothing declared in kotlin' type=kotlin.Nothing origin=null
+              ARG message: CONST String type=kotlin.String value="Never called"
+      FUN name:invoke visibility:public modality:FINAL returnType:kotlin.collections.Map<kotlin.String, kotlin.Int> [operator]
+        VALUE_PARAMETER INSTANCE_RECEIVER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph.ProvideAccountsMetroFactory
+        annotations:
+          HiddenFromObjC
+        overridden:
+          public abstract fun invoke (): T of dev.zacsweers.metro.Provider declared in dev.zacsweers.metro.Provider
+        BLOCK_BODY
+          RETURN type=kotlin.Nothing from='public final fun invoke (): kotlin.collections.Map<kotlin.String, kotlin.Int> declared in <root>.AppGraph.ProvideAccountsMetroFactory'
+            CALL 'public final fun provideAccounts (instance: <root>.AppGraph): kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> declared in <root>.AppGraph.ProvideAccountsMetroFactory.Companion' type=kotlin.collections.Map<kotlin.String, kotlin.Int> origin=null
+              ARG <this>: GET_OBJECT 'CLASS GENERATED[dev.zacsweers.metro.compiler.fir.Keys.ProviderFactoryCompanionDeclaration] OBJECT name:Companion modality:FINAL visibility:public [companion] superTypes:[kotlin.Any]' type=<root>.AppGraph.ProvideAccountsMetroFactory.Companion
+              ARG instance: GET_FIELD 'FIELD name:instance type:<root>.AppGraph visibility:private [final] declared in <root>.AppGraph.ProvideAccountsMetroFactory' type=<root>.AppGraph origin=null
+                receiver: GET_VAR '<this>: <root>.AppGraph.ProvideAccountsMetroFactory declared in <root>.AppGraph.ProvideAccountsMetroFactory.invoke' type=<root>.AppGraph.ProvideAccountsMetroFactory origin=null
+    FUN FAKE_OVERRIDE name:equals visibility:public modality:OPEN returnType:kotlin.Boolean [fake_override,operator]
+      VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+      VALUE_PARAMETER kind:Regular name:other index:1 type:kotlin.Any?
+      overridden:
+        public open fun equals (other: kotlin.Any?): kotlin.Boolean declared in kotlin.Any
+    FUN FAKE_OVERRIDE name:hashCode visibility:public modality:OPEN returnType:kotlin.Int [fake_override]
+      VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+      overridden:
+        public open fun hashCode (): kotlin.Int declared in kotlin.Any
+    FUN FAKE_OVERRIDE name:toString visibility:public modality:OPEN returnType:kotlin.String [fake_override]
+      VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:kotlin.Any
+      overridden:
+        public open fun toString (): kotlin.String declared in kotlin.Any
+    FUN name:provideAccounts visibility:public modality:OPEN returnType:kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>>
+      VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph
+      annotations:
+        Provides
+        SingleIn(scope = AppScope::class)
+      BLOCK_BODY
+        RETURN type=kotlin.Nothing from='public open fun provideAccounts (): kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> declared in <root>.AppGraph'
+          CALL 'public final fun emptyMap <K, V> (): kotlin.collections.Map<K of kotlin.collections.emptyMap, V of kotlin.collections.emptyMap> declared in kotlin.collections' type=kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>> origin=null
+            TYPE_ARG K: kotlin.String
+            TYPE_ARG V: kotlin.Lazy<kotlin.Int>
+    PROPERTY name:accounts visibility:public modality:ABSTRACT [val]
+      FUN DEFAULT_PROPERTY_ACCESSOR name:<get-accounts> visibility:public modality:ABSTRACT returnType:kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>>
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph
+        correspondingProperty: PROPERTY name:accounts visibility:public modality:ABSTRACT [val]
+    PROPERTY name:provider visibility:public modality:ABSTRACT [val]
+      FUN DEFAULT_PROPERTY_ACCESSOR name:<get-provider> visibility:public modality:ABSTRACT returnType:dev.zacsweers.metro.Provider<kotlin.collections.Map<kotlin.String, kotlin.Lazy<kotlin.Int>>>
+        VALUE_PARAMETER kind:DispatchReceiver name:<this> index:0 type:<root>.AppGraph
+        correspondingProperty: PROPERTY name:provider visibility:public modality:ABSTRACT [val]

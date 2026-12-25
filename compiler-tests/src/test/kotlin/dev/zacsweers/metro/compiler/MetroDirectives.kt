@@ -96,8 +96,20 @@ object MetroDirectives : SimpleDirectivesContainer() {
     valueDirective("Use getters for unscoped providers and provider conversions.") {
       it.toBooleanStrict()
     }
+  internal val SWITCHING_PROVIDER_TEST_MODE by
+    enumDirective<IndexedBindingCacheMode>(
+      "The cache mode this suite uses for TEST_SWITCHING_PROVIDER_MODES.",
+    )
+  internal val SWITCHING_PROVIDER_TESTS_ONLY by
+    directive("Only run fixtures that opt in to TEST_SWITCHING_PROVIDER_MODES.")
+  val TEST_SWITCHING_PROVIDER_MODES by
+    directive("Run this fixture with switching providers in all three indexed cache modes.")
+  val EXPECT_INDEXED_PROVIDER_SLOTS by
+    directive("Only provider slots reach the cache threshold in this fixture.")
   val ENABLE_SWITCHING_PROVIDERS by
     valueDirective("Enable SwitchingProviders for deferred class loading.") { it.toBooleanStrict() }
+  val INDEXED_BINDING_CACHE by
+    enumDirective<IndexedBindingCacheMode>("Choose which scoped bindings can use indexed caching.")
   val ENABLE_FULL_BINDING_GRAPH_VALIDATION by
     directive(
       "Enable/disable full binding graph validation of binds and provides declarations even if they are unused.",
@@ -266,6 +278,11 @@ object MetroDirectives : SimpleDirectivesContainer() {
     valueDirective("Maximum UTF-8 byte length of a generated binary class basename.") {
       it.toInt()
     }
+
+  internal fun switchingProviderTestMode(
+    directives: RegisteredDirectives,
+  ): IndexedBindingCacheMode =
+    directives[SWITCHING_PROVIDER_TEST_MODE].lastOrNull() ?: IndexedBindingCacheMode.NONE
 
   /** JS diagnostics skip fixtures that need any of the JVM interop libraries. */
   fun needsJvmInteropLibraries(directives: RegisteredDirectives): Boolean {

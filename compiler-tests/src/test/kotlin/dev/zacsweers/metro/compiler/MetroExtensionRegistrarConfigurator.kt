@@ -140,13 +140,27 @@ class MetroExtensionRegistrarConfigurator(
       module.directives.singleOrZeroValue(MetroDirectives.FORCE_PROVIDER_GETTERS)?.let {
         forceProviderGetters = it
       }
+
       // Fixture values follow suite defaults when both supply a directive.
-      enableSwitchingProviders =
-        module.directives[MetroDirectives.ENABLE_SWITCHING_PROVIDERS].lastOrNull() ?: false
+      val switching = module.directives[MetroDirectives.ENABLE_SWITCHING_PROVIDERS].lastOrNull()
+      val cache = module.directives.singleOrZeroValue(MetroDirectives.INDEXED_BINDING_CACHE)
+      if (MetroDirectives.TEST_SWITCHING_PROVIDER_MODES in module.directives) {
+        require(switching != false && cache == null) {
+          "TEST_SWITCHING_PROVIDER_MODES requires switching providers and sets the cache mode."
+        }
+
+        enableSwitchingProviders = true
+        indexedBindingCache = MetroDirectives.switchingProviderTestMode(module.directives)
+      } else {
+        enableSwitchingProviders = switching ?: false
+        indexedBindingCache = cache ?: IndexedBindingCacheMode.NONE
+      }
+
       enableFullBindingGraphValidation =
         MetroDirectives.ENABLE_FULL_BINDING_GRAPH_VALIDATION in module.directives
       enableGraphImplClassAsReturnType =
         MetroDirectives.ENABLE_GRAPH_IMPL_CLASS_AS_RETURN_TYPE in module.directives
+
       generateContributionHints =
         module.directives[MetroDirectives.GENERATE_CONTRIBUTION_HINTS].lastOrNull() ?: true
       generateClassesInIr =

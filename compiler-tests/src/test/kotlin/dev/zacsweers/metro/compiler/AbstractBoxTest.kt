@@ -2,7 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler
 
+import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
 import org.jetbrains.kotlin.config.JvmTarget
+import org.jetbrains.kotlin.test.builders.RegisteredDirectivesBuilder
 import org.jetbrains.kotlin.test.builders.TestConfigurationBuilder
 import org.jetbrains.kotlin.test.builders.configureIrHandlersStep
 import org.jetbrains.kotlin.test.builders.configureJvmArtifactsHandlersStep
@@ -42,7 +44,7 @@ open class AbstractBoxTest : AbstractFirLightTreeBlackBoxCodegenTest() {
 
       configureIrHandlersStep {
         // Report plugin errors before the runner invokes the box function.
-        useHandlers(noIrCompilationErrorsHandlerCtor)
+        useHandlers(noIrCompilationErrorsHandlerCtor, ::MetroSwitchingProviderHandler)
       }
     }
   }
@@ -52,7 +54,10 @@ open class AbstractFastInitBoxTest : AbstractBoxTest() {
   override fun configure(builder: TestConfigurationBuilder) {
     super.configure(builder)
 
-    with(builder) { defaultDirectives { MetroDirectives.ENABLE_SWITCHING_PROVIDERS.with(true) } }
+    builder.defaultDirectives {
+      MetroDirectives.ENABLE_SWITCHING_PROVIDERS.with(true)
+      MetroDirectives.SWITCHING_PROVIDER_TEST_MODE.with(IndexedBindingCacheMode.ALL)
+    }
   }
 }
 
@@ -60,17 +65,24 @@ open class AbstractContributionProvidersBoxTest : AbstractBoxTest() {
   override fun configure(builder: TestConfigurationBuilder) {
     super.configure(builder)
 
-    with(builder) {
-      defaultDirectives {
-        // Only run on 2.3.20+ due to top-level requirements
-        MetroDirectives.MIN_COMPILER_VERSION.with("2.3.20")
-        MetroDirectives.GENERATE_CONTRIBUTION_HINTS.with(true)
-        +MetroDirectives.GENERATE_CONTRIBUTION_HINTS_IN_FIR
-
-        MetroDirectives.GENERATE_CONTRIBUTION_PROVIDERS.with(true)
-      }
-    }
+    builder.defaultDirectives { contributionProviderDirectives("2.3.20") }
   }
+}
+
+internal fun RegisteredDirectivesBuilder.contributionProviderDirectives(
+  minCompilerVersion: String,
+) {
+  MetroDirectives.SWITCHING_PROVIDER_TEST_MODE.with(IndexedBindingCacheMode.VALUE_ONLY)
+
+  // Older compilers can still run the cache fixtures without top-level contribution providers.
+  if (TEST_COMPILER_TOOLING_VERSION < KotlinToolingVersion(minCompilerVersion)) {
+    +MetroDirectives.SWITCHING_PROVIDER_TESTS_ONLY
+    return
+  }
+
+  MetroDirectives.GENERATE_CONTRIBUTION_HINTS.with(true)
+  +MetroDirectives.GENERATE_CONTRIBUTION_HINTS_IN_FIR
+  MetroDirectives.GENERATE_CONTRIBUTION_PROVIDERS.with(true)
 }
 
 open class AbstractIrOnlyClassesBoxTest : AbstractBoxTest() {

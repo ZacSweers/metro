@@ -131,6 +131,7 @@ abstract class MetroCompilerTest {
           UNUSED_GRAPH_INPUTS_SEVERITY -> unusedGraphInputsSeverity
           DERIVED_BINDING_OVERLAP_SEVERITY -> derivedBindingOverlapSeverity
           ENABLE_SWITCHING_PROVIDERS -> enableSwitchingProviders
+          INDEXED_BINDING_CACHE -> indexedBindingCache
           LOGGING -> enabledLoggers.takeIf { it.isNotEmpty() }?.joinToString("|") { it.name }
           ENABLE_DAGGER_RUNTIME_INTEROP -> enableDaggerRuntimeInterop
           MAX_IR_ERRORS_COUNT -> maxIrErrorsCount

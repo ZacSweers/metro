@@ -33,6 +33,8 @@ Changelog
       Cache<C>(2) ──┘
     ```
 
+    You can also defer allocations until the first request with `compilerOptions.put("indexed-binding-cache", "value_only")`. Metro caches scoped values in a shared array when callers only need the value. Use `"all"` to include bindings requested through `Provider` or `Lazy`. The default is `"none"`.
+
 - **[compat]** Add support for Kotlin `2.5.20-Beta1`.
 - **[compat]** Move Kotlin 2.5.20 dev support from `2.5.20-dev-6103` to `2.5.20-dev-8861`.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-7612`.

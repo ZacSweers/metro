@@ -466,6 +466,7 @@ class MetroArtifactsTest {
                 "multibindingGetterThreshold": 25,
                 "forceProviderGetters": false,
                 "enableSwitchingProviders": false,
+                "indexedBindingCache": "NONE",
                 "publicScopedProviderSeverity": "NONE",
                 "nonPublicContributionSeverity": "NONE",
                 "optionalBindingBehavior": "DEFAULT",
