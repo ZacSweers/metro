@@ -19,6 +19,7 @@ Changelog
 - **[IR]** When `parallel-threads` is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.
 - **[IR]** Omit the ID and dispatch check from switching providers with one binding.
 - **[IR]** Skip redundant provider fields for constructor arguments in switching providers.
+- **[IR]** Don't copy a `Provider` reference into a second graph field for an `@Binds` alias.
 - **[IR]** Metro now allocates fewer objects for scoped bindings when creating graphs with switching providers enabled.
 
     ```text
