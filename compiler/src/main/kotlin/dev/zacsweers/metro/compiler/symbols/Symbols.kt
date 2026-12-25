@@ -376,6 +376,30 @@ internal class Symbols(
     metroSuspendSwitchingProvider.requireSimpleFunction(StringNames.INVOKE)
   }
 
+  val indexedBindingCache: IrClassSymbol by irLazy {
+    builtinsFinder.findClass(MetroClassIds.indexedBindingCache)!!
+  }
+
+  val suspendIndexedBindingCache: IrClassSymbol by irLazy {
+    builtinsFinder.findClass(MetroClassIds.suspendIndexedBindingCache)!!
+  }
+
+  val indexedBindingCacheGet by irLazy {
+    indexedBindingCache.requireSimpleFunction(StringNames.GET)
+  }
+
+  val suspendIndexedBindingCacheGet by irLazy {
+    suspendIndexedBindingCache.requireSimpleFunction(StringNames.GET)
+  }
+
+  val indexedBindingCacheProvider by irLazy {
+    indexedBindingCache.requireSimpleFunction(StringNames.PROVIDER)
+  }
+
+  val suspendIndexedBindingCacheProvider by irLazy {
+    suspendIndexedBindingCache.requireSimpleFunction(StringNames.PROVIDER)
+  }
+
   val metroSyncSuspendProvider: IrClassSymbol by irLazy {
     builtinsFinder.findClass(ClassIds.metroSyncSuspendProvider)!!
   }

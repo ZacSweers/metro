@@ -53,6 +53,7 @@ internal object MetroIds {
     const val NEW_INSTANCE = "newInstance"
     const val NON_RESTARTABLE_COMPOSABLE = "NonRestartableComposable"
     const val PRIORITY = "priority"
+    const val PROVIDER = "provider"
     const val CALLABLE_METADATA = "CallableMetadata"
     const val RANK = "rank"
     const val REPLACES = "replaces"
