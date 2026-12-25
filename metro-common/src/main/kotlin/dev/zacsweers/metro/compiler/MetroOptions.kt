@@ -108,6 +108,10 @@ public object MetroClassIds {
   public val suspendProvider: ClassId = metroRuntimePackage.classId("SuspendProvider")
   public val suspendLazy: ClassId = metroRuntimePackage.classId("SuspendLazy")
   public val suspendDoubleCheck: ClassId = metroRuntimeInternalPackage.classId("SuspendDoubleCheck")
+  public val indexedBindingCache: ClassId =
+    metroRuntimeInternalPackage.classId("IndexedBindingCache")
+  public val suspendIndexedBindingCache: ClassId =
+    metroRuntimeInternalPackage.classId("SuspendIndexedBindingCache")
   public val includes: ClassId = metroRuntimePackage.classId("Includes")
   public val metroContribution: ClassId = metroRuntimeInternalPackage.classId("MetroContribution")
   public val multibindingElement: ClassId =
@@ -422,6 +426,15 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       description = "Use SwitchingProviders for deferred class loading.",
       required = false,
       allowMultipleOccurrences = false,
+    ),
+  ),
+  INDEXED_BINDING_CACHE(
+    RawMetroOption(
+      name = "indexed-binding-cache",
+      defaultValue = IndexedBindingCacheMode.NONE,
+      valueDescription = IndexedBindingCacheMode.entries.joinToString("|") { it.cliValue },
+      description = "Cache scoped values or providers by ID. Requires enable-switching-providers.",
+      valueMapper = IndexedBindingCacheMode::parse,
     ),
   ),
   PUBLIC_SCOPED_PROVIDER_SEVERITY(
@@ -1305,6 +1318,8 @@ public class MetroOptions(
     MetroOption.FORCE_PROVIDER_GETTERS.raw.defaultValue.expectAs(),
   public val enableSwitchingProviders: Boolean =
     MetroOption.ENABLE_SWITCHING_PROVIDERS.raw.defaultValue.expectAs(),
+  public val indexedBindingCache: IndexedBindingCacheMode =
+    MetroOption.INDEXED_BINDING_CACHE.raw.defaultValue.expectAs(),
   public val publicScopedProviderSeverity: DiagnosticSeverity =
     MetroOption.PUBLIC_SCOPED_PROVIDER_SEVERITY.raw.defaultValue.expectAs<String>().let {
       DiagnosticSeverity.valueOf(it)
@@ -1776,6 +1791,7 @@ public class MetroOptions(
     public var multibindingGetterThreshold: Int = base.rawMultibindingGetterThreshold
     public var forceProviderGetters: Boolean = base.forceProviderGetters
     public var enableSwitchingProviders: Boolean = base.enableSwitchingProviders
+    public var indexedBindingCache: IndexedBindingCacheMode = base.indexedBindingCache
     public var publicScopedProviderSeverity: DiagnosticSeverity = base.publicScopedProviderSeverity
     public var nonPublicContributionSeverity: DiagnosticSeverity =
       base.nonPublicContributionSeverity
@@ -2144,6 +2160,7 @@ public class MetroOptions(
         MetroOption.MULTIBINDING_GETTER_THRESHOLD -> multibindingGetterThreshold = value.expectAs()
         MetroOption.FORCE_PROVIDER_GETTERS -> forceProviderGetters = value.expectAs()
         MetroOption.ENABLE_SWITCHING_PROVIDERS -> enableSwitchingProviders = value.expectAs()
+        MetroOption.INDEXED_BINDING_CACHE -> indexedBindingCache = value.expectAs()
         MetroOption.PUBLIC_SCOPED_PROVIDER_SEVERITY ->
           publicScopedProviderSeverity = value.diagnosticSeverity()
         MetroOption.NON_PUBLIC_CONTRIBUTION_SEVERITY ->
@@ -2288,6 +2305,7 @@ public class MetroOptions(
         rawMultibindingGetterThreshold = multibindingGetterThreshold,
         forceProviderGetters = forceProviderGetters,
         enableSwitchingProviders = enableSwitchingProviders,
+        indexedBindingCache = indexedBindingCache,
         publicScopedProviderSeverity = publicScopedProviderSeverity,
         nonPublicContributionSeverity = nonPublicContributionSeverity,
         optionalBindingBehavior = optionalBindingBehavior,
