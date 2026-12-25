@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
+import dev.zacsweers.metro.compiler.MetroIds
+import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
@@ -19,12 +21,33 @@ import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.util.isSubtypeOf
+
+/** A graph accessor can return a stored provider directly if its declared type accepts it. */
+context(metro: IrMetroContext)
+internal fun WrappedType.Provider<IrType>.needsAccessorAdapter(
+  storedKey: IrContextualTypeKey,
+  returnType: IrType,
+): Boolean {
+  // An @Binds alias can reuse the same provider even when invariance makes the subtype check fail.
+  val isMetroProvider = providerType == MetroIds.ClassIds.metroProvider
+  if (isMetroProvider && innerType.isScalarLeaf()) {
+    return false
+  }
+
+  return !storedKey.toIrType().isSubtypeOf(returnType, metro.irTypeSystemContext)
+}
+
+/** All reads of a binding use the same slot, including requests through an alias. */
+internal class CacheSlot(val index: Int, val storesProvider: Boolean)
 
 /**
  * Represents a binding property along with the contextual type key it was stored under. This allows
  * consumers to know whether the property returns a provider or instance type.
  *
- * @property property The binding property itself
+ * @property property The binding property itself or the table that holds its cached value
+ * @property cacheSlot The dispatch ID and the kind of object stored at that index. The stored key
+ *   still identifies the provider kind so a suspend read can be emitted at the call site.
  * @property storedKey The contextual type key the property was stored under
  * @property isIncludedAccessor Whether this property represents an accessor from an included
  *   dependency.
@@ -39,6 +62,7 @@ internal data class BindingProperty(
   val isIncludedAccessor: Boolean,
   val shardProperty: IrProperty? = null,
   val ownerGraphKey: IrTypeKey? = null,
+  val cacheSlot: CacheSlot? = null,
 )
 
 /**
@@ -62,8 +86,7 @@ internal class BindingPropertyContext(
 
   private var parentProperty: IrProperty? = null
 
-  private val properties = mutableMapOf<IrContextualTypeKey, IrProperty>()
-  private val shardProperties = mutableMapOf<IrContextualTypeKey, IrProperty>()
+  private val properties = mutableMapOf<IrContextualTypeKey, BindingProperty>()
 
   // A parent's multibinding helpers need to know which children can reuse them.
   private var pendingChildren: MutableMap<IrBindingGraph, BindingPropertyContext>? = null
@@ -340,11 +363,17 @@ internal class BindingPropertyContext(
     key: IrContextualTypeKey,
     property: IrProperty,
     shardProperty: IrProperty? = null,
+    cacheSlot: CacheSlot? = null,
   ) {
-    properties[key] = property
-    if (shardProperty != null) {
-      shardProperties[key] = shardProperty
-    }
+    val binding = bindingGraph.findBinding(key.typeKey)
+    properties[key] =
+      BindingProperty(
+        property = property,
+        storedKey = key,
+        isIncludedAccessor = binding is IrBinding.GraphDependency && binding.getter != null,
+        shardProperty = shardProperty,
+        cacheSlot = cacheSlot,
+      )
   }
 
   /**
@@ -364,18 +393,7 @@ internal class BindingPropertyContext(
    */
   context(metroContext: IrMetroContext)
   fun get(key: IrContextualTypeKey, searchParents: Boolean = false): BindingProperty? {
-    fun localProperty(storedKey: IrContextualTypeKey): BindingProperty? {
-      val property = properties[storedKey] ?: return null
-      val binding = bindingGraph.findBinding(storedKey.typeKey)
-      return BindingProperty(
-        property = property,
-        storedKey = storedKey,
-        isIncludedAccessor = binding is IrBinding.GraphDependency && binding.getter != null,
-        shardProperty = shardProperties[storedKey],
-      )
-    }
-
-    localProperty(key)?.let {
+    properties[key]?.let {
       return it
     }
 
@@ -392,7 +410,7 @@ internal class BindingPropertyContext(
         listOf(providerKey, suspendProviderKey)
       }
     for (providerLookupKey in providerLookupKeys) {
-      localProperty(providerLookupKey)?.let {
+      properties[providerLookupKey]?.let {
         return it
       }
     }

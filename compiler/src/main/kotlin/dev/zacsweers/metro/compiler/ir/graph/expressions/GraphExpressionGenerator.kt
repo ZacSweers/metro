@@ -50,6 +50,7 @@ import org.jetbrains.kotlin.ir.builders.irBlock
 import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
+import org.jetbrains.kotlin.ir.builders.irInt
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrProperty
@@ -215,6 +216,14 @@ private constructor(
     if (canReadProperty && !isGraphInstance) {
       val property = bindingPropertyContext.get(storageKey)
       if (property != null) {
+        val slot = property.cacheSlot
+        if (slot != null && !slot.storesProvider) {
+          check(accessType == AccessType.INSTANCE) {
+            "Indexed binding requested as a provider: $key"
+          }
+          return generatePropertyAccess(property)
+        }
+
         val actual = AccessType.of(property.storedKey)
         if (actual == accessType) {
           return generatePropertyAccess(property)
@@ -1889,11 +1898,39 @@ private constructor(
     }
   }
 
-  /** Accesses [bindingProperty] locally or through the ancestor graph that owns it. */
+  /** Accesses a binding locally or through the ancestor graph that owns it. */
   context(scope: IrBuilderWithScope)
-  private fun generatePropertyAccess(bindingProperty: BindingProperty): IrExpression {
-    val ancestor = bindingProperty.ownerGraphKey?.let { ancestorGraphAccess(it) }
-    return receiverScope.read(thisReceiver, bindingProperty, ancestor)
+  private fun generatePropertyAccess(property: BindingProperty): IrExpression {
+    val ancestor = property.ownerGraphKey?.let { ancestorGraphAccess(it) }
+    val read = receiverScope.read(thisReceiver, property, ancestor)
+    val slot = property.cacheSlot ?: return read
+
+    // Read a suspend value in the caller's suspend context. Fetching its provider never suspends.
+    val isSuspend = property.storedKey.isWrappedInSuspendProvider
+    val accessor =
+      when {
+        slot.storesProvider && isSuspend -> metroSymbols.suspendIndexedBindingCacheProvider
+        slot.storesProvider -> metroSymbols.indexedBindingCacheProvider
+        isSuspend -> metroSymbols.suspendIndexedBindingCacheGet
+        else -> metroSymbols.indexedBindingCacheGet
+      }
+
+    // A direct map keeps its declared value wrappers, such as Map<String, Lazy<Account>>.
+    val valueType = property.storedKey.canonicalize().toIrType()
+    val resultType =
+      when {
+        !slot.storesProvider -> valueType
+        isSuspend -> metroSymbols.metroSuspendProvider.typeWith(valueType)
+        else -> metroSymbols.metroProvider.typeWith(valueType)
+      }
+
+    return scope.irInvoke(
+      dispatchReceiver = read,
+      callee = accessor,
+      typeHint = resultType,
+      typeArgs = listOf(valueType),
+      args = listOf(scope.irInt(slot.index)),
+    )
   }
 
   context(scope: IrBuilderWithScope)

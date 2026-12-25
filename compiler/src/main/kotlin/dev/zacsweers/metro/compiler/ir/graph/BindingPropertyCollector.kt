@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.ir.graph
 
+import dev.zacsweers.metro.compiler.IndexedBindingCacheMode
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.getAndAdd
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.asCanonicalProviderKey
 import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardBinding
 import dev.zacsweers.metro.compiler.ir.toIrType
@@ -48,8 +50,7 @@ internal class BindingPropertyCollector(
   private val reachableKeys: Set<IrTypeKey> = emptySet(),
   /** Returns an unchanged parent property that can serve this request. */
   private val reusableBinding: (IrContextualTypeKey) -> BindingProperty? = { null },
-  /** Whether accessors for the same key can call each other. Runtime tracing turns this off. */
-  private val accessorsCanShareCode: Boolean = true,
+  private val tracing: Boolean = false,
 ) {
 
   data class CollectedProperty(
@@ -89,6 +90,8 @@ internal class BindingPropertyCollector(
     var scalarRefCount: Int = 0,
     /** The part of [scalarRefCount] that comes from graph accessors. */
     var accessorScalarRefCount: Int = 0,
+    /** An adapter field reads this provider while the graph is being built. */
+    var hasEagerAdapter: Boolean = false,
     /** Whether any switching provider reaches this binding through plain value requests. */
     var hasScalarReadFromSwitch: Boolean = false,
     /** The first request points to an earlier node, even when a provider closes a cycle. */
@@ -98,10 +101,16 @@ internal class BindingPropertyCollector(
     /**
      * True when only graph accessors read this binding and they can share code. The first of those
      * accessors holds the binding's code and the others call it, so no shared getter is needed.
+     * Tracing needs a separate event for each accessor.
      */
     val isHostedByAccessor: Boolean
-      get() =
-        accessorsCanShareCode && factoryRefCount == 0 && scalarRefCount == accessorScalarRefCount
+      get() {
+        if (tracing) {
+          return false
+        }
+
+        return factoryRefCount == 0 && scalarRefCount == accessorScalarRefCount
+      }
   }
 
   /**
@@ -111,6 +120,10 @@ internal class BindingPropertyCollector(
    */
   private val nodes = HashMap<IrContextualTypeKey, Node>(INITIAL_VALUE)
   private val chunkedCollections = mutableSetOf<IrContextualTypeKey>()
+  private val indexingEnabled =
+    metroContext.options.enableSwitchingProviders &&
+      metroContext.options.indexedBindingCache != IndexedBindingCacheMode.NONE
+  private var inlineFactoryInputs: Set<IrTypeKey> = emptySet()
 
   /**
    * For map multibindings, tracks which contextual variants have been accessed. This allows us to
@@ -275,6 +288,91 @@ internal class BindingPropertyCollector(
     }
   }
 
+  private fun IrBinding.nodeKey(): IrContextualTypeKey =
+    when {
+      // Match the map value wrappers that markAccess preserved on the request.
+      isDirectMap -> context(metroContext) { declaredMapType().canonicalize() }
+
+      // Graph dependency accessors may declare a wrapper type that differs from the
+      // binding's canonical key. Collection and lookup use the canonical key. markAccess
+      // checks whether the declared value can pass through unchanged.
+      this is IrBinding.GraphDependency ->
+        context(metroContext) { contextualTypeKey.canonicalize() }
+
+      else -> contextualTypeKey
+    }
+
+  /**
+   * Only scoped bindings can share the cache. Child graphs and deferred cycles still need a
+   * property they can reference directly.
+   */
+  fun canIndex(binding: IrBinding): Boolean {
+    val key = binding.typeKey
+    if (!binding.isScoped() || key in deferredTypes) {
+      return false
+    }
+
+    if (key in reservedContextKeysByType || key in childReadAliasTargets) {
+      return false
+    }
+
+    if (binding is IrBinding.Provided && binding.isIntoMultibinding) {
+      return false
+    }
+
+    // A slot can't defer allocation if the graph constructor already needs the provider.
+    val node = nodes[binding.nodeKey()] ?: return false
+    return !node.hasEagerAdapter
+  }
+
+  /** A factory can need a provider even for a plain value parameter. Check the final counts. */
+  fun needsProviderSlot(binding: IrBinding): Boolean {
+    val node = nodes.getValue(binding.nodeKey())
+    val valueOnly = node.scalarRefCount > 0 && node.factoryRefCount == 0
+    return !valueOnly || binding.typeKey in inlineFactoryInputs
+  }
+
+  /**
+   * A constructor with injected members still calls its factory for a plain value request. Depth
+   * limiting can also add a suspend provider getter after we count references. Follow these
+   * factories through their inline arguments to the fields they need as providers. Changing the
+   * reference counts here would force unscoped inputs into fields too.
+   */
+  private fun collectInlineFactoryInputs(
+    properties: Map<IrContextualTypeKey, CollectedProperty>,
+  ): Set<IrTypeKey> {
+    val inputs = mutableSetOf<IrTypeKey>()
+    val factories = ArrayDeque<IrBinding>()
+    for (node in nodes.values) {
+      val binding = node.binding
+      if (binding is IrBinding.ConstructorInjected && !binding.canBypassFactory()) {
+        factories.add(binding)
+      }
+    }
+
+    for (property in properties.values) {
+      if (property.propertyKind == PropertyKind.GETTER && property.isProviderType) {
+        factories.add(property.binding)
+      }
+    }
+
+    while (factories.isNotEmpty()) {
+      for (dependency in factories.removeFirst().dependencies) {
+        val target = graph.findAliasTarget(dependency.typeKey) ?: continue
+        if (!inputs.add(target.typeKey)) {
+          continue
+        }
+
+        // A value getter can't supply the provider that the factory takes.
+        if (properties[target.nodeKey()]?.isProviderType != true) {
+          factories.add(target)
+        }
+      }
+    }
+
+    return inputs
+  }
+
   private val IrBinding.isSuspendInGraph: Boolean
     get() = isSuspend || graph.isTransitivelySuspend(typeKey)
 
@@ -366,19 +464,7 @@ internal class BindingPropertyCollector(
             }
           }
         } else {
-          val contextKey =
-            if (binding.isDirectMap) {
-              // Match the map value wrappers that markAccess preserved on the request.
-              context(metroContext) { binding.declaredMapType().canonicalize() }
-            } else if (binding is IrBinding.GraphDependency) {
-              // Graph dependency accessors may declare a wrapper type that differs from the
-              // binding's canonical key. Collection and lookup use the canonical key. markAccess
-              // checks whether the declared value can pass through unchanged.
-              context(metroContext) { binding.contextualTypeKey.canonicalize() }
-            } else {
-              binding.contextualTypeKey
-            }
-          processOnce(binding, contextKey)
+          processOnce(binding, binding.nodeKey())
         }
       }
     }
@@ -395,7 +481,8 @@ internal class BindingPropertyCollector(
     // factory access.
     visitKeys(sortedKeys.asReversed())
 
-    val maxInlineBindingDepth = metroContext.options.maxInlineBindingDepth
+    val options = metroContext.options
+    val maxInlineBindingDepth = options.maxInlineBindingDepth
     if (reachableKeys.size >= maxInlineBindingDepth) {
       BindingExpressionDepthLimiter(
           graph = graph,
@@ -409,6 +496,10 @@ internal class BindingPropertyCollector(
           },
         )
         .limitDepth()
+    }
+
+    if (indexingEnabled) {
+      inlineFactoryInputs = collectInlineFactoryInputs(keysWithBackingProperties)
     }
 
     // Add FIELD properties for assisted-inject targets used by multiple Assisted bindings.
@@ -610,6 +701,8 @@ internal class BindingPropertyCollector(
     val switches = hasFieldProperty && shouldUseSwitchingProvider(binding, PropertyKind.FIELD)
     val readsValueFromSwitch = node.hasScalarReadFromSwitch && !hasProviderAccess
     val inSwitchPath = switches || readsValueFromSwitch
+    val switchesProvides = switches && binding is IrBinding.Provided
+    val tracesCollection = tracing && binding is IrBinding.Multibinding
     val inFactoryPath =
       when {
         // Extensions read their parent directly. InstanceFactory wraps the getter on demand.
@@ -617,6 +710,8 @@ internal class BindingPropertyCollector(
         // A shared accessor provider reads its included instance directly.
         usesSharedAccessorProvider(binding) -> false
         binding is IrBinding.MembersInjected -> true
+        // Tracing builds even a plain set or map through a factory so it can trace each entry.
+        indexingEnabled && tracesCollection -> true
         // Cache factory inputs even when a switch reaches the factory through direct calls.
         // A graph with only plain value requests can still construct those inputs on demand.
         binding is IrBinding.ConstructorInjected && inSwitchPath -> !binding.canBypassFactory()
@@ -646,7 +741,16 @@ internal class BindingPropertyCollector(
         continue
       }
 
-      val needsFactory = inFactoryPath || dependency.requiresProviderInstance
+      // A switch passes plain values to @Provides. Only scoped inputs can use a value slot.
+      // Keep counting unscoped inputs as factory reads so they retain their existing fields.
+      val needsFactory =
+        when {
+          dependency.requiresProviderInstance -> true
+          indexingEnabled && switchesProvides ->
+            graph.findAliasTarget(dependency.typeKey)?.isScoped() != true
+          else -> inFactoryPath
+        }
+
       val switchingProviderRequestsDependency =
         dependency.requiresProviderInstance &&
           shouldUseSwitchingProvider(binding, providerPropertyKind(node, contextKey))
@@ -796,6 +900,30 @@ internal class BindingPropertyCollector(
     return if (needsField) PropertyKind.FIELD else PropertyKind.GETTER
   }
 
+  /** A converted accessor such as Provider<Lazy<T>> can also capture a provider at startup. */
+  private fun needsEagerAdapter(
+    request: IrContextualTypeKey,
+    canonicalKey: IrContextualTypeKey,
+  ): Boolean {
+    val options = metroContext.options
+    if (
+      !options.enableSwitchingProviders ||
+        options.indexedBindingCache != IndexedBindingCacheMode.ALL
+    ) {
+      return false
+    }
+
+    val requested = request.wrappedType as? WrappedType.Provider ?: return false
+    if (options.forceProviderGetters) {
+      return false
+    }
+
+    return context(metroContext) {
+      val storedKey = canonicalKey.asCanonicalProviderKey(usesSuspendProvider = false)
+      requested.needsAccessorAdapter(storedKey, request.toIrType())
+    }
+  }
+
   /**
    * Marks an access to a binding, tracking refcounts by canonical contextual type key. For map
    * multibindings, also records the contextual variant for later processing.
@@ -807,6 +935,7 @@ internal class BindingPropertyCollector(
     isRepeated: Boolean = true,
     consumer: IrContextualTypeKey? = null,
     fromSwitch: Boolean = false,
+    forAdapter: Boolean = false,
   ) {
     if (contextualTypeKey in cachedRequests) {
       markCachedRequest(contextualTypeKey)
@@ -854,6 +983,11 @@ internal class BindingPropertyCollector(
         )
       }
       .apply {
+        val adaptsAccessor = isAccessor && needsEagerAdapter(contextualTypeKey, canonicalKey)
+        if (forAdapter || adaptsAccessor) {
+          hasEagerAdapter = true
+        }
+
         when {
           // Factory parameters need a provider even when their source parameter declares a value.
           needsAccessorProvider -> factoryRefCount++
@@ -902,6 +1036,7 @@ internal class BindingPropertyCollector(
       consumer = contextualTypeKey,
       isFactory = canonicalKey.requiresProviderInstance,
       isRepeated = graph.hasReservedKey(canonicalKey.typeKey),
+      forAdapter = true,
     )
   }
 }
