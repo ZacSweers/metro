@@ -16,8 +16,7 @@ internal class Shard(
   val layout: ShardLayout,
   /** The field on the graph that holds this shard. Null when the graph is the shard. */
   val field: IrProperty? = null,
-  /** Properties owned by this shard, keyed by binding contextual type key. */
-  val properties: Map<IrContextualTypeKey, ShardProperty>,
+  val properties: Properties,
   /** Graph parameter in the shard constructor. Null for graph-as-shard and independent shards. */
   val graphParam: IrValueParameter? = null,
   /**
@@ -30,6 +29,14 @@ internal class Shard(
   /** Name allocator for nested classes in this shard (e.g., SwitchingProvider). */
   val classNameAllocator: NameAllocator,
 ) {
+  /** Dispatchers belong to the shard and have no binding key of their own. */
+  class Properties(
+    val synchronousDispatcher: IrProperty?,
+    val suspendDispatcher: IrProperty?,
+    /** Properties owned by this shard, keyed by binding contextual type key. */
+    val bindings: Map<IrContextualTypeKey, ShardProperty>,
+  )
+
   val isGraphAsShard: Boolean = field == null
 
   val bindings: List<ShardBinding>

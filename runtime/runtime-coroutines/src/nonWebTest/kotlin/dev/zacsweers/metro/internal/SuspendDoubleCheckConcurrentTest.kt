@@ -11,17 +11,42 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeout
 
 /** These tests are only possible to run in jvm and native. */
 @OptIn(ExperimentalAtomicApi::class)
 class SuspendDoubleCheckConcurrentTest {
+  @Test
+  fun `different IDs initialize concurrently and each publishes one value`() = runBlocking {
+    val started = List(2) { CompletableDeferred<Unit>() }
+    val calls = List(2) { AtomicInt(0) }
+    val dispatcher = SuspendSwitchingProvider { id ->
+      calls[id].incrementAndFetch()
+      started[id].complete(Unit)
+      // A shared mutex would prevent the other binding from starting.
+      withTimeout(10_000) { started[1 - id].await() }
+      Any()
+    }
+    val providers = List(2) { SuspendDoubleCheck.switchingProvider<Any>(dispatcher, it) }
+
+    val results = List(10) { async(Dispatchers.Default) { providers[it % 2]() } }.awaitAll()
+
+    for ((index, result) in results.withIndex()) {
+      assertSame(results[index % 2], result)
+    }
+
+    assertEquals(listOf(1, 1), calls.map { it.load() })
+  }
+
   // Use runBlocking and not runTest because we actually want multithreading in this test
   @Test
   fun get() = runBlocking {

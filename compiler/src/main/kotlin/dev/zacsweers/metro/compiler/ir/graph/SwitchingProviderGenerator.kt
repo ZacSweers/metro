@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.copyTo
+import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator
@@ -26,6 +27,7 @@ import dev.zacsweers.metro.compiler.ir.withIrBuilder
 import dev.zacsweers.metro.compiler.newName
 import org.jetbrains.kotlin.backend.common.lower.irThrow
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
+import org.jetbrains.kotlin.ir.builders.IrBlockBuilder
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
 import org.jetbrains.kotlin.ir.builders.declarations.addFunction
@@ -49,7 +51,7 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.declarations.IrTypeParameter
+import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrBranch
 import org.jetbrains.kotlin.ir.expressions.IrExpression
@@ -87,6 +89,10 @@ import org.jetbrains.kotlin.name.Name
  *   }
  * }
  * ```
+ *
+ * Scoped bindings can share one dispatcher. Each cache passes its own ID to `invoke(id)`. If the
+ * class also serves unscoped bindings, `invoke()` forwards the instance's ID to the same switch. A
+ * dispatcher used only by scoped bindings has no ID field.
  */
 internal class SwitchingProviderGenerator(
   metroContext: IrMetroContext,
@@ -126,8 +132,22 @@ internal class SwitchingProviderGenerator(
   data class SwitchingProvider(
     private val irClass: IrClass,
     private val constructor: IrConstructor,
+    val dispatcher: IrProperty?,
   ) {
-    /** Supplies the graph type arguments before the provider's result type. */
+    /**
+     * Mixed groups need an ID field for unscoped providers. The shared instance always receives the
+     * ID from its caller, so an accidental call to `invoke()` should fail.
+     */
+    fun constructShared(
+      builder: IrBuilderWithScope,
+      graphReceiver: IrValueParameter,
+    ): IrExpression =
+      construct(builder, graphReceiver, builder.context.irBuiltIns.anyNType, switchingId = -1)
+
+    /**
+     * Supplies the graph type arguments before the provider's result type. Only classes that
+     * implement the zero-argument `invoke()` need a result type parameter.
+     */
     fun construct(
       builder: IrBuilderWithScope,
       graphReceiver: IrValueParameter,
@@ -136,7 +156,11 @@ internal class SwitchingProviderGenerator(
     ): IrExpression =
       with(builder) {
         val graphType = graphReceiver.type as IrSimpleType
-        val typeArguments = graphType.arguments.map { it.typeOrFail } + resultType
+        val typeArguments = graphType.arguments.mapTo(mutableListOf()) { it.typeOrFail }
+        if (typeArguments.size < irClass.typeParameters.size) {
+          typeArguments += resultType
+        }
+
         irCallConstructor(constructor.symbol, typeArguments).apply {
           type = irClass.typeWith(typeArguments)
           arguments[0] = irGet(graphReceiver)
@@ -149,7 +173,8 @@ internal class SwitchingProviderGenerator(
   }
 
   /** Generates the switching provider nested class for the configured provider flavor. */
-  fun generate(): SwitchingProvider {
+  fun generate(dispatcher: IrProperty?, allScoped: Boolean): SwitchingProvider {
+    val shared = dispatcher != null
     val className =
       if (isSuspend) {
         "SwitchingSuspendProvider"
@@ -166,41 +191,56 @@ internal class SwitchingProviderGenerator(
           graphOrShardClass.addChild(this)
         }
     val graphTypeParameters = switchingClass.copyTypeParametersFrom(graphOrShardClass)
-    val resultTypeName =
-      if (graphTypeParameters.isEmpty()) {
-        "T"
+    val dispatcherOnly = shared && allScoped
+    val providerResultType =
+      if (dispatcherOnly) {
+        null
       } else {
-        val names = NameAllocator(mode = NameAllocator.Mode.COUNT)
-        graphTypeParameters.forEach { names.reserveName(it.name.asString()) }
-        names.newName("T")
+        switchingClass.addProviderResultType()
       }
 
-    val typeParam = switchingClass.addTypeParameter(resultTypeName, irBuiltIns.anyNType)
     switchingClass.createThisReceiverParameter()
 
-    // Implement Provider<T> or SuspendProvider<T>.
-    val providerType =
-      if (isSuspend) {
-        metroSymbols.metroSuspendProvider
-      } else {
-        metroSymbols.metroProvider
+    switchingClass.superTypes = buildList {
+      add(irBuiltIns.anyType)
+
+      if (providerResultType != null) {
+        val providerType =
+          if (isSuspend) {
+            metroSymbols.metroSuspendProvider
+          } else {
+            metroSymbols.metroProvider
+          }
+        add(providerType.typeWith(providerResultType))
       }
-    switchingClass.superTypes =
-      listOf(irBuiltIns.anyType, providerType.typeWith(typeParam.defaultType))
+
+      if (dispatcher != null) {
+        add(checkNotNull(dispatcher.backingField).type)
+      }
+    }
 
     // Binding code and tracing helpers can read the owner even for a single binding.
     val graphProperty =
       switchingClass.addCapture(MetroIds.StringNames.GRAPH, graphOrShardClass.defaultType)
     val idProperty =
-      if (switchingBindings.size == 1) {
+      if (dispatcherOnly || switchingBindings.size == 1) {
         null
       } else {
         switchingClass.addCapture("id", irBuiltIns.intType)
       }
     val constructor = switchingClass.addProviderConstructor(graphProperty, idProperty)
 
-    // Implement invoke(): T or suspend invoke(): T.
-    switchingClass.addInvokeFunction(typeParam, graphProperty, idProperty)
+    val resultType =
+      if (shared) {
+        irBuiltIns.anyNType
+      } else {
+        checkNotNull(providerResultType)
+      }
+    val dispatch = switchingClass.addInvokeFunction(resultType, graphProperty, idProperty, shared)
+
+    if (shared && providerResultType != null) {
+      switchingClass.addProviderInvoke(providerResultType, checkNotNull(idProperty), dispatch)
+    }
 
     // The nested class owns its type parameters. Rebind the graph reference and invoke bodies.
     if (graphTypeParameters.isNotEmpty()) {
@@ -213,7 +253,21 @@ internal class SwitchingProviderGenerator(
       switchingClass.remapTypes(remapper)
     }
 
-    return SwitchingProvider(switchingClass, constructor)
+    return SwitchingProvider(switchingClass, constructor, dispatcher)
+  }
+
+  /** The graph can already have a type parameter named T. */
+  private fun IrClass.addProviderResultType(): IrType {
+    val resultTypeName =
+      if (typeParameters.isEmpty()) {
+        "T"
+      } else {
+        val names = NameAllocator(mode = NameAllocator.Mode.COUNT)
+        typeParameters.forEach { names.reserveName(it.name.asString()) }
+        names.newName("T")
+      }
+
+    return addTypeParameter(resultTypeName, irBuiltIns.anyNType).defaultType
   }
 
   /** Captured constructor arguments are private to this provider. */
@@ -249,32 +303,48 @@ internal class SwitchingProviderGenerator(
     return constructor
   }
 
+  /** A mixed group uses the same switch for its scoped and unscoped bindings. */
+  private fun IrClass.addProviderInvoke(
+    resultType: IrType,
+    idProperty: IrProperty,
+    dispatch: IrSimpleFunction,
+  ) {
+    addInvokeMethod(MetroIds.Names.invoke, resultType, idProperty, shared = false) { receiver, id ->
+      val result =
+        irInvoke(
+          dispatchReceiver = irGet(receiver),
+          callee = dispatch.symbol,
+          args = listOf(irGet(checkNotNull(id))),
+        )
+
+      irImplicitCast(result, resultType)
+    }
+  }
+
   /**
-   * Adds the `invoke(): T` function that implements Provider<T> or SuspendProvider<T>.
+   * Adds `invoke(id)` for shared dispatchers or `invoke()` for ordinary providers.
    *
    * If there are more bindings than [MetroOptions.statementsPerInitFun], bindings are grouped by
    * their ID divided by that limit. The main function selects one private helper directly to avoid
    * both JVM method size limits and a linear chain of helper calls.
    */
   private fun IrClass.addInvokeFunction(
-    typeParam: IrTypeParameter,
+    resultType: IrType,
     graphProperty: IrProperty,
     idProperty: IrProperty?,
-  ) {
+    shared: Boolean,
+  ): IrSimpleFunction {
     val chunkSize = options.statementsPerInitFun
 
+    fun addSwitch(name: Name, bindings: List<SwitchingBinding>): IrSimpleFunction =
+      addInvokeMethod(name, resultType, idProperty, shared) { receiver, id ->
+        generateInvokeExpression(bindings, receiver, graphProperty, id, resultType)
+      }
+
     if (switchingBindings.size <= chunkSize) {
-      addMainInvokeFunction(
-        bindings = switchingBindings,
-        typeParam = typeParam,
-        graphProperty = graphProperty,
-        idProperty = idProperty,
-      )
-      return
+      return addSwitch(MetroIds.Names.invoke, switchingBindings)
     }
 
-    // Even a one-binding chunk needs to reject unexpected IDs.
-    checkNotNull(idProperty)
     val bindingGroups =
       switchingBindings
         .groupBy { it.id / chunkSize }
@@ -283,271 +353,195 @@ internal class SwitchingProviderGenerator(
 
     val invokeNameAllocator =
       NameAllocator(mode = NameAllocator.Mode.COUNT).apply {
-        // reserve the initial invoke() function name that we'll override
+        // Reserve the name of the invoke method we'll override.
         reserveName(MetroIds.StringNames.INVOKE)
       }
     val groupFunctions = ArrayList<Pair<Int, IrSimpleFunction>>(bindingGroups.size)
 
     for ((selector, bindings) in bindingGroups) {
-      val groupFunction =
-        addInvokeChunkFunction(
-          bindings = bindings,
-          typeParam = typeParam,
-          graphProperty = graphProperty,
-          idProperty = idProperty,
-          nameAllocator = invokeNameAllocator,
-        )
-      groupFunctions += selector to groupFunction
+      val name = invokeNameAllocator.newName(MetroIds.Names.invoke)
+      groupFunctions += selector to addSwitch(name, bindings)
     }
 
-    addRoutingInvokeFunction(
-      groupFunctions = groupFunctions,
-      chunkSize = chunkSize,
-      typeParam = typeParam,
-      idProperty = idProperty,
-    )
+    return addInvokeMethod(MetroIds.Names.invoke, resultType, idProperty, shared) { receiver, id ->
+      generateRoutingWhenExpression(
+        groupFunctions,
+        chunkSize,
+        receiver,
+        checkNotNull(id),
+        resultType,
+        shared,
+      )
+    }
   }
 
-  /** Adds the main `invoke(): T` function when all bindings fit in one method. */
-  private fun IrClass.addMainInvokeFunction(
-    bindings: List<SwitchingBinding>,
-    typeParam: IrTypeParameter,
-    graphProperty: IrProperty,
+  /**
+   * A shared dispatcher takes its ID from the caller. Its chunk helpers need the same argument
+   * because an unscoped provider's stored ID can differ from the ID passed to `invoke(id)`.
+   */
+  private fun IrClass.addInvokeMethod(
+    methodName: Name,
+    resultType: IrType,
     idProperty: IrProperty?,
-  ) {
-    addFunction {
-      name = MetroIds.Names.invoke
-      returnType = typeParam.defaultType
-      isSuspend = this@SwitchingProviderGenerator.isSuspend
-    }
-      .apply {
-        // Pass explicit type to avoid type parameter remapping (class has T, function has none)
-        val localDispatchReceiver =
-          this@addMainInvokeFunction.thisReceiverOrFail.copyTo(
-            this,
-            type = this@addMainInvokeFunction.defaultType,
-          )
-        setDispatchReceiver(localDispatchReceiver)
-        val invokeSymbol =
-          if (this@SwitchingProviderGenerator.isSuspend) {
-            metroSymbols.suspendProviderInvoke
-          } else {
-            metroSymbols.providerInvoke
-          }
-        overriddenSymbols = listOf(invokeSymbol)
-
-        body =
-          withIrBuilder(symbol) {
-            irExprBodySafe(
-              generateInvokeExpression(
-                bindings = bindings,
-                switchingProviderThisReceiver = localDispatchReceiver,
-                graphProperty = graphProperty,
-                idProperty = idProperty,
-                typeParam = typeParam,
-              ),
-            )
-          }
-      }
-  }
-
-  /** Adds the main `invoke(): T` function that routes directly to one binding group. */
-  private fun IrClass.addRoutingInvokeFunction(
-    groupFunctions: List<Pair<Int, IrSimpleFunction>>,
-    chunkSize: Int,
-    typeParam: IrTypeParameter,
-    idProperty: IrProperty,
-  ) {
-    addFunction {
-      name = MetroIds.Names.invoke
-      returnType = typeParam.defaultType
-      isSuspend = this@SwitchingProviderGenerator.isSuspend
-    }
-      .apply {
-        val localDispatchReceiver =
-          this@addRoutingInvokeFunction.thisReceiverOrFail.copyTo(
-            this,
-            type = this@addRoutingInvokeFunction.defaultType,
-          )
-        setDispatchReceiver(localDispatchReceiver)
-        val invokeSymbol =
-          if (this@SwitchingProviderGenerator.isSuspend) {
-            metroSymbols.suspendProviderInvoke
-          } else {
-            metroSymbols.providerInvoke
-          }
-        overriddenSymbols = listOf(invokeSymbol)
-
-        body =
-          withIrBuilder(symbol) {
-            irExprBodySafe(
-              generateRoutingWhenExpression(
-                groupFunctions = groupFunctions,
-                chunkSize = chunkSize,
-                switchingProviderThisReceiver = localDispatchReceiver,
-                idProperty = idProperty,
-                typeParam = typeParam,
-              ),
-            )
-          }
-      }
-  }
-
-  /** Adds a private helper function for one binding group. */
-  private fun IrClass.addInvokeChunkFunction(
-    bindings: List<SwitchingBinding>,
-    typeParam: IrTypeParameter,
-    graphProperty: IrProperty,
-    idProperty: IrProperty,
-    nameAllocator: NameAllocator,
+    shared: Boolean,
+    buildResult: IrBlockBuilder.(IrValueParameter, IrValueDeclaration?) -> IrExpression,
   ): IrSimpleFunction {
-    return addFunction {
-      name = nameAllocator.newName(MetroIds.Names.invoke)
-      returnType = typeParam.defaultType
-      visibility = DescriptorVisibilities.PRIVATE
+    val isOverride = methodName == MetroIds.Names.invoke
+    val function = addFunction {
+      name = methodName
+      returnType = resultType
       isSuspend = this@SwitchingProviderGenerator.isSuspend
-    }
-      .apply {
-        val localDispatchReceiver =
-          this@addInvokeChunkFunction.thisReceiverOrFail.copyTo(
-            this,
-            type = this@addInvokeChunkFunction.defaultType,
-          )
-        setDispatchReceiver(localDispatchReceiver)
 
-        body =
-          withIrBuilder(symbol) {
-            irExprBodySafe(
-              generateInvokeExpression(
-                bindings = bindings,
-                switchingProviderThisReceiver = localDispatchReceiver,
-                graphProperty = graphProperty,
-                idProperty = idProperty,
-                typeParam = typeParam,
-              ),
-            )
-          }
+      if (!isOverride) {
+        visibility = DescriptorVisibilities.PRIVATE
       }
+    }
+
+    // Pass the receiver type explicitly to avoid remapping the class's type parameters onto a
+    // method that declares none.
+    val receiver = thisReceiverOrFail.copyTo(function, type = defaultType)
+    function.setDispatchReceiver(receiver)
+
+    if (isOverride) {
+      val invokeSymbol =
+        when {
+          shared && isSuspend -> metroSymbols.suspendSwitchingProviderInvoke
+          shared -> metroSymbols.switchingProviderInvoke
+          isSuspend -> metroSymbols.suspendProviderInvoke
+          else -> metroSymbols.providerInvoke
+        }
+      function.overriddenSymbols = listOf(invokeSymbol)
+    }
+
+    val idParameter =
+      if (shared) {
+        function.addValueParameter("id", irBuiltIns.intType)
+      } else {
+        null
+      }
+
+    function.body =
+      withIrBuilder(function.symbol) {
+        irExprBodySafe(
+          irBlock(resultType = resultType) {
+            // Hoist `this.id` so the JVM backend lowers dense comparisons to a tableswitch.
+            // Repeated field reads produce a chain of `if_icmpne` instructions.
+            val id =
+              if (idParameter == null && idProperty != null) {
+                createAndAddTemporaryVariable(irGetProperty(irGet(receiver), idProperty), "id")
+              } else {
+                idParameter
+              }
+
+            +buildResult(receiver, id)
+          },
+        )
+      }
+
+    return function
   }
 
   /** Generates a `when` expression that routes directly to one binding group. */
-  context(scope: IrBuilderWithScope)
-  private fun generateRoutingWhenExpression(
+  private fun IrBlockBuilder.generateRoutingWhenExpression(
     groupFunctions: List<Pair<Int, IrSimpleFunction>>,
     chunkSize: Int,
     switchingProviderThisReceiver: IrValueParameter,
-    idProperty: IrProperty,
-    typeParam: IrTypeParameter,
-  ): IrExpression =
-    with(scope) {
-      return irBlock(resultType = typeParam.defaultType) {
-        val idLocal =
-          irTemporaryVariable(
-            value = irGetProperty(irGet(switchingProviderThisReceiver), idProperty),
-            nameHint = "id",
-          )
-        +idLocal
+    id: IrValueDeclaration,
+    resultType: IrType,
+    shared: Boolean,
+  ): IrExpression {
+    val selectorLocal =
+      createAndAddTemporaryVariable(
+        value =
+          irInvoke(
+            dispatchReceiver = irGet(id),
+            callee = metroSymbols.intDiv,
+            args = listOf(irInt(chunkSize)),
+            typeHint = irBuiltIns.intType,
+          ),
+        nameHint = "selector",
+      )
 
-        val selectorLocal =
-          irTemporaryVariable(
-            value =
-              irInvoke(
-                dispatchReceiver = irGet(idLocal),
-                callee = metroSymbols.intDiv,
-                args = listOf(irInt(chunkSize)),
-                typeHint = irBuiltIns.intType,
-              ),
-            nameHint = "selector",
-          )
-        +selectorLocal
-
-        val branches = ArrayList<IrBranch>(groupFunctions.size + 1)
-        branches += groupFunctions.map { (selector, function) ->
-          irBranch(
-            condition = irEquals(irGet(selectorLocal), irInt(selector)),
-            result =
-              irInvoke(
-                dispatchReceiver = irGet(switchingProviderThisReceiver),
-                callee = function.symbol,
-              ),
-          )
+    val branches = ArrayList<IrBranch>(groupFunctions.size + 1)
+    for ((selector, function) in groupFunctions) {
+      val args =
+        if (shared) {
+          listOf(irGet(id))
+        } else {
+          emptyList()
         }
-        branches +=
-          irElseBranch(
-            generateUnexpectedIdExpression(irGet(idLocal)),
-          )
 
-        +irWhen(typeParam.defaultType, branches)
-      }
+      branches +=
+        irBranch(
+          condition = irEquals(irGet(selectorLocal), irInt(selector)),
+          result =
+            irInvoke(
+              dispatchReceiver = irGet(switchingProviderThisReceiver),
+              callee = function.symbol,
+              args = args,
+            ),
+        )
     }
 
+    branches += irElseBranch(generateUnexpectedIdExpression(irGet(id)))
+    return irWhen(resultType, branches)
+  }
+
   /** A provider can skip dispatch only when it has a single binding across all chunks. */
-  context(scope: IrBuilderWithScope)
-  private fun generateInvokeExpression(
+  private fun IrBlockBuilder.generateInvokeExpression(
     bindings: List<SwitchingBinding>,
     switchingProviderThisReceiver: IrValueParameter,
     graphProperty: IrProperty,
-    idProperty: IrProperty?,
-    typeParam: IrTypeParameter,
-  ): IrExpression =
-    with(scope) {
-      return irBlock(resultType = typeParam.defaultType) {
-        // A no-argument constructor can run without reading the graph. Keep a lone graph
-        // read inside its branch so the other branches can still skip the field access.
-        val reader = bindings.singleOrNull { (_, binding) ->
-          binding !is IrBinding.ConstructorInjected || binding.dependencies.isNotEmpty()
-        }
-        val directRead = reader != null && reader.binding.dependencies.size <= 1
-        val graphLocal =
-          if (directRead) {
-            null
-          } else {
-            irLazy {
-              irTemporaryVariable(
-                value = irGetProperty(irGet(switchingProviderThisReceiver), graphProperty),
-                nameHint = MetroIds.StringNames.GRAPH,
-              )
-            }
-          }
-        val branchContext =
-          ReceiverScope.SwitchingProvider(shardExprContext.shard, graphProperty, graphLocal)
-
-        fun result(binding: SwitchingBinding): IrExpression =
-          irImplicitCast(
-            generateBindingExpression(binding, switchingProviderThisReceiver, branchContext),
-            typeParam.defaultType,
-          )
-
-        val expression =
-          if (idProperty == null) {
-            result(bindings.single())
-          } else {
-            // Hoist `this.id` so the JVM backend lowers dense comparisons to a tableswitch.
-            // Repeated field reads produce a chain of `if_icmpne` instructions.
-            val idLocal =
-              irTemporaryVariable(
-                value = irGetProperty(irGet(switchingProviderThisReceiver), idProperty),
-                nameHint = "id",
-              )
-            +idLocal
-
-            val branches = ArrayList<IrBranch>(bindings.size + 1)
-            for (binding in bindings) {
-              val condition = irEquals(irGet(idLocal), irInt(binding.id))
-              branches += irBranch(condition, result(binding))
-            }
-
-            branches += irElseBranch(generateUnexpectedIdExpression(irGet(idLocal)))
-            irWhen(typeParam.defaultType, branches)
-          }
-
-        if (graphLocal != null && graphLocal.isInitialized()) {
-          +graphLocal.value
-        }
-
-        +expression
-      }
+    id: IrValueDeclaration?,
+    resultType: IrType,
+  ): IrExpression {
+    // A no-argument constructor can run without reading the graph. Keep a lone graph
+    // read inside its branch so the other branches can still skip the field access.
+    val reader = bindings.singleOrNull { (_, binding) ->
+      binding !is IrBinding.ConstructorInjected || binding.dependencies.isNotEmpty()
     }
+    val directRead = reader != null && reader.binding.dependencies.size <= 1
+    val graphLocal =
+      if (directRead) {
+        null
+      } else {
+        irLazy {
+          irTemporaryVariable(
+            value = irGetProperty(irGet(switchingProviderThisReceiver), graphProperty),
+            nameHint = MetroIds.StringNames.GRAPH,
+          )
+        }
+      }
+    val branchContext =
+      ReceiverScope.SwitchingProvider(shardExprContext.shard, graphProperty, graphLocal)
+
+    fun result(binding: SwitchingBinding): IrExpression =
+      irImplicitCast(
+        generateBindingExpression(binding, switchingProviderThisReceiver, branchContext),
+        resultType,
+      )
+
+    // Even a one-binding chunk needs to reject unexpected IDs.
+    val expression =
+      if (id == null) {
+        result(bindings.single())
+      } else {
+        val branches = ArrayList<IrBranch>(bindings.size + 1)
+        for (binding in bindings) {
+          val condition = irEquals(irGet(id), irInt(binding.id))
+          branches += irBranch(condition, result(binding))
+        }
+
+        branches += irElseBranch(generateUnexpectedIdExpression(irGet(id)))
+        irWhen(resultType, branches)
+      }
+
+    if (graphLocal != null && graphLocal.isInitialized()) {
+      +graphLocal.value
+    }
+
+    return expression
+  }
 
   private fun IrBuilderWithScope.generateUnexpectedIdExpression(id: IrExpression): IrExpression {
     val className = if (isSuspend) "SwitchingSuspendProvider" else "SwitchingProvider"
@@ -563,13 +557,8 @@ internal class SwitchingProviderGenerator(
     switchingProviderThisReceiver: IrValueParameter,
     switchingProviderContext: ReceiverScope.SwitchingProvider,
   ): IrExpression {
-    // Use the expression generator to create the binding code
-    // For SwitchingProvider, we always want INSTANCE access type since we're creating the
-    // binding instance directly (the Provider wrapping is handled by the SwitchingProvider itself)
-    //
-    // Strip outer scalar wrapping from contextKey since the property stores Provider<T> but
-    // we want to generate the T instance (the SwitchingProvider itself provides the Provider
-    // wrapper)
+    // The switching provider or its scoped cache already supplies the Provider<T> wrapper.
+    // Strip the outer scalar wrapper from the property's key so INSTANCE access creates T.
     val instanceContextKey = switchingBinding.contextKey.canonicalize()
     return expressionGeneratorFactory
       .create(

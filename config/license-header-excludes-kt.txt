@@ -34,5 +34,9 @@
 **/SetFactoryTest.kt
 **/StableDumpOrder.kt
 **/StringKey.kt
+**/SuspendSwitchingProvider.kt
+**/SuspendSwitchingProviderTest.kt
+**/SwitchingProvider.kt
+**/SwitchingProviderTest.kt
 **/collectionUtil.kt
 **/ir/cache/*.kt

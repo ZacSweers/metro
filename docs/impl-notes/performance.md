@@ -545,18 +545,21 @@ Nested shard properties use the visibility needed for cross-shard access. Their 
 
 `enable-switching-providers` is disabled by default. When enabled, eligible provider fields can share a generated switching-provider class instead of eagerly creating separate binding-specific factory objects.
 
+In this example, both bindings are unscoped. Each provider stores its own ID.
+
 ```kotlin
 interface AppGraph {
   class Impl : AppGraph {
-    private val firstProvider = First.MetroFactory.create()
+    private val firstProvider = SwitchingProvider<First>(this, 1)
+    private val secondProvider = SwitchingProvider<Second>(this, 0)
 
     private class SwitchingProvider<T>(
       private val graph: Impl,
       private val id: Int,
     ) : Provider<T> {
       override fun invoke(): T = when (id) {
-        0 -> First() as T
-        1 -> Second(graph.firstProvider()) as T
+        0 -> Second(graph.firstProvider()) as T
+        1 -> First() as T
         else -> error("Unexpected SwitchingProvider id: " + id)
       }
     }
@@ -564,15 +567,19 @@ interface AppGraph {
 }
 ```
 
-Large switches are split into helper methods using the same initialization chunk size. Stable integer IDs allow the backend to generate switch dispatch, although individual shards can contain gaps.
+Metro assigns consecutive IDs in reverse initialization order so the backend can generate switch dispatch. IDs start at 0 in each shard. Suspend provider fields use a separate [`SwitchingSuspendProvider`](suspend-providers.md#graph-fields) with its own IDs. Metro splits large switches into helper methods using the same initialization chunk size.
+
+When a switch has at least two eligible scoped bindings, the graph or shard stores one [shared dispatcher](../dependency-graphs.md#switching-providers). Each scoped provider stores its own ID and calls `dispatcher(id)` directly on a cache miss. For N scoped bindings, one dispatcher replaces N switching-provider instances. This saves N − 1 allocations at graph initialization and keeps all N caches separate.
+
+If every binding in the switch is scoped, the shared dispatcher only stores the graph or shard reference. If the switch also has unscoped bindings, the generated class implements both the provider and dispatcher interfaces. Each unscoped provider forwards `invoke()` to `invoke(id)` with its stored ID on every call.
+
+A single scoped binding still gets its own switching provider.
 
 Switching providers have several tradeoffs:
 
 - They can reduce eager class loading and graph initialization work.
-- They add provider dispatch.
-- They retain a graph or shard reference.
-
-Suspend provider fields use a separate `SwitchingSuspendProvider`.
+- They add dispatch on each unscoped call and on scoped cache misses.
+- Each switching provider retains its graph or shard. A scoped cache releases its reference to the dispatcher after successful initialization. The graph or shard keeps its dispatcher field for its lifetime.
 
 ## Generated binary size
 

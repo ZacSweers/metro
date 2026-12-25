@@ -3,33 +3,32 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
+    private val dispatcher: SwitchingProvider
+      field = SwitchingProvider(graph = <this>)
+
     private val provideStringProvider: Provider<String>
       field = DelegateFactory<String>()
 
     private val provideLongProvider: Provider<Long>
-      field = provider<Provider<Long>, Long>(delegate = SwitchingProvider<Long>(graph = <this>, id = 0))
+      field = switchingProvider<Long>(dispatcher = <this>.#dispatcher, id = 0)
 
-    private class SwitchingProvider<T : Any?> : Provider<T> {
+    private class SwitchingProvider : SwitchingProvider {
       private val graph: Impl
         field = graph
 
-      private val id: Int
-        field = id
-
-      constructor(graph: Impl, id: Int) /* primary */ {
+      constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         /* <init>() */
 
       }
 
-      override fun invoke(): T {
+      override fun invoke(id: Int): Any? {
         return { // BLOCK
-          val tmp0_id: Int = <this>.#id
-          val tmp1_graph: AppGraph.Impl = <this>.#graph
+          val tmp0_graph: AppGraph.Impl = <this>.#graph
           when {
-            EQEQ(arg0 = tmp0_id, arg1 = 0) -> tmp1_graph.provideLong(string = tmp1_graph.#provideStringProvider.invoke()) /*as T */
-            EQEQ(arg0 = tmp0_id, arg1 = 1) -> tmp1_graph.provideString(int = tmp1_graph.provideInt(), long = lazy<Provider<Long>, Long>(provider = tmp1_graph.#provideLongProvider)) /*as T */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
+            EQEQ(arg0 = id, arg1 = 0) -> tmp0_graph.provideLong(string = tmp0_graph.#provideStringProvider.invoke()) /*as Any? */
+            EQEQ(arg0 = id, arg1 = 1) -> tmp0_graph.provideString(int = tmp0_graph.provideInt(), long = lazy<Provider<Long>, Long>(provider = tmp0_graph.#provideLongProvider)) /*as Any? */
+            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
           }
         }
       }
@@ -40,7 +39,7 @@ interface AppGraph {
       super/*Any*/()
       /* <init>() */
 
-      setDelegate<String>(delegateFactory = <this>.#provideStringProvider, delegate = provider<Provider<String>, String>(delegate = SwitchingProvider<String>(graph = <this>, id = 1)))
+      setDelegate<String>(delegateFactory = <this>.#provideStringProvider, delegate = switchingProvider<String>(dispatcher = <this>.#dispatcher, id = 1))
     }
 
     override val long: Long

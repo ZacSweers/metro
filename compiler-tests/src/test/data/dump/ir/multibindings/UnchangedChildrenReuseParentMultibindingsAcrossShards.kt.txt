@@ -409,26 +409,22 @@ interface AppGraph {
   @MetroImplMarker
   class Impl : AppGraph {
     private class Shard1 {
-      private class SwitchingProvider<T : Any?> : Provider<T> {
+      private class SwitchingProvider : SwitchingProvider {
         private val graph: Shard1
           field = graph
 
-        private val id: Int
-          field = id
-
-        constructor(graph: Shard1, id: Int) /* primary */ {
+        constructor(graph: Shard1) /* primary */ {
           super/*Any*/()
           /* <init>() */
 
         }
 
-        override fun invoke(): T {
+        override fun invoke(id: Int): Any? {
           return { // BLOCK
-            val tmp0_id: Int = <this>.#id
             when {
-              EQEQ(arg0 = tmp0_id, arg1 = 0) -> Three() /*as T */
-              EQEQ(arg0 = tmp0_id, arg1 = 1) -> One() /*as T */
-              else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
+              EQEQ(arg0 = id, arg1 = 0) -> Three() /*as Any? */
+              EQEQ(arg0 = id, arg1 = 1) -> One() /*as Any? */
+              else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
             }
           }
         }
@@ -437,9 +433,12 @@ interface AppGraph {
 
       constructor() /* primary */ {
         super/*Any*/()
-        <this>.#oneProvider = provider<Provider<One>, One>(delegate = SwitchingProvider<One>(graph = <this>, id = 1))
-        <this>.#threeProvider = provider<Provider<Three>, Three>(delegate = SwitchingProvider<Three>(graph = <this>, id = 0))
+        <this>.#dispatcher = SwitchingProvider(graph = <this>)
+        <this>.#oneProvider = switchingProvider<One>(dispatcher = <this>.#dispatcher, id = 1)
+        <this>.#threeProvider = switchingProvider<Three>(dispatcher = <this>.#dispatcher, id = 0)
       }
+
+      private val dispatcher: SwitchingProvider
 
       internal val oneProvider: Provider<One>
 

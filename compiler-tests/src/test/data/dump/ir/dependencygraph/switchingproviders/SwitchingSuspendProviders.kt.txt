@@ -367,33 +367,29 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private class SwitchingProvider<T : Any?> : Provider<T> {
+    private class SwitchingProvider : SwitchingProvider {
       private val graph: Impl
         field = graph
 
-      private val id: Int
-        field = id
-
-      constructor(graph: Impl, id: Int) /* primary */ {
+      constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         /* <init>() */
 
       }
 
-      override fun invoke(): T {
+      override fun invoke(id: Int): Any? {
         return { // BLOCK
-          val tmp0_id: Int = <this>.#id
           when {
-            EQEQ(arg0 = tmp0_id, arg1 = 0) -> SynchronousScoped() /*as T */
-            EQEQ(arg0 = tmp0_id, arg1 = 1) -> DeferredSuspendConsumer(direct = <this>.#graph.#provideDirectSuspendValueSuspendProvider) /*as T */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
+            EQEQ(arg0 = id, arg1 = 0) -> SynchronousScoped() /*as Any? */
+            EQEQ(arg0 = id, arg1 = 1) -> DeferredSuspendConsumer(direct = <this>.#graph.#provideDirectSuspendValueSuspendProvider) /*as Any? */
+            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
           }
         }
       }
 
     }
 
-    private class SwitchingSuspendProvider<T : Any?> : SuspendProvider<T> {
+    private class SwitchingSuspendProvider<T : Any?> : SuspendProvider<T>, SuspendSwitchingProvider {
       private val graph: Impl
         field = graph
 
@@ -409,33 +405,37 @@ interface AppGraph {
       override suspend fun invoke(): T {
         return { // BLOCK
           val tmp0_id: Int = <this>.#id
-          val tmp1_selector: Int = tmp0_id.div(other = 2)
+          <this>.invoke(id = tmp0_id) /*as T */
+        }
+      }
+
+      override suspend fun invoke(id: Int): Any? {
+        return { // BLOCK
+          val tmp0_selector: Int = id.div(other = 2)
           when {
-            EQEQ(arg0 = tmp1_selector, arg1 = 0) -> <this>.invoke2()
-            EQEQ(arg0 = tmp1_selector, arg1 = 1) -> <this>.invoke3()
-            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + tmp0_id)
+            EQEQ(arg0 = tmp0_selector, arg1 = 0) -> <this>.invoke2(id = id)
+            EQEQ(arg0 = tmp0_selector, arg1 = 1) -> <this>.invoke3(id = id)
+            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
           }
         }
       }
 
-      private suspend fun invoke2(): T {
+      private suspend fun invoke2(id: Int): Any? {
         return { // BLOCK
-          val tmp0_id: Int = <this>.#id
-          val tmp1_graph: AppGraph.Impl = <this>.#graph
+          val tmp0_graph: AppGraph.Impl = <this>.#graph
           when {
-            EQEQ(arg0 = tmp0_id, arg1 = 0) -> TransitiveSuspendValue(direct = tmp1_graph.#provideDirectSuspendValueSuspendProvider.invoke()) /*as T */
-            EQEQ(arg0 = tmp0_id, arg1 = 1) -> SharedUnscopedSuspendValue(direct = tmp1_graph.#provideDirectSuspendValueSuspendProvider.invoke()) /*as T */
-            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + tmp0_id)
+            EQEQ(arg0 = id, arg1 = 0) -> TransitiveSuspendValue(direct = tmp0_graph.#provideDirectSuspendValueSuspendProvider.invoke()) /*as Any? */
+            EQEQ(arg0 = id, arg1 = 1) -> SharedUnscopedSuspendValue(direct = tmp0_graph.#provideDirectSuspendValueSuspendProvider.invoke()) /*as Any? */
+            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
           }
         }
       }
 
-      private suspend fun invoke3(): T {
+      private suspend fun invoke3(id: Int): Any? {
         return { // BLOCK
-          val tmp0_id: Int = <this>.#id
           when {
-            EQEQ(arg0 = tmp0_id, arg1 = 2) -> <this>.#graph.provideDirectSuspendValue() /*as T */
-            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + tmp0_id)
+            EQEQ(arg0 = id, arg1 = 2) -> <this>.#graph.provideDirectSuspendValue() /*as Any? */
+            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
           }
         }
       }
@@ -449,6 +449,7 @@ interface AppGraph {
       <this>.init()
       <this>.init2()
       <this>.init3()
+      <this>.init4()
     }
 
     override suspend fun direct(): DirectSuspendValue {
@@ -460,17 +461,22 @@ interface AppGraph {
     }
 
     private fun init() {
-      <this>.#provideDirectSuspendValueSuspendProvider = SuspendDoubleCheck/* companion */.provider<DirectSuspendValue>(delegate = SwitchingSuspendProvider<DirectSuspendValue>(graph = <this>, id = 2))
-      <this>.#deferredSuspendConsumerProvider = provider<Provider<DeferredSuspendConsumer>, DeferredSuspendConsumer>(delegate = SwitchingProvider<DeferredSuspendConsumer>(graph = <this>, id = 1))
+      <this>.#dispatcher = SwitchingProvider(graph = <this>)
+      <this>.#suspendDispatcher = SwitchingSuspendProvider<Any?>(graph = <this>, id = -1)
     }
 
     private fun init2() {
-      <this>.#sharedUnscopedSuspendValueSuspendProvider = SwitchingSuspendProvider<SharedUnscopedSuspendValue>(graph = <this>, id = 1)
-      <this>.#synchronousScopedProvider = provider<Provider<SynchronousScoped>, SynchronousScoped>(delegate = SwitchingProvider<SynchronousScoped>(graph = <this>, id = 0))
+      <this>.#provideDirectSuspendValueSuspendProvider = SuspendDoubleCheck/* companion */.switchingProvider<DirectSuspendValue>(dispatcher = <this>.#suspendDispatcher, id = 2)
+      <this>.#deferredSuspendConsumerProvider = switchingProvider<DeferredSuspendConsumer>(dispatcher = <this>.#dispatcher, id = 1)
     }
 
     private fun init3() {
-      <this>.#transitiveSuspendValueSuspendProvider = SuspendDoubleCheck/* companion */.provider<TransitiveSuspendValue>(delegate = SwitchingSuspendProvider<TransitiveSuspendValue>(graph = <this>, id = 0))
+      <this>.#sharedUnscopedSuspendValueSuspendProvider = SwitchingSuspendProvider<SharedUnscopedSuspendValue>(graph = <this>, id = 1)
+      <this>.#synchronousScopedProvider = switchingProvider<SynchronousScoped>(dispatcher = <this>.#dispatcher, id = 0)
+    }
+
+    private fun init4() {
+      <this>.#transitiveSuspendValueSuspendProvider = SuspendDoubleCheck/* companion */.switchingProvider<TransitiveSuspendValue>(dispatcher = <this>.#suspendDispatcher, id = 0)
     }
 
     override suspend fun secondShared(): SecondSharedConsumer {
@@ -488,9 +494,13 @@ interface AppGraph {
 
     private val deferredSuspendConsumerProvider: Provider<DeferredSuspendConsumer>
 
+    private val dispatcher: SwitchingProvider
+
     private val provideDirectSuspendValueSuspendProvider: SuspendProvider<DirectSuspendValue>
 
     private val sharedUnscopedSuspendValueSuspendProvider: SuspendProvider<SharedUnscopedSuspendValue>
+
+    private val suspendDispatcher: SuspendSwitchingProvider
 
     override val synchronous: SynchronousScoped
       override get(): SynchronousScoped {
