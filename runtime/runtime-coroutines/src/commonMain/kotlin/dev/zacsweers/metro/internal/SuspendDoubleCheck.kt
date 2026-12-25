@@ -17,6 +17,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 private val UNINITIALIZED_SUSPEND = Any()
+// A suspend cache slot uses null until the first caller installs a provider.
+internal val CACHED_SUSPEND_NULL = Any()
 
 /**
  * A [SuspendProvider] implementation that memoizes the value returned from a delegate
@@ -47,7 +49,7 @@ public class SuspendDoubleCheck<T> private constructor(provider: SuspendProvider
     public fun <T> switchingProvider(
       dispatcher: SuspendSwitchingProvider,
       id: Int,
-    ): SuspendProvider<T> = SuspendDoubleCheckSwitchingProvider(dispatcher, id)
+    ): SuspendProvider<T> = SuspendDoubleCheckSwitchingProvider(dispatcher, id, cache = null)
 
     /** Returns a [SuspendLazy] that caches the value from the given delegate provider. */
     public fun <T> lazy(delegate: SuspendProvider<T>): SuspendLazy<T> {
@@ -98,8 +100,8 @@ public sealed class MemoizingSuspendProvider<T, D : Any>(delegate: D) :
   }
 
   private suspend fun initializeOnce(block: suspend CoroutineScope.() -> T): T {
-    val initialization = currentCoroutineContext()[SuspendDoubleCheckInitialization]
-    check(initialization?.contains(this) != true) {
+    val parent = currentCoroutineContext()[SuspendDoubleCheckInitialization]
+    check(parent?.contains(mutex) != true) {
       "A suspend value was requested recursively while it was still being initialized. The " +
         "recursive request would wait for that same initialization, likely due to a circular " +
         "dependency."
@@ -110,15 +112,32 @@ public sealed class MemoizingSuspendProvider<T, D : Any>(delegate: D) :
       if (result2 !== UNINITIALIZED_SUSPEND) {
         @Suppress("UNCHECKED_CAST") (result2 as T)
       } else {
-        val typedValue = withSuspendDoubleCheckInitialization(this, block)
+        // Keep the marker active until the initializer and its child coroutines finish.
+        val initialization = SuspendDoubleCheckInitialization(mutex, parent)
+        val typedValue =
+          try {
+            withContext(initialization, block)
+          } finally {
+            // Invalidate the marker once this attempt finishes so children that inherited it are
+            // not
+            // blocked by a stale cycle check on a later retry.
+            initialization.deactivate()
+          }
+
         _value = typedValue
         // Null out the reference to the delegate. We are never going to need it again, so we
         // can make it eligible for GC.
         delegate = null
+        onInitialized(typedValue)
         typedValue
       }
     }
   }
+
+  /**
+   * A temporary switching provider replaces itself in its cache only after initialization succeeds.
+   */
+  internal open fun onInitialized(value: T) {}
 
   override suspend fun await(): T = invoke()
 
@@ -132,50 +151,33 @@ public sealed class MemoizingSuspendProvider<T, D : Any>(delegate: D) :
     }
 }
 
-/** Tracks the [MemoizingSuspendProvider] initializers in the current call chain. */
+/**
+ * Tracks active initializers by mutex. Each [MemoizingSuspendProvider] has its own mutex even when
+ * several providers share a dispatcher. A [SuspendIndexedBindingCache] slot gets its mutex from the
+ * provider installed on first use.
+ */
 private class SuspendDoubleCheckInitialization(
-  private val owner: MemoizingSuspendProvider<*, *>,
-  private val parent: SuspendDoubleCheckInitialization?,
-) : AbstractCoroutineContextElement(Key) {
   // Cleared once the initialization attempt that created this marker completes. A coroutine
   // launched from inside the initializer inherits this element and keeps it forever, so a stale
   // marker from a finished attempt must not be mistaken for an active cycle when that child later
   // makes a legal request for the same binding.
-  @Volatile private var active: Boolean = true
-
+  @Volatile private var owner: Mutex?,
+  private val parent: SuspendDoubleCheckInitialization?,
+) : AbstractCoroutineContextElement(Key) {
   companion object Key : CoroutineContext.Key<SuspendDoubleCheckInitialization>
 
   fun deactivate() {
-    active = false
+    owner = null
   }
 
-  fun contains(owner: MemoizingSuspendProvider<*, *>): Boolean {
+  fun contains(owner: Mutex): Boolean {
     var current: SuspendDoubleCheckInitialization? = this
     while (current != null) {
-      if (current.active && current.owner === owner) {
+      if (current.owner === owner) {
         return true
       }
       current = current.parent
     }
     return false
-  }
-}
-
-/** Runs [block] with an initialization marker added to its coroutine context. */
-private suspend fun <T> withSuspendDoubleCheckInitialization(
-  owner: MemoizingSuspendProvider<*, *>,
-  block: suspend CoroutineScope.() -> T,
-): T {
-  val initialization =
-    SuspendDoubleCheckInitialization(
-      owner = owner,
-      parent = currentCoroutineContext()[SuspendDoubleCheckInitialization],
-    )
-  return try {
-    withContext(initialization, block)
-  } finally {
-    // Invalidate the marker once this attempt finishes so children that inherited it are not
-    // blocked by a stale cycle check on a later retry.
-    initialization.deactivate()
   }
 }
