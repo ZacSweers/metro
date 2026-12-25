@@ -2165,8 +2165,9 @@
 <p>Graph and binding-container receivers remain plain values.</p>
 <p>Source factories deduplicate non-assisted parameters without defaults by their normalized binding key and whether the field is a <code>Provider&lt;T&gt;</code> or <code>SuspendProvider&lt;T&gt;</code>. Parameters with defaults remain separate because their defaults may differ. IR-only graph suspend factories keep one field per source parameter and choose <code>Provider&lt;T&gt;</code> or <code>SuspendProvider&lt;T&gt;</code> from the resolved graph.</p>
 <h3 id="graph-fields">Graph fields<a class="headerlink" href="#graph-fields" title="Permanent link">&para;</a></h3>
-<p>When a suspend binding needs a graph field, it is stored as <code>SuspendProvider&lt;T&gt;</code>. A generated non-suspend getter could not invoke it. Eligible fields use <code>SwitchingSuspendProvider&lt;T&gt;</code> when switching providers are enabled.</p>
-<p>Scoped suspend fields are wrapped in <code>SuspendDoubleCheck</code>. Dependency cycles that pass through a suspend provider use <code>SuspendDelegateFactory</code>.</p>
+<p>When a suspend binding needs a graph field, it is stored as <code>SuspendProvider&lt;T&gt;</code>. A generated non-suspend getter could not invoke it. Metro uses <code>SuspendDoubleCheck</code> to cache scoped suspend bindings. Dependency cycles that pass through a suspend provider use <code>SuspendDelegateFactory</code>.</p>
+<p>With <a href="../performance/#switching-providers">switching providers</a> enabled, Metro generates a separate <code>SwitchingSuspendProvider</code> for eligible suspend fields. When a shard has at least two eligible scoped suspend bindings, this class implements the <code>SuspendSwitchingProvider</code> interface from <code>runtime-coroutines</code>. Each scoped field gets its own cache from <code>SuspendDoubleCheck.switchingProvider(suspendDispatcher, id)</code>. The cache calls <code>suspendDispatcher(id)</code> on first use and releases its reference to the dispatcher after successful initialization.</p>
+<p>Each cache has its own mutex, so independent bindings can initialize concurrently. The <a href="#runtime-behavior">initialization marker</a> identifies the cache. One binding can request another through the same dispatcher. A recursive request for the same cache still fails.</p>
 <p><code>BindingPropertyCollector</code> remains the source of truth for graph fields. It canonicalizes outer scalar wrappers while preserving map value structure, and <code>ParentContext</code> carries parent-owned fields into child graphs. Suspend bindings do not use a separate graph-field collection path.</p>
 <h3 id="access-types-and-conversions">Access types and conversions<a class="headerlink" href="#access-types-and-conversions" title="Permanent link">&para;</a></h3>
 <p>Generated expressions use three access types: instance, provider, and suspend provider. <code>BindingExpressionGenerator.toTargetType</code> performs these conversions:</p>
@@ -2236,7 +2237,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 8, 2026 20:17:37 UTC">December 8, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 06:24:54 UTC">December 25, 2026</span>
   </span>
 
     

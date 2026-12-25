@@ -2702,31 +2702,35 @@ Stored order:           A -&gt; B, C
 <p><code>enable-graph-sharding</code> controls the feature. <code>keys-per-graph-shard</code> controls the target size.</p>
 <h3 id="switching-providers">Switching providers<a class="headerlink" href="#switching-providers" title="Permanent link">&para;</a></h3>
 <p><code>enable-switching-providers</code> is disabled by default. When enabled, eligible provider fields can share a generated switching-provider class instead of eagerly creating separate binding-specific factory objects.</p>
+<p>In this example, both bindings are unscoped. Each provider stores its own ID.</p>
 <div class="highlight"><pre><span></span><code><span class="kd">interface</span><span class="w"> </span><span class="nc">AppGraph</span><span class="w"> </span><span class="p">{</span>
 <span class="w">  </span><span class="kd">class</span><span class="w"> </span><span class="nc">Impl</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">AppGraph</span><span class="w"> </span><span class="p">{</span>
-<span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">firstProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">First</span><span class="p">.</span><span class="na">MetroFactory</span><span class="p">.</span><span class="na">create</span><span class="p">()</span>
+<span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">firstProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SwitchingProvider</span><span class="o">&lt;</span><span class="n">First</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">,</span><span class="w"> </span><span class="m">1</span><span class="p">)</span>
+<span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">secondProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SwitchingProvider</span><span class="o">&lt;</span><span class="n">Second</span><span class="o">&gt;</span><span class="p">(</span><span class="k">this</span><span class="p">,</span><span class="w"> </span><span class="m">0</span><span class="p">)</span>
 
 <span class="w">    </span><span class="kd">private</span><span class="w"> </span><span class="kd">class</span><span class="w"> </span><span class="nc">SwitchingProvider</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="p">(</span>
 <span class="w">      </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">graph</span><span class="p">:</span><span class="w"> </span><span class="n">Impl</span><span class="p">,</span>
 <span class="w">      </span><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">id</span><span class="p">:</span><span class="w"> </span><span class="kt">Int</span><span class="p">,</span>
 <span class="w">    </span><span class="p">)</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="n">T</span><span class="o">&gt;</span><span class="w"> </span><span class="p">{</span>
 <span class="w">      </span><span class="kd">override</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">invoke</span><span class="p">():</span><span class="w"> </span><span class="n">T</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">when</span><span class="w"> </span><span class="p">(</span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
-<span class="w">        </span><span class="m">0</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">First</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">T</span>
-<span class="w">        </span><span class="m">1</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Second</span><span class="p">(</span><span class="n">graph</span><span class="p">.</span><span class="na">firstProvider</span><span class="p">())</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">T</span>
+<span class="w">        </span><span class="m">0</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Second</span><span class="p">(</span><span class="n">graph</span><span class="p">.</span><span class="na">firstProvider</span><span class="p">())</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">T</span>
+<span class="w">        </span><span class="m">1</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">First</span><span class="p">()</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="n">T</span>
 <span class="w">        </span><span class="k">else</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">error</span><span class="p">(</span><span class="s">"Unexpected SwitchingProvider id: "</span><span class="w"> </span><span class="o">+</span><span class="w"> </span><span class="n">id</span><span class="p">)</span>
 <span class="w">      </span><span class="p">}</span>
 <span class="w">    </span><span class="p">}</span>
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Large switches are split into helper methods using the same initialization chunk size. Stable integer IDs allow the backend to generate switch dispatch, although individual shards can contain gaps.</p>
+<p>Metro assigns consecutive IDs in reverse initialization order so the backend can generate switch dispatch. IDs start at 0 in each shard. Suspend provider fields use a separate <a href="../suspend-providers/#graph-fields"><code>SwitchingSuspendProvider</code></a> with its own IDs. Metro splits large switches into helper methods using the same initialization chunk size.</p>
+<p>When a switch has at least two eligible scoped bindings, the graph or shard stores one <a href="../../dependency-graphs/#switching-providers">shared dispatcher</a>. Each scoped provider stores its own ID and calls <code>dispatcher(id)</code> directly on a cache miss. For N scoped bindings, one dispatcher replaces N switching-provider instances. This saves N − 1 allocations at graph initialization and keeps all N caches separate.</p>
+<p>If every binding in the switch is scoped, the shared dispatcher only stores the graph or shard reference. If the switch also has unscoped bindings, the generated class implements both the provider and dispatcher interfaces. Each unscoped provider forwards <code>invoke()</code> to <code>invoke(id)</code> with its stored ID on every call.</p>
+<p>A single scoped binding still gets its own switching provider.</p>
 <p>Switching providers have several tradeoffs:</p>
 <ul>
 <li>They can reduce eager class loading and graph initialization work.</li>
-<li>They add provider dispatch.</li>
-<li>They retain a graph or shard reference.</li>
+<li>They add dispatch on each unscoped call and on scoped cache misses.</li>
+<li>Each switching provider retains its graph or shard. A scoped cache releases its reference to the dispatcher after successful initialization. The graph or shard keeps its dispatcher field for its lifetime.</li>
 </ul>
-<p>Suspend provider fields use a separate <code>SwitchingSuspendProvider</code>.</p>
 <h2 id="generated-binary-size">Generated binary size<a class="headerlink" href="#generated-binary-size" title="Permanent link">&para;</a></h2>
 <h3 id="smaller-call-sites">Smaller call sites<a class="headerlink" href="#smaller-call-sites" title="Permanent link">&para;</a></h3>
 <p>Several small changes keep per-site code down. Graphs read <code>this</code> and no longer store themselves in a field. Generated code wraps instances with <code>providerOf()</code> and SAM-converts provider lambdas to <code>Provider</code> directly. On JVM, fields in graphs, shards, and switching providers are package-private, which avoids synthetic accessors. <code>@JvmStatic</code> functions in objects and companion objects are called statically, so companion classes stay out of the caller&rsquo;s constant pool. On JS, converting a <code>Provider</code> to a function type calls a shared runtime helper.</p>
@@ -2926,7 +2930,7 @@ Stored order:           A -&gt; B, C
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 05:03:11 UTC">December 23, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 06:24:54 UTC">December 25, 2026</span>
   </span>
 
     

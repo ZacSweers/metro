@@ -9220,7 +9220,22 @@
 <li><strong>[IR]</strong> When <code>parallel-threads</code> is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.</li>
 <li><strong>[IR]</strong> Omit the ID and dispatch check from switching providers with one binding.</li>
 <li><strong>[IR]</strong> Skip redundant provider fields for constructor arguments in switching providers.</li>
-<li><strong>[compat]</strong> Add support for Kotlin <code>2.5.20-Beta1</code>.</li>
+<li>
+<p><strong>[IR]</strong> Metro now allocates fewer objects for scoped bindings when creating graphs with switching providers enabled.</p>
+<div class="highlight"><pre><span></span><code>Before (3 caches, 3 switching providers)
+  Cache&lt;A&gt; --&gt; SwitchingProvider(graph, 0)
+  Cache&lt;B&gt; --&gt; SwitchingProvider(graph, 1)
+  Cache&lt;C&gt; --&gt; SwitchingProvider(graph, 2)
+
+After (3 caches, 1 switching provider)
+  Cache&lt;A&gt;(0) ──┐
+  Cache&lt;B&gt;(1) ──┼──► SwitchingProvider(graph)
+  Cache&lt;C&gt;(2) ──┘
+</code></pre></div>
+</li>
+<li>
+<p><strong>[compat]</strong> Add support for Kotlin <code>2.5.20-Beta1</code>.</p>
+</li>
 <li><strong>[compat]</strong> Move Kotlin 2.5.20 dev support from <code>2.5.20-dev-6103</code> to <code>2.5.20-dev-8861</code>.</li>
 <li><strong>[compat]</strong> Use Kotlin&rsquo;s declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin <code>2.5.20-dev-7612</code>.</li>
 <li><strong>[compat]</strong> Use Kotlin&rsquo;s <code>PluginTypeResolver</code> to resolve types in the declaring class&rsquo;s scope starting with Kotlin <code>2.5.20-dev-7612</code>.</li>
@@ -12165,7 +12180,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 00:54:03 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 06:32:56 UTC">December 25, 2026</span>
   </span>
 
     
