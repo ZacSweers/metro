@@ -269,19 +269,3 @@ private fun deferredRequestHelp(typeKey: IrTypeKey, graph: IrBindingGraph): Stri
     }
   return "request $provider or $lazy to resolve $type explicitly"
 }
-
-/** Deferred dependencies also count as uses outside close. */
-private fun keysReachableFrom(
-  roots: Collection<IrTypeKey>,
-  forwardAdjacency: Map<IrTypeKey, Set<IrTypeKey>>,
-): Set<IrTypeKey> {
-  val reached = HashSet<IrTypeKey>()
-  val pending = ArrayDeque(roots)
-  while (pending.isNotEmpty()) {
-    val key = pending.removeLast()
-    if (reached.add(key)) {
-      pending.addAll(forwardAdjacency[key].orEmpty())
-    }
-  }
-  return reached
-}

@@ -729,11 +729,20 @@ internal class IrBindingGraph(
   }
 
   /** Reports reachable reads that an ancestor can build. */
-  private fun recordSharedParentReads(reachableKeys: Set<IrTypeKey>) {
+  private fun recordSharedParentReads(topology: GraphTopology<IrTypeKey>) {
     if (parentReadCandidates.isEmpty()) {
       return
     }
+
     val rootKeys = buildRootKeys()
+    // An inherited map can make its entries reachable for validation alone.
+    val reachableKeys =
+      if (inheritedAccessorRoots.isEmpty()) {
+        topology.reachableKeys
+      } else {
+        keysReachableFrom(rootKeys.map { it.typeKey }, topology.adjacency.forward)
+      }
+
     for ([contextKey, consumers] in parentReadCandidates) {
       val build = ancestorBuilds[contextKey.typeKey]
       val binding = realGraph.bindings[contextKey.typeKey]
@@ -978,7 +987,7 @@ internal class IrBindingGraph(
     }
 
     reserveUncoveredSharedReads(reachableKeys)
-    recordSharedParentReads(reachableKeys)
+    recordSharedParentReads(topologyResult)
 
     writeDiagnostic("keys-validated", "${node.metroGraphOrFail.classIdOrFail.safePathString}.txt") {
       sortedKeys.joinToString(separator = "\n")
@@ -2429,4 +2438,20 @@ internal val IrBinding.isParentOwned: Boolean
 private class ChildBindingReads {
   var childCount: Int = 0
   val consumers = mutableSetOf<IrTypeKey?>()
+}
+
+/** Includes dependencies reached through providers and lazy requests. */
+internal fun keysReachableFrom(
+  roots: Collection<IrTypeKey>,
+  forwardAdjacency: Map<IrTypeKey, Set<IrTypeKey>>,
+): Set<IrTypeKey> {
+  val reached = HashSet<IrTypeKey>()
+  val pending = ArrayDeque(roots)
+  while (pending.isNotEmpty()) {
+    val key = pending.removeLast()
+    if (reached.add(key)) {
+      pending.addAll(forwardAdjacency[key].orEmpty())
+    }
+  }
+  return reached
 }
