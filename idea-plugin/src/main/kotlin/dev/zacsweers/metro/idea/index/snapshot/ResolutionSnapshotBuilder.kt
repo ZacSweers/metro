@@ -168,7 +168,7 @@ internal class ResolutionSnapshotBuilder(
     val source = rawSource.withAddedClassBindings(summary.sourceClasses.addedBindings)
     val buildersByKey = linkedMapOf<SnapshotKey, BindingIndexBuilder>()
     val declarationSignatureFiles = finalizedSource.shardOrder.toSet()
-    for ((key, _) in targets) {
+    for ((key) in targets) {
       currentCoroutineContext().ensureActive()
       checkCurrent()
       val library =

@@ -68,7 +68,7 @@ private constructor(
 ) {
   // Reuse singleton lookup results so benchmarks measure graph work, not callback allocations.
   private val lazyBindingResults: Map<StringTypeKey, Set<StringBinding>> =
-    lazyBindingsByKey.mapValues { (_, binding) ->
+    lazyBindingsByKey.mapValues { [_, binding] ->
       setOf(binding)
     }
 

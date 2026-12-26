@@ -71,7 +71,7 @@ internal fun ValidationResult.multibindingLayout(
   val properties = mutableMapOf<IrContextualTypeKey, ShardBinding>()
   val owners = mutableMapOf<IrContextualTypeKey, Int>()
 
-  for ((index, shard) in shards.withIndex()) {
+  for ((index, shard = value) in shards.withIndex()) {
     for (property in shard.bindings) {
       // The adapter can construct the canonical provider in its own initializer.
       val key =

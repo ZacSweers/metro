@@ -611,7 +611,7 @@ private fun KtNamedFunction.providerContainerId(): ClassId? {
     return null
   }
 
-  val (names, pkg) = JvmProtoBufUtil.readPackageDataFrom(header.data ?: return null, strings)
+  val [names, pkg] = JvmProtoBufUtil.readPackageDataFrom(header.data ?: return null, strings)
   val hint = pkg.functionList.singleOrNull() ?: return null
   val plugin =
     hint.compilerPluginDataList.singleOrNull { names.getString(it.pluginId) == PLUGIN_ID }

@@ -152,7 +152,7 @@ private class CircuitIrFactoryTargetResolver(
       targetClass.annotationsCompat().firstOrNull { annotation ->
         annotation.codegenTarget() == codegenTarget
       } ?: return null
-    val (screenType, scopeType) = annotation.extractCircuitInjectArgs() ?: return null
+    val [screenType, scopeType] = annotation.extractCircuitInjectArgs() ?: return null
     val factoryClassId =
       targetClass.classIdOrFail.createNestedClassId(codegenTarget.nestedFactoryName)
     val factoryType = determineFactoryTypeForTarget(targetClass, codegenTarget) ?: return null
@@ -191,7 +191,7 @@ private class CircuitIrFactoryTargetResolver(
       function.annotationsCompat().firstOrNull { annotation ->
         annotation.codegenTarget() == codegenTarget
       } ?: return null
-    val (screenType, scopeType) = annotation.extractCircuitInjectArgs() ?: return null
+    val [screenType, scopeType] = annotation.extractCircuitInjectArgs() ?: return null
     val factoryType =
       codegenTarget.functionFactoryType(function.returnType == pluginContext.irBuiltIns.unitType)
     val factoryClassId =
@@ -400,7 +400,7 @@ private class CircuitIrFactoryDeclarationGenerator(
       return
     }
 
-    for ((index, param) in target.originalParameters.withIndex()) {
+    for ((index, param = value) in target.originalParameters.withIndex()) {
       val source = target.parameterSources[index]
       val type =
         source.factoryParameterType(param.type) {
@@ -602,7 +602,7 @@ private class CircuitIrFactoryTransformer(
 
     val createParamsByName = createFunction.regularParameters.associateBy { it.name }
     return irCall(constructor).apply {
-      for ((index, param) in ctorParams.withIndex()) {
+      for ((index, param = value) in ctorParams.withIndex()) {
         val source = target.parameterSources[index]
         val runtimeName = source.runtimeName
         arguments[param.indexInParameters] =
@@ -724,7 +724,7 @@ private class CircuitIrFactoryTransformer(
       val lambdaParamBindings = mutableMapOf<Name, Name>()
       var stateParam: IrValueParameter? = null
 
-      for ((index, param) in originalFunction.regularParameters.withIndex()) {
+      for ((index, param = value) in originalFunction.regularParameters.withIndex()) {
         val source = target.parameterSources[index]
         val runtimeName = source.runtimeName
         if (runtimeName == null) {
@@ -902,7 +902,7 @@ private class CircuitIrFactoryTransformer(
             },
           )
 
-          for ((paramName, paramType) in lambdaParamTypes) {
+          for ([paramName, paramType] in lambdaParamTypes) {
             addValueParameter(paramName.asString(), paramType)
           }
 
@@ -943,7 +943,7 @@ private class CircuitIrFactoryTransformer(
     return pluginContext.createIrBuilder(function.symbol).irBlockBody {
       val call =
         irCall(originalFunction.symbol).apply {
-          for ((index, param) in originalFunction.regularParameters.withIndex()) {
+          for ((index, param = value) in originalFunction.regularParameters.withIndex()) {
             // Wasm requires the captured value to have the source parameter's precise type.
             arguments[index] =
               allParams[param.name]?.let { irGet(it).implicitCastIfNeededTo(param.type) }

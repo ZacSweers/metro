@@ -694,7 +694,7 @@ private fun relatedItems(
 /** `@SingleIn(AppScope::class)` reads as its scope argument; marker-only scopes as themselves. */
 private fun scopeDisplay(scope: KaAnnotationSnapshot): String {
   val classArg =
-    scope.arguments.firstNotNullOfOrNull { (_, value) ->
+    scope.arguments.firstNotNullOfOrNull { [_, value] ->
       (value as? KaAnnotationValueSnapshot.KClassRef)?.classId?.shortClassName?.asString()
     }
   return classArg ?: scope.classId.shortClassName.asString()

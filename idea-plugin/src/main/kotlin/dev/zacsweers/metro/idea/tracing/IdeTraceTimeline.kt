@@ -288,7 +288,7 @@ internal class IdeTraceTimeline(
           if (type != 2) {
             string(22, "metro.ide")
             string(23, ideTraceDisplayName(name, attributes))
-            for ((key, value) in attributes) {
+            for ([key, value] in attributes) {
               message(4) {
                 string(10, key)
                 string(6, value)

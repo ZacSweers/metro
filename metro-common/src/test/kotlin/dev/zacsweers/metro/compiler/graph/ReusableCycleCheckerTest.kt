@@ -73,7 +73,7 @@ class ReusableCycleCheckerTest {
         "B" to setOf("A"),
       )
     val examinedEdges = mutableSetOf<Pair<String, String>>()
-    val adjacency = edges.mapValues { (from, neighbors) ->
+    val adjacency = edges.mapValues { [from, neighbors] ->
       observeEdges(neighbors) { to ->
         assertTrue(examinedEdges.add(from to to), "Revisited edge $from -> $to")
       }
@@ -202,7 +202,7 @@ class ReusableCycleCheckerTest {
     val vertices = List(32) { it }
     val edges = vertices.associateWith { from -> vertices.filterTo(linkedSetOf()) { it != from } }
     var examinedEdges = 0
-    val adjacency = edges.mapValues { (_, neighbors) ->
+    val adjacency = edges.mapValues { [_, neighbors] ->
       observeEdges(neighbors) { examinedEdges++ }
     }
     val checker = ReusableCycleChecker(vertices, adjacency, edges)

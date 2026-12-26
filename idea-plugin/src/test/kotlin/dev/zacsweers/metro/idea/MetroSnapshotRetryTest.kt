@@ -706,7 +706,7 @@ class MetroSnapshotRetryTest : BasePlatformTestCase() {
         publish = events::add,
       )
     try {
-      val (readsBeforeWrite, eventsBeforeWrite) =
+      val [readsBeforeWrite, eventsBeforeWrite] =
         PlatformTestUtil.waitForFuture(activeCapture, 30_000)
       assertTrue(readsBeforeWrite > 0)
       val completedPhases =

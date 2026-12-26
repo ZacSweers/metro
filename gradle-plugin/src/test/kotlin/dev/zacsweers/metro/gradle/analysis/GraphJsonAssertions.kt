@@ -64,7 +64,7 @@ internal fun JsonObject.linksFrom(source: String): List<JsonObject> =
 internal fun JsonObject.targetsFrom(source: String): List<String> = linksFrom(source).targets()
 
 internal fun JsonObject.pathsToRoot(): Map<String, List<String>> =
-  objectField("pathsToRoot").mapValues { (_, path) ->
+  objectField("pathsToRoot").mapValues { [_, path] ->
     path.jsonArray.map { it.requireString() }
   }
 
@@ -93,7 +93,7 @@ private fun JsonElement.requireString(): String {
 
 /** Checks only the named fields. A null expected value requires an explicit JSON null. */
 internal fun JsonObject.assertFields(vararg fields: Pair<String, Any?>) {
-  for ((field, expected) in fields) {
+  for ([field, expected] in fields) {
     val value =
       when (expected) {
         null -> JsonNull

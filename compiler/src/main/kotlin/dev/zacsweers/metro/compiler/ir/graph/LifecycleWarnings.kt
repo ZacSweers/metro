@@ -260,7 +260,7 @@ private fun deferredRequestHelp(typeKey: IrTypeKey, graph: IrBindingGraph): Stri
   val type = typeKey.render(short = true, includeQualifier = true)
   val isSuspend = graph.isTransitivelySuspend(typeKey)
   val functionProviders = context.options.enableFunctionProviders
-  val (provider, lazy) =
+  val [provider, lazy] =
     when {
       isSuspend && functionProviders -> "suspend () -> $type" to "SuspendLazy<$type>"
       isSuspend -> "SuspendProvider<$type>" to "SuspendLazy<$type>"

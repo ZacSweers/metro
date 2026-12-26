@@ -151,7 +151,7 @@ internal class IrDynamicGraphGenerator(
       )
     }
 
-    val (newGraphAnno, graphImpl, factoryImpl) =
+    val (newGraphAnno = graphAnno, graphImpl, factoryImpl) =
       syntheticGraphGenerator.generateImpl(
         name = graphName,
         origin = Origins.GeneratedDynamicGraph,

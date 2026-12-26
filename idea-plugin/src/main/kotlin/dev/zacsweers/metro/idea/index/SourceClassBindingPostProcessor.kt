@@ -391,7 +391,7 @@ internal class SourceClassBindingPostProcessor(
     while (queue.isNotEmpty()) {
       val requests = takeRequests(executor.parallelism)
       val reads = executor.map(requests, ::describe) { request -> captureRead(request, work) }
-      for ((request, read) in requests.zip(reads)) {
+      for ([request, read] in requests.zip(reads)) {
         ProgressManager.checkCanceled()
         // Two modules can find the same declaration in one batch. The first accepted binding
         // owns its dependency shape. Capture later use sites against that canonical cache entry.

@@ -38,7 +38,7 @@ public class CircuitContributionExtension(
     val typeResolverFactory = session.metroFirCaches.typeResolverFactory
     val contributions = mutableListOf<GraphContribution>()
 
-    val (annotatedClasses, annotatedFunctions) = annotatedSymbols
+    val [annotatedClasses, annotatedFunctions] = annotatedSymbols
 
     // Process annotated classes
     for (classSymbol in annotatedClasses) {

@@ -399,7 +399,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     return computedTargets.getOrCompute(factoryClassId) {
       val typeResolver =
         typeResolverFactory.forOwner(classSymbol, resolver) ?: return@getOrCompute null
-      val (screenType, scopeType) =
+      val [screenType, scopeType] =
         classSymbol.extractCircuitInjectArgs(codegenTarget, typeResolver)
           ?: return@getOrCompute null
 
@@ -427,7 +427,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
       val codegenTarget = factory.target
       val typeResolver =
         with(compatContext) { typeResolverFactory.create(function) } ?: return@getOrCompute null
-      val (screenType, scopeType) =
+      val [screenType, scopeType] =
         function.extractCircuitInjectArgs(codegenTarget, typeResolver) ?: return@getOrCompute null
 
       @OptIn(SymbolInternals::class) val returnTypeRef = function.fir.returnTypeRef

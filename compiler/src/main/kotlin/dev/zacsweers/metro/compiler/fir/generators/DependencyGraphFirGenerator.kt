@@ -684,7 +684,8 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
           }
           .apply {
             // Copy annotations over. Workaround for https://youtrack.jetbrains.com/issue/KT-74361/
-            for ((i, parameter) in samFunction?.valueParameterSymbols.orEmpty().withIndex()) {
+            for ((i = index, parameter = value) in
+              samFunction?.valueParameterSymbols.orEmpty().withIndex()) {
               val parameterToUpdate = valueParameters[i]
               parameterToUpdate.replaceAnnotationsSafe(
                 session,
@@ -830,7 +831,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
                 operator = function.isRawOperatorCompat,
                 suspend = function.isRawSuspendCompat,
               )
-              for ((index, parameter) in function.valueParameterSymbols.withIndex()) {
+              for ((index, parameter = value) in function.valueParameterSymbols.withIndex()) {
                 valueParameter(
                   name = parameter.name,
                   key = Keys.RegularParameter,
@@ -846,7 +847,7 @@ internal class DependencyGraphFirGenerator(session: FirSession) :
           .apply {
             // Copy factory input annotations to preserve bindings.
             // Work around https://youtrack.jetbrains.com/issue/KT-74361/.
-            for ((i, parameter) in function.valueParameterSymbols.withIndex()) {
+            for ((i = index, parameter = value) in function.valueParameterSymbols.withIndex()) {
               valueParameters[i].replaceAnnotationsSafe(
                 session,
                 parameter.resolvedCompilerAnnotationsWithClassIds,

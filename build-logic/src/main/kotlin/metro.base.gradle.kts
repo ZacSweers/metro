@@ -35,6 +35,10 @@ val catalog = rootProject.extensions.getByType<VersionCatalogsExtension>().named
 val jdkVersion = catalog.findVersion("jdk").get().requiredVersion
 val jvmTargetVersion = catalog.findVersion("jvmTarget").get().requiredVersion
 val compilerJvmTargetVersion = catalog.findVersion("compilerJvmTarget").get().requiredVersion
+
+// Runtime builds with the lower target runtime version.
+val isRuntime = rootProject.name == "runtime"
+
 val isSamplesBuild = rootProject.name == "metro-samples"
 val kotlinLanguageVersionOverride =
   providers.gradleProperty("kotlin_language_version").map(KotlinVersion::fromVersion)
@@ -158,6 +162,10 @@ plugins.withType<KotlinBasePlugin> {
       progressiveMode.convention(metroExtension.progressiveMode)
       languageVersion.convention(metroExtension.languageVersion)
       apiVersion.convention(metroExtension.apiVersion)
+      if (!isRuntime) {
+        freeCompilerArgs.add("-Xname-based-destructuring=complete")
+      }
+
       if (isSamplesBuild) {
         if (kotlinLanguageVersionOverride.isPresent) {
           languageVersion.set(kotlinLanguageVersionOverride)

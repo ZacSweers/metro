@@ -87,7 +87,7 @@ class GraphHtmlRendererTest {
   fun `standalone child root paths use visible binding owners`() {
     val fixture = NestedChildScenario()
     val expected =
-      fixture.standalone.pathsToRoot().entries.associate { (key, path) ->
+      fixture.standalone.pathsToRoot().entries.associate { [key, path] ->
         fixture.expectedId(key) to path.map(fixture::expectedId)
       }
     val paths = fixture.data.pathsToRoot()
@@ -444,7 +444,7 @@ class GraphHtmlRendererTest {
 
   @Test
   fun `included graphs require an unambiguous owner and a matching accessor`() {
-    val (consumer, producer) = includedGraphFixture()
+    val [consumer, producer] = includedGraphFixture()
     val accessor = producer.roots!!.accessors.single()
     val unmatchedProducers =
       listOf(
@@ -478,7 +478,7 @@ class GraphHtmlRendererTest {
 
   @Test
   fun `separately supplied instances of one graph keep distinct bindings`() {
-    val (consumer, producer) = includedGraphFixture()
+    val [consumer, producer] = includedGraphFixture()
     val main = graph()
     val first =
       consumer.copy(
@@ -768,7 +768,7 @@ class GraphHtmlRendererTest {
       mapOf("dev.zacsweers.metro.Provider<Service>" to "Provider", "kotlin.Lazy<Service>" to "Lazy")
     val graph = graph {
       binding("Service")
-      for ((renderedKey, wrapperType) in requests) {
+      for ([renderedKey, wrapperType] in requests) {
         accessor(
           "Service",
           isDeferrable = true,
@@ -1017,7 +1017,7 @@ class GraphHtmlRendererTest {
           }
         },
       )
-    for ((key, type) in types) {
+    for ([key, type] in types) {
       data.node(key).assertFields("name" to type.substringAfterLast('.'), "fullKey" to key)
       assertThat(extractPackage(key)).isEqualTo(type.substringBeforeLast('.'))
       assertThat(extractDisplayName(key)).isEqualTo(type.substringAfterLast('.'))

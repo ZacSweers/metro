@@ -859,7 +859,7 @@ internal class IrGraphGenerator(
   ) {
     val creator = node.creator ?: return
 
-    for ((i, param) in creator.parameters.regularParameters.withIndex()) {
+    for ((i = index, param = value) in creator.parameters.regularParameters.withIndex()) {
       // Find matching ctor param by name. Skip parent graph params - they're handled above.
       if (i == 0 && param.ir?.origin == Origins.ParentGraphParam) continue
 
@@ -1403,7 +1403,8 @@ internal class IrGraphGenerator(
     // Install delegates after the last field initializer, even when the fields span several
     // init functions. The graph and nested shards both run these calls in their constructors.
     val deferredStatements: List<InitStatement> =
-      shardDeferredProperties.map { (deferredTypeKey, deferredProperty, switchingId, isSuspend) ->
+      shardDeferredProperties.map {
+        (deferredTypeKey = typeKey, deferredProperty = property, switchingId, isSuspend) ->
         { thisReceiver ->
           val binding = bindingGraph.requireBinding(deferredTypeKey)
           val companion: IrClassSymbol
@@ -1480,7 +1481,7 @@ internal class IrGraphGenerator(
   ) {
     val chunks =
       buildList<InitStatement> {
-          shardPropertyInitializers.forEach { (property, init) ->
+          shardPropertyInitializers.forEach { [property, init] ->
             add { thisReceiver ->
               irSetField(irGet(thisReceiver), property.backingField!!, init(thisReceiver))
             }
@@ -1539,7 +1540,7 @@ internal class IrGraphGenerator(
   ) {
     if (shard.isGraphAsShard) {
       // For graph-as-shard, use initFinal (field initializer)
-      shardPropertyInitializers.forEach { (property, init) ->
+      shardPropertyInitializers.forEach { [property, init] ->
         property.initFinal {
           init(thisReceiverParameter)
         }
@@ -1549,7 +1550,7 @@ internal class IrGraphGenerator(
       shard.buildConstructor {
         val targetThisReceiver = shard.shardClass.thisReceiverOrFail
 
-        for ((property, init) in shardPropertyInitializers) {
+        for ([property, init] in shardPropertyInitializers) {
           +irSetField(
             irGet(targetThisReceiver),
             property.backingField!!,
@@ -1726,7 +1727,10 @@ internal class IrGraphGenerator(
     val accessorProviders = mutableMapOf<Pair<IrContextualTypeKey, IrType>, IrProperty>()
 
     // Implement abstract getters for accessors
-    for ((contextualTypeKey, function, isOptionalDep) in accessors) {
+    for ((
+      contextualTypeKey = contextKey,
+      function = metroFunction,
+      isOptionalDep = isAnnotatedOptionalBinding) in accessors) {
       val binding = bindingGraph.findBinding(contextualTypeKey.typeKey)
 
       if (isOptionalDep && binding == null) {
@@ -1823,7 +1827,7 @@ internal class IrGraphGenerator(
     }
 
     // Implement abstract injectors
-    injectors.forEach { (contextKey, overriddenFunction) ->
+    injectors.forEach { (contextKey, overriddenFunction = metroFunction) ->
       val typeKey = contextKey.typeKey
       overriddenFunction.ir.apply {
         finalizeFakeOverride(graphClass.thisReceiverOrFail)

@@ -147,7 +147,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
     val targetSubstitutionMap = mutableMapOf<FirTypeParameterSymbol, ConeKotlinType>()
 
     if (returnType is ConeClassLikeType && returnType.typeArguments.isNotEmpty()) {
-      targetType.typeParameters.zip(returnType.typeArguments).forEach { (param, arg) ->
+      targetType.typeParameters.zip(returnType.typeArguments).forEach { [param, arg] ->
         if (arg is ConeKotlinTypeProjection) {
           targetSubstitutionMap[param.symbol] = arg.type
         }
@@ -167,7 +167,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
       )
     }
 
-    val (factoryKeys, dupeFactoryKeys) = factoryParams.mapToSetWithDupes { it.key }
+    val [factoryKeys, dupeFactoryKeys] = factoryParams.mapToSetWithDupes { it.key }
 
     if (dupeFactoryKeys.isNotEmpty()) {
       if (functionDeclaredInFactory) {
@@ -201,7 +201,7 @@ internal object AssistedInjectChecker : FirClassChecker(MppCheckerKind.Common) {
         ),
       )
     }
-    val (constructorKeys, dupeConstructorKeys) = constructorParams.mapToSetWithDupes { it.key }
+    val [constructorKeys, dupeConstructorKeys] = constructorParams.mapToSetWithDupes { it.key }
 
     if (dupeConstructorKeys.isNotEmpty()) {
       reporter.reportOn(

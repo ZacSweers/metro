@@ -1334,7 +1334,7 @@ ${if (injectOnClass) "@Inject\n" else ""}class ${className}InitializerImpl$index
     topLevelParentDeps: List<String>,
     buildMode: BuildMode,
   ): String {
-    val (name, scopeName, parentScopeRef, serviceCount, parentServiceNames) = level
+    (val name, val scopeName, val parentScopeRef, val serviceCount, val parentServiceNames) = level
 
     val injectOnClass = buildMode != BuildMode.DAGGER
 
@@ -1632,7 +1632,7 @@ $subcomponent
       }
     }
 
-    return levels.joinToString("\n\n") { (levelName, serviceCount) ->
+    return levels.joinToString("\n\n") { (val levelName = name, val serviceCount) ->
       val scopeMarker = "${levelName}Scope"
       val services =
         (1..serviceCount).joinToString("\n\n") { i ->

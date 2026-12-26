@@ -94,7 +94,7 @@ internal class MetroIrPipeline(
   }
 
   private fun writeGraphHeader(graph: GraphToProcess, local: LocalDeclarationIndex) {
-    val (declaration, annotation, impl) = graph
+    val (declaration, annotation = dependencyGraphAnno, impl = graphImpl) = graph
     GraphSupertypes(metroContext, declaration, impl, annotation).collectAnnotations()
 
     // A downstream createGraphFactory call can be the first reference to the hidden object.

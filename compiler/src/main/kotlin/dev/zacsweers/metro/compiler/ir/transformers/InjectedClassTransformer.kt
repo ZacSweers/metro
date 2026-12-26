@@ -550,7 +550,7 @@ internal class InjectedClassTransformer(
           namer = memberNamer,
         )
       val constructorParametersToFields =
-        constructorFields.entries.withIndex().associate { (index, pair) ->
+        constructorFields.entries.withIndex().associate { (index, pair = value) ->
           val [_, field] = pair
           constructorParameters.regularParameters[index] to field
         }
@@ -710,7 +710,7 @@ internal class InjectedClassTransformer(
           .apply {
             type = function.returnType
             val functionParameters = function.nonDispatchParameters
-            for ((i, param) in constructorParameters.allParameters.withIndex()) {
+            for ((i = index, param = value) in constructorParameters.allParameters.withIndex()) {
               arguments[param.asValueParameter.indexInParameters] = irGet(functionParameters[i])
             }
           }

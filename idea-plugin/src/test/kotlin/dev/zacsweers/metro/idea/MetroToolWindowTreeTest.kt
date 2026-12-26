@@ -741,7 +741,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     val structure = structure()
     val root = structure.rootElement as MetroTreeNode
     val graphs = structure.children(root).associateBy { it.text }
-    for ((graphName, expectedType) in listOf("StringGraph" to "String", "IntGraph" to "Int")) {
+    for ([graphName, expectedType] in listOf("StringGraph" to "String", "IntGraph" to "Int")) {
       val graph = checkNotNull(graphs[graphName])
       val unscoped =
         structure.children(graph).filterIsInstance<MetroTreeNode.Category>().single {
@@ -2648,7 +2648,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
     val child = index.graphs.single { it.name == "ChildGraph" }
     val contexts = index.contextsFor(child).associateBy { it.rootGraph.name }
     val exporter = project.service<MetroGraphDebugExporter>()
-    for ((parent, provider) in
+    for ([parent, provider] in
       listOf("LeftParent" to "leftService", "RightParent" to "rightService")) {
       val report = checkNotNull(exporter.report(contexts.getValue(parent)))
       val path = report.lineSequence().single { it.startsWith("path (selected graph first)=") }

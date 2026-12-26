@@ -413,7 +413,7 @@ internal fun IrFunction.memberInjectParameters(
     if (originClass != null) {
       val typeParameters = parentClass.typeParameters
       val srcToDstParameterMap: Map<IrTypeParameter, IrTypeParameter> =
-        originClass.typeParameters.zip(typeParameters).associate { (src, target) -> src to target }
+        originClass.typeParameters.zip(typeParameters).associate { [src, target] -> src to target }
       // Returning this inline breaks kotlinc for some reason
       val innerMapper: ((IrType) -> IrType) = { type ->
         type.remapTypeParameters(originClass, parentClass, srcToDstParameterMap)

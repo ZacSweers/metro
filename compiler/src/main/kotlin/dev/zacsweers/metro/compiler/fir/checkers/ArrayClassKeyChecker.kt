@@ -220,7 +220,7 @@ private class ArrayClassKeyValues(
     val annotationClass =
       annotation.toAnnotationClassLikeSymbol(session) as? FirRegularClassSymbol ?: return
     val constructor = annotationClass.primaryConstructorIfAny(session) ?: return
-    for ((index, parameter) in constructor.valueParameterSymbols.withIndex()) {
+    for ((index, parameter = value) in constructor.valueParameterSymbols.withIndex()) {
       if (!keyParameters.includes(parameter.name)) {
         continue
       }

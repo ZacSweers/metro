@@ -357,7 +357,7 @@ private fun generateMirrorFunction(
 
           remapTypes(
             typeRemapperFor(
-              sourceTypeParameters.zip(copiedTypeParameters).associate { (source, copied) ->
+              sourceTypeParameters.zip(copiedTypeParameters).associate { [source, copied] ->
                 source.symbol to copied.defaultType
               },
             ),

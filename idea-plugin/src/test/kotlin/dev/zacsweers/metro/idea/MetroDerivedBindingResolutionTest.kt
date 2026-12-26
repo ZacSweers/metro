@@ -654,7 +654,7 @@ class MetroDerivedBindingResolutionTest : BasePlatformTestCase() {
       )
     val declarations = fixture.file.declarationsIncludingNested()
 
-    for ((consumerName, providerName) in
+    for ([consumerName, providerName] in
       listOf("ints" to "fallbackSet", "byName" to "fallbackMap")) {
       val consumer = declarations.property(consumerName)
       val provider = declarations.function(providerName)

@@ -2101,7 +2101,7 @@ private constructor(
       }
     val (inputs, targets, fingerprintChanged) = captured
     if (manualRequest != null) {
-      for ((_, modules) in targets) demandedModules += modules
+      for ((modules) in targets) demandedModules += modules
     }
     val candidateInvalidations =
       if (fingerprintChanged) {

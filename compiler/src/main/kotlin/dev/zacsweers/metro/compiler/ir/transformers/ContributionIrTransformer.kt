@@ -389,7 +389,7 @@ internal class ContributionIrTransformer(
     }
 
     for (contribution in contributions) {
-      val (bindingTypeKey, explicitBindingType) =
+      val (bindingTypeKey = typeKey, explicitBindingType) =
         boundTypeResolver.resolveBoundType(originClass, contribution.annotation)
           ?: reportCompilerBug(
             "Could not resolve bound type for ${originClass.classIdOrFail}. This should have been caught in FIR.",
@@ -669,7 +669,7 @@ internal class ContributionIrTransformer(
             val constructorCall =
               irCallConstructor(calleeCtor.symbol, typeArguments).apply {
                 val functionParams = function.regularParameters
-                for ((index, param) in functionParams.withIndex()) {
+                for ((index, param = value) in functionParams.withIndex()) {
                   if (index < calleeCtor.regularParameters.size) {
                     arguments[index] = irGet(param)
                   }
@@ -730,7 +730,7 @@ internal class ContributionIrTransformer(
         scope: ClassId,
       ): IrSimpleFunction =
         with(metroContext) {
-          val (bindingTypeKey, explicitBindingType) =
+          val (bindingTypeKey = typeKey, explicitBindingType) =
             boundTypeResolver.resolveBoundType(annotatedType, annotation)
               ?: reportCompilerBug(
                 "Could not resolve bound type for ${annotatedType.classIdOrFail}. This should have been caught in FIR.",

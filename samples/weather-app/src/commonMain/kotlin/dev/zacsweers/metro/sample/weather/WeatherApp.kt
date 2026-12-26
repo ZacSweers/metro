@@ -65,7 +65,7 @@ class WeatherApp(private val repository: WeatherRepository) {
             hourlyForecast =
               weather.hourly.time.zip(
                 weather.hourly.temperatures.zip(weather.hourly.weatherCodes),
-              ) { time, (temp, code) ->
+              ) { time, [temp, code] ->
                 HourlyForecastInfo(
                   time = LocalDateTime.parse(time).toInstant(TimeZone.UTC),
                   temperature = temp,

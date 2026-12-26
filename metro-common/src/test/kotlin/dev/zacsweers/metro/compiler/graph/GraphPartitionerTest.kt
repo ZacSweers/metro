@@ -267,7 +267,7 @@ class GraphPartitionerTest {
       components = components,
       componentOf =
         MutableObjectIntMap<String>(componentOf.size).apply {
-          for ((k, v) in componentOf) {
+          for ([k, v] in componentOf) {
             put(k, v)
           }
         },

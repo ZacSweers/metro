@@ -75,7 +75,7 @@ public class BindingGraphValidator<
       if (!isMapContribution(contribution)) continue
       contributionsByMapKey.getOrPut(mapKeyOf(contribution), ::mutableListOf) += contribution
     }
-    for ((mapKey, contributions) in contributionsByMapKey) {
+    for ([mapKey, contributions] in contributionsByMapKey) {
       ensureActive()
       if (contributions.size > 1) {
         onIssue(GraphValidationIssue.DuplicateMapKey(binding, mapKey, contributions))

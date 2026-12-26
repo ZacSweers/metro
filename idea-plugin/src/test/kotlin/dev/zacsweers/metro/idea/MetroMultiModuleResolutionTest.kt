@@ -655,7 +655,7 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
     // The unchanged app file cached inherited members from the moved declaration's file.
     assertNotSame(initialInherited, updatedInherited)
     assertEquals(initialInherited.key, updatedInherited.key)
-    for ((file, graph) in listOf(movedFile to updatedGraph, appFile to updatedAppGraph)) {
+    for ([file, graph] in listOf(movedFile to updatedGraph, appFile to updatedAppGraph)) {
       val result = validation.validate(file, updated.contextsFor(graph).single()).requireCompleted()
       assertTrue(result.diagnostics.joinToString { it.render() }, result.diagnostics.isEmpty())
     }
@@ -2385,7 +2385,7 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
     // The editor action must carry both the caret's compilation and the graph's source identity.
     val explanationContextIds = mutableSetOf<String>()
     val editorChoices =
-      listOf(appFile to "appValue", bridgeFile to "bridgeValue").map { (file, accessor) ->
+      listOf(appFile to "appValue", bridgeFile to "bridgeValue").map { [file, accessor] ->
         val fileIndex = fixture.project.service<MetroResolutionService>().awaitIndex(file)
         val offset = file.declarationsIncludingNested().property(accessor).textOffset
         val targets = metroEditorTargets(fileIndex, file, offset, null)
@@ -2467,7 +2467,7 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
     fixture.project.service<MetroResolutionService>().awaitIndex(bridgeFile)
     val index = fixture.project.service<MetroResolutionService>().awaitIndex(appFile)
     val service = fixture.project.service<MetroGraphValidationService>()
-    for ((file, expectedType) in listOf(appFile to "kotlin.String", bridgeFile to "kotlin.Int")) {
+    for ([file, expectedType] in listOf(appFile to "kotlin.String", bridgeFile to "kotlin.Int")) {
       val declaration = file.declarationsIncludingNested().klass("SharedGraph")
       val graph = index.graphEntryAt(declaration)!!
       val result = service.validate(file, index.contextsFor(graph).single()).requireCompleted()
@@ -3341,7 +3341,7 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
         val validation = fixture.project.service<MetroGraphValidationService>()
         val graphDeclarations =
           listOf(appFile to "AppGraph", appFile to "OtherAppGraph", bridgeFile to "BridgeGraph")
-        for ((file, name) in graphDeclarations) {
+        for ([file, name] in graphDeclarations) {
           val graph =
             checkNotNull(index.graphEntryAt(file.declarationsIncludingNested().klass(name)))
           val result =
@@ -3716,7 +3716,7 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
       refreshStarted.set(true)
       service.refreshGraphData()
       PlatformTestUtil.waitForFuture(refreshed, 30_000)
-      val (refreshedApp, refreshedLibrary) = refreshed.join()
+      val [refreshedApp, refreshedLibrary] = refreshed.join()
 
       assertFalse(inconsistentListenerSnapshot.get())
       assertNotSame(initialApp, refreshedApp)
@@ -3888,7 +3888,7 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
 
   /** Each order starts with a fresh project. The two requests share an index and a provider. */
   private fun checkDerivedBindingOrder(validFirst: Boolean) {
-    val (app, bridge) = addDerivedBindingGraphs()
+    val [app, bridge] = addDerivedBindingGraphs()
     val service = fixture.project.service<MetroResolutionService>()
     val index = service.awaitIndex(app)
     assertSame(index, service.awaitIndex(bridge))
@@ -3925,7 +3925,7 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
   }
 
   fun testDerivedBindingIsReusedForEquivalentHierarchies() {
-    val (app, bridge) = addDerivedBindingGraphs(bridgeClass = "class X : Marker")
+    val [app, bridge] = addDerivedBindingGraphs(bridgeClass = "class X : Marker")
     val index = fixture.project.service<MetroResolutionService>().awaitIndex(app)
     val appKey = index.boxConsumer(app).key
     val bridgeKey = index.boxConsumer(bridge).key
@@ -3937,7 +3937,7 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
   }
 
   fun testDerivedBindingChecksKnownHierarchyAfterAnUncheckedMatch() {
-    val (app, bridge) = addDerivedBindingGraphs()
+    val [app, bridge] = addDerivedBindingGraphs()
     val bridgeModule = checkNotNull(ModuleUtilCore.findModuleForPsiElement(bridge))
     bridgeModule.setModuleMetroOptions("enable-derived-bindings" to "false")
     IndexingTestUtil.waitUntilIndexesAreReady(fixture.project)
@@ -4189,12 +4189,12 @@ private fun Module.setModuleMetroOptions(
   configuration.settings.initializeIfNeeded(this, null)
   configuration.settings.useProjectSettings = false
   val configuredOptions =
-    if (options.any { (name, _) -> name == "enabled" }) {
+    if (options.any { [name, _] -> name == "enabled" }) {
       options
     } else {
       listOf("enabled" to "true") + options
     }
-  val pluginOptions = configuredOptions.map { (name, value) -> "plugin:$PLUGIN_ID:$name=$value" }
+  val pluginOptions = configuredOptions.map { [name, value] -> "plugin:$PLUGIN_ID:$name=$value" }
   if (useAdditionalArguments) {
     configuration.settings.compilerSettings =
       CompilerSettings().apply {

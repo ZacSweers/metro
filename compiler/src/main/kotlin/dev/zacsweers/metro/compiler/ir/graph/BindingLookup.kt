@@ -592,7 +592,7 @@ internal class BindingLookup(
 
     if (existing != null && existing.allowEmpty != allowEmpty) {
       conflictingMultibinds.getOrPut(typeKey) {
-        val (allowsEmpty, requiresEntries) =
+        val [allowsEmpty, requiresEntries] =
           if (allowEmpty) {
             current to existing
           } else {

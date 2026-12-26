@@ -220,7 +220,7 @@ private fun dependencyGraph(
   enqueue(rootConfigurationDependencies(root), rootPath)
 
   while (pending.isNotEmpty()) {
-    val (edge, parentPath) = pending.removeFirst()
+    val [edge, parentPath] = pending.removeFirst()
     val selected = edge.selected
     val variant = edge.resolvedVariant
     if (!visited.add(variant)) {

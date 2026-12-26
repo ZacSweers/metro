@@ -210,7 +210,7 @@ public class SuspendBindingValidator<
         consumersByKey = consumers
       }
       // Check dependency edges consuming this multibinding.
-      for ((consumer, dependency) in consumers[binding.typeKey].orEmpty()) {
+      for ((consumer = binding, dependency) in consumers[binding.typeKey].orEmpty()) {
         if (rules.supportsSuspendMultibindingConsumption(multibinding.isSet, dependency)) {
           continue
         }

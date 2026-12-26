@@ -319,7 +319,7 @@ private fun inferTypeArguments(
 
   val substitutions = HashMap<TypeIdentity.TypeParameter, KaTypeSnapshot>()
 
-  for ((index, parameter) in signature.typeParameters.withIndex()) {
+  for ((index, parameter = value) in signature.typeParameters.withIndex()) {
     substitutions[parameter.identity] = arguments[index]
   }
 
@@ -343,7 +343,7 @@ private fun checkBounds(
 ): BoundsResult {
   var allVerified = true
 
-  for ((index, parameter) in signature.typeParameters.withIndex()) {
+  for ((index, parameter = value) in signature.typeParameters.withIndex()) {
     val argument = inferred.arguments[index]
 
     for (bound in parameter.upperBounds) {
@@ -535,7 +535,7 @@ private fun KaBinding.hasSameBoundsAs(
       counterpartType.withNullability(nullable = false) ?: return false
   }
 
-  for ((index, otherParameter) in otherSignature.typeParameters.withIndex()) {
+  for ((index, otherParameter = value) in otherSignature.typeParameters.withIndex()) {
     val renamedBounds = otherParameter.upperBounds.map { bound -> bound.substitute(renames) }
     val canRebuildBounds = renamedBounds.none { it == null }
     if (!canRebuildBounds) {

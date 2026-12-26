@@ -463,7 +463,7 @@ internal class SwitchingProviderGenerator(
       )
 
     val branches = ArrayList<IrBranch>(groupFunctions.size + 1)
-    for ((selector, function) in groupFunctions) {
+    for ([selector, function] in groupFunctions) {
       val args =
         if (shared) {
           listOf(irGet(id))
@@ -497,7 +497,7 @@ internal class SwitchingProviderGenerator(
   ): IrExpression {
     // A no-argument constructor can run without reading the graph. Keep a lone graph
     // read inside its branch so the other branches can still skip the field access.
-    val reader = bindings.singleOrNull { (_, binding) ->
+    val reader = bindings.singleOrNull { (binding) ->
       binding !is IrBinding.ConstructorInjected || binding.dependencies.isNotEmpty()
     }
     val directRead = reader != null && reader.binding.dependencies.size <= 1

@@ -73,7 +73,7 @@ internal fun FirDeclarationGenerationExtension.buildFactoryConstructor(
       if (targetClass != null) {
         val directMappings =
           targetClass.typeParameterSymbols.zip(owner.typeParameterSymbols).associate {
-            (source, generated) ->
+            [source, generated] ->
             source to generated.constructType()
           }
         buildFullSubstitutionMap(

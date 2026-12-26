@@ -30,7 +30,7 @@ private constructor(
     val entries: List<IrTypeKey>,
     val relocated: Boolean,
   ) {
-    val indices = entries.withIndex().associate { (index, key) -> key to index }
+    val indices = entries.withIndex().associate { (index, key = value) -> key to index }
   }
 
   fun access(key: IrContextualTypeKey, keys: List<IrTypeKey>): HelperAccess {
@@ -130,7 +130,7 @@ internal fun IrBinding.Multibinding.orderedEntries(): List<IrTypeKey> {
     return entries
   }
 
-  val (collections, elements) =
+  val [collections, elements] =
     entries.partition { it.multibindingKeyData?.isElementsIntoSet == true }
   return elements + collections
 }

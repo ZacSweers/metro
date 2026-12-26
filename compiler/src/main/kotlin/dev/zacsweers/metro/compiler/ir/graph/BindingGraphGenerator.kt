@@ -169,7 +169,7 @@ internal class BindingGraphGenerator(
     trace("Add injectors") {
       // Register MembersInjector functions for deferred binding creation
       // The actual bindings are created in BindingLookup.computeMembersInjectorBindings
-      for ((contextKey, injector) in node.injectors) {
+      for ((contextKey, injector = metroFunction) in node.injectors) {
         val param = injector.ir.regularParameters.single()
         val paramType = param.type
         // Show the target class being injected, not the MembersInjector<T> type
@@ -208,7 +208,7 @@ internal class BindingGraphGenerator(
       node.providerFactories.values.flatten().forEach { factory ->
         add(ProviderFactoryCandidate(factory, isLocallyDeclared = true))
       }
-      inheritedProviderFactories.forEach { (_, factory) ->
+      inheritedProviderFactories.forEach { [_, factory] ->
         add(ProviderFactoryCandidate(factory, isLocallyDeclared = false))
       }
     }
@@ -221,7 +221,7 @@ internal class BindingGraphGenerator(
         add(BindsCallableCandidate(callable, isLocallyDeclared = true))
       }
       // Add inherited from extended nodes (already collected in single pass).
-      inheritedData.bindsCallables.forEach { (_, callable) ->
+      inheritedData.bindsCallables.forEach { [_, callable] ->
         add(BindsCallableCandidate(callable, isLocallyDeclared = false))
       }
     }
@@ -235,7 +235,7 @@ internal class BindingGraphGenerator(
 
     // Dynamic generic candidates go in first. The loops below skip the bindings they replace.
     if (node.dynamicTypeKeys.isNotEmpty()) {
-      for ((providerFactory, isLocallyDeclared) in providerFactoryCandidates) {
+      for ((providerFactory = factory, isLocallyDeclared) in providerFactoryCandidates) {
         if (providerFactory !is ProviderFactory.Metro) {
           continue
         }
@@ -248,7 +248,7 @@ internal class BindingGraphGenerator(
         }
       }
 
-      for ((bindsCallable, isLocallyDeclared) in bindsCallableCandidates) {
+      for ((bindsCallable = callable, isLocallyDeclared) in bindsCallableCandidates) {
         val isDynamicGeneric = bindsCallable.isGeneric && bindsCallable.isDynamic
         if (isDynamicGeneric && bindsCallable !in lowerPriorityDeclarations) {
           bindingLookup.registerGenericBindingCandidate(
@@ -263,7 +263,7 @@ internal class BindingGraphGenerator(
     trace(
       "Collect provider factories (own=$ownProviderFactoryCount, inh=$inheritedProviderFactoryCount)",
     ) {
-      for ((providerFactory, isLocallyDeclared) in providerFactoryCandidates) {
+      for ((providerFactory = factory, isLocallyDeclared) in providerFactoryCandidates) {
         // A rejected provider can win after an upstream priority change.
         trackClassLookup(node.sourceGraph, providerFactory.factoryClass)
         trackFunctionCall(node.sourceGraph, providerFactory.function)
@@ -365,7 +365,7 @@ internal class BindingGraphGenerator(
         }
       }
 
-      for ((bindsCallable, isLocallyDeclared) in bindsCallableCandidates) {
+      for ((bindsCallable = callable, isLocallyDeclared) in bindsCallableCandidates) {
         if (bindsCallable in lowerPriorityDeclarations) {
           decisionCapture?.rejected(
             bindsCallable.typeKey,
@@ -615,8 +615,8 @@ internal class BindingGraphGenerator(
       }
 
       val ownAccessorCount = node.accessors.size
-      for ((index, accessor) in accessorsToAdd.withIndex()) {
-        val (contextualTypeKey, getter, _) = accessor
+      for ((index, accessor = value) in accessorsToAdd.withIndex()) {
+        val (contextualTypeKey = contextKey, getter = metroFunction) = accessor
         val multibinds = getter.annotations.multibinds
         val isMultibindingDeclaration = multibinds != null
 
@@ -705,7 +705,7 @@ internal class BindingGraphGenerator(
       // accessors
       for ([depNodeKey, depNode] in node.includedGraphNodes) {
         // Only add accessors for included types
-        depNode.accessors.forEach { (contextualTypeKey, getter, _) ->
+        depNode.accessors.forEach { (contextualTypeKey = contextKey, getter = metroFunction) ->
           // Add a ref to the included graph if not already present
           if (depNodeKey !in bindingLookup) {
             val declaration =

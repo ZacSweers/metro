@@ -52,7 +52,7 @@ private interface InlayModelWithBlocks {
 private val METRO_ERROR_PATTERNS = listOf("metro", "dev.zacsweers.metro", "Metro")
 
 private fun androidStudioDownloadUri(version: String, filenamePrefix: String): URI {
-  val (pathType, platformSuffix) =
+  val [pathType, platformSuffix] =
     when {
       System.getProperty("os.name").startsWith("Mac", ignoreCase = true) -> {
         val suffix =

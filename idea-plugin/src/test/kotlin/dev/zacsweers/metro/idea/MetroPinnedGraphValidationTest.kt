@@ -57,7 +57,7 @@ class MetroPinnedGraphValidationTest : BasePlatformTestCase() {
   }
 
   fun testAutomaticValidationRequiresOptInAndAutomaticRefresh() {
-    val (_, context) = configureGraph()
+    val [_, context] = configureGraph()
     project.service<GraphContextPinService>().pin(context.path)
     val automatic = project.service<MetroPinnedGraphValidationService>()
     assertNull(automatic.requestValidation())
@@ -70,7 +70,7 @@ class MetroPinnedGraphValidationTest : BasePlatformTestCase() {
   }
 
   fun testAutomaticValidationWaitsForPublishedGraphRefresh() {
-    val (file, context) = configureGraph()
+    val [file, context] = configureGraph()
     val resolution = project.service<MetroResolutionService>()
     val automatic = project.service<MetroPinnedGraphValidationService>()
     MetroSettings.getInstance(project).state.automaticallyValidatePinnedGraph = true
@@ -91,7 +91,7 @@ class MetroPinnedGraphValidationTest : BasePlatformTestCase() {
   fun testIrrelevantEditResumesAutomaticValidationWithTheSameIndex() {
     val unrelated =
       myFixture.addFileToProject("test/Unrelated.kt", "package test\n\nclass Unrelated") as KtFile
-    val (file, context) = configureGraph()
+    val [file, context] = configureGraph()
     val resolution = project.service<MetroResolutionService>()
     val initialIndex = resolution.cachedIndex(file)
     val clock = AtomicLong()
@@ -143,7 +143,7 @@ class MetroPinnedGraphValidationTest : BasePlatformTestCase() {
   }
 
   fun testCachedOnlyCaptureCancelsWhileExplicitValidationCanRefresh() {
-    val (file, context) = configureGraph()
+    val [file, context] = configureGraph()
     val resolution = project.service<MetroResolutionService>()
     val validation = project.service<MetroGraphValidationService>()
     val seals = AtomicInteger()
@@ -182,7 +182,7 @@ class MetroPinnedGraphValidationTest : BasePlatformTestCase() {
   }
 
   fun testUnpinCancelsThePendingDebounce() {
-    val (_, context) = configureGraph()
+    val [_, context] = configureGraph()
     MetroSettings.getInstance(project).state.automaticallyValidatePinnedGraph = true
     val pin = project.service<GraphContextPinService>()
     pin.pin(context.path)
@@ -219,7 +219,7 @@ class MetroPinnedGraphValidationTest : BasePlatformTestCase() {
   }
 
   fun testRepeatedRequestsReuseTheCurrentResult() {
-    val (_, context) = configureGraph()
+    val [_, context] = configureGraph()
     val validation = project.service<MetroGraphValidationService>()
     val seals = AtomicInteger()
     validation.setBeforeGraphSealObserver { seals.incrementAndGet() }
@@ -236,7 +236,7 @@ class MetroPinnedGraphValidationTest : BasePlatformTestCase() {
   }
 
   fun testTurningOffAutomaticRefreshCancelsASeal() {
-    val (_, context) = configureGraph()
+    val [_, context] = configureGraph()
     val validation = project.service<MetroGraphValidationService>()
     val ready = CompletableFuture<Unit>()
     val release = CountDownLatch(1)
@@ -263,7 +263,7 @@ class MetroPinnedGraphValidationTest : BasePlatformTestCase() {
   }
 
   fun testExplicitValidationReplacesAnAutomaticSeal() {
-    val (_, context) = configureGraph()
+    val [_, context] = configureGraph()
     val validation = project.service<MetroGraphValidationService>()
     val automaticReady = CompletableFuture<Unit>()
     val releaseAutomatic = CountDownLatch(1)
@@ -300,7 +300,7 @@ class MetroPinnedGraphValidationTest : BasePlatformTestCase() {
   }
 
   fun testSourceEditRevalidatesThePinnedGraph() {
-    val (file, context) = configureGraph()
+    val [file, context] = configureGraph()
     MetroSettings.getInstance(project).state.automaticallyValidatePinnedGraph = true
     val first =
       awaitCurrentResult(context.path) {

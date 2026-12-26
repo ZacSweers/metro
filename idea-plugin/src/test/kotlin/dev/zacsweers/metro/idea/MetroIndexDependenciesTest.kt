@@ -530,7 +530,7 @@ class MetroIndexDependenciesTest : BasePlatformTestCase() {
     val index = project.service<MetroResolutionService>().awaitIndex(file)
     val declarations = file.declarationsIncludingNested()
 
-    for ((declaration, qualifier) in
+    for ([declaration, qualifier] in
       listOf(
         declarations.function("bindFunction") to "function",
         declarations.property("bindProperty") to "property",
@@ -1222,7 +1222,7 @@ class MetroIndexDependenciesTest : BasePlatformTestCase() {
     val index = project.service<MetroResolutionService>().awaitIndex(file)
     val declarations = file.declarationsIncludingNested()
 
-    for ((accessor, provider) in
+    for ([accessor, provider] in
       listOf("providers" to "provideProviders", "lazies" to "provideLazies")) {
       val consumer = index.consumerEntryAt(declarations.property(accessor))!!
       val contribution = index.bindingEntriesAt(declarations.function(provider)).single()

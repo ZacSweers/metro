@@ -296,7 +296,7 @@ public class DiagnosticRenderer(
       section.items
         .filter { it.span != null }
         .groupBy { it.span!!.filePath }
-        .forEach { (_, items) ->
+        .forEach { [_, items] ->
           val frameItems = items.map { item ->
             SourceFrameItem(
               span = item.span!!,
@@ -568,7 +568,7 @@ public class DiagnosticRenderer(
     totalLines: Int,
     style: Style,
   ): List<Run> {
-    val (start, end) =
+    val [start, end] =
       when {
         totalLines == 1 -> {
           val start = (span.column - 1).coerceIn(0, line.length)
@@ -627,7 +627,7 @@ public class DiagnosticRenderer(
   }
 
   private fun renderNote(writer: LineWriter, note: Note, context: RenderContext) {
-    val (label, style) =
+    val [label, style] =
       when (note.kind) {
         NoteKind.HELP -> "help:" to Style.INFO
         NoteKind.NOTE -> "note:" to Style.DIM
@@ -690,7 +690,7 @@ private fun List<Run>.splitLines(): List<List<Run>> {
 
   for (run in this) {
     val parts = run.text.split('\n')
-    for ((index, part) in parts.withIndex()) {
+    for ((index, part = value) in parts.withIndex()) {
       if (index > 0) {
         lines += current
         current = mutableListOf()

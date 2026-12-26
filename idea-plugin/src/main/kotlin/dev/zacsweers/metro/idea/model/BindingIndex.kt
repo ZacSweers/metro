@@ -115,7 +115,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     if (graphId != null) {
       val candidateGraphs = lookups.graphsByReachableAncestor[graphId].orEmpty()
       return buildList {
-        for ((index, graph) in candidateGraphs.withIndex()) {
+        for ((index, graph = value) in candidateGraphs.withIndex()) {
           checkCanceledEvery(index)
           for (context in session.contextsFor(graph)) {
             ProgressManager.checkCanceled()
@@ -136,12 +136,12 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         }
     if (consumer.contributionScopes.isNotEmpty() && !hasImplicitOrigin) {
       val candidateGraphs = linkedSetOf<KaGraphDeclaration>()
-      for ((index, scope) in consumer.contributionScopes.withIndex()) {
+      for ((index, scope = value) in consumer.contributionScopes.withIndex()) {
         checkCanceledEvery(index)
         candidateGraphs += lookups.graphsByReachableScope[scope].orEmpty()
       }
       val contexts = linkedSetOf<GraphContext>()
-      for ((index, graph) in candidateGraphs.withIndex()) {
+      for ((index, graph = value) in candidateGraphs.withIndex()) {
         checkCanceledEvery(index)
         contexts += session.contextsFor(graph)
       }
@@ -386,7 +386,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   ): List<KaBinding> {
     val plan = editorPlan(session, queryContext)
     val result = buildList {
-      for ((index, binding) in bindings.withIndex()) {
+      for ((index, binding = value) in bindings.withIndex()) {
         checkCanceledEvery(index)
         if (!binding.isValidationOnlyAssistedTarget() && isBindingInContext(binding, plan)) {
           add(binding)
@@ -535,7 +535,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         if (accessorIdentities.add(identity)) accessors += consumer
       }
 
-      for ((index, consumer) in
+      for ((index, consumer = value) in
         lookups.accessorsByGraph[graph.declarationId].orEmpty().withIndex()) {
         checkCanceledEvery(index)
         if (consumer.graphContribution == null) addAccessor(consumer)
@@ -556,7 +556,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         factories += candidate.extensionFactories
         memberOwners += candidate.injectedMemberOwnerIds
         addMemberOverrides(candidate.memberOverrides)
-        for ((bindingIndex, binding) in candidate.bindings.withIndex()) {
+        for ((bindingIndex = index, binding = value) in candidate.bindings.withIndex()) {
           checkCanceledEvery(bindingIndex)
           if (hasWrittenBinding(binding, graph)) continue
           val source = bindingSourceIdentity(binding)
@@ -571,7 +571,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
               )
           if (bindingIdentities.add(identity)) selectedBindings += binding
         }
-        for ((consumerIndex, consumer) in candidate.consumers.withIndex()) {
+        for ((consumerIndex = index, consumer = value) in candidate.consumers.withIndex()) {
           checkCanceledEvery(consumerIndex)
           addAccessor(consumer)
         }
@@ -652,18 +652,18 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         )
       }
     val byId = linkedMapOf<ClassId?, MutableList<ContributionEntry>>()
-    for ((index, candidate) in candidates.withIndex()) {
+    for ((index, candidate = value) in candidates.withIndex()) {
       checkCanceledEvery(index)
       byId.getOrPut(candidate.classId, ::mutableListOf) += candidate
     }
     val presentIds = mutableSetOf<ClassId>()
-    for ((index, classId) in byId.keys.withIndex()) {
+    for ((index, classId = value) in byId.keys.withIndex()) {
       checkCanceledEvery(index)
       classId?.let(presentIds::add)
     }
     val originToIds = mutableMapOf<ClassId, MutableSet<ClassId>>()
     val nestedContributions = mutableMapOf<ClassId, MutableSet<ClassId>>()
-    for ((index, contribution) in candidates.withIndex()) {
+    for ((index, contribution = value) in candidates.withIndex()) {
       checkCanceledEvery(index)
       val contributionId = contribution.classId ?: continue
       for (origin in contribution.originClassIds) {
@@ -683,7 +683,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         ensureActive = ProgressManager::checkCanceled,
         replacesOf = { id ->
           buildSet {
-            for ((index, contribution) in byId[id].orEmpty().withIndex()) {
+            for ((index, contribution = value) in byId[id].orEmpty().withIndex()) {
               checkCanceledEvery(index)
               for ([scope, targets] in contribution.replacementsByScope) {
                 if (scope in scopes) {
@@ -699,7 +699,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       contribution.classId !in plan.removed
     }
     val declarationIds = mutableSetOf<GraphReference>()
-    for ((index, contribution) in selected.withIndex()) {
+    for ((index, contribution = value) in selected.withIndex()) {
       checkCanceledEvery(index)
       contribution.declarationId?.let(declarationIds::add)
     }
@@ -714,10 +714,10 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   fun extensionsOf(graph: KaGraphDeclaration): List<KaGraphDeclaration> {
     if (graph.extensionCreations.isEmpty()) return emptyList()
     return buildList {
-      for ((candidateIndex, candidate) in graphs.withIndex()) {
+      for ((candidateIndex = index, candidate = value) in graphs.withIndex()) {
         checkCanceledEvery(candidateIndex)
         if (!candidate.isExtension) continue
-        for ((referenceIndex, reference) in candidate.selfReferences.withIndex()) {
+        for ((referenceIndex = index, reference = value) in candidate.selfReferences.withIndex()) {
           checkCanceledEvery(referenceIndex)
           if (reference in graph.extensionCreations) {
             add(candidate)
@@ -746,9 +746,10 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   ): List<KaGraphDeclaration> {
     val context = queryContext.graphContext
     val result = linkedSetOf<KaGraphDeclaration>()
-    for ((referenceIndex, reference) in composition.extensionCreations.withIndex()) {
+    for ((referenceIndex = index, reference = value) in
+      composition.extensionCreations.withIndex()) {
       checkCanceledEvery(referenceIndex)
-      for ((candidateIndex, candidate) in
+      for ((candidateIndex = index, candidate = value) in
         lookups.graphsByReference[reference].orEmpty().withIndex()) {
         checkCanceledEvery(candidateIndex)
         if (!candidate.isExtension || candidate.declarationId in context.graphIds) continue
@@ -915,7 +916,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val context = queryContext.graphContext
     val compositionsByOwner =
       LinkedHashMap<GraphDeclarationId, SelectedGraphComposition>(context.chain.size)
-    for ((graphIndex, graph) in context.chain.withIndex()) {
+    for ((graphIndex = index, graph = value) in context.chain.withIndex()) {
       checkCanceledEvery(graphIndex)
       compositionsByOwner[graph.declarationId] =
         selectedGraphComposition(
@@ -943,13 +944,13 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   private fun buildNearestFactoryInputOwners(context: GraphContext): NearestFactoryInputOwners {
     val dependencyOwners = mutableMapOf<KaTypeKey, GraphDeclarationId>()
     val containerOwners = mutableMapOf<KaTypeKey, GraphDeclarationId>()
-    for ((graphIndex, graph) in context.chain.withIndex()) {
+    for ((graphIndex = index, graph = value) in context.chain.withIndex()) {
       checkCanceledEvery(graphIndex)
-      for ((keyIndex, key) in graph.includedDependencies.withIndex()) {
+      for ((keyIndex = index, key = value) in graph.includedDependencies.withIndex()) {
         checkCanceledEvery(keyIndex)
         dependencyOwners.putIfAbsent(key, graph.declarationId)
       }
-      for ((keyIndex, key) in graph.includedBindingContainers.withIndex()) {
+      for ((keyIndex = index, key = value) in graph.includedBindingContainers.withIndex()) {
         checkCanceledEvery(keyIndex)
         containerOwners.putIfAbsent(key, graph.declarationId)
       }
@@ -968,14 +969,14 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val candidates =
       first.file?.let(::graphEntriesInFile) ?: lookups.graphsByReachableAncestor[first].orEmpty()
 
-    for ((index, graph) in candidates.withIndex()) {
+    for ((index, graph = value) in candidates.withIndex()) {
       checkCanceledEvery(index)
       if (graph.declarationId != first) {
         continue
       }
 
       if (session.hasComputedContextsFor(graph)) {
-        for ((contextIndex, context) in session.contextsFor(graph).withIndex()) {
+        for ((contextIndex = index, context = value) in session.contextsFor(graph).withIndex()) {
           checkCanceledEvery(contextIndex)
           if (context.path == path) {
             return context
@@ -1001,7 +1002,8 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val hasExactParentPath = parent.chain.all { it.classId != null }
 
     return buildList {
-      for ((extensionIndex, extension) in extensionsOf(session, queryContext).withIndex()) {
+      for ((extensionIndex = index, extension = value) in
+        extensionsOf(session, queryContext).withIndex()) {
         checkCanceledEvery(extensionIndex)
         if (hasExactParentPath && extension.classId != null) {
           val segments = listOf(extension.declarationId) + parent.path.segments
@@ -1010,7 +1012,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         }
 
         // Local declarations in the same file share a path. Match their actual declarations.
-        for ((contextIndex, child) in session.contextsFor(extension).withIndex()) {
+        for ((contextIndex = index, child = value) in session.contextsFor(extension).withIndex()) {
           checkCanceledEvery(contextIndex)
           if (
             child.chain.drop(1) == parent.chain && child.dynamicGraph?.id == parent.dynamicGraph?.id
@@ -1088,9 +1090,9 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     }
 
     val parents = linkedSetOf<KaGraphDeclaration>()
-    for ((referenceIndex, reference) in graph.selfReferences.withIndex()) {
+    for ((referenceIndex = index, reference = value) in graph.selfReferences.withIndex()) {
       checkCanceledEvery(referenceIndex)
-      for ((candidateIndex, candidate) in
+      for ((candidateIndex = index, candidate = value) in
         lookups.potentialParentsByReference[reference].orEmpty().withIndex()) {
         checkCanceledEvery(candidateIndex)
         if (candidate !in visited) {
@@ -1149,7 +1151,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
 
       val parentChains = buildChains(session, parent, visited + parent, parentPath)
 
-      for ((index, chain) in parentChains.withIndex()) {
+      for ((index, chain = value) in parentChains.withIndex()) {
         checkCanceledEvery(index)
         if (!canCreateExtension(session, chain.graphs, chain.dynamicGraph, graph)) {
           continue
@@ -1174,7 +1176,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       yield(GraphChain(root, dynamicGraph = null))
     }
 
-    for ((index, dynamicGraph) in dynamicGraphsFor(graph).withIndex()) {
+    for ((index, dynamicGraph = value) in dynamicGraphsFor(graph).withIndex()) {
       checkCanceledEvery(index)
       if (path == null || path.dynamicGraphId == dynamicGraph.id) {
         yield(GraphChain(root, dynamicGraph))
@@ -1220,7 +1222,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     }
     val includedDependencies = collectFromChain { it.includedDependencies }
     val graphIds = buildSet {
-      for ((index, graph) in chain.withIndex()) {
+      for ((index, graph = value) in chain.withIndex()) {
         checkCanceledEvery(index)
         add(graph.declarationId)
       }
@@ -1256,23 +1258,24 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   ): Set<ClassId> {
     // Containers are declared on the graphs, contributed into scope, or transitively included.
     val containerRoots = hashSetOf<ClassId>()
-    for ((graphIndex, graph) in context.chain.withIndex()) {
+    for ((graphIndex = index, graph = value) in context.chain.withIndex()) {
       checkCanceledEvery(graphIndex)
       containerRoots += graph.bindingContainers
     }
-    for ((containerKeyIndex, containerKey) in context.includedBindingContainers.withIndex()) {
+    for ((containerKeyIndex = index, containerKey = value) in
+      context.includedBindingContainers.withIndex()) {
       checkCanceledEvery(containerKeyIndex)
       val containerId = containerKey.type.classId ?: continue
-      for ((containerIndex, container) in
+      for ((containerIndex = index, container = value) in
         visibleContainers(containerId, useSiteModule, resolutionScope).withIndex()) {
         checkCanceledEvery(containerIndex)
-        for ((includeIndex, included) in container.includes.withIndex()) {
+        for ((includeIndex = index, included = value) in container.includes.withIndex()) {
           checkCanceledEvery(includeIndex)
           containerRoots += included
         }
       }
     }
-    for ((index, contribution) in aggregateSelection.entries.withIndex()) {
+    for ((index, contribution = value) in aggregateSelection.entries.withIndex()) {
       checkCanceledEvery(index)
       val classId = contribution.classId ?: continue
       if (classId in lookups.containersById) containerRoots += classId
@@ -1315,17 +1318,18 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val context = queryContext.graphContext
     val roots = hashSetOf<ClassId>()
     roots += owner.bindingContainers
-    for ((index, containerKey) in owner.includedBindingContainers.withIndex()) {
+    for ((index, containerKey = value) in owner.includedBindingContainers.withIndex()) {
       checkCanceledEvery(index)
       containerKey.type.classId?.let(roots::add)
     }
     if (owner.declarationId == context.rootGraph.declarationId) {
-      for ((index, containerKey) in context.dynamicGraph?.containerKeys.orEmpty().withIndex()) {
+      for ((index, containerKey = value) in
+        context.dynamicGraph?.containerKeys.orEmpty().withIndex()) {
         checkCanceledEvery(index)
         containerKey.type.classId?.let(roots::add)
       }
     }
-    for ((index, contribution) in selection.entries.withIndex()) {
+    for ((index, contribution = value) in selection.entries.withIndex()) {
       checkCanceledEvery(index)
       val classId = contribution.classId ?: continue
       if (classId in lookups.containersById) roots += classId
@@ -1410,7 +1414,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
   ): Boolean {
     val candidates = lookups.bindingsByKey[key].orEmpty()
     val hasPrivateCandidate =
-      candidates.withIndex().any { (index, binding) ->
+      candidates.withIndex().any { (index, binding = value) ->
         checkCanceledEvery(index)
         binding.isGraphPrivate
       }
@@ -1435,7 +1439,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
       val ancestorContext = session.findContext(ancestorPath) ?: continue
       val ancestorQueryContext = queryContext(session, ancestorContext) ?: continue
       val ancestorStructure = structureFor(session, ancestorQueryContext)
-      for ((candidateIndex, binding) in candidates.withIndex()) {
+      for ((candidateIndex = index, binding = value) in candidates.withIndex()) {
         checkCanceledEvery(candidateIndex)
         if (
           binding.isGraphPrivate &&
@@ -1818,7 +1822,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val context = queryContext.graphContext
     if (containerId in context.graphClassIds) return true
     val reference = GraphReference(containerId, file)
-    for ((index, graph) in context.chain.withIndex()) {
+    for ((index, graph = value) in context.chain.withIndex()) {
       checkCanceledEvery(index)
       val composition = selectedGraphComposition(structure, graph.declarationId)?.composition
       if (composition != null && reference in composition.supertypeDeclarations) return true
@@ -1831,11 +1835,12 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     structure: GraphQueryStructure,
   ): Boolean {
     val pointerIdentity = bindingSourceIdentity(binding) ?: return false
-    for ((graphIndex, graphId) in structure.queryContext.graphContext.graphIds.withIndex()) {
+    for ((graphIndex = index, graphId = value) in
+      structure.queryContext.graphContext.graphIds.withIndex()) {
       checkCanceledEvery(graphIndex)
       val identity = SpecializedDeclarationIdentity(graphId, pointerIdentity, binding.javaClass)
       if (identity in lookups.specializedDeclarationIdentities) return true
-      for ((candidateIndex, candidate) in
+      for ((candidateIndex = index, candidate = value) in
         lookups.contributedSpecializedDeclarations[identity].orEmpty().withIndex()) {
         checkCanceledEvery(candidateIndex)
         if (isContributedBindingActive(candidate, structure)) return true
@@ -1880,7 +1885,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     if (context.chain.size < 2) return false
     val ownerGraphId = binding.ownerGraphId ?: return false
     val sourceIdentity = bindingSourceIdentity(binding) ?: return false
-    for ((graphIndex, graph) in context.chain.withIndex()) {
+    for ((graphIndex = index, graph = value) in context.chain.withIndex()) {
       checkCanceledEvery(graphIndex)
       val graphId = graph.declarationId
       if (graphId == ownerGraphId) return false
@@ -1892,7 +1897,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
         if (graphId == context.graph.declarationId) return true
         if (lookups.specializedBindingIdentities[identity] == true) return true
       }
-      for ((candidateIndex, candidate) in
+      for ((candidateIndex = index, candidate = value) in
         lookups.contributedSpecializedBindings[identity].orEmpty().withIndex()) {
         checkCanceledEvery(candidateIndex)
         if (!isContributedBindingActive(candidate, structure)) continue
@@ -1907,11 +1912,12 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     structure: GraphQueryStructure,
   ): Boolean {
     val pointerIdentity = consumer.sourceIdentity ?: return false
-    for ((graphIndex, graphId) in structure.queryContext.graphContext.graphIds.withIndex()) {
+    for ((graphIndex = index, graphId = value) in
+      structure.queryContext.graphContext.graphIds.withIndex()) {
       checkCanceledEvery(graphIndex)
       val identity = SpecializedConsumerIdentity(graphId, pointerIdentity)
       if (identity in lookups.specializedConsumerIdentities) return true
-      for ((candidateIndex, candidate) in
+      for ((candidateIndex = index, candidate = value) in
         lookups.contributedSpecializedConsumers[identity].orEmpty().withIndex()) {
         checkCanceledEvery(candidateIndex)
         if (isContributedConsumerActive(candidate, structure)) return true
@@ -2111,7 +2117,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     // merge plan, then add replacements from active bindings.
     return buildSet {
       addAll(structure.aggregateSelection.removed)
-      for ((index, binding) in lookups.bindingsWithReplacements.withIndex()) {
+      for ((index, binding = value) in lookups.bindingsWithReplacements.withIndex()) {
         checkCanceledEvery(index)
         if (!isBindingCandidateInContext(binding, structure, includeIncompatibleScopes)) continue
         addAll(binding.replaces)
@@ -2126,7 +2132,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     replaced: Set<ClassId>,
   ): Set<KaBinding> {
     val prioritized = buildList {
-      for ((index, binding) in lookups.priorityEligibleBindings.withIndex()) {
+      for ((index, binding = value) in lookups.priorityEligibleBindings.withIndex()) {
         checkCanceledEvery(index)
         val originClassId = binding.originClassId ?: continue
         if (
@@ -2140,7 +2146,8 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     if (prioritized.size < 2) return emptySet()
 
     val lowerPriority = mutableSetOf<KaBinding>()
-    for ((graphIndex, graph) in structure.queryContext.graphContext.chain.withIndex()) {
+    for ((graphIndex = index, graph = value) in
+      structure.queryContext.graphContext.chain.withIndex()) {
       checkCanceledEvery(graphIndex)
       val levelBindings = prioritized.filterIndexed { index, binding ->
         checkCanceledEvery(index)
@@ -2162,7 +2169,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     val queryContext = structure.queryContext
     return buildSet {
       addAll(replaced)
-      for ((index, binding) in lowerPriority.withIndex()) {
+      for ((index, binding = value) in lowerPriority.withIndex()) {
         checkCanceledEvery(index)
         val originClassId = binding.originClassId ?: continue
         if (originClassId in this) continue
@@ -2177,7 +2184,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
 
         val hasNonBindingContribution =
           lookups.contributionsByOrigin[originClassId].orEmpty().withIndex().any {
-            (contributionIndex, contribution) ->
+            (contributionIndex = index, contribution = value) ->
             checkCanceledEvery(contributionIndex)
             contribution.kind != ContributionEntry.Kind.OTHER &&
               contribution.scopeKeys.any(queryContext.graphContext.scopes::contains) &&
@@ -2322,7 +2329,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
     if (scopeKeys.isEmpty()) return emptyList()
     if (scopeKeys.size == 1) return lookups.contributionsByScope[scopeKeys.first()].orEmpty()
     val result = linkedSetOf<ContributionEntry>()
-    for ((index, scope) in scopeKeys.withIndex()) {
+    for ((index, scope = value) in scopeKeys.withIndex()) {
       checkCanceledEvery(index)
       result += lookups.contributionsByScope[scope].orEmpty()
     }

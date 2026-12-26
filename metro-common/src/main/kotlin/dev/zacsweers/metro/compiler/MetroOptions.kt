@@ -1007,7 +1007,7 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
           emptyMap()
         } else {
           value.split(":").associate { entry ->
-            val (from, to) = entry.split("=", limit = 2)
+            val [from, to] = entry.split("=", limit = 2)
             from to to
           }
         }
@@ -2105,7 +2105,7 @@ public class MetroOptions(
 
     /** Preserves repeated plugin arguments such as `diagnostic-level`. */
     public fun applyRawOptions(options: List<Pair<String, String>>) {
-      for ((name, value) in options) {
+      for ([name, value] in options) {
         applyRawOption(name, value)
       }
     }
@@ -2490,7 +2490,7 @@ public fun parseDiagnosticLevel(value: String): Map<String, MetroOptions.Diagnos
     require(parts.size == 2 && parts[0].isNotBlank()) {
       "Invalid diagnostic-level value '$entry'. Expected <DIAGNOSTIC_NAME>:<level>."
     }
-    val (name, levelName) = parts
+    val [name, levelName] = parts
     val severity =
       requireNotNull(MetroOptions.DiagnosticSeverity.fromLevelName(levelName)) {
         "Invalid diagnostic level '$levelName' for $name. Available values are: " +

@@ -154,7 +154,7 @@ internal class BindsCallable(
 
     val functionRemapper =
       typeRemapperFor(
-        functionTypeParameters.zip(arguments).associate { (typeParameter, argument) ->
+        functionTypeParameters.zip(arguments).associate { [typeParameter, argument] ->
           typeParameter.symbol to argument
         },
       )
@@ -176,7 +176,7 @@ internal class BindsCallable(
     shortLocation: Boolean,
     parameters: Parameters,
   ): LocationDiagnostic {
-    val (sourceDeclaration, isContributed) = resolveSourceDeclaration()
+    val [sourceDeclaration, isContributed] = resolveSourceDeclaration()
 
     val location = sourceDeclaration.renderSourceLocation(short = shortLocation)
     val unknownLocationContext =

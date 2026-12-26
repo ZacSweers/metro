@@ -341,8 +341,8 @@ internal class IrBindingGraph(
       structured
         .zip(prepared)
         .associateBy(
-          keySelector = { (pending, _) -> pending },
-          valueTransform = { (_, prep) ->
+          keySelector = { [pending, _] -> pending },
+          valueTransform = { [_, prep] ->
             metroContext.diagnosticRenderer.render(prep.diagnostic, prep.renderContext)
           },
         )
@@ -1428,7 +1428,7 @@ internal class IrBindingGraph(
 
     var locationNotes = emptyList<Note>()
     val sections = buildList {
-      bindingLookup.skippedDirectMapRequests[key]?.let { (requestedContextKey, directBinding) ->
+      bindingLookup.skippedDirectMapRequests[key]?.let { [requestedContextKey, directBinding] ->
         // Prefer rawType to show the declared wrapper. WrappedType renders all provider types
         // as Provider, including function types. The trace already shows the full binding key.
         val declared = context(metroContext) { directBinding.declaredMapType() }
@@ -2232,7 +2232,7 @@ internal class IrBindingGraph(
         // Use the populated keys from code generation so inferred class keys name their class.
         val mapKeys =
           locatedContributions
-            .map { (contribution, _) ->
+            .map { [contribution, _] ->
               val annotatedBinding = contribution as IrBinding.BindingWithAnnotations
               val emittedMapKey =
                 contribution.typeKey.multibindingKeyData?.mapKey

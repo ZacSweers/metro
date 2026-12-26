@@ -471,7 +471,7 @@ private class RawIdeaBinding(val key: KaTypeKey, val binding: KaBinding) {
 /** Maps generated nested implementation names onto the source graph path used by the IDE. */
 private fun generatedGraphKeys(graphPath: List<String>): Map<String, String> = buildMap {
   var implName = ""
-  for ((index, graphFqName) in graphPath.asReversed().withIndex()) {
+  for ((index, graphFqName = value) in graphPath.asReversed().withIndex()) {
     implName =
       if (index == 0) "$graphFqName.Impl"
       else "$implName.${graphFqName.substringAfterLast('.')}Impl"

@@ -41,7 +41,7 @@ internal class GraphHeaderMerger(
 ) : IrMetroContext by context, TraceScope by traceScope {
 
   fun merge(roots: List<GraphToProcess>): List<GraphToProcess> =
-    roots.filter { (declaration, annotation, impl) ->
+    roots.filter { (declaration, annotation = dependencyGraphAnno, impl = graphImpl) ->
       try {
         applyIrContributionMergeIfNeeded(declaration, annotation, impl)
         true
@@ -161,7 +161,7 @@ internal class GraphHeaderMerger(
     if (parameters.size != otherParameters.size) {
       return false
     }
-    return parameters.zip(otherParameters).all { (parameter, otherParameter) ->
+    return parameters.zip(otherParameters).all { [parameter, otherParameter] ->
       parameter.kind == otherParameter.kind &&
         parameter.type == remapper.remapType(otherParameter.type)
     }

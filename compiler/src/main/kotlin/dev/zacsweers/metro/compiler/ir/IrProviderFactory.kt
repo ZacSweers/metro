@@ -262,7 +262,7 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
         typeRemapperFor(
           buildMap {
             for (typeParameters in containerTypeParameterLists) {
-              typeParameters.zip(concreteTypes).forEach { (typeParameter, concreteType) ->
+              typeParameters.zip(concreteTypes).forEach { [typeParameter, concreteType] ->
                 put(typeParameter.symbol, concreteType)
               }
             }
@@ -321,7 +321,7 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
 
       val functionRemapper =
         typeRemapperFor(
-          functionTypeParameters.zip(arguments).associate { (typeParameter, argument) ->
+          functionTypeParameters.zip(arguments).associate { [typeParameter, argument] ->
             typeParameter.symbol to argument
           },
         )
@@ -529,7 +529,7 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
       }
 
       return typeRemapperFor(
-        signatureTypeParameters.zip(functionTypeParameters).associate { (signature, source) ->
+        signatureTypeParameters.zip(functionTypeParameters).associate { [signature, source] ->
           signature.symbol to source.defaultType
         },
       )

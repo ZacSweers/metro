@@ -288,7 +288,7 @@ private class GraphDebugReport(
       "inContext uses BindingIndex.bindingsForKey (including incompatible scopes for diagnostics).",
     )
     line("selected and duplicates come from the graph's initialized validation lookup.")
-    for ((number, request) in requests.withIndex()) {
+    for ((number = index, request = value) in requests.withIndex()) {
       ProgressManager.checkCanceled()
       val requestKey =
         request.contextKey.withDefault(request.isOptional || request.contextKey.hasDefault)
@@ -582,7 +582,7 @@ private class GraphDebugReport(
   private fun annotation(value: KaAnnotationSnapshot): String {
     val id = annotationIds.getOrPut(value) { annotationIds.size + 1 }
     val arguments =
-      value.arguments.joinToString(prefix = "(", postfix = ")") { (name, argument) ->
+      value.arguments.joinToString(prefix = "(", postfix = ")") { [name, argument] ->
         "${singleLine(name.asString())}=${annotationValue(argument)}"
       }
     return "@${classId(value.classId)}$arguments [annotation#$id]"

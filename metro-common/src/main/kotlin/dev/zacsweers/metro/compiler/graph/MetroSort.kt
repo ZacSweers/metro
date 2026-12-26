@@ -846,7 +846,7 @@ public fun <V : Comparable<V>> SortedMap<V, SortedSet<V>>.computeStronglyConnect
       roots = indexed.rootIds(roots, ensureActive),
     )
   val components = findComponents(input, ensureActive)
-  val (keyComponents, componentOf) =
+  val [keyComponents, componentOf] =
     indexed.componentsOf(components.starts, components.members, ensureActive)
   return TarjanResult(
     keyComponents,
@@ -1105,7 +1105,7 @@ internal fun <V> SortedMap<V, SortedSet<V>>.indexed(
   val rows = ArrayList<SortedSet<V>>(n)
   val idOf = MutableObjectIntMap<V>(n)
   var edgeCount = 0
-  for ((vertex, edges) in this) {
+  for ([vertex, edges] in this) {
     ensureActive()
     idOf[vertex] = vertices.size
     vertices += vertex
@@ -1285,7 +1285,7 @@ internal fun <V : Comparable<V>> IndexedAdjacency<V>.topologyOf(
   output: AnalysisOutput,
   ensureActive: () -> Unit,
 ): GraphTopology<V> {
-  val (components, componentOf) =
+  val [components, componentOf] =
     componentsOf(output.componentStarts, output.componentMembers, ensureActive)
   val adjacency = reachableAdjacency(output.componentMembers, ensureActive)
 

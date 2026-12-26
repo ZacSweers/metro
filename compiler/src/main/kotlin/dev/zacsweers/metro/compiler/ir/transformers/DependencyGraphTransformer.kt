@@ -795,7 +795,7 @@ internal class DependencyGraphTransformer(
         inputs.map { analyzePreparedGraph(it) }
       }
 
-    for ((index, graph) in active.withIndex()) {
+    for ((index, graph = value) in active.withIndex()) {
       val unit = graph.unit
       unit.tree.process { unit.validation = finishGraph(graph, outputs[index]) }
     }
@@ -808,7 +808,7 @@ internal class DependencyGraphTransformer(
 
     if (unusedKeys.isEmpty()) return
 
-    val (diagnosticFactory, metroSeverity) =
+    val [diagnosticFactory, metroSeverity] =
       when (severity) {
         WARN -> metroDiagnostics.UNUSED_GRAPH_INPUT_WARNING to MetroSeverity.WARNING
         ERROR -> metroDiagnostics.UNUSED_GRAPH_INPUT_ERROR to MetroSeverity.ERROR
@@ -904,7 +904,7 @@ internal class DependencyGraphTransformer(
 
     // Partition: reports with irElement can be reported directly (unique per element)
     // Reports without irElement need batching by declaration
-    val (withElement, withoutElement) = reports.partition { it.irElement != null }
+    val [withElement, withoutElement] = reports.partition { it.irElement != null }
     for (report in withElement) {
       with(compatContext) {
         diagnosticReporter.reportAt(

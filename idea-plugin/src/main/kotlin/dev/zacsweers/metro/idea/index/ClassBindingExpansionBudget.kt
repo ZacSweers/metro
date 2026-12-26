@@ -118,7 +118,7 @@ internal class ClassBindingExpansionBudget(
       var concrete = true
       while (pending.isNotEmpty()) {
         ProgressManager.checkCanceled()
-        val (current, currentDepth) = pending.removeLast()
+        val [current, currentDepth] = pending.removeLast()
         nodes++
         depth = maxOf(depth, currentDepth)
         if (current.classId == null) concrete = false

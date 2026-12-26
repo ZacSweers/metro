@@ -45,7 +45,7 @@ internal fun BindingIndex.selectBindingsForKey(
   val unqualified = typeKey.qualifier == null
   var indexedTier: BindingTier? = null
   val candidates = visibleCandidates ?: bindingsForKey(typeKey, plan)
-  for ((index, candidate) in candidates.withIndex()) {
+  for ((index, candidate = value) in candidates.withIndex()) {
     checkCanceledEvery(index)
     val candidateTier = candidate.selectionTier(unqualified)
     if (candidateTier == BindingTier.MULTIBINDING && collectionId == null) continue
@@ -257,7 +257,7 @@ private fun BindingIndex.nearestExplicitBindings(
     return candidates
   }
 
-  for ((graphIndex, graph) in chain.withIndex()) {
+  for ((graphIndex = index, graph = value) in chain.withIndex()) {
     checkCanceledEvery(graphIndex)
     val owned = candidates.filter { isBindingOwnedByGraph(it, graph, plan) }
     if (owned.isNotEmpty()) {
@@ -289,7 +289,7 @@ internal fun BindingIndex.graphDepthOf(
   plan: BindingIndex.GraphQueryPlan,
 ): Int? {
   val chain = plan.structure.queryContext.graphContext.chain
-  for ((graphIndex, graph) in chain.withIndex()) {
+  for ((graphIndex = index, graph = value) in chain.withIndex()) {
     checkCanceledEvery(graphIndex)
     if (isBindingOwnedByGraph(binding, graph, plan)) {
       return graphIndex

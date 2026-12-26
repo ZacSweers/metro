@@ -108,7 +108,7 @@ class MetroTestConfigurator(testServices: TestServices) : MetaTestConfigurator(t
     ): Boolean {
       // COMPILER_VERSION supersedes MIN/MAX_COMPILER_VERSION
       if (targetVersion != null) {
-        val (target, requiresFullMatch) = toolingVersionDirective(targetVersion)
+        val [target, requiresFullMatch] = toolingVersionDirective(targetVersion)
         return !versionMatches(target, requiresFullMatch, compilerToolingVersion)
       }
 

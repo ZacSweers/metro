@@ -228,13 +228,13 @@ private fun MetroResolutionService.awaitCoordinatorDrain() {
 /** Configures Metro for the fixture, enabling the plugin unless explicitly disabled. */
 internal fun Project.setMetroOptions(vararg options: Pair<String, String>) {
   val configuredOptions =
-    if (options.any { (name, _) -> name == "enabled" }) {
+    if (options.any { [name, _] -> name == "enabled" }) {
       options.toList()
     } else {
       listOf("enabled" to "true") + options
     }
   updateMetroOptions(
-    configuredOptions.map { (name, value) -> "plugin:$PLUGIN_ID:$name=$value" }.toTypedArray(),
+    configuredOptions.map { [name, value] -> "plugin:$PLUGIN_ID:$name=$value" }.toTypedArray(),
   )
 }
 

@@ -87,7 +87,7 @@ class MetroSettingsTest : TestCase() {
   }
 
   fun testSourceAnalysisClampsStoredPoolSizes() {
-    for ((stored, expected) in listOf(-10 to 1, 0 to 1, 1 to 1, 4 to 4, 8 to 8, 64 to 8)) {
+    for ([stored, expected] in listOf(-10 to 1, 0 to 1, 1 to 1, 4 to 4, 8 to 8, 64 to 8)) {
       val state =
         MetroSettingsState().apply {
           enableDebuggingOptions = true
@@ -106,7 +106,7 @@ class MetroSettingsTest : TestCase() {
         enableDebuggingOptions = true
         sourceScanPoolSize = 8
       }
-    for ((cpus, expected) in listOf(1 to 1, 2 to 1, 3 to 2, 4 to 3, 8 to 7, 9 to 8, 16 to 8)) {
+    for ([cpus, expected] in listOf(1 to 1, 2 to 1, 3 to 2, 4 to 3, 8 to 7, 9 to 8, 16 to 8)) {
       assertEquals(expected, state.effectiveSourceScanPoolSize(availableProcessors = cpus))
     }
     val runtimeCpus = Runtime.getRuntime().availableProcessors()

@@ -303,7 +303,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
 
     // TODO This is ugly. Can we just source all the params directly from the FIR class now?
     val sourceParametersToFields =
-      constructorParametersToFields.entries.withIndex().associate { (index, pair) ->
+      constructorParametersToFields.entries.withIndex().associate { (index, pair = value) ->
         val [_, field] = pair
         val sourceParam = allParameters[index]
         val access = AccessType.of(sourceParam.toFactoryProviderKey())
@@ -365,7 +365,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
       for ([function, params] in memberInjectClass.declaredInjectFunctions) {
         function.apply {
           // Copy any qualifier annotations over to propagate them
-          for ((i, param) in regularParameters.drop(1).withIndex()) {
+          for ((i = index, param = value) in regularParameters.drop(1).withIndex()) {
             val injectedParam = params.regularParameters[i]
             val qualifier = injectedParam.typeKey.qualifier ?: continue
             val qualifierAlreadyPresent =
@@ -1003,7 +1003,7 @@ internal fun IrStatementsBuilder<*>.addMemberInjection(
   val typeRemapper = sourceClass.deepRemapperFor(instanceReceiver.type)
   val hasStarProjection = instanceReceiver.type.hasStarArgument()
 
-  for ((function, parameters) in injectFunctions) {
+  for ([function, parameters] in injectFunctions) {
     // Kotlin injector methods can live in the injector class's companion object.
     val functionOwner = function.parentAsClass
     val injectorClass =

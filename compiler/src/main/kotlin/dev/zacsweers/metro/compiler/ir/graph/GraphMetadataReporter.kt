@@ -451,7 +451,7 @@ internal class GraphMetadataReporter(
       put(
         "typeArguments",
         buildJsonObject {
-          for ((name, type) in derivation.renderedTypeArguments(short = false)) {
+          for ([name, type] in derivation.renderedTypeArguments(short = false)) {
             put(name, JsonPrimitive(type))
           }
         },

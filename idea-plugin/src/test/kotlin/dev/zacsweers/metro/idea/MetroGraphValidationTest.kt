@@ -4683,7 +4683,7 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
       )
     val index = project.service<MetroResolutionService>().awaitIndex(file)
     val service = project.service<MetroGraphValidationService>()
-    for ((graphName, expectedType) in
+    for ([graphName, expectedType] in
       listOf("StringGraph" to "kotlin.String", "IntGraph" to "kotlin.Int")) {
       val graph = index.graphs.single { it.name == graphName }
       val context = index.contextsFor(graph).single()
@@ -4732,7 +4732,7 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     val index = project.service<MetroResolutionService>().awaitIndex(file)
     val validation = project.service<MetroGraphValidationService>()
 
-    for ((graphName, expectedParameterType) in
+    for ([graphName, expectedParameterType] in
       listOf("IntGraph" to "kotlin.Int", "BooleanGraph" to "kotlin.Boolean")) {
       val graph = index.graphs.single { it.name == graphName }
       val result = validation.validate(file, index.contextsFor(graph).single()).requireCompleted()

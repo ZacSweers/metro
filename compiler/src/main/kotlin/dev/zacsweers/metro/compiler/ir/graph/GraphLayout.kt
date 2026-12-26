@@ -258,7 +258,7 @@ private fun ValidationResult.shardBindings(
   conversions: Set<IrContextualTypeKey>,
 ): List<ShardBinding> {
   val properties =
-    result.initOrder.filterNot { (binding, kind, requestedKey) ->
+    result.initOrder.filterNot { (binding, kind = propertyKind, requestedKey = contextualTypeKey) ->
       when (binding) {
         // Creator parameters, parent references and bound instances have dedicated storage.
         is IrBinding.BoundInstance -> true
@@ -328,7 +328,9 @@ context(metro: IrMetroContext)
 private fun ValidationResult.shardBinding(
   property: BindingPropertyCollector.CollectedProperty,
 ): ShardBinding {
-  val (binding, propertyType, collectedContextKey, isProviderType) = property
+  val (
+    binding, propertyType = propertyKind, collectedContextKey = contextualTypeKey, isProviderType) =
+    property
   val key = binding.typeKey
   val isSuspendBinding = bindingGraph.isSuspend(binding, collectedContextKey)
 

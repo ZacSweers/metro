@@ -69,7 +69,7 @@ private constructor(
 
         type.startsWith("Map<") -> {
           val inner = type.removeSurrounding("Map<", ">")
-          val (keyType, valueType) = inner.split(",").map { it.trim() }
+          val [keyType, valueType] = inner.split(",").map { it.trim() }
           WrappedType.Map(keyType, parseWrappedType(valueType)) { "Map<$keyType, $valueType>" }
         }
 

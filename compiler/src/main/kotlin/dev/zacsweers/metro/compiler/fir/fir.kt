@@ -435,7 +435,8 @@ internal inline fun FirClassSymbol<*>.findInjectConstructor(
   return when (constructorInjections.size) {
     0 -> null
     1 -> {
-      constructorInjections[0].also { (injectAnno, _, isOnClass, ctorCount) ->
+      constructorInjections[0].also {
+        (injectAnno = annotation, isOnClass = annotationOnClass, ctorCount) ->
         if (!isOnClass) {
           val warnOnInjectAnnotationPlacement =
             session.metroFirBuiltIns.options.warnOnInjectAnnotationPlacement
@@ -1310,7 +1311,7 @@ internal fun <T : Any> FirAnnotation.argumentAsOrNull(
   if (ctorParams != null) {
     // Build complete mapping: for each argument, if it's named use
     // that name, otherwise use the constructor param name at that index
-    for ((i, arg) in arguments.withIndex()) {
+    for ((i = index, arg = value) in arguments.withIndex()) {
       val argName =
         when (arg) {
           is FirNamedArgumentExpression -> arg.name
@@ -1576,7 +1577,7 @@ internal fun buildFullSubstitutionMap(
     }
 
     val superClass = type.toRegularClassSymbol(session) ?: continue
-    for ((parameter, argument) in superClass.typeParameterSymbols.zip(type.typeArguments)) {
+    for ([parameter, argument] in superClass.typeParameterSymbols.zip(type.typeArguments)) {
       val argumentType = argument.type ?: continue
       result[parameter] = substitutor.substituteOrSelf(argumentType)
     }

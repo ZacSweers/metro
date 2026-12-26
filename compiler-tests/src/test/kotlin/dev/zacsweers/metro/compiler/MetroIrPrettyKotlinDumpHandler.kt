@@ -70,7 +70,7 @@ class MetroIrPrettyKotlinDumpHandler(
     val filteredIrFiles =
       irFiles
         .groupWithTestFiles(testServices, ordered = true)
-        .filterNot { (moduleAndFile, _) ->
+        .filterNot { [moduleAndFile, _] ->
           moduleAndFile?.second?.let { EXTERNAL_FILE in it.directives || it.isAdditional } ?: false
         }
         .map { it.second }

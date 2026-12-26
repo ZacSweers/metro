@@ -92,7 +92,7 @@ internal class IdeTraceWorkSummary(
    * Called once after every worker joins, including cancellation, to report the complete attempt.
    */
   fun report() {
-    for ((index, item) in slowest.sortedByDescending { it.elapsed }.withIndex()) {
+    for ((index, item = value) in slowest.sortedByDescending { it.elapsed }.withIndex()) {
       emitItem(item, rank = index + 1)
     }
     slowest.clear()

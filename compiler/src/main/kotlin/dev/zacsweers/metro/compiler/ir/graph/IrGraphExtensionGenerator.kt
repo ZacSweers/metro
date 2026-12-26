@@ -93,7 +93,7 @@ internal class IrGraphExtensionGenerator(
       graphExtensionAnno
         ?: reportCompilerBug("Expected @GraphExtension on ${sourceGraph.kotlinFqName}")
 
-    val (owner, name) = allocateExtensionName(sourceGraph, typeKey)
+    val [owner, name] = allocateExtensionName(sourceGraph, typeKey)
     val syntheticGraphGenerator =
       SyntheticGraphGenerator(
         metroContext = metroContext,
@@ -131,7 +131,7 @@ internal class IrGraphExtensionGenerator(
       }
 
     // Source is a `@GraphExtension`-annotated class, we want to generate a header impl class
-    val (_, graphImpl, factoryImpl) =
+    val (graphImpl, factoryImpl) =
       syntheticGraphGenerator.generateImpl(
         name = name,
         origin = Origins.GeneratedGraphExtension,

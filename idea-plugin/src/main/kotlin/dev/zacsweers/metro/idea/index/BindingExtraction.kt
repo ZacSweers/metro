@@ -284,7 +284,7 @@ internal fun KaSession.callableBindingView(
 internal fun KaSession.assistedFactoryFunction(factoryType: KaClassType): CallableBindingView? {
   val scope = factoryType.scope ?: return null
   var signature: KaFunctionSignature<*>? = null
-  for ((index, candidate) in scope.getCallableSignatures().withIndex()) {
+  for ((index, candidate = value) in scope.getCallableSignatures().withIndex()) {
     checkCanceledEvery(index)
     if (candidate !is KaFunctionSignature<*>) continue
     val symbol = candidate.symbol
@@ -307,7 +307,7 @@ internal fun KaSession.mapKeyInfo(
   options: MetroOptions,
   implicitClassId: ClassId? = null,
 ): KaMapKey? {
-  for ((index, annotation) in annotated.annotations.withIndex()) {
+  for ((index, annotation = value) in annotated.annotations.withIndex()) {
     checkCanceledEvery(index)
     val key = mapKeyInfo(annotation, options, implicitClassId)
     if (key != null) {
@@ -772,7 +772,7 @@ private fun KtClassOrObject.classBindingData(
 
     val intoSetIds =
       options.contributesIntoSetAnnotations + options.customContributesIntoSetAnnotations
-    for ((index, annotation) in classSymbol.annotations.withIndex()) {
+    for ((index, annotation = value) in classSymbol.annotations.withIndex()) {
       checkCanceledEvery(index)
       val classId = annotation.classId ?: continue
       if (classId !in contributionIds) {
@@ -983,7 +983,7 @@ private fun KaSession.unannotatedBoundType(boundType: KaType): KaType {
   val classType = boundType.fullyExpandedType as? KaClassType ?: return boundType
   return buildClassType(classType.classId) {
     isMarkedNullable = classType.isMarkedNullable
-    for ((index, projection) in classType.typeArguments.withIndex()) {
+    for ((index, projection = value) in classType.typeArguments.withIndex()) {
       checkCanceledEvery(index)
       argument(projection)
     }
@@ -1030,7 +1030,7 @@ internal fun KaSession.findInjectConstructorSymbol(
   val classLevel = hasClassLevelInject(classSymbol, options)
   val constructors = classSymbol.memberScope.constructors.toList()
   val annotatedConstructor =
-    constructors.withIndex().firstNotNullOfOrNull { (index, constructor) ->
+    constructors.withIndex().firstNotNullOfOrNull { (index, constructor = value) ->
       checkCanceledEvery(index)
       constructor.takeIf { it.hasAnyAnnotation(options.allInjectAnnotations) }
     }
@@ -1186,7 +1186,7 @@ internal fun KaSession.memberInjectSites(
     classType.scope ?: return declaredMemberInjectSites(owners, options, onDeclarationFile)
   val ownerIds = owners.mapNotNullTo(linkedSetOf()) { it.classId }
   val result = mutableListOf<MemberInjectSite>()
-  for ((index, signature) in scope.getCallableSignatures().withIndex()) {
+  for ((index, signature = value) in scope.getCallableSignatures().withIndex()) {
     checkCanceledEvery(index)
     val view = callableBindingView(signature) ?: continue
     val symbol = view.symbol
@@ -1211,7 +1211,7 @@ internal fun KaSession.memberInjectSites(
       }
       is KaNamedFunctionSymbol -> {
         if (symbol.hasAnyAnnotation(options.allInjectAnnotations)) {
-          view.valueParameters.withIndex().mapTo(result) { (index, parameter) ->
+          view.valueParameters.withIndex().mapTo(result) { (index, parameter = value) ->
             checkCanceledEvery(index)
             onDependencyType?.invoke(parameter.returnType)
             MemberInjectSite(
@@ -1235,7 +1235,7 @@ private fun KaSession.declaredMemberInjectSites(
   onDeclarationFile: ((PsiFile) -> Unit)?,
 ): List<MemberInjectSite> {
   val result = mutableListOf<MemberInjectSite>()
-  for ((index, owner) in owners.withIndex()) {
+  for ((index, owner = value) in owners.withIndex()) {
     checkCanceledEvery(index)
     collectDeclaredMemberInjectKeys(owner, options, result, onDeclarationFile)
   }
@@ -1281,7 +1281,7 @@ private fun KaSession.collectDeclaredMemberInjectKeys(
   onDeclarationFile: ((PsiFile) -> Unit)?,
 ) {
   val injectIds = options.allInjectAnnotations
-  for ((index, callable) in classSymbol.declaredMemberScope.callables.withIndex()) {
+  for ((index, callable = value) in classSymbol.declaredMemberScope.callables.withIndex()) {
     checkCanceledEvery(index)
     when (callable) {
       is KaPropertySymbol -> {
@@ -1301,7 +1301,7 @@ private fun KaSession.collectDeclaredMemberInjectKeys(
       }
       is KaNamedFunctionSymbol ->
         if (callable.hasAnyAnnotation(injectIds)) {
-          callable.valueParameters.withIndex().mapTo(result) { (index, parameter) ->
+          callable.valueParameters.withIndex().mapTo(result) { (index, parameter = value) ->
             checkCanceledEvery(index)
             MemberInjectSite(
               classSymbol.classId,
@@ -1316,7 +1316,7 @@ private fun KaSession.collectDeclaredMemberInjectKeys(
 }
 
 private fun KaSession.superClassSymbol(classSymbol: KaNamedClassSymbol): KaNamedClassSymbol? {
-  for ((index, superType) in classSymbol.superTypes.withIndex()) {
+  for ((index, superType = value) in classSymbol.superTypes.withIndex()) {
     checkCanceledEvery(index)
     val symbol =
       (superType.fullyExpandedType as? KaClassType)?.symbol as? KaNamedClassSymbol ?: continue

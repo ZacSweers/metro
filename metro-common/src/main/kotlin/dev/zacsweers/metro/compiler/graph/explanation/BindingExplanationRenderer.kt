@@ -11,7 +11,7 @@ public object BindingExplanationRenderer {
     appendLine()
     appendLine("Candidates:")
     if (explanation.candidates.isEmpty()) appendLine("No candidates for this dependency.")
-    for ((index, candidate) in explanation.candidates.withIndex()) {
+    for ((index, candidate = value) in explanation.candidates.withIndex()) {
       if (index != 0) appendLine()
       appendLine(candidateDetails(candidate))
     }
