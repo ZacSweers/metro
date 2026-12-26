@@ -617,6 +617,8 @@ internal class BindingPropertyCollector(
         // A shared accessor provider reads its included instance directly.
         usesSharedAccessorProvider(binding) -> false
         binding is IrBinding.MembersInjected -> true
+        // The switch passes values to both the @Provides method and its newInstance helper.
+        binding is IrBinding.Provided && switches -> false
         // Cache factory inputs even when a switch reaches the factory through direct calls.
         // A graph with only plain value requests can still construct those inputs on demand.
         binding is IrBinding.ConstructorInjected && inSwitchPath -> !binding.canBypassFactory()
