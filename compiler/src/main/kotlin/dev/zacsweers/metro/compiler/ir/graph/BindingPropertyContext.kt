@@ -45,7 +45,7 @@ internal class CacheSlot(val index: Int, val storesProvider: Boolean)
  * Represents a binding property along with the contextual type key it was stored under. This allows
  * consumers to know whether the property returns a provider or instance type.
  *
- * @property property The binding property itself or the table that holds its cached value
+ * @property property The binding property itself or the cache that holds its value or provider
  * @property cacheSlot The dispatch ID and the kind of object stored at that index. The stored key
  *   still identifies the provider kind so a suspend read can be emitted at the call site.
  * @property storedKey The contextual type key the property was stored under
