@@ -1,5 +1,6 @@
 // Copyright (C) 2025 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
+@file:CompilerOptions("-Xname-based-destructuring=complete")
 @file:Repository(
   repositoriesCoordinates =
     [
@@ -1334,7 +1335,7 @@ ${if (injectOnClass) "@Inject\n" else ""}class ${className}InitializerImpl$index
     topLevelParentDeps: List<String>,
     buildMode: BuildMode,
   ): String {
-    (val name, val scopeName, val parentScopeRef, val serviceCount, val parentServiceNames) = level
+    val (name, scopeName, parentScopeRef, serviceCount, parentServiceNames) = level
 
     val injectOnClass = buildMode != BuildMode.DAGGER
 
@@ -1632,7 +1633,7 @@ $subcomponent
       }
     }
 
-    return levels.joinToString("\n\n") { (val levelName = name, val serviceCount) ->
+    return levels.joinToString("\n\n") { (levelName = name, serviceCount) ->
       val scopeMarker = "${levelName}Scope"
       val services =
         (1..serviceCount).joinToString("\n\n") { i ->
