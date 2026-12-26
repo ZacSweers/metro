@@ -81,11 +81,11 @@ internal fun KaSession.contributionMapKeyChoices(
   val sortedChoices =
     choices.sortedWith(
       compareBy(
-        { (classId, _) ->
+        { [classId, _] ->
           val builtInIndex = BUILT_IN_KEYS.indexOf(classId)
           if (builtInIndex >= 0) builtInIndex else Int.MAX_VALUE
         },
-        { (classId, _) -> classId.asFqNameString() },
+        { [classId, _] -> classId.asFqNameString() },
       ),
     )
   return sortedChoices.map { it.second }

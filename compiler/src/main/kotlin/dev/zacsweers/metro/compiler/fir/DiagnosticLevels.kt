@@ -129,7 +129,7 @@ private constructor(
         return null
       }
       val isIde = session.isIde()
-      val severities = configured.mapValues { (_, level) -> level.resolve(isIde).toKtSeverity() }
+      val severities = configured.mapValues { [_, level] -> level.resolve(isIde).toKtSeverity() }
       return DiagnosticLevels(severities, compatContext)
     }
 

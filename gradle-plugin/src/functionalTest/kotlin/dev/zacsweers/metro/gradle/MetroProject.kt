@@ -259,7 +259,7 @@ abstract class MetroProject(
         add(defaults.first())
         add(Repository.ofMaven(System.getProperty("metro.mavenCentralMirrorUrl")))
 
-        val (fallbacks, repositories) =
+        val [fallbacks, repositories] =
           defaults.drop(1).partition {
             it == Repository.MAVEN_CENTRAL || it == Repository.GRADLE_PLUGIN_PORTAL
           }

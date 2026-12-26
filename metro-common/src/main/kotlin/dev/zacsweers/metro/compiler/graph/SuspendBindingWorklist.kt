@@ -277,7 +277,7 @@ public class SuspendBindingWorklist<
     }
 
     // Among equally short paths, follow the dependency the consumer declared first.
-    for ((consumerKey, distance) in distances) {
+    for ([consumerKey, distance] in distances) {
       checkCanceled()
       if (distance == 0) continue
       val consumer = discoveredBindings[consumerKey] ?: continue

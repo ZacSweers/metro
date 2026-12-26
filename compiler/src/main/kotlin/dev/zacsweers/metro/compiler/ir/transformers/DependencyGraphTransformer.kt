@@ -464,7 +464,7 @@ internal class DependencyGraphTransformer(
       // Two passes on graph extensions
       // Shallow first pass to create any keys for non-factory-returning types
       val directExtensions = mutableSetOf<IrTypeKey>()
-      for ((typeKey, accessors) in node.graphExtensions) {
+      for ([typeKey, accessors] in node.graphExtensions) {
         if (typeKey in bindingGraph) continue // Skip if already in graph
 
         for (extensionAccessor in accessors) {
@@ -511,7 +511,7 @@ internal class DependencyGraphTransformer(
         )
 
       val collectors =
-        node.graphExtensions.entries.map { (contributedGraphKey, _) ->
+        node.graphExtensions.entries.map { [contributedGraphKey, _] ->
           val contributedGraph = graphExtensionImpls.getValue(contributedGraphKey)
           val collector = UsedKeyCollector()
           val childTag = contributedGraph.kotlinFqName.shortName().asString()
@@ -559,7 +559,7 @@ internal class DependencyGraphTransformer(
     val collectors = extensions.collectors
 
     val extensionTasks =
-      node.graphExtensions.entries.mapIndexed { index, (key, accessors) ->
+      node.graphExtensions.entries.mapIndexed { index, [key, accessors] ->
         ExtensionValidationTask(
           contributedGraphKey = key,
           contributedGraph = graphExtensionImpls.getValue(key),
@@ -618,7 +618,7 @@ internal class DependencyGraphTransformer(
         bindingGraph.reserveContextKey(contextKey)
       }
 
-      for ((key, consumers) in task.sharedReads) {
+      for ([key, consumers] in task.sharedReads) {
         bindingGraph.reserveSharedRead(key, consumers)
       }
     }
@@ -795,7 +795,7 @@ internal class DependencyGraphTransformer(
         inputs.map { analyzePreparedGraph(it) }
       }
 
-    for ((index, graph) in active.withIndex()) {
+    for ((index, graph = value) in active.withIndex()) {
       val unit = graph.unit
       unit.tree.process { unit.validation = finishGraph(graph, outputs[index]) }
     }
@@ -808,7 +808,7 @@ internal class DependencyGraphTransformer(
 
     if (unusedKeys.isEmpty()) return
 
-    val (diagnosticFactory, metroSeverity) =
+    val [diagnosticFactory, metroSeverity] =
       when (severity) {
         WARN -> metroDiagnostics.UNUSED_GRAPH_INPUT_WARNING to MetroSeverity.WARNING
         ERROR -> metroDiagnostics.UNUSED_GRAPH_INPUT_ERROR to MetroSeverity.ERROR
@@ -904,7 +904,7 @@ internal class DependencyGraphTransformer(
 
     // Partition: reports with irElement can be reported directly (unique per element)
     // Reports without irElement need batching by declaration
-    val (withElement, withoutElement) = reports.partition { it.irElement != null }
+    val [withElement, withoutElement] = reports.partition { it.irElement != null }
     for (report in withElement) {
       with(compatContext) {
         diagnosticReporter.reportAt(

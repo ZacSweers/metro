@@ -44,7 +44,7 @@ class DependencyGraphTransformerTest : MetroCompilerTest() {
 
     for (order in listOf(packages, packages.reversed())) {
       val destination = temporaryFolder.newFolder().toPath()
-      val sources = order.mapIndexed { index, (pkg, accessor) ->
+      val sources = order.mapIndexed { index, [pkg, accessor] ->
         source(
           """
           @DependencyGraph interface Graph {
@@ -65,7 +65,7 @@ class DependencyGraphTransformerTest : MetroCompilerTest() {
       val indexed = assertNotNull(destination.compilerReportFiles())
       val metadata = destination.resolve("graph-metadata")
 
-      for ((pkg, accessor) in packages) {
+      for ([pkg, accessor] in packages) {
         val graphName = pkg.trim('`') + ".Graph"
         val graphPath = graphName.replace('.', '/')
         val dump = metadata.resolve("$graphPath.kt")

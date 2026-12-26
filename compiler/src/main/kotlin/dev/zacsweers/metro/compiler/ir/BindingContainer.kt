@@ -32,7 +32,7 @@ internal class BindingContainer(
    */
   context(_: IrMetroContext)
   fun withTypeSubstitution(remapper: TypeRemapper): BindingContainer {
-    val remappedFactories = providerFactories.mapValues { (_, factory) ->
+    val remappedFactories = providerFactories.mapValues { [_, factory] ->
       when (factory) {
         is ProviderFactory.Metro -> factory.withRemappedTypes(remapper)
         is ProviderFactory.Dagger -> factory.withRemappedTypes(remapper)

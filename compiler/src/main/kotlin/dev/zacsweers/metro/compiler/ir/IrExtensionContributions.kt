@@ -77,7 +77,7 @@ internal class IrExtensionContributions(
     }
 
     val remapper = typeRemapperFor(arguments, declaration)
-    for ((index, parameter) in declaration.typeParameters.withIndex()) {
+    for ((index, parameter = value) in declaration.typeParameters.withIndex()) {
       for (bound in parameter.superTypes) {
         val expected = remapper.remapType(bound)
         if (!arguments[index].isSubtypeOf(expected, irTypeSystemContext)) {

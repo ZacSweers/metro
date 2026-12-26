@@ -483,7 +483,7 @@ class IdeTraceWorkSummaryTest : TestCase() {
     val intervals = timeline.lanes().flatMap { it.intervals }
     assertTrue(intervals.size <= 18)
     assertEquals(1, intervals.count { it.name == "source.scan" })
-    for ((name, totalItems, totalElapsed) in
+    for ((name = first, totalItems = second, totalElapsed = third) in
       listOf(
         Triple("source.file", 35, 630L),
         Triple("source.class", 5, 5000L),

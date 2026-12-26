@@ -393,7 +393,7 @@ internal class AssistedFactoryTransformer(
     val typeSubstitutions = mutableMapOf<IrTypeParameterSymbol, IrType>()
     if (returnType is IrSimpleType && returnType.arguments.isNotEmpty()) {
       // Map constructor type parameters to concrete types
-      targetType.typeParameters.zip(returnType.arguments).forEach { (param, arg) ->
+      targetType.typeParameters.zip(returnType.arguments).forEach { [param, arg] ->
         if (arg is IrTypeProjection) {
           typeSubstitutions[param.symbol] = arg.type
         }
@@ -402,7 +402,7 @@ internal class AssistedFactoryTransformer(
       // Map the source factory's parameters to the copied parameters on the impl. These do not
       // necessarily line up with the target type's parameters (for example, Factory2<T> can
       // return Target<Int, T>).
-      declaration.typeParameters.zip(implClass.typeParameters).forEach { (source, copied) ->
+      declaration.typeParameters.zip(implClass.typeParameters).forEach { [source, copied] ->
         typeSubstitutions[source.symbol] = copied.defaultType
       }
     }
@@ -439,7 +439,7 @@ internal class AssistedFactoryTransformer(
 
     implSamFunction.apply {
       val functionParams =
-        regularParameters.zip(creatorFunction.parameterKeys).associate { (valueParam, paramKey) ->
+        regularParameters.zip(creatorFunction.parameterKeys).associate { [valueParam, paramKey] ->
           paramKey to valueParam
         }
       body =

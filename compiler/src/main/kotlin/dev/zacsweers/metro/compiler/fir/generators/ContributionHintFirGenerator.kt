@@ -207,7 +207,7 @@ internal class ContributionHintFirGenerator(
       contributedClassesByScope.getValue(Unit, Unit)[callableId] ?: return emptyList()
     return contributionsToScope.entries
       .sortedBy { it.key.classId.asFqNameString() }
-      .map { (contributingClass, bindingScope) ->
+      .map { [contributingClass, bindingScope] ->
         val containingFileName =
           HintGenerator.hintFileName(contributingClass.classId, callableId.callableName)
         with(session.compatContext) {

@@ -532,7 +532,7 @@ internal class IrBindingStackImpl(override val graph: IrClass, private val logge
           }
         }
 
-        for ((i, entry) in stack.withIndex()) {
+        for ((i = index, entry = value) in stack.withIndex()) {
           body {
             row {
               cellStyle { alignment = TextAlignment.MiddleCenter }

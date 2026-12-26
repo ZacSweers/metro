@@ -141,7 +141,7 @@ internal class IdeTraceTimeline(
   /** Uses ancestry to prevent overlapping sibling operations from looking like nested calls. */
   @Synchronized
   fun lanes(): List<IdeTraceLane> = buildList {
-    for ((_, group) in recordedIntervals().groupBy { it.rootId }) {
+    for ([_, group] in recordedIntervals().groupBy { it.rootId }) {
       val ordered =
         group.sortedWith(
           compareBy<IdeTraceInterval> { it.started }
@@ -288,7 +288,7 @@ internal class IdeTraceTimeline(
           if (type != 2) {
             string(22, "metro.ide")
             string(23, ideTraceDisplayName(name, attributes))
-            for ((key, value) in attributes) {
+            for ([key, value] in attributes) {
               message(4) {
                 string(10, key)
                 string(6, value)

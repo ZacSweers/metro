@@ -62,7 +62,7 @@ public fun matchTypePattern(
     return null
   }
 
-  return matcher.bindings.mapValues { (_, bound) -> bound.binding }
+  return matcher.bindings.mapValues { [_, bound] -> bound.binding }
 }
 
 /**

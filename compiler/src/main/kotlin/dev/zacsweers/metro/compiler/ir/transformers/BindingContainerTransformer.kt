@@ -973,7 +973,7 @@ internal class BindingContainerTransformer(
       }
 
       return typeRemapperFor(
-        sourceTypeParameters.zip(typeArguments).associate { (parameter, argument) ->
+        sourceTypeParameters.zip(typeArguments).associate { [parameter, argument] ->
           parameter.symbol to argument
         },
       )

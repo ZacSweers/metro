@@ -68,6 +68,6 @@ public fun List<IrType>.stableTypeOrder(): List<IrType> {
   fun isNonInterfaceType(type: IrType): Boolean =
     type.classifierOrNull?.let { it !is IrClassSymbol || !it.owner.isInterface } ?: true
 
-  val (classTypes, interfaceTypes) = partition(::isNonInterfaceType)
+  val [classTypes, interfaceTypes] = partition(::isNonInterfaceType)
   return classTypes.sortedBy(IrType::render) + interfaceTypes.sortedBy(IrType::render)
 }

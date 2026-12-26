@@ -263,7 +263,7 @@ class MetroParallelLibraryResolutionTest : BasePlatformTestCase() {
               binding.typeKey.renderedType to binding.dependencies.map { it.typeKey.renderedType }
             },
             resolved.incompleteBindings.values.flatMap { entries ->
-              entries.map { (identity, reason) -> identity.key.renderedType to reason }
+              entries.map { [identity, reason] -> identity.key.renderedType to reason }
             },
             events,
           )

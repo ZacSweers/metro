@@ -1261,7 +1261,7 @@ private class BetterKotlinLikeDumper(
 
     if (typeArguments.isNotEmpty()) {
       p.printWithNoIndent("<")
-      for ((i, param) in typeArguments.withIndex()) {
+      for ((i = index, param = value) in typeArguments.withIndex()) {
         p(i > 0, ",")
         // TODO flag to print type param name?
         param?.printTypeWithNoIndent() ?: p.printWithNoIndent(commentBlock("null"))
@@ -1533,7 +1533,7 @@ private class BetterKotlinLikeDumper(
     wrap(expression, data) {
       val kind = expression.kind
 
-      val (prefix, postfix) =
+      val [prefix, postfix] =
         when (kind) {
           is IrConstKind.Null -> "" to ""
           is IrConstKind.Boolean -> "" to ""
@@ -1582,7 +1582,7 @@ private class BetterKotlinLikeDumper(
 
   override fun visitTypeOperator(expression: IrTypeOperatorCall, data: IrDeclaration?) =
     wrap(expression, data) {
-      val (operator, after) =
+      val [operator, after] =
         when (expression.operator) {
           IrTypeOperator.CAST -> "as" to ""
           IrTypeOperator.IMPLICIT_CAST -> "/*as" to " */"

@@ -126,7 +126,7 @@ internal sealed class GraphNode {
   val allParentGraphs: Map<IrTypeKey, GraphNode> by irLazy { buildMap(::recurseParents) }
 
   private fun recurseIncludedNodes(builder: MutableMap<IrTypeKey, GraphNode>) {
-    for ((key, includedNode) in includedGraphNodes) {
+    for ([key, includedNode] in includedGraphNodes) {
       if (key !in builder) {
         builder[key] = includedNode
         includedNode.recurseIncludedNodes(builder)

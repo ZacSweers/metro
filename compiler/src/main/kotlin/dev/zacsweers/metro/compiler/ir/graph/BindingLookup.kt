@@ -339,7 +339,7 @@ internal class BindingLookup(
   /** A wide declaration mustn't let a different argument grow arbitrarily deep. */
   private val declaredTypes by irLazy {
     val declared =
-      bindingsCache.asSequence().filterNot { (key, binding) ->
+      bindingsCache.asSequence().filterNot { [key, binding] ->
         binding is IrBinding.MembersInjected || key in derivedBindings
       }
     val outputs = declared.map { it.key } + lazyParentKeys.keys
@@ -592,7 +592,7 @@ internal class BindingLookup(
 
     if (existing != null && existing.allowEmpty != allowEmpty) {
       conflictingMultibinds.getOrPut(typeKey) {
-        val (allowsEmpty, requiresEntries) =
+        val [allowsEmpty, requiresEntries] =
           if (allowEmpty) {
             current to existing
           } else {
@@ -621,7 +621,7 @@ internal class BindingLookup(
    */
   context(context: IrMetroContext)
   fun finishMultibindings() {
-    for ((key, declaration) in multibindsDeclarations) {
+    for ([key, declaration] in multibindsDeclarations) {
       // Nullable and non-null collections need separate bindings for the same contributions.
       val isSet = key.type.implements(StandardClassIds.Set)
       val sources = sourcesByKey[key] ?: sourcesByBindingId[key.contributorId(isSet)]
@@ -639,7 +639,7 @@ internal class BindingLookup(
     }
 
     // Contributions without a declaration still supply a collection.
-    for ((key, sources) in sourcesByKey) {
+    for ([key, sources] in sourcesByKey) {
       if (key !in multibindings) {
         multibindings[key] = createMultibinding(key, declaration = null, sources = sources)
       }

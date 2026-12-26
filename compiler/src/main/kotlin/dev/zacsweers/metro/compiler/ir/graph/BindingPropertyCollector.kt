@@ -417,8 +417,8 @@ internal class BindingPropertyCollector(
     // Iterate in reverse order to get forward topological order (dependencies before dependents),
     // since targets were tracked during reverse topological iteration of sortedKeys.
     val assistedTargetProperties = mutableListOf<CollectedProperty>()
-    for ((_, pair) in assistedTargetCounts.entries.toList().asReversed()) {
-      val (targetBinding, count) = pair
+    for ([_, pair] in assistedTargetCounts.entries.toList().asReversed()) {
+      val [targetBinding, count] = pair
       if (count > 1) {
         val prop =
           CollectedProperty(
@@ -440,7 +440,7 @@ internal class BindingPropertyCollector(
       buildList(keysWithBackingProperties.size) {
         for (key in sortedKeys) {
           if (key in reachableKeys) {
-            collectedTypeKeys[key]?.forEach { (_, prop) -> add(prop) }
+            collectedTypeKeys[key]?.forEach { [_, prop] -> add(prop) }
           }
         }
         // Add assisted-inject target bindings at the end.
@@ -494,7 +494,7 @@ internal class BindingPropertyCollector(
     if (binding is IrBinding.AssistedFactory) {
       val targetBinding = binding.targetBinding
       val targetKey = targetBinding.typeKey
-      val (existingBinding, count) = assistedTargetCounts[targetKey] ?: (targetBinding to 0)
+      val [existingBinding, count] = assistedTargetCounts[targetKey] ?: (targetBinding to 0)
       assistedTargetCounts[targetKey] = existingBinding to (count + 1)
     }
 

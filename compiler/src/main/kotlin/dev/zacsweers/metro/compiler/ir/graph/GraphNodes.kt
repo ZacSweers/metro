@@ -399,7 +399,7 @@ internal class GraphNodes(
       val createFunction = method ?: factory.singleAbstractFunction()
       val parameters = createFunction.parameters()
       val bindingContainerFields = BitFieldBuilder()
-      for ((i, parameter) in parameters.regularParameters.withIndex()) {
+      for ((i = index, parameter = value) in parameters.regularParameters.withIndex()) {
         if (parameter.isIncludes) {
           val parameterClass = parameter.typeKey.type.classOrNull?.owner ?: continue
           if (parameterClass.isBindingContainer()) {
@@ -420,7 +420,7 @@ internal class GraphNodes(
     private fun buildCreator(diagnosticTag: String): GraphNode.Creator? {
       val bindingContainerFields = BitFieldBuilder()
       fun populateBindingContainerFields(parameters: Parameters) {
-        for ((i, parameter) in parameters.regularParameters.withIndex()) {
+        for ((i = index, parameter = value) in parameters.regularParameters.withIndex()) {
           if (parameter.isIncludes) {
             val parameterClass = parameter.typeKey.type.classOrNull?.owner ?: continue
 
@@ -461,7 +461,8 @@ internal class GraphNodes(
         }
 
       creator?.let { nonNullCreator ->
-        for ((i, parameter) in nonNullCreator.parameters.regularParameters.withIndex()) {
+        for ((i = index, parameter = value) in
+          nonNullCreator.parameters.regularParameters.withIndex()) {
           // Skip parent graph parameters (used by extension graphs as static nested classes)
           if (
             creator.function is IrConstructor && parameter.ir?.origin == Origins.ParentGraphParam
@@ -646,7 +647,7 @@ internal class GraphNodes(
      * override repeats them like accessors and injectors do. An override can still add a qualifier.
      */
     private fun checkOverriddenQualifiers(callback: IrSimpleFunction) {
-      for ((index, parameter) in callback.regularParameters.withIndex()) {
+      for ((index, parameter = value) in callback.regularParameters.withIndex()) {
         val qualifier = parameter.qualifierAnnotation()
         for (overridden in callback.overriddenSymbolsSequence()) {
           val overriddenFunction = overridden.owner
@@ -993,7 +994,10 @@ internal class GraphNodes(
 
               // Report qualifier mismatch error if found
               if (qualifierMismatchData != null) {
-                val (expectedQualifier, overriddenQualifier, overriddenFunction) =
+                val (
+                  expectedQualifier = first,
+                  overriddenQualifier = second,
+                  overriddenFunction = third) =
                   qualifierMismatchData
                 reportQualifierMismatch(
                   declaration,
@@ -1200,7 +1204,10 @@ internal class GraphNodes(
 
               // Report qualifier mismatch error if found
               if (qualifierMismatchData != null) {
-                val (expectedQualifier, overriddenQualifier, overriddenProperty) =
+                val (
+                  expectedQualifier = first,
+                  overriddenQualifier = second,
+                  overriddenProperty = third) =
                   qualifierMismatchData
                 reportQualifierMismatch(
                   declaration,
@@ -1313,7 +1320,7 @@ internal class GraphNodes(
         // context binding for the container type (needed as a dispatch receiver for class-based
         // binding containers).
         if (node is GraphNode.Local) {
-          for ((key, callables) in node.dynamicTypeKeys) {
+          for ([key, callables] in node.dynamicTypeKeys) {
             if (callables.isNotEmpty()) {
               dynamicTypeKeys.getOrInit(key).addAll(callables)
             }
@@ -1410,7 +1417,7 @@ internal class GraphNodes(
             }
 
           val isDynamicContainer = container.ir in dynamicBindingContainers
-          for ((_, factory) in container.providerFactories) {
+          for ([_, factory] in container.providerFactories) {
             if (factory.annotations.isGraphPrivate) {
               graphPrivateKeys += factory.typeKey
             }
@@ -1595,7 +1602,7 @@ internal class GraphNodes(
           // Skip the metrograph, it won't have custom nested factories
           if (declaration == metroGraph) continue
           metroDeclarations.findBindingContainer(declaration)?.let { bindingContainer ->
-            for ((_, factory) in bindingContainer.providerFactories) {
+            for ([_, factory] in bindingContainer.providerFactories) {
               providerFactories.getAndAdd(factory.typeKey, factory)
             }
 
@@ -1612,21 +1619,21 @@ internal class GraphNodes(
         }
       } else {
         metroDeclarations.providerFactoriesFor(metroGraph ?: graphDeclaration).forEach {
-          (typeKey, factory) ->
+          [typeKey, factory] ->
           providerFactories.getAndAdd(typeKey, factory)
         }
       }
 
       // Collect graph-private keys from provider factories and binds callables
       val externalGraphPrivateKeys = mutableSetOf<IrTypeKey>()
-      for ((_, factories) in providerFactories) {
+      for ([_, factories] in providerFactories) {
         for (factory in factories) {
           if (factory.annotations.isGraphPrivate) {
             externalGraphPrivateKeys += factory.typeKey
           }
         }
       }
-      for ((_, callables) in bindsCallables) {
+      for ([_, callables] in bindsCallables) {
         for (callable in callables) {
           if (callable.callableMetadata.annotations.isGraphPrivate) {
             externalGraphPrivateKeys += callable.typeKey
@@ -1672,7 +1679,7 @@ private fun computePublishedBindsKeys(
 ): Set<IrTypeKey> {
   if (graphPrivateKeys.isEmpty()) return emptySet()
   return buildSet {
-    for ((_, callables) in bindsCallables) {
+    for ([_, callables] in bindsCallables) {
       val callable = callables.firstOrNull() ?: continue
       val source = callable.source
       if (

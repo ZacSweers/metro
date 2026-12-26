@@ -77,7 +77,7 @@ public class DiagnosticRoutes<
       ensureActive()
       left.key.typeKey.compareTo(right.key.typeKey)
     }
-    for ((contextKey, entry) in sortedRoots) {
+    for ([contextKey, entry] in sortedRoots) {
       ensureActive()
       val rootKey = contextKey.typeKey
       if (rootKey in indexedParents) continue

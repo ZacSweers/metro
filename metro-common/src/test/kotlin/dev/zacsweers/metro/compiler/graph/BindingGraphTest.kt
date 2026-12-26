@@ -246,7 +246,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
       assertThat(dependencies.map { it.third.usage })
         .containsExactlyElementsIn(providerOrder.map { it.typeKey.type })
         .inOrder()
-      for ((request, binding, entry) in dependencies) {
+      for ((request = first, binding = second, entry = third) in dependencies) {
         assertThat(request).isSameInstanceAs(sharedRequest)
         assertThat(binding).isSameInstanceAs(sharedBinding)
         assertThat(entry.contextKey).isSameInstanceAs(request)
@@ -396,7 +396,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
   @Test
   fun put() {
     val key = "key".typeKey
-    val (graph) = buildGraph { binding("key") }
+    val [graph] = buildGraph { binding("key") }
 
     assertTrue(key in graph)
   }
@@ -434,7 +434,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
 
   @Test
   fun `put throws if graph is sealed`() {
-    val (graph) = buildGraph { binding("key") }
+    val [graph] = buildGraph { binding("key") }
 
     val exception =
       assertFailsWith<IllegalStateException> { graph.tryPut("key".typeKey.toBinding()) }
@@ -445,7 +445,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
   fun `seal processes dependencies and marks graph as sealed`() {
     val a = "A".typeKey
     val b = "B".typeKey
-    val (graph, result) = buildGraph { a dependsOn b }
+    val [graph, result] = buildGraph { a dependsOn b }
 
     assertThat(result.sortedKeys).containsExactly(b, a).inOrder()
     assertThat(graph.sealed).isTrue()
@@ -578,7 +578,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
     val a = "A".typeKey
     val b = "B".typeKey
 
-    val (_, result) =
+    val [_, result] =
       buildGraph {
         a dependsOn "() -> A".contextualTypeKey
         b dependsOn "Lazy<B>".contextualTypeKey
@@ -594,7 +594,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
     val aProvider = "() -> A".typeKey
     val b = "B".typeKey
 
-    val (_, result) = buildGraph { aProvider dependsOn b }
+    val [_, result] = buildGraph { aProvider dependsOn b }
 
     assertThat(result.sortedKeys).containsExactly(b, aProvider).inOrder()
 
@@ -905,7 +905,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
     graph.tryPut(
       second.toBinding(first.contextualTypeKey, "() -> ${tail.last().type}".contextualTypeKey),
     )
-    for ((index, key) in tail.withIndex()) {
+    for ((index, key = value) in tail.withIndex()) {
       val dependencies =
         if (dense) {
           listOf(first) + tail.take(index)
@@ -965,7 +965,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
 
   @Test
   fun `medium length traversal`() {
-    val (_, result) = buildChainedGraph("A", "B", "C", "D", "E")
+    val [_, result] = buildChainedGraph("A", "B", "C", "D", "E")
 
     assertThat(result.sortedKeys.map { it.type }).containsExactly("E", "D", "C", "B", "A").inOrder()
   }
@@ -980,7 +980,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
     val eBinding = e.toBinding(d)
     val cBinding = c.toBinding(e)
 
-    val (graph, result) =
+    val [graph, result] =
       buildGraph {
         constructorInjected(dBinding)
         constructorInjected(eBinding)
@@ -1001,7 +1001,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
   @Test
   fun `short traversal with 3 nodes`() {
     // Create a short chain A1 -> A2 -> A3
-    val (_, result) =
+    val [_, result] =
       buildGraph {
         "A1" dependsOn "A2"
         "A2" dependsOn "A3"
@@ -1013,7 +1013,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
   @Test
   fun `simple self cycle with Provider type`() {
     // A -> (() -> A)
-    val (_, result) =
+    val [_, result] =
       buildGraph {
         // Create a direct cycle
         "A".dependsOn("() -> A")
@@ -1028,7 +1028,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
     // Create a graph with both computed and non-computed bindings
     val computedTypes = setOf("Computed1", "Computed2", "Computed3")
 
-    val (graph, result) =
+    val [graph, result] =
       buildGraph {
         // Add some regular bindings
         val a = binding("A")
@@ -1067,7 +1067,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
   @Test
   fun `direct cycle with lazy`() {
     // A -> Lazy<A>
-    val (_, result) = buildGraph { "A" dependsOn "Lazy<A>" }
+    val [_, result] = buildGraph { "A" dependsOn "Lazy<A>" }
 
     assertThat(result.adjacency.forward.getValue("A".typeKey)).containsExactly("Lazy<A>".typeKey)
     assertThat(result.deferredTypes).containsExactly("A".typeKey)

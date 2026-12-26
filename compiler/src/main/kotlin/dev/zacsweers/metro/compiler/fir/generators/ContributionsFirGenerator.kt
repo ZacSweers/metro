@@ -262,7 +262,7 @@ internal class ContributionsFirGenerator(
     externalExtensions
       .flatMap { it.getContributionTargets() }
       .groupBy(keySelector = { it.contributingClassId }, valueTransform = { it.scope })
-      .mapValues { (_, scopes) ->
+      .mapValues { [_, scopes] ->
         scopes.distinct().associateBy { MetroContributions.metroContributionName(it) }
       }
   }
@@ -748,7 +748,7 @@ internal class ContributionsFirGenerator(
 
       val typeSubstitutor =
         substitutor(contributingClassSymbol, typeParameters.map { it.toConeType() }, session)
-      for ((original, copied) in contributingClassSymbol.typeParameterSymbols.zip(typeParameters)) {
+      for ([original, copied] in contributingClassSymbol.typeParameterSymbols.zip(typeParameters)) {
         val bounds =
           original.resolvedBounds.map {
             typeSubstitutor.substituteOrSelf(it.coneType).toFirResolvedTypeRef()
@@ -980,7 +980,7 @@ internal class ContributionsFirGenerator(
     contributingClassSymbol: FirClassSymbol<*>,
     annotation: FirAnnotation,
   ): Contribution.BindingAnnotations {
-    val (boundTypeRef, defaultBindingQualifier) =
+    val [boundTypeRef, defaultBindingQualifier] =
       resolveBoundTypeRef(contributingClassSymbol, annotation)
     val boundTypeAnnotations = boundTypeRef?.annotations
     val classAnnotations = contributingClassSymbol.resolvedCompilerAnnotationsWithClassIds

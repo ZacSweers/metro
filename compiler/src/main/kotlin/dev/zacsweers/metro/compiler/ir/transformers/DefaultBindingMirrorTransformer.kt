@@ -87,7 +87,7 @@ internal class DefaultBindingMirrorTransformer(context: IrMetroContext) :
         local[clazz]
       }
 
-    val (function, key) = entry ?: return null
+    val [function, key] = entry ?: return null
     with(metroContext) { trackFunctionCall(declaration, function) }
     return key
   }

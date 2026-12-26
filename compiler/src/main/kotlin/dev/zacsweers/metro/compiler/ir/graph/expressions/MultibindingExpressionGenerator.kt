@@ -285,7 +285,7 @@ internal class MultibindingExpressionGenerator(
   ): IrExpression {
     val elementType = (binding.typeKey.type as IrSimpleType).arguments.single().typeOrFail
     // Both buildSet and SetFactory add individual elements before @ElementsIntoSet collections.
-    val (collectionProviders, individualProviders) =
+    val [collectionProviders, individualProviders] =
       binding.dependencies
         .map { bindingGraph.requireBinding(it.typeKey) }
         .partition { it.typeKey.multibindingKeyData?.isElementsIntoSet ?: false }
@@ -518,7 +518,7 @@ internal class MultibindingExpressionGenerator(
         valueParameters = listOf(irBuiltIns.intType, collectionType),
         returnType = irBuiltIns.intType,
       ) { function ->
-        val (size, collection) = function.regularParameters
+        val [size, collection] = function.regularParameters
         +irReturn(addCollectionSize(irGet(size), collection))
       }
 

@@ -58,7 +58,7 @@ internal class ContributionDecisionCapture(
       record(id, BindingReason.EXCLUDED, excludingGraph)
     }
 
-    for ((target, declarations) in replacements) {
+    for ([target, declarations] in replacements) {
       val related = declarations.sortedBy { it.id }
       record(target, BindingReason.REPLACED, related)
       for (origin in originToIds[target].orEmpty()) {

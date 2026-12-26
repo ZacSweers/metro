@@ -184,12 +184,12 @@ internal sealed class GenericBindingCandidate {
     // Rename the other's type parameters to this candidate's so the bounds compare directly.
     val renamer =
       typeRemapperFor(
-        other.functionTypeParameters.zip(counterparts).associate { (otherParameter, counterpart) ->
+        other.functionTypeParameters.zip(counterparts).associate { [otherParameter, counterpart] ->
           otherParameter.symbol to counterpart.defaultType
         },
       )
 
-    for ((index, otherParameter) in other.functionTypeParameters.withIndex()) {
+    for ((index, otherParameter = value) in other.functionTypeParameters.withIndex()) {
       val otherBounds =
         otherParameter.superTypes.mapTo(mutableSetOf()) { bound ->
           other.substituteContainer(renamer.remapType(bound)).typeIdentity()
@@ -302,12 +302,12 @@ internal sealed class GenericBindingCandidate {
     // A bound can mention the function's type parameters, like `B : A` or `T : Comparable<T>`.
     val functionRemapper =
       typeRemapperFor(
-        functionTypeParameters.zip(arguments).associate { (typeParameter, argument) ->
+        functionTypeParameters.zip(arguments).associate { [typeParameter, argument] ->
           typeParameter.symbol to argument
         },
       )
 
-    for ((index, typeParameter) in functionTypeParameters.withIndex()) {
+    for ((index, typeParameter = value) in functionTypeParameters.withIndex()) {
       // A type parameter's supertypes are its upper bounds.
       for (bound in typeParameter.superTypes) {
         // A bound can also mention the container's type parameters, which have their own remapper.

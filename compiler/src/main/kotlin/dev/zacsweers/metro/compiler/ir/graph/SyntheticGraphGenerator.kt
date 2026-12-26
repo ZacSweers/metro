@@ -504,7 +504,7 @@ internal class SyntheticGraphGenerator(
 
     val overriddenInfos = overriddenSymbols.mapNotNull { symbol ->
       val owner = symbol.owner
-      val (returnType, container) =
+      val [returnType, container] =
         when (owner) {
           is IrSimpleFunction -> (owner.returnType) to (owner as IrAnnotationContainer)
           is IrProperty ->
@@ -517,8 +517,8 @@ internal class SyntheticGraphGenerator(
     if (overriddenInfos.size < 2) return
 
     // Check type compatibility - find if there's any type that is compatible with all others
-    val hasCompatibleType = overriddenInfos.any { (_, type1) ->
-      overriddenInfos.all { (_, type2) ->
+    val hasCompatibleType = overriddenInfos.any { (type1 = returnType) ->
+      overriddenInfos.all { (type2 = returnType) ->
         type1.isSubtypeOf(type2, irTypeSystemContext) ||
           type2.isSubtypeOf(type1, irTypeSystemContext)
       }

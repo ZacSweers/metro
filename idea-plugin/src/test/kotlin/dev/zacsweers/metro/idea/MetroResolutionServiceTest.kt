@@ -1317,7 +1317,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
       )
       val file = myFixture.configureMetroFile("@DependencyGraph interface AppGraph")
       withTimedResolutionService(AutomaticRefreshWindow(0, 0)) { service ->
-        for ((debug, size) in listOf(true to 2, true to 4, false to 4)) {
+        for ([debug, size] in listOf(true to 2, true to 4, false to 4)) {
           settings.enableDebuggingOptions = debug
           settings.sourceScanPoolSize = size
           val debuggingState =
@@ -3556,7 +3556,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
           "propertyQualified" to ("@Named(name = \"property\") String" to "propertyProvider"),
           "unqualified" to ("String" to "unqualifiedProvider"),
         )
-      for ((name, expectation) in expected) {
+      for ([name, expectation] in expected) {
         val accessor =
           index.accessorsFor(query).single {
             (it.pointer.element as? KtNamedDeclaration)?.name == name
@@ -3605,7 +3605,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
           "inherited" to ("@Named(name = \"inherited\") String" to "inheritedProvider"),
           "unqualified" to ("String" to "unqualifiedProvider"),
         )
-      for ((name, expectation) in expected) {
+      for ([name, expectation] in expected) {
         val accessor =
           index.accessorsFor(query).single {
             (it.pointer.element as? KtNamedDeclaration)?.name == name
@@ -3655,7 +3655,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
           "contributed" to ("@Named(name = \"contributed\") String" to "contributedProvider"),
           "unqualified" to ("String" to "unqualifiedProvider"),
         )
-      for ((name, expectation) in expected) {
+      for ([name, expectation] in expected) {
         val accessor =
           index.accessorsFor(query).single {
             (it.pointer.element as? KtNamedDeclaration)?.name == name
@@ -3837,7 +3837,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     val plain = "package test\nannotation class Tag(val name: String)"
     val marked = "package test\n@dev.zacsweers.metro.$role annotation class Tag(val name: String)"
     val annotation = myFixture.addFileToProject("test/Tag.kt", plain) as KtFile
-    val (intoMap, request) =
+    val [intoMap, request] =
       if (role == "MapKey") {
         "@IntoMap" to "Map<String, String>"
       } else {
@@ -7637,7 +7637,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     val index = project.service<MetroResolutionService>().awaitIndex(file)
     val declarations = file.declarationsIncludingNested()
 
-    for ((graphName, propertyName) in
+    for ([graphName, propertyName] in
       listOf(
         "OriginExcludedGraph" to "originValue",
         "DirectExcludedGraph" to "directValue",
@@ -7658,7 +7658,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
 
     // Excluding the holder leaves its independently contributed container active.
-    for ((graphName, propertyName) in
+    for ([graphName, propertyName] in
       listOf(
         "OuterExcludedGraph" to "outerValue",
         "IncludedOriginGraph" to "includedValue",
@@ -7711,7 +7711,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
       val index = project.service<MetroResolutionService>().awaitIndex(file)
       val declarations = file.declarationsIncludingNested()
 
-      for ((graphName, propertyName) in
+      for ([graphName, propertyName] in
         listOf(
           "OriginExcludedGraph" to "originValue",
           "DirectExcludedGraph" to "directValue",
@@ -7867,7 +7867,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
         declarations.property("monitor") to "provideMonitor",
         declarations.property("tracker") to "provideTracker",
       )
-    for ((declaration, providerName) in dependencySites) {
+    for ([declaration, providerName] in dependencySites) {
       val consumer = index.consumerEntryAt(declaration)!!
       val resolution = index.resolveConsumer(consumer)
       assertEquals(
@@ -8489,13 +8489,13 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
     assertEquals(setOf("RealThing", "OtherThing"), bindings.map { it.implementationName }.toSet())
     val resolutionByParent =
-      index.resolveConsumer(accessor).perContext.mapKeys { (context, _) -> context.chain[1].name }
+      index.resolveConsumer(accessor).perContext.mapKeys { [context, _] -> context.chain[1].name }
     assertEquals(
       mapOf(
         "ParentGraph" to listOf("RealThing"),
         "OtherParentGraph" to listOf("OtherThing"),
       ),
-      resolutionByParent.mapValues { (_, parentBindings) ->
+      resolutionByParent.mapValues { [_, parentBindings] ->
         parentBindings.map { it.implementationName }
       },
     )
@@ -9986,7 +9986,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
 
     fun implementationsByGraph(resolution: ConsumerResolution): Map<String?, List<String?>> {
-      return resolution.perContext.entries.associate { (context, bindings) ->
+      return resolution.perContext.entries.associate { [context, bindings] ->
         context.graph.name to bindings.map { it.implementationName }
       }
     }

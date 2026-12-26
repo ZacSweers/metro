@@ -111,7 +111,7 @@ private fun IrSimpleFunction.isCompatibilityBridgeFor(helper: IrSimpleFunction):
   if (!sameArity) {
     return false
   }
-  return parameters.zip(helperParameters).all { (bridgeParameter, helperParameter) ->
+  return parameters.zip(helperParameters).all { [bridgeParameter, helperParameter] ->
     val sameKind = bridgeParameter.kind == helperParameter.kind
     sameKind && bridgeParameter.type.classOrNull == helperParameter.type.classOrNull
   }

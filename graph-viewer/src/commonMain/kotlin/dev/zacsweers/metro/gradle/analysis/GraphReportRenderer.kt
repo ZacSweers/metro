@@ -91,7 +91,7 @@ public class GraphReportRenderer(
     val canonicalIds = graph.getValue("canonicalIds").jsonObject
     fun canonicalId(id: String) = canonicalIds[id]?.jsonPrimitive?.content ?: id
     val pathsToRoot =
-      analysis.pathsToRoot.entries.associate { (key, path) ->
+      analysis.pathsToRoot.entries.associate { [key, path] ->
         canonicalId(key) to path.map { canonicalId(it) }
       }
     return buildJsonObject {
@@ -267,7 +267,7 @@ public class GraphReportRenderer(
         }
       }
       val includedGraphs = mutableListOf<IncludedGraph>()
-      for ((consumer, input, producerName) in suppliedInputs) {
+      for ((consumer = first, input = second, producerName = third) in suppliedInputs) {
         val suppliedInstances = suppliedInputs.filter { it.third == producerName }
         if (suppliedInstances.size != 1) {
           continue
@@ -388,7 +388,7 @@ public class GraphReportRenderer(
           if (recordedOwner && ownerHasBinding) {
             bindingReferences[nodeId(graph, binding.key)] =
               BindingReference(nodeId(owner, binding.key), graph, binding)
-            capturedOwner(graph, dependency.ownerKey)?.let { (instanceOwner, path) ->
+            capturedOwner(graph, dependency.ownerKey)?.let { [instanceOwner, path] ->
               val instanceId = nodeId(instanceOwner, path.last().key)
               for (capture in path) {
                 bindingReferences[nodeId(graph, capture.key)] =
@@ -495,7 +495,7 @@ public class GraphReportRenderer(
               }
               dependencyRegionByInput[id]?.let { put("dependencyRegionId", JsonPrimitive(it)) }
               referencesByOwner[id]?.let { references ->
-                for ((field, matching) in
+                for ([field, matching] in
                   listOf(
                     "inheritedBindings" to references.filterNot { it.included },
                     "includedBindings" to references.filter { it.included },
@@ -554,7 +554,7 @@ public class GraphReportRenderer(
     private fun buildIncludedLinks(regionId: String): List<JsonObject> {
       val links = mutableListOf<JsonObject>()
 
-      for ((input, accessors) in includedAccessors) {
+      for ([input, accessors] in includedAccessors) {
         if (dependencyRegionByInput[input] == regionId) {
           for (accessor in accessors) {
             links += buildJsonObject {
@@ -1660,7 +1660,7 @@ public class GraphReportRenderer(
       )
 
     return buildJsonArray {
-      for ((name, color) in categories) {
+      for ([name, color] in categories) {
         add(
           buildJsonObject {
             put("name", JsonPrimitive(name))

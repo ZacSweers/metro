@@ -38,7 +38,7 @@ internal class ClassBindingExpansionBudget(
 
   init {
     materialized += existing
-    previous?.incompleteBindings?.forEach { (module, values) ->
+    previous?.incompleteBindings?.forEach { [module, values] ->
       incomplete[module] = LinkedHashMap(values)
     }
   }
@@ -92,7 +92,7 @@ internal class ClassBindingExpansionBudget(
 
   fun snapshot(): ClassBindingExpansionBudgetState {
     val markers = linkedMapOf<KaModule, Map<ClassBindingIdentity, String>>()
-    for ((module, values) in incomplete) {
+    for ([module, values] in incomplete) {
       ProgressManager.checkCanceled()
       if (values.isNotEmpty()) markers[module] = Collections.unmodifiableMap(LinkedHashMap(values))
     }
@@ -118,7 +118,7 @@ internal class ClassBindingExpansionBudget(
       var concrete = true
       while (pending.isNotEmpty()) {
         ProgressManager.checkCanceled()
-        val (current, currentDepth) = pending.removeLast()
+        val [current, currentDepth] = pending.removeLast()
         nodes++
         depth = maxOf(depth, currentDepth)
         if (current.classId == null) concrete = false

@@ -863,7 +863,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       buildString {
         if (isMap) {
           append("mapOf")
-          val (k, v) = typeKey.type.requireSimpleType(declaration).arguments
+          val [k, v] = typeKey.type.requireSimpleType(declaration).arguments
           append(k.render(short = true).capitalizeUS())
           append("To")
           append(v.render(short = true).capitalizeUS())

@@ -54,7 +54,7 @@ internal fun buildDeepSubstitutionMap(
     }
 
     // Add substitutions for current class's type parameters
-    currentClass.typeParameters.zip(currentType.arguments).forEach { (param, arg) ->
+    currentClass.typeParameters.zip(currentType.arguments).forEach { [param, arg] ->
       if (arg is IrTypeProjection) {
         result[param.symbol] = arg.type
       }

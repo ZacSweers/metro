@@ -142,7 +142,7 @@ internal object GraphLifecycleChecker : FirCallableDeclarationChecker(MppChecker
     }
 
     // Callback parameters are graph requests, so they get the same checks as other injection sites.
-    for ((index, parameter) in function.valueParameterSymbols.withIndex()) {
+    for ((index, parameter = value) in function.valueParameterSymbols.withIndex()) {
       val annotations = parameter.metroAnnotations()
       validateInjectionSiteType(
         session = session,

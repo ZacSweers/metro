@@ -272,7 +272,7 @@ private constructor(
       val contributedSpecializedConsumers =
         linkedMapOf<SpecializedConsumerIdentity, MutableList<ConsumerEntry>>()
 
-      for ((index, consumer) in consumers.withIndex()) {
+      for ((index, consumer = value) in consumers.withIndex()) {
         checkCanceledEvery(index)
         consumersByKey.getOrPut(consumer.key, ::mutableListOf) += consumer
         consumer.multibindingId?.let { multibindingId ->
@@ -298,7 +298,7 @@ private constructor(
 
       val consumersByRawKey = linkedMapOf<GenericBindingLookupKey, MutableList<ConsumerEntry>>()
       if (genericBindingsByRawKey.isNotEmpty()) {
-        for ((index, consumer) in consumers.withIndex()) {
+        for ((index, consumer = value) in consumers.withIndex()) {
           checkCanceledEvery(index)
           // A collection request can resolve to a generic provider when it has no contributions.
           val rawKey = consumer.key.genericLookupKey() ?: continue
@@ -325,7 +325,7 @@ private constructor(
       }
 
       val containersById = MutableScatterMap<ClassId, MutableList<BindingContainerEntry>>()
-      for ((index, container) in bindingContainers.withIndex()) {
+      for ((index, container = value) in bindingContainers.withIndex()) {
         checkCanceledEvery(index)
         containersById.getOrPut(container.classId, ::mutableListOf) += container
       }
@@ -338,7 +338,7 @@ private constructor(
       }
 
       val assistedSitesByFile = MutableScatterMap<VirtualFile, MutableList<AssistedSite>>()
-      for ((index, site) in assistedSites.withIndex()) {
+      for ((index, site = value) in assistedSites.withIndex()) {
         checkCanceledEvery(index)
         site.pointer.virtualFile?.let { file ->
           assistedSitesByFile.getOrPut(file, ::mutableListOf) += site
@@ -426,7 +426,7 @@ private fun KaBinding.isPriorityEligibleContribution(): Boolean {
 
 private fun <K, V> Map<K, MutableList<V>>.freezeListMap(): Map<K, List<V>> {
   return buildMap(size) {
-    for ((key, values) in this@freezeListMap) {
+    for ([key, values] in this@freezeListMap) {
       put(key, values.toList())
     }
   }

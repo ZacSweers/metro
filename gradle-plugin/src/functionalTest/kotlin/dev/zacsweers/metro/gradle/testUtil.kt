@@ -146,7 +146,7 @@ fun BuildResult.assertOutputContains(text: String) {
 }
 
 fun String.toKotlinVersion(): KotlinVersion =
-  substringBefore("-").split(".").let { (major, minor, patch) ->
+  substringBefore("-").split(".").let { [major, minor, patch] ->
     KotlinVersion(major.toInt(), minor.toInt(), patch.toInt())
   }
 

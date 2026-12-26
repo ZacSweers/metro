@@ -352,7 +352,7 @@ internal class GraphMemberExtractor(
     val phase = lifecyclePhaseOf(callable)
     if (callable is KaNamedFunctionSymbol && phase != null) {
       val declaration = graphCallableReference(view, psi)
-      for ((index, parameter) in view.valueParameters.withIndex()) {
+      for ((index, parameter = value) in view.valueParameters.withIndex()) {
         val source = parameter.symbol.psi as? KtElement ?: psi
         val site = consumedSite(parameter.returnType, parameter.symbol, options, onDeclarationFile)
         recordRequestedType(this, parameter.returnType)

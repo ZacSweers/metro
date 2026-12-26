@@ -384,7 +384,7 @@ internal class MetroTreeStructure(
         ProgressManager.checkCanceled()
         it.multibindingId!!
       }
-      .map { (id, contributions) ->
+      .map { [id, contributions] ->
         ProgressManager.checkCanceled()
         MetroTreeNode.Multibinding(node, id, contributions)
       }

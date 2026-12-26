@@ -97,7 +97,7 @@ private constructor(
       val declarations = displayIndexes.map { it.resolutionInputs }
       val snapshots =
         IdentityHashMap<BindingIndex, Map<GraphQueryContext, ValidationSourceSnapshot>>()
-      for ((index, contexts) in contextsByIndex) {
+      for ([index, contexts] in contextsByIndex) {
         snapshots[index] = capture(index, contexts, declarations)
       }
       return snapshots
@@ -179,7 +179,7 @@ private constructor(
         ProgressManager.checkCanceled()
         // Group each request once so bindings sharing it do not rescan its consumer sites.
         val sourcesByRequest = sourcesByContext.getValue(queryContext)
-        val lazyRequests = sourcesByRequest.mapValues { (_, sources) ->
+        val lazyRequests = sourcesByRequest.mapValues { [_, sources] ->
           val owners = mutableMapOf<SourcePointerIdentity, MutableList<SourcePointer>>()
           val origins = mutableMapOf<ClassId, MutableList<SourcePointer>>()
           val memberOwners = mutableMapOf<ClassId, MutableList<SourcePointer>>()

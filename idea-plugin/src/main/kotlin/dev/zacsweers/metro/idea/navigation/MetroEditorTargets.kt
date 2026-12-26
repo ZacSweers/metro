@@ -78,7 +78,7 @@ internal fun metroEditorTargets(
           ProgressManager.checkCanceled()
           val resolution = session.resolveConsumer(consumer)
           global += resolution.uniformBindings.orEmpty()
-          for ((context, bindings) in resolution.perContext) {
+          for ([context, bindings] in resolution.perContext) {
             groups.getOrPut(context.path) { BindingContextGroup(context) }.bindings += bindings
           }
         }

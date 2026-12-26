@@ -190,7 +190,7 @@ internal class BindingPropertyContext(
       return false
     }
 
-    for ((offset, key) in keys.withIndex()) {
+    for ((offset = index, key = value) in keys.withIndex()) {
       if (entries[start + offset] != key) {
         return false
       }

@@ -408,7 +408,7 @@ public open class MutableBindingGraph<
     // Include missing required dependencies only in the diagnostic index.
     val diagnosticAdjacency =
       adjacency +
-        missingEdges.mapValues { (source, targets) ->
+        missingEdges.mapValues { [source, targets] ->
           ensureActive()
           adjacency.getValue(source) + targets.keys
         }
@@ -417,7 +417,7 @@ public open class MutableBindingGraph<
     val diagnosticRoots = roots.filterKeys { !it.hasDefault || it.typeKey in bindings }
     val routes = DiagnosticRoutes(diagnosticRoots, diagnosticAdjacency)
 
-    for ((missing, fallback) in missingBindings) {
+    for ([missing, fallback] in missingBindings) {
       ensureActive()
       val stack = newBindingStack()
       val route = stack.entriesToRoot(missing, routes, ensureActive, missingEdges)
@@ -442,7 +442,7 @@ public open class MutableBindingGraph<
     // First ensure all the roots' bindings are present
     // Defer missing binding reporting until after we finish populating
     val missingBindings = mutableMapOf<TypeKey, BindingStackEntry>()
-    for ((contextKey, entry) in roots) {
+    for ([contextKey, entry] in roots) {
       ensureActive()
       if (contextKey.typeKey !in bindings) {
         val bindings = computeBindings(contextKey, bindings, stack)
@@ -572,7 +572,7 @@ public open class MutableBindingGraph<
       }
     }
 
-    for ((source, deferrableTargets) in deferrableDependencies) {
+    for ([source, deferrableTargets] in deferrableDependencies) {
       ensureActive()
       // A source without a vertex has no edges to mark.
       val sourceId = indexed.idOf.getOrDefault(source, -1)

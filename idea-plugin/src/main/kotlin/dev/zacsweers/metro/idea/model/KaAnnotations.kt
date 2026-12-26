@@ -79,7 +79,7 @@ internal class KaAnnotationSnapshot(
     )
     val presentArguments = arguments.filter { it.second != KaAnnotationValueSnapshot.Absent }
     if (presentArguments.isNotEmpty()) {
-      presentArguments.joinTo(this, separator = ", ", prefix = "(", postfix = ")") { (name, value)
+      presentArguments.joinTo(this, separator = ", ", prefix = "(", postfix = ")") { [name, value]
         ->
         "${name.asString()} = ${renderValue(value, short, useRelativeClassNames)}"
       }
@@ -164,12 +164,12 @@ private object KaAnnotationReader :
 
   override fun arguments(annotation: KaAnnotationSnapshot): List<KaAnnotationValueSnapshot?> {
     if (annotation.isPositional) {
-      return annotation.arguments.map { (_, value) ->
+      return annotation.arguments.map { [_, value] ->
         value.takeUnless { it == KaAnnotationValueSnapshot.Absent }
       }
     }
     // Without the constructor, positions are unknown, so each value is paired with its name.
-    return annotation.arguments.map { (name, value) ->
+    return annotation.arguments.map { [name, value] ->
       KaAnnotationValueSnapshot.Array(
         listOf(KaAnnotationValueSnapshot.Literal(name.asString()), value),
       )

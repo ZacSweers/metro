@@ -77,7 +77,7 @@ internal abstract class CheckHiddenMetroDependenciesTask : DefaultTask() {
     val output = reportFile.get().asFile
     output.parentFile.mkdirs()
     output.bufferedWriter().use { writer ->
-      for ((componentId, artifacts) in hidden.toSortedMap()) {
+      for ([componentId, artifacts] in hidden.toSortedMap()) {
         val hints = sortedSetOf<String>()
         for (artifact in artifacts) {
           hints += MetroHintScanner.findHints(artifact.file, selectedScopes, formats)

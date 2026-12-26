@@ -107,7 +107,7 @@ internal fun copyParameterDefaultValues(
     context.options.optionalBindingBehavior == OptionalBindingBehavior.DISABLED
   val preservesOnlyAssistedDefaults = optionalBindingsDisabled && !preserveAllDefaults
 
-  for ([index, parameter] in sourceParameters.withIndex()) {
+  for ((index, parameter = value) in sourceParameters.withIndex()) {
     // If we did get assisted parameters, do copy them over (i.e. top-level function injection)
     if (
       preservesOnlyAssistedDefaults && sourceMetroParameters[parameter.name]?.isAssisted != true

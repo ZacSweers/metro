@@ -1,5 +1,6 @@
 // Copyright (C) 2025 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
+@file:CompilerOptions("-Xname-based-destructuring=complete")
 @file:Repository(
   repositoriesCoordinates =
     [
@@ -1632,7 +1633,7 @@ $subcomponent
       }
     }
 
-    return levels.joinToString("\n\n") { (levelName, serviceCount) ->
+    return levels.joinToString("\n\n") { (levelName = name, serviceCount) ->
       val scopeMarker = "${levelName}Scope"
       val services =
         (1..serviceCount).joinToString("\n\n") { i ->

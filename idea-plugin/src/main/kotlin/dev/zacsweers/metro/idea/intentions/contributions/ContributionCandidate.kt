@@ -196,7 +196,7 @@ private fun KaSession.isResolvedClassType(type: KaType): Boolean {
   val expanded = type.fullyExpandedType
   if (expanded is KaErrorType) return false
   val classType = expanded as? KaClassType ?: return false
-  return classType.typeArguments.withIndex().all { (index, argument) ->
+  return classType.typeArguments.withIndex().all { (index, argument = value) ->
     checkCanceledEvery(index)
     argument !is KaTypeArgumentWithVariance || isResolvedClassType(argument.type)
   }

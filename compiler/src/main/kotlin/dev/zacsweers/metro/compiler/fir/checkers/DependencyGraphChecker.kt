@@ -242,7 +242,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     // Check supertype extensions
     if (graphExtensionFactorySupertypes.isNotEmpty()) {
       fun validateGraphExtensions() {
-        for ((supertypeRef, graphExtensionFactoryClass) in graphExtensionFactorySupertypes) {
+        for ([supertypeRef, graphExtensionFactoryClass] in graphExtensionFactorySupertypes) {
           // Top-level @GraphExtension.Factory classes have no containing class. That's already
           // reported by DependencyGraphCreatorChecker; skip rather than crashing here.
           val graphExtensionClass =
@@ -764,7 +764,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
 
     val platform = session.moduleData.platform
     val isJvm = platform.isJvm()
-    val (staticAnnotation, nameAnnotation) =
+    val [staticAnnotation, nameAnnotation] =
       when {
         isJvm -> MetroIds.ClassIds.JvmStatic to JvmStandardClassIds.Annotations.JvmName
         platform.isJs() -> MetroIds.ClassIds.JsStatic to JsStandardClassIds.Annotations.JsName

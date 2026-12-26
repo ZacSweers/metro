@@ -12,6 +12,7 @@ val metroGradlePluginPortalMirrorUrl =
 val metroMavenCentralContent =
   Action<InclusiveRepositoryContentDescriptor> {
     includeGroupAndSubgroups("aopalliance")
+    includeGroupAndSubgroups("at.yawk.lz4")
     includeGroupAndSubgroups("ch.randelshofer")
     includeGroupAndSubgroups("co.touchlab")
     includeGroupAndSubgroups("com.almworks")

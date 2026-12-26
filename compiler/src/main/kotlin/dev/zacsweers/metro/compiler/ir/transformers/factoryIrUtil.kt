@@ -135,7 +135,7 @@ internal fun generateStaticCreateFunction(
         origin = Origins.FactoryCreateFunction,
       )
       .apply {
-        val (typeParams, typeRemapper) =
+        val [typeParams, typeRemapper] =
           copyFactoryTypeParameters(
             sourceClass = sourceTypeParameters,
             functionTypeParameters = functionTypeParameters,
@@ -231,7 +231,7 @@ private fun transformStaticCreateFunction(
 
     // Copy qualifier annotations from source parameters to function parameters
     if (copyQualifiers) {
-      for ((i, param) in regularParameters.withIndex()) {
+      for ((i = index, param = value) in regularParameters.withIndex()) {
         val sourceParam = parameters.regularParameters[i]
         val qualifier = sourceParam.typeKey.qualifier ?: continue
         val qualifierAlreadyPresent =
@@ -308,7 +308,7 @@ internal fun generateStaticNewInstanceFunction(
         isInline = isInline,
       )
       .apply {
-        val (typeParams, typeRemapper) =
+        val [typeParams, typeRemapper] =
           copyFactoryTypeParameters(
             sourceClass = sourceTypeParameters,
             functionTypeParameters = functionTypeParameters,
@@ -435,7 +435,7 @@ internal fun generateMetadataVisibleDeclarationMirror(
       if (target is IrConstructor) {
         val sourceClass = factoryClass.parentAsClass
         val copiedTypeParameters = copyTypeParametersFrom(sourceClass)
-        sourceClass.typeParameters.zip(copiedTypeParameters).associate { (source, copied) ->
+        sourceClass.typeParameters.zip(copiedTypeParameters).associate { [source, copied] ->
           source.symbol to copied.defaultType
         }
       } else if (target != null && target.typeParameters.isNotEmpty()) {
@@ -464,14 +464,14 @@ internal fun generateMetadataVisibleDeclarationMirror(
               function = copiedFunctionTypeParameters,
             )
 
-          factoryClass.typeParameters.zip(copiedTypeParameters).forEach { (source, copied) ->
+          factoryClass.typeParameters.zip(copiedTypeParameters).forEach { [source, copied] ->
             put(source.symbol, copied.defaultType)
           }
-          sourceClass.typeParameters.zip(copiedContainerTypeParameters).forEach { (source, copied)
+          sourceClass.typeParameters.zip(copiedContainerTypeParameters).forEach { [source, copied]
             ->
             put(source.symbol, copied.defaultType)
           }
-          target.typeParameters.zip(copiedFunctionTypeParameters).forEach { (source, copied) ->
+          target.typeParameters.zip(copiedFunctionTypeParameters).forEach { [source, copied] ->
             put(source.symbol, copied.defaultType)
           }
         }
@@ -479,11 +479,11 @@ internal fun generateMetadataVisibleDeclarationMirror(
         // Copy type parameters from the factory class (e.g., generic binding containers)
         val copiedTypeParameters = copyTypeParametersFrom(factoryClass)
         buildMap {
-          factoryClass.typeParameters.zip(copiedTypeParameters).forEach { (source, copied) ->
+          factoryClass.typeParameters.zip(copiedTypeParameters).forEach { [source, copied] ->
             put(source.symbol, copied.defaultType)
           }
           factoryClass.parentAsClass.typeParameters.zip(copiedTypeParameters).forEach {
-            (source, copied) ->
+            [source, copied] ->
             put(source.symbol, copied.defaultType)
           }
         }
@@ -570,7 +570,7 @@ private fun IrSimpleFunction.copyFactoryTypeParameters(
 
   val substitutions = buildMap {
     putAll(buildDeepSubstitutionMap(sourceClass, sourceClassType))
-    functionTypeParameters.zip(copiedFunctionTypeParameters).forEach { (source, copied) ->
+    functionTypeParameters.zip(copiedFunctionTypeParameters).forEach { [source, copied] ->
       put(source.symbol, copied.defaultType)
     }
   }
@@ -860,7 +860,7 @@ internal fun generateStubCreatorFunctions(
         isStatic = isStaticHelper,
       )
       .apply {
-        val (copiedTypeParameters, typeRemapper) =
+        val [copiedTypeParameters, typeRemapper] =
           copyFactoryTypeParameters(sourceClass, sourceFunction.typeParameters, keepReified = false)
         this.returnType = factoryClass.symbol.typeWithParameters(copiedTypeParameters)
         if (!isStaticHelper) {
@@ -882,7 +882,7 @@ internal fun generateStubCreatorFunctions(
   // Companion-block helpers can share a name with instance members of the factory class.
   if (creatorClass.functions.none { it.isStaticIsh && it.name.asString() == callableName }) {
     creatorClass.addFunction(callableName, returnType, isStatic = isStaticHelper).apply {
-      val (_, typeRemapper) =
+      val [_, typeRemapper] =
         copyFactoryTypeParameters(sourceClass, sourceFunction.typeParameters, keepReified = false)
       this.returnType = typeRemapper.remapType(returnType)
       isSuspend = sourceFunction.isSuspend

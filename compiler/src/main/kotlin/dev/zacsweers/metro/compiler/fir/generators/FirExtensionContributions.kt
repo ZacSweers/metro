@@ -79,7 +79,7 @@ internal class ContributedSupertype(
     val symbol = type.toRegularClassSymbol(session) ?: return null
     val arguments = type.typeArguments.map { it.type ?: return null }
     val substitution = substitutor(symbol, arguments, session)
-    for ((index, parameter) in symbol.typeParameterSymbols.withIndex()) {
+    for ((index, parameter = value) in symbol.typeParameterSymbols.withIndex()) {
       val argument = arguments[index]
       for (bound in parameter.resolvedBounds) {
         val expected = substitution.substituteOrSelf(bound.coneType)

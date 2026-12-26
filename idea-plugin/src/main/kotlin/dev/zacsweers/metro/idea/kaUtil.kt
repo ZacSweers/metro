@@ -60,7 +60,7 @@ internal fun KaSession.toKaAnnotationSnapshot(
   if (constructorParameters.isEmpty()) {
     return KaAnnotationSnapshot(
       classId,
-      explicitArguments.toSortedMap(compareBy { it.asString() }).map { (name, value) ->
+      explicitArguments.toSortedMap(compareBy { it.asString() }).map { [name, value] ->
         name to toValueSnapshot(value.expression, expandingDefaults)
       },
       isPositional = false,

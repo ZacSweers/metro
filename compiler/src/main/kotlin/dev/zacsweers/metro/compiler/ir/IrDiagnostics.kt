@@ -97,7 +97,7 @@ internal class DiagnosticBatcher {
   /** Reports one diagnostic per group and clears the batch. */
   context(context: IrMetroContext)
   fun flush() {
-    for ((group, messages) in groups) {
+    for ([group, messages] in groups) {
       val combinedMessage = messages.sorted().joinToString(separator = "\n\n")
       context.reportCompat(
         group.target,

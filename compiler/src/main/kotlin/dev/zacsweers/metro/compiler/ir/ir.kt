@@ -571,7 +571,7 @@ private fun IrBuilderWithScope.irInvokeResolved(
     }
 
   typeArgs?.let {
-    for ((i, typeArg) in typeArgs.withIndex()) {
+    for ((i = index, typeArg = value) in typeArgs.withIndex()) {
       if (i >= call.typeArguments.size) {
         reportCompilerBug(
           "Invalid type arg $typeArg at index $i for callee ${callee.owner.dumpKotlinLike()}",
@@ -805,7 +805,7 @@ internal fun IrBuilderWithScope.irCallConstructorWithSameParameters(
       hasExtensionReceiver = false,
     )
     .apply {
-      for ((i, parameter) in source.nonDispatchParameters.withIndex()) {
+      for ((i = index, parameter = value) in source.nonDispatchParameters.withIndex()) {
         arguments[i] = irGet(parameter)
       }
     }
@@ -840,7 +840,7 @@ internal fun IrBuilderWithScope.parametersAsProviderArguments(
         .map { parameter ->
           // When calling value getter on Provider<T>, make sure the dispatch
           // receiver is the Provider instance itself
-          val (_, field, access) = parametersToFields.getValue(parameter)
+          val (field, access) = parametersToFields.getValue(parameter)
           val providerInstance = irGetField(irGet(receiver), field)
           val typeMetadata =
             typeRemapper?.let { parameter.contextualTypeKey.remapType(it) }
@@ -2311,7 +2311,7 @@ internal fun IrTypeParametersContainer.buildSubstitutionMapFor(
 ): Map<IrTypeParameterSymbol, IrType> {
   return if (type is IrSimpleType && type.arguments.isNotEmpty()) {
     buildMap {
-      typeParameters.zip(type.arguments).forEach { (param, arg) ->
+      typeParameters.zip(type.arguments).forEach { [param, arg] ->
         when (arg) {
           is IrTypeProjection -> put(param.symbol, arg.type)
           else -> {}
@@ -2393,7 +2393,7 @@ internal fun typeRemapperFor(
       // Extensions copy their parent's parameters in order. Inherited bindings can still
       // reference any ancestor's copy when we emit a shard or a switching provider.
       fun addOwner(owner: IrTypeParametersContainer) {
-        owner.typeParameters.zip(concreteTypes).forEach { (parameter, concreteType) ->
+        owner.typeParameters.zip(concreteTypes).forEach { [parameter, concreteType] ->
           put(parameter.symbol, concreteType)
         }
 
@@ -2569,14 +2569,14 @@ internal fun checkSignatureCarrierParamMismatches(
       NOOP_TYPE_REMAPPER
     } else {
       typeRemapperFor(
-        typeParameterPairs.associate { (create, signature) ->
+        typeParameterPairs.associate { [create, signature] ->
           create.symbol to signature.defaultType
         },
       )
     }
 
   var hadUnpatchedMismatch = false
-  for ((i, signatureParameter) in signatureParams().withIndex()) {
+  for ((i = index, signatureParameter = value) in signatureParams().withIndex()) {
     val createP = createFunctionParams[i]
     val createTypeKey =
       if (createTypeParameterRemapper === NOOP_TYPE_REMAPPER) {

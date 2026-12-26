@@ -96,7 +96,7 @@ private constructor(
       return false
     }
     for (stamps in listOf(files, contextFiles)) {
-      for ((file, stamp) in stamps) {
+      for ([file, stamp] in stamps) {
         ProgressManager.checkCanceled()
         if (!file.isValid || stamp.pointer.element?.modificationStamp != stamp.modificationStamp) {
           return false
@@ -227,19 +227,19 @@ private constructor(
     /** Keeps conflicting read generations invalid until the entire snapshot is rebuilt. */
     fun include(dependencies: SourceClassDependencies) {
       consistent = consistent && dependencies.consistent
-      for ((file, stamp) in dependencies.files) {
+      for ([file, stamp] in dependencies.files) {
         includeStamp(file, stamp, context = false)
       }
-      for ((file, stamp) in dependencies.contextFiles) {
+      for ([file, stamp] in dependencies.contextFiles) {
         includeStamp(file, stamp, context = true)
       }
-      for ((file, sources) in dependencies.owners) {
+      for ([file, sources] in dependencies.owners) {
         owners.getOrPut(file) { linkedSetOf() } += sources
       }
-      for ((classId, sources) in dependencies.unresolvedOwners) {
+      for ([classId, sources] in dependencies.unresolvedOwners) {
         unresolvedOwners.getOrPut(classId) { linkedSetOf() } += sources
       }
-      for ((name, sources) in dependencies.errorTypeOwners) {
+      for ([name, sources] in dependencies.errorTypeOwners) {
         errorTypeOwners.getOrPut(name) { linkedSetOf() } += sources
       }
     }

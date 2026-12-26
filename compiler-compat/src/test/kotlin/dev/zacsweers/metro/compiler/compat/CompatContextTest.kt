@@ -474,7 +474,7 @@ class CompatContextTest {
         "2.5.20-dev-8862" to "2.5.20-dev-8861",
       )
 
-    for ((currentVersion, expectedMinVersion) in expectations) {
+    for ([currentVersion, expectedMinVersion] in expectations) {
       val factories = realMinVersions.map {
         FakeFactory(minVersion = it, reportedCurrentVersion = currentVersion)
       }

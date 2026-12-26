@@ -94,7 +94,7 @@ internal class FirTypeReader(private val compatContext: CompatContext) :
     nullability: Nullability,
   ): TypeNode<ConeKotlinType> {
     val symbol = compatContext.typeParameterSymbol(type)
-    val (ownerId, typeParameters) =
+    val [ownerId, typeParameters] =
       when (val owner = symbol.containingDeclarationSymbol) {
         is FirClassLikeSymbol<*> -> owner.classId.asString() to owner.typeParameterSymbols
         is FirCallableSymbol<*> -> owner.callableId.toString() to owner.typeParameterSymbols

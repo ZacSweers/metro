@@ -39,7 +39,7 @@ internal class HintMatcher(scopes: Set<String>) {
    */
   private val hiltComponents = buildSet {
     scopes.mapTo(this, ::canonicalName)
-    for ((component, scope) in HiltBuiltInComponents.scopes) {
+    for ([component, scope] in HiltBuiltInComponents.scopes) {
       if (scope in scopes) {
         add(canonicalName(component))
       }

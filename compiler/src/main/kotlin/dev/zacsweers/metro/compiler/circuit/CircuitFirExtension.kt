@@ -290,7 +290,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
 
   // Each generated factory contributes to the set in its annotated scope.
   override fun getContributionHints(): List<ContributionHint> = buildList {
-    for ((owner, targets) in classTargets) {
+    for ([owner, targets] in classTargets) {
       for (codegenTarget in targets.values) {
         val target = getOrComputeClassTarget(owner, codegenTarget) ?: continue
         add(
@@ -399,7 +399,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
     return computedTargets.getOrCompute(factoryClassId) {
       val typeResolver =
         typeResolverFactory.forOwner(classSymbol, resolver) ?: return@getOrCompute null
-      val (screenType, scopeType) =
+      val [screenType, scopeType] =
         classSymbol.extractCircuitInjectArgs(codegenTarget, typeResolver)
           ?: return@getOrCompute null
 
@@ -427,7 +427,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
       val codegenTarget = factory.target
       val typeResolver =
         with(compatContext) { typeResolverFactory.create(function) } ?: return@getOrCompute null
-      val (screenType, scopeType) =
+      val [screenType, scopeType] =
         function.extractCircuitInjectArgs(codegenTarget, typeResolver) ?: return@getOrCompute null
 
       @OptIn(SymbolInternals::class) val returnTypeRef = function.fir.returnTypeRef

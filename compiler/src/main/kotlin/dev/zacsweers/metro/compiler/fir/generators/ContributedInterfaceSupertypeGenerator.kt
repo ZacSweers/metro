@@ -510,7 +510,7 @@ internal class ContributionSupertypes(
           val classPathContributions = generatedScopesToContributions.getValue(scopeClassId, null)
           val inCompilationContributions =
             inCompilationScopesToContributions.getValue(scopeClassId, null)
-          for ((classId, isBindingContainer) in
+          for ([classId, isBindingContainer] in
             (inCompilationContributions + classPathContributions)) {
             put(classId, isBindingContainer)
           }
@@ -531,7 +531,7 @@ internal class ContributionSupertypes(
 
     val contributions =
       HashMap<ClassId, ConeKotlinType>(calculateInitialCapacity(contributionMappingsByClassId.size))
-    for ((classId, isBindingContainer) in contributionMappingsByClassId) {
+    for ([classId, isBindingContainer] in contributionMappingsByClassId) {
       val id = contributionId(classId, isBindingContainer) ?: continue
       contributions[id] = classId.constructClassLikeType(emptyArray())
     }
@@ -594,7 +594,7 @@ internal class ContributionSupertypes(
           nestedChildrenOf = { nestedFactories[it].orEmpty() },
           replacementsFrom = { survivors ->
             buildSet {
-              for ((classId, isBindingContainer) in contributionMappingsByClassId) {
+              for ([classId, isBindingContainer] in contributionMappingsByClassId) {
                 val id = contributionId(classId, isBindingContainer) ?: continue
                 if (id !in survivors) {
                   continue
@@ -606,7 +606,7 @@ internal class ContributionSupertypes(
 
               // Generated provider containers carry only @Origin. Their source declares the
               // scoped @ContributesBinding replacements and can be absent from the graph itself.
-              for ((containerId, originId) in containerOrigins) {
+              for ([containerId, originId] in containerOrigins) {
                 if (containerId !in survivors) {
                   continue
                 }
@@ -689,7 +689,7 @@ internal class ContributionSupertypes(
 
     return session.trace({ "Build supertypes" }, category = TraceCategories.FIR_SUPERTYPE) {
       contributions
-        .flatMap { (parentClassId, metroContribution) ->
+        .flatMap { [parentClassId, metroContribution] ->
           // Filter out binding containers and self-references — they participate in replacements
           // but not in supertypes
           if (

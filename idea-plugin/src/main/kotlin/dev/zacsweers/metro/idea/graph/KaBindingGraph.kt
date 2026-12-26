@@ -443,7 +443,7 @@ internal class KaBindingGraph(
       reportDerivedBindingsNotEnabled()
     }
 
-    for ((key, matches) in bindingLookup.ambiguousDerivedBindings.entries.sortedBy { it.key }) {
+    for ([key, matches] in bindingLookup.ambiguousDerivedBindings.entries.sortedBy { it.key }) {
       ProgressManager.checkCanceled()
       // An unchecked bound might drop a match in the compiler, so don't claim an ambiguity.
       // Validation settles bounds in a session first, so this only skips bounds it couldn't check.
@@ -463,7 +463,7 @@ internal class KaBindingGraph(
 
     val divergent = bindingLookup.divergentDerivedBindings.entries.sortedBy { it.key }
 
-    for ((key, rejection) in divergent) {
+    for ([key, rejection] in divergent) {
       ProgressManager.checkCanceled()
       val provider = checkNotNull(rejection.template.genericSignature).providerName
       val text =

@@ -111,7 +111,7 @@ private constructor(
 
     val currentDeclarations =
       linkedMapOf<BindingIndex.SourcePointerIdentity, FileDeclarationPresentation>()
-    for ((identity, candidates) in resolved.groupBy(ResolvedDeclarationAnchor::currentIdentity)) {
+    for ([identity, candidates] in resolved.groupBy(ResolvedDeclarationAnchor::currentIdentity)) {
       ProgressManager.checkCanceled()
       val candidate = candidates.singleOrNull() ?: continue
       currentDeclarations[identity] = candidate.presentation
@@ -313,7 +313,7 @@ internal class FilePresentationBundleBuilder(
 
     val frozen = linkedMapOf<BindingIndex.SourcePointerIdentity, FileDeclarationPresentation>()
     val anchorInputs = mutableListOf<DeclarationAnchorInput>()
-    for ((sourceIdentity, declaration) in declarations) {
+    for ([sourceIdentity, declaration] in declarations) {
       ProgressManager.checkCanceled()
       val consumerResolutions =
         declaration.consumers.associateWithTo(linkedMapOf()) { consumer -> resolution(consumer) }
@@ -363,7 +363,7 @@ internal class FilePresentationBundleBuilder(
     }
     val resolved = session.resolveConsumer(consumer)
     val frozenPerContext =
-      resolved.perContext.entries.associateTo(linkedMapOf()) { (context, bindings) ->
+      resolved.perContext.entries.associateTo(linkedMapOf()) { [context, bindings] ->
         context to bindings.toList()
       }
     val frozen =
@@ -383,7 +383,7 @@ internal class FilePresentationBundleBuilder(
       session.consumersFor(bindingEntries).map { consumer ->
         ProgressManager.checkCanceled()
         val resolvesByContext =
-          resolution(consumer).perContext.mapValues { (_, bindings) ->
+          resolution(consumer).perContext.mapValues { [_, bindings] ->
             bindings.any { it.declarationBinding() in bindingSet }
           }
         ReverseUsageCandidate(consumer, resolvesByContext)

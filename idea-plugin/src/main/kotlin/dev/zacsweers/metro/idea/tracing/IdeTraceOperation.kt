@@ -189,7 +189,7 @@ internal constructor(
     }
 
   private fun writeMetadata(metadata: EventMetadata) {
-    for ((key, value) in metadataSnapshot()) metadata.addMetadataEntry(key, value)
+    for ([key, value] in metadataSnapshot()) metadata.addMetadataEntry(key, value)
   }
 
   /** A writer failure must never execute user work twice or replace its exception. */

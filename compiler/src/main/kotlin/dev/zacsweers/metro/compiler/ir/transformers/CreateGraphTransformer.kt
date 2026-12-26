@@ -273,7 +273,8 @@ internal class CreateGraphTransformer(
 
     return withIrBuilder(scopeOwner) {
       if (needsReordering) {
-        val sourceIndices = containerTypeKeys.withIndex().associate { (index, key) -> key to index }
+        val sourceIndices =
+          containerTypeKeys.withIndex().associate { (index, key = value) -> key to index }
         val argumentOrder = graphData.containerTypeKeys.map(sourceIndices::getValue)
         irBlock(resultType = expression.type) {
           // Evaluate every original argument once, from left to right, before arranging the

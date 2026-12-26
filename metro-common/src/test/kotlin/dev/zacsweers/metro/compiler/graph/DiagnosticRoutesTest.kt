@@ -111,7 +111,7 @@ private fun sortedAdjacency(
   vararg entries: Pair<String, Set<String>>,
 ): Map<StringTypeKey, Set<StringTypeKey>> =
   TreeMap<StringTypeKey, Set<StringTypeKey>>().apply {
-    for ((name, dependencies) in entries) {
+    for ([name, dependencies] in entries) {
       put(routeKey(name), TreeSet(dependencies.map(::routeKey)))
     }
   }

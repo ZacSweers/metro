@@ -148,7 +148,7 @@ class CentralityTest {
     }
     val centrality = Centrality(graph)
 
-    for ((_, score) in centrality.nodesByNormalizedScore()) {
+    for ([_, score] in centrality.nodesByNormalizedScore()) {
       assertThat(score).isAtLeast(0.0)
       assertThat(score).isAtMost(1.0)
     }

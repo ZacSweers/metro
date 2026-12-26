@@ -335,7 +335,7 @@ private constructor(
                     binding = binding,
                     fieldInitKey = fieldInitKey,
                   )
-                for ((i, arg) in args.withIndex()) {
+                for ((i = index, arg = value) in args.withIndex()) {
                   if (arg == null) continue
                   arguments[i] = arg
                 }
@@ -1000,7 +1000,7 @@ private constructor(
     construction.arguments[0] = owner
 
     // Only factory methods supply additional instance parameters.
-    for ((index, parameter) in factoryParameters.withIndex()) {
+    for ((index, parameter = value) in factoryParameters.withIndex()) {
       construction.arguments[index + 1] = irGet(parameter)
     }
 
@@ -1078,7 +1078,7 @@ private constructor(
       }
 
       val ownerKey = binding.ownerKey
-      val (bindingGetter, actual) =
+      val [bindingGetter, actual] =
         if (binding.getter != null) {
           val graphInstanceBindingProperty =
             bindingPropertyContext.get(IrContextualTypeKey(ownerKey))
@@ -1318,7 +1318,7 @@ private constructor(
         buildTargetCall = { resolved ->
           irCallConstructor(targetConstructor.symbol, typeArguments).apply {
             type = targetType
-            for ((i, expr) in resolved.withIndex()) {
+            for ((i = index, expr = value) in resolved.withIndex()) {
               if (expr != null) arguments[i] = expr
             }
           }
@@ -1360,7 +1360,7 @@ private constructor(
         )
       val implInstance =
         irCallConstructor(nested.constructor.symbol, emptyList()).apply {
-          for ((i, arg) in ctorArgs.withIndex()) {
+          for ((i = index, arg = value) in ctorArgs.withIndex()) {
             if (arg != null) arguments[i] = arg
           }
         }
@@ -1434,7 +1434,7 @@ private constructor(
             buildSourceCall = { resolved ->
               irCallConstructor(targetConstructor.symbol, typeArguments).apply {
                 type = targetType
-                for ((i, expr) in resolved.withIndex()) {
+                for ((i = index, expr = value) in resolved.withIndex()) {
                   if (expr != null) arguments[i] = expr
                 }
               }
@@ -1493,7 +1493,7 @@ private constructor(
         )
       return irCallConstructor(nested.constructor.symbol, emptyList())
         .apply {
-          for ((i, arg) in ctorArgs.withIndex()) {
+          for ((i = index, arg = value) in ctorArgs.withIndex()) {
             if (arg != null) arguments[i] = arg
           }
         }

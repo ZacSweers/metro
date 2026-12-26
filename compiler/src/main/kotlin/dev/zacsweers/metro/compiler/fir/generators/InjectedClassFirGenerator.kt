@@ -124,7 +124,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
             ClassId(it.callableId.packageName, it.callableId.callableName.capitalizeUS())
           }
 
-      for ((classId, function) in functions) {
+      for ([classId, function] in functions) {
         functionsByClassId.getValue(classId, function)
       }
 
@@ -664,7 +664,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
           }
         }
         .apply {
-          for ((i, param) in valueParameters.withIndex()) {
+          for ((i = index, param = value) in valueParameters.withIndex()) {
             val metroParam = nonAssistedParams[i]
             param.replaceAnnotationsSafe(
               session,

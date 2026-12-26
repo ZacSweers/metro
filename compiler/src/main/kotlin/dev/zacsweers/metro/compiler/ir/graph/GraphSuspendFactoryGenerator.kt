@@ -183,7 +183,7 @@ internal class GraphSuspendFactoryGenerator(
 
         buildBlockBody {
           +irDelegatingConstructorCall(irBuiltIns.anyClass.owner.primaryConstructor!!)
-          for ((valueParam, field) in paramInits) {
+          for ([valueParam, field] in paramInits) {
             +irSetField(irGet(factoryThisReceiver), field, irGet(valueParam))
           }
         }
@@ -277,7 +277,7 @@ internal class GraphSuspendFactoryGenerator(
       injectors
         .filter { it.injectorClass != null }
         .flatMap { injector -> injector.declaredInjectFunctions.entries.map { it.key to it.value } }
-    val memberParams = injectFunctions.flatMap { (_, params) -> params.regularParameters }
+    val memberParams = injectFunctions.flatMap { [_, params] -> params.regularParameters }
 
     // A generic @AssistedFactory interface leaves type-parameter references in the SAM's copied
     // param/return types. This nested impl is non-generic, so remap them to the concrete arguments
@@ -339,7 +339,7 @@ internal class GraphSuspendFactoryGenerator(
                     )
                 irGet(samParam)
               } else {
-                val (_, field, access) = fieldsByParam.getValue(param)
+                val (field, access) = fieldsByParam.getValue(param)
                 typeAsProviderArgument(
                   param.contextualTypeKey,
                   irGetField(irGet(localDispatchReceiver), field),

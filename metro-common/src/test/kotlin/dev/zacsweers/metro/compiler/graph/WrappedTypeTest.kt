@@ -24,7 +24,7 @@ class WrappedTypeTest {
           "Provider<Lazy<$qualifiedMap>>",
       )
 
-    for ((type, expected) in cases) {
+    for ([type, expected] in cases) {
       assertThat(type.render("@Named(\"one\")") { it }).isEqualTo(expected)
     }
   }

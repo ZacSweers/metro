@@ -131,7 +131,7 @@ internal class AssistedFactoryFirGenerator(session: FirSession) :
       return super.generateFunctions(callableId, context)
     }
 
-    val (targetClass, constructor) = target
+    val [targetClass, constructor] = target
 
     // Generate a create() function
 

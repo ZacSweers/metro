@@ -312,7 +312,7 @@ class IdeTraceTimelineTest : TestCase() {
         "library.request.item" to "Read library class",
         "metadata.request.item" to "Read dependency metadata",
       )
-    for ((name, label) in names) {
+    for ([name, label] in names) {
       assertEquals(
         "$label: example.AppGraph",
         ideTraceDisplayName(name, mapOf("class" to "example.AppGraph")),

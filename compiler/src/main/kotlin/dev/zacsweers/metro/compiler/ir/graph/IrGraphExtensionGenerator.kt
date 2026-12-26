@@ -52,7 +52,7 @@ internal class IrGraphExtensionGenerator(
   /** Declare every child before resolution starts walking the parent's declarations. */
   context(traceScope: TraceScope)
   fun declareExtensions(): Map<IrTypeKey, IrClass> =
-    parent.graphExtensions.mapValues { (key, accessors) ->
+    parent.graphExtensions.mapValues { [key, accessors] ->
       declareExtension(key, accessors.first())
     }
 
@@ -93,7 +93,7 @@ internal class IrGraphExtensionGenerator(
       graphExtensionAnno
         ?: reportCompilerBug("Expected @GraphExtension on ${sourceGraph.kotlinFqName}")
 
-    val (owner, name) = allocateExtensionName(sourceGraph, typeKey)
+    val [owner, name] = allocateExtensionName(sourceGraph, typeKey)
     val syntheticGraphGenerator =
       SyntheticGraphGenerator(
         metroContext = metroContext,
@@ -131,7 +131,7 @@ internal class IrGraphExtensionGenerator(
       }
 
     // Source is a `@GraphExtension`-annotated class, we want to generate a header impl class
-    val (_, graphImpl, factoryImpl) =
+    val (graphImpl, factoryImpl) =
       syntheticGraphGenerator.generateImpl(
         name = name,
         origin = Origins.GeneratedGraphExtension,

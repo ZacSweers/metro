@@ -342,7 +342,7 @@ private fun checkProviderOfLazy(
     providerType to lazyType
   }
   val invalidPair =
-    providerLazyPairs.firstOrNull { (providerType, lazyType) ->
+    providerLazyPairs.firstOrNull { [providerType, lazyType] ->
       val providerIsMetroOrFunction =
         providerType.providerType == MetroIds.ClassIds.metroProvider ||
           (session.metroFirBuiltIns.options.enableFunctionProviders &&
@@ -350,7 +350,7 @@ private fun checkProviderOfLazy(
       val lazyIsStdLib = lazyType.lazyType == MetroIds.ClassIds.Lazy
       !providerIsMetroOrFunction || !lazyIsStdLib
     } ?: return
-  val (providerType, lazyType) = invalidPair
+  val [providerType, lazyType] = invalidPair
   reporter.reportOn(
     typeRef.source ?: source,
     metroDiagnostics.PROVIDERS_OF_LAZY_MUST_BE_METRO_ONLY,
@@ -378,7 +378,7 @@ private fun checkDesugaredProviderUse(
           wrapped.providerType == MetroIds.ClassIds.metroSuspendProvider
       isDesugaredProvider || isDesugaredSuspendProvider
     } ?: return
-  val (desugaredForm, functionForm) =
+  val [desugaredForm, functionForm] =
     when (desugaredProvider) {
       is WrappedType.SuspendProvider -> "SuspendProvider<T>" to "suspend () -> T"
       else -> "Provider<T>" to "() -> T"

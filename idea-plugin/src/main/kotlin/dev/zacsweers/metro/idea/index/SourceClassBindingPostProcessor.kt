@@ -172,7 +172,7 @@ internal class SourceClassBindingPostProcessor(
         sourceDeclarations += it to identity.virtualFile
       }
     }
-    previous?.useSites?.forEach { (identity, sites) -> useSites[identity] = LinkedHashMap(sites) }
+    previous?.useSites?.forEach { [identity, sites] -> useSites[identity] = LinkedHashMap(sites) }
     previous?.boundaryRequests?.forEach { boundaries[it.id] = it }
     budget =
       ClassBindingExpansionBudget(classBindings.keys, sourceDeclarations.size, previous?.budget)
@@ -311,7 +311,7 @@ internal class SourceClassBindingPostProcessor(
         ClassBindingIdentity,
         Map<KaModule, SmartPsiElementPointer<out KtElement>>,
       >()
-    for ((identity, modules) in useSites) {
+    for ([identity, modules] in useSites) {
       ProgressManager.checkCanceled()
       sites[identity] = Collections.unmodifiableMap(LinkedHashMap(modules))
     }
@@ -391,7 +391,7 @@ internal class SourceClassBindingPostProcessor(
     while (queue.isNotEmpty()) {
       val requests = takeRequests(executor.parallelism)
       val reads = executor.map(requests, ::describe) { request -> captureRead(request, work) }
-      for ((request, read) in requests.zip(reads)) {
+      for ([request, read] in requests.zip(reads)) {
         ProgressManager.checkCanceled()
         // Two modules can find the same declaration in one batch. The first accepted binding
         // owns its dependency shape. Capture later use sites against that canonical cache entry.

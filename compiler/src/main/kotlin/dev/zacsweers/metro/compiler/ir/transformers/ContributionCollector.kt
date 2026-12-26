@@ -74,7 +74,7 @@ internal class ContributionCollector(
       generatedContainers += marker
     }
 
-    for ((declaration, bindings) in sources) {
+    for ([declaration, bindings] in sources) {
       trace("Collect contributions from source class") { collectSourceClass(declaration, bindings) }
     }
 
@@ -97,7 +97,7 @@ internal class ContributionCollector(
 
   private fun collectSourceClass(declaration: IrClass, bindings: Set<Contribution>) {
     val byScope = bindings.groupBy { it.annotation.requireScope() }
-    for ((scope, scopedContributions) in byScope) {
+    for ([scope, scopedContributions] in byScope) {
       // The source may also supply providers. The container pass decides whether it does.
       candidates.getOrPut(declaration) { mutableListOf() }.add(scope)
 
@@ -123,7 +123,7 @@ internal class ContributionCollector(
   fun hasCandidate(declaration: IrClass): Boolean = declaration in sources
 
   fun finish(containers: Map<IrClass, BindingContainer>): LocalContributions {
-    for ((declaration, scopes) in candidates) {
+    for ([declaration, scopes] in candidates) {
       if (declaration in containers) {
         for (scope in scopes) {
           contributions.addBindingContainerContribution(scope, declaration)

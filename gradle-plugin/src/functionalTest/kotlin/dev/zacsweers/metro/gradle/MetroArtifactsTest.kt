@@ -1225,7 +1225,7 @@ class MetroArtifactsTest {
     val cachedResult = build(project.rootDir, *arguments)
     assertThat(cachedResult.output).contains("Reusing configuration cache")
 
-    for ((module, packageName) in mapOf("" to "app", "lib" to "lib")) {
+    for ([module, packageName] in mapOf("" to "app", "lib" to "lib")) {
       val projectPath = ":$module"
       val taskPrefix =
         if (module.isEmpty()) {
@@ -1237,7 +1237,7 @@ class MetroArtifactsTest {
         assertThat(result.task("$taskPrefix$task")).isNotNull()
         assertThat(cachedResult.task("$taskPrefix$task")).isNotNull()
       }
-      for ((compilation, graphName) in mapOf("Main" to "AppGraph", "Test" to "TestGraph")) {
+      for ([compilation, graphName] in mapOf("Main" to "AppGraph", "Test" to "TestGraph")) {
         val reportTasks =
           listOf(
             "generate${compilation}MetroGraphMetadata",
@@ -1256,7 +1256,7 @@ class MetroArtifactsTest {
             compilationName = compilation.lowercase(),
           )
         val graphFqName = "$packageName.$graphName"
-        for ((file, graphKey) in
+        for ([file, graphKey] in
           listOf(reports.graphMetadataFile to "graph", reports.analysisFile to "graphName")) {
           val report = reportJson.parseToJsonElement(file.readText()).jsonObject
           assertThat(report.getValue("projectPath")).isEqualTo(JsonPrimitive(projectPath))

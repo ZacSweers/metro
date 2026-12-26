@@ -128,7 +128,7 @@ internal class HiltComponentScopeMapping(private val session: FirSession) {
   companion object {
     /** The 8 standard Android Hilt components and their canonical scopes. */
     val BUILT_INS: Map<ClassId, ClassId> =
-      HiltBuiltInComponents.scopes.entries.associate { (component, scope) ->
+      HiltBuiltInComponents.scopes.entries.associate { [component, scope] ->
         ClassId.fromString(component) to ClassId.fromString(scope)
       }
   }

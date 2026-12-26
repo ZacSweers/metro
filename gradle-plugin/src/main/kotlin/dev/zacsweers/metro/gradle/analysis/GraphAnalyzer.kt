@@ -103,7 +103,7 @@ public class GraphAnalyzer(private val bindingGraph: BindingGraph) {
 
     val centrality = Centrality(fullGraph)
     val scores =
-      centrality.nodesByScore().map { (key, score) ->
+      centrality.nodesByScore().map { [key, score] ->
         CentralityScore(
           key = key,
           renderedKey = bindingGraph.renderedKeyOf(key),

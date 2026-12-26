@@ -232,7 +232,7 @@ class MetroHintScannerTest {
   private fun compile(vararg sources: Pair<String, String>): Path {
     val sourceDir = temporaryFolder.newFolder().toOkioPath()
     val compiledClasses = temporaryFolder.newFolder().toOkioPath()
-    val sourceFiles = sources.map { (relativePath, content) ->
+    val sourceFiles = sources.map { [relativePath, content] ->
       val file = sourceDir / relativePath
       FileSystem.SYSTEM.createDirectories(file.parent!!)
       FileSystem.SYSTEM.write(file) { writeUtf8(content.trimIndent()) }
@@ -279,7 +279,7 @@ class MetroHintScannerTest {
   private fun writeZip(destination: Path, entries: Map<String, ByteArray>) {
     fileSystem.write(destination) {
       ZipOutputStream(outputStream()).use { output ->
-        for ((name, bytes) in entries) {
+        for ([name, bytes] in entries) {
           output.putNextEntry(ZipEntry(name))
           output.write(bytes)
           output.closeEntry()

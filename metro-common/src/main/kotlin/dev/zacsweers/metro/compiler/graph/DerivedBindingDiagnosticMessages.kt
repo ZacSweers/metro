@@ -114,7 +114,7 @@ public object DerivedBindingDiagnosticMessages {
   }
 
   private fun renderTypeArguments(typeArguments: List<Pair<String, String>>): String {
-    return renderNames(typeArguments.map { (name, type) -> "$name = $type" })
+    return renderNames(typeArguments.map { [name, type] -> "$name = $type" })
   }
 
   /** Quotes [names] and joins them into a readable list. */

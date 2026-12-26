@@ -189,7 +189,7 @@ internal class ClassExpansionPath(private val declared: ClassTypeSize) {
       }
 
       val inputs = slots(frame.request)
-      for ((index, argument) in written.arguments.withIndex()) {
+      for ((index, argument = value) in written.arguments.withIndex()) {
         val type = argument.typeOrNull as? IrSimpleType ?: return true
         val symbols = mutableSetOf<IrTypeParameterSymbol>()
         type.collectTypeParameters(symbols)
@@ -224,6 +224,6 @@ internal class ClassExpansionPath(private val declared: ClassTypeSize) {
     }
 
     val component = edges.computeStronglyConnectedComponents().componentOf
-    return wrapped.any { (from, to) -> component[from] == component[to] }
+    return wrapped.any { [from, to] -> component[from] == component[to] }
   }
 }
