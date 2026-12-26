@@ -10,7 +10,7 @@ public enum class IndexedBindingCacheMode {
   /** Cache scoped values in the array when no caller needs a provider for that binding. */
   VALUE_ONLY,
 
-  /** Also cache providers on first use. Direct reads of those bindings call the same provider. */
+  /** Also cache scoped providers on first use. Direct reads call the same provider. */
   ALL;
 
   internal val cliValue: String
