@@ -80,6 +80,8 @@ Changelog
 - **[IR]** Fix a `ClassCastException` when a generated factory uses a default value for a `Provider<T>`, `Lazy<T>` or `Provider<Lazy<T>>` constructor parameter.
 - **[IR]** Default arguments in `@Inject` constructors can now refer to earlier `Provider` and `Lazy` parameters.
 - **[IR]** Fix default arguments on suspending `@Provides` functions.
+- **[IR]** Fix a crash during graph creation when multiple assisted factories create the same type and the graph exposes one factory through a provider.
+- **[IR]** Fix a compiler crash when multiple suspend assisted factories create the same type with a suspend dependency.
 - **[IR]** Fix duplicate text in the error message for a factory with multiple abstract methods.
 - **[IR]** Warn when Metro corrects a parameter qualifier that Kotlin recorded incorrectly in a KLIB.
 - **[IR]** Split map and set builders with more than 64 entries into helper methods to avoid JVM method size errors. Set `multibinding-chunk-size` to `0` to disable chunking.
