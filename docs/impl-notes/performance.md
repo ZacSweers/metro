@@ -569,9 +569,11 @@ interface AppGraph {
 
 Metro assigns consecutive IDs so the backend can generate a switch. IDs start at 0 in each shard. Suspend bindings use a separate [`SwitchingSuspendProvider`](suspend-providers.md#graph-fields) with its own IDs. Metro splits large switches into helper methods using the same chunk size as graph initialization.
 
-By default, a single scoped binding gets its own switching provider. When two or more eligible scoped bindings use the same switch, the graph or shard stores one [shared dispatcher](../dependency-graphs.md#switching-providers). Each scoped provider stores its own ID and calls `dispatcher(id)` directly on a cache miss. Sharing one dispatcher across N scoped bindings saves N − 1 allocations when the graph is created. Each binding still caches its own value.
+By default, a scoped binding that's alone in its switch gets its own switching provider. When two or more eligible scoped bindings use the same switch, the graph or shard stores one [shared dispatcher](../dependency-graphs.md#switching-providers). Each scoped provider stores its own ID and calls `dispatcher(id)` directly on a cache miss. Sharing one dispatcher across N scoped bindings saves N − 1 allocations when the graph is created. Each binding still caches its own value.
 
-If every binding in the switch is scoped, the shared dispatcher only stores the graph or shard reference. If the switch also has unscoped bindings, the generated class implements both the provider and dispatcher interfaces. Each unscoped provider forwards `invoke()` to `invoke(id)` with its stored ID on every call.
+An assisted factory uses the dispatcher even when it's the only binding in the switch. `SingleCheckSwitchingProvider` caches the factory on first use. Each call to the factory still creates a fresh product.
+
+If the switch only handles scoped bindings and assisted factories, the shared dispatcher stores just the graph or shard reference. If other unscoped bindings share the switch, the generated class implements both the provider and dispatcher interfaces. Their providers forward `invoke()` to `invoke(id)` with their stored ID on every call.
 
 #### Indexed binding cache
 
@@ -583,7 +585,7 @@ Providers used by adapters during graph construction keep their fields. So do de
 
 The `indexed-binding-cache-threshold` compiler option sets the minimum number of eligible bindings per group in each switch. It defaults to `8` and accepts any positive integer. For example, a switch with eight values and seven providers indexes only the values at the default threshold. Lowering the threshold to `7` lets both groups use the array in `all` mode.
 
-An assisted factory stored in a field captures its providers when the graph is built. The same applies when two factories share a stored target. If those factories capture every eligible provider in a switch, Metro keeps the provider fields unless the switch already needs an array for values.
+If the graph would fill every provider slot at startup, Metro keeps the provider fields unless the switch also indexes values. For example, a stored set factory captures the providers for its `@Binds` entries when the graph is built. The same can happen with stored map entries or a target shared by two assisted factories. Metro also counts providers requested by `@OnGraphInit`.
 
 Metro assigns consecutive IDs to indexed values first, then indexed providers. Each ID doubles as the array index. The remaining bindings get IDs after the last slot. Each group keeps its reverse initialization order.
 
@@ -591,15 +593,15 @@ For example, if 100 scoped bindings need only their values, their IDs run from 0
 
 The first caller installs a guard in the value slot. Once initialization succeeds, the cached value replaces the guard. If initialization fails before the slot has a value, the next caller retries with the same guard. Different slots can initialize concurrently.
 
-A provider slot holds one provider for the life of the graph. Metro creates it on first use. If another binding requests the value directly, the generated code calls that same provider. A scoped provider releases its dispatcher once it caches the value. [Suspend bindings](suspend-providers.md#graph-fields) follow the same rule.
+A provider slot holds one provider for the life of the graph. Metro creates it on first use, which can happen during graph construction. If another binding requests the value directly, the generated code calls that same provider. A scoped provider releases its dispatcher once it caches the value. [Suspend bindings](suspend-providers.md#graph-fields) follow the same rule.
 
-By default, a switch with one binding stores only the graph or shard and calls the binding directly. A threshold of `1` lets a single eligible scoped binding get a cache and a dispatcher.
+A switch with one binding calls it directly. A threshold of `1` lets a single eligible scoped binding get a cache and a dispatcher.
 
 #### Switching provider tradeoffs
 
 - They can reduce eager class loading and graph initialization work.
-- They add dispatch on each unscoped call and on scoped cache misses.
-- Each switching provider holds a reference to its graph or shard. A scoped provider drops its reference to the dispatcher once it caches its value. The graph or shard keeps the dispatcher and any shared array for its lifetime.
+- Scoped providers and assisted factory providers dispatch on cache misses. Other switching providers dispatch on every call.
+- A provider that caches a scoped value or an assisted factory releases its dispatcher after initialization. Other switching providers keep their graph or shard alive. The graph or shard keeps the dispatcher and any shared array for its lifetime.
 
 ## Generated binary size
 
