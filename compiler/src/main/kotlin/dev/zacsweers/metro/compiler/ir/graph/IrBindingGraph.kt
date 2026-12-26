@@ -206,6 +206,12 @@ internal class IrBindingGraph(
     return binding.isSuspend || isTransitivelySuspend(binding.typeKey)
   }
 
+  /** A nested implementation awaits suspend inputs directly instead of using the target factory. */
+  internal fun needsSuspendImpl(factory: IrBinding.AssistedFactory): Boolean =
+    factory.targetBinding.parameters.nonDispatchParameters.any { parameter ->
+      !parameter.isAssisted && dependencyRequiresSuspend(parameter.contextualTypeKey)
+    }
+
   internal fun dependencyRequiresSuspend(contextKey: IrContextualTypeKey): Boolean {
     if (!isTransitivelySuspend(contextKey.typeKey) || contextKey.isDeferrable) return false
     val binding = realGraph.bindings[contextKey.typeKey] as? IrBinding.GraphDependency

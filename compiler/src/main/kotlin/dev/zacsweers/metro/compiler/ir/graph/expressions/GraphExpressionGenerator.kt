@@ -720,12 +720,7 @@ private constructor(
       // The target binding is stored directly on the Assisted binding (not in the graph)
       val targetBinding = binding.targetBinding
 
-      val needsSuspendImpl =
-        targetBinding.parameters.nonDispatchParameters.any { param ->
-          !param.isAssisted && bindingGraph.dependencyRequiresSuspend(param.contextualTypeKey)
-        }
-
-      if (needsSuspendImpl) {
+      if (bindingGraph.needsSuspendImpl(binding)) {
         // The shared per-class Impl delegates to the target's plain Factory<T>, which can't
         // hold suspend deps. Generate an IR-only nested impl that holds the deps directly and
         // awaits them in its suspend SAM override. Validation guarantees the SAM is suspend.
@@ -735,15 +730,7 @@ private constructor(
       // Example9_Factory_Impl.create(example9Provider);
       val factoryImpl = metroDeclarations.findAssistedFactoryImpl(binding.type)
 
-      // Assisted-inject factories don't implement Provider.
-      // The target binding is not an independent graph binding — it's an implementation
-      // detail of the factory. In shard contexts, all properties are FIELD-backed and
-      // eagerly initialized, but the shared target property is always appended at the
-      // end of the init order. Accessing it from a factory's field init would hit an
-      // uninitialized property (same-shard) or require cross-shard graph access (which
-      // creates circular shard init dependencies). Generate inline in shard contexts.
-      // In non-shard contexts, factory properties are getter-backed (lazily evaluated),
-      // so the shared target property is safely initialized by access time.
+      // Nested shards construct the delegate inline to avoid circular shard initialization.
       val effectiveFieldInitKey =
         if (receiverScope != ReceiverScope.Graph) {
           targetBinding.typeKey

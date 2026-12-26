@@ -1,166 +1,102 @@
-# AGENTS.md
+# Metro
 
-See @README.md, @docs, and @.github/CONTRIBUTING.md for project overview.
+Metro is a Kotlin compiler plugin for compile-time dependency injection across Kotlin targets.
 
-## Common Commands
+## Before editing
 
-### Building and Testing
+- Treat anything the user asks you to skip, leave commented out, or leave untouched as out of scope. Leave it alone and omit it from follow-up suggestions.
+- Search for existing patterns, utilities, and abstractions before adding code. Reuse them. Never copy or reimplement existing functionality.
+- For external APIs, check official documentation or ask the user. Never inspect Gradle caches, `.gradle` directories, or external library internals to learn how a dependency works.
+- Preserve documentation, KDoc, explanatory comments, diagrams, and examples during refactors. Update them as behavior changes.
+- Leave formatting and import cleanup to the commit hooks.
 
-When running tests, run focused/neighborhood tests primarily while iterating. The test suite is large and expensive to run now.
+## Where to work
 
-- `./gradlew :compiler:test` - Run legacy compiler tests
-- `./gradlew :compiler-tests:test` - Run new compiler tests
-- `./gradlew :compiler-tests:test --tests '*MyTest*'` - Run a focused compiler test
-- `./gradlew :compiler-tests:test -Pmetro.compilerTestHeapSize=5g --tests '*JsBoxTestGenerated*MyTest*'` - Run a focused JS box test with more heap, without selecting stress tests
-- `./gradlew :gradle-plugin:functionalTest` - Run Gradle integration tests
-- `./gradlew -p samples check` - Run sample project tests
-- `./metrow check` - Runs _all_ validation and tests in the project (tests, linting, API validation). This is expensive.
+- For setup and usage, start with [README.md](README.md). Check [docs/](docs/) for feature behavior and examples.
+- For compiler design, debugging, local publishing, or testing a local compiler build, read [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md).
+- For compiler registration, start at `MetroCompilerPluginRegistrar.kt`. Keep analysis and validation in FIR and code generation in IR.
+- For graph ordering and cycle handling, see `MetroSort.kt` in `metro-common`. Graph generation lives in `compiler/src/main/kotlin/dev/zacsweers/metro/compiler/ir/graph/`.
+- For Kotlin compiler API differences across versions, read [compiler-compat/README.md](compiler-compat/README.md).
+- For dependency versions, check `gradle/libs.versions.toml`. Shared conventions live in `build-logic/`. Check each module's `gradle.properties` for local settings.
+- For compiler dependency changes, check `shadowJar` in `compiler/build.gradle.kts`. Metro relocates bundled dependencies to avoid classpath conflicts.
+- For compiler plugin and runtime dependency wiring or the `metro` DSL, start at `MetroGradleSubplugin.kt`.
+- For public annotations, start in `runtime/runtime/src/commonMain/kotlin/dev/zacsweers/metro/`. Factories and providers live in its `internal/` directory. Dagger provider bridges live in `runtime/interop-dagger/`.
+- Keep multiplatform code in common source sets. Use platform-specific code only when required.
+- For Protocol Buffer changes, update readers and writers together. Keep legacy fields or representations only when the user explicitly requests backward compatibility.
 
-Generally you should run with `--quiet` to reduce noise. Failures would be reported to the console as needed.
+## Kotlin
 
-### IDEA Plugin
+### Destructuring
 
-`idea-plugin/` is a separate Gradle build, not a root subproject. Run commands from the repository root with `./gradlew -p idea-plugin`:
+Prefer name-based destructuring. In builds that enable `-Xname-based-destructuring=complete`, use parentheses for property names and brackets for positions. Reserve positional destructuring for lists, arrays, map entries, and pairs.
 
-- `./gradlew -p idea-plugin compileKotlin` - Compile the plugin
-- `./gradlew -p idea-plugin compileTestKotlin` - Compile its tests without running them
-- `./gradlew -p idea-plugin test --tests '*MyTest*'` - Run a focused plugin test
+| Context | By name | By position |
+| --- | --- | --- |
+| Declaration | `val (field, access) = binding` | `val [key, value] = entry` |
+| Loop | `for ((field, access) in bindings)` | `for ([key, value] in entries)` |
+| Lambda | `bindings.forEach { (field, access) -> … }` | `entries.forEach { [key, value] -> … }` |
 
-Do not use `:idea-plugin:...` task paths in the root build.
+The `runtime` build skips `-Xname-based-destructuring=complete`. There, parentheses select components by position. Access named properties directly.
 
-### Code Quality
+### Control flow
 
-- Don't bother running code formatting or cleaning up imports, the formatter runs in commit hooks and will handle it.
-- Reuse existing infrastructure. When the codebase already has a pattern, utility, or abstraction for something, USE IT. Do not duplicate code, copy patterns into new locations, or reimplement what already exists. If you're unsure whether infra exists, grep first.
+- Use braces for every `if` and `else` branch, including single statements and Kotlin expressions.
+- Keep boolean expressions to about two terms in `if`, `else if`, and `when` branches and in values returned by functions or lambdas. Name intermediate checks so the final condition reads like `if (isShared || isReservedByChild)`. Always name a group before negating it. Negate the name directly.
+- For multi-step fallbacks, use named locals, guard clauses, or a small helper. Move complex fallbacks out of trailing Elvis chains and `?: run { … }` blocks.
+- Extract dense logic into a helper or add a short comment explaining its purpose.
 
-### Documentation
+### Spacing
 
-- `./gradlew dokkaGenerateHtml` - Generate API documentation
-- `docs/` - Contains all Markdown documentation
+Separate steps with blank lines. Bodies of two or three statements can stay together.
 
-### Benchmarks
+- Keep a value next to the check that uses it. Put a blank line after a guard clause.
+- Leave a blank line before a comment that starts a step, around loops and multiline `if` or `when` expressions, and between block branches in a `when`.
+- Leave a blank line before a `return` that follows a block or several statements.
 
-- `cd benchmark && ./run_benchmarks.sh metro` - Run performance benchmarks
+## Tests and verification
 
-## Project Architecture
+Run `./gradlew` from the repository root. Default to `--quiet` and add other flags only as needed. Use `-p` for separate builds such as `idea-plugin`, `runtime`, and `samples`. Never use `:idea-plugin:...` task paths in the root build.
 
-Metro is a compile-time dependency injection framework implemented as a Kotlin compiler plugin with multiplatform support.
+1. Add a separate test for each new behavior or option. Keep existing tests and fixtures independent. Never change their inputs, directives, or expected output to cover a new case.
+2. Use existing test types and infrastructure. Reuse helpers where practical. Use working fakes. Use WireMock or mocks only when explicitly requested. Usually leave temporary script tests uncommitted.
+3. Run the focused test and nearby cases while iterating. For new features, verify integration with `./gradlew -p samples check`. See [samples/README.md](samples/README.md) for examples by use case.
+4. For public API changes, update the runtime and samples together. Run `apiCheck` in each affected build, including `./gradlew -p runtime apiCheck` for runtime changes.
 
-### Core Modules
+### Compiler fixtures
 
-**compiler/** - Kotlin compiler plugin implementation
-- Uses two-phase compilation: FIR (analysis) → IR (code generation)
-- `fir/` - Frontend IR extensions for K2 compiler analysis and validation
-- `ir/` - IR transformers for code generation
-- `graph/` - Dependency graph analysis, validation, and cycle detection
-- Entry point: `MetroCompilerPluginRegistrar.kt`
+Read [compiler-tests/README.md](compiler-tests/README.md) when adding fixtures, updating expected output, selecting variants, or running stress tests. Add a `.kt` file under `compiler-tests/src/test/data/`. Choose `box/` for execution, `diagnostic/` for reported diagnostics, or `dump/` for FIR and IR output.
 
-**runtime/** - Multiplatform annotations and runtime support
-- Public annotation APIs: `@DependencyGraph`, `@Inject`, `@Provides`, `@Binds`, `@Scope`
-- `internal/` - Runtime support classes (factories, providers, double-check)
-- Supports JVM, JS, Native, and Wasm targets
+Run `./gradlew :compiler-tests:test --tests '*MyTest*' --quiet` for all enabled variants of `MyTest.kt`. The task generates the JUnit suites in `compiler-tests/build/generated/compilerTests/`. To generate them for the IDE without running tests, use `./gradlew :compiler-tests:generateTests`. Review expected output changes with the fixture. Leave generated suites out of Git.
 
-**gradle-plugin/** - Gradle integration
-- `MetroGradleSubplugin.kt` - Main plugin implementation
-- Provides `metro` DSL for configuration
-- Automatically wires compiler plugin and runtime dependencies
+If a Compose-heavy JS test exhausts the default 2 GB heap, run `./gradlew :compiler-tests:test -Pmetro.compilerTestHeapSize=5g --tests '*JsBoxTestGenerated*MyTest*' --quiet`. `-Pmetro.enableLargeTests` selects only `*StressTest*` cases.
 
-**runtime/interop-dagger/** - Dagger interoperability
-- Bridge functions between Metro and Dagger provider types
-- Allows gradual migration from Dagger to Metro
+### Other checks
 
-## Testing Strategy
+| Scope | Command |
+| --- | --- |
+| Legacy compiler tests in `compiler/src/test` | `./gradlew :compiler:test --tests '*MyTest*'` |
+| Gradle integration | `./gradlew :gradle-plugin:functionalTest` |
+| IDEA plugin compilation | `./gradlew -p idea-plugin compileKotlin` |
+| IDEA test compilation | `./gradlew -p idea-plugin compileTestKotlin` |
+| Focused IDEA tests | `./gradlew -p idea-plugin test --tests '*MyTest*'` |
+| Root and sample checks (expensive) | `./metrow check` |
+| API documentation | `./gradlew dokkaGeneratePublicationHtml` |
+| Benchmarks | `cd benchmark && ./run_benchmarks.sh metro` |
 
-**compiler/src/test** - Legacy compiler tests
+## Writing
 
-**compiler-tests/** - Modern JetBrains compiler testing infrastructure
-- Box tests (`data/box/`) - Full compilation and execution validation
-- Diagnostic tests (`data/diagnostic/`) - Error reporting and validation
-- Dump tests (`data/dump/`) - FIR/IR tree inspection and verification
+- Write each paragraph or list item on one source line. This includes Markdown, changelogs, commit messages, and PR descriptions.
+- State the point directly. Omit irrelevant counterpoints. When both facts matter, give each its own sentence. Before delivering docs, comments, or replies, remove contrastive framing. For example, write “The compiler thresholds remain undecided.”
+- Explain what happens and why. Give each use case or idea a short section with a concrete example. Use lists for steps or items readers need to scan. Enumerate details in prose only when each one matters to the reader. Skip bold labels followed by one-line descriptions.
+- Write comments and KDoc as if explaining the code to a colleague. Use contractions and short, complete sentences. Put one fact in each sentence. Split comma-linked clauses into separate sentences. Keep inline comments to one sentence and omit them when the code already explains itself.
 
-To create a new test, add a source file under the appropriate directory. The JUnit suites are generated into `compiler-tests/build/generated/compilerTests/` on every test run and aren't checked in. `./gradlew :compiler-tests:generateTests` generates them on its own.
+### Changelog
 
-For Compose-heavy JS tests that exhaust the default 2g heap, use `-Pmetro.compilerTestHeapSize=5g` with a focused `--tests` filter. Do not use `-Pmetro.enableLargeTests` for this: that property selects only `*StressTest*` tests. See `compiler-tests/README.md` for both workflows.
-
-**samples/** - Real-world integration examples
-- `weather-app/` - Basic multiplatform usage
-- `android-app/` - Android-specific integration
-- `multi-module-test/` - Complex multi-module dependency graph
-
-- Prefer fakes over mocks in tests. Do not use wiremock or mock-based testing approaches unless explicitly asked.
-- Scripts can have tests to verify behavior while iterating. These tests should usually stay uncommitted.
-
-## Key Files for Development
-
-**Compiler Plugin Development:**
-- `compiler/src/main/kotlin/dev/zacsweers/metro/compiler/fir/` - FIR analysis extensions
-- `compiler/src/main/kotlin/dev/zacsweers/metro/compiler/ir/` - Code generation transformers
-- `compiler/src/main/kotlin/dev/zacsweers/metro/compiler/graph/` - Dependency graph logic
-
-**API Changes:**
-- `runtime/runtime/src/commonMain/kotlin/dev/zacsweers/metro/` - Public annotation APIs
-- Update both runtime and samples when changing public APIs
-
-**Build Configuration:**
-- `gradle/libs.versions.toml` - Centralized dependency versions
-- Each module has `gradle.properties` for module-specific configuration
-- Root `build.gradle.kts` contains shared build logic and conventions
-
-## Development Patterns
-
-- **Code Generation**: Uses KotlinPoet for generating factory classes and injection code
-- **Graph Analysis**: Topological sorting with cycle detection for dependency resolution
-- **Multiplatform**: Maximize shared common code, platform-specific only when necessary
-- **Binary Compatibility**: API validation enabled for public modules (excluding compiler internals)
-- **Shadow JAR**: Compiler uses shadow JAR to avoid dependency conflicts at runtime
-
-## Testing New Features
-
-Add a separate test for each new behavior or option. Keep existing tests and their fixtures exercising the original behavior independently. Don't repurpose a test by changing its inputs, directives, or expected output to cover a new case. Reuse test helpers where practical.
-
-1. Add compiler tests in `compiler-tests/src/test/data/` using the appropriate test type
-2. Run a focused selection with `./gradlew :compiler-tests:test --tests '*MyTest*'`.
-3. Test integration with samples in `samples/` directory
-
-## Important Notes
-
-- Kotlin compiler plugins are not stable APIs – Metro tracks Kotlin releases closely
-- Metro's Protocol Buffer schemas do not require backward compatibility currently. Update writers and readers together instead of retaining legacy fields or representations.
-- FIR is for analysis/validation, IR is for code generation – don't mix concerns
-- Always run API validation (`apiCheck`) when changing public APIs
-- Use existing test infrastructure patterns rather than creating new test types
-- Don't run Gradle commands with unnecessary flags like `--info`, `--no-daemon`, etc.
-- Don't cd into a module directory and run Gradle commands - use `./gradlew` instead from the directory that wrapper is in. For separate builds such as `idea-plugin/`, use the root wrapper with `-p idea-plugin`.
+- Omit issue links. Within each section, order entries by component from core → Compiler → FIR → FIR/IR → IR → Gradle → Runtime → IDEA. Put other components last.
+- Tag changes shared by the compiler and IDEA plugin with `**[core]**`. Use `**[IDEA]**` for plugin-only changes. Plugin release notes include only entries with these exact tags and the Contributors section. EAP snapshots use Unreleased.
 
 ## Git
 
-- Name branches `z/camelCaseTopic`, like `z/diagnosticLevel`. Never commit directly on `main`.
-- Create feature branches with `git switch --no-track -c <feature-branch> <base-ref>`. Keep the upstream unset until the feature branch is published.
-- Publish feature branches with `git push --set-upstream <remote> HEAD:refs/heads/<feature-branch>`. The local branch and its upstream must have the same name. Feature branches must never track `main`.
-- Before any commit or push, verify the current branch, working tree, upstream, push destination, and remote URL. Pushes to `main` require explicit user authorization.
-
-## Working Style
-
-- Don't hard-wrap prose. This covers commit messages, PR descriptions, Markdown docs, and the changelog. Write each paragraph as one line.
-- Don't link to issues in changelog entries.
-- Preserve existing documentation, KDoc, explanatory comments, diagrams, and examples when refactoring. Update them alongside the implementation so they stay accurate.
-- Within each changelog section, order entries by component from core → Compiler → FIR → FIR/IR → IR → Gradle → Runtime → IDEA. Put other components afterward.
-- Tag changes shared by the compiler and the IDEA plugin with `**[core]**`. Use `**[IDEA]**` for plugin-specific changes. Plugin release notes include only entries with these exact tags and the Contributors section. EAP snapshots use Unreleased.
-- NEVER explore Gradle caches, .gradle directories, or external library internals to understand dependencies. If you need to understand an external API, ask me or check official docs via WebFetch. Do not spelunk.
-- When I explicitly tell you to skip something, leave something commented out, or not touch a specific thing - respect that completely. Do not revisit, re-enable, or re-suggest it.
-- Avoid dense expression chains with trailing Elvis fallbacks or `?: run { ... }` blocks. Prefer named local values, early returns, or small helpers when fallback logic has multiple steps.
-- Avoid large stacked boolean conditions in if statements. Split them into named boolean values that describe the actual state being checked.
-  - This applies to `if`, `else if`, `when` branches, and boolean expressions returned from functions or lambdas.
-  - Keep each condition to about two terms. Never negate a parenthesized group like `!(a && !b && !c)`. Give that group a name and negate the name.
-  - The final check should read like a sentence, like `else if (needsSharedGetter)` or `if (isShared || isReservedByChild)`.
-- Always use braces for `if` and `else` branches, including single-statement branches and Kotlin `if` expressions.
-- For dense code/logic blocks, use small comments to explain the purpose of the block and improve readability and/or extracting helper functions.
-- Separate the steps of a function body with blank lines. Don't write long runs of statements with no blank lines between them.
-  - Put a blank line after a guard clause, before a comment that starts a new step, and around a loop or a multi-line `if` or `when`.
-  - Keep a value and the check that depends on it together, like `val x = ...` then `if (x == null) { return }`. Put the blank line after the check.
-  - Put a blank line before a `return` that follows a block or several statements, and between `when` branches that are blocks.
-  - A body of two or three statements doesn't need blank lines.
-- Write direct statements. Do not use "X, not Y" framing or variants such as "not X but Y", "this isn't X, it's Y", or "X rather than Y". Omit irrelevant counterpoints. If both facts matter, state them in separate sentences. Example: "The compiler thresholds remain undecided." Check for and remove this framing from documentation, code comments, and assistant responses before delivering them.
-- Avoid bullet catalogs made of bold category labels followed by a colon and a one-line description, such as `- **Formatting:** ...`. When explaining use cases or ideas, give each a short section with a concrete example and enough prose to explain it. Use bullets for actual lists, steps, or short items that are easier to read together.
-- Avoid needless lists in prose, including comma-separated strings of technical terms. Explain what happens and why. Enumerate details only when each item matters to the reader.
-- Write comments and KDocs like you're explaining something to a colleague and use plain language. Use short plain sentences with contractions. Put one fact in each sentence. Don't chain clauses with commas, such as opening with "With a parallelism of one, reads run inline" or trailing ", at most N at a time". Don't overcorrect into terse fragments either. Keep inline comments to one sentence and skip them when the code already says it.
+- Create branches with `git switch --no-track -c <feature-branch> <base-ref>`. Use `z/camelCaseTopic` names such as `z/diagnosticLevel`. Leave the upstream unset until publication.
+- Before every commit or push, verify the current branch, working tree, upstream, push destination, and remote URL. Never commit directly on `main`. Pushes to `main` require explicit user authorization.
+- Publish with `git push --set-upstream <remote> HEAD:refs/heads/<feature-branch>`. The upstream must have the same name as the local branch. Feature branches must never track `main`.
