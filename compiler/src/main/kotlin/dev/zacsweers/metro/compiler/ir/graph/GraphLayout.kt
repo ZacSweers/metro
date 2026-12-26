@@ -279,8 +279,7 @@ private fun ValidationResult.shardBindings(
 
   val byKey = mutableMapOf<IrTypeKey, MutableList<ShardBinding>>()
   for (property in properties) {
-    val key = property.binding.typeKey
-    byKey.getOrPut(key) { mutableListOf() }.add(shardBinding(property))
+    byKey.getOrPut(property.initOrderKey) { mutableListOf() }.add(shardBinding(property))
   }
 
   // Factories that accept the canonical provider never read a converted provider.

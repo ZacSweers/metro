@@ -62,6 +62,8 @@ internal class BindingPropertyCollector(
      * GETTER properties when accessed via Provider (e.g., multibindings with factoryRefCount > 0).
      */
     val isProviderType: Boolean = propertyKind == PropertyKind.FIELD,
+    /** Shared assisted targets take the position of their first factory in dependency order. */
+    val initOrderKey: IrTypeKey = binding.typeKey,
   )
 
   data class Result(
@@ -139,12 +141,8 @@ internal class BindingPropertyCollector(
     }
   }
 
-  /**
-   * Tracks assisted-inject target bindings and their usage counts. Only targets used by multiple
-   * Assisted bindings need FIELD properties for sharing.
-   */
-  private val assistedTargetCounts =
-    LinkedHashMap<IrTypeKey, Pair<IrBinding.ConstructorInjected, Int>>()
+  /** Only factories that use an ordinary delegate can share its field. */
+  private val assistedTargetsByFactory = mutableMapOf<IrTypeKey, IrBinding.ConstructorInjected>()
 
   /**
    * Whether a provider requested repeatedly gets its own property. Forced getters build a new
@@ -411,43 +409,35 @@ internal class BindingPropertyCollector(
         .limitDepth()
     }
 
-    // Add FIELD properties for assisted-inject targets used by multiple Assisted bindings.
-    // Single-use targets don't need fields - they can be inlined.
-    // Collect these separately so we can append them to init order at the end.
-    // Iterate in reverse order to get forward topological order (dependencies before dependents),
-    // since targets were tracked during reverse topological iteration of sortedKeys.
-    val assistedTargetProperties = mutableListOf<CollectedProperty>()
-    for ([_, pair] in assistedTargetCounts.entries.toList().asReversed()) {
-      val [targetBinding, count] = pair
-      if (count > 1) {
-        val prop =
-          CollectedProperty(
-            binding = targetBinding,
-            propertyKind = PropertyKind.FIELD,
-            contextualTypeKey = targetBinding.contextualTypeKey,
-            // Assisted-inject factories don't implement Provider
-            isProviderType = false,
-          )
-        keysWithBackingProperties[targetBinding.contextualTypeKey] = prop
-        assistedTargetProperties += prop
-      }
-    }
+    val targetCounts =
+      assistedTargetsByFactory.values.groupingBy { it.typeKey }.eachCountTo(mutableMapOf())
 
-    // Build init order: iterate sorted keys and collect any properties for reachable bindings
-    // For multibindings (especially maps), there may be multiple contextual variants
+    // Multibindings can have several contextual variants for the same key.
     val collectedTypeKeys = keysWithBackingProperties.entries.groupBy { it.key.typeKey }
     val orderedProperties =
       buildList(keysWithBackingProperties.size) {
         for (key in sortedKeys) {
-          if (key in reachableKeys) {
-            collectedTypeKeys[key]?.forEach { [_, prop] -> add(prop) }
+          if (key !in reachableKeys) {
+            continue
           }
+
+          // The factory depends on the target's inputs. Its own initializer can read the target.
+          val target = assistedTargetsByFactory[key]
+          if (target != null && (targetCounts.remove(target.typeKey) ?: 0) > 1) {
+            val property =
+              CollectedProperty(
+                binding = target,
+                propertyKind = PropertyKind.FIELD,
+                contextualTypeKey = target.contextualTypeKey,
+                isProviderType = false,
+                initOrderKey = key,
+              )
+            keysWithBackingProperties[target.contextualTypeKey] = property
+            add(property)
+          }
+
+          collectedTypeKeys[key]?.forEach { [_, prop] -> add(prop) }
         }
-        // Add assisted-inject target bindings at the end.
-        // These are not in sortedKeys (they're encapsulated within Assisted bindings).
-        // They must come after their dependencies (which are in sortedKeys) are initialized.
-        // Nothing in sortedKeys depends on them since they're not in the graph.
-        addAll(assistedTargetProperties)
       }
 
     val cachedProviderContextKeys =
@@ -489,13 +479,8 @@ internal class BindingPropertyCollector(
       chunkedCollections += contextKey
     }
 
-    // Track assisted-inject target usage. Only targets used by multiple Assisted bindings
-    // need FIELD properties for sharing. Single-use targets are inlined.
-    if (binding is IrBinding.AssistedFactory) {
-      val targetBinding = binding.targetBinding
-      val targetKey = targetBinding.typeKey
-      val [existingBinding, count] = assistedTargetCounts[targetKey] ?: (targetBinding to 0)
-      assistedTargetCounts[targetKey] = existingBinding to (count + 1)
+    if (binding is IrBinding.AssistedFactory && !graph.needsSuspendImpl(binding)) {
+      assistedTargetsByFactory[binding.typeKey] = binding.targetBinding
     }
 
     // Graph extensions should never have FIELD properties - they're always scalar getters or
