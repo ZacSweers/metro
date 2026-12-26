@@ -1,0 +1,103 @@
+@DependencyGraph(scope = AppScope::class)
+interface AppGraph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : AppGraph {
+    private val provideAccountsProvider: Provider<Map<String, Int>>
+      field = provider<Provider<Map<String, Int>>, Map<String, Int>>(delegate = create(instance = <this>))
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    override val accounts: Map<String, Lazy<Int>>
+      override get(): Map<String, Lazy<Int>> {
+        return <this>.#provideAccountsProvider.invoke()
+      }
+
+    override val provider: Provider<Map<String, Lazy<Int>>>
+      override get(): Provider<Map<String, Lazy<Int>>> {
+        return <this>.#provideAccountsProvider
+      }
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): AppGraph {
+      return Impl()
+    }
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @CallableMetadata(callableName = "provideAccounts", propertyName = "", startOffset = 199, endOffset = 296, newInstanceName = "provideAccounts")
+  class ProvideAccountsMetroFactory : Factory<Map<String, Int>> {
+    private /* final field */ val instance: AppGraph = instance
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(instance: AppGraph): ProvideAccountsMetroFactory {
+        return ProvideAccountsMetroFactory(instance = instance)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun provideAccounts(instance: AppGraph): Map<String, Lazy<Int>> {
+        return instance.provideAccounts()
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(instance: AppGraph) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @SingleIn(scope = AppScope::class)
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(): Map<String, Lazy<Int>> {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): Map<String, Int> {
+      return ProvideAccountsMetroFactory/* companion */.provideAccounts(instance = <this>.#instance)
+    }
+
+  }
+
+  @Provides
+  @SingleIn(scope = AppScope::class)
+  fun provideAccounts(): Map<String, Lazy<Int>> {
+    return emptyMap<String, Lazy<Int>>()
+  }
+
+  abstract val accounts: Map<String, Lazy<Int>>
+    abstract get
+
+  abstract val provider: Provider<Map<String, Lazy<Int>>>
+    abstract get
+
+}
