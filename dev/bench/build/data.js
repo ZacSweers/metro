@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798270142780,
+  "lastUpdate": 1798272170323,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32312,6 +32312,62 @@ window.BENCHMARK_DATA = {
             "value": 11232.448,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -6.77%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "c72f795b~1",
+          "message": "[before] Avoid unnecessary providers for plain `@Provides` ",
+          "timestamp": "2026-12-26T07:15:04Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/c72f795bc2b62dfea51d9a1578a9c321467381d5"
+        },
+        "date": 1798272170323,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13390.241,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "c72f795bc2b62dfea51d9a1578a9c321467381d5",
+          "message": "[after] Avoid unnecessary providers for plain `@Provides` ",
+          "timestamp": "2026-12-26T07:15:04Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/c72f795bc2b62dfea51d9a1578a9c321467381d5"
+        },
+        "date": 1798272170324,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13019.422999999999,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -2.77%"
           }
         ]
       }
