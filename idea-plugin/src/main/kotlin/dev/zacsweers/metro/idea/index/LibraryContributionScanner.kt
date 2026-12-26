@@ -169,7 +169,7 @@ internal class LibraryContributionScanner(
     }
     val dependencies = SourceClassDependencies.Builder(pointerManager)
     val useSites =
-      sourceUseSitesByModule(project, graphs, sourceContributions, consumers).map { (module, site)
+      sourceUseSitesByModule(project, graphs, sourceContributions, consumers).map { [module, site]
         ->
         val file = site.containingFile
         dependencies.recordContext(file)

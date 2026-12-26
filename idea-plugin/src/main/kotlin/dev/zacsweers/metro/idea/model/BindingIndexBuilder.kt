@@ -54,7 +54,7 @@ internal class BindingIndexBuilder(
     val frozenBindingContainers = bindingContainers.toList()
     val frozenIncompleteClassBindings =
       buildMap(incompleteClassBindings.size) {
-        for ((module, boundaries) in incompleteClassBindings) {
+        for ([module, boundaries] in incompleteClassBindings) {
           put(module, boundaries.toMap())
         }
       }

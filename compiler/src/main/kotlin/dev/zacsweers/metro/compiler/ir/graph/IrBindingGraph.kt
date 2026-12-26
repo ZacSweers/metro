@@ -459,7 +459,7 @@ internal class IrBindingGraph(
 
   fun keeps(): Set<IrContextualTypeKey> = buildSet {
     addAll(extraKeeps.keys)
-    for ((key, reads) in sharedReads) {
+    for ([key, reads] in sharedReads) {
       if (reads.childCount > 1) {
         add(IrContextualTypeKey(key))
       }
@@ -563,7 +563,7 @@ internal class IrBindingGraph(
 
   /** A child can reuse its consumer's getter if this graph builds that consumer too. */
   private fun reserveUncoveredSharedReads(reachableKeys: Set<IrTypeKey>) {
-    sharedReads.entries.removeAll { (_, reads) ->
+    sharedReads.entries.removeAll { [_, reads] ->
       reads.consumers.all { consumer -> consumer != null && consumer in reachableKeys }
     }
     for (key in sharedReads.keys) {
@@ -734,7 +734,7 @@ internal class IrBindingGraph(
       return
     }
     val rootKeys = buildRootKeys()
-    for ((contextKey, consumers) in parentReadCandidates) {
+    for ([contextKey, consumers] in parentReadCandidates) {
       val build = ancestorBuilds[contextKey.typeKey]
       val binding = realGraph.bindings[contextKey.typeKey]
       val mayReuseChunk = binding is IrBinding.Multibinding && binding.needsChunks(options)
@@ -907,10 +907,10 @@ internal class IrBindingGraph(
         // An accessor and a callback parameter can request the same key. Merging them like any
         // other root keeps a required request from being weakened by an optional one.
         val roots = LinkedHashMap(accessors)
-        for ((key, entry) in injectors) {
+        for ([key, entry] in injectors) {
           roots.putGraphRoot(key, entry)
         }
-        for ((key, entry) in lifecycleRoots) {
+        for ([key, entry] in lifecycleRoots) {
           roots.putGraphRoot(key, entry)
         }
 
@@ -1021,7 +1021,7 @@ internal class IrBindingGraph(
               .distinctBy { it.typeKey }
           }
           val suspiciousDiagnostics = mutableListOf<MetroDiagnostic>()
-          for ((key, binding) in bindingLookup.multibindings) {
+          for ([key, binding] in bindingLookup.multibindings) {
             if (binding.declaration != null) {
               continue // Skip explicitly declared
             }
@@ -1524,17 +1524,17 @@ internal class IrBindingGraph(
     val allBindings = buildMap {
       realGraph.bindings.forEach { key, value -> put(key, value) }
       // Add cached bindings that aren't already in the graph
-      for ((bindingKey, binding) in bindingLookup.getAvailableBindings()) {
+      for ([bindingKey, binding] in bindingLookup.getAvailableBindings()) {
         @Suppress("RETURN_VALUE_NOT_USED") putIfAbsent(bindingKey, binding)
       }
       // Add multibindings that have been registered
-      for ((bindingKey, binding) in bindingLookup.multibindings) {
+      for ([bindingKey, binding] in bindingLookup.multibindings) {
         @Suppress("RETURN_VALUE_NOT_USED") putIfAbsent(bindingKey, binding)
       }
     }
 
     // Iterate through all bindings to find similar ones
-    for ((bindingKey, binding) in allBindings) {
+    for ([bindingKey, binding] in allBindings) {
       if (bindingKey.type.hasErrorTypes()) {
         // Error-typed keys can't be compared, so skip them and still report the missing binding.
         continue
@@ -1641,7 +1641,7 @@ internal class IrBindingGraph(
         .asMap()
         .entries
         .sortedBy { it.key.toString() }
-        .forEach { (_, binding) ->
+        .forEach { [_, binding] ->
           appendLine("─".repeat(50))
           appendBinding(binding, short, isNested = false)
         }
@@ -1703,7 +1703,7 @@ internal class IrBindingGraph(
       return bindingLookup.rejectsDirectMapRequest(request, source)
     }
 
-    for ((request, entry) in roots) {
+    for ([request, entry] in roots) {
       if (rejects(request)) {
         val stack = newBindingStack()
         stack.withEntry(entry) { realGraph.reportMissingBinding(request.typeKey, stack) }
@@ -1735,7 +1735,7 @@ internal class IrBindingGraph(
     adjacency: GraphAdjacency<IrTypeKey>,
   ) {
     val validateAll = metroContext.options.enableFullBindingGraphValidation
-    for ((key, diagnostic) in bindingLookup.conflictingMultibinds) {
+    for ([key, diagnostic] in bindingLookup.conflictingMultibinds) {
       if (validateAll || bindings[key] is IrBinding.Multibinding) {
         report(diagnostic, newBindingStack())
       }
@@ -1949,7 +1949,7 @@ internal class IrBindingGraph(
     val message =
       conflicts.entries
         .sortedBy { it.key }
-        .joinToString("\n\n") { (key, conflict) ->
+        .joinToString("\n\n") { [key, conflict] ->
           val text =
             DerivedBindingDiagnosticMessages.ambiguousDerivedBinding(
               key = key.render(short = true),
@@ -1984,7 +1984,7 @@ internal class IrBindingGraph(
     val message =
       conflicts.entries
         .sortedBy { it.key }
-        .joinToString("\n\n") { (key, conflict) ->
+        .joinToString("\n\n") { [key, conflict] ->
           val text =
             DerivedBindingDiagnosticMessages.derivedBindingOverlap(
               key = key.render(short = true),
@@ -2016,7 +2016,7 @@ internal class IrBindingGraph(
     val message =
       rejections.entries
         .sortedBy { it.key }
-        .joinToString("\n\n") { (key, rejection) ->
+        .joinToString("\n\n") { [key, rejection] ->
           val text =
             when (rejection.reason) {
               DivergentDerivedBinding.Reason.GROWING_KEY ->

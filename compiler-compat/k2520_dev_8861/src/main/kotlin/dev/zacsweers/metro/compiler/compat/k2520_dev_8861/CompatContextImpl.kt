@@ -63,7 +63,7 @@ public class CompatContextImpl : CompatContext by DelegateType() {
       copyParametersFrom(source)
     } else {
       val parameters =
-        substitution.entries.associate { (original, copied) ->
+        substitution.entries.associate { [original, copied] ->
           original.owner to (copied.classifierOrNull as IrTypeParameterSymbol).owner
         }
       copyParametersFrom(source, parameters)

@@ -1601,7 +1601,7 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
       )
     val index = project.service<MetroResolutionService>().awaitIndex(file)
     val graph = index.graphs.single { it.name == "AppGraph" }
-    val (child, parent) =
+    val [child, parent] =
       project.service<MetroGraphValidationService>().validateWithExtensions(file, graph).map {
         val result = it.requireCompleted()
         assertTrue(
@@ -5753,7 +5753,7 @@ class MetroGraphValidationTest : BasePlatformTestCase() {
     val index = project.service<MetroResolutionService>().awaitIndex(fileA)
     val graphs = index.graphs.filter { it.classId?.asFqNameString() == "test.AppGraph" }
     assertEquals(2, graphs.size)
-    val (graphA, graphB) = graphs
+    val [graphA, graphB] = graphs
 
     val validationService = project.service<MetroGraphValidationService>()
     val contextA = index.contextsFor(graphA).single()

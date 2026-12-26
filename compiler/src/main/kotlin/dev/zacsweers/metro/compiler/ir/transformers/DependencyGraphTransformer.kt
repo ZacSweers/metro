@@ -464,7 +464,7 @@ internal class DependencyGraphTransformer(
       // Two passes on graph extensions
       // Shallow first pass to create any keys for non-factory-returning types
       val directExtensions = mutableSetOf<IrTypeKey>()
-      for ((typeKey, accessors) in node.graphExtensions) {
+      for ([typeKey, accessors] in node.graphExtensions) {
         if (typeKey in bindingGraph) continue // Skip if already in graph
 
         for (extensionAccessor in accessors) {
@@ -511,7 +511,7 @@ internal class DependencyGraphTransformer(
         )
 
       val collectors =
-        node.graphExtensions.entries.map { (contributedGraphKey, _) ->
+        node.graphExtensions.entries.map { [contributedGraphKey, _] ->
           val contributedGraph = graphExtensionImpls.getValue(contributedGraphKey)
           val collector = UsedKeyCollector()
           val childTag = contributedGraph.kotlinFqName.shortName().asString()
@@ -559,7 +559,7 @@ internal class DependencyGraphTransformer(
     val collectors = extensions.collectors
 
     val extensionTasks =
-      node.graphExtensions.entries.mapIndexed { index, (key, accessors) ->
+      node.graphExtensions.entries.mapIndexed { index, [key, accessors] ->
         ExtensionValidationTask(
           contributedGraphKey = key,
           contributedGraph = graphExtensionImpls.getValue(key),
@@ -618,7 +618,7 @@ internal class DependencyGraphTransformer(
         bindingGraph.reserveContextKey(contextKey)
       }
 
-      for ((key, consumers) in task.sharedReads) {
+      for ([key, consumers] in task.sharedReads) {
         bindingGraph.reserveSharedRead(key, consumers)
       }
     }

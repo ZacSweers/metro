@@ -172,7 +172,7 @@ internal class SourceClassBindingPostProcessor(
         sourceDeclarations += it to identity.virtualFile
       }
     }
-    previous?.useSites?.forEach { (identity, sites) -> useSites[identity] = LinkedHashMap(sites) }
+    previous?.useSites?.forEach { [identity, sites] -> useSites[identity] = LinkedHashMap(sites) }
     previous?.boundaryRequests?.forEach { boundaries[it.id] = it }
     budget =
       ClassBindingExpansionBudget(classBindings.keys, sourceDeclarations.size, previous?.budget)
@@ -311,7 +311,7 @@ internal class SourceClassBindingPostProcessor(
         ClassBindingIdentity,
         Map<KaModule, SmartPsiElementPointer<out KtElement>>,
       >()
-    for ((identity, modules) in useSites) {
+    for ([identity, modules] in useSites) {
       ProgressManager.checkCanceled()
       sites[identity] = Collections.unmodifiableMap(LinkedHashMap(modules))
     }

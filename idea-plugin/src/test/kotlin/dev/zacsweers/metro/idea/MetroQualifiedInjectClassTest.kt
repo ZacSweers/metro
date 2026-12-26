@@ -69,7 +69,7 @@ class MetroQualifiedInjectClassTest : BasePlatformTestCase() {
 
   /** The sealed bindings by short key, like `@Chosen Engine`. */
   private fun KaGraphValidationResult.Completed.bindingsByKey(): Map<String, KaBinding> {
-    return bindings.asMap().mapKeys { (key, _) -> key.render(short = true) }
+    return bindings.asMap().mapKeys { [key, _] -> key.render(short = true) }
   }
 
   private fun KaGraphValidationResult.Completed.binding(key: String): KaBinding {

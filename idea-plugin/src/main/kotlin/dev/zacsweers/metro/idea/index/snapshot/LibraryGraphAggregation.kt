@@ -43,7 +43,7 @@ internal fun combineGraphInterfaceOverlays(
   if (sourceChildren.isEmpty) return binaryInterfaces
   if (binaryInterfaces.isEmpty) return sourceChildren
   val interfaces = sourceChildren.interfacesByGraph.toMutableMap()
-  for ((graphId, additions) in binaryInterfaces.interfacesByGraph) {
+  for ([graphId, additions] in binaryInterfaces.interfacesByGraph) {
     ProgressManager.checkCanceled()
     interfaces[graphId] = interfaces[graphId].orEmpty() + additions
   }

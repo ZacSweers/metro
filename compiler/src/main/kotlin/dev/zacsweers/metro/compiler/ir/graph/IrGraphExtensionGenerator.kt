@@ -52,7 +52,7 @@ internal class IrGraphExtensionGenerator(
   /** Declare every child before resolution starts walking the parent's declarations. */
   context(traceScope: TraceScope)
   fun declareExtensions(): Map<IrTypeKey, IrClass> =
-    parent.graphExtensions.mapValues { (key, accessors) ->
+    parent.graphExtensions.mapValues { [key, accessors] ->
       declareExtension(key, accessors.first())
     }
 

@@ -426,7 +426,7 @@ private fun KaBinding.isPriorityEligibleContribution(): Boolean {
 
 private fun <K, V> Map<K, MutableList<V>>.freezeListMap(): Map<K, List<V>> {
   return buildMap(size) {
-    for ((key, values) in this@freezeListMap) {
+    for ([key, values] in this@freezeListMap) {
       put(key, values.toList())
     }
   }

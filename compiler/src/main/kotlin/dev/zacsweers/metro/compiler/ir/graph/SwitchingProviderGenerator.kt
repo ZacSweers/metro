@@ -348,7 +348,7 @@ internal class SwitchingProviderGenerator(
     val bindingGroups =
       switchingBindings
         .groupBy { it.id / chunkSize }
-        .map { (selector, bindings) -> SwitchingBindingGroup(selector, bindings) }
+        .map { [selector, bindings] -> SwitchingBindingGroup(selector, bindings) }
         .sortedBy { it.selector }
 
     val invokeNameAllocator =

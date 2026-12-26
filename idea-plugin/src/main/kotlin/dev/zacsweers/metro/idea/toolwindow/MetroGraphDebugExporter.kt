@@ -719,7 +719,7 @@ private fun safeOptions(options: MetroOptions): String {
   val encoded = debugOptionsJson.encodeToJsonElement(serializer, options).jsonObject
   val values =
     encoded
-      .mapValues { (name, value) ->
+      .mapValues { [name, value] ->
         val optionDescriptor = descriptor.getElementDescriptor(descriptor.getElementIndex(name))
         when {
           value == JsonNull -> value

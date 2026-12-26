@@ -685,7 +685,7 @@ internal class BindingIndex private constructor(data: FrozenBindingIndexData) {
           buildSet {
             for ((index, contribution) in byId[id].orEmpty().withIndex()) {
               checkCanceledEvery(index)
-              for ((scope, targets) in contribution.replacementsByScope) {
+              for ([scope, targets] in contribution.replacementsByScope) {
                 if (scope in scopes) {
                   addAll(targets)
                 }
@@ -2387,7 +2387,7 @@ internal class ConsumerResolution(
       uniformBindings = emptyList()
       emptyContexts = emptySet()
     } else if (perContext.size == 1) {
-      val (context, bindings) = perContext.entries.single()
+      val [context, bindings] = perContext.entries.single()
       val distinctBindings = bindings.distinct()
       candidateBindings = index.distinctBindingDeclarations(distinctBindings)
       uniformBindings = distinctBindings

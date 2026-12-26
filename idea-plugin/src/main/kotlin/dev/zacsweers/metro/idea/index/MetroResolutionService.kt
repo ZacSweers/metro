@@ -874,7 +874,7 @@ private constructor(
     if (available <= 0) return
     val requests = pendingFilePresentationRequests.entries.iterator()
     while (requests.hasNext() && available > 0) {
-      val (key, index) = requests.next()
+      val [key, index] = requests.next()
       if (!isPresentationIndexPublished(index)) {
         requests.remove()
         continue
@@ -957,7 +957,7 @@ private constructor(
     var available = availableSlots
     val requests = pendingFilePresentationAnchorRequests.entries.iterator()
     while (requests.hasNext() && available > 0) {
-      val (key, request) = requests.next()
+      val [key, request] = requests.next()
       if (!isPresentationBundlePublished(request.index, key, request.baseBundle)) {
         requests.remove()
         continue
@@ -1385,7 +1385,7 @@ private constructor(
       val key = SnapshotKey(snapshotBuilder.fingerprintFor(state), resolveFromLibraries)
       modulesByKey.getOrPut(key) { mutableListOf() } += module
     }
-    return modulesByKey.map { (key, groupedModules) ->
+    return modulesByKey.map { [key, groupedModules] ->
       ResolutionSnapshotTarget(key, groupedModules)
     }
   }
@@ -1406,7 +1406,7 @@ private constructor(
     requests: Map<Module, PendingIndexBuild>,
     manualRequest: ManualRefreshHandle?,
   ) {
-    for ((module, request) in requests) {
+    for ([module, request] in requests) {
       val existing = pendingBuilds[module]
       if (existing == null) {
         pendingBuilds[module] = request
@@ -1523,13 +1523,13 @@ private constructor(
     filePresentationBundles.keys.removeIf { key -> key.generationToken !in activeTokens }
     val builds = filePresentationBuilds.entries.iterator()
     while (builds.hasNext()) {
-      val (key, attempt) = builds.next()
+      val [key, attempt] = builds.next()
       if (key.generationToken in activeTokens) continue
       attempt.job.cancel()
     }
     val anchorBuilds = filePresentationAnchorBuilds.entries.iterator()
     while (anchorBuilds.hasNext()) {
-      val (key, attempt) = anchorBuilds.next()
+      val [key, attempt] = anchorBuilds.next()
       if (key.generationToken in activeTokens) continue
       attempt.job.cancel()
     }
@@ -2149,7 +2149,7 @@ private constructor(
     declarationAnchorSignatures.compute(generationToken) { _, existing ->
       val merged = existing.orEmpty().toMutableMap()
       val conflicts = mutableSetOf<BindingIndex.SourcePointerIdentity>()
-      for ((identity, signature) in captured) {
+      for ([identity, signature] in captured) {
         ProgressManager.checkCanceled()
         val previous = merged.putIfAbsent(identity, signature)
         if (previous != null && previous != signature) conflicts += identity
@@ -2188,7 +2188,7 @@ private constructor(
 
   /** Ordered scan collection preserves the baselines used by later PSI change classification. */
   private fun mergeSharedDeclarationFingerprints(captured: Map<VirtualFile, String>) {
-    for ((file, fingerprint) in captured) {
+    for ([file, fingerprint] in captured) {
       sharedDeclarationFingerprints.putIfAbsent(file, fingerprint)
     }
   }
@@ -2457,7 +2457,7 @@ private constructor(
         }
         expandedFiles
       }
-    for ((virtualFile, change) in files) {
+    for ([virtualFile, change] in files) {
       ProgressManager.checkCanceled()
       classifyFileChange(virtualFile, change, state, result)
     }
@@ -2643,7 +2643,7 @@ private constructor(
   }
 
   private fun applyClassifiedPsiChanges(classified: ClassifiedPsiChanges) {
-    for ((file, fingerprint) in classified.fingerprints) {
+    for ([file, fingerprint] in classified.fingerprints) {
       if (fingerprint == null) {
         sharedDeclarationFingerprints.remove(file)
       } else {
@@ -3190,7 +3190,7 @@ private class PendingPsiChanges(
 
   /** Ingress owns each batch until drain transfers it to the coordinator. */
   fun mergeInPlace(added: PendingPsiChanges) {
-    for ((file, change) in added.files) {
+    for ([file, change] in added.files) {
       files[file] = files[file]?.merge(change) ?: change
     }
 

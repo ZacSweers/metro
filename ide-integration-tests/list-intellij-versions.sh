@@ -11,6 +11,7 @@ if [[ "${1:-}" == "--all" ]]; then
   SHOW_ALL=true
 fi
 
+VERSIONS_FILE="$(dirname "$0")/ide-versions.txt"
 API_BASE="https://data.services.jetbrains.com/products/releases?code=IU"
 
 echo "Fetching IntelliJ IDEA Ultimate releases..."
@@ -31,16 +32,41 @@ print_channel() {
   echo "## $display_name"
   echo ""
 
-  # Parse JSON: extract version and build for each release.
-  # The API returns {"IU": [{...}, ...]}. We extract version+build pairs.
   local items
-  items=$(echo "$api_response" | python3 -c "
-import json, sys
-data = json.load(sys.stdin)
-releases = data.get('IIU', [])[:${count}]
-for r in releases:
-    print(f\"{r['version']}\t{r['build']}\t{r.get('date', 'unknown')}\")
-" 2>/dev/null) || {
+  items=$(python3 -c '
+import json
+import sys
+from pathlib import Path
+
+channel, limit, versions_file = sys.argv[1:]
+limit = int(limit)
+releases = json.load(sys.stdin)["IIU"]
+
+def branch(version):
+    return tuple(version.split(".")[:2])
+
+if channel == "release" and releases:
+    # Keep new stable branches discoverable before they enter the test matrix.
+    supported = {branch(releases[0]["version"])}
+    for line in Path(versions_file).read_text().splitlines():
+        coordinate = line.split("#", 1)[0].strip()
+        if coordinate.startswith("IU:") and coordinate.count(":") == 1:
+            supported.add(branch(coordinate[3:]))
+
+    # JetBrains lists the newest releases first within each branch.
+    seen = dict.fromkeys(supported, 0)
+    selected = []
+    for release in releases:
+        key = branch(release["version"])
+        if key in seen and seen[key] < limit:
+            seen[key] += 1
+            selected.append(release)
+else:
+    selected = releases[:limit]
+
+for release in selected:
+    print(release["version"], release["build"], release.get("date", "unknown"), sep="\t")
+' "$type" "$count" "$VERSIONS_FILE" <<< "$api_response") || {
     echo "  (failed to parse response)"
     echo ""
     return

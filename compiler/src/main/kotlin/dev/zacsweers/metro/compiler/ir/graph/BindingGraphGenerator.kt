@@ -571,7 +571,7 @@ internal class BindingGraphGenerator(
       }
 
       // Register optional bindings for lazy creation (only when accessed)
-      for ((optionalKey, callables) in allOptionalKeys) {
+      for ([optionalKey, callables] in allOptionalKeys) {
         for (callable in callables) {
           bindingLookup.registerOptionalBinding(optionalKey, callable)
         }
@@ -583,13 +583,13 @@ internal class BindingGraphGenerator(
       // If it's a contributed graph, add an alias for the parent types since that's what
       // bindings will look for. i.e. LoggedInGraphImpl -> LoggedInGraph + supertypes
       // (Already collected in single pass via collectInheritedData)
-      for ((parentTypeKey, aliasedTypeKey) in inheritedData.supertypeAliases) {
+      for ([parentTypeKey, aliasedTypeKey] in inheritedData.supertypeAliases) {
         @Suppress("RETURN_VALUE_NOT_USED")
         superTypeToAlias.putIfAbsent(parentTypeKey, aliasedTypeKey)
       }
 
       // Now that we've processed all supertypes/aliases
-      for ((superTypeKey, aliasedType) in superTypeToAlias) {
+      for ([superTypeKey, aliasedType] in superTypeToAlias) {
         // We may have already added a `@Binds` declaration explicitly, this is ok!
         // We don't double-add if it's already in the lookup, which can be the case for graph nodes
         // TODO warning?
@@ -669,7 +669,7 @@ internal class BindingGraphGenerator(
     }
 
     trace("Process extensions") {
-      for ((key, accessors) in node.graphExtensions) {
+      for ([key, accessors] in node.graphExtensions) {
         accessors.forEach { accessor ->
           val shouldAddBinding =
             accessor.isFactory &&
@@ -703,7 +703,7 @@ internal class BindingGraphGenerator(
       // TODO try to make accessors in this single-pass
       // Only add it if it's a directly included node. Indirect will be propagated by metro
       // accessors
-      for ((depNodeKey, depNode) in node.includedGraphNodes) {
+      for ([depNodeKey, depNode] in node.includedGraphNodes) {
         // Only add accessors for included types
         depNode.accessors.forEach { (contextualTypeKey, getter, _) ->
           // Add a ref to the included graph if not already present
@@ -764,7 +764,7 @@ internal class BindingGraphGenerator(
         }
 
         val parentKeysByClass = mutableMapOf<IrClass, IrTypeKey>()
-        for ((parentKey, parentNode) in node.allParentGraphs) {
+        for ([parentKey, parentNode] in node.allParentGraphs) {
           trace("Process parent ${parentNode.metroGraphOrFail.name}") {
             val parentNodeClass = parentNode.sourceGraph.metroGraphOrFail
 
@@ -1003,7 +1003,7 @@ internal class BindingGraphGenerator(
     val multibindsDeclarationDepths = mutableMapOf<IrTypeKey, Int>()
     var depth = 0
 
-    for ((typeKey, extendedNode) in node.allParentGraphs) {
+    for ([typeKey, extendedNode] in node.allParentGraphs) {
       depth++
       val isDynamicParent =
         extendedNode is GraphNode.Local && extendedNode.dynamicTypeKeys.isNotEmpty()
@@ -1023,7 +1023,7 @@ internal class BindingGraphGenerator(
       // Collect provider factories (non-scoped, not already collected from a closer parent).
       // Skip @GraphPrivate factories — private contributions should not leak to child graphs.
       // Dynamic parent bindings take precedence over keys collected up-chain so they can override.
-      for ((key, factories) in extendedNode.providerFactories) {
+      for ([key, factories] in extendedNode.providerFactories) {
         if (
           key in alreadyCollectedKeys && !(isDynamicParent && key in extendedNode.dynamicTypeKeys)
         ) {
@@ -1091,7 +1091,7 @@ internal class BindingGraphGenerator(
       // Private result keys aren't visible to child graphs.
       // Public binds of private sources are resolved through the parent context.
       // Dynamic parent bindings take precedence over keys collected up-chain.
-      for ((key, callables) in extendedNode.bindsCallables) {
+      for ([key, callables] in extendedNode.bindsCallables) {
         if (
           key in alreadyCollectedKeys && !(isDynamicParent && key in extendedNode.dynamicTypeKeys)
         ) {
@@ -1160,7 +1160,7 @@ internal class BindingGraphGenerator(
       }
 
       // Collect optional keys.
-      for ((optKey, callables) in extendedNode.optionalKeys) {
+      for ([optKey, callables] in extendedNode.optionalKeys) {
         for (callable in callables) {
           if (callable.callableMetadata.annotations.isGraphPrivate) continue
           optionalKeys.getOrPut(optKey) { mutableSetOf() }.add(callable)

@@ -80,7 +80,7 @@ internal class MetroGraphValidationService(
 
       val updated = LinkedHashMap(entries)
       var changed = false
-      for ((path, entry) in bundle.entries) {
+      for ([path, entry] in bundle.entries) {
         val current = updated[path]
         if (current != null && current.runVersion > entry.runVersion) continue
         updated.remove(path)
@@ -441,7 +441,7 @@ internal class MetroGraphValidationService(
       val childResult = validate(child, workspace, operation)
       when (childResult) {
         is KaGraphValidationResult.Completed -> {
-          for ((reservedKey, binding) in childResult.parentReservations) {
+          for ([reservedKey, binding] in childResult.parentReservations) {
             reservations +=
               ReservedParentKey(reservedKey, childResult.context.graph.pointer, binding)
           }

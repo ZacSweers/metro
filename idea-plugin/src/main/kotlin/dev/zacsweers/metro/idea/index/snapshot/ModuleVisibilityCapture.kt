@@ -55,7 +55,7 @@ internal class ModuleVisibilityCapture(private val project: Project) {
 
     val owners = linkedMapOf<VirtualFile, ModuleFileOwner>()
     val moduleRepresentatives = linkedMapOf<KaModule, PsiElement>()
-    for ((file, element) in representatives) {
+    for ([file, element] in representatives) {
       ProgressManager.checkCanceled()
       val module = KaModuleProvider.getModule(project, element, useSiteModule = null)
       // Moving a file can change visibility without changing roots or its modification stamp.
@@ -63,7 +63,7 @@ internal class ModuleVisibilityCapture(private val project: Project) {
       moduleRepresentatives.putIfAbsent(module, element)
     }
     val daggerInterop = linkedMapOf<KaModule, Boolean>()
-    for ((module, element) in moduleRepresentatives) {
+    for ([module, element] in moduleRepresentatives) {
       ProgressManager.checkCanceled()
       daggerInterop[module] = element.metroIdeState().options.enableDaggerAnvilInterop
     }
@@ -97,18 +97,18 @@ internal class ModuleVisibilityCapture(private val project: Project) {
     val fileOrdinals = linkedMapOf<VirtualFile, FileOrdinal>()
     val moduleIds = linkedMapOf<KaModule, ModuleViewId>()
     val moduleByFile = linkedMapOf<VirtualFile, ModuleViewId>()
-    for ((file, owner) in key.owners) {
+    for ([file, owner] in key.owners) {
       ProgressManager.checkCanceled()
       fileOrdinals[file] = FileOrdinal(fileOrdinals.size)
       moduleByFile[file] = moduleIds.getOrPut(owner.module) { ModuleViewId(moduleIds.size) }
     }
     val fileOrdinalTable = FileOrdinalTable.freeze(fileOrdinals)
     val moduleViews = linkedMapOf<ModuleViewId, BindingIndexModuleView>()
-    for ((module, moduleId) in moduleIds) {
+    for ([module, moduleId] in moduleIds) {
       ProgressManager.checkCanceled()
       val scope = KaResolutionScope.forModule(module)
       val visibleFiles = BooleanArray(fileOrdinalTable.size)
-      for ((file, element) in representatives) {
+      for ([file, element] in representatives) {
         ProgressManager.checkCanceled()
         if (scope.contains(element)) {
           visibleFiles[fileOrdinalTable.getValue(file).value] = true

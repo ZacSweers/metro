@@ -92,7 +92,7 @@ private fun StringBuilder.renderAsAnnotation(
       separator = ", ",
       prefix = "(",
       postfix = ")",
-    ) { (name, arg) ->
+    ) { [name, arg] ->
       append(name)
       append("=")
       renderAsAnnotationArgument(arg, session, typeResolver, simple)

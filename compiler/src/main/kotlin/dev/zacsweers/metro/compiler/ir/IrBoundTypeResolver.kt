@@ -122,7 +122,7 @@ internal class IrBoundTypeResolver(
     caller: IrDeclarationWithName,
     supertypes: Map<IrType, IrClass>,
   ): IrTypeKey? {
-    for ((_, supertypeClass) in supertypes) {
+    for ([_, supertypeClass] in supertypes) {
       val bindingTypeKey = defaultBindingLookup.lookupBinding(caller, supertypeClass) ?: continue
       return bindingTypeKey
     }

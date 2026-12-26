@@ -551,7 +551,7 @@ internal class InjectedClassTransformer(
         )
       val constructorParametersToFields =
         constructorFields.entries.withIndex().associate { (index, pair) ->
-          val (_, field) = pair
+          val [_, field] = pair
           constructorParameters.regularParameters[index] to field
         }
 

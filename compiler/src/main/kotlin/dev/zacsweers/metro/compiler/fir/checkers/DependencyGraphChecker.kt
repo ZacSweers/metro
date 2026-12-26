@@ -242,7 +242,7 @@ internal object DependencyGraphChecker : FirClassChecker(MppCheckerKind.Common) 
     // Check supertype extensions
     if (graphExtensionFactorySupertypes.isNotEmpty()) {
       fun validateGraphExtensions() {
-        for ((supertypeRef, graphExtensionFactoryClass) in graphExtensionFactorySupertypes) {
+        for ([supertypeRef, graphExtensionFactoryClass] in graphExtensionFactorySupertypes) {
           // Top-level @GraphExtension.Factory classes have no containing class. That's already
           // reported by DependencyGraphCreatorChecker; skip rather than crashing here.
           val graphExtensionClass =

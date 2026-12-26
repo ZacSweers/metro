@@ -298,7 +298,7 @@ internal class LibraryIndexPostProcessor(
             continue
           }
           if (!requestingModules.isNullOrEmpty()) {
-            for ((module, pointer) in requestingModules) {
+            for ([module, pointer] in requestingModules) {
               val context = pointer.element ?: continue
               context.containingFile?.let { dependencies.recordContext(it) }
               seeds += LibraryBindingSeed(binding, module, pointer, needsExpansion = true)
@@ -312,7 +312,7 @@ internal class LibraryIndexPostProcessor(
         continue
       }
 
-      for ((module, context) in useSites) {
+      for ([module, context] in useSites) {
         ProgressManager.checkCanceled()
         val availability = binding.hintAvailability
         if (availability != null && !availability.isVisibleFrom(module)) {
@@ -475,7 +475,7 @@ private class ConsumerOwnershipBuilder(
       val graphId = consumer.graphId ?: continue
       consumersByGraphId.getOrPut(graphId) { mutableListOf() } += consumer
     }
-    for ((graphId, consumers) in consumersByGraphId) {
+    for ([graphId, consumers] in consumersByGraphId) {
       ProgressManager.checkCanceled()
       val graph = graphsById[graphId]
       if (graph == null) {
@@ -535,7 +535,7 @@ private class ConsumerOwnershipBuilder(
         }
       }
     }
-    return pointers.mapValues { (_, values) -> values.toList() }
+    return pointers.mapValues { [_, values] -> values.toList() }
   }
 
   private fun ownerPointers(

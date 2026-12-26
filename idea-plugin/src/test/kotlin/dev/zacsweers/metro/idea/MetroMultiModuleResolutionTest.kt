@@ -971,7 +971,7 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
         "repro.api.BaseLoginGraph?" to "provideBaseLoginGraph",
         "repro.api.BaseAccountUserGraph?" to "provideBaseAccountUserGraph",
       )
-    for ((key, name) in expectedProviders) {
+    for ([key, name] in expectedProviders) {
       val binding = resolved.getValue(key)
       assertTrue(binding.toString(), binding is KaBinding.Provided)
       assertEquals(implementationFile.virtualFile, binding.pointer.virtualFile)
@@ -2317,7 +2317,7 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
     val id = ClassId.topLevel(FqName("shared.Route"))
 
     // Call the Java fallback directly so a successful UAST lookup can't mask a scope leak.
-    for ((module, use) in uses) {
+    for ([module, use] in uses) {
       val defaultValue = allowAnalysisOnEdt {
         analyze(use) {
           val type = checkNotNull(findJavaAnnotationClass(id))

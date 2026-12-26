@@ -335,7 +335,7 @@ class MetroSnapshotRetryTest : BasePlatformTestCase() {
         runInEdtAndWait { runWriteAction {} }
         val prepared = awaitPreparation(preparation)
         assertEquals(gate.firstReads.keys, gate.interrupted)
-        for ((readFile, cached) in gate.firstReads) {
+        for ([readFile, cached] in gate.firstReads) {
           assertSame(cached, prepared.source!!.shards[readFile])
           val attempts = gate.reads.filter { it.first == readFile }
           assertTrue("Expected a retry for ${readFile.name}", attempts.size >= 2)

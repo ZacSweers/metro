@@ -936,7 +936,7 @@ private class CircuitIrFactoryTransformer(
     val allParams = buildMap {
       putAll(capturedParams)
       val parametersByName = function.regularParameters.associateBy { it.name }
-      for ((sourceName, parameterName) in parameterBindings) {
+      for ([sourceName, parameterName] in parameterBindings) {
         put(sourceName, parametersByName.getValue(parameterName))
       }
     }

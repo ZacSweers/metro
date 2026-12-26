@@ -60,7 +60,10 @@ print_channel() {
   echo "## $display_name"
   echo ""
 
-  items=$(echo "$all_items" | grep "^${channel}	" | head -n "$count")
+  local items
+  items=$(awk -F '\t' -v channel="$channel" -v count="$count" '
+    $1 == channel && ++seen <= count
+  ' <<< "$all_items")
 
   if [[ -z "$items" ]]; then
     echo "  (none found)"
@@ -102,5 +105,6 @@ else
 fi
 
 print_channel "Release" "Stable" "$count"
+print_channel "Patch" "Patch" "$count"
 print_channel "RC" "Release Candidate" "$count"
 print_channel "Canary" "Canary" "$count"

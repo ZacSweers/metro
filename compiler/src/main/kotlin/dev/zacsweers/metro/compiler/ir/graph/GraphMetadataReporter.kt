@@ -193,7 +193,7 @@ internal class GraphMetadataReporter(
         put(
           "includedGraphs",
           buildJsonArray {
-            for ((key, includedNode) in node.includedGraphNodes) {
+            for ([key, includedNode] in node.includedGraphNodes) {
               add(
                 buildJsonObject {
                   put("key", JsonPrimitive(key.identity.encoded))

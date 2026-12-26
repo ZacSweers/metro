@@ -239,7 +239,7 @@ internal class MetroValidationResultTreeStructure(private val project: Project) 
     val displayed = resultsByPath ?: return false
     val retainedByPath = retainedResults.associateBy { it.result.context.path }
     var changed = false
-    val updated = displayed.mapValues { (path, cached) ->
+    val updated = displayed.mapValues { [path, cached] ->
       val retained = retainedByPath[path]
       val isSameResult = retained?.result === cached.result
       val stale = !isSameResult || retained.stale

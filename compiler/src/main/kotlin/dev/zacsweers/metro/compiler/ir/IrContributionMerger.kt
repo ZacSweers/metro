@@ -274,7 +274,7 @@ internal class IrContributionMerger(
               if (reports != null) mutableMapOf<ClassId, ClassId>() else null
 
             // Check regular contributions (with nested `MetroContribution` classes)
-            for ((contributionClassId, contributions) in allContributions) {
+            for ([contributionClassId, contributions] in allContributions) {
               // Get the actual contribution class (nested `MetroContribution`)
               val contributionClass = contributions.firstOrNull()?.rawTypeOrNull()
               if (contributionClass != null) {
@@ -297,7 +297,7 @@ internal class IrContributionMerger(
             }
 
             // Also check binding containers (e.g., @ContributesTo classes)
-            for ((containerClassId, containerClass) in bindingContainers) {
+            for ([containerClassId, containerClass] in bindingContainers) {
               val originChain = containerClass.originClassIdChain(callingDeclaration)
               for (originClassId in originChain) {
                 originToContributions.getAndAdd(originClassId, containerClassId)
@@ -311,7 +311,7 @@ internal class IrContributionMerger(
             // Also check direct supertype contributions. In IR-only mode, @ContributesTo
             // interfaces can be added both as direct graph supertypes and as binding containers.
             // Replacements/exclusions need to prune both views of the same source interface.
-            for ((externalClassId, externalClass) in directSupertypes) {
+            for ([externalClassId, externalClass] in directSupertypes) {
               val originChain = externalClass.originClassIdChain(callingDeclaration)
               for (originClassId in originChain) {
                 originToContributions.getAndAdd(originClassId, externalClassId)
@@ -390,20 +390,20 @@ internal class IrContributionMerger(
       // Supertype chunking distinguishes native markers from raw supertypes by annotation.
       val combinedSupertypes =
         sortedSetOf<IrType>(compareBy { it.rawType().classIdOrFail.toString() })
-      for ((id, contributions) in scopedContributions.allContributions) {
+      for ([id, contributions] in scopedContributions.allContributions) {
         if (id !in plan.removed) {
           combinedSupertypes.addAll(contributions)
         }
       }
 
-      for ((id, irClass) in scopedContributions.directSupertypes) {
+      for ([id, irClass] in scopedContributions.directSupertypes) {
         if (id !in plan.removed) {
           combinedSupertypes.add(irClass.defaultType)
         }
       }
 
       val bindingContainers = sortedMapOf<ClassId, IrClass>(compareBy { it.toString() })
-      for ((id, container) in scopedContributions.bindingContainers) {
+      for ([id, container] in scopedContributions.bindingContainers) {
         if (id !in plan.removed) {
           bindingContainers[id] = container
         }
@@ -540,19 +540,19 @@ internal class IrContributionMerger(
     }
 
     // The contributing class owns the annotations on each nested MetroContribution marker.
-    for ((id, contributions) in allContributions) {
+    for ([id, contributions] in allContributions) {
       if (id in survivors) {
         contributions.firstOrNull()?.rawTypeOrNull()?.parentAsClass?.let(::collect)
       }
     }
 
-    for ((id, container) in bindingContainers) {
+    for ([id, container] in bindingContainers) {
       if (id in survivors) {
         collect(container)
       }
     }
 
-    for ((id, supertype) in directSupertypes) {
+    for ([id, supertype] in directSupertypes) {
       if (id in survivors) {
         collect(supertype)
       }
@@ -560,7 +560,7 @@ internal class IrContributionMerger(
 
     // Generated provider containers carry @Origin. The graph owns the lookup when the original
     // @ContributesBinding declaration comes from a dependency.
-    for ((id, container) in bindingContainers) {
+    for ([id, container] in bindingContainers) {
       if (id !in survivors) {
         continue
       }

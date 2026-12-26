@@ -3556,7 +3556,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
           "propertyQualified" to ("@Named(name = \"property\") String" to "propertyProvider"),
           "unqualified" to ("String" to "unqualifiedProvider"),
         )
-      for ((name, expectation) in expected) {
+      for ([name, expectation] in expected) {
         val accessor =
           index.accessorsFor(query).single {
             (it.pointer.element as? KtNamedDeclaration)?.name == name
@@ -3605,7 +3605,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
           "inherited" to ("@Named(name = \"inherited\") String" to "inheritedProvider"),
           "unqualified" to ("String" to "unqualifiedProvider"),
         )
-      for ((name, expectation) in expected) {
+      for ([name, expectation] in expected) {
         val accessor =
           index.accessorsFor(query).single {
             (it.pointer.element as? KtNamedDeclaration)?.name == name
@@ -3655,7 +3655,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
           "contributed" to ("@Named(name = \"contributed\") String" to "contributedProvider"),
           "unqualified" to ("String" to "unqualifiedProvider"),
         )
-      for ((name, expectation) in expected) {
+      for ([name, expectation] in expected) {
         val accessor =
           index.accessorsFor(query).single {
             (it.pointer.element as? KtNamedDeclaration)?.name == name
@@ -8489,13 +8489,13 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
     assertEquals(setOf("RealThing", "OtherThing"), bindings.map { it.implementationName }.toSet())
     val resolutionByParent =
-      index.resolveConsumer(accessor).perContext.mapKeys { (context, _) -> context.chain[1].name }
+      index.resolveConsumer(accessor).perContext.mapKeys { [context, _] -> context.chain[1].name }
     assertEquals(
       mapOf(
         "ParentGraph" to listOf("RealThing"),
         "OtherParentGraph" to listOf("OtherThing"),
       ),
-      resolutionByParent.mapValues { (_, parentBindings) ->
+      resolutionByParent.mapValues { [_, parentBindings] ->
         parentBindings.map { it.implementationName }
       },
     )
@@ -9986,7 +9986,7 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     }
 
     fun implementationsByGraph(resolution: ConsumerResolution): Map<String?, List<String?>> {
-      return resolution.perContext.entries.associate { (context, bindings) ->
+      return resolution.perContext.entries.associate { [context, bindings] ->
         context.graph.name to bindings.map { it.implementationName }
       }
     }

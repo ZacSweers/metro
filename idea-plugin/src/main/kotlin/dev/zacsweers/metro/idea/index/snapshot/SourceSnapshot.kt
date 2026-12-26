@@ -128,11 +128,11 @@ internal class SourceSnapshotTransaction(private val previous: SourceSnapshot? =
     val previousOwners = previous?.dependencyOwners ?: PartitionedFileMap.empty()
     val previousSharedOwners = previous?.sharedDeclarationOwners ?: PartitionedFileMap.empty()
     val ownerUpdates = linkedMapOf<VirtualFile, Set<VirtualFile>?>()
-    for ((file, owners) in ownerChanges) {
+    for ([file, owners] in ownerChanges) {
       ownerUpdates[file] = owners?.toSet()
     }
     val sharedOwnerUpdates = linkedMapOf<VirtualFile, Set<VirtualFile>?>()
-    for ((file, owners) in sharedOwnerChanges) {
+    for ([file, owners] in sharedOwnerChanges) {
       sharedOwnerUpdates[file] = owners?.toSet()
     }
     val shards = previousShards.withChanges(shardChanges)
@@ -140,7 +140,7 @@ internal class SourceSnapshotTransaction(private val previous: SourceSnapshot? =
     val sharedOwners = previousSharedOwners.withChanges(sharedOwnerUpdates)
 
     val existingOrder = previous?.shardOrder.orEmpty()
-    val membershipChanged = shardChanges.any { (file, updated) ->
+    val membershipChanged = shardChanges.any { [file, updated] ->
       val existed = previous?.shards?.get(file) != null
       existed != (updated != null)
     }
@@ -152,7 +152,7 @@ internal class SourceSnapshotTransaction(private val previous: SourceSnapshot? =
           for (file in existingOrder) {
             if (file in shards) add(file)
           }
-          for ((file, shard) in shardChanges) {
+          for ([file, shard] in shardChanges) {
             if (shard != null && previous?.shards?.get(file) == null) add(file)
           }
         }
@@ -164,7 +164,7 @@ internal class SourceSnapshotTransaction(private val previous: SourceSnapshot? =
       sourceModulesMayHaveChanged ||
         previous == null ||
         !previous.classBindingDependencies.isCurrent() ||
-        shardChanges.any { (file, updated) ->
+        shardChanges.any { [file, updated] ->
           sourceLibraryInputsChanged(previous.shards[file], updated)
         }
     val librarySummary = if (!libraryInputsChanged) previousSummary else null
@@ -223,7 +223,7 @@ private constructor(private val buckets: Array<Map<VirtualFile, V>?>) {
     if (changes.isEmpty()) return this
 
     val changedBuckets = mutableMapOf<Int, LinkedHashMap<VirtualFile, V>>()
-    for ((file, value) in changes) {
+    for ([file, value] in changes) {
       val index = bucketIndex(file)
       val bucket = changedBuckets.getOrPut(index) { LinkedHashMap(buckets[index].orEmpty()) }
       if (value == null) {
@@ -233,7 +233,7 @@ private constructor(private val buckets: Array<Map<VirtualFile, V>?>) {
       }
     }
     val updatedBuckets = buckets.copyOf()
-    for ((index, bucket) in changedBuckets) {
+    for ([index, bucket] in changedBuckets) {
       updatedBuckets[index] = if (bucket.isEmpty()) null else bucket
     }
     return PartitionedFileMap(updatedBuckets)

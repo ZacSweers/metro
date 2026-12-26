@@ -191,7 +191,7 @@ internal class BindingDecisionCapture(private val node: GraphNode.Local) {
         }
         .toMap()
     val result = mutableListOf<BindingExplanation>()
-    for ((identity, decision) in lookups) {
+    for ([identity, decision] in lookups) {
       val selected =
         decision.selected.map { selection ->
           selection.binding.bindingExplanationCandidate(

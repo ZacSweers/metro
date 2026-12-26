@@ -290,7 +290,7 @@ public class CircuitFirExtension(session: FirSession, private val compatContext:
 
   // Each generated factory contributes to the set in its annotated scope.
   override fun getContributionHints(): List<ContributionHint> = buildList {
-    for ((owner, targets) in classTargets) {
+    for ([owner, targets] in classTargets) {
       for (codegenTarget in targets.values) {
         val target = getOrComputeClassTarget(owner, codegenTarget) ?: continue
         add(

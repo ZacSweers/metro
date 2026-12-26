@@ -1210,7 +1210,7 @@ internal class IrGraphGenerator(
     shardDeferredProperties: MutableList<DeferredPropertyInfo>,
     switchingProviders: GeneratedSwitchingProviders,
   ) {
-    for ((contextKey, propertyInfo) in shard.properties.bindings) {
+    for ([contextKey, propertyInfo] in shard.properties.bindings) {
       val shardBinding = propertyInfo.shardBinding
       val binding = shardBinding.binding
       val isProviderType = contextKey.isWrappedInProvider
@@ -1920,7 +1920,7 @@ internal class IrGraphGenerator(
 
     // Implement bodies for contributed graphs
     // Sort by keys when generating so they have deterministic ordering
-    for ((typeKey, functions) in graphExtensions) {
+    for ([typeKey, functions] in graphExtensions) {
       functions.forEach { extensionAccessor ->
         val function = extensionAccessor.accessor
         val irFunction = function.ir

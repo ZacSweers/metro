@@ -44,7 +44,7 @@ internal class IdeTraceWorkSummary(
       canceledReadElapsed += item.canceledReadElapsed
       outcomes.merge(item.outcome, 1, Int::plus)
       item.cache?.let { caches.merge(it, 1, Int::plus) }
-      for ((name, stage) in item.stageTotals) stages
+      for ([name, stage] in item.stageTotals) stages
         .getOrPut(name, ::IdeTraceStageTotals)
         .add(stage)
     }
@@ -109,7 +109,7 @@ internal class IdeTraceWorkSummary(
       }
       attribute("display_name", description)
     }
-    for ((module, moduleTotals) in modules) {
+    for ([module, moduleTotals] in modules) {
       operation.event("$name.module") {
         attribute("module", module)
         writeTotals(moduleTotals)
@@ -178,13 +178,13 @@ internal class IdeTraceWorkSummary(
     attribute("${prefix}stage_elapsed_ns", stageElapsed)
     attribute("${prefix}shown_stage_elapsed_ns", totals.shownStageElapsed)
     attribute("${prefix}omitted_stage_elapsed_ns", stageElapsed - totals.shownStageElapsed)
-    for ((outcome, count) in totals.outcomes) attribute("${prefix}outcome.$outcome.count", count)
-    for ((cache, count) in totals.caches) attribute("${prefix}cache.$cache.count", count)
+    for ([outcome, count] in totals.outcomes) attribute("${prefix}outcome.$outcome.count", count)
+    for ([cache, count] in totals.caches) attribute("${prefix}cache.$cache.count", count)
     writeStageTotals(totals.stages)
   }
 
   private fun IdeTraceOperation.writeStageTotals(totals: Map<String, IdeTraceStageTotals>) {
-    for ((name, stage) in totals) {
+    for ([name, stage] in totals) {
       val key = "stage.$name"
       attribute("$key.attempts", stage.attempts)
       attribute("$key.elapsed_ns", stage.elapsed)

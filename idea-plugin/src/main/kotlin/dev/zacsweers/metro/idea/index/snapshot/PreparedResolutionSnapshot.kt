@@ -23,7 +23,7 @@ internal class PreparedResolutionSnapshot(
   /** Seals this attempt outside the read action and checks supersession before each target. */
   fun buildIndexes(checkCurrent: () -> Unit): Map<SnapshotKey, BindingIndex> {
     return buildMap(buildersByKey.size) {
-      for ((key, builder) in buildersByKey) {
+      for ([key, builder] in buildersByKey) {
         checkCurrent()
         put(key, builder.build())
       }

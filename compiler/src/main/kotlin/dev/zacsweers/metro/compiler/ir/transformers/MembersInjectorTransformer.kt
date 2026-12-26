@@ -304,7 +304,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
     // TODO This is ugly. Can we just source all the params directly from the FIR class now?
     val sourceParametersToFields =
       constructorParametersToFields.entries.withIndex().associate { (index, pair) ->
-        val (_, field) = pair
+        val [_, field] = pair
         val sourceParam = allParameters[index]
         val access = AccessType.of(sourceParam.toFactoryProviderKey())
         sourceParam to FactoryParameterField(sourceParam, field, access)
@@ -362,7 +362,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
 
     // Implement static inject{name}() for each declared callable in this class
     trace("Generate inject() functions") {
-      for ((function, params) in memberInjectClass.declaredInjectFunctions) {
+      for ([function, params] in memberInjectClass.declaredInjectFunctions) {
         function.apply {
           // Copy any qualifier annotations over to propagate them
           for ((i, param) in regularParameters.drop(1).withIndex()) {
@@ -425,7 +425,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
 
         buildMap {
           // Locate function refs for supertypes
-          for ((classId, injectedMembers) in injectedMembersByClass) {
+          for ([classId, injectedMembers] in injectedMembersByClass) {
             if (classId == injectedClassId) continue
             if (injectedMembers.isEmpty()) continue
 

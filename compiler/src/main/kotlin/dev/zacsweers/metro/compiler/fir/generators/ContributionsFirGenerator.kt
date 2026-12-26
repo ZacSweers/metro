@@ -262,7 +262,7 @@ internal class ContributionsFirGenerator(
     externalExtensions
       .flatMap { it.getContributionTargets() }
       .groupBy(keySelector = { it.contributingClassId }, valueTransform = { it.scope })
-      .mapValues { (_, scopes) ->
+      .mapValues { [_, scopes] ->
         scopes.distinct().associateBy { MetroContributions.metroContributionName(it) }
       }
   }

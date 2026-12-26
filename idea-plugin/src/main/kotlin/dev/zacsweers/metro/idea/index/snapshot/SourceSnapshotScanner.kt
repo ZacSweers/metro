@@ -75,7 +75,7 @@ internal class SourceSnapshotScanner(
         }
         return
       }
-      for ((dependency, fingerprint) in result.fingerprints) {
+      for ([dependency, fingerprint] in result.fingerprints) {
         val earlier = fingerprints.putIfAbsent(dependency, fingerprint)
         if (earlier != null && earlier != fingerprint) {
           throw SourceSnapshotConflictException()

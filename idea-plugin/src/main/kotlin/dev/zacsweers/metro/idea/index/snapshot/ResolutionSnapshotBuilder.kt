@@ -223,7 +223,7 @@ internal class ResolutionSnapshotBuilder(
     // builds for fingerprints that no reader needs.
     val keysByFingerprint = buildersByKey.keys.associateBy { it.fingerprint }
     val keysByModule = buildMap {
-      for ((module, fingerprint) in finalizedSource.moduleFingerprints) {
+      for ([module, fingerprint] in finalizedSource.moduleFingerprints) {
         val key = keysByFingerprint[fingerprint] ?: continue
         put(module, key)
       }
@@ -649,7 +649,7 @@ internal class ResolutionSnapshotBuilder(
         true,
       )
     }
-    for ((searchWord, matchingIds) in idsBySearchWord) {
+    for ([searchWord, matchingIds] in idsBySearchWord) {
       ProgressManager.checkCanceled()
       val canonicalNames = matchingIds.mapToSet { it.asSingleFqName() }
       searchHelper.processElementsWithWord(

@@ -178,7 +178,7 @@ abstract class MetroCompilerTest {
           PLUGIN_ORDER_SET -> pluginOrderSet?.toString().orEmpty()
           COMPILER_VERSION -> compilerVersion.orEmpty()
           COMPILER_VERSION_ALIASES ->
-            compilerVersionAliases.entries.joinToString(":") { (alias, version) ->
+            compilerVersionAliases.entries.joinToString(":") { [alias, version] ->
               "$alias=$version"
             }
           PARALLEL_THREADS -> parallelThreads
@@ -201,7 +201,7 @@ abstract class MetroCompilerTest {
           MEMBER_NAMING_STRATEGY -> memberNamingStrategy
           MAX_GENERATED_CLASS_NAME_LENGTH -> maxGeneratedClassNameLength
           DIAGNOSTIC_LEVEL -> {
-            for ((diagnostic, severity) in diagnosticLevels) {
+            for ([diagnostic, severity] in diagnosticLevels) {
               add(PluginOption(processor.pluginId, name, "$diagnostic:${severity.levelName}"))
             }
 

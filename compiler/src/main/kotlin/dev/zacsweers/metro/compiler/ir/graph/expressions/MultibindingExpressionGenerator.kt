@@ -518,7 +518,7 @@ internal class MultibindingExpressionGenerator(
         valueParameters = listOf(irBuiltIns.intType, collectionType),
         returnType = irBuiltIns.intType,
       ) { function ->
-        val (size, collection) = function.regularParameters
+        val [size, collection] = function.regularParameters
         +irReturn(addCollectionSize(irGet(size), collection))
       }
 

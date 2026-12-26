@@ -82,7 +82,7 @@ internal class GeneratedGraphBindings(
 
     // Resolve aliases for every ancestor before creating separate factories. In particular, a
     // child's inherited factory accessor must still return a parent that implements that factory.
-    for ((owner, composition) in compositions) {
+    for ([owner, composition] in compositions) {
       ProgressManager.checkCanceled()
       val ownerKey = owner.graphTypeKey() ?: continue
       val implementedClasses = composition.supertypeKeys.mapNotNullTo(HashSet()) { it.type.classId }

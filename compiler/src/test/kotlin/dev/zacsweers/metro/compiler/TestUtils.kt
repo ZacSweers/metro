@@ -533,7 +533,7 @@ private fun String.parseDiagnostics(): Map<DiagnosticSeverity, List<String>> {
       }
     }
     .groupBy { it.severity }
-    .mapValues { (_, messages) ->
+    .mapValues { [_, messages] ->
       messages.map {
         it.message
           .lineSequence()
