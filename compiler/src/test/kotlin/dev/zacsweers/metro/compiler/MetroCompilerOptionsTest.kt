@@ -318,6 +318,23 @@ class MetroCompilerOptionsTest {
   }
 
   @Test
+  fun `programmatic options reject nonpositive indexed binding cache thresholds`() {
+    for (threshold in listOf(0, -1)) {
+      val message = "indexed-binding-cache-threshold must be a positive integer. Got '$threshold'."
+      assertThrows<IllegalArgumentException> {
+          MetroOptions(indexedBindingCacheThreshold = threshold)
+        }
+        .hasMessageThat()
+        .isEqualTo(message)
+      assertThrows<IllegalArgumentException> {
+          MetroOptions.buildOptions { indexedBindingCacheThreshold = threshold }
+        }
+        .hasMessageThat()
+        .isEqualTo(message)
+    }
+  }
+
+  @Test
   fun `the CLI rejects invalid indexed binding cache thresholds`() {
     val processor = MetroCommandLineProcessor()
     val option = MetroOption.INDEXED_BINDING_CACHE_THRESHOLD.raw.cliOption

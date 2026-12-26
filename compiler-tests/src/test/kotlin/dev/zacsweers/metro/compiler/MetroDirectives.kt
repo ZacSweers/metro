@@ -106,6 +106,8 @@ object MetroDirectives : SimpleDirectivesContainer() {
     directive("Run this fixture with switching providers in all three indexed cache modes.")
   val EXPECT_INDEXED_PROVIDER_SLOTS by
     directive("Only provider slots reach the cache threshold in this fixture.")
+  val EXPECT_MIXED_INDEXED_SLOTS by
+    directive("Both value and provider slots reach the cache threshold in this fixture.")
   val ENABLE_SWITCHING_PROVIDERS by
     valueDirective("Enable SwitchingProviders for deferred class loading.") { it.toBooleanStrict() }
   val INDEXED_BINDING_CACHE by
