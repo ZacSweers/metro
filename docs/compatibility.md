@@ -2,6 +2,8 @@
 
 Kotlin compiler plugin APIs are unstable. Each Metro release supports a specific range of Kotlin compiler versions.
 
+The Gradle plugin warns when the Kotlin compiler version is outside that range. Builds that load the compiler plugin directly, such as Bazel, Buck, or kotlinc, get the same warning from the compiler plugin. Disable it with the `enable-kotlin-version-compatibility-checks=false` compiler plugin option. Gradle builds keep using `metro.version.check=false` or `metro.enableKotlinVersionCompatibilityChecks`.
+
 Since Metro `0.6.9`, forward compatibility has been best effort. Metro usually targets the next two Kotlin tooling releases (`N+.2`). For example, a Metro release built against Kotlin `2.3.0` targets support through `2.3.20`. Some releases support a wider range.
 
 Metro normally tests prereleases during their development cycle. After the stable release, those prereleases may still work but are no longer tested. Brackets mark the last tested Metro release, such as `[0.9.1]`.

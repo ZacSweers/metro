@@ -155,6 +155,13 @@ internal fun Project.metroCompilerPluginOptions(
         },
       ),
     )
+    // Gradle already checks the Kotlin compiler version separately from the KGP version.
+    add(
+      MetroCompilerPluginOption(
+        MetroOption.ENABLE_KOTLIN_VERSION_COMPATIBILITY_CHECKS.raw.name,
+        "false",
+      ),
+    )
     add(metroOption(MetroOption.ENABLE_FUNCTION_PROVIDERS, extension.enableFunctionProviders))
     add(metroOption(MetroOption.ENABLE_SUSPEND_PROVIDERS, extension.enableSuspendProviders))
     add(metroOption(MetroOption.ENABLE_DERIVED_BINDINGS, extension.enableDerivedBindings))

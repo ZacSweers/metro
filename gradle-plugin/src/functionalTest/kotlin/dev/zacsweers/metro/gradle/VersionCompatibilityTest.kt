@@ -41,6 +41,32 @@ class VersionCompatibilityTest {
   }
 
   @Test
+  fun `supported kotlin version compile shows no compiler warning`() {
+    assumeTrue(
+      "Community builds intentionally test Kotlin versions outside Metro's known set",
+      getTestCompilerRepositoryUrl() == null,
+    )
+
+    val fixture =
+      object : MetroProject(multiplatform = false) {
+        override fun sources() = listOf(appGraph)
+
+        private val appGraph =
+          source(
+            """
+          @DependencyGraph(Unit::class)
+          interface AppGraph
+          """,
+          )
+      }
+
+    val buildResult = build(fixture.gradleProject.rootDir, "compileKotlin")
+    assertThat(buildResult.output).doesNotContain("unrecognized Kotlin version")
+    assertThat(buildResult.output).doesNotContain("requires Kotlin")
+    assertThat(buildResult.output).doesNotContain("enable-kotlin-version-compatibility-checks")
+  }
+
+  @Test
   fun `version compatibility check can be disabled`() {
     val fixture =
       object : MetroProject(multiplatform = false) {

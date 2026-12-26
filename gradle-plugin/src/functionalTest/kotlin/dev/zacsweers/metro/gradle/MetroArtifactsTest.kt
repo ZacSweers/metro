@@ -98,6 +98,7 @@ class MetroArtifactsTest {
     assertThat(content).contains("Metro compiler plugin options")
     assertThat(content).contains("  compilation: main")
     assertThat(content).contains("    enabled = true")
+    assertThat(content).contains("    enable-kotlin-version-compatibility-checks = false")
     assertThat(content).contains("    reports-destination = ")
   }
 
@@ -511,6 +512,7 @@ class MetroArtifactsTest {
                 "forceEnableFirInIde": false,
                 "pluginOrderSet": true,
                 "compilerVersionAliases": {},
+                "enableKotlinVersionCompatibilityChecks": false,
                 "parallelThreads": 0,
                 "bufferedIcTracking": true,
                 "omitRedundantMirrors": $omitRedundantMirrors,

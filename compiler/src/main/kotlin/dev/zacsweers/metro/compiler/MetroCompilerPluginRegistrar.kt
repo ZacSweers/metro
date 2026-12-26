@@ -70,16 +70,34 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       return
     }
 
+    val versionWarning =
+      if (options.enableKotlinVersionCompatibilityChecks && version != null) {
+        kotlinVersionCompatibilityWarning(version)
+      } else {
+        null
+      }
+
     val compatContext =
       try {
         CompatContext.create(version)
       } catch (t: Throwable) {
+        if (versionWarning != null) {
+          reportCompatibilityWarning(configuration, versionWarning)
+        }
         System.err.println(
           "[METRO] Skipping enabling Metro extensions, unable to create CompatContext for version $version",
         )
         t.printStackTrace()
         return
       }
+
+    if (versionWarning != null) {
+      with(compatContext) {
+        configuration
+          .messageCollectorCompat()
+          .report(CompilerMessageSeverity.WARNING, versionWarning)
+      }
+    }
 
     val realMessageCollector = with(compatContext) { configuration.messageCollectorCompat() }
     val messageCollector =
@@ -245,6 +263,24 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       }
     }
   }
+}
+
+private fun reportCompatibilityWarning(configuration: CompilerConfiguration, warning: String) {
+  val reportingContext =
+    try {
+      CompatContext.create()
+    } catch (_: Throwable) {
+      null
+    }
+
+  if (reportingContext != null) {
+    with(reportingContext) {
+      configuration.messageCollectorCompat().report(CompilerMessageSeverity.WARNING, warning)
+    }
+    return
+  }
+
+  System.err.println("[METRO] $warning")
 }
 
 // Kotlin can skip FIR2IR for compilation headers when the module has no inline declarations.

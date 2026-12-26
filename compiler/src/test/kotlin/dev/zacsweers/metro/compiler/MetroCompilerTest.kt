@@ -181,6 +181,7 @@ abstract class MetroCompilerTest {
             compilerVersionAliases.entries.joinToString(":") { [alias, version] ->
               "$alias=$version"
             }
+          ENABLE_KOTLIN_VERSION_COMPATIBILITY_CHECKS -> enableKotlinVersionCompatibilityChecks
           PARALLEL_THREADS -> parallelThreads
           BUFFERED_IC_TRACKING -> bufferedIcTracking
           OMIT_REDUNDANT_MIRRORS -> testOmitRedundantMirrors ?: omitRedundantMirrors

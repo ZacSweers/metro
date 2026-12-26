@@ -79,6 +79,21 @@ buildConfig {
     buildConfigField("String", "PLUGIN_ID", libs.versions.pluginId.map { "\"$it\"" })
     // Metadata version written into Metro's custom metadata.
     buildConfigField("Int", "METADATA_VERSION", 1)
+
+    // Same source as the Gradle plugin's supported-version list.
+    val versionAliasesFile =
+      rootProject.isolated.projectDirectory.dir("compiler-compat").file("version-aliases.txt")
+    val supportedVersions =
+      versionAliasesFile.asFile
+        .readLines()
+        .filterNot { it.isBlank() || it.startsWith('#') }
+        .map { KotlinToolingVersion(it) }
+        .sorted()
+    buildConfigField(
+      "List<String>",
+      "SUPPORTED_KOTLIN_VERSIONS",
+      "listOf(${supportedVersions.joinToString { "\"$it\"" }})",
+    )
   }
   sourceSets.named("test") {
     buildConfigField("String", "JVM_TARGET", libs.versions.jvmTarget.map { "\"$it\"" })
