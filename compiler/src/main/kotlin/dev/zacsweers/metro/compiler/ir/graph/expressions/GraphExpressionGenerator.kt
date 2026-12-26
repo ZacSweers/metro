@@ -41,6 +41,7 @@ import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.toIrType
+import dev.zacsweers.metro.compiler.ir.trackFunctionCall
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -383,6 +384,11 @@ private constructor(
         // Example_Factory.create(...)
         classFactory
           .invokeCreateExpression(binding.typeKey) { createFunction, parameters ->
+            // Only create() includes the providers for injected members.
+            if (binding.injectedMembers.isNotEmpty()) {
+              trackFunctionCall(node.sourceGraph, createFunction)
+            }
+
             generateBindingArguments(
               targetParams = parameters,
               function = createFunction,
