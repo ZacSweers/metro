@@ -1,0 +1,175 @@
+@DependencyGraph(scope = AppScope::class)
+interface AppGraph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : AppGraph {
+    private class Shard1 {
+      private class SwitchingProvider : SwitchingProvider {
+        private val graph: Shard1
+          field = graph
+
+        constructor(graph: Shard1) /* primary */ {
+          super/*Any*/()
+          /* <init>() */
+
+        }
+
+        override fun invoke(id: Int): Any? {
+          return { // BLOCK
+            val tmp0_selector: Int = id.div(other = 3)
+            when {
+              EQEQ(arg0 = tmp0_selector, arg1 = 0) -> <this>.invoke2(id = id)
+              EQEQ(arg0 = tmp0_selector, arg1 = 1) -> <this>.invoke3(id = id)
+              EQEQ(arg0 = tmp0_selector, arg1 = 2) -> <this>.invoke4(id = id)
+              else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
+            }
+          }
+        }
+
+        private fun invoke2(id: Int): Any? {
+          return { // BLOCK
+            val tmp0_graph: AppGraph.Impl.Shard1 = <this>.#graph
+            when {
+              EQEQ(arg0 = id, arg1 = 0) -> Service(repository = tmp0_graph.#cache.get<Repository>(id = 1)) /*as Any? */
+              EQEQ(arg0 = id, arg1 = 1) -> Repository(client = tmp0_graph.#cache.get<Client>(id = 2)) /*as Any? */
+              EQEQ(arg0 = id, arg1 = 2) -> Client(host = tmp0_graph.#cache.get<Host>(id = 3)) /*as Any? */
+              else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
+            }
+          }
+        }
+
+        private fun invoke3(id: Int): Any? {
+          return { // BLOCK
+            val tmp0_graph: AppGraph.Impl.Shard1 = <this>.#graph
+            when {
+              EQEQ(arg0 = id, arg1 = 3) -> Host(endpoint = tmp0_graph.#cache.get<Endpoint>(id = 4)) /*as Any? */
+              EQEQ(arg0 = id, arg1 = 4) -> Endpoint(account = tmp0_graph.#cache.get<Account>(id = 5)) /*as Any? */
+              EQEQ(arg0 = id, arg1 = 5) -> Account(credentials = tmp0_graph.#cache.get<Credentials>(id = 6)) /*as Any? */
+              else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
+            }
+          }
+        }
+
+        private fun invoke4(id: Int): Any? {
+          return { // BLOCK
+            when {
+              EQEQ(arg0 = id, arg1 = 6) -> Credentials(settings = <this>.#graph.#cache.get<Settings>(id = 7)) /*as Any? */
+              EQEQ(arg0 = id, arg1 = 7) -> Settings() /*as Any? */
+              else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
+            }
+          }
+        }
+
+      }
+
+      constructor() /* primary */ {
+        super/*Any*/()
+        <this>.#dispatcher = SwitchingProvider(graph = <this>)
+        <this>.#cache = IndexedBindingCache(dispatcher = <this>.#dispatcher, size = 8)
+      }
+
+      internal val cache: IndexedBindingCache
+
+      private val dispatcher: SwitchingProvider
+
+    }
+
+    private class Shard2 {
+      private class SwitchingProvider<T : Any?> : Provider<T> {
+        private val graph: Shard2
+          field = graph
+
+        private val id: Int
+          field = id
+
+        constructor(graph: Shard2, id: Int) /* primary */ {
+          super/*Any*/()
+          /* <init>() */
+
+        }
+
+        override fun invoke(): T {
+          return { // BLOCK
+            val tmp0_id: Int = <this>.#id
+            val tmp1_graph: AppGraph.Impl.Shard2 = <this>.#graph
+            when {
+              EQEQ(arg0 = tmp0_id, arg1 = 0) -> Request(session = tmp1_graph.#sessionProvider.invoke()) /*as T */
+              EQEQ(arg0 = tmp0_id, arg1 = 1) -> Session(service = tmp1_graph.#graph.#shard1.#cache.get<Service>(id = 0)) /*as T */
+              else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
+            }
+          }
+        }
+
+      }
+
+      constructor(graph: Impl) /* primary */ {
+        super/*Any*/()
+        <this>.#graph = graph
+        <this>.#sessionProvider = provider<Provider<Session>, Session>(delegate = SwitchingProvider<Session>(graph = <this>, id = 1))
+        <this>.#requestProvider = SwitchingProvider<Request>(graph = <this>, id = 0)
+      }
+
+      internal val graph: Impl
+
+      internal val requestProvider: Provider<Request>
+
+      internal val sessionProvider: Provider<Session>
+
+    }
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+      <this>.#shard1 = Shard1()
+      <this>.#shard2 = Shard2(graph = <this>)
+    }
+
+    override val request: Provider<Request>
+      override get(): Provider<Request> {
+        return <this>.#shard2.#requestProvider
+      }
+
+    override val service: Service
+      override get(): Service {
+        return <this>.#shard1.#cache.get<Service>(id = 0)
+      }
+
+    override val session: Lazy<Session>
+      override get(): Lazy<Session> {
+        return lazy<Provider<Session>, Session>(provider = <this>.#shard2.#sessionProvider)
+      }
+
+    internal val shard1: Shard1
+
+    internal val shard2: Shard2
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): AppGraph {
+      return Impl()
+    }
+
+  }
+
+  abstract val request: Provider<Request>
+    abstract get
+
+  abstract val service: Service
+    abstract get
+
+  abstract val session: Lazy<Session>
+    abstract get
+
+}
+
