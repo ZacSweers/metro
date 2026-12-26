@@ -583,7 +583,7 @@ Providers used by adapters during graph construction keep their fields. So do de
 
 The `indexed-binding-cache-threshold` compiler option sets the minimum number of eligible bindings per group in each switch. It defaults to `8` and accepts any positive integer. For example, a switch with eight values and seven providers indexes only the values at the default threshold. Lowering the threshold to `7` lets both groups use the array in `all` mode.
 
-An assisted factory stored in a field captures its providers when the graph is built. The same applies when two factories share a stored target. If those factories capture every eligible provider in a switch, Metro keeps the provider fields unless the switch already needs an array for values.
+If the graph would fill every provider slot at startup, Metro keeps the provider fields unless the switch also indexes values. For example, a stored set factory captures the providers for its `@Binds` entries when the graph is built. The same can happen with stored map entries, assisted factories or a target shared by two assisted factories. Metro also counts providers requested by `@OnGraphInit`.
 
 Metro assigns consecutive IDs to indexed values first, then indexed providers. Each ID doubles as the array index. The remaining bindings get IDs after the last slot. Each group keeps its reverse initialization order.
 
@@ -591,7 +591,7 @@ For example, if 100 scoped bindings need only their values, their IDs run from 0
 
 The first caller installs a guard in the value slot. Once initialization succeeds, the cached value replaces the guard. If initialization fails before the slot has a value, the next caller retries with the same guard. Different slots can initialize concurrently.
 
-A provider slot holds one provider for the life of the graph. Metro creates it on first use. If another binding requests the value directly, the generated code calls that same provider. A scoped provider releases its dispatcher once it caches the value. [Suspend bindings](suspend-providers.md#graph-fields) follow the same rule.
+A provider slot holds one provider for the life of the graph. Metro creates it on first use, which can happen during graph construction. If another binding requests the value directly, the generated code calls that same provider. A scoped provider releases its dispatcher once it caches the value. [Suspend bindings](suspend-providers.md#graph-fields) follow the same rule.
 
 By default, a switch with one binding stores only the graph or shard and calls the binding directly. A threshold of `1` lets a single eligible scoped binding get a cache and a dispatcher.
 

@@ -19,7 +19,7 @@ internal class MetroSwitchingProviderHandler(testServices: TestServices) :
   AbstractIrHandler(testServices) {
   private var fixtureDirectives: RegisteredDirectives? = null
   private var hasCache = false
-  private var hasExpectedRead = false
+  private val reads = mutableSetOf<String>()
 
   override fun processModule(module: TestModule, info: IrBackendInput) {
     if (MetroDirectives.TEST_SWITCHING_PROVIDER_MODES !in module.directives) {
@@ -27,13 +27,6 @@ internal class MetroSwitchingProviderHandler(testServices: TestServices) :
     }
 
     fixtureDirectives = module.directives
-    val providersOnly = MetroDirectives.EXPECT_INDEXED_PROVIDER_SLOTS in module.directives
-    val accessor =
-      if (providersOnly) {
-        "provider"
-      } else {
-        "get"
-      }
 
     info.irModuleFragment.acceptChildrenVoid(
       object : IrVisitorVoid() {
@@ -43,14 +36,13 @@ internal class MetroSwitchingProviderHandler(testServices: TestServices) :
           } else if (
             element is IrCall && element.dispatchReceiver?.type?.classFqName in cacheTypes
           ) {
-            if (element.symbol.owner.name.asString() == accessor) {
-              hasExpectedRead = true
+            val accessor = element.symbol.owner.name.asString()
+            if (accessor == "get" || accessor == "provider") {
+              reads += accessor
             }
           }
 
-          if (!hasCache || !hasExpectedRead) {
-            element.acceptChildrenVoid(this)
-          }
+          element.acceptChildrenVoid(this)
         }
       },
     )
@@ -65,13 +57,23 @@ internal class MetroSwitchingProviderHandler(testServices: TestServices) :
 
     val mode = MetroDirectives.switchingProviderTestMode(directives)
     val providersOnly = MetroDirectives.EXPECT_INDEXED_PROVIDER_SLOTS in directives
-    val expectCache =
-      when (mode) {
-        IndexedBindingCacheMode.NONE -> false
-        IndexedBindingCacheMode.VALUE_ONLY -> !providersOnly
-        IndexedBindingCacheMode.ALL -> true
+    val mixed = MetroDirectives.EXPECT_MIXED_INDEXED_SLOTS in directives
+    require(!providersOnly || !mixed) {
+      "Choose either EXPECT_INDEXED_PROVIDER_SLOTS or EXPECT_MIXED_INDEXED_SLOTS."
+    }
+
+    val expectedReads = buildSet {
+      if (!providersOnly && mode != IndexedBindingCacheMode.NONE) {
+        add("get")
       }
 
+      val hasProviderSlots = providersOnly || mixed
+      if (hasProviderSlots && mode == IndexedBindingCacheMode.ALL) {
+        add("provider")
+      }
+    }
+
+    val expectCache = expectedReads.isNotEmpty()
     assertions.assertEquals(expectCache, hasCache) {
       if (expectCache) {
         "No indexed binding cache in $mode. " +
@@ -81,16 +83,8 @@ internal class MetroSwitchingProviderHandler(testServices: TestServices) :
       }
     }
 
-    if (expectCache) {
-      assertions.assertTrue(hasExpectedRead) {
-        val kind =
-          if (providersOnly) {
-            "provider"
-          } else {
-            "value"
-          }
-        "Expected a read from an indexed $kind slot in $mode."
-      }
+    assertions.assertEquals(expectedReads, reads) {
+      "Expected cache reads $expectedReads in $mode, found $reads."
     }
   }
 

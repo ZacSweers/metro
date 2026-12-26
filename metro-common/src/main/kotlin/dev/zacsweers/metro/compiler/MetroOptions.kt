@@ -449,12 +449,7 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       description =
         "Minimum number of eligible bindings per switch for indexed caching. Values and providers" +
           " count separately. Default is $DEFAULT_INDEXED_BINDING_CACHE_THRESHOLD.",
-      valueMapper = { input ->
-        val threshold = input.toIntOrNull()?.takeIf { it > 0 }
-        requireNotNull(threshold) {
-          "indexed-binding-cache-threshold must be a positive integer. Got '$input'."
-        }
-      },
+      valueMapper = { input -> requireIndexedBindingCacheThreshold(input.toIntOrNull(), input) },
     ),
   ),
   PUBLIC_SCOPED_PROVIDER_SEVERITY(
@@ -1508,6 +1503,10 @@ public class MetroOptions(
   public val companionMode: CompanionMode =
     CompanionMode.parse(MetroOption.COMPANION_MODE.raw.defaultValue.expectAs()),
 ) {
+  init {
+    requireIndexedBindingCacheThreshold(indexedBindingCacheThreshold)
+  }
+
   /** An explicit factor overrides the default chosen by [enableRuntimeTracing]. */
   @Transient
   public val functionChunkingFactor: Float =
@@ -2524,6 +2523,13 @@ internal object ClassIdSerializer : KSerializer<ClassId> {
 
 private inline fun <reified T : Any> Any.expectAs(): T {
   return this as? T ?: error("Expected $this to be of type ${T::class.qualifiedName}")
+}
+
+private fun requireIndexedBindingCacheThreshold(threshold: Int?, input: String? = null): Int {
+  require(threshold != null && threshold > 0) {
+    "indexed-binding-cache-threshold must be a positive integer. Got '${input ?: threshold}'."
+  }
+  return threshold
 }
 
 /** Parses a `diagnostic-level` value made of comma-separated `NAME:level` entries. */

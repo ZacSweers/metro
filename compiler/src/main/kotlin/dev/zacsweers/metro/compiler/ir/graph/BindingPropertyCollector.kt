@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.ir.graph
 import dev.zacsweers.metro.compiler.IndexedBindingCacheMode
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.getAndAdd
+import dev.zacsweers.metro.compiler.graph.GraphLifecyclePhase
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -123,6 +124,8 @@ internal class BindingPropertyCollector(
   private val indexingEnabled =
     metroContext.options.enableSwitchingProviders &&
       metroContext.options.indexedBindingCache != IndexedBindingCacheMode.NONE
+  private val indexesProviders =
+    indexingEnabled && metroContext.options.indexedBindingCache == IndexedBindingCacheMode.ALL
   private var inlineFactoryInputs: Set<IrTypeKey> = emptySet()
 
   /**
@@ -326,19 +329,25 @@ internal class BindingPropertyCollector(
   }
 
   /**
-   * Stored assisted factories capture providers during graph construction. Two factories can also
-   * share a stored target. Check the final fields because sharding can inline that target.
+   * Stored factories and map entries capture their providers during graph construction. A switch
+   * reads its inputs only when called. Check the final fields because sharding can inline a shared
+   * assisted target.
    */
-  fun eagerAssistedInputs(shards: List<List<ShardBinding>>): Set<IrTypeKey> {
-    if (!indexingEnabled || assistedTargetCounts.isEmpty()) {
-      return emptySet()
-    }
-
-    if (metroContext.options.indexedBindingCache != IndexedBindingCacheMode.ALL) {
+  fun eagerProviderInputs(
+    shards: List<List<ShardBinding>>,
+    callbacks: List<LifecycleCallback>,
+  ): Set<IrTypeKey> {
+    if (!indexesProviders) {
       return emptySet()
     }
 
     return buildSet {
+      for (callback in callbacks) {
+        if (callback.phase == GraphLifecyclePhase.INIT) {
+          callback.parameters.mapNotNullTo(this) { graph.findAliasTarget(it.key.typeKey)?.typeKey }
+        }
+      }
+
       for (shard in shards) {
         for (property in shard) {
           if (property.propertyKind != PropertyKind.FIELD || property.isConvertedProvider) {
@@ -346,8 +355,7 @@ internal class BindingPropertyCollector(
           }
 
           val binding = property.binding
-          val sharedTarget = binding is IrBinding.ConstructorInjected && binding.isAssisted
-          if (sharedTarget || binding is IrBinding.AssistedFactory) {
+          if (!shouldUseSwitchingProvider(binding, property.propertyKind)) {
             binding.dependencies.mapNotNullTo(this) { graph.findAliasTarget(it.typeKey)?.typeKey }
           }
         }
@@ -931,20 +939,18 @@ internal class BindingPropertyCollector(
   }
 
   /** A converted accessor such as Provider<Lazy<T>> can also capture a provider at startup. */
-  private fun needsEagerAdapter(
+  private fun Node.needsEagerAdapter(
     request: IrContextualTypeKey,
     canonicalKey: IrContextualTypeKey,
   ): Boolean {
-    val options = metroContext.options
-    if (
-      !options.enableSwitchingProviders ||
-        options.indexedBindingCache != IndexedBindingCacheMode.ALL
-    ) {
+    if (!indexesProviders || metroContext.options.forceProviderGetters) {
       return false
     }
 
     val requested = request.wrappedType as? WrappedType.Provider ?: return false
-    if (options.forceProviderGetters) {
+
+    // An accessor like () -> suspend () -> T wraps a stored SuspendProvider on demand.
+    if (graph.isSuspend(binding, canonicalKey)) {
       return false
     }
 

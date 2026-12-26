@@ -104,11 +104,11 @@ internal fun ValidationResult.layout(
 
   val properties = shardBindings(result, bindings, conversions)
   val groups = groupByShard(properties)
-  val eagerAssistedInputs = collector.eagerAssistedInputs(groups)
+  val eagerProviderInputs = collector.eagerProviderInputs(groups, node.lifecycleCallbacks)
   val nested = groups.size > 1
   val shards = groups.map { group ->
     val readsGraph = nested && needsGraph(group, bindings, tracing)
-    shardLayout(group, collector, eagerAssistedInputs, readsGraph)
+    shardLayout(group, collector, eagerProviderInputs, readsGraph)
   }
 
   return GraphLayout(
@@ -124,7 +124,7 @@ context(metro: IrMetroContext)
 private fun ValidationResult.shardLayout(
   bindings: List<ShardBinding>,
   collector: BindingPropertyCollector,
-  eagerAssistedInputs: Set<IrTypeKey>,
+  eagerProviderInputs: Set<IrTypeKey>,
   needsGraph: Boolean,
 ): ShardLayout {
   val synchronous = MutableIntList(0)
@@ -170,10 +170,10 @@ private fun ValidationResult.shardLayout(
         return
       }
 
-      // A new array can't defer any work if stored assisted factories need every provider.
+      // A provider-only array saves no allocations if the graph fills every slot at startup.
       val providerOnly = storesProvider && dispatch.isEmpty()
       if (providerOnly) {
-        val hasLazyProvider = group.any { bindings[it].typeKey !in eagerAssistedInputs }
+        val hasLazyProvider = group.any { bindings[it].typeKey !in eagerProviderInputs }
         if (!hasLazyProvider) {
           return
         }
