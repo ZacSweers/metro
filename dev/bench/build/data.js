@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798272170323,
+  "lastUpdate": 1798311198792,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32368,6 +32368,62 @@ window.BENCHMARK_DATA = {
             "value": 13019.422999999999,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -2.77%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d01226e9~1",
+          "message": "[before] Recompile graphs when injected method parameters c",
+          "timestamp": "2026-12-26T17:56:58Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d01226e9872a45f5ff0a6a3a46645afde4dce3a8"
+        },
+        "date": 1798311198792,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 17758.353,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d01226e9872a45f5ff0a6a3a46645afde4dce3a8",
+          "message": "[after] Recompile graphs when injected method parameters c",
+          "timestamp": "2026-12-26T17:56:58Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d01226e9872a45f5ff0a6a3a46645afde4dce3a8"
+        },
+        "date": 1798311198793,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 18259.278,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +2.82%"
           }
         ]
       }
