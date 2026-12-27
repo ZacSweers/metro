@@ -585,7 +585,9 @@ Providers used by adapters during graph construction keep their fields. So do de
 
 The `indexed-binding-cache-threshold` compiler option sets the minimum number of eligible bindings per group in each switch. It defaults to `8` and accepts any positive integer. For example, a switch with eight values and seven providers indexes only the values at the default threshold. Lowering the threshold to `7` lets both groups use the array in `all` mode.
 
-If the graph would fill every provider slot at startup, Metro keeps the provider fields unless the switch also indexes values. For example, a stored set factory captures the providers for its `@Binds` entries when the graph is built. The same can happen with stored map entries or a target shared by two assisted factories. Metro also counts providers requested by `@OnGraphInit`.
+Metro skips a provider-only array when it can tell that graph construction would fill every slot. For example, a stored set factory captures the providers for its `@Binds` entries when the graph is built. The same can happen with stored map entries or a target shared by two assisted factories. Metro follows inline factory arguments to find those providers. If the switch already has an array for values, eligible providers can share it.
+
+If an `@OnGraphInit` callback takes a `Service`, Metro follows the dependencies needed to construct it. If the callback takes a `Provider<Service>`, Metro counts only the provider. It can't predict whether the callback will invoke it.
 
 Metro assigns consecutive IDs to indexed values first, then indexed providers. Each ID doubles as the array index. The remaining bindings get IDs after the last slot. Each group keeps its reverse initialization order.
 
