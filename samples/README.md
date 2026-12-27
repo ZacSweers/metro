@@ -18,6 +18,10 @@ A multiplatform sample that demonstrates using Metro for `ViewModel` injection i
 
 Various samples demonstrating interop between Metro and other dependency injection frameworks.
 
+## [station](https://github.com/ZacSweers/metro/tree/main/samples/station)
+
+An Android app used only to generate Baseline Profiles for Metro's runtime libraries.
+
 ## [weather-app](https://github.com/ZacSweers/metro/tree/main/samples/weather-app)
 
 A simple command-line weather app that demonstrates basic Metro usage.

@@ -17,10 +17,9 @@ if [[ "$enabled" == "false" ]]; then
 fi
 
 # Don't run formatting hooks during rebase
-# shellcheck disable=2010
-ls "$(git rev-parse --git-dir)" | grep -q rebase
-if [[ $? == 0 ]]; then
-    exit
+git_dir="$(git rev-parse --git-dir)"
+if [[ -d "$git_dir/rebase-merge" || -d "$git_dir/rebase-apply" ]]; then
+    exit 0
 fi
 
 # Don't run formatting hooks during merge commits

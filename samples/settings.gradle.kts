@@ -11,10 +11,7 @@ pluginManagement {
   @Suppress("UNCHECKED_CAST")
   val metroSettingsRepositories = extra["metroSettingsRepositories"] as Action<Settings>
   metroSettingsRepositories.execute(settings)
-  plugins {
-    id("com.gradle.develocity") version "4.6.1"
-    id("com.android.settings") version "9.2.1"
-  }
+  plugins { id("com.gradle.develocity") version "4.6.1" }
 }
 
 dependencyResolutionManagement {
@@ -29,16 +26,7 @@ dependencyResolutionManagement {
   }
 }
 
-plugins {
-  id("com.gradle.develocity")
-  id("com.android.settings")
-}
-
-android {
-  compileSdk = 37
-  targetSdk = 36
-  minSdk = 28
-}
+plugins { id("com.gradle.develocity") }
 
 rootProject.name = "metro-samples"
 
@@ -60,6 +48,8 @@ include(
   ":interop:customAnnotations-kotlinInject",
   ":interop:dependencies-dagger",
   ":interop:dependencies-kotlinInject",
+  ":station:app",
+  ":station:generator",
   ":weather-app",
 )
 

@@ -5,6 +5,7 @@ plugins {
   alias(libs.plugins.kotlin.multiplatform)
   id("metro.base")
   id("metro.publish")
+  id("metro.baselineProfiles")
 }
 
 metroArtifact {
@@ -15,6 +16,8 @@ metroArtifact {
 metroProject { configureCommonKmpTargets("metro-runtime-coroutines") }
 
 kotlin {
+  android { namespace = "dev.zacsweers.metro.coroutines" }
+
   sourceSets {
     commonMain {
       dependencies {

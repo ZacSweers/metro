@@ -3,6 +3,7 @@
 plugins {
   alias(libs.plugins.android.library)
   id("metro.publish")
+  id("metro.baselineProfiles")
 }
 
 metroArtifact {
@@ -11,11 +12,7 @@ metroArtifact {
   packaging.set("aar")
 }
 
-android {
-  namespace = "dev.zacsweers.metrox.android"
-
-  defaultConfig { minSdk = 28 }
-}
+android { namespace = "dev.zacsweers.metrox.android" }
 
 dependencies {
   api(libs.metro.runtime)
@@ -24,3 +21,5 @@ dependencies {
   implementation(libs.androidx.annotation)
   implementation(libs.androidx.core)
 }
+
+baselineProfile { filter { include("dev.zacsweers.metrox.android.**") } }

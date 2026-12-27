@@ -5,6 +5,7 @@ plugins {
   alias(libs.plugins.kotlin.multiplatform)
   id("metro.base")
   id("metro.publish")
+  id("metro.baselineProfiles")
 }
 
 metroArtifact {
@@ -15,6 +16,8 @@ metroArtifact {
 metroProject { configureCommonKmpTargets("metrox-viewmodel", requiresAndroidXDeps = true) }
 
 kotlin {
+  android { namespace = "dev.zacsweers.metrox.viewmodel" }
+
   sourceSets {
     commonMain {
       dependencies {

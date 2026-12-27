@@ -15,6 +15,11 @@
 [versions]
 agp = "9.2.1"
 android-compileSdk = "37"
+android-minSdk = "28"
+android-minSdkAndroidX = "23"
+android-minSdkRuntime = "1"
+android-targetSdk = "36"
+androidx-benchmark = "1.5.0"
 androidx-lifecycle = "2.11.1"
 androidx-lint-gradle = "1.0.0"
 annotation = "1.11.0"
@@ -62,7 +67,8 @@ android-library = { id = "com.android.library", version.ref = "agp" }
 android-lint = { id = "com.android.lint", version.ref = "agp" }
 android-test = { id = "com.android.test", version.ref = "agp" }
 anvil = { id = "dev.zacsweers.anvil", version.ref = "anvil" }
-benchmark = { id = "androidx.benchmark", version = "1.5.0" }
+baselineProfile = { id = "androidx.baselineprofile", version.ref = "androidx-benchmark" }
+benchmark = { id = "androidx.benchmark", version.ref = "androidx-benchmark" }
 binaryCompatibilityValidator = { id = "org.jetbrains.kotlinx.binary-compatibility-validator", version = "0.18.1" }
 buildConfig = { id = "com.github.gmazzo.buildconfig", version = "6.1.2" }
 compose = { id = "org.jetbrains.compose", version.ref = "compose-jb" }
@@ -120,8 +126,8 @@ androidx-test-runner = "androidx.test:runner:1.7.0"
 androidx-test-rules = "androidx.test:rules:1.7.0"
 androidx-test-ext-junit = "androidx.test.ext:junit:1.3.0"
 androidx-test-uiautomator = "androidx.test.uiautomator:uiautomator:2.4.1"
-androidx-benchmark-macro = "androidx.benchmark:benchmark-macro-junit4:1.5.0"
-androidx-benchmark-micro = "androidx.benchmark:benchmark-junit4:1.5.0"
+androidx-benchmark-macro = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "androidx-benchmark" }
+androidx-benchmark-micro = { module = "androidx.benchmark:benchmark-junit4", version.ref = "androidx-benchmark" }
 androidx-profileinstaller = "androidx.profileinstaller:profileinstaller:1.4.1"
 androidx-tracing = { module = "androidx.tracing:tracing", version.ref = "tracing" }
 androidx-tracing-wire = { module = "androidx.tracing:tracing-wire", version.ref = "tracing" }
