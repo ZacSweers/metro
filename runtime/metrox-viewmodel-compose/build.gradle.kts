@@ -7,6 +7,7 @@ plugins {
   alias(libs.plugins.compose)
   id("metro.base")
   id("metro.publish")
+  id("metro.baselineProfiles")
 }
 
 metroArtifact {
@@ -17,6 +18,8 @@ metroArtifact {
 metroProject { configureCommonKmpTargets("metrox-viewmodel-compose", isComposeTarget = true) }
 
 kotlin {
+  android { namespace = "dev.zacsweers.metrox.viewmodel.compose" }
+
   sourceSets {
     commonMain {
       dependencies {

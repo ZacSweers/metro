@@ -5,6 +5,7 @@ plugins {
   alias(libs.plugins.kotlin.multiplatform)
   id("metro.base")
   id("metro.publish")
+  id("metro.baselineProfiles")
 }
 
 metroArtifact {
@@ -15,6 +16,17 @@ metroArtifact {
 metroProject { configureCommonKmpTargets("metro-runtime") }
 
 kotlin {
+  android {
+    namespace = "dev.zacsweers.metro"
+
+    optimization {
+      consumerKeepRules.apply {
+        publish = true
+        file("src/jvmMain/resources/META-INF/proguard/metro-runtime.pro")
+      }
+    }
+  }
+
   sourceSets {
     commonTest {
       dependencies {
