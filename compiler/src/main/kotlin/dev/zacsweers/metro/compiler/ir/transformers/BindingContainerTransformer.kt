@@ -380,7 +380,7 @@ internal class BindingContainerTransformer(
 
     val factoryTypeRemapper =
       reference.providerTypeRemapper(factoryCls.typeParameters.map { it.defaultType })
-    val factoryTargetType = factoryTypeRemapper.remapType(reference.typeKey.type)
+    val factoryTargetType = factoryTypeRemapper.remapType(reference.factoryReturnType)
 
     val factorySuperTypeSymbol =
       if (reference.isSuspend) metroSymbols.metroSuspendFactory else metroSymbols.metroFactory
@@ -675,8 +675,8 @@ internal class BindingContainerTransformer(
     annotations: MetroAnnotations<IrAnnotation>,
   ): CallableReference {
     return references.computeIfAbsent(function.callableId) {
-      val typeKey =
-        trace("IrContextualTypeKey.from(function)") { IrContextualTypeKey.from(function).typeKey }
+      val contextKey =
+        trace("IrContextualTypeKey.from(function)") { IrContextualTypeKey.from(function) }
       val isPropertyAccessor = function.isPropertyAccessor
       val callableId =
         if (isPropertyAccessor) {
@@ -690,9 +690,8 @@ internal class BindingContainerTransformer(
         name = function.name,
         isPropertyAccessor = isPropertyAccessor,
         parameters = parameters,
-        typeKey = typeKey,
+        contextKey = contextKey,
         returnType = function.returnType,
-        isNullable = typeKey.type.isMarkedNullable(),
         parent = parent.symbol,
         callee = function.symbol,
         backingField = null,
@@ -732,11 +731,11 @@ internal class BindingContainerTransformer(
         reportCompilerBug("No getter or backing field found for property $callableId.")
       }
 
-      val typeKey =
+      val contextKey =
         if (getter != null) {
-          IrContextualTypeKey.from(getter).typeKey
+          IrContextualTypeKey.from(getter)
         } else {
-          IrTypeKey(backingField!!.type)
+          IrContextualTypeKey.create(IrTypeKey(backingField!!.type))
         }
       val parameters =
         if (useBackingField != null) {
@@ -762,9 +761,8 @@ internal class BindingContainerTransformer(
         name = property.name,
         isPropertyAccessor = true,
         parameters = parameters,
-        typeKey = typeKey,
+        contextKey = contextKey,
         returnType = getter?.returnType ?: backingField!!.type,
-        isNullable = typeKey.type.isMarkedNullable(),
         parent = parent.symbol,
         callee = callee,
         backingField = useBackingField,
@@ -912,9 +910,8 @@ internal class BindingContainerTransformer(
     val name: Name,
     val isPropertyAccessor: Boolean,
     val parameters: Parameters,
-    val typeKey: IrTypeKey,
+    contextKey: IrContextualTypeKey,
     val returnType: IrType,
-    val isNullable: Boolean,
     val parent: IrClassSymbol,
     /**
      * The function to call (getter for properties, function itself for functions). Null if
@@ -930,6 +927,12 @@ internal class BindingContainerTransformer(
     val isSuspend: Boolean,
     private val maxGeneratedClassNameLength: Int,
   ) {
+    val typeKey = contextKey.typeKey
+    val isNullable = typeKey.type.isMarkedNullable()
+
+    // Lookup unwraps deferred map values. Keep existing JVM wildcards for other return types.
+    val factoryReturnType = if (contextKey.isDeferrable) { returnType } else { typeKey.type }
+
     private val sourceDeclaration: IrDeclaration?
       get() = callee?.owner ?: backingField
 
