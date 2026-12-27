@@ -27,7 +27,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class StationApp : Application(), MetroApplication {
-  override val appComponentProviders by lazy { createGraphFactory<AppGraph.Factory>().create(assets) }
+  override val appComponentProviders by lazy {
+    createGraphFactory<AppGraph.Factory>().create(assets)
+  }
 }
 
 @DependencyGraph(AppScope::class)

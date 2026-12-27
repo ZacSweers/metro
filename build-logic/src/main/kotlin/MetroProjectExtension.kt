@@ -63,7 +63,12 @@ constructor(private val project: Project, objects: ObjectFactory) {
   ) {
     project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
       val usesAndroidX = isComposeTarget || requiresAndroidXDeps
-      val minSdkKey = if (usesAndroidX) { "android-minSdkAndroidX" } else { "android-minSdkRuntime" }
+      val minSdkKey =
+        if (usesAndroidX) {
+          "android-minSdkAndroidX"
+        } else {
+          "android-minSdkRuntime"
+        }
       val runtimeMinSdk = project.catalogVersion(minSdkKey).toInt()
 
       with(project.kotlinExtension as KotlinMultiplatformExtension) {

@@ -8,7 +8,10 @@ plugins {
 group = "dev.zacsweers.metro.samples"
 
 val useConnectedDevice =
-  providers.gradleProperty("metro.baselineProfile.useConnectedDevice").map(String::toBoolean).getOrElse(false)
+  providers
+    .gradleProperty("metro.baselineProfile.useConnectedDevice")
+    .map(String::toBoolean)
+    .getOrElse(false)
 val deviceApi = libs.versions.android.targetSdk.get().toInt()
 val deviceName = "pixel10Api$deviceApi"
 
