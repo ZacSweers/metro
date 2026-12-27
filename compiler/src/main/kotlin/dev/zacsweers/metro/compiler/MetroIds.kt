@@ -145,6 +145,8 @@ internal object MetroIds {
     val metroSuspendProvider = MetroClassIds.suspendProvider
     val metroSwitchingProvider =
       ClassId(FqNames.metroRuntimeInternalPackage, "SwitchingProvider".asName())
+    val metroSingleCheckSwitchingProvider =
+      ClassId(FqNames.metroRuntimeInternalPackage, "SingleCheckSwitchingProvider".asName())
     val metroSuspendSwitchingProvider =
       ClassId(FqNames.metroRuntimeInternalPackage, "SuspendSwitchingProvider".asName())
     val metroSuspendLazy = MetroClassIds.suspendLazy

@@ -77,6 +77,11 @@ internal class MetroFrameworkSymbols(
   }
   val doubleCheckLazy by irLazy { doubleCheckCompanionObject.requireSimpleFunction("lazy") }
 
+  val singleCheckSwitchingProvider by irLazy {
+    val singleCheck = builtinsFinder.findClass(ClassIds.metroSingleCheckSwitchingProvider)!!
+    singleCheck.owner.companionObject()!!.symbol.requireSimpleFunction("provider")
+  }
+
   private val providerOfLazy: IrClassSymbol by irLazy {
     builtinsFinder.findClass(
       ClassId(FqNames.metroRuntimeInternalPackage, "ProviderOfLazy".asName()),
