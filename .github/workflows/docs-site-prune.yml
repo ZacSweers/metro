@@ -40,8 +40,7 @@ jobs:
           python-version: '3.15'
 
       - name: Install docs dependencies
-        run: |
-          pip install --requirement .github/workflows/mkdocs-requirements.txt
+        run: ./scripts/install_docs_dependencies.sh
 
       - name: Configure Git for Mike
         run: |

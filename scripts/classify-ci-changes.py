@@ -19,6 +19,7 @@ DOC_PATHS = frozenset(
     {
         "mkdocs.yml",
         ".github/workflows/mkdocs-requirements.txt",
+        "scripts/install_docs_dependencies.sh",
         "scripts/generate_docs_dokka.sh",
         "scripts/copy_docs_files.sh",
     }
