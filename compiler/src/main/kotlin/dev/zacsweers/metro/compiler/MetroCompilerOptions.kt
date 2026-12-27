@@ -80,6 +80,9 @@ internal fun MetroOptions.Companion.load(
   }
 }
 
+internal val MetroOptions.indexingEnabled: Boolean
+  get() = enableSwitchingProviders && indexedBindingCache != IndexedBindingCacheMode.NONE
+
 internal fun MetroOptions.validate(
   compilerVersion: KotlinToolingVersion,
   configuration: CompilerConfiguration,

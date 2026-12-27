@@ -37,5 +37,6 @@ internal data class ShardBinding(
    * Null means this binding does not use a switching provider.
    */
   val switchingId: Int? = null,
-  val cacheSlot: CacheSlot? = null,
+  /** Indexed bindings use [switchingId] as their array index. */
+  val cacheSlotKind: CacheSlot.Kind? = null,
 )

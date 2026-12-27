@@ -13,6 +13,7 @@ import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.allocateName
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext
+import dev.zacsweers.metro.compiler.ir.graph.CacheSlot
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
 import dev.zacsweers.metro.compiler.ir.graph.PropertyKind
 import dev.zacsweers.metro.compiler.ir.graph.ShardLayout
@@ -233,14 +234,16 @@ internal class IrGraphShardGenerator(
 
     for (binding in layout.bindings) {
       val key = binding.contextKey
-      val slot = binding.cacheSlot
-      if (slot != null) {
+      val slotKind = binding.cacheSlotKind
+      if (slotKind != null) {
         val fields =
           if (key.isWrappedInSuspendProvider) {
             suspending
           } else {
             synchronous
           }
+
+        val slot = CacheSlot(checkNotNull(binding.switchingId), slotKind)
         bindings.put(key, checkNotNull(fields?.cache), shardField, cacheSlot = slot)
         continue
       }
