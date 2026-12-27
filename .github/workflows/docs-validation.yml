@@ -37,8 +37,7 @@ jobs:
               GRADLE_OPTS: -Xmx4g # Dokka can be memory intensive, so we increase the heap size
 
           - name: Install docs dependencies
-            run: |
-              pip install --requirement .github/workflows/mkdocs-requirements.txt
+            run: ./scripts/install_docs_dependencies.sh
 
       - name: Copy documentation files
         run: ./scripts/copy_docs_files.sh

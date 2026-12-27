@@ -35,4 +35,5 @@ tornado==6.6.1
 # Imaging dependencies for mkdocs-material social plugin
 # https://squidfunk.github.io/mkdocs-material/plugins/requirements/image-processing/
 cairosvg==2.9.1
-pillow==13.0.0
+# Use the ImageMath fix for GHSA-rr9w-vmjp-9cg9 until Pillow ships a patched release.
+pillow @ git+https://github.com/python-pillow/Pillow.git@f1d7ae17507a9131ee5f7599dd045a6ef4d40e08
