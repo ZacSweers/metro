@@ -30,7 +30,30 @@ internal object MetroHintScanner {
     formats: Set<HintFormat>,
     fileSystem: FileSystem = FileSystem.SYSTEM,
   ): Set<String> {
-    val scan = Scan(formats, HintMatcher(scopes))
+    val matcher = HintMatcher(scopes)
+    return buildSet {
+      val scan =
+        Scan(formats) { entry, format, hint ->
+          if (matcher.matches(format, hint)) {
+            add(entry)
+          }
+        }
+      scanArtifact(artifact, fileSystem, scan)
+    }
+  }
+
+  /** A marker can become visible to a new component without changing its name. */
+  fun findHiltMarkers(artifact: File): Set<String> = buildSet {
+    val scan =
+      Scan(setOf(HintFormat.HILT)) { entry, _, hint ->
+        for (component in hiltMarkerComponents(hint()).orEmpty()) {
+          add("$entry $component")
+        }
+      }
+    scanArtifact(artifact, FileSystem.SYSTEM, scan)
+  }
+
+  private fun scanArtifact(artifact: File, fileSystem: FileSystem, scan: Scan) {
     val path = artifact.toOkioPath()
     with(fileSystem) {
       val extension = path.name.substringAfterLast('.', "")
@@ -47,12 +70,13 @@ internal object MetroHintScanner {
         }
       }
     }
-    return scan.result
   }
 
   /** One artifact's scan settings and matching entries. */
-  private class Scan(val formats: Set<HintFormat>, val matcher: HintMatcher) {
-    val result = mutableSetOf<String>()
+  private class Scan(
+    val formats: Set<HintFormat>,
+    val visit: (entry: String, format: HintFormat, hint: () -> ByteArray) -> Unit,
+  ) {
 
     fun formatOf(entryName: String): HintFormat? {
       if (!entryName.endsWith(".class")) {
@@ -73,10 +97,8 @@ internal object MetroHintScanner {
         if (!path.name.endsWith(".class") || !metadata(path).isRegularFile) {
           continue
         }
-        if (scan.matcher.matches(format) { read(path) { readByteArray() } }) {
-          val relativeEntry = path.relativeTo(root).segments.joinToString("/")
-          scan.result += relativeEntry
-        }
+        val relativeEntry = path.relativeTo(root).segments.joinToString("/")
+        scan.visit(relativeEntry, format) { read(path) { readByteArray() } }
       }
     }
   }
@@ -112,9 +134,8 @@ internal object MetroHintScanner {
           // Directory entries end with a slash, so they never match a class name.
           val format = scan.formatOf(entry.name)
           if (format != null) {
-            val hint = { nested.source().buffer().readByteArray() }
-            if (scan.matcher.matches(format, hint)) {
-              scan.result += "$jarName!/${entry.name}"
+            scan.visit("$jarName!/${entry.name}", format) {
+              nested.source().buffer().readByteArray()
             }
           }
           nested.closeEntry()

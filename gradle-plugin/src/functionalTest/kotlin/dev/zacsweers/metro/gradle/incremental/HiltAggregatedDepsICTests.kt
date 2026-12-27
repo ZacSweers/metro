@@ -16,12 +16,63 @@ import org.junit.Test
  *
  * The upstream module holds hand-written markers and stubs for Hilt's annotation and component, so
  * it doesn't need Hilt. Only the consumer applies Metro with Hilt interop.
- *
- * Markers added upstream aren't covered. Each marker is named after its own module or entry point,
- * and Kotlin's incremental compilation can't see a new class whose name no file looked up.
  */
 class HiltAggregatedDepsICTests :
   BaseIncrementalCompilationTest(KmpTarget.JVM, requiresMultiplatformIc = false) {
+
+  @Test
+  fun restoringMarkerRestoresEntryPoint() {
+    val project = HiltMarkersProject().gradleProject
+    val marker = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
+    val original = marker.readText()
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+
+    marker.delete()
+    compileAndAssertMerged(project)
+
+    marker.writeText(original)
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+  }
+
+  @Test
+  fun addingMarkerPicksUpExistingEntryPoint() {
+    val project = HiltMarkersProject().gradleProject
+    project
+      .libSource("test/OtherEntryPoint.kt")
+      .writeText("package test\ninterface OtherEntryPoint")
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+
+    val original = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
+    project
+      .libSource("hilt_aggregated_deps/_test_OtherEntryPoint.kt")
+      .writeText(original.readText().replace("InitialEntryPoint", "OtherEntryPoint"))
+    compileAndAssertMerged(project, "test.InitialEntryPoint", "test.OtherEntryPoint")
+  }
+
+  @Test
+  fun movingMarkerToGraphComponentMakesEntryPointVisible() {
+    val project = HiltMarkersProject().gradleProject
+    val marker = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
+    val original = marker.readText()
+    marker.writeText(original.replace("SingletonComponent", "ActivityComponent"))
+    compileAndAssertMerged(project)
+
+    marker.writeText(original)
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+  }
+
+  @Test
+  fun changingEntryPointOnExistingMarkerUpdatesGraph() {
+    val project = HiltMarkersProject().gradleProject
+    project
+      .libSource("test/OtherEntryPoint.kt")
+      .writeText("package test\ninterface OtherEntryPoint")
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+
+    val marker = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
+    marker.writeText(marker.readText().replace("test.InitialEntryPoint", "test.OtherEntryPoint"))
+    compileAndAssertMerged(project, "test.OtherEntryPoint")
+  }
 
   @Test
   fun removedMarkerIsDropped() {

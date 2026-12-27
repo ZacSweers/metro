@@ -15,6 +15,7 @@ import org.gradle.api.problems.ProblemGroup
 import org.gradle.api.problems.ProblemId
 import org.gradle.api.problems.Problems
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -27,6 +28,7 @@ import org.jetbrains.kotlin.gradle.plugin.SubpluginArtifact
 import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 import org.jetbrains.kotlin.gradle.plugin.kotlinToolingVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 @OptIn(ExperimentalMetroGradleApi::class)
@@ -292,6 +294,30 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
     registerGraphReportTasks(project, extension, kotlinCompilation, reportsDir)
     if (isJvmTarget) {
       registerHiddenDependencyTasks(project, extension, kotlinCompilation)
+
+      if (extension.enabled.get() && extension.interop.includeHiltAnnotations.get()) {
+        val compileTaskName = kotlinCompilation.compileKotlinTaskName
+        val markerIndex =
+          project.tasks.register(
+            "index${compileTaskName.capitalizeUS()}HiltMarkers",
+            IndexHiltMarkersTask::class.java,
+          ) { task ->
+            // Use the same artifacts as Kotlin, including the classes selected by AGP.
+            val compileTask = kotlinCompilation.compileTaskProvider.get() as KotlinCompileTool
+            task.classpath.from(compileTask.libraries)
+            task.outputFile.set(
+              project.layout.buildDirectory.file("metro/$compileTaskName/hilt-markers.txt"),
+            )
+          }
+
+        // Kotlin can't look up a marker whose name it hasn't seen yet.
+        kotlinCompilation.compileTaskProvider.configure { task ->
+          task.inputs
+            .file(markerIndex.flatMap { it.outputFile })
+            .withPropertyName("metroHiltMarkers")
+            .withPathSensitivity(PathSensitivity.NONE)
+        }
+      }
     }
 
     val metroOptions =

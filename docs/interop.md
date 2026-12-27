@@ -216,6 +216,8 @@ Metro treats Hilt's component target as the graph scope. A `@DependencyGraph(<sc
 
 This works for Hilt declarations compiled in the same module as the graph, and for declarations coming from upstream modules. Upstream modules are discovered either through Metro's contribution hints, when they also apply `includeHilt()`, or through Hilt's generated aggregation metadata when Hilt's KSP or KAPT processor ran upstream.
 
+When Hilt interop is enabled, the Gradle plugin indexes upstream aggregation markers and their components. Adding or removing a marker or changing its target components triggers a full Kotlin recompilation of the consumer. This lets graphs discover markers they haven't seen before.
+
 ### Built-in component-to-scope mapping
 
 Standard Hilt components map to their canonical scopes automatically:

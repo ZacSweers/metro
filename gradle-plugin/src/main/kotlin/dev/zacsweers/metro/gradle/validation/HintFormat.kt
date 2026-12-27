@@ -84,11 +84,8 @@ internal class HintMatcher(scopes: Set<String>) {
 
   /** The compiler skips test markers and markers without modules or entry points. */
   private fun matchesHilt(bytecode: ByteArray): Boolean {
-    val deps = readAggregatedDeps(bytecode) ?: return false
-    if (deps.isTest || !deps.hasContributions) {
-      return false
-    }
-    return selectsAll || deps.components.any { it in hiltComponents }
+    val components = hiltMarkerComponents(bytecode) ?: return false
+    return selectsAll || components.any { it in hiltComponents }
   }
 }
 
@@ -105,6 +102,15 @@ private class AggregatedDeps(
   val isTest: Boolean,
   val hasContributions: Boolean,
 )
+
+internal fun hiltMarkerComponents(bytecode: ByteArray): Set<String>? {
+  val deps = readAggregatedDeps(bytecode) ?: return null
+  if (deps.isTest || !deps.hasContributions) {
+    return null
+  }
+
+  return deps.components
+}
 
 private fun readAggregatedDeps(bytecode: ByteArray): AggregatedDeps? {
   var found = false
