@@ -346,7 +346,7 @@ private fun ValidationResult.shardBinding(
   val usesSuspendProvider = isSuspendBinding && requiresProviderWrapper
   val finalContextKey =
     when {
-      // Provider fields keep the declared map values even when the lookup key strips their wrappers.
+      // Provider fields retain the map value wrappers that lookup removes.
       isProviderField && binding !is IrBinding.Multibinding ->
         collectedContextKey.asCanonicalProviderKey(usesSuspendProvider)
       usesSuspendProvider -> collectedContextKey.wrapInSuspendProvider()
