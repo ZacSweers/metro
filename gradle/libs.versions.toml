@@ -104,7 +104,7 @@ metro-viewmodelCompose = { module = "dev.zacsweers.metro:metrox-viewmodel-compos
 asm = "org.ow2.asm:asm:9.11.1"
 android-gradlePlugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 
-androidx-activity = "androidx.activity:activity-compose:1.13.0"
+androidx-activity = "androidx.activity:activity-compose:1.13.1"
 androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
 androidx-appcompat = "androidx.appcompat:appcompat:1.8.0"
 androidx-collection = "androidx.collection:collection:1.7.0"
