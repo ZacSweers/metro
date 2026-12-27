@@ -275,8 +275,8 @@ interface AppGraph : Child.Factory, ChildE.Factory {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private val appSingletonProvider: Provider<AppSingleton>
-      field = provider<Provider<AppSingleton>, AppSingleton>(delegate = create())
+    private val appSingletonProvider: DoubleCheck<AppSingleton>
+      field = provider<Provider<AppSingleton>, AppSingleton>(delegate = create()) /*as DoubleCheck<AppSingleton> */
 
     @DependencyGraph
     private class ChildEImpl : ChildE {

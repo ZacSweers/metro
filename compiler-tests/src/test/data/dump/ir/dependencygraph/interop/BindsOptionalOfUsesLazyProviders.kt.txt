@@ -9,8 +9,8 @@ interface AppGraph {
       }
  /*-> Provider<Optional<Int>> */
 
-    private val provideStringProvider: Provider<String>
-      field = provider<Provider<String>, String>(delegate = create(instance = <this>))
+    private val provideStringProvider: DoubleCheck<String>
+      field = provider<Provider<String>, String>(delegate = create(instance = <this>)) /*as DoubleCheck<String> */
 
     private val optionalStringProvider: Provider<Optional<String>>
       field = local fun <anonymous>(): Optional<String> {

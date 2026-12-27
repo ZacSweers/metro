@@ -114,16 +114,16 @@ interface ExampleGraph : LoggedInGraph.Factory.MetroContributionToAppScope {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : ExampleGraph {
-    private val dependencyProvider: Provider<Dependency>
-      field = provider<Provider<Dependency>, Dependency>(delegate = create())
+    private val dependencyProvider: DoubleCheck<Dependency>
+      field = provider<Provider<Dependency>, Dependency>(delegate = create()) /*as DoubleCheck<Dependency> */
 
     @DependencyGraph(scope = LoggedInScope::class)
     private class LoggedInGraphImpl : LoggedInGraph {
       private val exampleGraphImpl: Impl
         field = exampleGraphImpl
 
-      private val childDependencyProvider: Provider<ChildDependency>
-        field = provider<Provider<ChildDependency>, ChildDependency>(delegate = create(dep = <this>.#exampleGraphImpl.#dependencyProvider))
+      private val childDependencyProvider: DoubleCheck<ChildDependency>
+        field = provider<Provider<ChildDependency>, ChildDependency>(delegate = create(dep = <this>.#exampleGraphImpl.#dependencyProvider)) /*as DoubleCheck<ChildDependency> */
 
       constructor(exampleGraphImpl: Impl) /* primary */ {
         super/*Any*/()

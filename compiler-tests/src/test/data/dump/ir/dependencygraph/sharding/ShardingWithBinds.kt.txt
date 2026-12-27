@@ -148,20 +148,20 @@ interface TestGraph {
     private class Shard1 {
       constructor() /* primary */ {
         super/*Any*/()
-        <this>.#repositoryImplProvider = provider<Provider<RepositoryImpl>, RepositoryImpl>(delegate = create())
+        <this>.#repositoryImplProvider = provider<Provider<RepositoryImpl>, RepositoryImpl>(delegate = create()) /*as DoubleCheck<RepositoryImpl> */
       }
 
-      internal val repositoryImplProvider: Provider<RepositoryImpl>
+      internal val repositoryImplProvider: DoubleCheck<RepositoryImpl>
 
     }
 
     private class Shard2 {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
-        <this>.#serviceProvider = provider<Provider<Service>, Service>(delegate = create(repo = graph.#shard1.#repositoryImplProvider))
+        <this>.#serviceProvider = provider<Provider<Service>, Service>(delegate = create(repo = graph.#shard1.#repositoryImplProvider)) /*as DoubleCheck<Service> */
       }
 
-      internal val serviceProvider: Provider<Service>
+      internal val serviceProvider: DoubleCheck<Service>
 
     }
 

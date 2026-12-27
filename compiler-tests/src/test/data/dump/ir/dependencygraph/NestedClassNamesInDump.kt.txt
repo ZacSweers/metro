@@ -5,8 +5,8 @@ interface ExampleGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : ExampleGraph {
-    private val provideStringProvider: Provider<String>
-      field = provider<Provider<String>, String>(delegate = create())
+    private val provideStringProvider: DoubleCheck<String>
+      field = provider<Provider<String>, String>(delegate = create()) /*as DoubleCheck<String> */
 
     private constructor() /* primary */ {
       super/*Any*/()

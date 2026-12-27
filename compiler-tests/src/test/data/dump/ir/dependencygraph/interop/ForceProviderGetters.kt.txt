@@ -406,7 +406,7 @@ interface AppGraph {
     private class Shard4 {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
-        <this>.#scopedFooProvider = provider<Provider<ScopedFoo>, ScopedFoo>(delegate = create(dependency = graph.#shard1.<get-dependencyProvider>()))
+        <this>.#scopedFooProvider = provider<Provider<ScopedFoo>, ScopedFoo>(delegate = create(dependency = graph.#shard1.<get-dependencyProvider>())) /*as DoubleCheck<ScopedFoo> */
       }
 
       internal val scopedFooConvertedProvider: Provider<ScopedFoo>
@@ -414,7 +414,7 @@ interface AppGraph {
           return asJavaxProvider<ScopedFoo>(/* <this> = <this>.#scopedFooProvider */)
         }
 
-      internal val scopedFooProvider: Provider<ScopedFoo>
+      internal val scopedFooProvider: DoubleCheck<ScopedFoo>
 
     }
 

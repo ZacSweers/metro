@@ -468,7 +468,7 @@ interface AppGraph {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         <this>.#graph = graph
-        <this>.#twoProvider = provider<Provider<Two>, Two>(delegate = SwitchingProvider<Two>(graph = <this>))
+        <this>.#twoProvider = provider<Provider<Two>, Two>(delegate = SwitchingProvider<Two>(graph = <this>)) /*as DoubleCheck<Two> */
       }
 
       internal val firstAdapter: FirstAdapter
@@ -478,7 +478,7 @@ interface AppGraph {
 
       internal val graph: Impl
 
-      internal val twoProvider: Provider<Two>
+      internal val twoProvider: DoubleCheck<Two>
 
     }
 

@@ -55,11 +55,11 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private val cacheProvider: Provider<Cache<String>>
+    private val cacheProvider: DoubleCheck<Cache<String>>
       field = provider<Provider<Cache<String>>, Cache<String>>(delegate = local fun <anonymous>(): Cache<String> {
         return Encoders.CacheMetroFactory/* companion */.cache<String>()
       }
- /*-> Provider<Cache<String>> */)
+ /*-> Provider<Cache<String>> */) /*as DoubleCheck<Cache<String>> */
 
     private val namedProvider: Provider<Encoder<Int>>
       field = local fun <anonymous>(): Encoder<Int> {
@@ -67,12 +67,12 @@ interface AppGraph {
       }
  /*-> Provider<Encoder<Int>> */
 
-    private val configProvider: Provider<Config>
-      field = provider<Provider<Config>, Config>(delegate = create())
+    private val configProvider: DoubleCheck<Config>
+      field = provider<Provider<Config>, Config>(delegate = create()) /*as DoubleCheck<Config> */
 
     private val labeledProvider2: Provider<Labeled<Int>>
       field = { // BLOCK
-        val tmp0_dependency: Provider<Config> = <this>.#configProvider
+        val tmp0_dependency: DoubleCheck<Config> = <this>.#configProvider
         local fun <anonymous>(): Labeled<Int> {
           return Encoders.LabeledMetroFactory/* companion */.labeled<Int>(config = tmp0_dependency.invoke())
         }

@@ -368,35 +368,35 @@ interface TestGraph {
       }
 
       private fun init() {
-        <this>.#aProvider = provider<Provider<A>, A>(delegate = create())
-        <this>.#bProvider = provider<Provider<B>, B>(delegate = create(a = <this>.#aProvider))
+        <this>.#aProvider = provider<Provider<A>, A>(delegate = create()) /*as DoubleCheck<A> */
+        <this>.#bProvider = provider<Provider<B>, B>(delegate = create(a = <this>.#aProvider)) /*as DoubleCheck<B> */
       }
 
       private fun init2() {
-        <this>.#cProvider = provider<Provider<C>, C>(delegate = create(b = <this>.#bProvider))
-        <this>.#dProvider = provider<Provider<D>, D>(delegate = create(c = <this>.#cProvider))
+        <this>.#cProvider = provider<Provider<C>, C>(delegate = create(b = <this>.#bProvider)) /*as DoubleCheck<C> */
+        <this>.#dProvider = provider<Provider<D>, D>(delegate = create(c = <this>.#cProvider)) /*as DoubleCheck<D> */
       }
 
-      internal val aProvider: Provider<A>
+      internal val aProvider: DoubleCheck<A>
 
-      internal val bProvider: Provider<B>
+      internal val bProvider: DoubleCheck<B>
 
-      internal val cProvider: Provider<C>
+      internal val cProvider: DoubleCheck<C>
 
-      internal val dProvider: Provider<D>
+      internal val dProvider: DoubleCheck<D>
 
     }
 
     private class Shard2 {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
-        <this>.#eProvider = provider<Provider<E>, E>(delegate = create(d = graph.#shard1.#dProvider))
-        <this>.#fProvider = provider<Provider<F>, F>(delegate = create(e = <this>.#eProvider))
+        <this>.#eProvider = provider<Provider<E>, E>(delegate = create(d = graph.#shard1.#dProvider)) /*as DoubleCheck<E> */
+        <this>.#fProvider = provider<Provider<F>, F>(delegate = create(e = <this>.#eProvider)) /*as DoubleCheck<F> */
       }
 
-      internal val eProvider: Provider<E>
+      internal val eProvider: DoubleCheck<E>
 
-      internal val fProvider: Provider<F>
+      internal val fProvider: DoubleCheck<F>
 
     }
 

@@ -1890,105 +1890,105 @@ interface TestGraph {
     }
 
     private fun init() {
-      <this>.#service1Provider = provider<Provider<Service1>, Service1>(delegate = create(providedExample = providerOf<ProvidedExample>(value = <this>.#providedExampleInstance)))
-      <this>.#service2Provider = provider<Provider<Service2>, Service2>(delegate = create(s1 = <this>.#service1Provider))
-      <this>.#service3Provider = provider<Provider<Service3>, Service3>(delegate = create(s2 = <this>.#service2Provider))
-      <this>.#service4Provider = provider<Provider<Service4>, Service4>(delegate = create(s3 = <this>.#service3Provider))
-      <this>.#service5Provider = provider<Provider<Service5>, Service5>(delegate = create(s4 = <this>.#service4Provider))
-      <this>.#service6Provider = provider<Provider<Service6>, Service6>(delegate = create(s5 = <this>.#service5Provider))
-      <this>.#service7Provider = provider<Provider<Service7>, Service7>(delegate = create(s6 = <this>.#service6Provider))
-      <this>.#service8Provider = provider<Provider<Service8>, Service8>(delegate = create(s7 = <this>.#service7Provider))
-      <this>.#service9Provider = provider<Provider<Service9>, Service9>(delegate = create(s8 = <this>.#service8Provider))
-      <this>.#service10Provider = provider<Provider<Service10>, Service10>(delegate = create(s9 = <this>.#service9Provider))
-      <this>.#service11Provider = provider<Provider<Service11>, Service11>(delegate = create(s10 = <this>.#service10Provider))
-      <this>.#service12Provider = provider<Provider<Service12>, Service12>(delegate = create(s11 = <this>.#service11Provider))
-      <this>.#service13Provider = provider<Provider<Service13>, Service13>(delegate = create(s12 = <this>.#service12Provider))
-      <this>.#service14Provider = provider<Provider<Service14>, Service14>(delegate = create(s13 = <this>.#service13Provider))
-      <this>.#service15Provider = provider<Provider<Service15>, Service15>(delegate = create(s14 = <this>.#service14Provider))
-      <this>.#service16Provider = provider<Provider<Service16>, Service16>(delegate = create(s15 = <this>.#service15Provider))
-      <this>.#service17Provider = provider<Provider<Service17>, Service17>(delegate = create(s16 = <this>.#service16Provider))
-      <this>.#service18Provider = provider<Provider<Service18>, Service18>(delegate = create(s17 = <this>.#service17Provider))
-      <this>.#service19Provider = provider<Provider<Service19>, Service19>(delegate = create(s18 = <this>.#service18Provider))
-      <this>.#service20Provider = provider<Provider<Service20>, Service20>(delegate = create(s19 = <this>.#service19Provider))
-      <this>.#service21Provider = provider<Provider<Service21>, Service21>(delegate = create(s20 = <this>.#service20Provider))
-      <this>.#service22Provider = provider<Provider<Service22>, Service22>(delegate = create(s21 = <this>.#service21Provider))
-      <this>.#service23Provider = provider<Provider<Service23>, Service23>(delegate = create(s22 = <this>.#service22Provider))
-      <this>.#service24Provider = provider<Provider<Service24>, Service24>(delegate = create(s23 = <this>.#service23Provider))
-      <this>.#service25Provider = provider<Provider<Service25>, Service25>(delegate = create(s24 = <this>.#service24Provider))
+      <this>.#service1Provider = provider<Provider<Service1>, Service1>(delegate = create(providedExample = providerOf<ProvidedExample>(value = <this>.#providedExampleInstance))) /*as DoubleCheck<Service1> */
+      <this>.#service2Provider = provider<Provider<Service2>, Service2>(delegate = create(s1 = <this>.#service1Provider)) /*as DoubleCheck<Service2> */
+      <this>.#service3Provider = provider<Provider<Service3>, Service3>(delegate = create(s2 = <this>.#service2Provider)) /*as DoubleCheck<Service3> */
+      <this>.#service4Provider = provider<Provider<Service4>, Service4>(delegate = create(s3 = <this>.#service3Provider)) /*as DoubleCheck<Service4> */
+      <this>.#service5Provider = provider<Provider<Service5>, Service5>(delegate = create(s4 = <this>.#service4Provider)) /*as DoubleCheck<Service5> */
+      <this>.#service6Provider = provider<Provider<Service6>, Service6>(delegate = create(s5 = <this>.#service5Provider)) /*as DoubleCheck<Service6> */
+      <this>.#service7Provider = provider<Provider<Service7>, Service7>(delegate = create(s6 = <this>.#service6Provider)) /*as DoubleCheck<Service7> */
+      <this>.#service8Provider = provider<Provider<Service8>, Service8>(delegate = create(s7 = <this>.#service7Provider)) /*as DoubleCheck<Service8> */
+      <this>.#service9Provider = provider<Provider<Service9>, Service9>(delegate = create(s8 = <this>.#service8Provider)) /*as DoubleCheck<Service9> */
+      <this>.#service10Provider = provider<Provider<Service10>, Service10>(delegate = create(s9 = <this>.#service9Provider)) /*as DoubleCheck<Service10> */
+      <this>.#service11Provider = provider<Provider<Service11>, Service11>(delegate = create(s10 = <this>.#service10Provider)) /*as DoubleCheck<Service11> */
+      <this>.#service12Provider = provider<Provider<Service12>, Service12>(delegate = create(s11 = <this>.#service11Provider)) /*as DoubleCheck<Service12> */
+      <this>.#service13Provider = provider<Provider<Service13>, Service13>(delegate = create(s12 = <this>.#service12Provider)) /*as DoubleCheck<Service13> */
+      <this>.#service14Provider = provider<Provider<Service14>, Service14>(delegate = create(s13 = <this>.#service13Provider)) /*as DoubleCheck<Service14> */
+      <this>.#service15Provider = provider<Provider<Service15>, Service15>(delegate = create(s14 = <this>.#service14Provider)) /*as DoubleCheck<Service15> */
+      <this>.#service16Provider = provider<Provider<Service16>, Service16>(delegate = create(s15 = <this>.#service15Provider)) /*as DoubleCheck<Service16> */
+      <this>.#service17Provider = provider<Provider<Service17>, Service17>(delegate = create(s16 = <this>.#service16Provider)) /*as DoubleCheck<Service17> */
+      <this>.#service18Provider = provider<Provider<Service18>, Service18>(delegate = create(s17 = <this>.#service17Provider)) /*as DoubleCheck<Service18> */
+      <this>.#service19Provider = provider<Provider<Service19>, Service19>(delegate = create(s18 = <this>.#service18Provider)) /*as DoubleCheck<Service19> */
+      <this>.#service20Provider = provider<Provider<Service20>, Service20>(delegate = create(s19 = <this>.#service19Provider)) /*as DoubleCheck<Service20> */
+      <this>.#service21Provider = provider<Provider<Service21>, Service21>(delegate = create(s20 = <this>.#service20Provider)) /*as DoubleCheck<Service21> */
+      <this>.#service22Provider = provider<Provider<Service22>, Service22>(delegate = create(s21 = <this>.#service21Provider)) /*as DoubleCheck<Service22> */
+      <this>.#service23Provider = provider<Provider<Service23>, Service23>(delegate = create(s22 = <this>.#service22Provider)) /*as DoubleCheck<Service23> */
+      <this>.#service24Provider = provider<Provider<Service24>, Service24>(delegate = create(s23 = <this>.#service23Provider)) /*as DoubleCheck<Service24> */
+      <this>.#service25Provider = provider<Provider<Service25>, Service25>(delegate = create(s24 = <this>.#service24Provider)) /*as DoubleCheck<Service25> */
     }
 
     private fun init2() {
-      <this>.#service26Provider = provider<Provider<Service26>, Service26>(delegate = create(s25 = <this>.#service25Provider))
-      <this>.#service27Provider = provider<Provider<Service27>, Service27>(delegate = create(s26 = <this>.#service26Provider))
-      <this>.#service28Provider = provider<Provider<Service28>, Service28>(delegate = create(s27 = <this>.#service27Provider))
-      <this>.#service29Provider = provider<Provider<Service29>, Service29>(delegate = create(s28 = <this>.#service28Provider))
-      <this>.#service30Provider = provider<Provider<Service30>, Service30>(delegate = create(s29 = <this>.#service29Provider))
+      <this>.#service26Provider = provider<Provider<Service26>, Service26>(delegate = create(s25 = <this>.#service25Provider)) /*as DoubleCheck<Service26> */
+      <this>.#service27Provider = provider<Provider<Service27>, Service27>(delegate = create(s26 = <this>.#service26Provider)) /*as DoubleCheck<Service27> */
+      <this>.#service28Provider = provider<Provider<Service28>, Service28>(delegate = create(s27 = <this>.#service27Provider)) /*as DoubleCheck<Service28> */
+      <this>.#service29Provider = provider<Provider<Service29>, Service29>(delegate = create(s28 = <this>.#service28Provider)) /*as DoubleCheck<Service29> */
+      <this>.#service30Provider = provider<Provider<Service30>, Service30>(delegate = create(s29 = <this>.#service29Provider)) /*as DoubleCheck<Service30> */
     }
 
-    private val service10Provider: Provider<Service10>
+    private val service10Provider: DoubleCheck<Service10>
 
-    private val service11Provider: Provider<Service11>
+    private val service11Provider: DoubleCheck<Service11>
 
-    private val service12Provider: Provider<Service12>
+    private val service12Provider: DoubleCheck<Service12>
 
-    private val service13Provider: Provider<Service13>
+    private val service13Provider: DoubleCheck<Service13>
 
-    private val service14Provider: Provider<Service14>
+    private val service14Provider: DoubleCheck<Service14>
 
-    private val service15Provider: Provider<Service15>
+    private val service15Provider: DoubleCheck<Service15>
 
-    private val service16Provider: Provider<Service16>
+    private val service16Provider: DoubleCheck<Service16>
 
-    private val service17Provider: Provider<Service17>
+    private val service17Provider: DoubleCheck<Service17>
 
-    private val service18Provider: Provider<Service18>
+    private val service18Provider: DoubleCheck<Service18>
 
-    private val service19Provider: Provider<Service19>
+    private val service19Provider: DoubleCheck<Service19>
 
-    private val service1Provider: Provider<Service1>
+    private val service1Provider: DoubleCheck<Service1>
 
-    private val service20Provider: Provider<Service20>
+    private val service20Provider: DoubleCheck<Service20>
 
-    private val service21Provider: Provider<Service21>
+    private val service21Provider: DoubleCheck<Service21>
 
-    private val service22Provider: Provider<Service22>
+    private val service22Provider: DoubleCheck<Service22>
 
-    private val service23Provider: Provider<Service23>
+    private val service23Provider: DoubleCheck<Service23>
 
-    private val service24Provider: Provider<Service24>
+    private val service24Provider: DoubleCheck<Service24>
 
-    private val service25Provider: Provider<Service25>
+    private val service25Provider: DoubleCheck<Service25>
 
-    private val service26Provider: Provider<Service26>
+    private val service26Provider: DoubleCheck<Service26>
 
-    private val service27Provider: Provider<Service27>
+    private val service27Provider: DoubleCheck<Service27>
 
-    private val service28Provider: Provider<Service28>
+    private val service28Provider: DoubleCheck<Service28>
 
-    private val service29Provider: Provider<Service29>
+    private val service29Provider: DoubleCheck<Service29>
 
-    private val service2Provider: Provider<Service2>
+    private val service2Provider: DoubleCheck<Service2>
 
     override val service30: Service30
       override get(): Service30 {
         return <this>.#service30Provider.invoke()
       }
 
-    private val service30Provider: Provider<Service30>
+    private val service30Provider: DoubleCheck<Service30>
 
-    private val service3Provider: Provider<Service3>
+    private val service3Provider: DoubleCheck<Service3>
 
-    private val service4Provider: Provider<Service4>
+    private val service4Provider: DoubleCheck<Service4>
 
-    private val service5Provider: Provider<Service5>
+    private val service5Provider: DoubleCheck<Service5>
 
-    private val service6Provider: Provider<Service6>
+    private val service6Provider: DoubleCheck<Service6>
 
-    private val service7Provider: Provider<Service7>
+    private val service7Provider: DoubleCheck<Service7>
 
-    private val service8Provider: Provider<Service8>
+    private val service8Provider: DoubleCheck<Service8>
 
-    private val service9Provider: Provider<Service9>
+    private val service9Provider: DoubleCheck<Service9>
 
   }
 

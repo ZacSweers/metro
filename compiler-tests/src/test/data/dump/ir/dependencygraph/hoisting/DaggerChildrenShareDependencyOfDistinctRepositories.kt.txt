@@ -442,8 +442,8 @@ interface AppComponent {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppComponent {
-    private val loggerProvider: Provider<Logger>
-      field = provider<Provider<Logger>, Logger>(delegate = create())
+    private val loggerProvider: DoubleCheck<Logger>
+      field = provider<Provider<Logger>, Logger>(delegate = create()) /*as DoubleCheck<Logger> */
 
     @DependencyGraph
     private class ActivitySubComponent1Impl : ActivitySubComponent1 {

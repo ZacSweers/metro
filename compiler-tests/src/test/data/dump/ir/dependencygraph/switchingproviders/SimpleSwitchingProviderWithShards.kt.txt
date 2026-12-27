@@ -71,10 +71,10 @@ interface AppGraph {
 
       constructor() /* primary */ {
         super/*Any*/()
-        <this>.#scopedClassProvider = provider<Provider<ScopedClass>, ScopedClass>(delegate = SwitchingProvider<ScopedClass>(graph = <this>))
+        <this>.#scopedClassProvider = provider<Provider<ScopedClass>, ScopedClass>(delegate = SwitchingProvider<ScopedClass>(graph = <this>)) /*as DoubleCheck<ScopedClass> */
       }
 
-      internal val scopedClassProvider: Provider<ScopedClass>
+      internal val scopedClassProvider: DoubleCheck<ScopedClass>
 
     }
 
@@ -131,12 +131,12 @@ interface AppGraph {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         <this>.#graph = graph
-        <this>.#provideStringProvider = provider<Provider<String>, String>(delegate = SwitchingProvider<String>(graph = <this>))
+        <this>.#provideStringProvider = provider<Provider<String>, String>(delegate = SwitchingProvider<String>(graph = <this>)) /*as DoubleCheck<String> */
       }
 
       internal val graph: Impl
 
-      internal val provideStringProvider: Provider<String>
+      internal val provideStringProvider: DoubleCheck<String>
 
     }
 

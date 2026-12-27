@@ -3,8 +3,8 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private val stringProvider: Provider<String>
-      field = provider<Provider<String>, String>(delegate = create(instance = <this>))
+    private val stringProvider: DoubleCheck<String>
+      field = provider<Provider<String>, String>(delegate = create(instance = <this>)) /*as DoubleCheck<String> */
 
     private constructor() /* primary */ {
       super/*Any*/()

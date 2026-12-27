@@ -3,8 +3,8 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private val provideIntProvider: Provider<Int>
-      field = provider<Provider<Int>, Int>(delegate = SwitchingProvider<Int>(graph = <this>, id = 1))
+    private val provideIntProvider: DoubleCheck<Int>
+      field = provider<Provider<Int>, Int>(delegate = SwitchingProvider<Int>(graph = <this>, id = 1)) /*as DoubleCheck<Int> */
 
     private val optionalIntProvider: Provider<Optional<Int>>
       field = SwitchingProvider<Optional<Int>>(graph = <this>, id = 0)

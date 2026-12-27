@@ -11,29 +11,29 @@ interface AppGraph {
       }
 
       private fun init() {
-        <this>.#aProvider = provider<Provider<A>, A>(delegate = create())
-        <this>.#bProvider = provider<Provider<B>, B>(delegate = create(a = <this>.#aProvider))
+        <this>.#aProvider = provider<Provider<A>, A>(delegate = create()) /*as DoubleCheck<A> */
+        <this>.#bProvider = provider<Provider<B>, B>(delegate = create(a = <this>.#aProvider)) /*as DoubleCheck<B> */
       }
 
       private fun init2() {
-        <this>.#cProvider = provider<Provider<C>, C>(delegate = create(b = <this>.#bProvider))
+        <this>.#cProvider = provider<Provider<C>, C>(delegate = create(b = <this>.#bProvider)) /*as DoubleCheck<C> */
       }
 
-      internal val aProvider: Provider<A>
+      internal val aProvider: DoubleCheck<A>
 
-      internal val bProvider: Provider<B>
+      internal val bProvider: DoubleCheck<B>
 
-      internal val cProvider: Provider<C>
+      internal val cProvider: DoubleCheck<C>
 
     }
 
     private class Shard2 {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
-        <this>.#dProvider = provider<Provider<D>, D>(delegate = create(c = graph.#shard1.#cProvider))
+        <this>.#dProvider = provider<Provider<D>, D>(delegate = create(c = graph.#shard1.#cProvider)) /*as DoubleCheck<D> */
       }
 
-      internal val dProvider: Provider<D>
+      internal val dProvider: DoubleCheck<D>
 
     }
 

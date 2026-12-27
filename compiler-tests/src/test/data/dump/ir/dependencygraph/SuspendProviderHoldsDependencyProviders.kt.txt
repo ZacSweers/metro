@@ -63,8 +63,8 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private val configProvider: Provider<Config>
-      field = provider<Provider<Config>, Config>(delegate = create())
+    private val configProvider: DoubleCheck<Config>
+      field = provider<Provider<Config>, Config>(delegate = create()) /*as DoubleCheck<Config> */
 
     private val provideDatabaseSuspendProvider: SuspendProvider<Database>
       field = { // BLOCK
