@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798338658288,
+  "lastUpdate": 1798347536847,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32480,6 +32480,62 @@ window.BENCHMARK_DATA = {
             "value": 21166.624,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +3.22%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "41f80f46~1",
+          "message": "[before] Update Kotlin/JS tooling and pin the Pillow ImageM",
+          "timestamp": "2026-12-27T04:13:46Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/41f80f465f6b3990a226677818466476f691bf55"
+        },
+        "date": 1798347536847,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 11282.367,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "41f80f465f6b3990a226677818466476f691bf55",
+          "message": "[after] Update Kotlin/JS tooling and pin the Pillow ImageM",
+          "timestamp": "2026-12-27T04:13:46Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/41f80f465f6b3990a226677818466476f691bf55"
+        },
+        "date": 1798347536848,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 11214.725999999999,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -0.60%"
           }
         ]
       }
