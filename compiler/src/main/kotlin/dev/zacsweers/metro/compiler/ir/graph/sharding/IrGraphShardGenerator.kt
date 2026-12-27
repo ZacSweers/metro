@@ -29,12 +29,15 @@ import org.jetbrains.kotlin.ir.builders.declarations.buildClass
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.addChild
 import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.platform.jvm.isJvm
 
 /**
  * Generates IR for shard classes when graph sharding is enabled.
@@ -223,7 +226,7 @@ internal class IrGraphShardGenerator(
       // Nested accessors can cross shards. JS and KLIB still require private backing fields.
       property.ensureInitialized(
         binding.propertyKind,
-        binding.irType,
+        binding.storageType(synchronousDispatcher),
         backingFieldVisibility = DescriptorVisibilities.PRIVATE,
       )
       properties[key] = ShardProperty(property, binding)
@@ -231,6 +234,31 @@ internal class IrGraphShardGenerator(
     }
 
     return Shard.Properties(synchronousDispatcher, suspendDispatcher, properties)
+  }
+
+  /**
+   * Scoped constructors and provides bindings create fresh providers. DoubleCheck.provider wraps
+   * them unless the graph uses the shared switching factory.
+   */
+  private fun ShardBinding.storageType(synchronousDispatcher: IrProperty?): IrType {
+    if (!platform.isJvm() || propertyKind != PropertyKind.FIELD) {
+      return irType
+    }
+
+    if (!isScoped || isDeferred) {
+      return irType
+    }
+
+    if (irType.classOrNull != metroSymbols.metroProvider) {
+      return irType
+    }
+
+    // The shared factory returns DoubleCheckSwitchingProvider.
+    if (switchingId != null && synchronousDispatcher != null) {
+      return irType
+    }
+
+    return metroSymbols.metroFrameworkSymbols.doubleCheck.typeWith(typeKey.type)
   }
 
   private fun IrClass.addReference(name: Name, type: IrType): IrProperty {

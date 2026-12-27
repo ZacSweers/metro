@@ -22,8 +22,10 @@ import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.patchDeclarationParents
+import org.jetbrains.kotlin.platform.jvm.isJvm
 
 internal abstract class BindingExpressionGenerator<T : IrBinding>(
   context: IrMetroContext,
@@ -248,8 +250,16 @@ internal abstract class BindingExpressionGenerator<T : IrBinding>(
 
   context(scope: IrBuilderWithScope)
   protected fun IrExpression.unwrapProvider(type: IrType): IrExpression {
+    val framework = metroSymbols.metroFrameworkSymbols
+    val invoke =
+      if (platform.isJvm() && this.type.classOrNull == framework.doubleCheck) {
+        framework.doubleCheckInvoke
+      } else {
+        metroSymbols.providerInvoke
+      }
+
     return with(scope) {
-      irInvoke(this@unwrapProvider, callee = metroSymbols.providerInvoke, typeHint = type)
+      irInvoke(this@unwrapProvider, callee = invoke, typeHint = type)
     }
   }
 

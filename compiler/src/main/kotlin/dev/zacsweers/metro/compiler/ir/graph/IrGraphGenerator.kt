@@ -68,6 +68,7 @@ import dev.zacsweers.metro.compiler.ir.withIrBuilder
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.wrapInSuspendProvider
 import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
+import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.suffixIfNot
@@ -88,6 +89,7 @@ import org.jetbrains.kotlin.ir.builders.irDelegatingConstructorCall
 import org.jetbrains.kotlin.ir.builders.irExprBody
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
+import org.jetbrains.kotlin.ir.builders.irImplicitCast
 import org.jetbrains.kotlin.ir.builders.irNull
 import org.jetbrains.kotlin.ir.builders.irSetField
 import org.jetbrains.kotlin.ir.builders.irString
@@ -103,6 +105,7 @@ import org.jetbrains.kotlin.ir.irAttribute
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrFunctionSymbol
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.types.typeWith
@@ -1366,21 +1369,30 @@ internal class IrGraphGenerator(
                 irGetProperty(irGet(thisReceiver), initializerProperty)
               }
         } else {
+          val fieldType = property.backingField!!.type
+          val storesDoubleCheck =
+            platform.isJvm() &&
+              fieldType.classOrNull == metroSymbols.metroFrameworkSymbols.doubleCheck
+
           shardPropertyInitializers +=
             property to
               { thisReceiver ->
                 generateProviderExpression(
-                  binding = binding,
-                  contextKey = contextKey,
-                  switchingId = switchingId,
-                  switchingProviders = switchingProviders,
-                  thisReceiver = thisReceiver,
-                  shardExprContext = fieldInitContext,
-                  expressionGeneratorFactory = expressionGeneratorFactory,
-                  fieldInitKey = binding.typeKey,
-                  applyScoping = requiresDoubleCheck,
-                  accessType = accessType,
-                )
+                    binding = binding,
+                    contextKey = contextKey,
+                    switchingId = switchingId,
+                    switchingProviders = switchingProviders,
+                    thisReceiver = thisReceiver,
+                    shardExprContext = fieldInitContext,
+                    expressionGeneratorFactory = expressionGeneratorFactory,
+                    fieldInitKey = binding.typeKey,
+                    applyScoping = requiresDoubleCheck,
+                    accessType = accessType,
+                  )
+                  .letIf(storesDoubleCheck) {
+                    // DoubleCheck.provider declares Provider as its return type.
+                    irImplicitCast(it, fieldType)
+                  }
               }
         }
       }

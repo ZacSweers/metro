@@ -65,9 +65,11 @@ internal class MetroFrameworkSymbols(
     builtinsFinder.findClass(ClassIds.metroProvider)!!
   }
 
-  override val doubleCheck by irLazy {
+  public override val doubleCheck by irLazy {
     builtinsFinder.findClass(ClassId(FqNames.metroRuntimeInternalPackage, "DoubleCheck".asName()))!!
   }
+
+  val doubleCheckInvoke by irLazy { doubleCheck.requireSimpleFunction("invoke") }
 
   val doubleCheckProvider by irLazy {
     doubleCheckCompanionObject.requireSimpleFunction("provider")

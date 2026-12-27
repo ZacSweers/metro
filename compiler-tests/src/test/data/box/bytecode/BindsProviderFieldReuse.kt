@@ -48,4 +48,4 @@ fun box(): String {
 
 // Only RealStore and User need provider fields.
 // @AppGraph$Impl.class:
-// 2 PUTFIELD .* : Ldev/zacsweers/metro/Provider;
+// 2 PUTFIELD .* : Ldev/zacsweers/metro/(Provider|internal/DoubleCheck);
