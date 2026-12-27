@@ -77,6 +77,29 @@ class SwitchingProviderTest {
 
   @Test
   fun `a failed initialization retries the same ID`() {
+    checkRetry { dispatcher, id -> DoubleCheck.switchingProvider(dispatcher, id) }
+  }
+
+  @Test
+  fun `single check retries a failed factory and caches the first success`() {
+    checkRetry { dispatcher, id -> SingleCheckSwitchingProvider.provider(dispatcher, id) }
+  }
+
+  @Test
+  fun `single check caches null`() {
+    val calls = SimpleCounter()
+    val dispatcher = SwitchingProvider {
+      calls.getAndIncrement()
+      null
+    }
+    val provider = SingleCheckSwitchingProvider.provider<Any?>(dispatcher, 0)
+
+    assertNull(provider())
+    assertNull(provider())
+    assertEquals(1, calls.count)
+  }
+
+  private fun checkRetry(createProvider: (SwitchingProvider, Int) -> Provider<Any>) {
     val calls = mutableListOf<Int>()
     val dispatcher = SwitchingProvider { id ->
       calls += id
@@ -86,8 +109,9 @@ class SwitchingProviderTest {
 
       Any()
     }
-    val provider = DoubleCheck.switchingProvider<Any>(dispatcher, 7)
+    val provider = createProvider(dispatcher, 7)
 
+    assertTrue(calls.isEmpty())
     assertFailsWith<UnsupportedOperationException> { provider() }
     assertSame(provider(), provider())
     assertEquals(listOf(7, 7), calls)

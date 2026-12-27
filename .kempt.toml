@@ -66,6 +66,7 @@ exclude = [
   "**/ProviderOfLazy.kt",
   "**/SetFactory.kt",
   "**/SetFactoryTest.kt",
+  "**/SingleCheckSwitchingProvider.kt",
   "**/StringKey.kt",
   "**/SuspendSwitchingProvider.kt",
   "**/SuspendSwitchingProviderTest.kt",

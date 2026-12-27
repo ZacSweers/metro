@@ -90,9 +90,9 @@ import org.jetbrains.kotlin.name.Name
  * }
  * ```
  *
- * Scoped bindings can share one dispatcher. Each cache passes its own ID to `invoke(id)`. If the
- * class also serves unscoped bindings, `invoke()` forwards the instance's ID to the same switch. A
- * dispatcher used only by scoped bindings has no ID field.
+ * Scoped bindings and assisted factories can share one dispatcher. Each cache passes its own ID to
+ * `invoke(id)`. Other providers forward their ID from `invoke()` to the same switch. A dispatcher
+ * used only by memoized providers has no ID field.
  */
 internal class SwitchingProviderGenerator(
   metroContext: IrMetroContext,
@@ -135,7 +135,7 @@ internal class SwitchingProviderGenerator(
     val dispatcher: IrProperty?,
   ) {
     /**
-     * Mixed groups need an ID field for unscoped providers. The shared instance always receives the
+     * Mixed groups need an ID field for providers without a cache. The shared instance receives the
      * ID from its caller, so an accidental call to `invoke()` should fail.
      */
     fun constructShared(
@@ -173,7 +173,7 @@ internal class SwitchingProviderGenerator(
   }
 
   /** Generates the switching provider nested class for the configured provider flavor. */
-  fun generate(dispatcher: IrProperty?, allScoped: Boolean): SwitchingProvider {
+  fun generate(dispatcher: IrProperty?, allMemoized: Boolean): SwitchingProvider {
     val shared = dispatcher != null
     val className =
       if (isSuspend) {
@@ -191,7 +191,7 @@ internal class SwitchingProviderGenerator(
           graphOrShardClass.addChild(this)
         }
     val graphTypeParameters = switchingClass.copyTypeParametersFrom(graphOrShardClass)
-    val dispatcherOnly = shared && allScoped
+    val dispatcherOnly = shared && allMemoized
     val providerResultType =
       if (dispatcherOnly) {
         null
@@ -303,7 +303,7 @@ internal class SwitchingProviderGenerator(
     return constructor
   }
 
-  /** A mixed group uses the same switch for its scoped and unscoped bindings. */
+  /** A mixed group uses the same switch for providers with and without a cache. */
   private fun IrClass.addProviderInvoke(
     resultType: IrType,
     idProperty: IrProperty,
@@ -377,7 +377,7 @@ internal class SwitchingProviderGenerator(
 
   /**
    * A shared dispatcher takes its ID from the caller. Its chunk helpers need the same argument
-   * because an unscoped provider's stored ID can differ from the ID passed to `invoke(id)`.
+   * because a provider's stored ID can differ from the ID passed to `invoke(id)`.
    */
   private fun IrClass.addInvokeMethod(
     methodName: Name,
@@ -557,7 +557,7 @@ internal class SwitchingProviderGenerator(
     switchingProviderThisReceiver: IrValueParameter,
     switchingProviderContext: ReceiverScope.SwitchingProvider,
   ): IrExpression {
-    // The switching provider or its scoped cache already supplies the Provider<T> wrapper.
+    // The switching provider or its cache already supplies the Provider<T> wrapper.
     // Strip the outer scalar wrapper from the property's key so INSTANCE access creates T.
     val instanceContextKey = switchingBinding.contextKey.canonicalize()
     return expressionGeneratorFactory

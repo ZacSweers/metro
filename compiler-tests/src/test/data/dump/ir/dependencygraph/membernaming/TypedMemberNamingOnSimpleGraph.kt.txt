@@ -336,6 +336,12 @@ interface TestGraph {
     private val factory: SharedWorker.MetroFactory
       field = create(service = <this>.#provider)
 
+    private val provider2: Provider<PrimaryWorkerFactory>
+      field = create(delegateFactory = <this>.#factory)
+
+    private val provider3: Provider<SecondaryWorkerFactory>
+      field = create(delegateFactory = <this>.#factory)
+
     private constructor(@Provides example: ProvidedExample) /* primary */ {
       super/*Any*/()
       /* <init>() */
@@ -344,12 +350,12 @@ interface TestGraph {
 
     override val primaryWorkerFactory: PrimaryWorkerFactory
       override get(): PrimaryWorkerFactory {
-        return create(delegateFactory = <this>.#factory).invoke()
+        return <this>.#provider2.invoke()
       }
 
     override val secondaryWorkerFactory: SecondaryWorkerFactory
       override get(): SecondaryWorkerFactory {
-        return create(delegateFactory = <this>.#factory).invoke()
+        return <this>.#provider3.invoke()
       }
 
     override val service: Service
