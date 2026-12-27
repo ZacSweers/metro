@@ -21,6 +21,7 @@ Changelog
 - **[IR]** Skip redundant provider fields for constructor arguments in switching providers.
 - **[IR]** Switching providers now skip redundant provider fields for arguments passed by value to `@Provides` methods.
 - **[IR]** Don't copy a `Provider` reference into a second graph field for an `@Binds` alias.
+- **[IR]** Split large binding expressions into smaller getters so ART and HotSpot can optimize them.
 - **[IR]** Metro now allocates fewer objects for scoped bindings when creating graphs with switching providers enabled.
 
     ```text

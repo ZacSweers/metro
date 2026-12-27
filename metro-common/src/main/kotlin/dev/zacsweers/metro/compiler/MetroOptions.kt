@@ -35,6 +35,9 @@ public const val DEFAULT_MULTIBINDING_GETTER_THRESHOLD: Int = 25
 // Maximum number of consecutive bindings to inline before inserting a getter.
 private const val DEFAULT_MAX_INLINE_BINDING_DEPTH = 64
 
+// Target number of calls in a JVM binding expression.
+private const val DEFAULT_MAX_INLINE_BINDING_SIZE = 128
+
 // Default is lower than Dagger's 3500 to be more aggressive with sharding since Kotlin classes
 // reach JVM limits earlier than Java ones.
 // https://github.com/google/dagger/blob/master/dagger-compiler/main/java/dagger/internal/codegen/compileroption/CompilerOptions.java#L142
@@ -320,6 +323,21 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
         val factor = input.toFloatOrNull()?.takeIf { it.isFinite() && it > 0f }
         requireNotNull(factor) {
           "function-chunking-factor must be a positive finite float. Got '$input'."
+        }
+      },
+    ),
+  ),
+  MAX_INLINE_BINDING_SIZE(
+    RawMetroOption(
+      name = "max-inline-binding-size",
+      defaultValue = DEFAULT_MAX_INLINE_BINDING_SIZE,
+      valueDescription = "<positive integer>",
+      description =
+        "Target number of calls per binding expression. Defaults to " +
+          "$DEFAULT_MAX_INLINE_BINDING_SIZE on JVM and is disabled by default on other targets.",
+      valueMapper = { input ->
+        requireNotNull(input.toIntOrNull()?.takeIf { it > 0 }) {
+          "max-inline-binding-size must be a positive integer. Got '$input'."
         }
       },
     ),
@@ -1287,6 +1305,7 @@ public class MetroOptions(
   public val shrinkUnusedBindings: Boolean =
     MetroOption.SHRINK_UNUSED_BINDINGS.raw.defaultValue.expectAs(),
   @SerialName("functionChunkingFactor") private val rawFunctionChunkingFactor: Float? = null,
+  @SerialName("maxInlineBindingSize") private val rawMaxInlineBindingSize: Int? = null,
   @SerialName("statementsPerInitFun")
   private val rawStatementsPerInitFun: Int =
     MetroOption.STATEMENTS_PER_INIT_FUN.raw.defaultValue.expectAs(),
@@ -1493,6 +1512,15 @@ public class MetroOptions(
 
   @Transient
   public val maxInlineBindingDepth: Int = scaleFunctionLimit(DEFAULT_MAX_INLINE_BINDING_DEPTH)
+
+  /** Applies the target default before scaling the original limit. */
+  public fun maxInlineBindingSize(isJvm: Boolean): Int? {
+    if (!isJvm && rawMaxInlineBindingSize == null) {
+      return null
+    }
+
+    return scaleFunctionLimit(rawMaxInlineBindingSize ?: DEFAULT_MAX_INLINE_BINDING_SIZE)
+  }
 
   private fun scaleFunctionLimit(value: Int, minimum: Int = 1): Int {
     if (value < minimum || functionChunkingFactor == 1f) {
@@ -1768,6 +1796,7 @@ public class MetroOptions(
     public var enablePrivateProviderProperties: Boolean = base.enablePrivateProviderProperties
     public var shrinkUnusedBindings: Boolean = base.shrinkUnusedBindings
     public var functionChunkingFactor: Float? = base.rawFunctionChunkingFactor
+    public var maxInlineBindingSize: Int? = base.rawMaxInlineBindingSize
     public var statementsPerInitFun: Int = base.rawStatementsPerInitFun
     public var enableGraphSharding: Boolean = base.enableGraphSharding
     public var keysPerGraphShard: Int = base.keysPerGraphShard
@@ -2136,6 +2165,7 @@ public class MetroOptions(
           enablePrivateProviderProperties = value.expectAs()
         MetroOption.SHRINK_UNUSED_BINDINGS -> shrinkUnusedBindings = value.expectAs()
         MetroOption.FUNCTION_CHUNKING_FACTOR -> functionChunkingFactor = value.expectAs()
+        MetroOption.MAX_INLINE_BINDING_SIZE -> maxInlineBindingSize = value.expectAs()
         MetroOption.STATEMENTS_PER_INIT_FUN -> statementsPerInitFun = value.expectAs()
         MetroOption.ENABLE_GRAPH_SHARDING -> enableGraphSharding = value.expectAs()
         MetroOption.KEYS_PER_GRAPH_SHARD -> keysPerGraphShard = value.expectAs()
@@ -2280,6 +2310,7 @@ public class MetroOptions(
         enablePrivateProviderProperties = enablePrivateProviderProperties,
         shrinkUnusedBindings = shrinkUnusedBindings,
         rawFunctionChunkingFactor = functionChunkingFactor,
+        rawMaxInlineBindingSize = maxInlineBindingSize,
         rawStatementsPerInitFun = statementsPerInitFun,
         enableGraphSharding = enableGraphSharding,
         keysPerGraphShard = keysPerGraphShard,

@@ -131,6 +131,9 @@ class MetroExtensionRegistrarConfigurator(
       module.directives.singleOrZeroValue(MetroDirectives.FUNCTION_CHUNKING_FACTOR)?.let {
         applyRawOption("function-chunking-factor", it)
       }
+      module.directives.singleOrZeroValue(MetroDirectives.MAX_INLINE_BINDING_SIZE)?.let {
+        applyRawOption("max-inline-binding-size", it)
+      }
       module.directives.singleOrZeroValue(MetroDirectives.MULTIBINDING_CHUNK_SIZE)?.let {
         multibindingChunkSize = it
       }

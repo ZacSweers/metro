@@ -13,6 +13,7 @@ import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardBinding
 import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.platform.jvm.isJvm
 
 private const val INITIAL_VALUE = 512
 
@@ -394,13 +395,23 @@ internal class BindingPropertyCollector(
     visitKeys(sortedKeys.asReversed())
 
     val maxInlineBindingDepth = metroContext.options.maxInlineBindingDepth
-    if (reachableKeys.size >= maxInlineBindingDepth) {
+    val maxInlineBindingSize =
+      metroContext.options.maxInlineBindingSize(metroContext.platform.isJvm())
+
+    // Include provider handles and repeated arguments in the graph-wide upper bound.
+    fun exceedsSizeLimit(): Boolean {
+      val limit = maxInlineBindingSize ?: return false
+      return nodes.values.sumOf { it.scalarRefCount.toLong() + it.factoryRefCount } > limit
+    }
+
+    if (reachableKeys.size >= maxInlineBindingDepth || exceedsSizeLimit()) {
       BindingExpressionDepthLimiter(
           graph = graph,
           sortedKeys = sortedKeys,
           reachableKeys = reachableKeys,
           properties = keysWithBackingProperties,
           maxInlineBindingDepth = maxInlineBindingDepth,
+          maxInlineBindingSize = maxInlineBindingSize,
           requiresProviderGetter = { contextKey ->
             val node = nodes[contextKey]
             node != null && node.factoryRefCount > 0 && node.scalarRefCount == 0
