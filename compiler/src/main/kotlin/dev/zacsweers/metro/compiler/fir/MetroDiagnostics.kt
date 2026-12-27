@@ -43,6 +43,7 @@ internal class MetroDiagnostics(compat: CompatContext) : KtDiagnosticsContainer(
   val SUSPICIOUS_OBJECT_INJECTION_WARNING by
     compat.warning1<KtElement, String>(TYPE_PARAMETERS_LIST)
   val CONFLICTING_ANNOTATION_ROLES by compat.error2<KtElement, String, String>(NAME_IDENTIFIER)
+  val INVALID_ANNOTATION_RETENTION by compat.error1<KtElement, String>(NAME_IDENTIFIER)
 
   // DependencyGraph factory errors
   val GRAPH_CREATORS_ERROR by compat.error1<KtElement, String>(NAME_IDENTIFIER)
@@ -208,6 +209,11 @@ internal class MetroDiagnostics(compat: CompatContext) : KtDiagnosticsContainer(
             CONFLICTING_ANNOTATION_ROLES,
             "Annotation ''@{0}'' has conflicting Metro roles: {1}.",
             STRING,
+            STRING,
+          )
+          put(
+            INVALID_ANNOTATION_RETENTION,
+            "''@{0}'' has SOURCE retention. Qualifiers and scopes require at least BINARY retention.",
             STRING,
           )
 

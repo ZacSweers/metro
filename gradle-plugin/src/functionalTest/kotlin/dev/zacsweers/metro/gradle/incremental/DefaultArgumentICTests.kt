@@ -42,7 +42,7 @@ class DefaultArgumentICTests :
   }
 
   @Test
-  fun addingSourceRetainedQualifierToInjectableClassReplacesDefaultArgument() {
+  fun addingBinaryRetainedQualifierToInjectableClassReplacesDefaultArgument() {
     checkDefaultArgument(
       acrossModules = false,
       qualifier = "@Selected",
@@ -50,7 +50,7 @@ class DefaultArgumentICTests :
       qualifierDeclaration =
         """
         @Qualifier
-        @Retention(AnnotationRetention.SOURCE)
+        @Retention(AnnotationRetention.BINARY)
         annotation class Selected
         """,
     )
@@ -167,7 +167,7 @@ class DefaultArgumentICTests :
     file.writeText(injectable)
     recompile(usesDefault = false)
 
-    // Both sides of a source-retained qualifier must survive an edit to just the graph.
+    // Rebuilding only the graph must still resolve the same binding from compiled declarations.
     val graph = project.rootDir.resolve("src/main/kotlin/test/AppGraph.kt")
     graph.appendText("\nprivate fun unrelated() = Unit\n")
     recompile(usesDefault = false)

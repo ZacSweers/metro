@@ -6,6 +6,8 @@ A qualifier distinguishes bindings of the same type. Define a qualifier with an 
 
 A binding key consists of a concrete type and its qualifier, if any.
 
+Qualifiers must have `BINARY` or `RUNTIME` retention. With `SOURCE` retention, Metro loses the qualifier when it reads a compiled binding during an incremental build or from another module. Replace `@Retention(AnnotationRetention.SOURCE)` with `@Retention(AnnotationRetention.BINARY)` or omit `@Retention` to use Kotlin’s default `RUNTIME` retention.
+
 ```kotlin
 @DependencyGraph
 interface AppGraph {

@@ -2,6 +2,8 @@
 
 A scope caches a binding’s instance in a graph. Define a scope with an annotation marked `@Scope`, or use Metro’s `@SingleIn` annotation.
 
+Scope annotations must have `BINARY` or `RUNTIME` retention. With `SOURCE` retention, a compiled binding can appear unscoped during an incremental build or in another module. Use `@Retention(AnnotationRetention.BINARY)` or omit `@Retention` to use Kotlin’s default `RUNTIME` retention.
+
 Apply the scope to the injected class or its provider function. The graph must support the same scope.
 
 ```kotlin
