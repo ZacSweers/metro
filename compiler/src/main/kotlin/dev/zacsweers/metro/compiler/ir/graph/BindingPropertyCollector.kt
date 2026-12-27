@@ -62,7 +62,7 @@ internal class BindingPropertyCollector(
      * GETTER properties when accessed via Provider (e.g., multibindings with factoryRefCount > 0).
      */
     val isProviderType: Boolean = propertyKind == PropertyKind.FIELD,
-    /** Shared assisted targets take the position of their first factory in dependency order. */
+    /** Shared assisted targets take the position of their first non-deferred factory. */
     val initOrderKey: IrTypeKey = binding.typeKey,
   )
 
@@ -251,7 +251,6 @@ internal class BindingPropertyCollector(
       is GraphDependency,
       is Alias,
       is Absent,
-      is AssistedFactory,
       is GraphExtension,
       // Multibindings use specialized collection factories.
       is Multibinding,
@@ -263,6 +262,7 @@ internal class BindingPropertyCollector(
       is ConstructorInjected if binding.isAssisted -> false
 
       // These can use switching providers
+      is AssistedFactory,
       is MembersInjected,
       is CustomWrapper -> true
 
@@ -422,7 +422,9 @@ internal class BindingPropertyCollector(
           }
 
           // The factory depends on the target's inputs. Its own initializer can read the target.
-          val target = assistedTargetsByFactory[key]
+          // A deferred factory installs a placeholder that the target itself may need.
+          // It can read the shared target later in setDelegate().
+          val target = assistedTargetsByFactory[key]?.takeUnless { key in deferredTypes }
           if (target != null && (targetCounts.remove(target.typeKey) ?: 0) > 1) {
             val property =
               CollectedProperty(
@@ -634,8 +636,13 @@ internal class BindingPropertyCollector(
       }
 
       val needsFactory = inFactoryPath || dependency.requiresProviderInstance
+
+      // An assisted factory captures the target's providers once. Inlining single-use inputs
+      // avoids retaining the graph through a switching provider for each input.
+      val mayRepeatProviderRead =
+        dependency.requiresProviderInstance && binding !is IrBinding.AssistedFactory
       val switchingProviderRequestsDependency =
-        dependency.requiresProviderInstance &&
+        mayRepeatProviderRead &&
           shouldUseSwitchingProvider(binding, providerPropertyKind(node, contextKey))
       val hasDefaultFactoryArgument = inFactoryPath && dependency.hasDefault
       val usesCanonicalArgument = hasDefaultFactoryArgument && !switchingProviderRequestsDependency
@@ -702,9 +709,9 @@ internal class BindingPropertyCollector(
     }
 
     val binding = node.binding
-    val requiresStorage = binding.isScoped() || binding.typeKey in deferredTypes
-    val isAssistedFactory = binding is IrBinding.ConstructorInjected && binding.isAssisted
-    return if (requiresStorage || isAssistedFactory) {
+    val requiresStorage = binding.requiresMemoizedProvider() || binding.typeKey in deferredTypes
+    val isAssistedTarget = binding is IrBinding.ConstructorInjected && binding.isAssisted
+    return if (requiresStorage || isAssistedTarget) {
       PropertyKind.FIELD
     } else {
       PropertyKind.GETTER
@@ -725,8 +732,11 @@ internal class BindingPropertyCollector(
     // Deferred types always end up in DelegateFactory fields
     if (key in deferredTypes) return PropertyKind.FIELD
 
-    // Scoped bindings always need provider fields (for DoubleCheck)
-    if (binding.isScoped()) return PropertyKind.FIELD
+    // Scoped bindings need DoubleCheck. Assisted factories reuse the provider from Impl.create()
+    // or memoize the result of the switch. Shared targets have their own MetroFactory field.
+    if (binding.requiresMemoizedProvider()) {
+      return PropertyKind.FIELD
+    }
 
     return when (binding) {
       is GraphDependency if (binding.token == null) -> {
@@ -739,9 +749,6 @@ internal class BindingPropertyCollector(
           graphDependencyPropertyKind(binding)
         }
       }
-      // Assisted factories are stateless (they just wrap the target's MetroFactory),
-      // so they don't need their own cached field. The target's MetroFactory field
-      // is added separately in processBindingNode when Assisted bindings are encountered.
       // Cache shared multibinding providers while keeping scalar collections fresh.
       is Multibinding if binding.sourceBindings.isNotEmpty() -> {
         if (storesProviderMap(node, contextKey)) {

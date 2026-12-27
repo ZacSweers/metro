@@ -214,7 +214,12 @@ private constructor(
     // The graph's own instance is the receiver even if it also has a cached provider.
     val isGraphInstance = key.typeKey == node.typeKey && accessType == AccessType.INSTANCE
     if (canReadProperty && !isGraphInstance) {
-      val property = bindingPropertyContext.get(storageKey)
+      val isFactoryArgument = dependency != null && readsProvider
+      var property = bindingPropertyContext.get(storageKey)
+      if (property == null && isFactoryArgument) {
+        property = childGetterForFactory(binding)
+      }
+
       if (property != null) {
         val actual = AccessType.of(property.storedKey)
         if (actual == accessType) {
@@ -234,8 +239,8 @@ private constructor(
             requested = accessType,
             contextualTypeKey = storageKey,
             allowPropertyGetter = fieldInitKey == null,
-            // A reused parent getter must build a new value on each provider invocation.
-            useInstanceFactory = property.ownerGraphKey == null,
+            // Reused parent getters and child graph getters build a new value on each call.
+            useInstanceFactory = property.ownerGraphKey == null && !isFactoryArgument,
             bindingKind = binding.diagnosticTypeName,
             providerOrigin = origin,
           )
@@ -245,6 +250,24 @@ private constructor(
 
     return generateNewBinding(binding, storageKey, accessType, fieldInitKey)
   }
+
+  /** A factory can outlive a child graph. Keep the getter so each product gets a fresh child. */
+  private fun childGetterForFactory(binding: IrBinding): BindingProperty? =
+    when (val target = binding.resolveAlias()) {
+      is IrBinding.GraphExtension -> bindingPropertyContext.get(target.contextualTypeKey)
+      is IrBinding.GraphDependency if target.token != null ->
+        resolveTokenBindingProperty(target.token).takeIf {
+          bindingPropertyContext.childForProperty(it) != null
+        }
+      else -> null
+    }
+
+  private fun IrBinding.resolveAlias(): IrBinding? =
+    if (this is IrBinding.Alias) {
+      bindingGraph.findAliasTarget(typeKey)
+    } else {
+      this
+    }
 
   context(scope: IrBuilderWithScope)
   private fun generateNewBinding(
@@ -736,9 +759,10 @@ private constructor(
       // Example9_Factory_Impl.create(example9Provider);
       val factoryImpl = metroDeclarations.findAssistedFactoryImpl(binding.type)
 
+      // A graph's switch can read the same shared delegate as a graph initializer.
       // Nested shards construct the delegate inline to avoid circular shard initialization.
       val effectiveFieldInitKey =
-        if (receiverScope != ReceiverScope.Graph) {
+        if (receiverScope.shard != null) {
           targetBinding.typeKey
         } else {
           fieldInitKey
@@ -918,12 +942,7 @@ private constructor(
     }
 
     // A direct creator can supply a synthetic extension binding absent from the graph.
-    val target =
-      if (binding is IrBinding.Alias) {
-        bindingGraph.findAliasTarget(binding.typeKey)
-      } else {
-        binding
-      }
+    val target = binding.resolveAlias()
 
     if (target is IrBinding.GraphExtension) {
       val extension = bindingPropertyContext.graphExtensionImpls.getValue(target.typeKey)

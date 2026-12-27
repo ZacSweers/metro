@@ -28,7 +28,6 @@ import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.doubleCheck
-import dev.zacsweers.metro.compiler.ir.doubleCheckSwitchingProvider
 import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator
@@ -46,6 +45,7 @@ import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.lookupClass
+import dev.zacsweers.metro.compiler.ir.memoizingSwitchingProvider
 import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
 import dev.zacsweers.metro.compiler.ir.metroMetadata
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
@@ -1120,7 +1120,7 @@ internal class IrGraphGenerator(
             shardExprContext = shardExprContext,
             classNameAllocator = shard.classNameAllocator,
           )
-          .generate(dispatcher, layout.allScoped)
+          .generate(dispatcher, layout.allMemoized)
 
       // The dispatcher captures the owner before any of its binding fields are initialized.
       if (dispatcher != null) {
@@ -1638,15 +1638,10 @@ internal class IrGraphGenerator(
       val providerExpr =
         if (switchingId != null && switchingProvider != null) {
           val dispatcher = switchingProvider.dispatcher
-          if (applyScoping && dispatcher != null) {
+          if (dispatcher != null && binding.requiresMemoizedProvider()) {
             // The factory already caches this binding, even when it backs a deferred delegate.
             return irGetProperty(irGet(thisReceiver), dispatcher)
-              .doubleCheckSwitchingProvider(
-                metroSymbols,
-                binding.typeKey,
-                switchingId,
-                isSuspendBinding,
-              )
+              .memoizingSwitchingProvider(metroSymbols, binding, switchingId, isSuspendBinding)
           }
 
           switchingProvider.construct(this, thisReceiver, binding.typeKey.type, switchingId)

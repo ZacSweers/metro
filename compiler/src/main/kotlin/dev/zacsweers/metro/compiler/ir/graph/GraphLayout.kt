@@ -52,18 +52,26 @@ internal class SwitchingProviderLayout(
   val bindings: List<SwitchingBinding>,
   /** Null when each binding keeps its own provider. */
   val dispatcherType: IrType?,
-  val allScoped: Boolean,
+  val allMemoized: Boolean,
 )
+
+/** The graph reuses scoped values and assisted factory instances. Assisted products stay fresh. */
+internal fun IrBinding.requiresMemoizedProvider(): Boolean =
+  isScoped() || this is IrBinding.AssistedFactory
 
 context(metro: IrMetroContext)
 private fun switchingProviderLayout(
   bindings: List<SwitchingBinding>,
   isSuspend: Boolean,
 ): SwitchingProviderLayout {
-  // Count deferred providers too. They get their scoped wrapper in setDelegate().
-  // Sharing saves one allocation for each scoped binding after the first.
-  val scopedCount = bindings.count { it.binding.isScoped() }
-  val canShare = metro.options.enableSwitchingProviders && scopedCount >= 2
+  // Count deferred providers too. They get their memoizer in setDelegate().
+  // Sharing saves one allocation for each memoized binding after the first.
+  val memoizedCount = bindings.count { it.binding.requiresMemoizedProvider() }
+
+  // Even a lone assisted factory uses the dispatcher to build its implementation on first use.
+  val needsDispatcher =
+    memoizedCount >= 2 || bindings.any { it.binding is IrBinding.AssistedFactory }
+  val canShare = metro.options.enableSwitchingProviders && needsDispatcher
   val dispatcherType =
     when {
       !canShare -> null
@@ -71,7 +79,11 @@ private fun switchingProviderLayout(
       else -> metro.metroSymbols.metroSwitchingProvider.defaultType
     }
 
-  return SwitchingProviderLayout(bindings, dispatcherType, allScoped = scopedCount == bindings.size)
+  return SwitchingProviderLayout(
+    bindings,
+    dispatcherType,
+    allMemoized = memoizedCount == bindings.size,
+  )
 }
 
 /**

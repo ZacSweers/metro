@@ -21,6 +21,7 @@ import dev.zacsweers.metro.compiler.fir.isExtensionGenerated
 import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ifNotEmpty
+import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.parameters.Parameter
@@ -1428,28 +1429,31 @@ internal fun IrExpression.doubleCheck(symbols: Symbols, typeKey: IrTypeKey): IrE
     )
   }
 
-/** Creates a scoped provider for one binding on this shared dispatcher. */
+/** Assisted factories can race on first use. Scoped values require exclusive initialization. */
 context(scope: IrBuilderWithScope)
-internal fun IrExpression.doubleCheckSwitchingProvider(
+internal fun IrExpression.memoizingSwitchingProvider(
   symbols: Symbols,
-  typeKey: IrTypeKey,
+  binding: IrBinding,
   id: Int,
   isSuspend: Boolean,
 ): IrExpression {
   val factory =
-    if (isSuspend) {
-      symbols.suspendDoubleCheckSwitchingProvider
-        ?: reportCompilerBug(
-          "SuspendDoubleCheck.switchingProvider not found. Ensure the metro-runtime-coroutines dependency is on the classpath.",
-        )
-    } else {
-      symbols.metroFrameworkSymbols.doubleCheckSwitchingProvider
+    when {
+      binding is IrBinding.AssistedFactory ->
+        symbols.metroFrameworkSymbols.singleCheckSwitchingProvider
+      isSuspend ->
+        symbols.suspendDoubleCheckSwitchingProvider
+          ?: reportCompilerBug(
+            "SuspendDoubleCheck.switchingProvider not found. Ensure the metro-runtime-coroutines dependency is on the classpath.",
+          )
+      else -> symbols.metroFrameworkSymbols.doubleCheckSwitchingProvider
     }
 
+  val type = binding.typeKey.type
   return scope.irInvoke(
     callee = factory,
-    typeHint = factory.owner.returnType.rawType().typeWith(typeKey.type),
-    typeArgs = listOf(typeKey.type),
+    typeHint = factory.owner.returnType.rawType().typeWith(type),
+    typeArgs = listOf(type),
     args = listOf(this, scope.irInt(id)),
   )
 }

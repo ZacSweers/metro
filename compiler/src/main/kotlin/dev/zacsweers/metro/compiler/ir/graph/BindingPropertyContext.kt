@@ -84,7 +84,7 @@ internal class BindingPropertyContext(
 
   /** A sibling can request a child through the synchronous getter on their common parent. */
   context(context: IrMetroContext)
-  fun childForSuspendAccess(property: BindingProperty): IrClass? {
+  fun childForProperty(property: BindingProperty): IrClass? {
     val ownerKey = property.ownerGraphKey
     val owner =
       if (ownerKey == null) {
@@ -99,8 +99,12 @@ internal class BindingPropertyContext(
       return null
     }
 
-    return child.takeIf { it.needsLifecycleInit() }
+    return child
   }
+
+  context(context: IrMetroContext)
+  fun childForSuspendAccess(property: BindingProperty): IrClass? =
+    childForProperty(property)?.takeIf { it.needsLifecycleInit() }
 
   /** Factory parameters can request either the parent implementation or its source interface. */
   context(metro: IrMetroContext)
