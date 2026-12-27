@@ -1,5 +1,6 @@
 // Copyright (C) 2026 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
+import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import javax.inject.Inject
 import kotlin.text.set
 import org.gradle.api.Project
@@ -32,7 +33,9 @@ constructor(private val project: Project, objects: ObjectFactory) {
    *
    * ```
    *   common
-   *   |-- jvm
+   *   |-- commonJvm
+   *   |   |-- jvm
+   *   |   '-- android
    *   |-- js
    *   '-- native
    *       |- unix
@@ -59,7 +62,18 @@ constructor(private val project: Project, objects: ObjectFactory) {
     requiresAndroidXDeps: Boolean = false,
   ) {
     project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+      val usesAndroidX = isComposeTarget || requiresAndroidXDeps
+      val minSdkKey = if (usesAndroidX) { "android-minSdkAndroidX" } else { "android-minSdkRuntime" }
+      val runtimeMinSdk = project.catalogVersion(minSdkKey).toInt()
+
       with(project.kotlinExtension as KotlinMultiplatformExtension) {
+        targets.withType(KotlinMultiplatformAndroidLibraryTarget::class.java).configureEach {
+          minSdk = runtimeMinSdk
+
+          // Keep the new AARs usable by apps that compiled against the JVM jars with older SDKs.
+          aarMetadata { minCompileSdk = runtimeMinSdk }
+        }
+
         jvm()
         js {
           outputModuleName.set("$jsModuleName-js")
@@ -83,7 +97,7 @@ constructor(private val project: Project, objects: ObjectFactory) {
           browser {}
         }
 
-        if (!isComposeTarget && !requiresAndroidXDeps) {
+        if (!usesAndroidX) {
           @OptIn(ExperimentalWasmDsl::class)
           wasmWasi {
             binaries.executable()
@@ -117,7 +131,7 @@ constructor(private val project: Project, objects: ObjectFactory) {
 
           // Tier 3
           mingwX64()
-          if (!requiresAndroidXDeps) {
+          if (!usesAndroidX) {
             iosX64()
             @Suppress("DEPRECATION") androidNativeArm32()
             @Suppress("DEPRECATION") androidNativeArm64()
@@ -132,19 +146,23 @@ constructor(private val project: Project, objects: ObjectFactory) {
           common {
             group("wasm") {
               withWasmJs()
-              if (!isComposeTarget && !requiresAndroidXDeps) {
+              if (!usesAndroidX) {
                 withWasmWasi()
               }
             }
             group("web") {
               withJs()
               withWasmJs()
-              if (!isComposeTarget && !requiresAndroidXDeps) {
+              if (!usesAndroidX) {
                 withWasmWasi()
               }
             }
             group("nonWeb") {
-              withJvm()
+              group("commonJvm") {
+                // Kotlin 2.3.0 skips the Android KMP plugin in withAndroidTarget().
+                withCompilations { it.platformType == KotlinPlatformType.androidJvm }
+                withJvm()
+              }
               withNative()
             }
           }

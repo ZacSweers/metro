@@ -31,10 +31,9 @@ abstract class UnsafeMemoryAccessArgumentProvider : CommandLineArgumentProvider 
     }
 }
 
-val catalog = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
-val jdkVersion = catalog.findVersion("jdk").get().requiredVersion
-val jvmTargetVersion = catalog.findVersion("jvmTarget").get().requiredVersion
-val compilerJvmTargetVersion = catalog.findVersion("compilerJvmTarget").get().requiredVersion
+val jdkVersion = catalogVersion("jdk")
+val jvmTargetVersion = catalogVersion("jvmTarget")
+val compilerJvmTargetVersion = catalogVersion("compilerJvmTarget")
 
 // Runtime builds with the lower target runtime version.
 val isRuntime = rootProject.name == "runtime"
@@ -61,7 +60,7 @@ val metroExtension =
     )
   }
 
-val bcutil = catalog.findLibrary("bcutil").get()
+val bcutil = metroCatalog.findLibrary("bcutil").get()
 
 configurations.configureEach {
   resolutionStrategy {
@@ -201,6 +200,10 @@ plugins.withType<KotlinBasePlugin> {
 }
 
 pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+  if (isRuntime) {
+    apply(plugin = "com.android.kotlin.multiplatform.library")
+  }
+
   // Suppress "WASI is an experimental feature" Node.js warnings
   tasks.withType<KotlinJsTest>().configureEach {
     if (name.contains("wasmWasi", ignoreCase = true)) {
@@ -223,7 +226,7 @@ pluginManager.withPlugin("metro.publish") {
   val isNotCompiler = project.path != ":compiler" && !project.path.startsWith(":compiler-compat")
 
   if (isNotCompiler) {
-    val publishedKotlin = catalog.findVersion("kotlinPublished").get().requiredVersion
+    val publishedKotlin = catalogVersion("kotlinPublished")
     plugins.withType<KotlinBasePlugin> {
       extensions.configure<KotlinBaseExtension> { coreLibrariesVersion = publishedKotlin }
     }
@@ -254,9 +257,9 @@ pluginManager.withPlugin("metro.publish") {
 }
 
 // Android configuration
-pluginManager.withPlugin("com.android.library") { apply(plugin = "metro.android") }
-
-pluginManager.withPlugin("com.android.application") { apply(plugin = "metro.android") }
+for (plugin in listOf("application", "library", "kotlin.multiplatform.library", "test")) {
+  pluginManager.withPlugin("com.android.$plugin") { apply(plugin = "metro.android") }
+}
 
 // Dokka configuration
 pluginManager.withPlugin("org.jetbrains.dokka") {

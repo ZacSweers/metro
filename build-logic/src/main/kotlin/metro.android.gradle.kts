@@ -5,12 +5,14 @@ import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.dsl.KotlinMultiplatformAndroidHostTestCompilation
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryTarget
 import com.android.build.api.dsl.LibraryExtension
+import com.android.build.api.dsl.TestExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.kotlinExtension
 
-val catalog = rootProject.extensions.getByType<VersionCatalogsExtension>().named("libs")
-val jvmTargetVersion = catalog.findVersion("jvmTarget").get().requiredVersion
-val compileSdkVersion = catalog.findVersion("android-compileSdk").get().requiredVersion.toInt()
+val jvmTargetVersion = JavaVersion.toVersion(catalogVersion("jvmTarget"))
+val compileSdkVersion = catalogVersion("android-compileSdk").toInt()
+val minSdkVersion = catalogVersion("android-minSdk").toInt()
+val targetSdkVersion = catalogVersion("android-targetSdk").toInt()
 
 pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
   pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
@@ -19,7 +21,7 @@ pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
       .withType(KotlinMultiplatformAndroidLibraryTarget::class.java)
       .configureEach {
         compileSdk = compileSdkVersion
-        minSdk = 28
+        minSdk = minSdkVersion
         compilations.withType(KotlinMultiplatformAndroidHostTestCompilation::class.java) {
           targetSdk { release(compileSdkVersion) }
         }
@@ -30,18 +32,20 @@ pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
 // Configure common Android settings
 fun CommonExtension.configureCommonAndroid() {
   compileSdk = compileSdkVersion
+  defaultConfig.minSdk = minSdkVersion
+  compileOptions.sourceCompatibility = jvmTargetVersion
+  compileOptions.targetCompatibility = jvmTargetVersion
 }
 
 // Android Library configuration
 pluginManager.withPlugin("com.android.library") {
-  extensions.configure<LibraryExtension> {
-    configureCommonAndroid()
-    defaultConfig { minSdk = 28 }
+  extensions.configure<LibraryExtension> { configureCommonAndroid() }
+}
 
-    compileOptions {
-      sourceCompatibility = JavaVersion.toVersion(jvmTargetVersion)
-      targetCompatibility = JavaVersion.toVersion(jvmTargetVersion)
-    }
+pluginManager.withPlugin("com.android.test") {
+  extensions.configure<TestExtension> {
+    configureCommonAndroid()
+    defaultConfig { targetSdk = targetSdkVersion }
   }
 }
 
@@ -49,16 +53,7 @@ pluginManager.withPlugin("com.android.library") {
 pluginManager.withPlugin("com.android.application") {
   extensions.configure<ApplicationExtension> {
     configureCommonAndroid()
-    defaultConfig {
-      minSdk = 28
-      targetSdk = 36
-    }
-
-    compileOptions {
-      sourceCompatibility = JavaVersion.toVersion(jvmTargetVersion)
-      targetCompatibility = JavaVersion.toVersion(jvmTargetVersion)
-    }
-
+    defaultConfig { targetSdk = targetSdkVersion }
     buildTypes { maybeCreate("debug").apply { matchingFallbacks += listOf("release") } }
   }
 }
