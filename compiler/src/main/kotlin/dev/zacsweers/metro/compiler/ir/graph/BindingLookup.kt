@@ -122,7 +122,7 @@ internal class BindingLookup(
     val hasDefault: Boolean,
   )
 
-  private data class ParentGraphDepKey(val owner: IrClass, val typeKey: IrTypeKey)
+  private data class ParentGraphDepKey(val owner: IrTypeKey, val typeKey: IrTypeKey)
 
   private val parentGraphDepCache = mutableMapOf<ParentGraphDepKey, IrBinding.GraphDependency>()
 
@@ -1764,13 +1764,11 @@ internal class BindingLookup(
     key: IrTypeKey,
     token: ParentContext.Token,
   ): IrBinding.GraphDependency {
-    val parentGraph = parentContext!!.currentParentGraph
-    val cacheKey = ParentGraphDepKey(parentGraph, key)
+    // The token already identifies the owning ancestor, including its generic graph arguments.
+    val cacheKey = ParentGraphDepKey(token.ownerGraphKey, key)
     return parentGraphDepCache.getOrPut(cacheKey) {
-      val parentTypeKey = IrTypeKey(parentGraph.typeWith())
-
       IrBinding.GraphDependency(
-        ownerKey = parentTypeKey,
+        ownerKey = token.ownerGraphKey,
         graph = sourceGraph,
         token = token,
         typeKey = key,

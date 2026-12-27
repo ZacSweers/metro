@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyCollector
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
-import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 
 /** Tracks one child graph's parent requests. Reads and writes stay on the main compiler thread. */
@@ -53,9 +52,6 @@ internal interface ParentContextReader {
 
   /** Returns graph-private keys from parent graphs (for hinting in missing binding messages). */
   fun graphPrivateKeys(): Set<IrTypeKey> = emptySet()
-
-  /** The current (topmost) parent graph. */
-  val currentParentGraph: IrClass
 
   /** Returns a token without marking the key as used. */
   fun findToken(key: IrTypeKey): ParentContext.Token?
@@ -109,8 +105,6 @@ internal class ParentContext(
   private val keyOwnership: Map<IrTypeKey, KeyOwnership>,
   /** Scopes available at each level (for scope matching). */
   private val levelScopes: List<LevelInfo>,
-  /** The current (topmost) parent graph. */
-  val currentParentGraph: IrClass,
   /**
    * Delegates missing keys and scopes to earlier ancestors. A child graph's snapshot includes its
    * local parent level and uses this reader to reach the rest of the hierarchy.
@@ -257,8 +251,6 @@ internal class ParentContext(
       override fun availableKeys() = this@ParentContext.availableKeys()
 
       override fun graphPrivateKeys() = this@ParentContext.graphPrivateKeys()
-
-      override val currentParentGraph = this@ParentContext.currentParentGraph
 
       override fun findToken(key: IrTypeKey) = this@ParentContext.findToken(key)
 
