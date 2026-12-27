@@ -13,10 +13,11 @@ object Sources {
 // MODULE: main(lib)
 // FILE: Caller.kt
 
-// A caller must invoke the provider before treating the entry as Foo.
+fun consume(foo: Foo) {}
+
+// A caller must invoke the provider before passing the entry as Foo.
 @Suppress("DEPRECATION_ERROR")
-fun read(): Foo {
+fun read() {
   val entry = Sources.ItemsMetroFactory.create().invoke().getValue("x")
-  val item: Foo = <!INITIALIZER_TYPE_MISMATCH!>entry<!>
-  return item
+  consume(<!ARGUMENT_TYPE_MISMATCH!>entry<!>)
 }
