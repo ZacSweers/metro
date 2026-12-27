@@ -19,7 +19,6 @@ import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.wrapInSuspendProvider
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
-import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.suffixIfNot
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.diagnosticTag
@@ -339,17 +338,22 @@ private fun ValidationResult.shardBinding(
   val key = binding.typeKey
   val isSuspendBinding = bindingGraph.isSuspend(binding, collectedContextKey)
 
+  val isProviderField = propertyType == PropertyKind.FIELD && isProviderType
   val isProviderGetter = propertyType == PropertyKind.GETTER && isProviderType
   val requiresProviderWrapper = propertyType == PropertyKind.FIELD || isProviderGetter
 
   // A getter returns a suspend provider so its caller can invoke it in a suspend context.
   val usesSuspendProvider = isSuspendBinding && requiresProviderWrapper
   val finalContextKey =
-    if (usesSuspendProvider) {
-      collectedContextKey.wrapInSuspendProvider()
-    } else {
-      collectedContextKey.letIf(isProviderType) { it.wrapInProvider() }
+    when {
+      // Provider fields keep the declared map values even when the lookup key strips their wrappers.
+      isProviderField && binding !is IrBinding.Multibinding ->
+        collectedContextKey.asCanonicalProviderKey(usesSuspendProvider)
+      usesSuspendProvider -> collectedContextKey.wrapInSuspendProvider()
+      isProviderType -> collectedContextKey.wrapInProvider()
+      else -> collectedContextKey
     }
+
   val suffix: String
   val kind: MemberNamer.Kind
   val irType =
@@ -357,7 +361,7 @@ private fun ValidationResult.shardBinding(
       suffix = "Factory"
       kind = MemberNamer.Kind.FACTORY
       binding.classFactory.factoryClass.typeWith()
-    } else if (propertyType == PropertyKind.GETTER || binding is IrBinding.Multibinding) {
+    } else {
       if (isProviderType) {
         suffix =
           if (usesSuspendProvider) {
@@ -371,15 +375,6 @@ private fun ValidationResult.shardBinding(
         kind = MemberNamer.Kind.INSTANCE
       }
       finalContextKey.toIrType()
-    } else if (isSuspendBinding) {
-      // Suspend bindings use SuspendProvider<T> for field storage
-      suffix = "SuspendProvider"
-      kind = MemberNamer.Kind.PROVIDER
-      metro.metroSymbols.metroSuspendProvider.typeWith(key.type)
-    } else {
-      suffix = "Provider"
-      kind = MemberNamer.Kind.PROVIDER
-      metro.metroSymbols.metroProvider.typeWith(key.type)
     }
 
   return ShardBinding(

@@ -29,6 +29,7 @@ import dev.zacsweers.metro.compiler.ir.graph.checkAccessorRunsInit
 import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.graph.irInitializedGraph
 import dev.zacsweers.metro.compiler.ir.graph.needsLifecycleInit
+import dev.zacsweers.metro.compiler.ir.graph.providerValueType
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.lookupClass
@@ -654,7 +655,7 @@ private constructor(
             irInvoke(
               callee = realFunction.symbol,
               args = args,
-              typeHint = binding.typeKey.type,
+              typeHint = binding.providerValueType(),
               typeArgs = providerFactory.directCallTypeArguments(realFunction),
             )
 
@@ -1473,7 +1474,7 @@ private constructor(
               irInvoke(
                 callee = realFunction.symbol,
                 args = resolved,
-                typeHint = binding.typeKey.type,
+                typeHint = binding.providerValueType(),
                 typeArgs = providerFactory.directCallTypeArguments(realFunction),
               )
             }
@@ -1688,7 +1689,7 @@ private constructor(
             irInvoke(
               callee = realFunction.symbol,
               args = heldArguments(realFunction.parameters()),
-              typeHint = binding.typeKey.type,
+              typeHint = binding.providerValueType(),
               typeArgs = providerFactory.directCallTypeArguments(realFunction),
             )
           } else {

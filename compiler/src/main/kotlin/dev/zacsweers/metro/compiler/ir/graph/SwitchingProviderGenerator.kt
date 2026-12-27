@@ -136,6 +136,7 @@ internal class SwitchingProviderGenerator(
     val dispatcherBinding: SwitchingBinding?,
   ) {
     /** A mixed switch uses the unscoped binding's ID for zero-argument calls. */
+    context(_: IrMetroContext)
     fun constructShared(
       builder: IrBuilderWithScope,
       graphReceiver: IrValueParameter,
@@ -143,7 +144,7 @@ internal class SwitchingProviderGenerator(
       construct(
         builder,
         graphReceiver,
-        dispatcherBinding?.binding?.typeKey?.type ?: builder.context.irBuiltIns.anyNType,
+        dispatcherBinding?.binding?.providerValueType() ?: builder.context.irBuiltIns.anyNType,
         switchingId = dispatcherBinding?.id ?: -1,
       )
 

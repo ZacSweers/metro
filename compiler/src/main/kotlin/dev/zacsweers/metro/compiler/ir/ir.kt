@@ -1417,14 +1417,14 @@ internal val IrClass.thisReceiverOrFail: IrValueParameter
   get() = this.thisReceiver ?: reportCompilerBug("No thisReceiver for $classId")
 
 context(scope: IrBuilderWithScope)
-internal fun IrExpression.doubleCheck(symbols: Symbols, typeKey: IrTypeKey): IrExpression =
+internal fun IrExpression.doubleCheck(symbols: Symbols, valueType: IrType): IrExpression =
   with(scope) {
-    val providerType = typeKey.type.wrapInProvider(symbols.metroProvider)
+    val providerType = valueType.wrapInProvider(symbols.metroProvider)
     irInvoke(
       dispatchReceiver = irGetObject(symbols.metroFrameworkSymbols.doubleCheckCompanionObject),
       callee = symbols.metroFrameworkSymbols.doubleCheckProvider,
       typeHint = providerType,
-      typeArgs = listOf(providerType, typeKey.type),
+      typeArgs = listOf(providerType, valueType),
       args = listOf(this@doubleCheck),
     )
   }
@@ -1434,6 +1434,7 @@ context(scope: IrBuilderWithScope)
 internal fun IrExpression.memoizingSwitchingProvider(
   symbols: Symbols,
   binding: IrBinding,
+  valueType: IrType,
   id: Int,
   isSuspend: Boolean,
 ): IrExpression {
@@ -1449,11 +1450,10 @@ internal fun IrExpression.memoizingSwitchingProvider(
       else -> symbols.metroFrameworkSymbols.doubleCheckSwitchingProvider
     }
 
-  val type = binding.typeKey.type
   return scope.irInvoke(
     callee = factory,
-    typeHint = factory.owner.returnType.rawType().typeWith(type),
-    typeArgs = listOf(type),
+    typeHint = factory.owner.returnType.rawType().typeWith(valueType),
+    typeArgs = listOf(valueType),
     args = listOf(this, scope.irInt(id)),
   )
 }
@@ -1491,7 +1491,7 @@ internal fun IrExpression.suspendDoubleCheckLazy(
   }
 
 context(scope: IrBuilderWithScope)
-internal fun IrExpression.suspendDoubleCheck(symbols: Symbols, typeKey: IrTypeKey): IrExpression =
+internal fun IrExpression.suspendDoubleCheck(symbols: Symbols, valueType: IrType): IrExpression =
   with(scope) {
     val companionObject =
       symbols.suspendDoubleCheckCompanionObject
@@ -1503,12 +1503,12 @@ internal fun IrExpression.suspendDoubleCheck(symbols: Symbols, typeKey: IrTypeKe
         ?: reportCompilerBug(
           "SuspendDoubleCheck.provider not found. Ensure the metro-runtime-coroutines dependency is on the classpath.",
         )
-    val suspendProviderType = symbols.metroSuspendProvider.typeWith(typeKey.type)
+    val suspendProviderType = symbols.metroSuspendProvider.typeWith(valueType)
     irInvoke(
       dispatchReceiver = irGetObject(companionObject),
       callee = providerFun,
       typeHint = suspendProviderType,
-      typeArgs = listOf(typeKey.type),
+      typeArgs = listOf(valueType),
       args = listOf(this@suspendDoubleCheck),
     )
   }
