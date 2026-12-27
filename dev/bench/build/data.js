@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798402135569,
+  "lastUpdate": 1798412419383,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32592,6 +32592,62 @@ window.BENCHMARK_DATA = {
             "value": 13212.360999999999,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -13.16%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "23b13f37~1",
+          "message": "[before] Keep generic contributions in nullable multibindin",
+          "timestamp": "2026-12-27T21:31:13Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/23b13f3755ccd61e70fc723837de5d5ef20a524d"
+        },
+        "date": 1798412419383,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13094.647,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "23b13f3755ccd61e70fc723837de5d5ef20a524d",
+          "message": "[after] Keep generic contributions in nullable multibindin",
+          "timestamp": "2026-12-27T21:31:13Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/23b13f3755ccd61e70fc723837de5d5ef20a524d"
+        },
+        "date": 1798412419384,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13416.876,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +2.46%"
           }
         ]
       }
