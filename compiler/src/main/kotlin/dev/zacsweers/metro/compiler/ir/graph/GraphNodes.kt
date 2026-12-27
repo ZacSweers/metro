@@ -80,6 +80,7 @@ import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.supertypes
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
+import dev.zacsweers.metro.compiler.ir.trackClassMemberChanges
 import dev.zacsweers.metro.compiler.ir.usesKlib
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isPlatformType
@@ -1463,8 +1464,9 @@ internal class GraphNodes(
             }
           }
 
-          // Record an IC lookup of the container class
+          // An existing member can become a binding without changing the container's signature.
           trackClassLookup(graphDeclaration, container.ir)
+          trackClassMemberChanges(graphDeclaration, container.ir)
         }
       }
 
