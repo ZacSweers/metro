@@ -1150,19 +1150,12 @@ internal class IrGraphGenerator(
         )
       }
 
-    // Code that runs in a nested shard's constructor reads the graph from its constructor parameter
-    // instead of the field. Field initializers only run there when they aren't chunked into
-    // separate init functions.
+    // Code in a nested shard's constructor can read the graph from its constructor parameter.
+    // Separate init functions need the graph field.
     val shardGraphParam = shard.graphParam
-    val constructorExprContext =
-      if (shardGraphParam != null) {
+    val initExprContext =
+      if (shardGraphParam != null && shard.layout.initializeInConstructor) {
         shardExprContext.withLocalReceiver(shardGraphParam)
-      } else {
-        shardExprContext
-      }
-    val fieldInitExprContext =
-      if (shard.layout.initializeInConstructor) {
-        constructorExprContext
       } else {
         shardExprContext
       }
@@ -1173,7 +1166,7 @@ internal class IrGraphGenerator(
       collectShardPropertyInitializers(
         shard = shard,
         shardExprContext = shardExprContext,
-        fieldInitContext = fieldInitExprContext,
+        fieldInitContext = initExprContext,
         expressionGeneratorFactory = expressionGeneratorFactory,
         shardPropertyInitializers = shardPropertyInitializers,
         shardDeferredProperties = shardDeferredProperties,
@@ -1187,8 +1180,7 @@ internal class IrGraphGenerator(
       trace("Generate shard chunking") {
         generateShardChunking(
           shard = shard,
-          // Deferred setDelegate calls always run in the shard constructor.
-          shardExprContext = constructorExprContext,
+          shardExprContext = initExprContext,
           expressionGeneratorFactory = expressionGeneratorFactory,
           shardPropertyInitializers = shardPropertyInitializers,
           shardDeferredProperties = shardDeferredProperties,
@@ -1387,7 +1379,7 @@ internal class IrGraphGenerator(
     }
   }
 
-  /** Applies chunking logic to shard property initializers. */
+  /** Initializes shard fields before installing cycle delegates. */
   private fun generateShardChunking(
     shard: Shard,
     shardExprContext: ReceiverScope,
@@ -1400,8 +1392,6 @@ internal class IrGraphGenerator(
   ) {
     val mustChunkInits = !shard.layout.initializeInConstructor
 
-    // Install delegates after the last field initializer, even when the fields span several
-    // init functions. The graph and nested shards both run these calls in their constructors.
     val deferredStatements: List<InitStatement> =
       shardDeferredProperties.map {
         (deferredTypeKey = typeKey, deferredProperty = property, switchingId, isSuspend) ->
@@ -1462,11 +1452,11 @@ internal class IrGraphGenerator(
           deferredStatements = deferredStatements,
         )
       }
-    }
 
-    if (shard.isGraphAsShard && deferredStatements.isNotEmpty()) {
-      trace("Add graph-as-shard deferred statements") {
-        constructorStatements += deferredStatements
+      if (shard.isGraphAsShard && deferredStatements.isNotEmpty()) {
+        trace("Add graph-as-shard deferred statements") {
+          constructorStatements += deferredStatements
+        }
       }
     }
   }
@@ -1486,6 +1476,9 @@ internal class IrGraphGenerator(
               irSetField(irGet(thisReceiver), property.backingField!!, init(thisReceiver))
             }
           }
+
+          // A delegate can read any field in this shard, including the last one initialized.
+          addAll(deferredStatements)
         }
         .chunked(options.statementsPerInitFun)
 
@@ -1522,10 +1515,6 @@ internal class IrGraphGenerator(
       shard.buildConstructor {
         initFunctionsToCall.forEach { initFunction ->
           +irInvoke(dispatchReceiver = irGet(targetThisReceiver), callee = initFunction.symbol)
-        }
-
-        for (statement in deferredStatements) {
-          +statement(targetThisReceiver)
         }
       }
     }
