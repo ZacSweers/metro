@@ -931,7 +931,12 @@ internal class BindingContainerTransformer(
     val isNullable = typeKey.type.isMarkedNullable()
 
     // Lookup unwraps deferred map values. Keep existing JVM wildcards for other return types.
-    val factoryReturnType = if (contextKey.isDeferrable) { returnType } else { typeKey.type }
+    val factoryReturnType =
+      if (contextKey.isDeferrable) {
+        returnType
+      } else {
+        typeKey.type
+      }
 
     private val sourceDeclaration: IrDeclaration?
       get() = callee?.owner ?: backingField
