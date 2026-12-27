@@ -115,6 +115,7 @@ Changelog
 - **[IR]** If a parent closes while a graph extension is initializing, suspend creators now wait for the extension’s cleanup before reporting failure.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
+- **[IR/IC]** Recompile graphs that use `@MergeContributionsInIr` when a contributed interface or one of its parents gains or loses an accessor.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/IC]** Recompile graphs when the type of an injected method parameter changes in another module. Kotlin 2.4.0 and later also detect changes to qualifier arguments.
