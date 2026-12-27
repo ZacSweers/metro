@@ -80,7 +80,10 @@ Changelog
 - **[IR]** Fix a `ClassCastException` when a generated factory uses a default value for a `Provider<T>`, `Lazy<T>` or `Provider<Lazy<T>>` constructor parameter.
 - **[IR]** Default arguments in `@Inject` constructors can now refer to earlier `Provider` and `Lazy` parameters.
 - **[IR]** Fix default arguments on suspending `@Provides` functions.
+- **[IR]** Fix a regression (from 0.10.3!) that could rebuild an `@AssistedFactory` and its delegate on every direct request.
 - **[IR]** Fix a crash during graph creation when multiple assisted factories create the same type and the graph exposes one factory through a provider.
+- **[IR]** Fix a crash when an assisted class depends on one of its own factories and several factories create that class.
+- **[IR]** When an assisted class depends on a graph extension, each `create()` call now creates a fresh extension. Closing one product's extension no longer leaves the next product with a closed graph.
 - **[IR]** Fix a compiler crash when multiple suspend assisted factories create the same type with a suspend dependency.
 - **[IR]** Fix duplicate text in the error message for a factory with multiple abstract methods.
 - **[IR]** Warn when Metro corrects a parameter qualifier that Kotlin recorded incorrectly in a KLIB.
