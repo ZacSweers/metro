@@ -6,7 +6,7 @@ interface AppGraph {
     private val provideAccountsProvider: Provider<Map<String, Int>>
       field = provider<Provider<Map<String, Int>>, Map<String, Int>>(delegate = create(instance = <this>))
 
-    private constructor() /* primary */ {
+    constructor() /* primary */ {
       super/*Any*/()
       /* <init>() */
 
@@ -24,24 +24,8 @@ interface AppGraph {
 
   }
 
-  companion object Companion {
-    private constructor() /* primary */ {
-      super/*Any*/()
-      /* <init>() */
-
-    }
-
-    @GraphFactoryInvokeFunctionMarker
-    @JvmStatic
-    @JsStatic
-    operator fun invoke(): AppGraph {
-      return Impl()
-    }
-
-  }
-
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
-  @CallableMetadata(callableName = "provideAccounts", propertyName = "", startOffset = 199, endOffset = 296, newInstanceName = "provideAccounts")
+  @CallableMetadata(callableName = "provideAccounts", propertyName = "", startOffset = 223, endOffset = 320, newInstanceName = "provideAccounts")
   class ProvideAccountsMetroFactory : Factory<Map<String, Int>> {
     private /* final field */ val instance: AppGraph = instance
     companion object Companion {
@@ -101,3 +85,4 @@ interface AppGraph {
     abstract get
 
 }
+
