@@ -353,9 +353,22 @@ interface TestGraph {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
         <this>.#provider = provider<Provider<Service>, Service>(delegate = create(repository = graph.#shard1.#provider2))
+        <this>.#provider2 = create(delegateFactory = create(service = <this>.#provider))
       }
 
       internal val provider: Provider<Service>
+
+      internal val provider2: Provider<PrimaryWorkerFactory>
+
+    }
+
+    private class Shard3 {
+      constructor(graph: Impl) /* primary */ {
+        super/*Any*/()
+        <this>.#provider = create(delegateFactory = create(service = graph.#shard2.#provider))
+      }
+
+      internal val provider: Provider<SecondaryWorkerFactory>
 
     }
 
@@ -365,16 +378,17 @@ interface TestGraph {
 
       <this>.#shard1 = Shard1(graph = <this>)
       <this>.#shard2 = Shard2(graph = <this>)
+      <this>.#shard3 = Shard3(graph = <this>)
     }
 
     override val primaryWorkerFactory: PrimaryWorkerFactory
       override get(): PrimaryWorkerFactory {
-        return create(delegateFactory = create(service = <this>.#shard2.#provider)).invoke()
+        return <this>.#shard2.#provider2.invoke()
       }
 
     override val secondaryWorkerFactory: SecondaryWorkerFactory
       override get(): SecondaryWorkerFactory {
-        return create(delegateFactory = create(service = <this>.#shard2.#provider)).invoke()
+        return <this>.#shard3.#provider.invoke()
       }
 
     override val service: Service
@@ -385,6 +399,8 @@ interface TestGraph {
     internal val shard1: Shard1
 
     internal val shard2: Shard2
+
+    internal val shard3: Shard3
 
   }
 

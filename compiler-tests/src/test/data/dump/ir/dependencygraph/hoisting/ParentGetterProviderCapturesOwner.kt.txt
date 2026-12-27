@@ -213,6 +213,15 @@ interface AppGraph {
       private val appGraphImpl: Impl
         field = appGraphImpl
 
+      private val factoryProvider: Provider<Product.Factory>
+        field = create(delegateFactory = create(shared = { // BLOCK
+          val tmp0_bindingOwner: AppGraph.Impl = <this>.#appGraphImpl
+          local fun <anonymous>(): Shared {
+            return tmp0_bindingOwner.<get-shared>()
+          }
+ /*-> Provider<Shared> */
+        }))
+
       constructor(appGraphImpl: Impl) /* primary */ {
         super/*Any*/()
         /* <init>() */
@@ -221,13 +230,7 @@ interface AppGraph {
 
       override val factory: Product.Factory
         override get(): Product.Factory {
-          return create(delegateFactory = create(shared = { // BLOCK
-            val tmp0_bindingOwner: AppGraph.Impl = <this>.#appGraphImpl
-            local fun <anonymous>(): Shared {
-              return tmp0_bindingOwner.<get-shared>()
-            }
- /*-> Provider<Shared> */
-          })).invoke()
+          return <this>.#factoryProvider.invoke()
         }
 
       override val function: Function0<Shared>

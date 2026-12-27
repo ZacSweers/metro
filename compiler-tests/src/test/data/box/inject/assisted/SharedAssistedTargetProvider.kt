@@ -35,6 +35,6 @@ fun box(): String {
   return "OK"
 }
 
-// @Graph$Impl.class:
+// The two factories read the shared field in the graph initializer or in the switch.
 // 1 PUTFIELD Graph\$Impl.screenFactory
 // 2 GETFIELD Graph\$Impl.screenFactory
