@@ -35,6 +35,7 @@ Changelog
       Cache<C>(2) ──┘
     ```
 
+- **[Runtime]** `runtime`, `runtime-coroutines`, `metrox-android`, `metrox-viewmodel`, and `metrox-viewmodel-compose` now each ship an Android Baseline Profile.
 - **[compat]** Add support for Kotlin `2.5.20-Beta1`.
 - **[compat]** Move Kotlin 2.5.20 dev support from `2.5.20-dev-6103` to `2.5.20-dev-8861`.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-7612`.
