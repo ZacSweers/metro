@@ -5,4 +5,5 @@ compiler-tests/src/test/data/diagnostic/ideaParity/_reports/** linguist-generate
 **/yarn.lock linguist-generated=true
 **/package-lock.lock linguist-generated=true
 docs/diagnostics.md linguist-generated=true
+runtime/*/src/*/generated/baselineProfiles/baseline-prof.txt linguist-generated=true
 *.bat text eol=crlf

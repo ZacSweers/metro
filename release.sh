@@ -17,7 +17,7 @@ CHANGELOG_FILE="CHANGELOG.md"
 
 usage() {
     cat <<EOF
-Usage: $0 [--dry-run] [--publish-idea-plugin] <version | --major | --minor | --patch>
+Usage: $0 [--dry-run] [--publish-idea-plugin] [--regenerate-baseline-profiles] <version | --major | --minor | --patch>
 
   version    Explicit version to release (e.g., 1.2.3)
   --major    Bump the latest CHANGELOG.md release by one major version
@@ -25,6 +25,7 @@ Usage: $0 [--dry-run] [--publish-idea-plugin] <version | --major | --minor | --p
   --patch    Bump the latest CHANGELOG.md release by one patch version
   --dry-run  Print what would be done without making changes
   --publish-idea-plugin  Sign, verify, and publish the IDE plugin for stable releases
+  --regenerate-baseline-profiles  Refresh Android runtime profiles before the release commit
   --help     Show this help message
 EOF
 }
@@ -250,6 +251,7 @@ preflight() {
 
 DRY_RUN=false
 PUBLISH_IDEA_PLUGIN=false
+REGENERATE_BASELINE_PROFILES=false
 args=()
 for arg in "$@"; do
     case "$arg" in
@@ -262,6 +264,9 @@ for arg in "$@"; do
             ;;
         --publish-idea-plugin)
             PUBLISH_IDEA_PLUGIN=true
+            ;;
+        --regenerate-baseline-profiles)
+            REGENERATE_BASELINE_PROFILES=true
             ;;
         --major|--minor|--patch)
             args+=("$arg")
@@ -304,6 +309,11 @@ fi
 NEW_VERSION_BASE=${NEW_VERSION%%-*}
 NEXT_SNAPSHOT_VERSION="$(increment_version "$NEW_VERSION_BASE" --minor)-SNAPSHOT"
 
+if $REGENERATE_BASELINE_PROFILES && [[ "$NEW_VERSION" == *-SNAPSHOT ]]; then
+    echo "Skipping baseline profile generation for $NEW_VERSION"
+    REGENERATE_BASELINE_PROFILES=false
+fi
+
 if $DRY_RUN; then
     echo "Dry run - would perform the following steps:"
     echo "  Previous release: $PREVIOUS_VERSION"
@@ -317,8 +327,13 @@ if $DRY_RUN; then
     echo "  3. Generate GitHub release notes from $CHANGELOG_FILE"
     echo "  4. Run ./metrow regen"
     echo "  5. Run ./scripts/update-compatibility-docs.sh"
-    echo "  6. Commit: 'Prepare for release $NEW_VERSION.'"
-    next_step=7
+    next_step=6
+    if $REGENERATE_BASELINE_PROFILES; then
+        echo "  $next_step. Run ./scripts/regenerate-baseline-profiles.sh"
+        next_step=$((next_step + 1))
+    fi
+    echo "  $next_step. Commit: 'Prepare for release $NEW_VERSION.'"
+    next_step=$((next_step + 1))
     if $PUBLISH_IDEA_PLUGIN && is_stable_version "$NEW_VERSION"; then
         echo "  $next_step. Run ./metrow publish-idea-plugin --local --version $NEW_VERSION"
         next_step=$((next_step + 1))
@@ -367,6 +382,10 @@ promote_changelog "$CHANGELOG_FILE" "$NEW_VERSION"
 
 # Update compatibility docs with tested versions
 ./scripts/update-compatibility-docs.sh
+
+if $REGENERATE_BASELINE_PROFILES; then
+    ./scripts/regenerate-baseline-profiles.sh
+fi
 
 git commit -am "Prepare for release $NEW_VERSION."
 

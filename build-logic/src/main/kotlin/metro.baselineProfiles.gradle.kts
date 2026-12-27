@@ -30,6 +30,7 @@ if (providers.gradleProperty("metro.generateBaselineProfiles").isPresent) {
 
     // The AndroidX filter DSL reads strings during configuration, before compilation.
     tasks.withType<MergeBaselineProfileTask>().configureEach {
+      // AndroidX also uses this task type for copyBaselineProfileIntoSrc, which copies the filtered rules.
       if (name == "mergeBaselineProfile") {
         filterRules.addAll(filters)
       }
