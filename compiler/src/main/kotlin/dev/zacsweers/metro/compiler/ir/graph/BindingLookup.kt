@@ -33,14 +33,12 @@ import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
 import dev.zacsweers.metro.compiler.ir.allowEmpty
-import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.asMemberOf
 import dev.zacsweers.metro.compiler.ir.classMapSource
 import dev.zacsweers.metro.compiler.ir.createMapBindingId
 import dev.zacsweers.metro.compiler.ir.declarationMirrorFunctionOrNull
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
-import dev.zacsweers.metro.compiler.ir.getAnnotation
 import dev.zacsweers.metro.compiler.ir.graph.expressions.IrOptionalExpressionGenerator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.optionalType
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
@@ -73,7 +71,6 @@ import java.util.Collections
 import java.util.TreeSet
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
-import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.mergeNullability
@@ -1832,13 +1829,6 @@ internal class BindingLookup(
     return bindings + binding
   }
 
-  private fun IrAnnotation.isSourceRetained(): Boolean {
-    val retention =
-      ir.annotationClass.getAnnotation(StandardClassIds.Annotations.Retention.asSingleFqName())
-    val value = retention?.arguments?.singleOrNull() as? IrGetEnumValue
-    return value?.symbol?.owner?.name?.asString() == AnnotationRetention.SOURCE.name
-  }
-
   context(context: IrMetroContext)
   private fun lookupClassBinding(
     contextKey: IrContextualTypeKey,
@@ -1864,8 +1854,7 @@ internal class BindingLookup(
         // The class can gain or lose a binding even when the graph currently uses the default.
         irClass.classId?.let { trackClassLookup(sourceGraph, it) }
 
-        // A class lookup alone can miss qualifier argument changes. Recompile the class with
-        // the graph so a source-retained qualifier also survives a graph-only edit.
+        // A class lookup alone can miss a change to a qualifier argument, such as @Named's value.
         if (isQualifiedRequest) {
           linkDeclarationsInCompilation(irClass, sourceGraph)
         }
@@ -1916,15 +1905,6 @@ internal class BindingLookup(
         }
 
         val mappedFactory = classFactory.remapTypes(remapper)
-
-        // Keep the request's qualifier available when the graph reloads this constructor.
-        val needsSource =
-          mappedFactory.targetFunctionParameters.regularParameters.any { parameter ->
-            parameter.hasDefault && parameter.typeKey.qualifier?.isSourceRetained() == true
-          }
-        if (needsSource) {
-          linkDeclarationsInCompilation(irClass, sourceGraph)
-        }
 
         // Not sure this can ever happen but report a detailed error in case.
         if (

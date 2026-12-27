@@ -1,0 +1,3 @@
+/QualifierScopeRetention.kt:6:18: error: '@SourceQualifier' has SOURCE retention. Qualifiers and scopes require at least BINARY retention.
+
+/QualifierScopeRetention.kt:10:18: error: '@UnusedSourceScope' has SOURCE retention. Qualifiers and scopes require at least BINARY retention.
