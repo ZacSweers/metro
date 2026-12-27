@@ -33,18 +33,21 @@ import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
 import dev.zacsweers.metro.compiler.ir.allowEmpty
+import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.asMemberOf
 import dev.zacsweers.metro.compiler.ir.classMapSource
 import dev.zacsweers.metro.compiler.ir.createMapBindingId
 import dev.zacsweers.metro.compiler.ir.declarationMirrorFunctionOrNull
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
+import dev.zacsweers.metro.compiler.ir.getAnnotation
 import dev.zacsweers.metro.compiler.ir.graph.expressions.IrOptionalExpressionGenerator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.optionalType
 import dev.zacsweers.metro.compiler.ir.graph.reporting.BindingDecisionCapture
 import dev.zacsweers.metro.compiler.ir.implements
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.kotlinClassMapKey
+import dev.zacsweers.metro.compiler.ir.linkDeclarationsInCompilation
 import dev.zacsweers.metro.compiler.ir.mapKeyType
 import dev.zacsweers.metro.compiler.ir.padForConsole
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
@@ -70,6 +73,7 @@ import java.util.Collections
 import java.util.TreeSet
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.mergeNullability
@@ -1828,6 +1832,13 @@ internal class BindingLookup(
     return bindings + binding
   }
 
+  private fun IrAnnotation.isSourceRetained(): Boolean {
+    val retention =
+      ir.annotationClass.getAnnotation(StandardClassIds.Annotations.Retention.asSingleFqName())
+    val value = retention?.arguments?.singleOrNull() as? IrGetEnumValue
+    return value?.symbol?.owner?.name?.asString() == AnnotationRetention.SOURCE.name
+  }
+
   context(context: IrMetroContext)
   private fun lookupClassBinding(
     contextKey: IrContextualTypeKey,
@@ -1846,9 +1857,21 @@ internal class BindingLookup(
 
       val classAnnotations = irClass.metroAnnotations(context.metroSymbols.classIds)
 
-      // A class only satisfies a qualified key when it carries that same qualifier.
       val requestQualifier = key.qualifier
       val isQualifiedRequest = requestQualifier != null
+
+      if (contextKey.hasDefault) {
+        // The class can gain or lose a binding even when the graph currently uses the default.
+        irClass.classId?.let { trackClassLookup(sourceGraph, it) }
+
+        // A class lookup alone can miss qualifier argument changes. Recompile the class with
+        // the graph so a source-retained qualifier also survives a graph-only edit.
+        if (isQualifiedRequest) {
+          linkDeclarationsInCompilation(irClass, sourceGraph)
+        }
+      }
+
+      // A class only satisfies a qualified key when it carries that same qualifier.
       val qualifierMatches = requestQualifier == classAnnotations.qualifier
       if (isQualifiedRequest && !qualifierMatches) {
         if (contextKey.hasDefault) {
@@ -1893,6 +1916,15 @@ internal class BindingLookup(
         }
 
         val mappedFactory = classFactory.remapTypes(remapper)
+
+        // Keep the request's qualifier available when the graph reloads this constructor.
+        val needsSource =
+          mappedFactory.targetFunctionParameters.regularParameters.any { parameter ->
+            parameter.hasDefault && parameter.typeKey.qualifier?.isSourceRetained() == true
+          }
+        if (needsSource) {
+          linkDeclarationsInCompilation(irClass, sourceGraph)
+        }
 
         // Not sure this can ever happen but report a detailed error in case.
         if (
@@ -1943,13 +1975,12 @@ internal class BindingLookup(
         }
 
         // Older Kotlin versions can miss annotation changes on the factory mirror.
-        trackClassLookup(sourceGraph, irClass)
+        if (!contextKey.hasDefault) {
+          trackClassLookup(sourceGraph, irClass)
+        }
 
         // Record a lookup of the class in case its kind changes
         trackClassLookup(sourceGraph, classFactory.factoryClass)
-        // Record a lookup of the signature in case its signature changes
-        // Doesn't appear to be necessary but juuuuust in case
-        trackFunctionCall(sourceGraph, classFactory.function)
       } else if (classAnnotations.isAssistedFactory) {
         val function = irClass.singleAbstractFunction().asMemberOf(key.type)
 
