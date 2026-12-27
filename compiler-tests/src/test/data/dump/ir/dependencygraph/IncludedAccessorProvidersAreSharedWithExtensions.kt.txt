@@ -168,9 +168,7 @@ interface ParentGraph {
       }
 
       override fun invoke(): T {
-        return { // BLOCK
-          <this>.#graph.#depsInstance.<get-service>() /*as T */
-        }
+        return <this>.#graph.#depsInstance.<get-service>() /*as T */
       }
 
     }

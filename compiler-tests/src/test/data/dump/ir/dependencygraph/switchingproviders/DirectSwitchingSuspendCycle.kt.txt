@@ -14,34 +14,32 @@ interface AppGraph {
       }
 
       override suspend fun invoke(id: Int): Any? {
-        return { // BLOCK
-          val tmp0_selector: Int = id.div(other = 2)
-          when {
-            EQEQ(arg0 = tmp0_selector, arg1 = 0) -> <this>.invoke2(id = id)
-            EQEQ(arg0 = tmp0_selector, arg1 = 1) -> <this>.invoke3(id = id)
-            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
-          }
+        val tmp0_selector: Int = id.div(other = 2)
+        when {
+          EQEQ(arg0 = tmp0_selector, arg1 = 0) -> return <this>.invoke2(id = id)
+          EQEQ(arg0 = tmp0_selector, arg1 = 1) -> return <this>.invoke3(id = id)
+          else -> throw unexpectedId(id = id)
         }
       }
 
       private suspend fun invoke2(id: Int): Any? {
-        return { // BLOCK
-          val tmp0_graph: AppGraph.Impl = <this>.#graph
-          when {
-            EQEQ(arg0 = id, arg1 = 0) -> Service(session = tmp0_graph.#sessionSuspendProvider.invoke()) /*as Any? */
-            EQEQ(arg0 = id, arg1 = 1) -> Bindings.session(source = tmp0_graph.#sourceSuspendProvider.invoke(), service = tmp0_graph.#serviceSuspendProvider) /*as Any? */
-            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
-          }
+        val tmp0_graph: AppGraph.Impl = <this>.#graph
+        when {
+          EQEQ(arg0 = id, arg1 = 0) -> return Service(session = tmp0_graph.#sessionSuspendProvider.invoke()) /*as Any? */
+          EQEQ(arg0 = id, arg1 = 1) -> return Bindings.session(source = tmp0_graph.#sourceSuspendProvider.invoke(), service = tmp0_graph.#serviceSuspendProvider) /*as Any? */
+          else -> throw unexpectedId(id = id)
         }
       }
 
       private suspend fun invoke3(id: Int): Any? {
-        return { // BLOCK
-          when {
-            EQEQ(arg0 = id, arg1 = 2) -> Bindings.source() /*as Any? */
-            else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
-          }
+        when {
+          EQEQ(arg0 = id, arg1 = 2) -> return Bindings.source() /*as Any? */
+          else -> throw unexpectedId(id = id)
         }
+      }
+
+      private companion fun unexpectedId(id: Int): Throwable {
+        throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
       }
 
     }
@@ -100,3 +98,4 @@ interface AppGraph {
     abstract get
 
 }
+

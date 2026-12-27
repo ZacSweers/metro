@@ -571,26 +571,26 @@ interface AppGraph : Feature1Graph.Factory.MetroContributionToAppScope, Feature2
     private class Shard1 {
       constructor() /* primary */ {
         super/*Any*/()
-        <this>.#appService1Provider = provider<Provider<AppService1>, AppService1>(delegate = create())
-        <this>.#appService2Provider = provider<Provider<AppService2>, AppService2>(delegate = create())
+        <this>.#appService1Provider = provider<Provider<AppService1>, AppService1>(delegate = create()) /*as DoubleCheck<*> */
+        <this>.#appService2Provider = provider<Provider<AppService2>, AppService2>(delegate = create()) /*as DoubleCheck<*> */
       }
 
-      internal val appService1Provider: Provider<AppService1>
+      internal val appService1Provider: DoubleCheck<*>
 
-      internal val appService2Provider: Provider<AppService2>
+      internal val appService2Provider: DoubleCheck<*>
 
     }
 
     private class Shard2 {
       constructor() /* primary */ {
         super/*Any*/()
-        <this>.#appService3Provider = provider<Provider<AppService3>, AppService3>(delegate = create())
-        <this>.#appService4Provider = provider<Provider<AppService4>, AppService4>(delegate = create())
+        <this>.#appService3Provider = provider<Provider<AppService3>, AppService3>(delegate = create()) /*as DoubleCheck<*> */
+        <this>.#appService4Provider = provider<Provider<AppService4>, AppService4>(delegate = create()) /*as DoubleCheck<*> */
       }
 
-      internal val appService3Provider: Provider<AppService3>
+      internal val appService3Provider: DoubleCheck<*>
 
-      internal val appService4Provider: Provider<AppService4>
+      internal val appService4Provider: DoubleCheck<*>
 
     }
 
@@ -602,23 +602,23 @@ interface AppGraph : Feature1Graph.Factory.MetroContributionToAppScope, Feature2
       private class Shard1 {
         constructor() /* primary */ {
           super/*Any*/()
-          <this>.#feature1Service1Provider = provider<Provider<Feature1Service1>, Feature1Service1>(delegate = create())
-          <this>.#feature1Service2Provider = provider<Provider<Feature1Service2>, Feature1Service2>(delegate = create(f1s1 = <this>.#feature1Service1Provider))
+          <this>.#feature1Service1Provider = provider<Provider<Feature1Service1>, Feature1Service1>(delegate = create()) /*as DoubleCheck<*> */
+          <this>.#feature1Service2Provider = provider<Provider<Feature1Service2>, Feature1Service2>(delegate = create(f1s1 = <this>.#feature1Service1Provider /*as DoubleCheck<Feature1Service1> */)) /*as DoubleCheck<*> */
         }
 
-        internal val feature1Service1Provider: Provider<Feature1Service1>
+        internal val feature1Service1Provider: DoubleCheck<*>
 
-        internal val feature1Service2Provider: Provider<Feature1Service2>
+        internal val feature1Service2Provider: DoubleCheck<*>
 
       }
 
       private class Shard2 {
         constructor(graph: Feature1GraphImpl) /* primary */ {
           super/*Any*/()
-          <this>.#feature1Service3Provider = provider<Provider<Feature1Service3>, Feature1Service3>(delegate = create(f1s2 = graph.#shard1.#feature1Service2Provider))
+          <this>.#feature1Service3Provider = provider<Provider<Feature1Service3>, Feature1Service3>(delegate = create(f1s2 = graph.#shard1.#feature1Service2Provider /*as DoubleCheck<Feature1Service2> */)) /*as DoubleCheck<*> */
         }
 
-        internal val feature1Service3Provider: Provider<Feature1Service3>
+        internal val feature1Service3Provider: DoubleCheck<*>
 
       }
 
@@ -632,7 +632,7 @@ interface AppGraph : Feature1Graph.Factory.MetroContributionToAppScope, Feature2
 
       override val feature1Service3: Feature1Service3
         override get(): Feature1Service3 {
-          return <this>.#shard2.#feature1Service3Provider.invoke()
+          return <this>.#shard2.#feature1Service3Provider /*as DoubleCheck<Feature1Service3> */.invoke()
         }
 
       internal val shard1: Shard1
@@ -649,23 +649,23 @@ interface AppGraph : Feature1Graph.Factory.MetroContributionToAppScope, Feature2
       private class Shard1 {
         constructor(graph: Feature2GraphImpl) /* primary */ {
           super/*Any*/()
-          <this>.#feature2Service1Provider = provider<Provider<Feature2Service1>, Feature2Service1>(delegate = create(app = graph.#appGraphImpl.#shard1.#appService1Provider))
-          <this>.#feature2Service2Provider = provider<Provider<Feature2Service2>, Feature2Service2>(delegate = create(f2s1 = <this>.#feature2Service1Provider))
+          <this>.#feature2Service1Provider = provider<Provider<Feature2Service1>, Feature2Service1>(delegate = create(app = graph.#appGraphImpl.#shard1.#appService1Provider /*as DoubleCheck<AppService1> */)) /*as DoubleCheck<*> */
+          <this>.#feature2Service2Provider = provider<Provider<Feature2Service2>, Feature2Service2>(delegate = create(f2s1 = <this>.#feature2Service1Provider /*as DoubleCheck<Feature2Service1> */)) /*as DoubleCheck<*> */
         }
 
-        internal val feature2Service1Provider: Provider<Feature2Service1>
+        internal val feature2Service1Provider: DoubleCheck<*>
 
-        internal val feature2Service2Provider: Provider<Feature2Service2>
+        internal val feature2Service2Provider: DoubleCheck<*>
 
       }
 
       private class Shard2 {
         constructor(graph: Feature2GraphImpl) /* primary */ {
           super/*Any*/()
-          <this>.#feature2Service3Provider = provider<Provider<Feature2Service3>, Feature2Service3>(delegate = create(f2s2 = graph.#shard1.#feature2Service2Provider))
+          <this>.#feature2Service3Provider = provider<Provider<Feature2Service3>, Feature2Service3>(delegate = create(f2s2 = graph.#shard1.#feature2Service2Provider /*as DoubleCheck<Feature2Service2> */)) /*as DoubleCheck<*> */
         }
 
-        internal val feature2Service3Provider: Provider<Feature2Service3>
+        internal val feature2Service3Provider: DoubleCheck<*>
 
       }
 
@@ -679,7 +679,7 @@ interface AppGraph : Feature1Graph.Factory.MetroContributionToAppScope, Feature2
 
       override val feature2Service3: Feature2Service3
         override get(): Feature2Service3 {
-          return <this>.#shard2.#feature2Service3Provider.invoke()
+          return <this>.#shard2.#feature2Service3Provider /*as DoubleCheck<Feature2Service3> */.invoke()
         }
 
       internal val shard1: Shard1
@@ -706,22 +706,22 @@ interface AppGraph : Feature1Graph.Factory.MetroContributionToAppScope, Feature2
 
     override val appService1: AppService1
       override get(): AppService1 {
-        return <this>.#shard1.#appService1Provider.invoke()
+        return <this>.#shard1.#appService1Provider /*as DoubleCheck<AppService1> */.invoke()
       }
 
     override val appService2: AppService2
       override get(): AppService2 {
-        return <this>.#shard1.#appService2Provider.invoke()
+        return <this>.#shard1.#appService2Provider /*as DoubleCheck<AppService2> */.invoke()
       }
 
     override val appService3: AppService3
       override get(): AppService3 {
-        return <this>.#shard2.#appService3Provider.invoke()
+        return <this>.#shard2.#appService3Provider /*as DoubleCheck<AppService3> */.invoke()
       }
 
     override val appService4: AppService4
       override get(): AppService4 {
-        return <this>.#shard2.#appService4Provider.invoke()
+        return <this>.#shard2.#appService4Provider /*as DoubleCheck<AppService4> */.invoke()
       }
 
     override val feature1Factory: Feature1Graph.Factory

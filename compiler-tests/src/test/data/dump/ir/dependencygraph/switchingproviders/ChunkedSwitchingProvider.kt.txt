@@ -249,44 +249,40 @@ interface AppGraph {
       }
 
       override fun invoke(id: Int): Any? {
-        return { // BLOCK
-          val tmp0_selector: Int = id.div(other = 2)
-          when {
-            EQEQ(arg0 = tmp0_selector, arg1 = 0) -> <this>.invoke2(id = id)
-            EQEQ(arg0 = tmp0_selector, arg1 = 1) -> <this>.invoke3(id = id)
-            EQEQ(arg0 = tmp0_selector, arg1 = 2) -> <this>.invoke4(id = id)
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-          }
+        val tmp0_selector: Int = id.div(other = 2)
+        when {
+          EQEQ(arg0 = tmp0_selector, arg1 = 0) -> return <this>.invoke2(id = id)
+          EQEQ(arg0 = tmp0_selector, arg1 = 1) -> return <this>.invoke3(id = id)
+          EQEQ(arg0 = tmp0_selector, arg1 = 2) -> return <this>.invoke4(id = id)
+          else -> throw unexpectedId(id = id)
         }
       }
 
       private fun invoke2(id: Int): Any? {
-        return { // BLOCK
-          when {
-            EQEQ(arg0 = id, arg1 = 0) -> ClassE() /*as Any? */
-            EQEQ(arg0 = id, arg1 = 1) -> ClassD() /*as Any? */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-          }
+        when {
+          EQEQ(arg0 = id, arg1 = 0) -> return ClassE() /*as Any? */
+          EQEQ(arg0 = id, arg1 = 1) -> return ClassD() /*as Any? */
+          else -> throw unexpectedId(id = id)
         }
       }
 
       private fun invoke3(id: Int): Any? {
-        return { // BLOCK
-          when {
-            EQEQ(arg0 = id, arg1 = 2) -> ClassC() /*as Any? */
-            EQEQ(arg0 = id, arg1 = 3) -> ClassB() /*as Any? */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-          }
+        when {
+          EQEQ(arg0 = id, arg1 = 2) -> return ClassC() /*as Any? */
+          EQEQ(arg0 = id, arg1 = 3) -> return ClassB() /*as Any? */
+          else -> throw unexpectedId(id = id)
         }
       }
 
       private fun invoke4(id: Int): Any? {
-        return { // BLOCK
-          when {
-            EQEQ(arg0 = id, arg1 = 4) -> ClassA() /*as Any? */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-          }
+        when {
+          EQEQ(arg0 = id, arg1 = 4) -> return ClassA() /*as Any? */
+          else -> throw unexpectedId(id = id)
         }
+      }
+
+      private companion fun unexpectedId(id: Int): Throwable {
+        throw error(message = "Unexpected SwitchingProvider id: " + id)
       }
 
     }
@@ -317,39 +313,39 @@ interface AppGraph {
 
     override val a: ClassA
       override get(): ClassA {
-        return <this>.#classAProvider.invoke()
+        return <this>.#classAProvider /*as Provider<ClassA> */.invoke()
       }
 
     override val b: ClassB
       override get(): ClassB {
-        return <this>.#classBProvider.invoke()
+        return <this>.#classBProvider /*as Provider<ClassB> */.invoke()
       }
 
     override val c: ClassC
       override get(): ClassC {
-        return <this>.#classCProvider.invoke()
+        return <this>.#classCProvider /*as Provider<ClassC> */.invoke()
       }
 
-    private val classAProvider: Provider<ClassA>
+    private val classAProvider: Provider<*>
 
-    private val classBProvider: Provider<ClassB>
+    private val classBProvider: Provider<*>
 
-    private val classCProvider: Provider<ClassC>
+    private val classCProvider: Provider<*>
 
-    private val classDProvider: Provider<ClassD>
+    private val classDProvider: Provider<*>
 
-    private val classEProvider: Provider<ClassE>
+    private val classEProvider: Provider<*>
 
     override val d: ClassD
       override get(): ClassD {
-        return <this>.#classDProvider.invoke()
+        return <this>.#classDProvider /*as Provider<ClassD> */.invoke()
       }
 
     private val dispatcher: SwitchingProvider
 
     override val e: ClassE
       override get(): ClassE {
-        return <this>.#classEProvider.invoke()
+        return <this>.#classEProvider /*as Provider<ClassE> */.invoke()
       }
 
   }

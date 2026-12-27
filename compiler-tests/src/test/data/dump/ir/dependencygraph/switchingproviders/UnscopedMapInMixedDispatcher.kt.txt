@@ -1,0 +1,102 @@
+@DependencyGraph(scope = AppScope::class, bindingContainers = [Bindings::class])
+interface Graph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : Graph {
+    private class SwitchingProvider<T : Any?> : Provider<T>, SwitchingProvider {
+      private val graph: Impl
+        field = graph
+
+      private val id: Int
+        field = id
+
+      constructor(graph: Impl, id: Int) /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      override fun invoke(): T {
+        val tmp0_id: Int = <this>.#id
+        return <this>.invoke(id = tmp0_id) /*as T */
+      }
+
+      override fun invoke(id: Int): Any? {
+        val tmp0_graph: Graph.Impl = <this>.#graph
+        when {
+          EQEQ(arg0 = id, arg1 = 0) -> return Bindings.provideMap() /*as Any? */
+          EQEQ(arg0 = id, arg1 = 1) -> return Reader(seed = tmp0_graph.#seedProvider /*as Provider<Seed> */.invoke()) /*as Any? */
+          EQEQ(arg0 = id, arg1 = 2) -> return Seed() /*as Any? */
+          else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
+        }
+      }
+
+    }
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+      val tmp0_dispatcher: SwitchingProvider = Graph.Impl.SwitchingProvider<Map<String, Provider<Foo>>>(graph = <this>, id = 0)
+      <this>.#seedProvider = switchingProvider<Seed>(dispatcher = tmp0_dispatcher, id = 2)
+      <this>.#readerProvider = switchingProvider<Reader>(dispatcher = tmp0_dispatcher, id = 1)
+      <this>.#provideMapProvider = tmp0_dispatcher /*as Provider<Map<String, Provider<Foo>>> */
+    }
+
+    override val lazyMap: Lazy<Map<String, Provider<Foo>>>
+      override get(): Lazy<Map<String, Provider<Foo>>> {
+        return lazy<Provider<Map<String, Provider<Foo>>>, Map<String, Provider<Foo>>>(provider = <this>.#provideMapProvider)
+      }
+
+    private val provideMapProvider: Provider<Map<String, Provider<Foo>>>
+
+    override val providerMap: Provider<Map<String, Provider<Foo>>>
+      override get(): Provider<Map<String, Provider<Foo>>> {
+        return <this>.#provideMapProvider
+      }
+
+    override val reader: Lazy<Reader>
+      override get(): Lazy<Reader> {
+        return lazy<Provider<Reader>, Reader>(provider = <this>.#readerProvider /*as Provider<Reader> */)
+      }
+
+    private val readerProvider: Provider<*>
+
+    override val seed: Provider<Seed>
+      override get(): Provider<Seed> {
+        return <this>.#seedProvider /*as Provider<Seed> */
+      }
+
+    private val seedProvider: Provider<*>
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): Graph {
+      return Impl()
+    }
+
+  }
+
+  abstract val lazyMap: Lazy<Map<String, Provider<Foo>>>
+    abstract get
+
+  abstract val providerMap: Provider<Map<String, Provider<Foo>>>
+    abstract get
+
+  abstract val reader: Lazy<Reader>
+    abstract get
+
+  abstract val seed: Provider<Seed>
+    abstract get
+
+}

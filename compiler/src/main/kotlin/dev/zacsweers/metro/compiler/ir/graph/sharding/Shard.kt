@@ -29,8 +29,8 @@ internal class Shard(
   /** Name allocator for nested classes in this shard (e.g., SwitchingProvider). */
   val classNameAllocator: NameAllocator,
 ) {
-  /** Dispatchers belong to the shard and have no binding key of their own. */
-  class SwitchingFields(val dispatcher: IrProperty, val cache: IrProperty?)
+  /** A constructor-local dispatcher can still initialize a cache field on this shard. */
+  class SwitchingFields(val dispatcher: IrProperty?, val cache: IrProperty?)
 
   class Properties(
     val synchronous: SwitchingFields?,

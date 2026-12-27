@@ -60,6 +60,10 @@ object MetroDirectives : SimpleDirectivesContainer() {
     )
   val SHRINK_UNUSED_BINDINGS by
     valueDirective("Enable/disable shrinking of unused bindings.") { it.toBooleanStrict() }
+  val DEFER_JVM_ALLOCATION by
+    directive("Defer allocation for eligible local JVM bindings during argument evaluation.")
+  val CACHE_JVM_SCOPED_VALUES by
+    directive("Cache eligible scoped values directly in JVM graph fields.")
   val STATEMENTS_PER_INIT_FUN by
     valueDirective("Maximum statements per init function when chunking is enabled.") { it.toInt() }
   val ENABLE_GRAPH_SHARDING by
@@ -80,6 +84,8 @@ object MetroDirectives : SimpleDirectivesContainer() {
     }
   val FUNCTION_CHUNKING_FACTOR by
     stringDirective("Scale the limits Metro uses to split generated functions.")
+  val MAX_INLINE_BINDING_SIZE by
+    stringDirective("Override the estimated size limit for inline binding construction.")
   val MULTIBINDING_CHUNK_SIZE by
     valueDirective(
       "Maximum number of entries per multibinding helper. Values below 2 disable chunking.",

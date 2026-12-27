@@ -29,6 +29,7 @@ import dev.zacsweers.metro.compiler.ir.graph.checkAccessorRunsInit
 import dev.zacsweers.metro.compiler.ir.graph.generatedGraphExtensionData
 import dev.zacsweers.metro.compiler.ir.graph.irInitializedGraph
 import dev.zacsweers.metro.compiler.ir.graph.needsLifecycleInit
+import dev.zacsweers.metro.compiler.ir.graph.providerValueType
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.lookupClass
@@ -42,12 +43,14 @@ import dev.zacsweers.metro.compiler.ir.requireSimpleFunction
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.trackFunctionCall
+import dev.zacsweers.metro.compiler.ir.transformers.initializationTrigger
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irBlock
+import org.jetbrains.kotlin.ir.builders.irCall
 import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
@@ -57,7 +60,10 @@ import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.expressions.IrGetField
+import org.jetbrains.kotlin.ir.expressions.IrGetValue
 import org.jetbrains.kotlin.ir.types.IrSimpleType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
@@ -269,7 +275,7 @@ private constructor(
     when (val target = binding.resolveAlias()) {
       is IrBinding.GraphExtension -> bindingPropertyContext.get(target.contextualTypeKey)
       is IrBinding.GraphDependency if target.token != null ->
-        resolveTokenBindingProperty(target.token).takeIf {
+        resolveTokenBindingProperty(target.token, AccessType.INSTANCE).takeIf {
           bindingPropertyContext.childForProperty(it) != null
         }
       else -> null
@@ -373,15 +379,20 @@ private constructor(
                     fieldInitKey = fieldInitKey,
                   )
                 for ((i = index, arg = value) in args.withIndex()) {
-                  if (arg == null) continue
+                  if (arg == null) {
+                    continue
+                  }
+
                   arguments[i] = arg
                 }
               }
+
+          val isSuspend = bindingGraph.isTransitivelySuspend(binding.typeKey)
           maybeTraceDirectExpression(
-              directExpr,
+              constructDependenciesFirst(directExpr, isSuspend),
               contextualTypeKey,
               bindingKind,
-              isSuspend = bindingGraph.isTransitivelySuspend(binding.typeKey),
+              isSuspend = isSuspend,
             )
             .toTargetType(
               actual = AccessType.INSTANCE,
@@ -447,6 +458,43 @@ private constructor(
           }
       }
     }
+
+  /**
+   * Initialize the class where NEW would run. A later plugin can add a class initializer even if
+   * the source has none. Allocate the instance before any trailing direct field reads.
+   */
+  context(scope: IrBuilderWithScope)
+  private fun constructDependenciesFirst(
+    call: IrConstructorCall,
+    isSuspend: Boolean,
+  ): IrExpression {
+    if (isSuspend || tracing != null) {
+      return call
+    }
+
+    val marker = call.symbol.owner.initializationTrigger ?: return call
+    // Keep field-only calls on the stack. Earlier reads must stay before later argument calls.
+    val lastDependency =
+      call.arguments.indexOfLast { argument ->
+        val fieldRead = argument is IrGetField && argument.receiver is IrGetValue
+        argument != null && !fieldRead
+      }
+    if (lastDependency < 0) {
+      return call
+    }
+
+    // Keep each temporary in the enclosing call so sibling subtrees can reuse its local slot.
+    return scope.irBlock {
+      +irCall(marker)
+      for (index in 0..lastDependency) {
+        val argument = call.arguments[index] ?: continue
+        val dependency = createAndAddTemporaryVariable(argument, nameHint = "dependency")
+        call.arguments[index] = irGet(dependency)
+      }
+
+      +call
+    }
+  }
 
   context(scope: IrBuilderWithScope)
   private fun generateCustomWrapperCode(
@@ -667,7 +715,7 @@ private constructor(
             irInvoke(
               callee = realFunction.symbol,
               args = args,
-              typeHint = binding.typeKey.type,
+              typeHint = binding.providerValueType(),
               typeArgs = providerFactory.directCallTypeArguments(realFunction),
             )
 
@@ -915,7 +963,7 @@ private constructor(
         } else if (binding.token != null) {
           val property =
             bindingPropertyContext.get(binding.contextualTypeKey)
-              ?: resolveTokenBindingProperty(binding.token)
+              ?: resolveTokenBindingProperty(binding.token, accessType)
           generatePropertyAccess(property)
         } else if (binding.typeKey == node.typeKey) {
           // Self-binding. The graph provides itself.
@@ -966,7 +1014,7 @@ private constructor(
 
     // A sibling can expose an alias whose implementation only the parent can resolve.
     if (target is IrBinding.GraphDependency && target.token != null) {
-      val property = resolveTokenBindingProperty(target.token)
+      val property = resolveTokenBindingProperty(target.token, AccessType.INSTANCE)
       val child = bindingPropertyContext.childForSuspendAccess(property)
       if (child != null) {
         val owner = ancestorGraphAccess(checkNotNull(property.ownerGraphKey))
@@ -1080,7 +1128,7 @@ private constructor(
       // Resolve the parent token and check whether its property returns a provider or a scalar.
       // Wrap included accessor calls in a provider function when a provider is requested.
       if (binding.token != null) {
-        val bindingProperty = resolveTokenBindingProperty(binding.token)
+        val bindingProperty = resolveTokenBindingProperty(binding.token, accessType)
         // A getter the token's owner reuses from its ancestor builds a new value on each read.
         val isReusedByOwner = bindingProperty.ownerGraphKey != binding.token.ownerGraphKey
         // So does the getter behind a published @Binds alias. A stored instance stays as is.
@@ -1486,7 +1534,7 @@ private constructor(
               irInvoke(
                 callee = realFunction.symbol,
                 args = resolved,
-                typeHint = binding.typeKey.type,
+                typeHint = binding.providerValueType(),
                 typeArgs = providerFactory.directCallTypeArguments(realFunction),
               )
             }
@@ -1701,7 +1749,7 @@ private constructor(
             irInvoke(
               callee = realFunction.symbol,
               args = heldArguments(realFunction.parameters()),
-              typeHint = binding.typeKey.type,
+              typeHint = binding.providerValueType(),
               typeArgs = providerFactory.directCallTypeArguments(realFunction),
             )
           } else {
@@ -1841,7 +1889,10 @@ private constructor(
       }
     }
 
-  private fun resolveTokenBindingProperty(token: ParentContext.Token): BindingProperty {
+  private fun resolveTokenBindingProperty(
+    token: ParentContext.Token,
+    access: AccessType,
+  ): BindingProperty {
     // Look up the correct ancestor's context by traversing the parent chain
     val ancestorContext =
       bindingPropertyContext.findAncestorContext(token.ownerGraphKey)
@@ -1849,11 +1900,19 @@ private constructor(
           "Cannot resolve property access token - no binding context found for ancestor ${token.ownerGraphKey}",
         )
 
-    val bindingProperty =
-      ancestorContext.get(token.contextKey)
-        ?: reportCompilerBug(
-          "Cannot resolve property access token - property not found for ${token.contextKey} in ${token.ownerGraphKey}",
-        )
+    // A scalar owner getter can satisfy a value read through a scoped reservation.
+    val key = token.contextKey
+    var bindingProperty = ancestorContext.get(key)
+    if (bindingProperty == null && bindingGraph.tracksScopedReads) {
+      if (access == AccessType.INSTANCE) {
+        bindingProperty = ancestorContext.get(key.canonicalize())
+      }
+    }
+    if (bindingProperty == null) {
+      reportCompilerBug(
+        "Cannot resolve property access token - property not found for ${token.contextKey} in ${token.ownerGraphKey}",
+      )
+    }
 
     // The token's owner can reuse this property from one of its own ancestors. That ancestor holds
     // the property, so it stays the owner.

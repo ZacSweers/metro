@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.MetroIds.FqNames
 import dev.zacsweers.metro.compiler.MetroIds.Names
 import dev.zacsweers.metro.compiler.MetroIds.StringNames
 import dev.zacsweers.metro.compiler.MetroOptions
+import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.ir.IrScope
@@ -44,6 +45,7 @@ internal class Symbols(
   private val builtinsFinder: CompatContext.DeclarationFinderCompat,
   val classIds: dev.zacsweers.metro.compiler.ClassIds,
   val options: MetroOptions,
+  extensions: MetroExtensionRegistrar,
 ) {
   /** Getter for the `kotlin.jvm.java` extension property on `KClass<T>` -> `Class<T>`. */
   val kClassJavaPropertyGetter: IrSimpleFunctionSymbol? by irLazy {
@@ -522,6 +524,26 @@ internal class Symbols(
     } else {
       lazyType.requireSimpleFunction(StringNames.GET)
     }
+  }
+
+  /** Older runtimes and builds without inlining keep the original provider field. */
+  val scopedConstructor: IrSimpleFunctionSymbol? by irLazy {
+    if (extensions.disableInline) {
+      return@irLazy null
+    }
+
+    val id = CallableId(FqNames.metroRuntimeInternalPackage, "scopedConstructor".asName())
+    builtinsFinder.findFunctions(id).singleOrNull {
+      val fn = it.owner
+      val matches = fn.typeParameters.size == 2 && fn.hasShape(regularParameters = 4)
+      val canInline = fn.isInline && fn.parameters.none { parameter -> parameter.isNoinline }
+      matches && canInline
+    }
+  }
+
+  val jvmVolatile: IrConstructorSymbol? by irLazy {
+    val id = ClassId(FqNames.kotlinJvm, "Volatile".asName())
+    builtinsFinder.findClass(id)?.constructors?.singleOrNull()
   }
 
   val stdlibErrorFunction: IrFunctionSymbol by irLazy {

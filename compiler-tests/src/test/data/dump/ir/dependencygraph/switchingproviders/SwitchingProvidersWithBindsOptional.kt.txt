@@ -3,13 +3,7 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private val provideIntProvider: Provider<Int>
-      field = provider<Provider<Int>, Int>(delegate = SwitchingProvider<Int>(graph = <this>, id = 1))
-
-    private val optionalIntProvider: Provider<Optional<Int>>
-      field = SwitchingProvider<Optional<Int>>(graph = <this>, id = 0)
-
-    private class SwitchingProvider<T : Any?> : Provider<T> {
+    private class SwitchingProvider<T : Any?> : Provider<T>, SwitchingProvider {
       private val graph: Impl
         field = graph
 
@@ -23,14 +17,16 @@ interface AppGraph {
       }
 
       override fun invoke(): T {
-        return { // BLOCK
-          val tmp0_id: Int = <this>.#id
-          val tmp1_graph: AppGraph.Impl = <this>.#graph
-          when {
-            EQEQ(arg0 = tmp0_id, arg1 = 0) -> of<Int>(p0 = tmp1_graph.#provideIntProvider.invoke()) /*as T */
-            EQEQ(arg0 = tmp0_id, arg1 = 1) -> tmp1_graph.provideInt() /*as T */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + tmp0_id)
-          }
+        val tmp0_id: Int = <this>.#id
+        return <this>.invoke(id = tmp0_id) /*as T */
+      }
+
+      override fun invoke(id: Int): Any? {
+        val tmp0_graph: AppGraph.Impl = <this>.#graph
+        when {
+          EQEQ(arg0 = id, arg1 = 0) -> return of<Int>(p0 = tmp0_graph.#provideIntProvider /*as Provider<Int> */.invoke()) /*as Any? */
+          EQEQ(arg0 = id, arg1 = 1) -> return tmp0_graph.provideInt() /*as Any? */
+          else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
         }
       }
 
@@ -40,6 +36,9 @@ interface AppGraph {
       super/*Any*/()
       /* <init>() */
 
+      val tmp0_dispatcher: SwitchingProvider = AppGraph.Impl.SwitchingProvider<Optional<Int>>(graph = <this>, id = 0)
+      <this>.#provideIntProvider = switchingProvider<Int>(dispatcher = tmp0_dispatcher, id = 1)
+      <this>.#optionalIntProvider = tmp0_dispatcher /*as Provider<Optional<Int>> */
     }
 
     override val int: Function0<Optional<Int>>
@@ -51,6 +50,10 @@ interface AppGraph {
       override get(): Function0<Optional<Int>> {
         return <this>.<get-int>()
       }
+
+    private val optionalIntProvider: Provider<Optional<Int>>
+
+    private val provideIntProvider: Provider<*>
 
   }
 

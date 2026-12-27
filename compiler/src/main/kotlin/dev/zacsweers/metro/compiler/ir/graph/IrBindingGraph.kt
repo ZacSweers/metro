@@ -457,6 +457,21 @@ internal class IrBindingGraph(
    */
   private val reservedContextKeys = mutableSetOf<IrContextualTypeKey>()
 
+  // Child validation finishes first. A child can veto a value getter on its owner.
+  private val possibleProviderReads =
+    when {
+      !options.cacheJvmScopedValues -> null
+      !platform.isJvm() || options.enableSwitchingProviders -> null
+      else -> mutableSetOf<IrTypeKey>()
+    }
+
+  /** Only opted-in JVM graphs collect the reads needed to replace a scoped provider. */
+  val tracksScopedReads: Boolean
+    get() = possibleProviderReads != null
+
+  /** An untracked graph cannot prove that a child only needs the value. */
+  fun mayNeedProvider(key: IrTypeKey): Boolean = possibleProviderReads?.contains(key) ?: true
+
   /** Each direct child records its consumers once per binding. */
   private val sharedReads = mutableMapOf<IrTypeKey, ChildBindingReads>()
 
@@ -555,7 +570,15 @@ internal class IrBindingGraph(
    * Tracks a context key as requested by a child graph. This ensures the binding is kept during
    * seal() and informs BindingPropertyCollector about child usage.
    */
-  fun reserveContextKey(contextKey: IrContextualTypeKey) {
+  fun reserveContextKey(contextKey: IrContextualTypeKey, child: IrBindingGraph? = null) {
+    // Check every child before deduplicating reservations for the same key.
+    if (possibleProviderReads != null && child != null) {
+      val key = contextKey.typeKey
+      val owner = child.findBinding(key)?.parentToken?.ownerGraphKey
+      if (owner != node.typeKey || child.mayNeedProvider(key)) {
+        possibleProviderReads.add(key)
+      }
+    }
     recordRuntimeCoroutinesUse(contextKey)
     reservedContextKeys.add(contextKey)
   }
@@ -724,14 +747,41 @@ internal class IrBindingGraph(
     contextKey: IrContextualTypeKey,
     binding: IrBinding,
   ) {
+    // The token reserves a provider even for a plain request. Check each original request.
+    if (possibleProviderReads != null) {
+      if (contextKey.requiresProviderInstance || contextKey.hasDefault) {
+        possibleProviderReads.add(contextKey.typeKey)
+      }
+    }
     if (contextKey.hasDefault) {
       return
     }
     val isWorthSharing = binding.dependencies.isNotEmpty() && sharedDepth(binding) > 0
     val mayReuseChunk = binding is IrBinding.Multibinding && binding.needsChunks(options)
-    if (isWorthSharing || mayReuseChunk) {
+    // A root request carries its own wrapper. Only arguments need a caller check.
+    val checkCaller = possibleProviderReads != null && callingBinding != null
+    val parentInput = checkCaller && (binding as? IrBinding.GraphDependency)?.token != null
+    val sharesCode = isWorthSharing || mayReuseChunk
+    if (parentInput || sharesCode) {
       parentReadCandidates.getOrPut(contextKey) { mutableSetOf() }.add(callingBinding?.typeKey)
     }
+  }
+
+  /** A direct root constructor reads its argument as a value. A factory can capture a provider. */
+  private fun readsParentValueDirectly(
+    consumer: IrTypeKey,
+    rootKeys: Set<IrContextualTypeKey>,
+    topology: GraphTopology<IrTypeKey>,
+  ): Boolean {
+    val caller = realGraph.bindings[consumer] as? IrBinding.ConstructorInjected ?: return false
+    if (caller.isScoped() || !caller.canBypassFactory()) {
+      return false
+    }
+    if (mayNeedProvider(consumer) || isTransitivelySuspend(consumer)) {
+      return false
+    }
+
+    return caller.contextualTypeKey in rootKeys && topology.adjacency.reverse[consumer].isNullOrEmpty()
   }
 
   /** Reports reachable reads that an ancestor can build. */
@@ -753,15 +803,24 @@ internal class IrBindingGraph(
       val build = ancestorBuilds[contextKey.typeKey]
       val binding = realGraph.bindings[contextKey.typeKey]
       val mayReuseChunk = binding is IrBinding.Multibinding && binding.needsChunks(options)
+      val tokenReads =
+        possibleProviderReads?.takeIf { binding is IrBinding.GraphDependency && binding.token != null }
       for (consumer in consumers) {
         // Dropped hoists aren't roots when reporting reads to the next ancestor.
         val isReachableRead =
           if (consumer == null) {
             contextKey in rootKeys
           } else {
-            consumer in reachableKeys
+            consumer in topology.reachableKeys
           }
         if (!isReachableRead) {
+          continue
+        }
+        if (tokenReads != null && consumer != null) {
+          if (!readsParentValueDirectly(consumer, rootKeys, topology)) {
+            tokenReads.add(contextKey.typeKey)
+          }
+          // A token resolves on its owner. It must never create a shared getter request.
           continue
         }
         if (mayReuseChunk) {

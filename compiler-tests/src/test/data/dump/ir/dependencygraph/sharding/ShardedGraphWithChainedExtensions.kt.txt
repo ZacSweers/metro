@@ -482,30 +482,30 @@ interface AppGraph : ChildGraph.Factory.MetroContributionToAppScope {
     private class Shard1 {
       constructor() /* primary */ {
         super/*Any*/()
-        <this>.#appService1Provider = provider<Provider<AppService1>, AppService1>(delegate = create())
+        <this>.#appService1Provider = provider<Provider<AppService1>, AppService1>(delegate = create()) /*as DoubleCheck<*> */
       }
 
-      internal val appService1Provider: Provider<AppService1>
+      internal val appService1Provider: DoubleCheck<*>
 
     }
 
     private class Shard2 {
       constructor() /* primary */ {
         super/*Any*/()
-        <this>.#appService2Provider = provider<Provider<AppService2>, AppService2>(delegate = create())
+        <this>.#appService2Provider = provider<Provider<AppService2>, AppService2>(delegate = create()) /*as DoubleCheck<*> */
       }
 
-      internal val appService2Provider: Provider<AppService2>
+      internal val appService2Provider: DoubleCheck<*>
 
     }
 
     private class Shard3 {
       constructor() /* primary */ {
         super/*Any*/()
-        <this>.#appService3Provider = provider<Provider<AppService3>, AppService3>(delegate = create())
+        <this>.#appService3Provider = provider<Provider<AppService3>, AppService3>(delegate = create()) /*as DoubleCheck<*> */
       }
 
-      internal val appService3Provider: Provider<AppService3>
+      internal val appService3Provider: DoubleCheck<*>
 
     }
 
@@ -517,30 +517,30 @@ interface AppGraph : ChildGraph.Factory.MetroContributionToAppScope {
       private class Shard1 {
         constructor(graph: ChildGraphImpl) /* primary */ {
           super/*Any*/()
-          <this>.#childService1Provider = provider<Provider<ChildService1>, ChildService1>(delegate = create(app1 = graph.#appGraphImpl.#shard1.#appService1Provider))
+          <this>.#childService1Provider = provider<Provider<ChildService1>, ChildService1>(delegate = create(app1 = graph.#appGraphImpl.#shard1.#appService1Provider /*as DoubleCheck<AppService1> */)) /*as DoubleCheck<*> */
         }
 
-        internal val childService1Provider: Provider<ChildService1>
+        internal val childService1Provider: DoubleCheck<*>
 
       }
 
       private class Shard2 {
         constructor(graph: ChildGraphImpl) /* primary */ {
           super/*Any*/()
-          <this>.#childService2Provider = provider<Provider<ChildService2>, ChildService2>(delegate = create(child1 = graph.#shard1.#childService1Provider))
+          <this>.#childService2Provider = provider<Provider<ChildService2>, ChildService2>(delegate = create(child1 = graph.#shard1.#childService1Provider /*as DoubleCheck<ChildService1> */)) /*as DoubleCheck<*> */
         }
 
-        internal val childService2Provider: Provider<ChildService2>
+        internal val childService2Provider: DoubleCheck<*>
 
       }
 
       private class Shard3 {
         constructor(graph: ChildGraphImpl) /* primary */ {
           super/*Any*/()
-          <this>.#childService3Provider = provider<Provider<ChildService3>, ChildService3>(delegate = create(child2 = graph.#shard2.#childService2Provider))
+          <this>.#childService3Provider = provider<Provider<ChildService3>, ChildService3>(delegate = create(child2 = graph.#shard2.#childService2Provider /*as DoubleCheck<ChildService2> */)) /*as DoubleCheck<*> */
         }
 
-        internal val childService3Provider: Provider<ChildService3>
+        internal val childService3Provider: DoubleCheck<*>
 
       }
 
@@ -552,20 +552,20 @@ interface AppGraph : ChildGraph.Factory.MetroContributionToAppScope {
         private class Shard1 {
           constructor(graph: GrandchildGraphImpl) /* primary */ {
             super/*Any*/()
-            <this>.#grandchildService1Provider = provider<Provider<GrandchildService1>, GrandchildService1>(delegate = create(app2 = graph.#childGraphImpl.#appGraphImpl.#shard2.#appService2Provider, child3 = graph.#childGraphImpl.#shard3.#childService3Provider))
+            <this>.#grandchildService1Provider = provider<Provider<GrandchildService1>, GrandchildService1>(delegate = create(app2 = graph.#childGraphImpl.#appGraphImpl.#shard2.#appService2Provider /*as DoubleCheck<AppService2> */, child3 = graph.#childGraphImpl.#shard3.#childService3Provider /*as DoubleCheck<ChildService3> */)) /*as DoubleCheck<*> */
           }
 
-          internal val grandchildService1Provider: Provider<GrandchildService1>
+          internal val grandchildService1Provider: DoubleCheck<*>
 
         }
 
         private class Shard2 {
           constructor(graph: GrandchildGraphImpl) /* primary */ {
             super/*Any*/()
-            <this>.#grandchildService2Provider = provider<Provider<GrandchildService2>, GrandchildService2>(delegate = create(gc1 = graph.#shard1.#grandchildService1Provider))
+            <this>.#grandchildService2Provider = provider<Provider<GrandchildService2>, GrandchildService2>(delegate = create(gc1 = graph.#shard1.#grandchildService1Provider /*as DoubleCheck<GrandchildService1> */)) /*as DoubleCheck<*> */
           }
 
-          internal val grandchildService2Provider: Provider<GrandchildService2>
+          internal val grandchildService2Provider: DoubleCheck<*>
 
         }
 
@@ -579,7 +579,7 @@ interface AppGraph : ChildGraph.Factory.MetroContributionToAppScope {
 
         override val grandchildService2: GrandchildService2
           override get(): GrandchildService2 {
-            return <this>.#shard2.#grandchildService2Provider.invoke()
+            return <this>.#shard2.#grandchildService2Provider /*as DoubleCheck<GrandchildService2> */.invoke()
           }
 
         internal val shard1: Shard1
@@ -603,7 +603,7 @@ interface AppGraph : ChildGraph.Factory.MetroContributionToAppScope {
 
       override val childService3: ChildService3
         override get(): ChildService3 {
-          return <this>.#shard3.#childService3Provider.invoke()
+          return <this>.#shard3.#childService3Provider /*as DoubleCheck<ChildService3> */.invoke()
         }
 
       override val grandchildFactory: GrandchildGraph.Factory
@@ -634,17 +634,17 @@ interface AppGraph : ChildGraph.Factory.MetroContributionToAppScope {
 
     override val appService1: AppService1
       override get(): AppService1 {
-        return <this>.#shard1.#appService1Provider.invoke()
+        return <this>.#shard1.#appService1Provider /*as DoubleCheck<AppService1> */.invoke()
       }
 
     override val appService2: AppService2
       override get(): AppService2 {
-        return <this>.#shard2.#appService2Provider.invoke()
+        return <this>.#shard2.#appService2Provider /*as DoubleCheck<AppService2> */.invoke()
       }
 
     override val appService3: AppService3
       override get(): AppService3 {
-        return <this>.#shard3.#appService3Provider.invoke()
+        return <this>.#shard3.#appService3Provider /*as DoubleCheck<AppService3> */.invoke()
       }
 
     override val childFactory: ChildGraph.Factory

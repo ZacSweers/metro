@@ -85,6 +85,10 @@ internal class BindingPropertyContext(
   graph: ValidationResult,
   private val parent: BindingPropertyContext? = null,
 ) {
+  /** Extensions have an owning graph even if they need no parent bindings. */
+  val isRoot: Boolean
+    get() = parent == null
+
   val graphExtensionImpls = graph.graphExtensionImpls
 
   private val graphKey = graph.node.typeKey

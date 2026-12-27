@@ -17,11 +17,14 @@ Changelog
 - **[IR]** Build `Map<K, Provider<V>>` on demand for direct requests.
 - **[IR]** Allocate fewer graph shards by filling gaps left by dependency cycles and provider adapters.
 - **[IR]** When `parallel-threads` is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.
+- **[IR]** Add `max-inline-binding-size` to control when Metro moves direct binding calls into private getters.
+- **[IR]** Add `defer-jvm-allocation` to defer allocation for eligible local JVM bindings. An allocation failure can occur after argument side effects.
+- **[IR]** Add `cache-jvm-scoped-values` to cache eligible scoped values directly in JVM graph fields.
 - **[IR]** Omit the ID and dispatch check from switching providers with one binding.
 - **[IR]** Skip redundant provider fields for constructor arguments in switching providers.
 - **[IR]** Switching providers now skip redundant provider fields for arguments passed by value to `@Provides` methods.
 - **[IR]** Don't copy a `Provider` reference into a second graph field for an `@Binds` alias.
-- **[IR]** Metro now allocates fewer objects for scoped bindings when creating graphs with switching providers enabled.
+- **[IR]** Metro now allocates fewer objects for scoped bindings when creating graphs with switching providers enabled. Small root graphs can also release an all-scoped dispatcher after the last cache initializes.
 
     ```text
     Before (3 caches, 3 switching providers)
@@ -36,6 +39,7 @@ Changelog
     ```
 
 - **[Runtime]** `runtime`, `runtime-coroutines`, `metrox-android`, `metrox-viewmodel`, and `metrox-viewmodel-compose` now each ship an Android Baseline Profile.
+- **[Runtime]** R8 can now inline more calls to scoped providers.
 - **[compat]** Add support for Kotlin `2.5.20-Beta1`.
 - **[compat]** Move Kotlin 2.5.20 dev support from `2.5.20-dev-6103` to `2.5.20-dev-8861`.
 - **[compat]** Use Kotlin's declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin `2.5.20-dev-7612`.
@@ -68,12 +72,15 @@ Changelog
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.
 - **[IR]** Fix a compiler crash when Metro splits initialization for a generic graph across methods.
 - **[IR]** Fix invalid IR when Metro shards a generic graph.
+- **[IR]** Fix cross-package calls to protected providers, protected constructors and Java package-private declarations.
+- **[IR]** Split wide binding expressions into smaller getters to avoid JVM method size errors.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.
 - **[IR]** Fix Hilt entry points leaking into graphs with similarly named scopes such as `Feature.Scope` and `Feature_Scope`.
 - **[IR]** Fix a `ClassCastException` when a sharded graph creates a graph extension.
 - **[IR]** Fix a compiler crash when a sharded graph exposes a factory input or a parent graph's binding as a `javax.inject.Provider`.
+- **[IR]** Fix JVM method size errors in graph and shard constructors with many dependency cycles.
 - **[IR]** Fix graphs exceeding `keysPerGraphShard` when a binding needs both Metro and `javax.inject` providers.
 - **[IR]** Fix a compiler crash when an unwrapped map key uses its default value.
 - **[IR]** Ignore Dagger's `@BindsOptionalOf` when Dagger interop is disabled so Metro generates the graph accessor.

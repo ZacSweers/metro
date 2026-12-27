@@ -23,6 +23,8 @@ internal data class ShardBinding(
   /** Member kind used by [MemberNamer] when allocating this binding's property name. */
   val kind: MemberNamer.Kind,
   val isScoped: Boolean,
+  /** All local and child consumers can use a value getter. Factory arguments still need providers. */
+  val onlyValueReads: Boolean = false,
   /** An adapter for an interop provider is a separate property from the Metro provider. */
   val isConvertedProvider: Boolean = false,
   /**

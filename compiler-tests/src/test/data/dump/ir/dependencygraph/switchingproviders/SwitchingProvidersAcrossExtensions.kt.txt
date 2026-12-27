@@ -50,15 +50,6 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private val dispatcher: SwitchingProvider
-      field = SwitchingProvider(graph = <this>)
-
-    private val scopedClassProvider: Provider<ScopedClass>
-      field = switchingProvider<ScopedClass>(dispatcher = <this>.#dispatcher, id = 1)
-
-    private val provideStringProvider: Provider<String>
-      field = switchingProvider<String>(dispatcher = <this>.#dispatcher, id = 0)
-
     private class SwitchingProvider : SwitchingProvider {
       private val graph: Impl
         field = graph
@@ -70,12 +61,10 @@ interface AppGraph {
       }
 
       override fun invoke(id: Int): Any? {
-        return { // BLOCK
-          when {
-            EQEQ(arg0 = id, arg1 = 0) -> <this>.#graph.provideString() /*as Any? */
-            EQEQ(arg0 = id, arg1 = 1) -> ScopedClass() /*as Any? */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-          }
+        when {
+          EQEQ(arg0 = id, arg1 = 0) -> return <this>.#graph.provideString() /*as Any? */
+          EQEQ(arg0 = id, arg1 = 1) -> return ScopedClass() /*as Any? */
+          else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
         }
       }
 
@@ -94,12 +83,12 @@ interface AppGraph {
 
       override val scopedClass: ScopedClass
         override get(): ScopedClass {
-          return <this>.#appGraphImpl.#scopedClassProvider.invoke()
+          return <this>.#appGraphImpl.#scopedClassProvider /*as Provider<ScopedClass> */.invoke()
         }
 
       override val string: String
         override get(): String {
-          return <this>.#appGraphImpl.#provideStringProvider.invoke()
+          return <this>.#appGraphImpl.#provideStringProvider /*as Provider<String> */.invoke()
         }
 
     }
@@ -108,12 +97,19 @@ interface AppGraph {
       super/*Any*/()
       /* <init>() */
 
+      val tmp0_dispatcher: SwitchingProvider = AppGraph.Impl.SwitchingProvider(graph = <this>)
+      <this>.#scopedClassProvider = switchingProvider<ScopedClass>(dispatcher = tmp0_dispatcher, id = 1)
+      <this>.#provideStringProvider = switchingProvider<String>(dispatcher = tmp0_dispatcher, id = 0)
     }
 
     override val childGraph: ChildGraph
       override get(): ChildGraph {
         return ChildGraphImpl(appGraphImpl = <this>)
       }
+
+    private val provideStringProvider: Provider<*>
+
+    private val scopedClassProvider: Provider<*>
 
   }
 

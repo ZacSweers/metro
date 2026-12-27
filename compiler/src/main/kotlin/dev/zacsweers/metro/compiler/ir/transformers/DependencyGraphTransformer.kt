@@ -615,7 +615,7 @@ internal class DependencyGraphTransformer(
 
       for (contextKey in task.usedContextKeys) {
         bindingGraph.keep(contextKey, IrBindingStack.Entry.simpleTypeRef(contextKey))
-        bindingGraph.reserveContextKey(contextKey)
+        bindingGraph.reserveContextKey(contextKey, task.validation.bindingGraph)
       }
 
       for ([key, consumers] in task.sharedReads) {

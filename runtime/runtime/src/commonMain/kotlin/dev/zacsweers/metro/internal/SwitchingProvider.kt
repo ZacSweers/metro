@@ -38,9 +38,15 @@ public fun interface SwitchingProvider {
  */
 internal class DoubleCheckSwitchingProvider<T>(dispatcher: SwitchingProvider, private val id: Int) :
   MemoizingProvider<T, SwitchingProvider>(dispatcher) {
+  private var delegate: SwitchingProvider? = dispatcher
+
   override val value: T
-    get() = getOrInitialize { dispatcher ->
-      @Suppress("UNCHECKED_CAST")
-      dispatcher(id) as T
-    }
+    get() =
+      getOrInitialize(
+        initialize = {
+          @Suppress("UNCHECKED_CAST")
+          delegate!!.invoke(id) as T
+        },
+        release = { delegate = null },
+      )
 }

@@ -564,11 +564,11 @@ interface ScopedGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : ScopedGraph {
-    private val scopedFooProvider: Provider<ScopedFoo>
-      field = provider<Provider<ScopedFoo>, ScopedFoo>(delegate = create(dependency = create()))
+    private val scopedFooProvider: DoubleCheck<*>
+      field = provider<Provider<ScopedFoo>, ScopedFoo>(delegate = create(dependency = create())) /*as DoubleCheck<*> */
 
     private val scopedFooConvertedProvider: Provider<ScopedFoo>
-      field = asJavaxProvider<ScopedFoo>(/* <this> = <this>.#scopedFooProvider */)
+      field = asJavaxProvider<ScopedFoo>(/* <this> = <this>.#scopedFooProvider /*as DoubleCheck<ScopedFoo> */ */)
 
     private constructor() /* primary */ {
       super/*Any*/()
@@ -583,7 +583,7 @@ interface ScopedGraph {
 
     override val metro: Provider<ScopedFoo>
       override get(): Provider<ScopedFoo> {
-        return <this>.#scopedFooProvider
+        return <this>.#scopedFooProvider /*as DoubleCheck<ScopedFoo> */
       }
 
   }
@@ -611,3 +611,4 @@ interface ScopedGraph {
     abstract get
 
 }
+

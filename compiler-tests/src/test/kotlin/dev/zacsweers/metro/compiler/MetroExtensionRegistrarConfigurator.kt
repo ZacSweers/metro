@@ -113,6 +113,14 @@ class MetroExtensionRegistrarConfigurator(
       module.directives.singleOrZeroValue(MetroDirectives.SHRINK_UNUSED_BINDINGS)?.let {
         shrinkUnusedBindings = it
       }
+      if (MetroDirectives.DEFER_JVM_ALLOCATION in module.directives) {
+        deferJvmAllocation = true
+      }
+
+      if (MetroDirectives.CACHE_JVM_SCOPED_VALUES in module.directives) {
+        cacheJvmScopedValues = true
+      }
+
       module.directives.singleOrZeroValue(MetroDirectives.STATEMENTS_PER_INIT_FUN)?.let {
         statementsPerInitFun = it
       }
@@ -130,6 +138,9 @@ class MetroExtensionRegistrarConfigurator(
       }
       module.directives.singleOrZeroValue(MetroDirectives.FUNCTION_CHUNKING_FACTOR)?.let {
         applyRawOption("function-chunking-factor", it)
+      }
+      module.directives.singleOrZeroValue(MetroDirectives.MAX_INLINE_BINDING_SIZE)?.let {
+        applyRawOption("max-inline-binding-size", it)
       }
       module.directives.singleOrZeroValue(MetroDirectives.MULTIBINDING_CHUNK_SIZE)?.let {
         multibindingChunkSize = it

@@ -17,6 +17,7 @@ import dev.zacsweers.metro.compiler.ir.graph.sharding.ShardBinding
 import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.platform.jvm.isJvm
 
 private const val INITIAL_VALUE = 512
 
@@ -92,6 +93,10 @@ internal class BindingPropertyCollector(
     /** Whether a factory is requested from code that can run repeatedly after graph creation. */
     var hasRepeatedFactoryAccess: Boolean = false,
     var scalarRefCount: Int = 0,
+    /** A scalar request may still pass a provider to a factory that injects members. */
+    var hasDirectRead: Boolean = false,
+    /** Even one indirect scalar read can require a member-injecting factory. */
+    var hasIndirectRead: Boolean = false,
     /** The part of [scalarRefCount] that comes from graph accessors. */
     var accessorScalarRefCount: Int = 0,
     /** An adapter field reads this provider while the graph is being built. */
@@ -102,6 +107,11 @@ internal class BindingPropertyCollector(
     val consumer: IrContextualTypeKey? = null,
     val requiresProvider: Boolean = false,
   ) {
+    // A factory owns the arguments of a constructor with injected members.
+    val emitsDirectCall: Boolean
+      get() =
+        hasDirectRead && (binding !is IrBinding.ConstructorInjected || binding.canBypassFactory())
+
     /**
      * True when only graph accessors read this binding and they can share code. The first of those
      * accessors holds the binding's code and the others call it, so no shared getter is needed.
@@ -123,6 +133,9 @@ internal class BindingPropertyCollector(
    * Provider<V>>.
    */
   private val nodes = HashMap<IrContextualTypeKey, Node>(INITIAL_VALUE)
+
+  // A small graph can inline the same binding at many argument positions.
+  private var dependencyCount = 0
   private val chunkedCollections = mutableSetOf<IrContextualTypeKey>()
   private val indexesProviders =
     metroContext.options.indexingEnabled &&
@@ -158,6 +171,21 @@ internal class BindingPropertyCollector(
 
   /** Only factories that use an ordinary delegate can share its field. */
   private val assistedTargetsByFactory = mutableMapOf<IrTypeKey, IrBinding.ConstructorInjected>()
+
+  /** Discount synthetic reservations only when every child can read the value directly. */
+  fun onlyValueReads(key: IrContextualTypeKey): Boolean {
+    val node = nodes[key] ?: return false
+    val type = key.typeKey
+    if (node.hasIndirectRead || type in childReadAliasTargets) {
+      return false
+    }
+    if (graph.mayNeedProvider(type)) {
+      return false
+    }
+
+    val reservations = reservedContextKeysByType[type].orEmpty()
+    return node.factoryRefCount == reservations.count { it.requiresProviderInstance }
+  }
 
   /**
    * Whether a provider requested repeatedly gets its own property. Forced getters build a new
@@ -557,15 +585,29 @@ internal class BindingPropertyCollector(
     // factory access.
     visitKeys(sortedKeys.asReversed())
 
-    val options = metroContext.options
-    val maxInlineBindingDepth = options.maxInlineBindingDepth
-    if (reachableKeys.size >= maxInlineBindingDepth) {
+    val maxInlineBindingDepth = metroContext.options.maxInlineBindingDepth
+    // A traced constructor inlines about 300 bytes of span and metadata handling.
+    val callSize =
+      if (metroContext.options.enableRuntimeTracing) {
+        38
+      } else {
+        1
+      }
+
+    val maxInlineBindingSize = metroContext.options.directBindingSize(metroContext.platform.isJvm())
+
+    // Each scalar argument may need a provider invocation.
+    val mayBeWide = 2 * dependencyCount + reachableKeys.size > maxInlineBindingSize / callSize
+    if (reachableKeys.size >= maxInlineBindingDepth || mayBeWide) {
       BindingExpressionDepthLimiter(
           graph = graph,
           sortedKeys = sortedKeys,
           reachableKeys = reachableKeys,
           properties = keysWithBackingProperties,
           maxInlineBindingDepth = maxInlineBindingDepth,
+          maxInlineBindingSize = maxInlineBindingSize,
+          callSize = callSize,
+          emitsDirectCall = { nodes[it]?.emitsDirectCall == true },
           requiresProviderGetter = { contextKey ->
             val node = nodes[contextKey]
             node != null && node.factoryRefCount > 0 && node.scalarRefCount == 0
@@ -645,6 +687,7 @@ internal class BindingPropertyCollector(
       return
     }
     val node = nodes.getOrPut(contextKey) { Node(binding) }
+    dependencyCount += binding.dependencies.size
 
     if (binding is IrBinding.Multibinding && binding.needsChunks(metroContext.options)) {
       chunkedCollections += contextKey
@@ -796,6 +839,12 @@ internal class BindingPropertyCollector(
         else -> emptySet()
       }
 
+    // A typed getter or switch can emit a call even when no accessor reads it directly.
+    if (switches || property?.isProviderType == false) {
+      node.hasDirectRead = true
+    }
+    val directArguments = node.emitsDirectCall
+
     val hasOnlyFactoryAccess = node.factoryRefCount > 0 && node.scalarRefCount == 0
     val factoryCreatedAtInitialization = hasOnlyFactoryAccess && !node.hasRepeatedFactoryAccess
     val dependenciesCreatedAtInitialization = hasFieldProperty || factoryCreatedAtInitialization
@@ -829,6 +878,7 @@ internal class BindingPropertyCollector(
         isFactory = needsFactory && dependency !in implicitInjectorKeys,
         isRepeated = !dependenciesCreatedAtInitialization || switchingProviderRequestsDependency,
         fromSwitch = inSwitchPath,
+        directRead = directArguments,
       )
     }
   }
@@ -995,6 +1045,7 @@ internal class BindingPropertyCollector(
     consumer: IrContextualTypeKey? = null,
     fromSwitch: Boolean = false,
     forAdapter: Boolean = false,
+    directRead: Boolean = true,
   ) {
     if (contextualTypeKey in cachedRequests) {
       markCachedRequest(contextualTypeKey)
@@ -1066,6 +1117,10 @@ internal class BindingPropertyCollector(
           }
           else -> {
             scalarRefCount++
+            hasDirectRead = hasDirectRead || directRead
+            if (!directRead && graph.tracksScopedReads) {
+              hasIndirectRead = true
+            }
             if (fromSwitch) {
               hasScalarReadFromSwitch = true
             }

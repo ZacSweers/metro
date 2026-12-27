@@ -63,12 +63,12 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private val configProvider: Provider<Config>
-      field = provider<Provider<Config>, Config>(delegate = create())
+    private val configProvider: DoubleCheck<*>
+      field = provider<Provider<Config>, Config>(delegate = create()) /*as DoubleCheck<*> */
 
     private val provideDatabaseSuspendProvider: SuspendProvider<Database>
       field = { // BLOCK
-        val tmp0_dependency: SyncSuspendProvider<Config> = SyncSuspendProvider<Config>(delegate = <this>.#configProvider)
+        val tmp0_dependency: SyncSuspendProvider<Config> = SyncSuspendProvider<Config>(delegate = <this>.#configProvider /*as DoubleCheck<Config> */)
         suspendProvider<Database>(provider = local suspend fun <anonymous>(): Database {
           return DatabaseProviders.provideDatabase(config = tmp0_dependency.invoke())
         }
@@ -83,7 +83,7 @@ interface AppGraph {
 
     override val config: Config
       override get(): Config {
-        return <this>.#configProvider.invoke()
+        return <this>.#configProvider /*as DoubleCheck<Config> */.invoke()
       }
 
     override val databaseProvider: SuspendProvider<Database>

@@ -1,0 +1,82 @@
+@DependencyGraph(scope = AppScope::class, bindingContainers = [Bindings::class])
+interface Graph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : Graph {
+    private class SwitchingSuspendProvider : SuspendSwitchingProvider {
+      private val graph: Impl
+        field = graph
+
+      constructor(graph: Impl) /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      override suspend fun invoke(id: Int): Any? {
+        when {
+          EQEQ(arg0 = id, arg1 = 0) -> return Bindings.provideMap() /*as Any? */
+          EQEQ(arg0 = id, arg1 = 1) -> return Bindings.seed() /*as Any? */
+          else -> throw error(message = "Unexpected SwitchingSuspendProvider id: " + id)
+        }
+      }
+
+    }
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+      val tmp0_suspendDispatcher: SuspendSwitchingProvider = Graph.Impl.SwitchingSuspendProvider(graph = <this>)
+      <this>.#seedSuspendProvider = SuspendDoubleCheck/* companion */.switchingProvider<Int>(dispatcher = tmp0_suspendDispatcher, id = 1)
+      <this>.#provideMapSuspendProvider = SuspendDoubleCheck/* companion */.switchingProvider<Map<String, Provider<Foo>>>(dispatcher = tmp0_suspendDispatcher, id = 0)
+    }
+
+    override val lazyMap: SuspendLazy<Map<String, Provider<Foo>>>
+      override get(): SuspendLazy<Map<String, Provider<Foo>>> {
+        return SuspendDoubleCheck/* companion */.lazy<Map<String, Provider<Foo>>>(delegate = <this>.#provideMapSuspendProvider)
+      }
+
+    private val provideMapSuspendProvider: SuspendProvider<Map<String, Provider<Foo>>>
+
+    override val providerMap: SuspendProvider<Map<String, Provider<Foo>>>
+      override get(): SuspendProvider<Map<String, Provider<Foo>>> {
+        return <this>.#provideMapSuspendProvider
+      }
+
+    override val seed: SuspendProvider<Int>
+      override get(): SuspendProvider<Int> {
+        return <this>.#seedSuspendProvider
+      }
+
+    private val seedSuspendProvider: SuspendProvider<Int>
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): Graph {
+      return Impl()
+    }
+
+  }
+
+  abstract val lazyMap: SuspendLazy<Map<String, Provider<Foo>>>
+    abstract get
+
+  abstract val providerMap: SuspendProvider<Map<String, Provider<Foo>>>
+    abstract get
+
+  abstract val seed: SuspendProvider<Int>
+    abstract get
+
+}
+

@@ -148,20 +148,20 @@ interface TestGraph {
     private class Shard1 {
       constructor() /* primary */ {
         super/*Any*/()
-        <this>.#repositoryImplProvider = provider<Provider<RepositoryImpl>, RepositoryImpl>(delegate = create())
+        <this>.#repositoryImplProvider = provider<Provider<RepositoryImpl>, RepositoryImpl>(delegate = create()) /*as DoubleCheck<*> */
       }
 
-      internal val repositoryImplProvider: Provider<RepositoryImpl>
+      internal val repositoryImplProvider: DoubleCheck<*>
 
     }
 
     private class Shard2 {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
-        <this>.#serviceProvider = provider<Provider<Service>, Service>(delegate = create(repo = graph.#shard1.#repositoryImplProvider))
+        <this>.#serviceProvider = provider<Provider<Service>, Service>(delegate = create(repo = graph.#shard1.#repositoryImplProvider /*as DoubleCheck<RepositoryImpl> */)) /*as DoubleCheck<*> */
       }
 
-      internal val serviceProvider: Provider<Service>
+      internal val serviceProvider: DoubleCheck<*>
 
     }
 
@@ -175,12 +175,12 @@ interface TestGraph {
 
     override val repository: Repository
       override get(): Repository {
-        return <this>.#shard1.#repositoryImplProvider.invoke()
+        return <this>.#shard1.#repositoryImplProvider /*as DoubleCheck<RepositoryImpl> */.invoke()
       }
 
     override val service: Service
       override get(): Service {
-        return <this>.#shard2.#serviceProvider.invoke()
+        return <this>.#shard2.#serviceProvider /*as DoubleCheck<Service> */.invoke()
       }
 
     internal val shard1: Shard1

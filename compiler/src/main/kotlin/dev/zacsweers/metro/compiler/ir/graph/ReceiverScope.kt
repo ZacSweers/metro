@@ -8,9 +8,12 @@ import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irGet
+import org.jetbrains.kotlin.ir.builders.irImplicitCast
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.expressions.IrExpression
+import org.jetbrains.kotlin.ir.irAttribute
+import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.parentAsClass
 
 /**
@@ -101,6 +104,24 @@ internal sealed class ReceiverScope {
         read.type = owner.typeRemapperFor(target.type).remapType(read.type)
       }
     }
-    return read
+
+    // Restore the result type for direct calls and DoubleCheck.lazy, which needs Provider<T>.
+    val cacheType = binding.property.cacheReadType ?: return read
+    return scope.irImplicitCast(read, cacheType)
+  }
+}
+
+/** The binding type of a JVM cache whose backing field uses a star projection. */
+private var IrProperty.cacheReadType: IrType? by irAttribute(copyByDefault = false)
+
+/** Share the field signature without changing the receiver class or the type used by reads. */
+internal fun IrProperty.setJvmCacheType(readType: IrType, storageType: IrType) {
+  val field = checkNotNull(backingField)
+  // Generic shards rebind their fields to the shard's own type parameters.
+  if (parentAsClass.typeParameters.isEmpty()) {
+    cacheReadType = readType
+    field.type = storageType
+  } else {
+    field.type = readType
   }
 }

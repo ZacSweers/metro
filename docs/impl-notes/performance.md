@@ -293,6 +293,18 @@ Foo.MetroFactory.newInstance(bar)
 
 Factories are associated with the binding declaration and can be reused across graphs and modules. Do not replace a valid direct call with a factory just to make generated shapes uniform.
 
+### JVM class initialization
+
+For a direct call such as `Parent(Child())`, the JVM normally initializes and allocates `Parent` before it evaluates `Child()`. With [`defer-jvm-allocation`](../performance.md#defer-jvm-allocation) enabled, Metro can allocate the child first. This lets the JVM skip some garbage collector write barriers when the parent stores its arguments.
+
+An empty static method on `Parent` triggers class initialization at the original allocation site. If initialization fails, the child never runs. An allocation failure can follow child side effects.
+
+Metro evaluates arguments once in order. In `Parent(Child(), this.value)`, it evaluates `Child()`, allocates `Parent`, then reads the `value` field. Only trailing direct field reads stay after allocation. Calls with only direct field reads keep their original order.
+
+Only final classes qualify. A static method on an open class can break calls to interface defaults on subclasses. All superclasses and interfaces except `Any` must be in the same compilation. Metro checks the class, its supertypes and their companions for conflicting JVM names.
+
+In a module that opts in, each eligible source class gets the synthetic method even if the compilation has no graph. This lets an unchanged class compile again without its callers. Rebuild local graphs if eligibility changes. Graphs never call the method on independently compiled classes. Traced and suspend calls keep the original order.
+
 ### Factory reuse
 
 A factory with no dependencies can be generated as an object rather than a new instance for every request.
@@ -416,9 +428,9 @@ A direct request for a multibound `Map<K, Provider<V>>` builds a fresh map on ea
 
 `MetroOptions` applies [`function-chunking-factor`](../performance.md#function-chunking-factor) when it computes the limits that generators read. Serialization and `toBuilder()` use the original inputs so rebuilding the options applies the factor only once.
 
-### Binding expression depth
+### Binding expression depth and size
 
-`BindingExpressionDepthLimiter` inserts uncached helper getters when an eligible binding chain reaches the depth limit. The default is 64 bindings. Graphs with fewer reachable bindings than the effective limit skip the analysis before allocating any limiter state.
+`BindingExpressionDepthLimiter` inserts uncached helper getters when a binding chain reaches the depth limit or an expression grows too large. The default depth limit is 64 bindings. Small graphs skip the analysis if both the number of reachable keys and the total number of inputs fit the limits.
 
 Only ordinary constructor bindings and provided bindings can receive these helper getters. Assisted bindings and other special binding shapes are excluded.
 
@@ -437,7 +449,13 @@ val root: A
   get() = A(B(C(d)))
 ```
 
-The example uses a short chain to show the shape. Real getters are inserted only when a chain reaches the internal depth limit.
+A shallow tree can also exceed the JVM method size limit. Metro counts each occurrence of an inlined expression. A field read costs one unit. Reading a scalar from a provider costs two. Runtime tracing adds code to each constructor call, so the compiler splits traced expressions earlier.
+
+Metro sizes dependencies before their callers in one pass. It reserves a read for each argument. If a dependency exceeds the remaining budget, Metro emits a private getter and counts only its read in the caller. The [direct call limit](../performance.md#max-inline-binding-size) defaults to 112 units on JVM and 768 on other targets.
+
+If a direct call exceeds its limit or an argument already uses a size getter, Metro also extracts siblings that contain no size getter and add more than a quarter of the limit beyond their reserved read. The quarter is a heuristic. At a limit of 112, an extra cost of 28 does not qualify. An extra cost of 29 does. Four such extra costs alone exceed the limit. Aliases and wrappers forward the size and getter information.
+
+Smaller getters can help HotSpot inline constructors on the JVM. On Android, R8 can rewrite calls when it builds the DEX. ART can inline remaining calls on the device. Extra getters can increase method count and native code size.
 
 Each getter creates a new value when read. It must not become a backing field because unscoped bindings need to remain unscoped.
 
@@ -455,7 +473,7 @@ The provider is invoked later from the existing suspend context. The getter itse
 
 ### Initializer chunking
 
-Large graph constructors can exceed JVM method limits when every provider field is initialized in one body. Metro splits initialization into private helper methods when a graph or shard has more than 25 provider-property initializers.
+Large graph constructors can exceed JVM method limits when every provider field is initialized in one body. Metro splits initialization into private helpers when a graph or shard exceeds the field limit. Each shared dispatcher counts toward the limit, even when it becomes a constructor local.
 
 ```kotlin
 // Before
@@ -483,9 +501,7 @@ private fun init2() {
 }
 ```
 
-The short example represents the real 25-initializer limit. Other constructor setup and delegate connections are not included in that count. Cycle delegates are connected only after their required provider fields exist.
-
-`statements-per-init-fun` controls this limit. The same limit also bounds switching-provider dispatch helpers.
+The example uses a limit of two. [`statements-per-init-fun`](../dependency-graphs.md#chunking) defaults to 25 before [scaling](../performance.md#function-chunking-factor). It limits field initializers per helper and binding cases per switch helper. Metro applies the same limit separately to cycle delegate calls after all fields are ready.
 
 ### Multibinding builders
 
@@ -543,7 +559,7 @@ Nested shard properties use the visibility needed for cross-shard access. Their 
 
 ### Switching providers
 
-`enable-switching-providers` is disabled by default. When enabled, eligible provider fields can share a generated switching-provider class instead of eagerly creating separate binding-specific factory objects.
+`enable-switching-providers` is off by default. Enable it to share a generated provider class across eligible fields. Plain [`@Includes`](../dependency-graphs.md#includes) accessors that need providers can use this class even when the option is off.
 
 In this example, both bindings are unscoped. Each provider stores its own ID.
 
@@ -567,9 +583,9 @@ interface AppGraph {
 }
 ```
 
-Metro assigns consecutive IDs so the backend can generate a switch. IDs start at 0 in each shard. Suspend bindings use a separate [`SwitchingSuspendProvider`](suspend-providers.md#graph-fields) with its own IDs. Metro splits large switches into helper methods using the same chunk size as graph initialization.
+A class with one binding omits the ID and switch. Otherwise Metro assigns consecutive IDs. Each shard starts at zero and gives [`SwitchingSuspendProvider`](suspend-providers.md#graph-fields) its own IDs. Above the [initializer limit](#initializer-chunking), `invoke` selects a helper by dividing the ID by the limit. Even a final helper with one case checks the ID.
 
-By default, a scoped binding that's alone in its switch gets its own switching provider. When two or more eligible scoped bindings use the same switch, the graph or shard stores one [shared dispatcher](../dependency-graphs.md#switching-providers). Each scoped provider stores its own ID and calls `dispatcher(id)` directly on a cache miss. Sharing one dispatcher across N scoped bindings saves N − 1 allocations when the graph is created. Each binding still caches its own value.
+By default, a scoped binding that's alone in its switch gets its own switching provider. When a scoped binding has a peer in its switch, they use one [shared dispatcher](../dependency-graphs.md#switching-providers). Each scoped provider stores its own ID and calls `dispatcher(id)` directly on a cache miss. If all N bindings are scoped, sharing saves N − 1 allocations when the graph is created. Each binding still caches its own value.
 
 An assisted factory uses the dispatcher even when it's the only binding in the switch. `SingleCheckSwitchingProvider` caches the factory on first use. Each call to the factory still creates a fresh product.
 
@@ -603,7 +619,8 @@ A switch with one binding calls it directly. A threshold of `1` lets a single el
 
 - They can reduce eager class loading and graph initialization work.
 - Scoped providers and assisted factory providers dispatch on cache misses. Other switching providers dispatch on every call.
-- A provider that caches a scoped value or an assisted factory releases its dispatcher after initialization. Other switching providers keep their graph or shard alive. The graph or shard keeps the dispatcher and any shared array for its lifetime.
+- A provider that caches a scoped value or an assisted factory releases its dispatcher after initialization. Other switching providers keep their graph or shard alive. In a mixed switch, one unscoped provider serves as the dispatcher.
+- An unsharded root that initializes its providers in the constructor uses a local dispatcher. In an all-scoped switch without an indexed cache, the last provider to initialize can release it. Indexed caches, graph extensions, shards and graphs with split initialization retain the dispatcher.
 
 ## Generated binary size
 
@@ -720,12 +737,16 @@ Use ordinary box tests for small generated shapes and IR dump tests when generat
 | `shrink-unused-bindings`          | `true`        | Removes unreachable bindings                        |
 | `function-chunking-factor`        | `1.0`         | Scales function limits by `0.8` with runtime tracing |
 | Binding expression depth          | `64`          | Splits deep generated expressions with getters      |
-| `statements-per-init-fun`         | `25`          | Splits large initialization methods                 |
+| `max-inline-binding-size`         | `112` on JVM, `768` elsewhere | Splits direct binding calls with getters |
+| `defer-jvm-allocation`            | `false`       | Defers allocation for eligible local JVM bindings   |
+| `cache-jvm-scoped-values`         | `false`       | Caches eligible scoped values in JVM graph fields   |
+| `statements-per-init-fun`         | `25`          | Limits fields, cycle delegates and switch cases separately |
 | `enable-graph-sharding`           | `true`        | Allows large graphs to use nested shards            |
 | `keys-per-graph-shard`            | `2000`        | Sets the target number of bindings per shard        |
 | `enable-switching-providers`      | `false`       | Keeps ordinary binding-specific provider generation |
 | `indexed-binding-cache`           | `none`        | Keeps individual provider fields                    |
 | `indexed-binding-cache-threshold` | `8`           | Sets the minimum per group of values or providers   |
+| `force-provider-getters`          | `false`       | Rebuilds eligible providers on each read            |
 | `merged-supertype-chunk-size`     | `0`           | Leaves contribution supertypes unchunked            |
 | `multibinding-chunk-size`         | `64`          | Limits entries per multibinding helper              |
 | `multibinding-getter-threshold`   | `25`          | Gives larger single-reader multibindings a getter   |

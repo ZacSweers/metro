@@ -117,6 +117,9 @@ abstract class MetroCompilerTest {
           ENABLE_PRIVATE_PROVIDER_PROPERTIES -> enablePrivateProviderProperties
           SHRINK_UNUSED_BINDINGS -> shrinkUnusedBindings
           FUNCTION_CHUNKING_FACTOR -> functionChunkingFactor
+          MAX_INLINE_BINDING_SIZE -> maxInlineBindingSize
+          DEFER_JVM_ALLOCATION -> deferJvmAllocation
+          CACHE_JVM_SCOPED_VALUES -> cacheJvmScopedValues.takeIf { it }
           STATEMENTS_PER_INIT_FUN -> statementsPerInitFun
           ENABLE_GRAPH_SHARDING -> enableGraphSharding
           KEYS_PER_GRAPH_SHARD -> keysPerGraphShard

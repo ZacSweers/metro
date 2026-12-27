@@ -56,3 +56,6 @@ fun box(): String {
 // 0 IF_ICMPNE
 // 1 IDIV
 // 4 TABLESWITCH
+// The three routing arms and six cases each return directly.
+// 9 ARETURN
+// 0 GOTO

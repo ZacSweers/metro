@@ -33,6 +33,8 @@ internal constructor(
   public val isIde: Boolean,
   internal val headerMode: Boolean,
 ) {
+  /** Set from the JVM compiler configuration before any IR extensions are registered. */
+  internal var disableInline: Boolean = false
   internal val classIds: ClassIds = ClassIds.fromOptions(options)
 
   internal val firRegistrars = mutableListOf<FirExtensionRegistrar>()

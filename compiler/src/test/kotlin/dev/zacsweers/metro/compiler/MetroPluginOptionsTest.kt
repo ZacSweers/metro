@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler
 
 import com.google.common.truth.Truth.assertThat
+import java.lang.reflect.Modifier
 import org.jetbrains.kotlin.name.ClassId
 import org.junit.Test
 
@@ -90,6 +91,62 @@ class MetroPluginOptionsTest : MetroCompilerTest() {
     assertThat(arguments).containsEntry("statements-per-init-fun", "10")
     assertThat(arguments).containsEntry("multibinding-chunk-size", "12")
     assertThat(arguments).containsEntry("multibinding-getter-threshold", "14")
+  }
+
+  @Test
+  fun `only an explicit inline binding size is sent to the compiler`() {
+    val builder = optionsBuilder.apply { functionChunkingFactor = 0.5f }
+    val defaults = builder.prepareCompilation().pluginOptions
+    assertThat(defaults.map { it.optionName }).doesNotContain("max-inline-binding-size")
+
+    builder.maxInlineBindingSize = 768
+    val configured = builder.prepareCompilation().pluginOptions
+    assertThat(configured.single { it.optionName == "max-inline-binding-size" }.optionValue)
+      .isEqualTo("768")
+  }
+
+  @Test
+  fun `deferred JVM allocation applies only to the selected compilation`() {
+    val builder = optionsBuilder.apply { applyRawOption("defer-jvm-allocation", "true") }
+    val configured = builder.prepareCompilation().pluginOptions
+    val defaults = optionsBuilder.prepareCompilation().pluginOptions
+
+    assertThat(configured.single { it.optionName == "defer-jvm-allocation" }.optionValue)
+      .isEqualTo("true")
+    assertThat(defaults.single { it.optionName == "defer-jvm-allocation" }.optionValue)
+      .isEqualTo("false")
+  }
+
+  @Test
+  fun `the cache option alone emits a volatile scoped value field`() {
+    compile(
+      source(
+        """
+        @Inject @SingleIn(AppScope::class) class ExampleClass
+
+        @DependencyGraph(AppScope::class)
+        interface ExampleGraph {
+          val value: ExampleClass
+        }
+        """
+          .trimIndent(),
+      ),
+      optionsBuilder = optionsBuilder.apply { cacheJvmScopedValues = true },
+    ) {
+      val value = ExampleGraph.generatedImpl().declaredFields.single { it.type == ExampleClass }
+      assertThat(Modifier.isVolatile(value.modifiers)).isTrue()
+    }
+  }
+
+  @Test
+  fun `only the selected compilation requests JVM scoped value caching`() {
+    val builder = optionsBuilder.apply { applyRawOption("cache-jvm-scoped-values", "true") }
+    val configured = builder.build().toBuilder().prepareCompilation().pluginOptions
+    val defaults = optionsBuilder.prepareCompilation().pluginOptions
+
+    assertThat(configured.single { it.optionName == "cache-jvm-scoped-values" }.optionValue)
+      .isEqualTo("true")
+    assertThat(defaults.map { it.optionName }).doesNotContain("cache-jvm-scoped-values")
   }
 
   @Test

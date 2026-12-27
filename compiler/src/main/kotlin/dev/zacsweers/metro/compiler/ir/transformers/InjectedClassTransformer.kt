@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.fir.generators.firInjectedConstructor
+import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.ClassFactory
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -16,6 +17,7 @@ import dev.zacsweers.metro.compiler.ir.MemberInjectClass
 import dev.zacsweers.metro.compiler.ir.addBackingFieldTo
 import dev.zacsweers.metro.compiler.ir.addHiddenFromObjCAnnotation
 import dev.zacsweers.metro.compiler.ir.addMetadataVisibleHiddenCompanionObject
+import dev.zacsweers.metro.compiler.ir.allSupertypesSequence
 import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.contextParameters
@@ -41,6 +43,7 @@ import dev.zacsweers.metro.compiler.ir.parameters.dedupeParameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.parameters.toFactoryProviderKey
 import dev.zacsweers.metro.compiler.ir.parametersAsProviderArguments
+import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.remapType
 import dev.zacsweers.metro.compiler.ir.reportMissingRuntimeCoroutines
@@ -50,7 +53,9 @@ import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
+import org.jetbrains.kotlin.backend.jvm.ir.getJvmNameFromAnnotation
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
+import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
 import org.jetbrains.kotlin.ir.builders.declarations.addFunction
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
@@ -61,15 +66,20 @@ import org.jetbrains.kotlin.ir.builders.irGetField
 import org.jetbrains.kotlin.ir.builders.irReturn
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationOriginImpl
+import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.irAttribute
+import org.jetbrains.kotlin.ir.overrides.isEffectivelyPrivate
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.TypeRemapper
+import org.jetbrains.kotlin.ir.util.companionObject
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.functions
@@ -79,7 +89,17 @@ import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.primaryConstructor
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.platform.jvm.isJvm
+
+private val serializable = FqName("java.io.Serializable")
+private val triggerOrigin = IrDeclarationOriginImpl("METRO_CLINIT", isSynthetic = true)
+
+/** Only Metro's source pass can supply a trigger. Never resolve one by name in a dependency. */
+internal var IrConstructor.initializationTrigger: IrSimpleFunction? by
+  irAttribute(copyByDefault = false)
+  private set
 
 @Inject
 @SingleIn(IrScope::class)
@@ -128,6 +148,59 @@ internal class InjectedClassTransformer(
     }
   }
 
+  /**
+   * Emit one stable method even when this compilation doesn't visit a graph. A later incremental
+   * compile can replace the owner while retaining an older local graph.
+   */
+  private fun IrClass.addInitializationTrigger(parameters: Parameters): IrSimpleFunction? {
+    // A downstream subclass can inherit an interface default with the same JVM signature.
+    if (modality != Modality.FINAL) {
+      return null
+    }
+
+    val inputs = parameters.regularParameters
+    if (inputs.isEmpty() || isValue) {
+      return null
+    }
+
+    if (
+      inputs.any { it.hasDefault || it.contextualTypeKey.wrappedType !is WrappedType.Canonical }
+    ) {
+      return null
+    }
+
+    val marker = "\$metro"
+    fun IrClass.claimsName(): Boolean = declarations.any {
+      val declared = it is IrDeclarationWithName && it.name.asString() == marker
+      val renamed = it is IrSimpleFunction && it.getJvmNameFromAnnotation() == marker
+      declared || renamed
+    }
+
+    for (type in allSupertypesSequence(excludeSelf = false)) {
+      val owner = type.rawTypeOrNull() ?: return null
+
+      // A public method can change the default serialVersionUID.
+      if (owner.kotlinFqName == serializable) {
+        return null
+      }
+
+      // Binary supertypes can hide JVM methods from IR, including companion bridges.
+      if (owner.isExternalParent) {
+        return null
+      }
+
+      // Java callers can name this subclass when invoking an inherited companion bridge.
+      if (owner.claimsName() || owner.companionObject()?.claimsName() == true) {
+        return null
+      }
+    }
+
+    return addFunction(marker, irBuiltIns.unitType, isStatic = true).apply {
+      origin = triggerOrigin
+      body = createIrBuilder(symbol).irBlockBody {}
+    }
+  }
+
   private fun generateFactory(
     declaration: IrClass,
     targetConstructor: IrConstructor,
@@ -169,6 +242,17 @@ internal class InjectedClassTransformer(
     val memberInjectParameters = injectors.flatMap { it.requiredParametersByClass.values.flatten() }
 
     val constructorParameters = targetConstructor.parameters()
+
+    // Assisted and member injection always use the factory.
+    val usesFactory = isAssistedInject || injectors.isNotEmpty()
+    val deferAllocation = options.deferJvmAllocation && platform.isJvm()
+    if (deferAllocation && !usesFactory) {
+      if (!targetConstructor.isEffectivelyPrivate()) {
+        targetConstructor.initializationTrigger =
+          declaration.addInitializationTrigger(constructorParameters)
+      }
+    }
+
     reportMissingRuntimeCoroutinesIfNeeded(
       declaration,
       constructorParameters,

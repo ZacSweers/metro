@@ -26,6 +26,6 @@ fun box(): String {
 }
 
 // @AppGraph$Impl.class:
-// 8 final Ldev/zacsweers/metro/Provider;
+// 8 final Ldev/zacsweers/metro/internal/DoubleCheck;
 // 0 NEW AppGraph\$Impl\$SwitchingProvider
 // 0 NEW dev/zacsweers/metro/internal/IndexedBindingCache

@@ -62,9 +62,7 @@ interface AppGraph {
         }
 
         override fun invoke(): T {
-          return { // BLOCK
-            ScopedClass() /*as T */
-          }
+          return ScopedClass() /*as T */
         }
 
       }
@@ -90,9 +88,7 @@ interface AppGraph {
         }
 
         override fun invoke(): T {
-          return { // BLOCK
-            <this>.#graph.#graph.provideReusedInt() /*as T */
-          }
+          return <this>.#graph.#graph.provideReusedInt() /*as T */
         }
 
       }
@@ -121,9 +117,7 @@ interface AppGraph {
         }
 
         override fun invoke(): T {
-          return { // BLOCK
-            <this>.#graph.#graph.provideString() /*as T */
-          }
+          return <this>.#graph.#graph.provideString() /*as T */
         }
 
       }

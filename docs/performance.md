@@ -317,9 +317,15 @@ metro {
 
 Default `0` disables chunking. Each chunk holds up to N contributions plus their promoted parent interfaces, so the chunk count tracks the contribution count rather than the raw supertype count. Most useful paired with `@MergeContributionsInIr` for the largest graphs.
 
+### Provider fields and getters
+
+[`enable-switching-providers`](dependency-graphs.md#switching-providers) defaults to `false`. Use `metro { enableSwitchingProviders.set(true) }` to defer class initialization for eligible provider fields. [Indexed bindings](impl-notes/performance.md#indexed-binding-cache) share a cache and use their switch IDs as array indices.
+
+The temporary `force-provider-getters` option also defaults to `false`. Use `metro { compilerOptions.enable("force-provider-getters") }` to recreate eligible unscoped providers and conversions on each read. Scoped providers, cycle delegates and map entry providers keep their fields.
+
 ### `function-chunking-factor`
 
-Set `function-chunking-factor` to a positive, finite float. Metro uses it as a unitless multiplier for generated function and getter limits. Lower the factor for more aggressive chunking. For example, `"0.5"` reduces a limit of 64 entries per helper to 32.
+Set `function-chunking-factor` to a positive, finite float. Lower the factor to split generated methods sooner.
 
 The default is `1.0`, which leaves the limits unchanged. Enabling [runtime tracing](#runtime-tracing) changes the default to `0.8` on all targets to leave room for instrumentation. An explicit value overrides either default.
 
@@ -331,7 +337,71 @@ metro {
 
 With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:function-chunking-factor=0.5`.
 
-Metro multiplies `statements-per-init-fun`, [`multibinding-chunk-size`](#multibinding-chunk-size), [`multibinding-getter-threshold`](#multibinding-getter-threshold) and the inline binding depth limit by this factor and rounds down. Disabled chunking stays disabled.
+Metro scales [`statements-per-init-fun`](dependency-graphs.md#chunking), [`multibinding-chunk-size`](#multibinding-chunk-size), [`multibinding-getter-threshold`](#multibinding-getter-threshold), the inline depth limit and the [default inline binding size](#max-inline-binding-size). It rounds down and leaves disabled chunking off. A factor of `0.5` cuts the default depth from 64 to 32 and the limit per init or switch helper from 25 to 12.
+
+### `max-inline-binding-size`
+
+If an accessor approaches the JVM method size limit, lower `max-inline-binding-size`. Metro splits large direct constructor and `@Provides` expressions into uncached getters. This works with switching on or off.
+
+Metro estimates code size in units. Without tracing, count one unit per constructor call or field read and two per value read from a provider. A root with four branches and three leaves per branch costs 17 units (1 + 4 + 12). It stays inline at 17 and splits at 16.
+
+The default is 112 units on JVM and 768 elsewhere. Metro scales the default by [`function-chunking-factor`](#function-chunking-factor) and rounds down to a minimum of one. An explicit positive integer bypasses scaling for this limit. This setting leaves factory calls, depth and helper limits unchanged.
+
+Metro reserves space for all argument reads, then considers each argument in order. If an expression exceeds the remaining space, Metro puts it in a private getter. When a call needs splitting, Metro can also move other large arguments into separate getters. A single call with many arguments can still exceed the limit.
+
+A lower value can help ART compile a method efficiently even when the method is well below the JVM size limit. R8 may inline the getters again. [Refresh your Android profiles](#android-startup-profiles) before measuring startup with a minified build on your target device.
+
+```kotlin
+metro {
+  compilerOptions.put("max-inline-binding-size", "16")
+}
+```
+
+With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:max-inline-binding-size=16`.
+
+#### Android startup profiles
+
+Regenerate your app's Baseline Profile after upgrading Metro or changing a chunk size. A rule for a graph accessor can miss new getters that Metro extracts from it.
+
+1. In your `BaselineProfileRule.collect` block, launch the app and exercise the first graph read. For example, if the inbox gets its repository from the graph, wait for messages to appear. If you also generate a Startup Profile, include only the launch journey in it.
+2. Run `./gradlew :app:generateBaselineProfile` with the [Baseline Profile Gradle plugin](https://developer.android.com/topic/performance/baselineprofiles/configure-baselineprofiles). Replace `:app` with your app module. Rebuild the minified release APK with the new profile.
+
+To check coverage after R8, decode the profile from that APK with the Android SDK's `profgen` tool.
+
+```shell
+unzip -p app-release.apk assets/dexopt/baseline.prof > baseline.prof
+profgen dumpProfile --apk app-release.apk --profile baseline.prof --output profile.txt
+```
+
+Use `mapping.txt` from the same build to follow startup calls in the release DEX. Look for each surviving getter's minified method signature in `profile.txt`. If R8 inlined a getter, check the caller that contains its code.
+
+### `defer-jvm-allocation`
+
+By default, JVM graphs allocate a binding before evaluating its constructor arguments. Enable this option in the graph module to defer allocation for eligible direct calls to local constructors. Factories, suspend calls and traced calls keep their usual order.
+
+```kotlin
+metro {
+  compilerOptions.enable("defer-jvm-allocation")
+}
+```
+
+With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:defer-jvm-allocation=true`.
+
+Metro preserves [class initialization order](impl-notes/performance.md#jvm-class-initialization). An allocation failure can occur after argument side effects. Each eligible class in that module gets a synthetic method, including classes that no graph uses. Leave the option off in libraries without graphs. Recompile the module when changing this option or the eligibility of a class. Graphs use ordinary construction for classes from other modules.
+
+### `cache-jvm-scoped-values`
+
+This option is off by default. It applies to JVM root graph interfaces with switching providers off and all fields initialized in the graph constructor. Metro caches non-null scoped `@Inject` constructor bindings directly when all callers request the value. A `Provider` or `Lazy` request keeps the usual cache.
+
+Generated code can grow for each selected binding. Graphs that split initialization into helper methods keep the usual cache to preserve argument capture order.
+
+```kotlin
+metro {
+  compilerOptions.enable("cache-jvm-scoped-values")
+}
+```
+
+With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:cache-jvm-scoped-values=true`.
 
 ### `multibinding-chunk-size`
 
@@ -353,15 +423,13 @@ With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:multibinding-c
 
 ### `multibinding-getter-threshold`
 
-A multibinding that only one site reads is normally built inline at that site. Multibindings with more contributions than this threshold get their own private getter anyway. This keeps a large collection builder from crowding the method that reads it, like a graph init function or a switching provider branch. A multibinding that only an accessor reads stays in that accessor either way.
+A map or set with one reader usually stays inline. Above the threshold (default `25` contributions), Metro moves the builder into a private getter to keep the reader small. Without runtime tracing, a collection read only by a graph accessor stays in that accessor.
 
 ```kotlin
 metro {
   compilerOptions.put("multibinding-getter-threshold", "50")
 }
 ```
-
-Default is `25`.
 
 ### Shortening generated member names
 
@@ -375,7 +443,7 @@ metro {
 
 Three values are accepted:
 
-- **`DESCRIPTIVE`** (default): names derived from binding types and parameters (e.g. `httpClientProvider`, `databaseProvider`).
+- **`DESCRIPTIVE`** (default): names derived from binding types and parameters (e.g. `httpClientProvider`, `databaseProvider`). Private JVM binding getters also include a hash of the binding key and return type.
 - **`TYPED`**: short kinded prefixes for graph supplemental and graph-as-shard binding properties (`provider`, `provider2`, ...; `instance`, `instance2`, ...; `factory`, `factory2`, ...).
 - **`MINIMAL`**: single short vocabulary; every kind collapses to `provider` (e.g. `provider`, `provider2`, `provider3`, ...).
 

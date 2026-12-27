@@ -51,6 +51,14 @@ public const val DEFAULT_MAX_GENERATED_CLASS_NAME_LENGTH: Int = 233
 // Leave room for the stable hash and the fixed suffixes of nested generated classes.
 public const val MIN_GENERATED_CLASS_NAME_LENGTH: Int = 96
 
+/** Check both raw arguments and typed overrides from builders or serialized options. */
+private fun requireInlineBindingSize(size: Int?, input: String? = null): Int {
+  require(size != null && size > 0) {
+    "max-inline-binding-size must be a positive integer. Got '${input ?: size}'."
+  }
+  return size
+}
+
 private fun FqName.classId(simpleName: String): ClassId {
   return ClassId(this, Name.identifier(simpleName))
 }
@@ -330,6 +338,40 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
           "function-chunking-factor must be a positive finite float. Got '$input'."
         }
       },
+    ),
+  ),
+  MAX_INLINE_BINDING_SIZE(
+    RawMetroOption(
+      name = "max-inline-binding-size",
+      defaultValue = 768,
+      valueDescription = "<positive integer>",
+      description =
+        "Estimated size limit for direct binding calls before splitting into getters. " +
+          "Defaults to 112 units on JVM and 768 elsewhere. Only the defaults scale with " +
+          "function-chunking-factor.",
+      required = false,
+      allowMultipleOccurrences = false,
+      valueMapper = { requireInlineBindingSize(it.toIntOrNull(), it) },
+    ),
+  ),
+  DEFER_JVM_ALLOCATION(
+    RawMetroOption.boolean(
+      name = "defer-jvm-allocation",
+      defaultValue = false,
+      valueDescription = "<true | false>",
+      description = "Defer allocation for eligible local JVM bindings during argument evaluation.",
+      required = false,
+      allowMultipleOccurrences = false,
+    ),
+  ),
+  CACHE_JVM_SCOPED_VALUES(
+    RawMetroOption.boolean(
+      name = "cache-jvm-scoped-values",
+      defaultValue = false,
+      valueDescription = "<true | false>",
+      description = "Cache eligible scoped values directly in JVM graph fields.",
+      required = false,
+      allowMultipleOccurrences = false,
     ),
   ),
   STATEMENTS_PER_INIT_FUN(
@@ -1316,6 +1358,12 @@ public class MetroOptions(
   public val shrinkUnusedBindings: Boolean =
     MetroOption.SHRINK_UNUSED_BINDINGS.raw.defaultValue.expectAs(),
   @SerialName("functionChunkingFactor") private val rawFunctionChunkingFactor: Float? = null,
+  /** Leave unset to scale the direct call limit for the compilation target. */
+  public val maxInlineBindingSize: Int? = null,
+  public val deferJvmAllocation: Boolean =
+    MetroOption.DEFER_JVM_ALLOCATION.raw.defaultValue.expectAs(),
+  public val cacheJvmScopedValues: Boolean =
+    MetroOption.CACHE_JVM_SCOPED_VALUES.raw.defaultValue.expectAs(),
   @SerialName("statementsPerInitFun")
   private val rawStatementsPerInitFun: Int =
     MetroOption.STATEMENTS_PER_INIT_FUN.raw.defaultValue.expectAs(),
@@ -1530,6 +1578,12 @@ public class MetroOptions(
 
   @Transient
   public val maxInlineBindingDepth: Int = scaleFunctionLimit(DEFAULT_MAX_INLINE_BINDING_DEPTH)
+
+  init {
+    if (maxInlineBindingSize != null) {
+      requireInlineBindingSize(maxInlineBindingSize)
+    }
+  }
 
   private fun scaleFunctionLimit(value: Int, minimum: Int = 1): Int {
     if (value < minimum || functionChunkingFactor == 1f) {
@@ -1805,6 +1859,9 @@ public class MetroOptions(
     public var enablePrivateProviderProperties: Boolean = base.enablePrivateProviderProperties
     public var shrinkUnusedBindings: Boolean = base.shrinkUnusedBindings
     public var functionChunkingFactor: Float? = base.rawFunctionChunkingFactor
+    public var maxInlineBindingSize: Int? = base.maxInlineBindingSize
+    public var deferJvmAllocation: Boolean = base.deferJvmAllocation
+    public var cacheJvmScopedValues: Boolean = base.cacheJvmScopedValues
     public var statementsPerInitFun: Int = base.rawStatementsPerInitFun
     public var enableGraphSharding: Boolean = base.enableGraphSharding
     public var keysPerGraphShard: Int = base.keysPerGraphShard
@@ -2175,6 +2232,9 @@ public class MetroOptions(
           enablePrivateProviderProperties = value.expectAs()
         MetroOption.SHRINK_UNUSED_BINDINGS -> shrinkUnusedBindings = value.expectAs()
         MetroOption.FUNCTION_CHUNKING_FACTOR -> functionChunkingFactor = value.expectAs()
+        MetroOption.MAX_INLINE_BINDING_SIZE -> maxInlineBindingSize = value.expectAs()
+        MetroOption.DEFER_JVM_ALLOCATION -> deferJvmAllocation = value.expectAs()
+        MetroOption.CACHE_JVM_SCOPED_VALUES -> cacheJvmScopedValues = value.expectAs()
         MetroOption.STATEMENTS_PER_INIT_FUN -> statementsPerInitFun = value.expectAs()
         MetroOption.ENABLE_GRAPH_SHARDING -> enableGraphSharding = value.expectAs()
         MetroOption.KEYS_PER_GRAPH_SHARD -> keysPerGraphShard = value.expectAs()
@@ -2322,6 +2382,9 @@ public class MetroOptions(
         enablePrivateProviderProperties = enablePrivateProviderProperties,
         shrinkUnusedBindings = shrinkUnusedBindings,
         rawFunctionChunkingFactor = functionChunkingFactor,
+        maxInlineBindingSize = maxInlineBindingSize,
+        deferJvmAllocation = deferJvmAllocation,
+        cacheJvmScopedValues = cacheJvmScopedValues,
         rawStatementsPerInitFun = statementsPerInitFun,
         enableGraphSharding = enableGraphSharding,
         keysPerGraphShard = keysPerGraphShard,

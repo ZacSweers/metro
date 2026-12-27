@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.compat.KotlinToolingVersion
+import dev.zacsweers.metro.compiler.ir.graph.directBindingSize
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -16,6 +17,18 @@ import org.junit.Test
 class MetroCompilerOptionsTest {
 
   private val compatContext by lazy { CompatContext.create() }
+
+  @Test
+  fun `the compiler reports an explicit opt-in to JVM scoped value caching`() {
+    val processor = MetroCommandLineProcessor()
+    val option = processor.pluginOptions.single { it.optionName == "cache-jvm-scoped-values" }
+    val defaults = loadOptions("2.4.20")
+    assertThat(defaults.cacheJvmScopedValues).isFalse()
+
+    val configured = loadOptions("2.4.20") { processor.processOption(option, "true", this) }
+    val report = Json.encodeToJsonElement(MetroOptions.serializer(), configured).jsonObject
+    assertThat(report["cacheJvmScopedValues"]).isEqualTo(JsonPrimitive(true))
+  }
 
   @Test
   fun `function chunking override stays unset until explicitly configured`() {
@@ -209,6 +222,94 @@ class MetroCompilerOptionsTest {
       }
       .hasMessageThat()
       .contains("function-chunking-factor must be a positive finite float")
+  }
+
+  @Test
+  fun `default binding sizes follow the target, factor and tracing`() {
+    val builder = loadOptions("2.4.20").toBuilder()
+
+    fun checkSize(expression: Int, other: Int) {
+      val options = builder.build()
+      assertThat(options.directBindingSize(isJvm = true)).isEqualTo(expression)
+      assertThat(options.directBindingSize(isJvm = false)).isEqualTo(other)
+    }
+
+    checkSize(expression = 112, other = 768)
+    builder.enableRuntimeTracing = true
+    checkSize(expression = 89, other = 614)
+    builder.functionChunkingFactor = 1.5f
+    checkSize(expression = 168, other = 1152)
+    builder.functionChunkingFactor = Float.MIN_VALUE
+    checkSize(expression = 1, other = 1)
+  }
+
+  @Test
+  fun `an explicit inline binding size leaves other limits scaled`() {
+    for (size in listOf(1, 768, Int.MAX_VALUE)) {
+      val options =
+        loadOptions("2.4.20") {
+          MetroOption.MAX_INLINE_BINDING_SIZE.raw.put(this, size.toString())
+          MetroOption.FUNCTION_CHUNKING_FACTOR.raw.put(this, "0.5")
+        }
+
+      assertThat(options.directBindingSize(isJvm = true)).isEqualTo(size)
+      assertThat(options.directBindingSize(isJvm = false)).isEqualTo(size)
+      assertThat(options.maxInlineBindingDepth).isEqualTo(32)
+      assertThat(options.statementsPerInitFun).isEqualTo(12)
+      assertThat(options.multibindingChunkSize).isEqualTo(32)
+      assertThat(options.multibindingGetterThreshold).isEqualTo(12)
+    }
+  }
+
+  @Test
+  fun `IDE serialization preserves explicit sizes including both platform defaults`() {
+    val processor = MetroCommandLineProcessor()
+    val option = MetroOption.MAX_INLINE_BINDING_SIZE.raw.cliOption
+    val report = Json { encodeDefaults = true }
+    val serializer = MetroOptions.serializer()
+    val defaults = loadOptions("2.4.20", isIde = true)
+    assertThat(defaults.maxInlineBindingSize).isNull()
+
+    for (size in listOf(16, 112, 768, 1024)) {
+      val options =
+        loadOptions("2.4.20", isIde = true) {
+          processor.processOption(option, size.toString(), this)
+        }
+      val encoded = report.encodeToJsonElement(serializer, options).jsonObject
+      assertThat(encoded["maxInlineBindingSize"]).isEqualTo(JsonPrimitive(size))
+
+      val builder = report.decodeFromJsonElement(serializer, encoded).toBuilder()
+      builder.enableRuntimeTracing = true
+      assertThat(builder.build().directBindingSize(isJvm = true)).isEqualTo(size)
+      builder.maxInlineBindingSize = null
+      assertThat(builder.build().directBindingSize(isJvm = true)).isEqualTo(89)
+      assertThat(builder.build().directBindingSize(isJvm = false)).isEqualTo(614)
+    }
+  }
+
+  @Test
+  fun `inline binding size requires a positive integer`() {
+    val processor = MetroCommandLineProcessor()
+    val option = MetroOption.MAX_INLINE_BINDING_SIZE.raw.cliOption
+    val message = "max-inline-binding-size must be a positive integer"
+    for (input in listOf("", "abc", "0", "-1", "1.5", "2147483648")) {
+      assertThrows<IllegalArgumentException> {
+          MetroOptions.buildOptions { applyRawOption("max-inline-binding-size", input) }
+        }
+        .hasMessageThat()
+        .contains(message)
+      assertThrows<CliOptionProcessingException> {
+          processor.processOption(option, input, createCompilerConfiguration())
+        }
+        .hasMessageThat()
+        .contains(message)
+    }
+
+    assertThrows<IllegalArgumentException> {
+        MetroOptions.buildOptions { maxInlineBindingSize = 0 }
+      }
+      .hasMessageThat()
+      .contains(message)
   }
 
   @Test

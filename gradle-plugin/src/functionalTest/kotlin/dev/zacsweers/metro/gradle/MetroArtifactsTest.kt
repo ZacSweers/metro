@@ -458,6 +458,8 @@ class MetroArtifactsTest {
                 "generateClassesInIr": $generateClassesInIrEnabled,
                 "enablePrivateProviderProperties": $privateProviderPropertiesEnabled,
                 "shrinkUnusedBindings": true,
+                "deferJvmAllocation": false,
+                "cacheJvmScopedValues": false,
                 "statementsPerInitFun": 25,
                 "enableGraphSharding": true,
                 "keysPerGraphShard": 2000,

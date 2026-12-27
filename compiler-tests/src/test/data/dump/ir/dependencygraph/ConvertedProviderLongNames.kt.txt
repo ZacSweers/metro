@@ -42,9 +42,7 @@ interface AlphaRootGraphForNameLengthChecks {
       }
 
       override fun invoke(): T {
-        return { // BLOCK
-          <this>.#graph.#dependencyTargetHolderForNameLengthChecksInstance.<get-target>() /*as T */
-        }
+        return <this>.#graph.#dependencyTargetHolderForNameLengthChecksInstance.<get-target>() /*as T */
       }
 
     }

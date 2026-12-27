@@ -31,28 +31,30 @@ internal val CACHED_NULL = Any()
  */
 public abstract class BaseDoubleCheck<T>(provider: Provider<T>) :
   MemoizingProvider<T, Provider<T>>(provider) {
+  private var delegate: Provider<T>? = provider
+
   override val value: T
-    get() = getOrInitialize { it() }
+    get() = getOrInitialize(initialize = { delegate!!.invoke() }, release = { delegate = null })
 }
 
 /**
- * [Provider] and [Lazy] requests for the same binding share one cached value. Keeping the delegate
- * type [D] lets subclasses call a [Provider] or a shared [SwitchingProvider] directly without
- * allocating a [Provider] adapter per ID. Each binding releases its reference to the delegate
- * after successful initialization.
+ * [Provider] and [Lazy] requests for the same binding share one cached value. Each subclass
+ * keeps its [D] delegate typed so R8 can inline the call. A shared [SwitchingProvider] needs no
+ * [Provider] adapter per ID. Each binding releases its delegate after successful initialization.
+ *
+ * The constructor keeps its original signature for binary compatibility.
  *
  * Platform-specific synchronization is provided by the [DoubleCheckInitGuard] superclass (the
  * instance's own monitor on JVM, a parking init guard on native, no-op on JS/Wasm).
  *
  * Ported from Dagger's `DoubleCheck` with modifications for KMP support.
  */
-public sealed class MemoizingProvider<T, D : Any>(delegate: D) :
+public sealed class MemoizingProvider<T, D : Any>(@Suppress("UNUSED_PARAMETER") delegate: D) :
   DoubleCheckInitGuard(), Provider<T>, Lazy<T> {
-  private var delegate: D? = delegate
   @Volatile private var _value: Any? = UNINITIALIZED
 
   // Inline the delegate call so a switching provider doesn't need a lambda to capture its ID.
-  internal inline fun getOrInitialize(initialize: (D) -> T): T {
+  internal inline fun getOrInitialize(initialize: () -> T, release: () -> Unit): T {
     val result1 = _value
     if (result1 !== UNINITIALIZED) {
       @Suppress("UNCHECKED_CAST")
@@ -64,11 +66,15 @@ public sealed class MemoizingProvider<T, D : Any>(delegate: D) :
       if (result2 !== UNINITIALIZED) {
         @Suppress("UNCHECKED_CAST") (result2 as T)
       } else {
-        val typedValue = initialize(delegate!!)
-        _value = reentrantCheck(_value, typedValue)
-        // Null out the reference to the delegate. We are never going to need it again, so we
-        // can make it eligible for GC.
-        delegate = null
+        val typedValue = initialize()
+        val current = _value
+        if (current !== UNINITIALIZED) {
+          reentrantCheck(current, typedValue)
+        }
+
+        _value = typedValue
+        // Release the delegate for collection only after successful publication.
+        release()
         typedValue
       }
     }
@@ -95,6 +101,7 @@ public sealed class MemoizingProvider<T, D : Any>(delegate: D) :
  * scoped provider handed out more than one object. Boxed primitives and value classes can also fail
  * this check if each call boxes them separately.
  */
+@PublishedApi
 internal fun reentrantCheck(currentInstance: Any?, newInstance: Any?): Any? {
   val isReentrant = currentInstance !== UNINITIALIZED
   check(!isReentrant || currentInstance === newInstance) {

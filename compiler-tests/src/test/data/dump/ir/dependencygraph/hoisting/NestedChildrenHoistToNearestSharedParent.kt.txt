@@ -275,8 +275,8 @@ interface AppGraph : Child.Factory, ChildE.Factory {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private val appSingletonProvider: Provider<AppSingleton>
-      field = provider<Provider<AppSingleton>, AppSingleton>(delegate = create())
+    private val appSingletonProvider: DoubleCheck<*>
+      field = provider<Provider<AppSingleton>, AppSingleton>(delegate = create()) /*as DoubleCheck<*> */
 
     @DependencyGraph
     private class ChildEImpl : ChildE {
@@ -451,7 +451,7 @@ interface AppGraph : Child.Factory, ChildE.Factory {
 
     private val sharedByCAndE: SharedByCAndE
       private get(): SharedByCAndE {
-        return SharedByCAndE(singleton = <this>.#appSingletonProvider.invoke())
+        return SharedByCAndE(singleton = <this>.#appSingletonProvider /*as DoubleCheck<AppSingleton> */.invoke())
       }
 
   }

@@ -174,14 +174,14 @@ interface TestGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : TestGraph {
-    private val service1Provider: Provider<Service1>
-      field = provider<Provider<Service1>, Service1>(delegate = create())
+    private val service1Provider: DoubleCheck<*>
+      field = provider<Provider<Service1>, Service1>(delegate = create()) /*as DoubleCheck<*> */
 
-    private val service2Provider: Provider<Service2>
-      field = provider<Provider<Service2>, Service2>(delegate = create(s1 = <this>.#service1Provider))
+    private val service2Provider: DoubleCheck<*>
+      field = provider<Provider<Service2>, Service2>(delegate = create(s1 = <this>.#service1Provider /*as DoubleCheck<Service1> */)) /*as DoubleCheck<*> */
 
-    private val service3Provider: Provider<Service3>
-      field = provider<Provider<Service3>, Service3>(delegate = create(s2 = <this>.#service2Provider))
+    private val service3Provider: DoubleCheck<*>
+      field = provider<Provider<Service3>, Service3>(delegate = create(s2 = <this>.#service2Provider /*as DoubleCheck<Service2> */)) /*as DoubleCheck<*> */
 
     private constructor() /* primary */ {
       super/*Any*/()
@@ -191,7 +191,7 @@ interface TestGraph {
 
     override val service3: Service3
       override get(): Service3 {
-        return <this>.#service3Provider.invoke()
+        return <this>.#service3Provider /*as DoubleCheck<Service3> */.invoke()
       }
 
   }

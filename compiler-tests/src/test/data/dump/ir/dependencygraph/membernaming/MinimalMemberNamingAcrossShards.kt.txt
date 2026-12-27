@@ -339,24 +339,24 @@ interface TestGraph {
     private class Shard1 {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
-        <this>.#provider = provider<Provider<Config>, Config>(delegate = create(example = providerOf<ProvidedExample>(value = graph.#instance)))
-        <this>.#provider2 = provider<Provider<Repository>, Repository>(delegate = create(config = <this>.#provider))
+        <this>.#provider = provider<Provider<Config>, Config>(delegate = create(example = providerOf<ProvidedExample>(value = graph.#instance))) /*as DoubleCheck<*> */
+        <this>.#provider2 = provider<Provider<Repository>, Repository>(delegate = create(config = <this>.#provider /*as DoubleCheck<Config> */)) /*as DoubleCheck<*> */
       }
 
-      internal val provider: Provider<Config>
+      internal val provider: DoubleCheck<*>
 
-      internal val provider2: Provider<Repository>
+      internal val provider2: DoubleCheck<*>
 
     }
 
     private class Shard2 {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
-        <this>.#provider = provider<Provider<Service>, Service>(delegate = create(repository = graph.#shard1.#provider2))
-        <this>.#provider2 = create(delegateFactory = create(service = <this>.#provider))
+        <this>.#provider = provider<Provider<Service>, Service>(delegate = create(repository = graph.#shard1.#provider2 /*as DoubleCheck<Repository> */)) /*as DoubleCheck<*> */
+        <this>.#provider2 = create(delegateFactory = create(service = <this>.#provider /*as DoubleCheck<Service> */))
       }
 
-      internal val provider: Provider<Service>
+      internal val provider: DoubleCheck<*>
 
       internal val provider2: Provider<PrimaryWorkerFactory>
 
@@ -365,7 +365,7 @@ interface TestGraph {
     private class Shard3 {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
-        <this>.#provider = create(delegateFactory = create(service = graph.#shard2.#provider))
+        <this>.#provider = create(delegateFactory = create(service = graph.#shard2.#provider /*as DoubleCheck<Service> */))
       }
 
       internal val provider: Provider<SecondaryWorkerFactory>
@@ -393,7 +393,7 @@ interface TestGraph {
 
     override val service: Service
       override get(): Service {
-        return <this>.#shard2.#provider.invoke()
+        return <this>.#shard2.#provider /*as DoubleCheck<Service> */.invoke()
       }
 
     internal val shard1: Shard1

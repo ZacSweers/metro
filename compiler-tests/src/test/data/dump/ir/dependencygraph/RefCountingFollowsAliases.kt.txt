@@ -501,8 +501,8 @@ interface AppGraph {
     private val bazImplProvider: Provider<BazImpl>
       field = create()
 
-    private val mainProvider: Provider<Main>
-      field = provider<Provider<Main>, Main>(delegate = create(barA = create(foo = <this>.#fooImplProvider), barB = create(foo = <this>.#fooImplProvider), quxA = create(baz = <this>.#bazImplProvider), quxB = create(baz = <this>.#bazImplProvider)))
+    private val mainProvider: DoubleCheck<*>
+      field = provider<Provider<Main>, Main>(delegate = create(barA = create(foo = <this>.#fooImplProvider), barB = create(foo = <this>.#fooImplProvider), quxA = create(baz = <this>.#bazImplProvider), quxB = create(baz = <this>.#bazImplProvider))) /*as DoubleCheck<*> */
 
     private constructor() /* primary */ {
       super/*Any*/()
@@ -512,7 +512,7 @@ interface AppGraph {
 
     override val main: Main
       override get(): Main {
-        return <this>.#mainProvider.invoke()
+        return <this>.#mainProvider /*as DoubleCheck<Main> */.invoke()
       }
 
   }

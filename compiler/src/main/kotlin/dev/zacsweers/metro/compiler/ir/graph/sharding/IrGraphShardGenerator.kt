@@ -6,6 +6,7 @@ import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.asName
+import dev.zacsweers.metro.compiler.ir.ClassFactory
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.MemberNamer
@@ -14,17 +15,21 @@ import dev.zacsweers.metro.compiler.ir.allocateName
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyContext
 import dev.zacsweers.metro.compiler.ir.graph.CacheSlot
+import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingGraph
 import dev.zacsweers.metro.compiler.ir.graph.PropertyKind
 import dev.zacsweers.metro.compiler.ir.graph.ShardLayout
 import dev.zacsweers.metro.compiler.ir.graph.SwitchingProviderLayout
 import dev.zacsweers.metro.compiler.ir.graph.ensureInitialized
+import dev.zacsweers.metro.compiler.ir.graph.setJvmCacheType
 import dev.zacsweers.metro.compiler.ir.irLazy
+import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.newName
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
+import org.jetbrains.kotlin.ir.builders.declarations.addField
 import org.jetbrains.kotlin.ir.builders.declarations.addProperty
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.declarations.buildClass
@@ -32,12 +37,20 @@ import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrProperty
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
+import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.types.makeNullable
+import org.jetbrains.kotlin.ir.types.starProjectedType
+import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.addChild
 import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
+import org.jetbrains.kotlin.ir.util.isNullable
+import org.jetbrains.kotlin.ir.util.isObject
+import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.name.Name
+import org.jetbrains.kotlin.platform.jvm.isJvm
 
 /**
  * Generates IR for shard classes when graph sharding is enabled.
@@ -192,6 +205,10 @@ internal class IrGraphShardGenerator(
         memberNamer
       }
 
+    // Only localize dispatchers in an unsplit root. Each deferred delegate has a field,
+    // so the delegates also fit whenever the field initializers fit.
+    val localDispatchers = !nested && bindings.isRoot && layout.initializeInConstructor
+
     fun field(type: IrType, hint: String, sharedAcrossShards: Boolean): IrProperty {
       val property = addProperty {
         name = names.allocateName(namer, MemberNamer.Kind.PROVIDER) { hint }.asName()
@@ -214,7 +231,12 @@ internal class IrGraphShardGenerator(
         } else {
           "dispatcher"
         }
-      val dispatcher = field(type, hint, sharedAcrossShards = false)
+      val dispatcher =
+        if (localDispatchers) {
+          null
+        } else {
+          field(type, hint, sharedAcrossShards = false)
+        }
       val cache =
         when {
           group.cacheSize == 0 -> null
@@ -259,17 +281,90 @@ internal class IrGraphShardGenerator(
       }
       key.typeKey.qualifier?.ir?.let { property.addAnnotationCompat(it.deepCopyWithSymbols()) }
 
+      val factory = binding.directConstructorFactory()
+      // A field initializer cannot capture inputs assigned later by a chunked setup method.
+      val direct = layout.initializeInConstructor && binding.onlyValueReads
+      if (direct && factory != null) {
+        val lockType = factory.scopeLockType(binding)
+        if (lockType != null) {
+          val lock = addField(names.newName("scopeLock"), lockType, DescriptorVisibilities.PRIVATE)
+          property.ensureInitialized(PropertyKind.GETTER, binding.typeKey.type)
+          properties[key] = ShardProperty(property, binding, ScopedConstructor(factory, lock))
+          bindings.put(binding.binding.contextualTypeKey, property)
+          continue
+        }
+      }
+
       // Nested accessors can cross shards. JS and KLIB still require private backing fields.
       property.ensureInitialized(
         binding.propertyKind,
         binding.irType,
         backingFieldVisibility = DescriptorVisibilities.PRIVATE,
       )
+
+      if (factory != null) {
+        val doubleCheck = metroSymbols.metroFrameworkSymbols.doubleCheck
+        val cacheType = doubleCheck.typeWith(binding.typeKey.type)
+        property.setJvmCacheType(cacheType, doubleCheck.starProjectedType)
+      }
+
       properties[key] = ShardProperty(property, binding)
       bindings.put(key, property, shardField)
     }
 
+    if (platform.isJvm() && layout.synchronous.dispatcherType != null) {
+      val storageType = metroSymbols.metroProvider.starProjectedType
+      for (entry in layout.synchronous.bindings) {
+        // The prefix of indexed IDs shares one array. Only later IDs have their own fields.
+        if (entry.id < layout.synchronous.cacheSize) {
+          continue
+        }
+
+        val (property, shardBinding) = properties.getValue(entry.contextKey)
+        // Deferred fields hold a DelegateFactory that points to the cache.
+        if (!shardBinding.isScoped || shardBinding.isDeferred) {
+          continue
+        }
+
+        property.setJvmCacheType(shardBinding.irType, storageType)
+      }
+    }
+
     return Shard.Properties(synchronous, suspending, properties)
+  }
+
+  /**
+   * A constructor's Metro factory returns its own factory type, so it can't be a cache.
+   * DoubleCheck.provider always wraps it. Aliases can pass an existing cache through, and
+   * deferred fields hold a DelegateFactory. Set the field type before any getter reads it.
+   */
+  private fun ShardBinding.directConstructorFactory(): ClassFactory.MetroFactory? {
+    if (!platform.isJvm() || propertyKind != PropertyKind.FIELD) {
+      return null
+    }
+    if (!isScoped || isDeferred) {
+      return null
+    }
+    if (switchingId != null || !contextKey.isWrappedInProvider) {
+      return null
+    }
+
+    val constructor = binding as? IrBinding.ConstructorInjected ?: return null
+    return constructor.classFactory as? ClassFactory.MetroFactory
+  }
+
+  /** Only a fresh local factory can double as the binding's monitor. */
+  private fun ClassFactory.MetroFactory.scopeLockType(field: ShardBinding): IrType? {
+    val type = targetConstructor?.parentAsClass ?: return null
+    val result = field.typeKey.type
+    return when {
+      result.isNullable() || result.classOrNull?.owner != type -> null
+      type.isValue || type.isInner -> null
+      field.typeKey.hasTypeArgs || !supportsDirectInvocation(graphClass) -> null
+      field.binding.dependencies.isEmpty() -> irBuiltIns.anyType
+      type.isExternalParent || factoryClass.isObject -> null
+      else -> factoryClass.defaultType.makeNullable()
+    }
   }
 
   private fun IrClass.addReference(name: Name, type: IrType): IrProperty {

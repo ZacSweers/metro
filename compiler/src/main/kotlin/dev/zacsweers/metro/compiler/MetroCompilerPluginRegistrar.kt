@@ -189,6 +189,7 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
     val skipBodies = !isIde && configuration.getBoolean(JVMConfigurationKeys.SKIP_BODIES)
     val extensions =
       MetroExtensionRegistrar(options, compatContext, isIde, headerMode = headerMode || skipBodies)
+    extensions.disableInline = configuration.getBoolean(CommonConfigurationKeys.DISABLE_INLINE)
     val service = MetroCompilerExtension::class.java
     for (extension in ServiceLoader.load(service, service.classLoader) + additionalExtensions) {
       with(extension) { extensions.register() }

@@ -119,15 +119,6 @@ interface AppGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : AppGraph {
-    private val dispatcher: SwitchingProvider
-      field = SwitchingProvider(graph = <this>)
-
-    private val provideStringProvider: Provider<String>
-      field = switchingProvider<String>(dispatcher = <this>.#dispatcher, id = 1)
-
-    private val scopedClassProvider: Provider<ScopedClass>
-      field = switchingProvider<ScopedClass>(dispatcher = <this>.#dispatcher, id = 0)
-
     private class SwitchingProvider : SwitchingProvider {
       private val graph: Impl
         field = graph
@@ -139,13 +130,11 @@ interface AppGraph {
       }
 
       override fun invoke(id: Int): Any? {
-        return { // BLOCK
-          val tmp0_graph: AppGraph.Impl = <this>.#graph
-          when {
-            EQEQ(arg0 = id, arg1 = 0) -> ScopedClass(injectable = tmp0_graph.<get-injectableMembersInjector>(), injectable2 = tmp0_graph.<get-injectableMembersInjector>()) /*as Any? */
-            EQEQ(arg0 = id, arg1 = 1) -> tmp0_graph.provideString() /*as Any? */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-          }
+        val tmp0_graph: AppGraph.Impl = <this>.#graph
+        when {
+          EQEQ(arg0 = id, arg1 = 0) -> return ScopedClass(injectable = tmp0_graph.<get-injectableMembersInjector>(), injectable2 = tmp0_graph.<get-injectableMembersInjector>()) /*as Any? */
+          EQEQ(arg0 = id, arg1 = 1) -> return tmp0_graph.provideString() /*as Any? */
+          else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
         }
       }
 
@@ -155,17 +144,24 @@ interface AppGraph {
       super/*Any*/()
       /* <init>() */
 
+      val tmp0_dispatcher: SwitchingProvider = AppGraph.Impl.SwitchingProvider(graph = <this>)
+      <this>.#provideStringProvider = switchingProvider<String>(dispatcher = tmp0_dispatcher, id = 1)
+      <this>.#scopedClassProvider = switchingProvider<ScopedClass>(dispatcher = tmp0_dispatcher, id = 0)
     }
 
     private val injectableMembersInjector: MembersInjector<Injectable>
       private get(): MembersInjector<Injectable> {
-        return create(string = <this>.#provideStringProvider)
+        return create(string = <this>.#provideStringProvider /*as Provider<String> */)
       }
+
+    private val provideStringProvider: Provider<*>
 
     override val scopedClass: ScopedClass
       override get(): ScopedClass {
-        return <this>.#scopedClassProvider.invoke()
+        return <this>.#scopedClassProvider /*as Provider<ScopedClass> */.invoke()
       }
+
+    private val scopedClassProvider: Provider<*>
 
   }
 

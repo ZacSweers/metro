@@ -368,35 +368,35 @@ interface TestGraph {
       }
 
       private fun init() {
-        <this>.#aProvider = provider<Provider<A>, A>(delegate = create())
-        <this>.#bProvider = provider<Provider<B>, B>(delegate = create(a = <this>.#aProvider))
+        <this>.#aProvider = provider<Provider<A>, A>(delegate = create()) /*as DoubleCheck<*> */
+        <this>.#bProvider = provider<Provider<B>, B>(delegate = create(a = <this>.#aProvider /*as DoubleCheck<A> */)) /*as DoubleCheck<*> */
       }
 
       private fun init2() {
-        <this>.#cProvider = provider<Provider<C>, C>(delegate = create(b = <this>.#bProvider))
-        <this>.#dProvider = provider<Provider<D>, D>(delegate = create(c = <this>.#cProvider))
+        <this>.#cProvider = provider<Provider<C>, C>(delegate = create(b = <this>.#bProvider /*as DoubleCheck<B> */)) /*as DoubleCheck<*> */
+        <this>.#dProvider = provider<Provider<D>, D>(delegate = create(c = <this>.#cProvider /*as DoubleCheck<C> */)) /*as DoubleCheck<*> */
       }
 
-      internal val aProvider: Provider<A>
+      internal val aProvider: DoubleCheck<*>
 
-      internal val bProvider: Provider<B>
+      internal val bProvider: DoubleCheck<*>
 
-      internal val cProvider: Provider<C>
+      internal val cProvider: DoubleCheck<*>
 
-      internal val dProvider: Provider<D>
+      internal val dProvider: DoubleCheck<*>
 
     }
 
     private class Shard2 {
       constructor(graph: Impl) /* primary */ {
         super/*Any*/()
-        <this>.#eProvider = provider<Provider<E>, E>(delegate = create(d = graph.#shard1.#dProvider))
-        <this>.#fProvider = provider<Provider<F>, F>(delegate = create(e = <this>.#eProvider))
+        <this>.#eProvider = provider<Provider<E>, E>(delegate = create(d = graph.#shard1.#dProvider /*as DoubleCheck<D> */)) /*as DoubleCheck<*> */
+        <this>.#fProvider = provider<Provider<F>, F>(delegate = create(e = <this>.#eProvider /*as DoubleCheck<E> */)) /*as DoubleCheck<*> */
       }
 
-      internal val eProvider: Provider<E>
+      internal val eProvider: DoubleCheck<*>
 
-      internal val fProvider: Provider<F>
+      internal val fProvider: DoubleCheck<*>
 
     }
 
@@ -410,7 +410,7 @@ interface TestGraph {
 
     override val f: F
       override get(): F {
-        return <this>.#shard2.#fProvider.invoke()
+        return <this>.#shard2.#fProvider /*as DoubleCheck<F> */.invoke()
       }
 
     internal val shard1: Shard1

@@ -420,12 +420,10 @@ interface AppGraph {
         }
 
         override fun invoke(id: Int): Any? {
-          return { // BLOCK
-            when {
-              EQEQ(arg0 = id, arg1 = 0) -> Three() /*as Any? */
-              EQEQ(arg0 = id, arg1 = 1) -> One() /*as Any? */
-              else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-            }
+          when {
+            EQEQ(arg0 = id, arg1 = 0) -> return Three() /*as Any? */
+            EQEQ(arg0 = id, arg1 = 1) -> return One() /*as Any? */
+            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
           }
         }
 
@@ -440,9 +438,9 @@ interface AppGraph {
 
       private val dispatcher: SwitchingProvider
 
-      internal val oneProvider: Provider<One>
+      internal val oneProvider: Provider<*>
 
-      internal val threeProvider: Provider<Three>
+      internal val threeProvider: Provider<*>
 
     }
 
@@ -458,9 +456,7 @@ interface AppGraph {
         }
 
         override fun invoke(): T {
-          return { // BLOCK
-            Two() /*as T */
-          }
+          return Two() /*as T */
         }
 
       }
@@ -473,7 +469,7 @@ interface AppGraph {
 
       internal val firstAdapter: FirstAdapter
         internal get(): FirstAdapter {
-          return FirstAdapter(one = <this>.#graph.#shard1.#oneProvider.invoke(), two = <this>.#twoProvider.invoke(), three = <this>.#graph.#shard1.#threeProvider.invoke())
+          return FirstAdapter(one = <this>.#graph.#shard1.#oneProvider /*as Provider<One> */.invoke(), two = <this>.#twoProvider.invoke(), three = <this>.#graph.#shard1.#threeProvider /*as Provider<Three> */.invoke())
         }
 
       internal val graph: Impl

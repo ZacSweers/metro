@@ -14,33 +14,31 @@ interface AppGraph {
       }
 
       override fun invoke(id: Int): Any? {
-        return { // BLOCK
-          val tmp0_selector: Int = id.div(other = 2)
-          when {
-            EQEQ(arg0 = tmp0_selector, arg1 = 0) -> <this>.invoke2(id = id)
-            EQEQ(arg0 = tmp0_selector, arg1 = 1) -> <this>.invoke3(id = id)
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-          }
+        val tmp0_selector: Int = id.div(other = 2)
+        when {
+          EQEQ(arg0 = tmp0_selector, arg1 = 0) -> return <this>.invoke2(id = id)
+          EQEQ(arg0 = tmp0_selector, arg1 = 1) -> return <this>.invoke3(id = id)
+          else -> throw unexpectedId(id = id)
         }
       }
 
       private fun invoke2(id: Int): Any? {
-        return { // BLOCK
-          when {
-            EQEQ(arg0 = id, arg1 = 0) -> C() /*as Any? */
-            EQEQ(arg0 = id, arg1 = 1) -> B() /*as Any? */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-          }
+        when {
+          EQEQ(arg0 = id, arg1 = 0) -> return C() /*as Any? */
+          EQEQ(arg0 = id, arg1 = 1) -> return B() /*as Any? */
+          else -> throw unexpectedId(id = id)
         }
       }
 
       private fun invoke3(id: Int): Any? {
-        return { // BLOCK
-          when {
-            EQEQ(arg0 = id, arg1 = 2) -> A() /*as Any? */
-            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-          }
+        when {
+          EQEQ(arg0 = id, arg1 = 2) -> return A() /*as Any? */
+          else -> throw unexpectedId(id = id)
         }
+      }
+
+      private companion fun unexpectedId(id: Int): Throwable {
+        throw error(message = "Unexpected SwitchingProvider id: " + id)
       }
 
     }
@@ -65,24 +63,24 @@ interface AppGraph {
 
     override val a: A
       override get(): A {
-        return <this>.#aProvider.invoke()
+        return <this>.#aProvider /*as Provider<A> */.invoke()
       }
 
-    private val aProvider: Provider<A>
+    private val aProvider: Provider<*>
 
     override val b: B
       override get(): B {
-        return <this>.#bProvider.invoke()
+        return <this>.#bProvider /*as Provider<B> */.invoke()
       }
 
-    private val bProvider: Provider<B>
+    private val bProvider: Provider<*>
 
     override val c: C
       override get(): C {
-        return <this>.#cProvider.invoke()
+        return <this>.#cProvider /*as Provider<C> */.invoke()
       }
 
-    private val cProvider: Provider<C>
+    private val cProvider: Provider<*>
 
     private val dispatcher: SwitchingProvider
 

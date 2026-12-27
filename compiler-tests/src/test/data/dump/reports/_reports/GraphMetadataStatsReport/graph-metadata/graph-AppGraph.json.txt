@@ -69,6 +69,8 @@
     "generateClassesInIr": false,
     "enablePrivateProviderProperties": false,
     "shrinkUnusedBindings": true,
+    "deferJvmAllocation": false,
+    "cacheJvmScopedValues": false,
     "statementsPerInitFun": 2,
     "enableGraphSharding": true,
     "keysPerGraphShard": 4,

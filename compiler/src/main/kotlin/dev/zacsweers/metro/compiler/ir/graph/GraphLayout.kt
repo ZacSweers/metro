@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.ir.graph
 import androidx.collection.IntList
 import androidx.collection.MutableIntList
 import androidx.collection.MutableObjectIntMap
+import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.indexingEnabled
@@ -20,10 +21,10 @@ import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.wrapInSuspendProvider
-import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.suffixIfNot
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.trace
+import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
 import org.jetbrains.kotlin.ir.types.typeWith
@@ -52,7 +53,8 @@ internal class SwitchingProviderLayout(
   val bindings: List<SwitchingBinding>,
   /** Null when each binding keeps its own provider. */
   val dispatcherType: IrType?,
-  val allMemoized: Boolean,
+  /** A mixed dispatcher can also serve one unscoped provider. */
+  val dispatcherBinding: SwitchingBinding?,
   val cacheSize: Int,
 ) {
   val fieldCount: Int
@@ -110,9 +112,20 @@ internal fun ValidationResult.layout(
   val groups = groupByShard(properties)
   val eagerProviderInputs = collector.eagerProviderInputs(groups, node.lifecycleCallbacks)
   val nested = groups.size > 1
+
+  val cacheValues = when {
+    !bindingGraph.tracksScopedReads -> false
+    nested || tracing -> false
+    !bindings.isRoot || node.sourceGraph.kind != ClassKind.INTERFACE -> false
+    node.metroGraphOrFail.typeParameters.isNotEmpty() -> false
+    node.lifecycleCallbacks.isNotEmpty() || node.lifecycleClose != null -> false
+    properties.none { it.isScoped } -> false
+    else -> metro.metroSymbols.scopedConstructor != null && metro.metroSymbols.jvmVolatile != null
+  }
+
   val shards = groups.map { group ->
     val readsGraph = nested && needsGraph(group, bindings, tracing)
-    shardLayout(group, collector, eagerProviderInputs, readsGraph)
+    shardLayout(group, collector, eagerProviderInputs, readsGraph, cacheValues)
   }
 
   return GraphLayout(
@@ -123,6 +136,24 @@ internal fun ValidationResult.layout(
   )
 }
 
+/** Small direct calls let the JVM inline more constructors in each getter. */
+internal fun MetroOptions.directBindingSize(isJvm: Boolean): Int {
+  val configured = maxInlineBindingSize
+  if (configured != null) {
+    return configured
+  }
+
+  return if (isJvm) {
+    scaledBindingSize(112)
+  } else {
+    scaledBindingSize(768)
+  }
+}
+
+/** Every method needs room for at least one binding. */
+private fun MetroOptions.scaledBindingSize(units: Int): Int =
+  (units * functionChunkingFactor).toInt().coerceAtLeast(1)
+
 /** Assign dense IDs after filtering, separately for each generated switch. */
 context(metro: IrMetroContext)
 private fun ValidationResult.shardLayout(
@@ -130,7 +161,9 @@ private fun ValidationResult.shardLayout(
   collector: BindingPropertyCollector,
   eagerProviderInputs: Set<IrTypeKey>,
   needsGraph: Boolean,
+  cacheValues: Boolean,
 ): ShardLayout {
+  val properties = bindings.toMutableList()
   val synchronous = MutableIntList(0)
   val suspending = MutableIntList(0)
 
@@ -142,6 +175,14 @@ private fun ValidationResult.shardLayout(
     }
 
     val binding = property.binding
+    val scopedField = cacheValues && property.isScoped
+    if (scopedField && binding is IrBinding.ConstructorInjected) {
+      if (binding.canBypassFactory() && collector.onlyValueReads(binding.contextualTypeKey)) {
+        properties[index] = property.copy(onlyValueReads = true)
+        continue
+      }
+    }
+
     if (!collector.shouldUseSwitchingProvider(binding, property.propertyKind)) {
       continue
     }
@@ -152,8 +193,6 @@ private fun ValidationResult.shardLayout(
       synchronous += index
     }
   }
-
-  val properties = bindings.toMutableList()
 
   fun layout(indices: IntList, isSuspend: Boolean): SwitchingProviderLayout {
     // Count deferred providers too. They get their memoizer in setDelegate().
@@ -201,10 +240,11 @@ private fun ValidationResult.shardLayout(
       }
     }
 
-    // Sharing saves one allocation for each memoized binding after the first.
+    // A memoized binding can share its dispatcher with any other provider.
     // Even a lone assisted factory uses the dispatcher to build its implementation on first use.
+    val hasPeer = memoizedCount > 0 && dispatch.size > 1
     val needsDispatcher =
-      memoizedCount >= 2 || dispatch.any { it.binding is IrBinding.AssistedFactory }
+      hasPeer || dispatch.any { it.binding is IrBinding.AssistedFactory }
     val canShare = metro.options.enableSwitchingProviders && needsDispatcher
     val dispatcherType =
       when {
@@ -213,12 +253,15 @@ private fun ValidationResult.shardLayout(
         else -> metro.metroSymbols.metroSwitchingProvider.defaultType
       }
 
-    return SwitchingProviderLayout(
-      dispatch,
-      dispatcherType,
-      allMemoized = memoizedCount == indices.size,
-      cacheSize = cacheSize,
-    )
+    // The first unscoped provider needs its final ID after the indexed groups.
+    val dispatcherBinding =
+      if (canShare) {
+        dispatch.firstOrNull { !it.binding.requiresMemoizedProvider() }
+      } else {
+        null
+      }
+
+    return SwitchingProviderLayout(dispatch, dispatcherType, dispatcherBinding, cacheSize)
   }
 
   val syncLayout = layout(synchronous, isSuspend = false)
@@ -378,17 +421,22 @@ private fun ValidationResult.shardBinding(
   val key = binding.typeKey
   val isSuspendBinding = bindingGraph.isSuspend(binding, collectedContextKey)
 
+  val isProviderField = propertyType == PropertyKind.FIELD && isProviderType
   val isProviderGetter = propertyType == PropertyKind.GETTER && isProviderType
   val requiresProviderWrapper = propertyType == PropertyKind.FIELD || isProviderGetter
 
   // A getter returns a suspend provider so its caller can invoke it in a suspend context.
   val usesSuspendProvider = isSuspendBinding && requiresProviderWrapper
   val finalContextKey =
-    if (usesSuspendProvider) {
-      collectedContextKey.wrapInSuspendProvider()
-    } else {
-      collectedContextKey.letIf(isProviderType) { it.wrapInProvider() }
+    when {
+      // Provider fields keep the declared map values even when the lookup key strips their wrappers.
+      isProviderField && binding !is IrBinding.Multibinding ->
+        collectedContextKey.asCanonicalProviderKey(usesSuspendProvider)
+      usesSuspendProvider -> collectedContextKey.wrapInSuspendProvider()
+      isProviderType -> collectedContextKey.wrapInProvider()
+      else -> collectedContextKey
     }
+
   val suffix: String
   val kind: MemberNamer.Kind
   val irType =
@@ -396,7 +444,7 @@ private fun ValidationResult.shardBinding(
       suffix = "Factory"
       kind = MemberNamer.Kind.FACTORY
       binding.classFactory.factoryClass.typeWith()
-    } else if (propertyType == PropertyKind.GETTER || binding is IrBinding.Multibinding) {
+    } else {
       if (isProviderType) {
         suffix =
           if (usesSuspendProvider) {
@@ -410,15 +458,6 @@ private fun ValidationResult.shardBinding(
         kind = MemberNamer.Kind.INSTANCE
       }
       finalContextKey.toIrType()
-    } else if (isSuspendBinding) {
-      // Suspend bindings use SuspendProvider<T> for field storage
-      suffix = "SuspendProvider"
-      kind = MemberNamer.Kind.PROVIDER
-      metro.metroSymbols.metroSuspendProvider.typeWith(key.type)
-    } else {
-      suffix = "Provider"
-      kind = MemberNamer.Kind.PROVIDER
-      metro.metroSymbols.metroProvider.typeWith(key.type)
     }
 
   return ShardBinding(

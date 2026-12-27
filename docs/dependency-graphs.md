@@ -924,7 +924,7 @@ Not all bindings need dedicated provider fields. Metro analyzes the binding grap
 
 **Scoping**: Synchronous scoped bindings (e.g. `@SingleIn`) get a field backed by `DoubleCheck` to ensure lazy, thread-safe instantiation that is a singleton within the enclosing graph. [Scoped suspend bindings](coroutines.md) use `SuspendDoubleCheck` and a coroutine mutex.
 
-**Reference counting**: Unscoped bindings used only once are inlined at their call site. Bindings used two or more times get a reusable provider field to avoid duplicate instantiation logic.
+**Reference counting**: Metro usually inlines an unscoped binding at its only call site. Repeated requests can share a getter or a provider field. Neither caches the unscoped value.
 
 **Alias resolution**: When counting references, Metro follows `@Binds` alias chains to the final implementation. If `Api` binds to `ApiImpl`, references to `Api` count toward `ApiImpl`'s ref count.
 
@@ -963,7 +963,7 @@ class AppGraph$Impl : AppGraph {
 
     | Gradle Extension Property | Gradle/System Property | Compiler Option | Description |
     | ------------------ | --------------- | --------------- | ----------- |
-    | statementsPerInitFun | `metro.statementsPerInitFun` | `statements-per-init-fun` | Max statements per init function (default: `25`) |
+    | statementsPerInitFun | `metro.statementsPerInitFun` | `statements-per-init-fun` | Maximum field initializers or cycle delegate calls per init helper and binding cases per [switch helper](#switching-providers). Use a positive integer. The default is `25` before [scaling](performance.md#function-chunking-factor). |
 
 #### Sharding
 
@@ -996,15 +996,13 @@ Sharding respects required binding initialization order and keeps strongly conne
 
 #### Switching Providers
 
-Switching providers defer binding class initialization until the binding is requested. This can reduce graph initialization time.
-
-This is analogous to Dagger's `fastInit` option.
+Like Dagger's `fastInit`, switching providers can defer class initialization until the first request for a binding. This can reduce graph initialization time.
 
 You should _only_ enable switching providers if you’ve benchmarked them and the difference is worth it. Holding on to an unscoped switching provider keeps its graph or shard alive.
 
-When two or more scoped bindings can use the same switch, they share one dispatcher. Each binding still has its own cache. Metro counts synchronous and [suspend providers](coroutines.md) separately in each [graph shard](#sharding).
+Metro groups eligible bindings by [shard](#sharding) and counts synchronous and [suspend providers](coroutines.md) separately. A group with one binding needs no ID or switch.
 
-A shared dispatcher also holds a reference to its graph or shard. Each scoped provider drops its reference to the dispatcher once it caches its value.
+A scoped binding shares a dispatcher when its group has another binding. An unscoped provider can serve as the dispatcher. Each scoped provider releases its reference to the dispatcher after successful initialization. An [indexed cache](impl-notes/performance.md#indexed-binding-cache) retains the dispatcher for the life of the graph or shard. The dispatcher holds a reference to the graph or shard.
 
 ```kotlin
 // The graph
@@ -1018,13 +1016,19 @@ interface AppGraph {
 
 // Generated structure for a graph with switching providers (factory calls expanded)
 class Impl : AppGraph {
-  private val dispatcher = SwitchingProvider(this)
-  private val provideStringProvider: Provider<String> = DoubleCheck.switchingProvider(dispatcher, 1)
-  private val provideIntProvider: Provider<Int> = DoubleCheck.switchingProvider(dispatcher, 0)
+  private val provideStringProvider: Provider<String>
+  private val provideIntProvider: Provider<Int>
+
+  init {
+    val dispatcher = SwitchingProvider(this)
+    provideStringProvider = DoubleCheck.switchingProvider(dispatcher, 1)
+    provideIntProvider = DoubleCheck.switchingProvider(dispatcher, 0)
+  }
 
   override val stringLength: Int get() = provideIntProvider()
 
-  private class SwitchingProvider(private val graph: Impl) : SwitchingProvider {
+  private class SwitchingProvider(private val graph: Impl) :
+    dev.zacsweers.metro.internal.SwitchingProvider {
     override operator fun invoke(id: Int): Any? = when (id) {
       0 -> graph.provideInt(graph.provideStringProvider())
       1 -> graph.provideString()

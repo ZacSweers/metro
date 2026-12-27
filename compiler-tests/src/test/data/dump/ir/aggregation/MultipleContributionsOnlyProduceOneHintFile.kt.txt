@@ -172,8 +172,8 @@ interface ExampleGraph {
   @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
   @MetroImplMarker
   class Impl : ExampleGraph {
-    private val base1ImplProvider: Provider<Base1Impl>
-      field = provider<Provider<Base1Impl>, Base1Impl>(delegate = create())
+    private val base1ImplProvider: DoubleCheck<*>
+      field = provider<Provider<Base1Impl>, Base1Impl>(delegate = create()) /*as DoubleCheck<*> */
 
     private constructor() /* primary */ {
       super/*Any*/()
@@ -183,17 +183,17 @@ interface ExampleGraph {
 
     override val cacheHolders: Set<Base2>
       override get(): Set<Base2> {
-        return setOf<Base2>(element = <this>.#base1ImplProvider.invoke())
+        return setOf<Base2>(element = <this>.#base1ImplProvider /*as DoubleCheck<Base1Impl> */.invoke())
       }
 
     override val composerPrefs: Base1
       override get(): Base1 {
-        return <this>.#base1ImplProvider.invoke()
+        return <this>.#base1ImplProvider /*as DoubleCheck<Base1Impl> */.invoke()
       }
 
     override val prewarms: Set<Base3>
       override get(): Set<Base3> {
-        return setOf<Base3>(element = <this>.#base1ImplProvider.invoke())
+        return setOf<Base3>(element = <this>.#base1ImplProvider /*as DoubleCheck<Base1Impl> */.invoke())
       }
 
   }

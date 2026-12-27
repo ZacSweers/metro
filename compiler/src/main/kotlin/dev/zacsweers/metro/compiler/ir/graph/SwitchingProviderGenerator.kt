@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
+import dev.zacsweers.metro.compiler.ir.buildBlockBody
 import dev.zacsweers.metro.compiler.ir.canonicalize
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
@@ -15,7 +16,6 @@ import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.generateDefaultConstructorBody
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator
 import dev.zacsweers.metro.compiler.ir.graph.expressions.GraphExpressionGenerator
-import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irGetProperty
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
@@ -23,11 +23,10 @@ import dev.zacsweers.metro.compiler.ir.irTemporaryVariable
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
-import dev.zacsweers.metro.compiler.ir.withIrBuilder
 import dev.zacsweers.metro.compiler.newName
 import org.jetbrains.kotlin.backend.common.lower.irThrow
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
-import org.jetbrains.kotlin.ir.builders.IrBlockBuilder
+import org.jetbrains.kotlin.ir.builders.IrBlockBodyBuilder
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.declarations.addConstructor
 import org.jetbrains.kotlin.ir.builders.declarations.addFunction
@@ -35,7 +34,6 @@ import org.jetbrains.kotlin.ir.builders.declarations.addProperty
 import org.jetbrains.kotlin.ir.builders.declarations.addTypeParameter
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.declarations.buildClass
-import org.jetbrains.kotlin.ir.builders.irBlock
 import org.jetbrains.kotlin.ir.builders.irBranch
 import org.jetbrains.kotlin.ir.builders.irCallConstructor
 import org.jetbrains.kotlin.ir.builders.irConcat
@@ -45,6 +43,7 @@ import org.jetbrains.kotlin.ir.builders.irExprBody
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irImplicitCast
 import org.jetbrains.kotlin.ir.builders.irInt
+import org.jetbrains.kotlin.ir.builders.irReturn
 import org.jetbrains.kotlin.ir.builders.irString
 import org.jetbrains.kotlin.ir.builders.irWhen
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -97,7 +96,7 @@ import org.jetbrains.kotlin.name.Name
 internal class SwitchingProviderGenerator(
   metroContext: IrMetroContext,
   private val graphOrShardClass: IrClass,
-  private val switchingBindings: List<SwitchingBinding>,
+  private val layout: SwitchingProviderLayout,
   private val isSuspend: Boolean,
   private val expressionGeneratorFactory: GraphExpressionGenerator.Factory,
   private val shardExprContext: ReceiverScope,
@@ -132,17 +131,21 @@ internal class SwitchingProviderGenerator(
   data class SwitchingProvider(
     private val irClass: IrClass,
     private val constructor: IrConstructor,
-    val dispatcher: IrProperty?,
+    val dispatcher: PropertyInitializer?,
+    val dispatcherBinding: SwitchingBinding?,
   ) {
-    /**
-     * Mixed groups need an ID field for providers without a cache. The shared instance receives the
-     * ID from its caller, so an accidental call to `invoke()` should fail.
-     */
+    /** A mixed switch stores one provider ID for `invoke()`. Caches supply their own IDs. */
+    context(_: IrMetroContext)
     fun constructShared(
       builder: IrBuilderWithScope,
       graphReceiver: IrValueParameter,
     ): IrExpression =
-      construct(builder, graphReceiver, builder.context.irBuiltIns.anyNType, switchingId = -1)
+      construct(
+        builder,
+        graphReceiver,
+        dispatcherBinding?.binding?.providerValueType() ?: builder.context.irBuiltIns.anyNType,
+        switchingId = dispatcherBinding?.id ?: -1,
+      )
 
     /**
      * Supplies the graph type arguments before the provider's result type. Only classes that
@@ -172,8 +175,10 @@ internal class SwitchingProviderGenerator(
       }
   }
 
-  /** Generates the switching provider nested class for the configured provider flavor. */
-  fun generate(dispatcher: IrProperty?, allMemoized: Boolean): SwitchingProvider {
+  private val switchingBindings = layout.bindings
+
+  /** The same switch can read a dispatcher from a constructor local or a field. */
+  fun generate(dispatcher: PropertyInitializer?): SwitchingProvider {
     val shared = dispatcher != null
     val className =
       if (isSuspend) {
@@ -191,7 +196,7 @@ internal class SwitchingProviderGenerator(
           graphOrShardClass.addChild(this)
         }
     val graphTypeParameters = switchingClass.copyTypeParametersFrom(graphOrShardClass)
-    val dispatcherOnly = shared && allMemoized
+    val dispatcherOnly = shared && layout.dispatcherBinding == null
     val providerResultType =
       if (dispatcherOnly) {
         null
@@ -214,9 +219,7 @@ internal class SwitchingProviderGenerator(
         add(providerType.typeWith(providerResultType))
       }
 
-      if (dispatcher != null) {
-        add(checkNotNull(dispatcher.backingField).type)
-      }
+      layout.dispatcherType?.let { add(it) }
     }
 
     // Binding code and tracing helpers can read the owner even for a single binding.
@@ -253,7 +256,7 @@ internal class SwitchingProviderGenerator(
       switchingClass.remapTypes(remapper)
     }
 
-    return SwitchingProvider(switchingClass, constructor, dispatcher)
+    return SwitchingProvider(switchingClass, constructor, dispatcher, layout.dispatcherBinding)
   }
 
   /** The graph can already have a type parameter named T. */
@@ -317,7 +320,7 @@ internal class SwitchingProviderGenerator(
           args = listOf(irGet(checkNotNull(id))),
         )
 
-      irImplicitCast(result, resultType)
+      irReturn(irImplicitCast(result, resultType))
     }
   }
 
@@ -336,12 +339,15 @@ internal class SwitchingProviderGenerator(
   ): IrSimpleFunction {
     val chunkSize = options.statementsPerInitFun
 
+    val chunked = switchingBindings.size > chunkSize
+    val unexpectedId = if (chunked) { addUnexpectedIdFunction() } else { null }
+
     fun addSwitch(name: Name, bindings: List<SwitchingBinding>): IrSimpleFunction =
       addInvokeMethod(name, resultType, idProperty, shared) { receiver, id ->
-        generateInvokeExpression(bindings, receiver, graphProperty, id, resultType)
+        generateInvokeExpression(bindings, receiver, graphProperty, id, resultType, unexpectedId)
       }
 
-    if (switchingBindings.size <= chunkSize) {
+    if (!chunked) {
       return addSwitch(MetroIds.Names.invoke, switchingBindings)
     }
 
@@ -369,8 +375,8 @@ internal class SwitchingProviderGenerator(
         chunkSize,
         receiver,
         checkNotNull(id),
-        resultType,
         shared,
+        unexpectedId,
       )
     }
   }
@@ -384,7 +390,7 @@ internal class SwitchingProviderGenerator(
     resultType: IrType,
     idProperty: IrProperty?,
     shared: Boolean,
-    buildResult: IrBlockBuilder.(IrValueParameter, IrValueDeclaration?) -> IrExpression,
+    buildResult: IrBlockBodyBuilder.(IrValueParameter, IrValueDeclaration?) -> IrExpression,
   ): IrSimpleFunction {
     val isOverride = methodName == MetroIds.Names.invoke
     val function = addFunction {
@@ -420,35 +426,31 @@ internal class SwitchingProviderGenerator(
         null
       }
 
-    function.body =
-      withIrBuilder(function.symbol) {
-        irExprBodySafe(
-          irBlock(resultType = resultType) {
-            // Hoist `this.id` so the JVM backend lowers dense comparisons to a tableswitch.
-            // Repeated field reads produce a chain of `if_icmpne` instructions.
-            val id =
-              if (idParameter == null && idProperty != null) {
-                createAndAddTemporaryVariable(irGetProperty(irGet(receiver), idProperty), "id")
-              } else {
-                idParameter
-              }
+    function.buildBlockBody {
+      // Hoist `this.id` so the JVM backend lowers dense comparisons to a tableswitch.
+      // Repeated field reads produce a chain of `if_icmpne` instructions.
+      val id =
+        if (idParameter == null && idProperty != null) {
+          createAndAddTemporaryVariable(irGetProperty(irGet(receiver), idProperty), "id")
+        } else {
+          idParameter
+        }
 
-            +buildResult(receiver, id)
-          },
-        )
-      }
+      // Returning from each case avoids a jump to a common return on the JVM.
+      +buildResult(receiver, id)
+    }
 
     return function
   }
 
   /** Generates a `when` expression that routes directly to one binding group. */
-  private fun IrBlockBuilder.generateRoutingWhenExpression(
+  private fun IrBlockBodyBuilder.generateRoutingWhenExpression(
     groupFunctions: List<Pair<Int, IrSimpleFunction>>,
     chunkSize: Int,
     switchingProviderThisReceiver: IrValueParameter,
     id: IrValueDeclaration,
-    resultType: IrType,
     shared: Boolean,
+    unexpectedId: IrSimpleFunction?,
   ): IrExpression {
     val selectorLocal =
       createAndAddTemporaryVariable(
@@ -471,29 +473,27 @@ internal class SwitchingProviderGenerator(
           emptyList()
         }
 
-      branches +=
-        irBranch(
-          condition = irEquals(irGet(selectorLocal), irInt(selector)),
-          result =
-            irInvoke(
-              dispatchReceiver = irGet(switchingProviderThisReceiver),
-              callee = function.symbol,
-              args = args,
-            ),
+      val call =
+        irInvoke(
+          dispatchReceiver = irGet(switchingProviderThisReceiver),
+          callee = function.symbol,
+          args = args,
         )
+      branches += irBranch(irEquals(irGet(selectorLocal), irInt(selector)), irReturn(call))
     }
 
-    branches += irElseBranch(generateUnexpectedIdExpression(irGet(id)))
-    return irWhen(resultType, branches)
+    branches += irElseBranch(generateUnexpectedIdExpression(irGet(id), unexpectedId))
+    return irWhen(irBuiltIns.unitType, branches)
   }
 
   /** A provider can skip dispatch only when it has a single binding across all chunks. */
-  private fun IrBlockBuilder.generateInvokeExpression(
+  private fun IrBlockBodyBuilder.generateInvokeExpression(
     bindings: List<SwitchingBinding>,
     switchingProviderThisReceiver: IrValueParameter,
     graphProperty: IrProperty,
     id: IrValueDeclaration?,
     resultType: IrType,
+    unexpectedId: IrSimpleFunction?,
   ): IrExpression {
     // A no-argument constructor can run without reading the graph. Keep a lone graph
     // read inside its branch so the other branches can still skip the field access.
@@ -524,16 +524,16 @@ internal class SwitchingProviderGenerator(
     // Even a one-binding chunk needs to reject unexpected IDs.
     val expression =
       if (id == null) {
-        result(bindings.single())
+        irReturn(result(bindings.single()))
       } else {
         val branches = ArrayList<IrBranch>(bindings.size + 1)
         for (binding in bindings) {
           val condition = irEquals(irGet(id), irInt(binding.id))
-          branches += irBranch(condition, result(binding))
+          branches += irBranch(condition, irReturn(result(binding)))
         }
 
-        branches += irElseBranch(generateUnexpectedIdExpression(irGet(id)))
-        irWhen(resultType, branches)
+        branches += irElseBranch(generateUnexpectedIdExpression(irGet(id), unexpectedId))
+        irWhen(irBuiltIns.unitType, branches)
       }
 
     if (graphLocal != null && graphLocal.isInitialized()) {
@@ -543,8 +543,30 @@ internal class SwitchingProviderGenerator(
     return expression
   }
 
-  private fun IrBuilderWithScope.generateUnexpectedIdExpression(id: IrExpression): IrExpression {
-    val className = if (isSuspend) "SwitchingSuspendProvider" else "SwitchingProvider"
+  /** The router and its chunks share one error path for the ID supplied by the caller. */
+  private fun IrClass.addUnexpectedIdFunction(): IrSimpleFunction {
+    val function =
+      addFunction(
+        "unexpectedId",
+        // A Nothing return adds a KotlinNothingValueException stub at each JVM call site.
+        irBuiltIns.throwableType,
+        visibility = DescriptorVisibilities.PRIVATE,
+        isStatic = true,
+      )
+    val id = function.addValueParameter("id", irBuiltIns.intType)
+    function.buildBlockBody { +generateUnexpectedIdExpression(irGet(id), null) }
+    return function
+  }
+
+  private fun IrBuilderWithScope.generateUnexpectedIdExpression(
+    id: IrExpression,
+    unexpectedId: IrSimpleFunction?,
+  ): IrExpression {
+    if (unexpectedId != null) {
+      return irThrow(irInvoke(callee = unexpectedId.symbol, args = listOf(id)))
+    }
+
+    val className = if (isSuspend) { "SwitchingSuspendProvider" } else { "SwitchingProvider" }
     val errorString = irConcat()
     errorString.addArgument(irString("Unexpected $className id: "))
     errorString.addArgument(id)

@@ -18,21 +18,17 @@ interface AppGraph {
         }
 
         override fun invoke(): T {
-          return { // BLOCK
-            val tmp0_id: Int = <this>.#id
-            <this>.invoke(id = tmp0_id) /*as T */
-          }
+          val tmp0_id: Int = <this>.#id
+          return <this>.invoke(id = tmp0_id) /*as T */
         }
 
         override fun invoke(id: Int): Any? {
-          return { // BLOCK
-            val tmp0_graph: AppGraph.Impl.Shard1 = <this>.#graph
-            when {
-              EQEQ(arg0 = id, arg1 = 0) -> Request(client = tmp0_graph.#clientProvider.invoke()) /*as Any? */
-              EQEQ(arg0 = id, arg1 = 1) -> Client(host = tmp0_graph.#hostProvider.invoke()) /*as Any? */
-              EQEQ(arg0 = id, arg1 = 2) -> Host() /*as Any? */
-              else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-            }
+          val tmp0_graph: AppGraph.Impl.Shard1 = <this>.#graph
+          when {
+            EQEQ(arg0 = id, arg1 = 0) -> return Request(client = tmp0_graph.#clientProvider /*as Provider<Client> */.invoke()) /*as Any? */
+            EQEQ(arg0 = id, arg1 = 1) -> return Client(host = tmp0_graph.#hostProvider /*as Provider<Host> */.invoke()) /*as Any? */
+            EQEQ(arg0 = id, arg1 = 2) -> return Host() /*as Any? */
+            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
           }
         }
 
@@ -45,20 +41,20 @@ interface AppGraph {
       }
 
       private fun init() {
-        <this>.#dispatcher = SwitchingProvider<Any?>(graph = <this>, id = -1)
+        <this>.#dispatcher = SwitchingProvider<Request>(graph = <this>, id = 0)
         <this>.#hostProvider = switchingProvider<Host>(dispatcher = <this>.#dispatcher, id = 2)
         <this>.#clientProvider = switchingProvider<Client>(dispatcher = <this>.#dispatcher, id = 1)
       }
 
       private fun init2() {
-        <this>.#requestProvider = SwitchingProvider<Request>(graph = <this>, id = 0)
+        <this>.#requestProvider = <this>.#dispatcher /*as Provider<Request> */
       }
 
-      internal val clientProvider: Provider<Client>
+      internal val clientProvider: Provider<*>
 
       private val dispatcher: SwitchingProvider
 
-      internal val hostProvider: Provider<Host>
+      internal val hostProvider: Provider<*>
 
       internal val requestProvider: Provider<Request>
 
@@ -76,13 +72,11 @@ interface AppGraph {
         }
 
         override fun invoke(id: Int): Any? {
-          return { // BLOCK
-            val tmp0_graph: AppGraph.Impl.Shard2 = <this>.#graph
-            when {
-              EQEQ(arg0 = id, arg1 = 0) -> Owner(session = tmp0_graph.#sessionProvider.invoke()) /*as Any? */
-              EQEQ(arg0 = id, arg1 = 1) -> Session(request = tmp0_graph.#graph.#shard1.#requestProvider, owner = lazy<Provider<Owner>, Owner>(provider = tmp0_graph.#ownerProvider)) /*as Any? */
-              else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
-            }
+          val tmp0_graph: AppGraph.Impl.Shard2 = <this>.#graph
+          when {
+            EQEQ(arg0 = id, arg1 = 0) -> return Owner(session = tmp0_graph.#sessionProvider.invoke()) /*as Any? */
+            EQEQ(arg0 = id, arg1 = 1) -> return Session(request = tmp0_graph.#graph.#shard1.#requestProvider, owner = lazy<Provider<Owner>, Owner>(provider = tmp0_graph.#ownerProvider /*as Provider<Owner> */)) /*as Any? */
+            else -> throw error(message = "Unexpected SwitchingProvider id: " + id)
           }
         }
 
@@ -101,7 +95,7 @@ interface AppGraph {
 
       internal val graph: Impl
 
-      internal val ownerProvider: Provider<Owner>
+      internal val ownerProvider: Provider<*>
 
       internal val sessionProvider: Provider<Session>
 
@@ -117,7 +111,7 @@ interface AppGraph {
 
     override val owner: Provider<Owner>
       override get(): Provider<Owner> {
-        return <this>.#shard2.#ownerProvider
+        return <this>.#shard2.#ownerProvider /*as Provider<Owner> */
       }
 
     internal val shard1: Shard1
