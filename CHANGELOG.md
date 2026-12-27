@@ -120,6 +120,7 @@ Changelog
 - **[IR/IC]** Recompile graphs when the type of an injected method parameter changes in another module. Kotlin 2.4.0 and later also detect changes to qualifier arguments.
 - **[IR/IC]** Recompile graphs when a constructor parameter with a default value gains or loses a matching binding.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
+- **[Runtime]** If an `@IntoSet` provider modifies an `@ElementsIntoSet` collection, `Provider<Set<T>>` and traced reads now include those changes, just like direct set requests.
 - **[IDEA]** Resolve contribution priorities using the declaring module's Anvil settings and the priorities recorded on compiled bindings.
 - **[IDEA]** Fix missing bindings from compiled libraries that use `generateContributionProviders`, including bindings for internal implementations.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
