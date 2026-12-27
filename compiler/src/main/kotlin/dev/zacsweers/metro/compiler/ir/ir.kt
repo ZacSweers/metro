@@ -2924,62 +2924,47 @@ internal fun IrDeclarationWithVisibility.isVisibleAsInternalTo(
   }
 }
 
-private fun IrDeclarationWithVisibility.isPackagePrivateIsh(): Boolean {
-  if (isFromJava()) {
-    when (visibility) {
-      JavaDescriptorVisibilities.PACKAGE_VISIBILITY,
-      JavaDescriptorVisibilities.PROTECTED_AND_PACKAGE,
-      JavaDescriptorVisibilities.PROTECTED_STATIC_VISIBILITY -> return true
-    }
-  }
-  return false
-}
-
+/** Graph code must be able to access the declaration from the generated implementation. */
 context(_: IrAnnotationContext)
 internal fun IrDeclarationWithVisibility.isVisibleTo(other: IrDeclarationWithVisibility): Boolean {
-  if (isPackagePrivateIsh()) {
-    return object : IrDeclarationWithVisibility by this {
-        override var visibility: DescriptorVisibility = DescriptorVisibilities.PROTECTED
-      }
-      .isVisibleTo(other)
-  } else if (other.isPackagePrivateIsh()) {
-    return isVisibleTo(
-      object : IrDeclarationWithVisibility by other {
-        override var visibility: DescriptorVisibility = DescriptorVisibilities.PROTECTED
-      },
-    )
+  // Kotlin treats Java package visibility as effectively private. Check the package first.
+  // A JVM cast checks access to the nested class itself. A graph in the same package can
+  // cast to that class even if its enclosing class is private in Java source.
+  if (visibility == JavaDescriptorVisibilities.PACKAGE_VISIBILITY) {
+    return getPackageFragment().packageFqName == other.getPackageFragment().packageFqName
   }
-  if (isEffectivelyPrivate() || isEffectivelyInlineOnly()) return false
+
+  if (isEffectivelyPrivate() || isEffectivelyInlineOnly()) {
+    return false
+  }
+
   return when (visibility) {
-    JavaDescriptorVisibilities.PACKAGE_VISIBILITY,
-    JavaDescriptorVisibilities.PROTECTED_AND_PACKAGE,
-    JavaDescriptorVisibilities.PROTECTED_STATIC_VISIBILITY -> true
     DescriptorVisibilities.PUBLIC -> true
-    DescriptorVisibilities.PROTECTED -> {
-      // Protected members are visible to the same class or subclasses or same package
-
-      if (
-        visibility.visibleFromPackage(
-          other.getPackageFragment().packageFqName,
-          getPackageFragment().packageFqName,
-        )
-      ) {
-        true
-      } else {
-
-        val protectedMemberClass = (this as? IrDeclaration)?.parent as? IrClass ?: return false
-        val accessingClass = (other as? IrDeclaration)?.parent as? IrClass ?: return false
-
-        // Check if accessingClass is the same as or a subclass of protectedMemberClass
-        var current: IrClass? = accessingClass
-        while (current != null) {
-          if (current.classId == protectedMemberClass.classId) return true
-          current = current.superClass
-        }
-        false
-      }
-    }
     DescriptorVisibilities.INTERNAL -> isVisibleAsInternal(other.file)
+    JavaDescriptorVisibilities.PROTECTED_AND_PACKAGE,
+    JavaDescriptorVisibilities.PROTECTED_STATIC_VISIBILITY,
+    DescriptorVisibilities.PROTECTED -> {
+      if (getPackageFragment().packageFqName == other.getPackageFragment().packageFqName) {
+        return true
+      }
+
+      // Graph calls use the declaring type as the receiver. A protected call needs a subclass
+      // receiver, and constructing a new instance can't use subclass access either.
+      if (this is IrFunction) {
+        return false
+      }
+
+      // Protected types are visible to the declaring class and its subclasses.
+      val owner = parent as? IrClass ?: return false
+      var current = other.parent as? IrClass
+      while (current != null) {
+        if (current.classId == owner.classId) {
+          return true
+        }
+        current = current.superClass
+      }
+      false
+    }
     else -> false
   }
 }
