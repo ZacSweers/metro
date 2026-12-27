@@ -1,0 +1,8 @@
+Ldev/zacsweers/metrox/viewmodel/ManualViewModelAssistedFactory;
+Ldev/zacsweers/metrox/viewmodel/MetroViewModelFactory;
+SPLdev/zacsweers/metrox/viewmodel/MetroViewModelFactory;-><init>()V
+SPLdev/zacsweers/metrox/viewmodel/MetroViewModelFactory;->create(Lkotlin/reflect/KClass;Landroidx/lifecycle/viewmodel/CreationExtras;)Landroidx/lifecycle/ViewModel;
+SPLdev/zacsweers/metrox/viewmodel/MetroViewModelFactory;->createManuallyAssistedFactory(Lkotlin/reflect/KClass;)Lkotlin/jvm/functions/Function0;
+SPLdev/zacsweers/metrox/viewmodel/MetroViewModelFactory;->getAssistedFactoryProviders()Ljava/util/Map;
+Ldev/zacsweers/metrox/viewmodel/MetroViewModelMultibindings;
+Ldev/zacsweers/metrox/viewmodel/ViewModelGraph;
