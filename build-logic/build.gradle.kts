@@ -10,6 +10,7 @@ kotlin { jvmToolchain(libs.versions.jdk.get().toInt()) }
 dependencies {
   compileOnly(libs.kotlin.gradlePlugin)
   compileOnly(libs.android.gradlePlugin)
+  compileOnly(libs.plugins.baselineProfile.get().run { "$pluginId:$pluginId.gradle.plugin:$version" })
   implementation(
     libs.plugins.mavenPublish.get().run { "$pluginId:$pluginId.gradle.plugin:$version" },
   )
