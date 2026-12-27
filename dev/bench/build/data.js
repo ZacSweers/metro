@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798311198792,
+  "lastUpdate": 1798338658288,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32424,6 +32424,62 @@ window.BENCHMARK_DATA = {
             "value": 18259.278,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +2.82%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "dbd381e0~1",
+          "message": "[before] Reuse assisted factory instances (#3350)",
+          "timestamp": "2026-12-27T01:29:49Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/dbd381e01f96e9a47f0d549ee60a62a9f80fcc40"
+        },
+        "date": 1798338658288,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20506.072,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "dbd381e01f96e9a47f0d549ee60a62a9f80fcc40",
+          "message": "[after] Reuse assisted factory instances (#3350)",
+          "timestamp": "2026-12-27T01:29:49Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/dbd381e01f96e9a47f0d549ee60a62a9f80fcc40"
+        },
+        "date": 1798338658289,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 21166.624,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +3.22%"
           }
         ]
       }

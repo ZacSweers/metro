@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798311198645,
+  "lastUpdate": 1798338658069,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -32424,6 +32424,62 @@ window.BENCHMARK_DATA = {
             "value": 0.09022721434261496,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: +2.14%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "dbd381e0~1",
+          "message": "[before] Reuse assisted factory instances (#3350)",
+          "timestamp": "2026-12-27T01:29:49Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/dbd381e01f96e9a47f0d549ee60a62a9f80fcc40"
+        },
+        "date": 1798338658069,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06224410185620558,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "dbd381e01f96e9a47f0d549ee60a62a9f80fcc40",
+          "message": "[after] Reuse assisted factory instances (#3350)",
+          "timestamp": "2026-12-27T01:29:49Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/dbd381e01f96e9a47f0d549ee60a62a9f80fcc40"
+        },
+        "date": 1798338658070,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06335972982394175,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +1.79%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
