@@ -37,7 +37,7 @@ public fun interface SwitchingProvider {
  * the provider so both requests see the same value.
  */
 internal class DoubleCheckSwitchingProvider<T>(dispatcher: SwitchingProvider, private val id: Int) :
-  MemoizingProvider<T, SwitchingProvider>(dispatcher) {
+  MemoizingProvider<T>() {
   private var dispatcher: SwitchingProvider? = dispatcher
 
   override val value: T

@@ -26,8 +26,7 @@ internal val UNINITIALIZED = Any()
  *
  * [DoubleCheck] and the Dagger and Guice adapters use this specialization of [MemoizingProvider].
  */
-public abstract class BaseDoubleCheck<T>(provider: Provider<T>) :
-  MemoizingProvider<T, Provider<T>>(provider) {
+public abstract class BaseDoubleCheck<T>(provider: Provider<T>) : MemoizingProvider<T>() {
   private var provider: Provider<T>? = provider
 
   override val value: T
@@ -44,9 +43,7 @@ public abstract class BaseDoubleCheck<T>(provider: Provider<T>) :
  *
  * Ported from Dagger's `DoubleCheck` with modifications for KMP support.
  */
-// Keep the constructor signature for binary compatibility.
-public sealed class MemoizingProvider<T, D : Any>(@Suppress("UNUSED_PARAMETER") delegate: D) :
-  DoubleCheckInitGuard(), Provider<T>, Lazy<T> {
+public sealed class MemoizingProvider<T> : DoubleCheckInitGuard(), Provider<T>, Lazy<T> {
   @Volatile private var _value: Any? = UNINITIALIZED
 
   // Inline the delegate call so a switching provider doesn't need a lambda to capture its ID.
