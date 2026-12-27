@@ -28,12 +28,12 @@ internal class GenericTypeParameter(
 )
 
 /**
- * The session-free view of a generic provider or binds declaration that the derived stage needs.
+ * The session-free view of a generic provider, alias or contributed class.
  *
  * The declaration's [KaBinding.typeKey] is the pattern. Its type parameters are the variables.
- * [providerName] is the fully qualified function name that diagnostics show. [isEnabled] is false
- * when the declaring source module disables derived bindings. The compiler plugin's own FIR check
- * flags those declarations, so resolution ignores them.
+ * [providerName] is the fully qualified declaration name that diagnostics show. [isEnabled] is
+ * false when the declaring source module disables derived bindings. The compiler plugin's own FIR
+ * check flags those declarations, so resolution ignores them.
  */
 internal class GenericBindingSignature(
   val typeParameters: List<GenericTypeParameter>,
@@ -477,6 +477,11 @@ private fun KaBinding.instantiate(
 internal fun KaBinding.isAlphaEquivalentTo(other: KaBinding): Boolean {
   val signature = genericSignature ?: return false
   val otherSignature = other.genericSignature ?: return false
+
+  // A declaration being edited can have unused type parameters that the pattern can't infer.
+  if (signature.typeParameters.size != otherSignature.typeParameters.size) {
+    return false
+  }
 
   if (typeKey.qualifier?.identity != other.typeKey.qualifier?.identity) {
     return false
