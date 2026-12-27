@@ -39,7 +39,14 @@ internal fun WrappedType.Provider<IrType>.needsAccessorAdapter(
 }
 
 /** All reads of a binding use the same slot, including requests through an alias. */
-internal class CacheSlot(val index: Int, val storesProvider: Boolean)
+internal class CacheSlot(val index: Int, kind: Kind) {
+  enum class Kind {
+    VALUE,
+    PROVIDER,
+  }
+
+  val storesProvider = kind == Kind.PROVIDER
+}
 
 /**
  * Represents a binding property along with the contextual type key it was stored under. This allows

@@ -455,7 +455,8 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       name = "indexed-binding-cache",
       defaultValue = IndexedBindingCacheMode.NONE,
       valueDescription = IndexedBindingCacheMode.entries.joinToString("|") { it.cliValue },
-      description = "Cache scoped values or providers by ID. Requires enable-switching-providers.",
+      description =
+        "Cache eligible scoped values or providers by ID. Has no effect when switching providers are disabled.",
       valueMapper = IndexedBindingCacheMode::parse,
     ),
   ),

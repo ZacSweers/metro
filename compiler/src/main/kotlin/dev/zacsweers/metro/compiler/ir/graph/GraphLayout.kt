@@ -5,9 +5,9 @@ package dev.zacsweers.metro.compiler.ir.graph
 import androidx.collection.IntList
 import androidx.collection.MutableIntList
 import androidx.collection.MutableObjectIntMap
-import dev.zacsweers.metro.compiler.IndexedBindingCacheMode
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.decapitalizeUS
+import dev.zacsweers.metro.compiler.indexingEnabled
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
@@ -144,7 +144,7 @@ private fun ValidationResult.shardLayout(
       continue
     }
 
-    if (bindingGraph.isSuspend(binding, property.contextKey)) {
+    if (property.contextKey.isWrappedInSuspendProvider) {
       suspending += index
     } else {
       synchronous += index
@@ -159,59 +159,42 @@ private fun ValidationResult.shardLayout(
     val threshold = metro.options.indexedBindingCacheThreshold
     val dispatch = ArrayList<SwitchingBinding>(indices.size)
 
-    fun assignId(index: Int, slot: CacheSlot? = null) {
+    fun assignId(index: Int, kind: CacheSlot.Kind? = null) {
       val id = dispatch.size
       val property = bindings[index]
-      properties[index] = property.copy(switchingId = id, cacheSlot = slot)
+      properties[index] = property.copy(switchingId = id, cacheSlotKind = kind)
       dispatch += SwitchingBinding(id, property.binding, property.contextKey)
     }
 
-    // Count the groups separately so providers can't push a small value cache over the threshold.
-    fun indexGroup(group: IntList, storesProvider: Boolean) {
-      if (group.size < threshold) {
-        return
-      }
-
-      // A provider-only array saves no allocations if the graph fills every slot at startup.
-      val providerOnly = storesProvider && dispatch.isEmpty()
-      if (providerOnly) {
-        val hasLazyProvider = group.any { bindings[it].typeKey !in eagerProviderInputs }
-        if (!hasLazyProvider) {
-          return
-        }
-      }
-
-      group.forEach { index ->
-        assignId(index, CacheSlot(dispatch.size, storesProvider))
-      }
-    }
-
     // Indexed bindings get consecutive IDs from zero. The fields keep their initialization order.
-    val mode = metro.options.indexedBindingCache
-    val canIndex = metro.options.enableSwitchingProviders && mode != IndexedBindingCacheMode.NONE
-    if (canIndex && memoizedCount >= threshold) {
+    if (metro.options.indexingEnabled && memoizedCount >= threshold) {
       val values = MutableIntList(0)
       val providers = MutableIntList(0)
       indices.forEach { index ->
-        val binding = bindings[index].binding
-        if (!collector.canIndex(binding)) {
-          return@forEach
-        }
-
-        if (!collector.needsProviderSlot(binding)) {
-          values += index
-        } else if (mode == IndexedBindingCacheMode.ALL) {
-          providers += index
+        when (collector.cacheSlotKind(bindings[index])) {
+          CacheSlot.Kind.VALUE -> values += index
+          CacheSlot.Kind.PROVIDER -> providers += index
+          null -> Unit
         }
       }
 
-      indexGroup(values, storesProvider = false)
-      indexGroup(providers, storesProvider = true)
+      // Count the groups separately so providers can't push a small value cache over the threshold.
+      if (values.size >= threshold) {
+        values.forEach { assignId(it, CacheSlot.Kind.VALUE) }
+      }
+
+      // A provider-only array saves no allocations if the graph fills every slot at startup.
+      if (providers.size >= threshold) {
+        val hasValueSlots = dispatch.isNotEmpty()
+        if (hasValueSlots || providers.any { bindings[it].typeKey !in eagerProviderInputs }) {
+          providers.forEach { assignId(it, CacheSlot.Kind.PROVIDER) }
+        }
+      }
     }
 
     val cacheSize = dispatch.size
     indices.forEach { index ->
-      if (properties[index].cacheSlot == null) {
+      if (properties[index].switchingId == null) {
         assignId(index)
       }
     }
@@ -236,7 +219,7 @@ private fun ValidationResult.shardLayout(
   val syncLayout = layout(synchronous, isSuspend = false)
   val suspendLayout = layout(suspending, isSuspend = true)
   val bindingFields = properties.count {
-    it.propertyKind == PropertyKind.FIELD && it.cacheSlot == null
+    it.propertyKind == PropertyKind.FIELD && it.cacheSlotKind == null
   }
   val fieldCount = bindingFields + syncLayout.fieldCount + suspendLayout.fieldCount
 

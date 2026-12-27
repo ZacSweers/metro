@@ -225,9 +225,13 @@ private constructor(
       if (property != null) {
         val slot = property.cacheSlot
         if (slot != null && !slot.storesProvider) {
-          check(accessType == AccessType.INSTANCE) {
-            "Indexed binding requested as a provider: $key"
+          if (accessType != AccessType.INSTANCE) {
+            reportCompilerBug(
+              "Graph ${node.typeKey} requested $accessType for $key in value slot ${slot.index}. " +
+                "The binding collector expected only direct reads.",
+            )
           }
+
           return generatePropertyAccess(property)
         }
 
@@ -1904,7 +1908,7 @@ private constructor(
         }
 
       if (child == null) {
-        +transform(receiverScope.read(thisReceiver, bindingProperty, owner))
+        +transform(generatePropertyAccess(bindingProperty, owner))
       } else {
         +transform(irCreateExtension(child, owner, isSuspendCreator = true))
       }
@@ -1913,8 +1917,10 @@ private constructor(
 
   /** Accesses a binding locally or through the ancestor graph that owns it. */
   context(scope: IrBuilderWithScope)
-  private fun generatePropertyAccess(property: BindingProperty): IrExpression {
-    val ancestor = property.ownerGraphKey?.let { ancestorGraphAccess(it) }
+  private fun generatePropertyAccess(
+    property: BindingProperty,
+    ancestor: IrExpression? = property.ownerGraphKey?.let { ancestorGraphAccess(it) },
+  ): IrExpression {
     val read = receiverScope.read(thisReceiver, property, ancestor)
     val slot = property.cacheSlot ?: return read
 

@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.getAndAdd
 import dev.zacsweers.metro.compiler.graph.GraphLifecyclePhase
 import dev.zacsweers.metro.compiler.graph.WrappedType
+import dev.zacsweers.metro.compiler.indexingEnabled
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
@@ -124,11 +125,9 @@ internal class BindingPropertyCollector(
    */
   private val nodes = HashMap<IrContextualTypeKey, Node>(INITIAL_VALUE)
   private val chunkedCollections = mutableSetOf<IrContextualTypeKey>()
-  private val indexingEnabled =
-    metroContext.options.enableSwitchingProviders &&
-      metroContext.options.indexedBindingCache != IndexedBindingCacheMode.NONE
   private val indexesProviders =
-    indexingEnabled && metroContext.options.indexedBindingCache == IndexedBindingCacheMode.ALL
+    metroContext.options.indexingEnabled &&
+      metroContext.options.indexedBindingCache == IndexedBindingCacheMode.ALL
   private var inlineFactoryInputs: Set<IrTypeKey> = emptySet()
 
   /**
@@ -305,32 +304,44 @@ internal class BindingPropertyCollector(
     }
 
   /**
-   * Only scoped bindings can share the cache. Child graphs and deferred cycles still need a
-   * property they can reference directly.
+   * Returns the slot this binding can use, or null if it needs its own field. Only scoped bindings
+   * can share the cache. A cycle delegate still needs a field for setDelegate().
    */
-  fun canIndex(binding: IrBinding): Boolean {
-    val key = binding.typeKey
-    if (!binding.isScoped() || key in deferredTypes) {
-      return false
+  fun cacheSlotKind(property: ShardBinding): CacheSlot.Kind? {
+    if (!property.isScoped || property.isDeferred) {
+      return null
     }
 
+    // A child graph needs a stable property to read even when it requests an alias.
+    val key = property.typeKey
     if (key in reservedContextKeysByType || key in childReadAliasTargets) {
-      return false
+      return null
     }
 
+    // Keep the entry provider that a set or map factory uses for a scoped @Provides contribution.
+    val binding = property.binding
     if (binding is IrBinding.Provided && binding.isIntoMultibinding) {
-      return false
+      return null
     }
 
-    // A slot can't defer allocation if the graph constructor already needs the provider.
-    val node = nodes[binding.nodeKey()] ?: return false
-    return !node.hasEagerAdapter
+    // An adapter already needs the provider at startup. Keep its field even in a mixed switch.
+    val node = nodes[binding.nodeKey()] ?: return null
+    if (node.hasEagerAdapter) {
+      return null
+    }
+
+    // An inline factory can take a provider even when its constructor takes a plain value.
+    val valueOnly = node.scalarRefCount > 0 && node.factoryRefCount == 0
+    return when {
+      valueOnly && key !in inlineFactoryInputs -> CacheSlot.Kind.VALUE
+      indexesProviders -> CacheSlot.Kind.PROVIDER
+      else -> null
+    }
   }
 
   /**
-   * Stored factories and map entries capture their providers during graph construction. A switch
-   * reads its inputs only when called. Check the final fields because sharding can inline a shared
-   * assisted target.
+   * Finds the providers that stored factories and graph init callbacks request at startup. Check
+   * the final fields because sharding can inline a shared assisted target.
    */
   fun eagerProviderInputs(
     shards: List<List<ShardBinding>>,
@@ -340,75 +351,104 @@ internal class BindingPropertyCollector(
       return emptySet()
     }
 
-    return buildSet {
-      for (callback in callbacks) {
-        if (callback.phase == GraphLifecyclePhase.INIT) {
-          callback.parameters.mapNotNullTo(this) { graph.findAliasTarget(it.key.typeKey)?.typeKey }
+    val providers = ArrayDeque<IrContextualTypeKey>()
+    val fields = mutableSetOf<IrTypeKey>()
+    for (shard in shards) {
+      for (property in shard) {
+        if (property.propertyKind != PropertyKind.FIELD || property.isConvertedProvider) {
+          continue
         }
-      }
 
-      for (shard in shards) {
-        for (property in shard) {
-          if (property.propertyKind != PropertyKind.FIELD || property.isConvertedProvider) {
-            continue
-          }
-
-          val binding = property.binding
-          if (!shouldUseSwitchingProvider(binding, property.propertyKind)) {
-            binding.dependencies.mapNotNullTo(this) { graph.findAliasTarget(it.typeKey)?.typeKey }
-          }
+        fields += property.typeKey
+        if (!shouldUseSwitchingProvider(property.binding, property.propertyKind)) {
+          providers.addAll(property.binding.providerInputs)
         }
       }
     }
-  }
 
-  /** A factory can need a provider even for a plain value parameter. Check the final counts. */
-  fun needsProviderSlot(binding: IrBinding): Boolean {
-    val node = nodes.getValue(binding.nodeKey())
-    val valueOnly = node.scalarRefCount > 0 && node.factoryRefCount == 0
-    return !valueOnly || binding.typeKey in inlineFactoryInputs
+    // Resolve plain callback arguments first. They can invoke a provider that a factory holds.
+    val values = ArrayDeque<IrContextualTypeKey>()
+    for (callback in callbacks) {
+      if (callback.phase == GraphLifecyclePhase.INIT) {
+        callback.parameters.mapTo(values) { it.key }
+      }
+    }
+
+    val eager = mutableSetOf<IrTypeKey>()
+    while (values.isNotEmpty()) {
+      val request = values.removeFirst()
+      if (request.requiresProviderInstance) {
+        providers.add(request)
+        continue
+      }
+
+      val binding = graph.findAliasTarget(request.typeKey) ?: continue
+      if (eager.add(binding.typeKey)) {
+        values.addAll(binding.dependencies)
+      }
+    }
+
+    // A stored switching provider reads its inputs only when called.
+    return collectProviderInputs(providers, eager) { it.typeKey in fields }
   }
 
   /**
-   * A constructor with injected members still calls its factory for a plain value request. Depth
-   * limiting can also add a suspend provider getter after we count references. Follow these
-   * factories through their inline arguments to the fields they need as providers. Changing the
-   * reference counts here would force unscoped inputs into fields too.
+   * Some inline expressions need providers after we've counted references. Changing the counts
+   * would force unscoped inputs into fields too. Follow the factories to the providers they read.
    */
   private fun collectInlineFactoryInputs(
     properties: Map<IrContextualTypeKey, CollectedProperty>,
   ): Set<IrTypeKey> {
-    val inputs = mutableSetOf<IrTypeKey>()
-    val factories = ArrayDeque<IrBinding>()
+    val inputs = ArrayDeque<IrContextualTypeKey>()
     for (node in nodes.values) {
       val binding = node.binding
-      if (binding is IrBinding.ConstructorInjected && !binding.canBypassFactory()) {
-        factories.add(binding)
+
+      // Constructors with injected members use their factory even for a value request.
+      val usesFactory = binding is IrBinding.ConstructorInjected && !binding.canBypassFactory()
+
+      // Tracing builds even a plain set or map through a factory so it can trace each entry.
+      val tracesEntries = tracing && binding is IrBinding.Multibinding
+      if (usesFactory || tracesEntries) {
+        inputs.addAll(binding.dependencies)
       }
     }
 
+    // Depth limiting can add a suspend provider getter after we count references.
     for (property in properties.values) {
       if (property.propertyKind == PropertyKind.GETTER && property.isProviderType) {
-        factories.add(property.binding)
+        inputs.addAll(property.binding.providerInputs)
       }
     }
 
-    while (factories.isNotEmpty()) {
-      for (dependency in factories.removeFirst().dependencies) {
-        val target = graph.findAliasTarget(dependency.typeKey) ?: continue
-        if (!inputs.add(target.typeKey)) {
-          continue
-        }
-
-        // A value getter can't supply the provider that the factory takes.
-        if (properties[target.nodeKey()]?.isProviderType != true) {
-          factories.add(target)
-        }
-      }
-    }
-
-    return inputs
+    // A value getter can't supply the provider a factory takes.
+    return collectProviderInputs(inputs) { properties[it.nodeKey()]?.isProviderType == true }
   }
+
+  /** Follow inline factory arguments until the graph can supply a provider directly. */
+  private inline fun collectProviderInputs(
+    inputs: ArrayDeque<IrContextualTypeKey>,
+    visited: MutableSet<IrTypeKey> = mutableSetOf(),
+    hasProvider: (IrBinding) -> Boolean,
+  ): Set<IrTypeKey> {
+    while (inputs.isNotEmpty()) {
+      val binding = graph.findAliasTarget(inputs.removeFirst().typeKey) ?: continue
+      if (!visited.add(binding.typeKey) || hasProvider(binding)) {
+        continue
+      }
+
+      inputs.addAll(binding.providerInputs)
+    }
+
+    return visited
+  }
+
+  // A provider of Optional<T> reads T directly when called.
+  private val IrBinding.providerInputs: List<IrContextualTypeKey>
+    get() =
+      when (this) {
+        is IrBinding.CustomWrapper -> emptyList()
+        else -> dependencies
+      }
 
   private val IrBinding.isSuspendInGraph: Boolean
     get() = isSuspend || graph.isTransitivelySuspend(typeKey)
@@ -544,7 +584,7 @@ internal class BindingPropertyCollector(
         .limitDepth()
     }
 
-    if (indexingEnabled) {
+    if (metroContext.options.indexingEnabled) {
       inlineFactoryInputs = collectInlineFactoryInputs(keysWithBackingProperties)
     }
 
@@ -736,18 +776,17 @@ internal class BindingPropertyCollector(
     val switches = hasFieldProperty && shouldUseSwitchingProvider(binding, PropertyKind.FIELD)
     val readsValueFromSwitch = node.hasScalarReadFromSwitch && !hasProviderAccess
     val inSwitchPath = switches || readsValueFromSwitch
-    val tracesCollection = tracing && binding is IrBinding.Multibinding
     val inFactoryPath =
       when {
         // Extensions read their parent directly. InstanceFactory wraps the getter on demand.
         isGraphExtension -> false
+        // The provider wraps the call that constructs the optional.
+        binding is IrBinding.CustomWrapper -> false
         // A shared accessor provider reads its included instance directly.
         usesSharedAccessorProvider(binding) -> false
         binding is IrBinding.MembersInjected -> true
         // The switch passes values to both the @Provides method and its newInstance helper.
         binding is IrBinding.Provided && switches -> false
-        // Tracing builds even a plain set or map through a factory so it can trace each entry.
-        indexingEnabled && tracesCollection -> true
         // Cache factory inputs even when a switch reaches the factory through direct calls.
         // A graph with only plain value requests can still construct those inputs on demand.
         binding is IrBinding.ConstructorInjected && inSwitchPath -> !binding.canBypassFactory()
