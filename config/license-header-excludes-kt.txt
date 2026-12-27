@@ -32,6 +32,7 @@
 **/ProviderOfLazy.kt
 **/SetFactory.kt
 **/SetFactoryTest.kt
+**/SingleCheckSwitchingProvider.kt
 **/StableDumpOrder.kt
 **/StringKey.kt
 **/SuspendSwitchingProvider.kt

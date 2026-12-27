@@ -20,8 +20,8 @@ package dev.zacsweers.metro.internal
  * different types. The generated code pairs each ID with its result type.
  *
  * A generated class can also implement [Provider][dev.zacsweers.metro.Provider]. Its no-argument
- * `invoke()` uses the ID stored on that instance. Scoped bindings can share one dispatcher because
- * each passes its own ID to `invoke(id)`.
+ * `invoke()` uses the ID stored on that instance. Scoped bindings and assisted factories can share
+ * one dispatcher because each passes its own ID to `invoke(id)`.
  *
  * Dagger keeps these interfaces separate for JVMs running with `-Xverify:none`. Declaring both
  * interfaces directly on the generated class ensures a child class loader loads `Provider` when
