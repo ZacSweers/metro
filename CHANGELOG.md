@@ -115,6 +115,7 @@ Changelog
 - **[IR]** Fix a compiler crash when a graph extension requests a provider from a generic parent.
 - **[IR]** Reject an entry point that extends `Graph<String>` when it contributes to `Graph<Int>`.
 - **[IR]** If a parent closes while a graph extension is initializing, suspend creators now wait for the extension’s cleanup before reporting failure.
+- **[IR]** Fix generated `@Provides` factories that exposed `Map<K, Provider<V>>` as `Map<K, V>`.
 - **[IR]** Fix missing scoped entries from generic binding containers in a graph extension’s sets and maps.
 - **[IR]** Fix missing bindings for providers inherited from generic graph supertypes.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
