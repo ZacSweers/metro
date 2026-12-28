@@ -11,60 +11,23 @@
         "key": "FirstParentConsumer",
         "renderedKey": "FirstParentConsumer",
         "name": "first",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "SecondParentConsumer",
         "renderedKey": "SecondParentConsumer",
         "name": "second",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
-    "providerFactories": 0,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 2,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 4,
     "validatedKeys": 4,
     "reachableKeys": 4,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 2,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "classConstructorDirectInvocations": 2
     }
   },
   "bindings": [
@@ -76,7 +39,6 @@
       "nameHint": "parent",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -92,7 +54,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "FirstParentConsumer"
     },
     {
@@ -112,8 +73,7 @@
           "renderedKey": "AppGraph",
           "hasDefault": false
         }
-      ],
-      "isSynthetic": false
+      ]
     },
     {
       "key": "SecondParentConsumer",
@@ -128,7 +88,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "SecondParentConsumer"
     }
   ],
@@ -149,10 +108,7 @@
           "declaration": {
             "id": "LowPriorityService",
             "label": "LowPriorityService"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "PrioritizedService"
+          }
         }
       ],
       "details": [
@@ -176,17 +132,11 @@
             "id": "AppGraph",
             "label": "AppGraph"
           },
-          "ownerGraphId": "8:AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph"
+          "ownerGraphId": "8:AppGraph"
         }
       ],
       "request": {
-        "key": "AppGraph",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph"
+        "key": "AppGraph"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -208,17 +158,11 @@
           "declaration": {
             "id": "FirstParentConsumer",
             "label": "FirstParentConsumer"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "FirstParentConsumer"
+          }
         }
       ],
       "request": {
-        "key": "FirstParentConsumer",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "FirstParentConsumer"
+        "key": "FirstParentConsumer"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -241,10 +185,7 @@
             "id": "ParentValue",
             "label": "ParentValue"
           },
-          "ownerGraphId": "8:AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ParentValue"
+          "ownerGraphId": "8:AppGraph"
         }
       ],
       "request": {
@@ -252,10 +193,7 @@
         "declaration": {
           "id": "FirstParentConsumer.MetroFactory.declarationMirror(FirstParentConsumer.MetroFactory,ParentValue): FirstParentConsumer#parentValue",
           "label": "FirstParentConsumer.MetroFactory.declarationMirror.parentValue"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ParentValue"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -278,10 +216,7 @@
             "id": "ParentValue",
             "label": "ParentValue"
           },
-          "ownerGraphId": "8:AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ParentValue"
+          "ownerGraphId": "8:AppGraph"
         }
       ],
       "request": {
@@ -289,10 +224,7 @@
         "declaration": {
           "id": "SecondParentConsumer.MetroFactory.declarationMirror(SecondParentConsumer.MetroFactory,ParentValue): SecondParentConsumer#parentValue",
           "label": "SecondParentConsumer.MetroFactory.declarationMirror.parentValue"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ParentValue"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -314,17 +246,11 @@
           "declaration": {
             "id": "SecondParentConsumer",
             "label": "SecondParentConsumer"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "SecondParentConsumer"
+          }
         }
       ],
       "request": {
-        "key": "SecondParentConsumer",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "SecondParentConsumer"
+        "key": "SecondParentConsumer"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."

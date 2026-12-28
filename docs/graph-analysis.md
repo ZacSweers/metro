@@ -29,7 +29,7 @@ Setting `reportsDestination` enables explanation collection without changing bin
 
 ## Provider inlining counts
 
-Each graph's JSON report includes `stats.optimizations.providerInlines`. This counts inline value expressions emitted for that graph. A provider used at two generated access sites can count twice. These counts don't measure runtime calls.
+When present, `stats.optimizations.providerInlines` counts inline value expressions emitted for that graph. A provider used at two generated access sites can count twice. These counts don't measure runtime calls.
 
 `providerInlineFallbacks` records known inline candidates that use another code path:
 
@@ -342,6 +342,8 @@ for (graph in metadata.graphs) {
     }
 }
 ```
+
+The compiler omits `extensions` and `roots` when they have no entries. The Kotlin model reads these sections as `null`. Within either section, missing lists default to empty. When reading JSON directly, treat omitted counters in `stats` and `stats.optimizations` as zero. This also applies to missing reasons in `providerInlineFallbacks`. The compiler still records the full `config`.
 
 The raw metadata includes:
 

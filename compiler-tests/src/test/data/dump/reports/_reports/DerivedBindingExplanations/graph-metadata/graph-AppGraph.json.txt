@@ -13,67 +13,32 @@
         "key": "Encoder<kotlin/collections/List<User>>",
         "renderedKey": "Encoder<kotlin.collections.List<User>>",
         "name": "users",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "Encoder<kotlin/String>",
         "renderedKey": "Encoder<kotlin.String>",
         "name": "string",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "Cache<User>",
         "renderedKey": "Cache<User>",
         "name": "userCache",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
     "providerFactories": 3,
     "bindsCallables": 1,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 3,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 5,
     "validatedKeys": 5,
     "reachableKeys": 5,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
       "classConstructorDirectInvocations": 1,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 3,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "providerDirectInvocations": 3
     }
   },
   "bindings": [
@@ -90,7 +55,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "origin": "DerivedBindingExplanations.kt:29:10",
       "declaration": "lru",
       "aliasTarget": "LruCache<User>",
@@ -108,7 +72,6 @@
       "isScoped": false,
       "nameHint": "anything",
       "dependencies": [],
-      "isSynthetic": false,
       "origin": "DerivedBindingExplanations.kt:21:13",
       "declaration": "anything",
       "derivedFrom": {
@@ -125,7 +88,6 @@
       "isScoped": false,
       "nameHint": "string",
       "dependencies": [],
-      "isSynthetic": false,
       "origin": "DerivedBindingExplanations.kt:19:13",
       "declaration": "string"
     },
@@ -142,7 +104,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "origin": "DerivedBindingExplanations.kt:24:13",
       "declaration": "list",
       "derivedFrom": {
@@ -159,7 +120,6 @@
       "isScoped": false,
       "nameHint": "LruCache",
       "dependencies": [],
-      "isSynthetic": false,
       "origin": "DerivedBindingExplanations.kt:12:1",
       "declaration": "LruCache"
     }
@@ -187,18 +147,13 @@
               "column": 10
             }
           },
-          "relatedDeclarations": [],
           "details": [
             "Derived from `CacheBindings.lru` with `T = User`."
-          ],
-          "renderedKey": "Cache<User>"
+          ]
         }
       ],
       "request": {
-        "key": "Cache<User>",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "Cache<User>"
+        "key": "Cache<User>"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -226,11 +181,9 @@
               "column": 13
             }
           },
-          "relatedDeclarations": [],
           "details": [
             "Derived from `Encoders.anything` with `T = User`."
-          ],
-          "renderedKey": "Encoder<User>"
+          ]
         }
       ],
       "request": {
@@ -243,10 +196,7 @@
             "line": 24,
             "column": 26
           }
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "Encoder<User>"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -274,15 +224,11 @@
               "column": 13
             }
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "Encoder<kotlin.String>"
         }
       ],
       "request": {
         "key": "Encoder<kotlin/String>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Encoder<kotlin.String>"
       },
       "details": [
@@ -311,7 +257,6 @@
               "column": 13
             }
           },
-          "relatedDeclarations": [],
           "details": [
             "Derived from `Encoders.list` with `T = User`."
           ],
@@ -342,14 +287,11 @@
               }
             }
           ],
-          "details": [],
           "renderedKey": "Encoder<kotlin.collections.List<User>>"
         }
       ],
       "request": {
         "key": "Encoder<kotlin/collections/List<User>>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Encoder<kotlin.collections.List<User>>"
       },
       "details": [
@@ -377,10 +319,7 @@
               "line": 12,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "LruCache<User>"
+          }
         }
       ],
       "request": {
@@ -393,10 +332,7 @@
             "line": 29,
             "column": 22
           }
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "LruCache<User>"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."

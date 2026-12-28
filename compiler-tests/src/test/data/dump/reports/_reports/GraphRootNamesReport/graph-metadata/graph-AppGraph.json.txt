@@ -9,36 +9,29 @@
         "key": "Value",
         "renderedKey": "Value",
         "name": "value",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "Value",
         "renderedKey": "Value",
-        "name": "value",
-        "isProperty": false,
-        "isDeferrable": false
+        "name": "value"
       },
       {
         "key": "Value",
         "renderedKey": "Value",
-        "name": "inheritedValue",
-        "isProperty": false,
-        "isDeferrable": false
+        "name": "inheritedValue"
       },
       {
         "key": "Value",
         "renderedKey": "Value",
         "name": "inherited",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "Value",
         "renderedKey": "Value",
         "name": "sourceValue",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
     ],
     "injectors": [
@@ -49,47 +42,14 @@
       }
     ]
   },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
-  },
   "stats": {
-    "providerFactories": 0,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 5,
     "injectors": 1,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 2,
     "validatedKeys": 2,
     "reachableKeys": 2,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 2,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "classConstructorDirectInvocations": 2
     }
   },
   "bindings": [
@@ -100,7 +60,6 @@
       "isScoped": false,
       "nameHint": "Value",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "Value"
     },
     {
@@ -138,17 +97,11 @@
           "declaration": {
             "id": "Value",
             "label": "Value"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "Value"
+          }
         }
       ],
       "request": {
-        "key": "Value",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "Value"
+        "key": "Value"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -170,10 +123,7 @@
           "declaration": {
             "id": "Value",
             "label": "Value"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "Value"
+          }
         }
       ],
       "request": {
@@ -181,10 +131,7 @@
         "declaration": {
           "id": "Target.MetroMembersInjector.Companion.injectValue(Target.MetroMembersInjector.Companion,Target,Value): kotlin/Unit#value",
           "label": "Target.MetroMembersInjector.Companion.injectValue.value"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "Value"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -207,15 +154,11 @@
             "id": "AppGraph.Impl.inject(AppGraph.Impl,Target): kotlin/Unit",
             "label": "AppGraph.Impl.inject"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "dev.zacsweers.metro.MembersInjector<Target>"
         }
       ],
       "request": {
         "key": "dev/zacsweers/metro/MembersInjector<Target>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "dev.zacsweers.metro.MembersInjector<Target>"
       },
       "details": [

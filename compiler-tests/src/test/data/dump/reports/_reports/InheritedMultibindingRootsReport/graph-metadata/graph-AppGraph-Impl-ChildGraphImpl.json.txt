@@ -10,78 +10,43 @@
       {
         "key": "kotlin/collections/Set<kotlin/String>",
         "renderedKey": "kotlin.collections.Set<kotlin.String>",
-        "name": "names",
-        "isProperty": false,
-        "isDeferrable": false
+        "name": "names"
       },
       {
         "key": "ChildValue",
         "renderedKey": "ChildValue",
         "name": "childValue",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "kotlin/collections/Set<ValueFactory>",
         "renderedKey": "kotlin.collections.Set<ValueFactory>",
         "name": "factories",
         "isProperty": true,
-        "isDeferrable": false,
         "isInherited": true,
         "declaringGraph": "AppGraph",
         "declaringType": "ParentRoots"
       }
-    ],
-    "injectors": []
+    ]
   },
   "extensions": {
     "accessors": [
       {
         "key": "GrandchildGraph",
-        "renderedKey": "GrandchildGraph",
         "name": "grandchild",
         "isProperty": true
       }
-    ],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
-    "providerFactories": 0,
-    "bindsCallables": 0,
     "multibindsCallables": 1,
-    "optionalBindings": 0,
     "accessors": 2,
-    "injectors": 0,
     "graphExtensionAccessors": 1,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 8,
     "validatedKeys": 8,
     "reachableKeys": 8,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 1,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "classConstructorDirectInvocations": 1
     }
   },
   "bindings": [
@@ -98,7 +63,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "factory"
     },
     {
@@ -108,7 +72,6 @@
       "isScoped": false,
       "nameHint": "name",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "name"
     },
     {
@@ -119,7 +82,6 @@
       "nameHint": "ChildGraphImplProvider",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "ChildGraphImpl"
     },
     {
@@ -129,7 +91,6 @@
       "isScoped": false,
       "nameHint": "ChildValue",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "ChildValue"
     },
     {
@@ -145,7 +106,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-grandchild>"
     },
     {
@@ -155,7 +115,6 @@
       "isScoped": false,
       "nameHint": "ValueFactory",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "ValueFactory",
       "assistedTarget": {
         "key": "Value",
@@ -164,7 +123,6 @@
         "isScoped": false,
         "nameHint": "Value",
         "dependencies": [],
-        "isSynthetic": false,
         "declaration": "Value",
         "assistedParameters": [
           {
@@ -187,7 +145,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-factories>",
       "multibinding": {
         "type": "SET",
@@ -210,7 +167,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "names",
       "multibinding": {
         "type": "SET",
@@ -239,8 +195,6 @@
             "id": "AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory",
             "label": "AppGraph.Companion.factory"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"ValueFactory\", \"610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory\") ValueFactory"
         }
       ],
@@ -250,8 +204,6 @@
           "id": "ParentRoots.<get-factories>(ParentRoots): kotlin/collections/Set<ValueFactory>",
           "label": "ParentRoots.<get-factories>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"ValueFactory\", \"610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory\") ValueFactory"
       },
       "details": [
@@ -275,8 +227,6 @@
             "id": "AppGraph.Companion.name(AppGraph.Companion): kotlin/String",
             "label": "AppGraph.Companion.name"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String\") kotlin.String"
         }
       ],
@@ -286,8 +236,6 @@
           "id": "ChildGraph.names(ChildGraph): kotlin/collections/Set<kotlin/String>",
           "label": "ChildGraph.names"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String\") kotlin.String"
       },
       "details": [
@@ -310,17 +258,11 @@
           "declaration": {
             "id": "AppGraph.Impl.ChildGraphImpl",
             "label": "AppGraph.Impl.ChildGraphImpl"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph.Impl.ChildGraphImpl"
+          }
         }
       ],
       "request": {
-        "key": "AppGraph.Impl.ChildGraphImpl",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph.Impl.ChildGraphImpl"
+        "key": "AppGraph.Impl.ChildGraphImpl"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -342,10 +284,7 @@
           "declaration": {
             "id": "AppGraph.Impl.ChildGraphImpl",
             "label": "AppGraph.Impl.ChildGraphImpl"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph.Impl.ChildGraphImpl"
+          }
         }
       ],
       "request": {
@@ -353,10 +292,7 @@
         "declaration": {
           "id": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>(AppGraph.Impl.ChildGraphImpl): GrandchildGraph",
           "label": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph.Impl.ChildGraphImpl"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -378,17 +314,11 @@
           "declaration": {
             "id": "ChildValue",
             "label": "ChildValue"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ChildValue"
+          }
         }
       ],
       "request": {
-        "key": "ChildValue",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ChildValue"
+        "key": "ChildValue"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -410,10 +340,7 @@
           "declaration": {
             "id": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>(AppGraph.Impl.ChildGraphImpl): GrandchildGraph",
             "label": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "GrandchildGraph"
+          }
         }
       ],
       "request": {
@@ -421,10 +348,7 @@
         "declaration": {
           "id": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>(AppGraph.Impl.ChildGraphImpl): GrandchildGraph",
           "label": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "GrandchildGraph"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -446,10 +370,7 @@
           "declaration": {
             "id": "ValueFactory",
             "label": "ValueFactory"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ValueFactory"
+          }
         }
       ],
       "request": {
@@ -457,10 +378,7 @@
         "declaration": {
           "id": "AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory#factory",
           "label": "AppGraph.Companion.factory.factory"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ValueFactory"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -483,15 +401,11 @@
             "id": "ParentRoots.<get-factories>(ParentRoots): kotlin/collections/Set<ValueFactory>",
             "label": "ParentRoots.<get-factories>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.collections.Set<ValueFactory>"
         }
       ],
       "request": {
         "key": "kotlin/collections/Set<ValueFactory>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.collections.Set<ValueFactory>"
       },
       "details": [
@@ -515,15 +429,11 @@
             "id": "ChildGraph.names(ChildGraph): kotlin/collections/Set<kotlin/String>",
             "label": "ChildGraph.names"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.collections.Set<kotlin.String>"
         }
       ],
       "request": {
         "key": "kotlin/collections/Set<kotlin/String>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.collections.Set<kotlin.String>"
       },
       "details": [
@@ -546,10 +456,7 @@
           "declaration": {
             "id": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>(AppGraph.Impl.ChildGraphImpl): GrandchildGraph",
             "label": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "GrandchildGraph"
+          }
         }
       ],
       "details": [

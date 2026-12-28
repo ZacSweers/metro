@@ -11,53 +11,17 @@
         "key": "parity/extension/scoped/ChildThing",
         "renderedKey": "parity.extension.scoped.ChildThing",
         "name": "childThing",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
-    "providerFactories": 0,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 1,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 3,
     "validatedKeys": 3,
     "reachableKeys": 3,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 1,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "classConstructorDirectInvocations": 1
     }
   },
   "bindings": [
@@ -69,7 +33,6 @@
       "nameHint": "parent",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -89,8 +52,7 @@
           "renderedKey": "parity.extension.scoped.AppGraph",
           "hasDefault": false
         }
-      ],
-      "isSynthetic": false
+      ]
     },
     {
       "key": "parity/extension/scoped/ChildThing",
@@ -105,7 +67,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "ChildThing"
     }
   ],
@@ -128,15 +89,11 @@
             "label": "parity.extension.scoped.AppGraph"
           },
           "ownerGraphId": "32:parity/extension/scoped/AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.scoped.AppGraph"
         }
       ],
       "request": {
         "key": "parity/extension/scoped/AppGraph",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.scoped.AppGraph"
       },
       "details": [
@@ -161,8 +118,6 @@
             "label": "parity.extension.scoped.Cache"
           },
           "ownerGraphId": "32:parity/extension/scoped/AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.scoped.Cache"
         }
       ],
@@ -172,8 +127,6 @@
           "id": "parity.extension.scoped.ChildThing.MetroFactory.declarationMirror(parity/extension/scoped/ChildThing.MetroFactory,parity/extension/scoped/Cache): parity/extension/scoped/ChildThing#cache",
           "label": "parity.extension.scoped.ChildThing.MetroFactory.declarationMirror.cache"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.scoped.Cache"
       },
       "details": [
@@ -197,15 +150,11 @@
             "id": "parity.extension.scoped.ChildThing",
             "label": "parity.extension.scoped.ChildThing"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.scoped.ChildThing"
         }
       ],
       "request": {
         "key": "parity/extension/scoped/ChildThing",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.scoped.ChildThing"
       },
       "details": [

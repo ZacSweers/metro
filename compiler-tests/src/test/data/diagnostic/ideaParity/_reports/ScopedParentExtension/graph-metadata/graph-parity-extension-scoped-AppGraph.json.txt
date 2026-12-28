@@ -5,59 +5,23 @@
     "@dev.zacsweers.metro.SingleIn(parity.extension.scoped.CacheScope::class)"
   ],
   "aggregationScopes": [],
-  "roots": {
-    "accessors": [],
-    "injectors": []
-  },
   "extensions": {
     "accessors": [
       {
         "key": "parity/extension/scoped/ChildGraph",
-        "renderedKey": "parity.extension.scoped.ChildGraph",
         "name": "childGraph",
-        "isProperty": true
+        "isProperty": true,
+        "renderedKey": "parity.extension.scoped.ChildGraph"
       }
-    ],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
-    "providerFactories": 0,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
-    "accessors": 0,
-    "injectors": 0,
     "graphExtensionAccessors": 1,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 4,
     "validatedKeys": 4,
     "reachableKeys": 4,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
     "providerProperties": 1,
-    "scopedProviderProperties": 1,
-    "shards": 0,
-    "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 0,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
-    }
+    "scopedProviderProperties": 1
   },
   "bindings": [
     {
@@ -68,7 +32,6 @@
       "nameHint": "AppGraphProvider",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -85,7 +48,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "Cache"
     },
     {
@@ -101,7 +63,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-childGraph>"
     },
     {
@@ -111,7 +72,6 @@
       "isScoped": false,
       "nameHint": "Config",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "Config"
     }
   ],
@@ -133,15 +93,11 @@
             "id": "parity.extension.scoped.AppGraph",
             "label": "parity.extension.scoped.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.scoped.AppGraph"
         }
       ],
       "request": {
         "key": "parity/extension/scoped/AppGraph",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.scoped.AppGraph"
       },
       "details": [
@@ -165,8 +121,6 @@
             "id": "parity.extension.scoped.AppGraph",
             "label": "parity.extension.scoped.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.scoped.AppGraph"
         }
       ],
@@ -176,8 +130,6 @@
           "id": "parity.extension.scoped.AppGraph.Impl.<get-childGraph>(parity/extension/scoped/AppGraph.Impl): parity/extension/scoped/ChildGraph",
           "label": "parity.extension.scoped.AppGraph.Impl.<get-childGraph>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.scoped.AppGraph"
       },
       "details": [
@@ -201,15 +153,11 @@
             "id": "parity.extension.scoped.Cache",
             "label": "parity.extension.scoped.Cache"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.scoped.Cache"
         }
       ],
       "request": {
         "key": "parity/extension/scoped/Cache",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Provider<parity.extension.scoped.Cache>"
       },
       "details": [
@@ -233,8 +181,6 @@
             "id": "parity.extension.scoped.AppGraph.Impl.<get-childGraph>(parity/extension/scoped/AppGraph.Impl): parity/extension/scoped/ChildGraph",
             "label": "parity.extension.scoped.AppGraph.Impl.<get-childGraph>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.scoped.ChildGraph"
         }
       ],
@@ -244,8 +190,6 @@
           "id": "parity.extension.scoped.AppGraph.Impl.<get-childGraph>(parity/extension/scoped/AppGraph.Impl): parity/extension/scoped/ChildGraph",
           "label": "parity.extension.scoped.AppGraph.Impl.<get-childGraph>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.scoped.ChildGraph"
       },
       "details": [
@@ -269,8 +213,6 @@
             "id": "parity.extension.scoped.Config",
             "label": "parity.extension.scoped.Config"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.scoped.Config"
         }
       ],
@@ -280,8 +222,6 @@
           "id": "parity.extension.scoped.Cache.MetroFactory.declarationMirror(parity/extension/scoped/Cache.MetroFactory,parity/extension/scoped/Config): parity/extension/scoped/Cache#config",
           "label": "parity.extension.scoped.Cache.MetroFactory.declarationMirror.config"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.scoped.Config"
       },
       "details": [
@@ -305,8 +245,6 @@
             "id": "parity.extension.scoped.AppGraph.Impl.<get-childGraph>(parity/extension/scoped/AppGraph.Impl): parity/extension/scoped/ChildGraph",
             "label": "parity.extension.scoped.AppGraph.Impl.<get-childGraph>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.scoped.ChildGraph"
         }
       ],

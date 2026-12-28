@@ -11,53 +11,18 @@
         "key": "parity/extension/ChildValue",
         "renderedKey": "parity.extension.ChildValue",
         "name": "childValue",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
-    "providerFactories": 0,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 1,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 3,
     "validatedKeys": 3,
     "reachableKeys": 3,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
       "classConstructorDirectInvocations": 1,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 1,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "providerDirectInvocations": 1
     }
   },
   "bindings": [
@@ -69,7 +34,6 @@
       "nameHint": "parent",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -85,7 +49,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "ChildValue"
     },
     {
@@ -101,7 +64,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "parentApi"
     }
   ],
@@ -124,8 +86,6 @@
             "label": "parity.extension.AppGraph"
           },
           "ownerGraphId": "25:parity/extension/AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.AppGraph"
         }
       ],
@@ -135,8 +95,6 @@
           "id": "parity.extension.AppGraph.parentApi(parity/extension/AppGraph): parity/extension/ParentApi#<this>",
           "label": "parity.extension.AppGraph.parentApi.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.AppGraph"
       },
       "details": [
@@ -160,15 +118,11 @@
             "id": "parity.extension.ChildValue",
             "label": "parity.extension.ChildValue"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.ChildValue"
         }
       ],
       "request": {
         "key": "parity/extension/ChildValue",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.ChildValue"
       },
       "details": [
@@ -192,8 +146,6 @@
             "id": "parity.extension.AppGraph.parentApi(parity/extension/AppGraph): parity/extension/ParentApi",
             "label": "parity.extension.AppGraph.parentApi"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.ParentApi"
         }
       ],
@@ -203,8 +155,6 @@
           "id": "parity.extension.ChildValue.MetroFactory.declarationMirror(parity/extension/ChildValue.MetroFactory,parity/extension/ParentApi): parity/extension/ChildValue#api",
           "label": "parity.extension.ChildValue.MetroFactory.declarationMirror.api"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.ParentApi"
       },
       "details": [

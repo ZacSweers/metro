@@ -13,81 +13,47 @@
         "key": "parity/aggregation/Repo",
         "renderedKey": "parity.aggregation.Repo",
         "name": "repo",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "kotlin/collections/Set<parity/aggregation/Handler>",
         "renderedKey": "kotlin.collections.Set<parity.aggregation.Handler>",
         "name": "handlers",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "kotlin/collections/Map<kotlin/String,parity/aggregation/Handler>",
         "renderedKey": "Map<kotlin.String, parity.aggregation.Handler>",
         "name": "handlersByName",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "kotlin/collections/Set<parity/aggregation/EmptyElement>",
         "renderedKey": "kotlin.collections.Set<parity.aggregation.EmptyElement>",
         "name": "emptyElements",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "parity/aggregation/ScopedValue",
         "renderedKey": "parity.aggregation.ScopedValue",
         "name": "scopedValue",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
     "providerFactories": 2,
     "bindsCallables": 5,
     "multibindsCallables": 1,
-    "optionalBindings": 0,
     "accessors": 5,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 15,
     "validatedKeys": 15,
     "reachableKeys": 15,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
     "providerProperties": 2,
     "scopedProviderProperties": 1,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
       "classConstructorDirectInvocations": 6,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 2,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "providerDirectInvocations": 2
     }
   },
   "bindings": [
@@ -104,7 +70,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "primaryHandler"
     },
     {
@@ -114,7 +79,6 @@
       "isScoped": false,
       "nameHint": "secondaryHandler",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "secondaryHandler"
     },
     {
@@ -130,7 +94,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "AppHandler",
       "aliasTarget": "parity/aggregation/AppHandler"
     },
@@ -147,7 +110,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "AppHandler",
       "aliasTarget": "parity/aggregation/AppHandler"
     },
@@ -164,7 +126,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-localHandler>",
       "aliasTarget": "parity/aggregation/LocalHandler"
     },
@@ -181,7 +142,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "AppHandler",
       "aliasTarget": "parity/aggregation/AppHandler"
     },
@@ -213,7 +173,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "multibinding": {
         "type": "MAP",
         "allowEmpty": false,
@@ -232,7 +191,6 @@
       "isScoped": false,
       "nameHint": "setOfEmptyElement",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "emptyElements",
       "multibinding": {
         "type": "SET",
@@ -258,7 +216,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "multibinding": {
         "type": "SET",
         "allowEmpty": false,
@@ -275,7 +232,6 @@
       "isScoped": false,
       "nameHint": "AppHandler",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppHandler"
     },
     {
@@ -285,7 +241,6 @@
       "isScoped": false,
       "nameHint": "LocalHandler",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "LocalHandler"
     },
     {
@@ -295,7 +250,6 @@
       "isScoped": false,
       "nameHint": "RealRepo",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "RealRepo"
     },
     {
@@ -311,7 +265,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "TestRepo",
       "aliasTarget": "parity/aggregation/TestRepo"
     },
@@ -323,7 +276,6 @@
       "isScoped": true,
       "nameHint": "ScopedValue",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "ScopedValue"
     },
     {
@@ -339,7 +291,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "TestRepo"
     }
   ],
@@ -367,7 +318,6 @@
               "label": "parity.aggregation.AppGraph"
             }
           ],
-          "details": [],
           "renderedKey": "parity.aggregation.ExcludedHandler.MetroContributionToAppScope"
         },
         {
@@ -385,7 +335,6 @@
               "label": "parity.aggregation.TestRepo"
             }
           ],
-          "details": [],
           "renderedKey": "parity.aggregation.RealRepo.MetroContributionToAppScope"
         }
       ],
@@ -410,15 +359,11 @@
             "id": "parity.aggregation.AggregateBindings.Companion.primaryHandler(parity/aggregation/AggregateBindings.Companion,parity/aggregation/Repo): parity/aggregation/Handler",
             "label": "parity.aggregation.AggregateBindings.Companion.primaryHandler"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"-678079832#parity.aggregation.AggregateBindings.Companion.primaryHandler(parity/aggregation/AggregateBindings.Companion,parity/aggregation/Repo): parity/aggregation/Handler\") parity.aggregation.Handler"
         }
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String|parity/aggregation/Handler\",\"-678079832#parity.aggregation.AggregateBindings.Companion.primaryHandler(parity/aggregation/AggregateBindings.Companion,parity/aggregation/Repo): parity/aggregation/Handler\") parity/aggregation/Handler",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"-678079832#parity.aggregation.AggregateBindings.Companion.primaryHandler(parity/aggregation/AggregateBindings.Companion,parity/aggregation/Repo): parity/aggregation/Handler\") parity.aggregation.Handler"
       },
       "details": [
@@ -442,15 +387,11 @@
             "id": "parity.aggregation.AggregateBindings.Companion.secondaryHandler(parity/aggregation/AggregateBindings.Companion): parity/aggregation/Handler",
             "label": "parity.aggregation.AggregateBindings.Companion.secondaryHandler"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"42302901#parity.aggregation.AggregateBindings.Companion.secondaryHandler(parity/aggregation/AggregateBindings.Companion): parity/aggregation/Handler\") parity.aggregation.Handler"
         }
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String|parity/aggregation/Handler\",\"42302901#parity.aggregation.AggregateBindings.Companion.secondaryHandler(parity/aggregation/AggregateBindings.Companion): parity/aggregation/Handler\") parity/aggregation/Handler",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"42302901#parity.aggregation.AggregateBindings.Companion.secondaryHandler(parity/aggregation/AggregateBindings.Companion): parity/aggregation/Handler\") parity.aggregation.Handler"
       },
       "details": [
@@ -474,15 +415,11 @@
             "id": "parity.aggregation.AppHandler",
             "label": "parity.aggregation.AppHandler"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey(\"first\")\") parity.aggregation.Handler"
         }
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String|parity/aggregation/Handler\",\"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey(\\\"first\\\")\") parity/aggregation/Handler",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey(\"first\")\") parity.aggregation.Handler"
       },
       "details": [
@@ -506,15 +443,11 @@
             "id": "parity.aggregation.AppHandler",
             "label": "parity.aggregation.AppHandler"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey(\"second\")\") parity.aggregation.Handler"
         }
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String|parity/aggregation/Handler\",\"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey(\\\"second\\\")\") parity/aggregation/Handler",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|parity/aggregation/Handler\", \"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey(\"second\")\") parity.aggregation.Handler"
       },
       "details": [
@@ -538,15 +471,11 @@
             "id": "parity.aggregation.AppGraph.<get-localHandler>(parity/aggregation/AppGraph,parity/aggregation/LocalHandler): parity/aggregation/Handler",
             "label": "parity.aggregation.AppGraph.<get-localHandler>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"parity/aggregation/Handler\", \"-235419834#val parity.aggregation.AppGraph.localHandler(parity/aggregation/AppGraph,parity/aggregation/LocalHandler): parity/aggregation/Handler\") parity.aggregation.Handler"
         }
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"parity/aggregation/Handler\",\"-235419834#val parity.aggregation.AppGraph.localHandler(parity/aggregation/AppGraph,parity/aggregation/LocalHandler): parity/aggregation/Handler\") parity/aggregation/Handler",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"parity/aggregation/Handler\", \"-235419834#val parity.aggregation.AppGraph.localHandler(parity/aggregation/AppGraph,parity/aggregation/LocalHandler): parity/aggregation/Handler\") parity.aggregation.Handler"
       },
       "details": [
@@ -570,15 +499,11 @@
             "id": "parity.aggregation.AppHandler",
             "label": "parity.aggregation.AppHandler"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"parity/aggregation/Handler\", \"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope\") parity.aggregation.Handler"
         }
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"parity/aggregation/Handler\",\"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope\") parity/aggregation/Handler",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"parity/aggregation/Handler\", \"parity/aggregation/AppHandler|dev/zacsweers/metro/AppScope\") parity.aggregation.Handler"
       },
       "details": [
@@ -598,15 +523,11 @@
           "key": "kotlin/collections/Map<kotlin/String,parity/aggregation/Handler>",
           "status": "selected",
           "reason": "selected_multibinding",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "Map<kotlin.String, parity.aggregation.Handler>"
         }
       ],
       "request": {
         "key": "kotlin/collections/Map<kotlin/String,parity/aggregation/Handler>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Map<kotlin.String, parity.aggregation.Handler>"
       },
       "details": [
@@ -630,15 +551,11 @@
             "id": "parity.aggregation.AggregateBindings.emptyElements(parity/aggregation/AggregateBindings): kotlin/collections/Set<parity/aggregation/EmptyElement>",
             "label": "parity.aggregation.AggregateBindings.emptyElements"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.collections.Set<parity.aggregation.EmptyElement>"
         }
       ],
       "request": {
         "key": "kotlin/collections/Set<parity/aggregation/EmptyElement>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.collections.Set<parity.aggregation.EmptyElement>"
       },
       "details": [
@@ -658,15 +575,11 @@
           "key": "kotlin/collections/Set<parity/aggregation/Handler>",
           "status": "selected",
           "reason": "selected_multibinding",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.collections.Set<parity.aggregation.Handler>"
         }
       ],
       "request": {
         "key": "kotlin/collections/Set<parity/aggregation/Handler>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.collections.Set<parity.aggregation.Handler>"
       },
       "details": [
@@ -690,8 +603,6 @@
             "id": "parity.aggregation.AppHandler",
             "label": "parity.aggregation.AppHandler"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.aggregation.AppHandler"
         }
       ],
@@ -701,8 +612,6 @@
           "id": "parity.aggregation.AppHandler.MetroContributionToAppScope.bindIntoMapAsHandler3275361069(parity/aggregation/AppHandler.MetroContributionToAppScope,parity/aggregation/AppHandler): parity/aggregation/Handler#instance",
           "label": "parity.aggregation.AppHandler.MetroContributionToAppScope.bindIntoMapAsHandler3275361069.instance"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.aggregation.AppHandler"
       },
       "details": [
@@ -726,8 +635,6 @@
             "id": "parity.aggregation.AppHandler",
             "label": "parity.aggregation.AppHandler"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.aggregation.AppHandler"
         }
       ],
@@ -737,8 +644,6 @@
           "id": "parity.aggregation.AppHandler.MetroContributionToAppScope.bindIntoMapAsHandler4245348933(parity/aggregation/AppHandler.MetroContributionToAppScope,parity/aggregation/AppHandler): parity/aggregation/Handler#instance",
           "label": "parity.aggregation.AppHandler.MetroContributionToAppScope.bindIntoMapAsHandler4245348933.instance"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.aggregation.AppHandler"
       },
       "details": [
@@ -762,8 +667,6 @@
             "id": "parity.aggregation.AppHandler",
             "label": "parity.aggregation.AppHandler"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.aggregation.AppHandler"
         }
       ],
@@ -773,8 +676,6 @@
           "id": "parity.aggregation.AppHandler.MetroContributionToAppScope.bindIntoSetAsHandler(parity/aggregation/AppHandler.MetroContributionToAppScope,parity/aggregation/AppHandler): parity/aggregation/Handler#instance",
           "label": "parity.aggregation.AppHandler.MetroContributionToAppScope.bindIntoSetAsHandler.instance"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.aggregation.AppHandler"
       },
       "details": [
@@ -798,8 +699,6 @@
             "id": "parity.aggregation.LocalHandler",
             "label": "parity.aggregation.LocalHandler"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.aggregation.LocalHandler"
         }
       ],
@@ -809,8 +708,6 @@
           "id": "parity.aggregation.AppGraph.<get-localHandler>(parity/aggregation/AppGraph,parity/aggregation/LocalHandler): parity/aggregation/Handler#<this>",
           "label": "parity.aggregation.AppGraph.<get-localHandler>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.aggregation.LocalHandler"
       },
       "details": [
@@ -834,8 +731,6 @@
             "id": "parity.aggregation.RealRepo",
             "label": "parity.aggregation.RealRepo"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.aggregation.RealRepo"
         }
       ],
@@ -845,8 +740,6 @@
           "id": "parity.aggregation.TestRepo.MetroFactory.declarationMirror(parity/aggregation/TestRepo.MetroFactory,parity/aggregation/RealRepo): parity/aggregation/TestRepo#realRepo",
           "label": "parity.aggregation.TestRepo.MetroFactory.declarationMirror.realRepo"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.aggregation.RealRepo"
       },
       "details": [
@@ -870,15 +763,11 @@
             "id": "parity.aggregation.TestRepo",
             "label": "parity.aggregation.TestRepo"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.aggregation.Repo"
         }
       ],
       "request": {
         "key": "parity/aggregation/Repo",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.aggregation.Repo"
       },
       "details": [
@@ -902,8 +791,6 @@
             "id": "parity.aggregation.TestRepo",
             "label": "parity.aggregation.TestRepo"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.aggregation.Repo"
         }
       ],
@@ -913,8 +800,6 @@
           "id": "parity.aggregation.AggregateBindings.Companion.primaryHandler(parity/aggregation/AggregateBindings.Companion,parity/aggregation/Repo): parity/aggregation/Handler#repo",
           "label": "parity.aggregation.AggregateBindings.Companion.primaryHandler.repo"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.aggregation.Repo"
       },
       "details": [
@@ -938,15 +823,11 @@
             "id": "parity.aggregation.ScopedValue",
             "label": "parity.aggregation.ScopedValue"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.aggregation.ScopedValue"
         }
       ],
       "request": {
         "key": "parity/aggregation/ScopedValue",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.aggregation.ScopedValue"
       },
       "details": [
@@ -970,8 +851,6 @@
             "id": "parity.aggregation.TestRepo",
             "label": "parity.aggregation.TestRepo"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.aggregation.TestRepo"
         }
       ],
@@ -981,8 +860,6 @@
           "id": "parity.aggregation.TestRepo.MetroContributionToAppScope.bindsAsRepo(parity/aggregation/TestRepo.MetroContributionToAppScope,parity/aggregation/TestRepo): parity/aggregation/Repo#instance",
           "label": "parity.aggregation.TestRepo.MetroContributionToAppScope.bindsAsRepo.instance"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.aggregation.TestRepo"
       },
       "details": [

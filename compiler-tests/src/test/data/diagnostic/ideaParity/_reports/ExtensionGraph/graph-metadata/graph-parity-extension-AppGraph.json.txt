@@ -3,59 +3,22 @@
   "key": "parity/extension/AppGraph",
   "scopes": [],
   "aggregationScopes": [],
-  "roots": {
-    "accessors": [],
-    "injectors": []
-  },
   "extensions": {
     "accessors": [
       {
         "key": "parity/extension/ChildGraph",
-        "renderedKey": "parity.extension.ChildGraph",
         "name": "childGraph",
-        "isProperty": true
+        "isProperty": true,
+        "renderedKey": "parity.extension.ChildGraph"
       }
-    ],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
     "providerFactories": 1,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
-    "accessors": 0,
-    "injectors": 0,
     "graphExtensionAccessors": 1,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 2,
     "validatedKeys": 2,
-    "reachableKeys": 2,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
-    "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 0,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
-    }
+    "reachableKeys": 2
   },
   "bindings": [
     {
@@ -66,7 +29,6 @@
       "nameHint": "AppGraphProvider",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -82,7 +44,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-childGraph>"
     }
   ],
@@ -104,15 +65,11 @@
             "id": "parity.extension.AppGraph",
             "label": "parity.extension.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.AppGraph"
         }
       ],
       "request": {
         "key": "parity/extension/AppGraph",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.AppGraph"
       },
       "details": [
@@ -136,8 +93,6 @@
             "id": "parity.extension.AppGraph",
             "label": "parity.extension.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.AppGraph"
         }
       ],
@@ -147,8 +102,6 @@
           "id": "parity.extension.AppGraph.Impl.<get-childGraph>(parity/extension/AppGraph.Impl): parity/extension/ChildGraph",
           "label": "parity.extension.AppGraph.Impl.<get-childGraph>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.AppGraph"
       },
       "details": [
@@ -172,8 +125,6 @@
             "id": "parity.extension.AppGraph.Impl.<get-childGraph>(parity/extension/AppGraph.Impl): parity/extension/ChildGraph",
             "label": "parity.extension.AppGraph.Impl.<get-childGraph>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.ChildGraph"
         }
       ],
@@ -183,8 +134,6 @@
           "id": "parity.extension.AppGraph.Impl.<get-childGraph>(parity/extension/AppGraph.Impl): parity/extension/ChildGraph",
           "label": "parity.extension.AppGraph.Impl.<get-childGraph>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.extension.ChildGraph"
       },
       "details": [
@@ -208,8 +157,6 @@
             "id": "parity.extension.AppGraph.Impl.<get-childGraph>(parity/extension/AppGraph.Impl): parity/extension/ChildGraph",
             "label": "parity.extension.AppGraph.Impl.<get-childGraph>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.extension.ChildGraph"
         }
       ],

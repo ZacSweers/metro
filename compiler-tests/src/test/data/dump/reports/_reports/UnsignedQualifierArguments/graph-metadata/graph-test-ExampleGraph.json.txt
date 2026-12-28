@@ -3,51 +3,11 @@
   "key": "test/ExampleGraph",
   "scopes": [],
   "aggregationScopes": [],
-  "roots": {
-    "accessors": [],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
-  },
   "stats": {
     "providerFactories": 10,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
-    "accessors": 0,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 12,
-    "validatedKeys": 0,
-    "reachableKeys": 0,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 12,
-      "classConstructorDirectInvocations": 0,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "bindingsPrunedByShrinking": 12
     }
   },
   "bindings": [
@@ -64,7 +24,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-byteSmall>"
     },
     {
@@ -80,7 +39,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-byteMax>"
     },
     {
@@ -96,7 +54,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-intDefault>"
     },
     {
@@ -112,7 +69,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-intConst>"
     },
     {
@@ -128,7 +84,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-intMax>"
     },
     {
@@ -144,7 +99,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-intArray>"
     },
     {
@@ -160,7 +114,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-longMax>"
     },
     {
@@ -176,7 +129,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-longAboveSignedMax>"
     },
     {
@@ -192,7 +144,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-shortMax>"
     },
     {
@@ -208,7 +159,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-signed>"
     },
     {
@@ -219,7 +169,6 @@
       "nameHint": "ExampleGraphProvider",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "ExampleGraph"
     },
     {
@@ -257,15 +206,11 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
       "request": {
         "key": "test/ExampleGraph",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -289,8 +234,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
@@ -300,8 +243,6 @@
           "id": "test.ExampleGraph.<get-byteMax>(test/ExampleGraph): kotlin/String#<this>",
           "label": "test.ExampleGraph.<get-byteMax>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -325,8 +266,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
@@ -336,8 +275,6 @@
           "id": "test.ExampleGraph.<get-byteSmall>(test/ExampleGraph): kotlin/String#<this>",
           "label": "test.ExampleGraph.<get-byteSmall>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -361,8 +298,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
@@ -372,8 +307,6 @@
           "id": "test.ExampleGraph.<get-intArray>(test/ExampleGraph): kotlin/String#<this>",
           "label": "test.ExampleGraph.<get-intArray>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -397,8 +330,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
@@ -408,8 +339,6 @@
           "id": "test.ExampleGraph.<get-intConst>(test/ExampleGraph): kotlin/Int#<this>",
           "label": "test.ExampleGraph.<get-intConst>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -433,8 +362,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
@@ -444,8 +371,6 @@
           "id": "test.ExampleGraph.<get-intDefault>(test/ExampleGraph): kotlin/String#<this>",
           "label": "test.ExampleGraph.<get-intDefault>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -469,8 +394,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
@@ -480,8 +403,6 @@
           "id": "test.ExampleGraph.<get-intMax>(test/ExampleGraph): kotlin/String#<this>",
           "label": "test.ExampleGraph.<get-intMax>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -505,8 +426,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
@@ -516,8 +435,6 @@
           "id": "test.ExampleGraph.<get-longAboveSignedMax>(test/ExampleGraph): kotlin/String#<this>",
           "label": "test.ExampleGraph.<get-longAboveSignedMax>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -541,8 +458,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
@@ -552,8 +467,6 @@
           "id": "test.ExampleGraph.<get-longMax>(test/ExampleGraph): kotlin/String#<this>",
           "label": "test.ExampleGraph.<get-longMax>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -577,8 +490,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
@@ -588,8 +499,6 @@
           "id": "test.ExampleGraph.<get-shortMax>(test/ExampleGraph): kotlin/String#<this>",
           "label": "test.ExampleGraph.<get-shortMax>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -613,8 +522,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         }
       ],
@@ -624,8 +531,6 @@
           "id": "test.ExampleGraph.<get-signed>(test/ExampleGraph): kotlin/String#<this>",
           "label": "test.ExampleGraph.<get-signed>.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "test.ExampleGraph"
       },
       "details": [
@@ -649,8 +554,6 @@
             "id": "test.ExampleGraph",
             "label": "test.ExampleGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph"
         },
         {
@@ -658,8 +561,6 @@
           "key": "test/ExampleGraph.Impl",
           "status": "selected",
           "reason": "selected_generated",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "test.ExampleGraph.Impl"
         },
         {
@@ -671,8 +572,6 @@
             "id": "test.ExampleGraph.<get-byteSmall>(test/ExampleGraph): kotlin/String",
             "label": "test.ExampleGraph.<get-byteSmall>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@test.ByteId(1) kotlin.String"
         },
         {
@@ -684,8 +583,6 @@
             "id": "test.ExampleGraph.<get-signed>(test/ExampleGraph): kotlin/String",
             "label": "test.ExampleGraph.<get-signed>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@test.SignedId(-1) kotlin.String"
         },
         {
@@ -697,8 +594,6 @@
             "id": "test.ExampleGraph.<get-byteMax>(test/ExampleGraph): kotlin/String",
             "label": "test.ExampleGraph.<get-byteMax>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@test.ByteId(255) kotlin.String"
         },
         {
@@ -710,8 +605,6 @@
             "id": "test.ExampleGraph.<get-intConst>(test/ExampleGraph): kotlin/Int",
             "label": "test.ExampleGraph.<get-intConst>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@test.IntId(4294967295) kotlin.Int"
         },
         {
@@ -723,8 +616,6 @@
             "id": "test.ExampleGraph.<get-shortMax>(test/ExampleGraph): kotlin/String",
             "label": "test.ExampleGraph.<get-shortMax>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@test.ShortId(65535) kotlin.String"
         },
         {
@@ -736,8 +627,6 @@
             "id": "test.ExampleGraph.<get-intDefault>(test/ExampleGraph): kotlin/String",
             "label": "test.ExampleGraph.<get-intDefault>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@test.IntId(<null>) kotlin.String"
         },
         {
@@ -749,8 +638,6 @@
             "id": "test.ExampleGraph.<get-intMax>(test/ExampleGraph): kotlin/String",
             "label": "test.ExampleGraph.<get-intMax>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@test.IntId(4294967295) kotlin.String"
         },
         {
@@ -762,8 +649,6 @@
             "id": "test.ExampleGraph.<get-intArray>(test/ExampleGraph): kotlin/String",
             "label": "test.ExampleGraph.<get-intArray>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@test.IntIds([4294967295, 1]) kotlin.String"
         },
         {
@@ -775,8 +660,6 @@
             "id": "test.ExampleGraph.<get-longAboveSignedMax>(test/ExampleGraph): kotlin/String",
             "label": "test.ExampleGraph.<get-longAboveSignedMax>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@test.LongId(9223372036854775808) kotlin.String"
         },
         {
@@ -788,8 +671,6 @@
             "id": "test.ExampleGraph.<get-longMax>(test/ExampleGraph): kotlin/String",
             "label": "test.ExampleGraph.<get-longMax>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@test.LongId(18446744073709551615) kotlin.String"
         }
       ],

@@ -19,28 +19,22 @@
         "key": "Value",
         "renderedKey": "Value",
         "name": "value",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "ChildGraph.Factory",
         "renderedKey": "ChildGraph.Factory",
         "name": "childFactory",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
+    ]
   },
   "extensions": {
-    "accessors": [],
     "factoryAccessors": [
       {
         "key": "ChildGraph.Factory",
-        "renderedKey": "ChildGraph.Factory",
         "name": "childFactory",
-        "isProperty": true,
-        "isSAM": false
+        "isProperty": true
       }
     ],
     "factoriesImplemented": [
@@ -48,41 +42,16 @@
     ]
   },
   "stats": {
-    "providerFactories": 0,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 2,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
     "graphExtensionFactories": 1,
     "includedGraphs": 1,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 7,
     "validatedKeys": 7,
     "reachableKeys": 7,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
     "providerProperties": 3,
     "scopedProviderProperties": 1,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 1,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "classConstructorDirectInvocations": 1
     }
   },
   "bindings": [
@@ -94,7 +63,6 @@
       "nameHint": "AppGraphProvider",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -121,7 +89,6 @@
       "isScoped": true,
       "nameHint": "Cache",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "Cache"
     },
     {
@@ -138,7 +105,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-childFactory>"
     },
     {
@@ -149,7 +115,6 @@
       "nameHint": "ExternalDependenciesProvider",
       "isGraphInput": true,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "dependencies"
     },
     {
@@ -170,7 +135,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "Value"
     },
     {
@@ -181,8 +145,7 @@
       "nameHint": "ExternalDependenciesEndpoint",
       "graphDependency": {
         "ownerKey": "ExternalDependencies",
-        "ownerGraph": "ExternalDependencies",
-        "fromParent": false
+        "ownerGraph": "ExternalDependencies"
       },
       "dependencies": [
         {
@@ -191,7 +154,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "endpoint"
     }
   ],
@@ -212,17 +174,11 @@
           "declaration": {
             "id": "AppGraph",
             "label": "AppGraph"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph"
+          }
         }
       ],
       "request": {
-        "key": "AppGraph",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph"
+        "key": "AppGraph"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -240,10 +196,7 @@
           "id": "13:AppGraph.Impl|9:generated",
           "key": "AppGraph.Impl",
           "status": "selected",
-          "reason": "selected_generated",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph.Impl"
+          "reason": "selected_generated"
         }
       ],
       "request": {
@@ -251,10 +204,7 @@
         "declaration": {
           "id": "AppGraph.Impl.<get-childFactory>(AppGraph.Impl): ChildGraph.Factory",
           "label": "AppGraph.Impl.<get-childFactory>"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph.Impl"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -276,16 +226,11 @@
           "declaration": {
             "id": "Cache",
             "label": "Cache"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "Cache"
+          }
         }
       ],
       "request": {
         "key": "Cache",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Provider<Cache>"
       },
       "details": [
@@ -308,10 +253,7 @@
           "declaration": {
             "id": "Cache",
             "label": "Cache"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "Cache"
+          }
         }
       ],
       "request": {
@@ -319,10 +261,7 @@
         "declaration": {
           "id": "Value.MetroFactory.declarationMirror(Value.MetroFactory,Cache,kotlin/String): Value#cache",
           "label": "Value.MetroFactory.declarationMirror.cache"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "Cache"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -344,17 +283,11 @@
           "declaration": {
             "id": "AppGraph.Impl.<get-childFactory>(AppGraph.Impl): ChildGraph.Factory",
             "label": "AppGraph.Impl.<get-childFactory>"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ChildGraph.Factory"
+          }
         }
       ],
       "request": {
-        "key": "ChildGraph.Factory",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ChildGraph.Factory"
+        "key": "ChildGraph.Factory"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -376,17 +309,11 @@
           "declaration": {
             "id": "AppGraph.Factory.create(AppGraph.Factory,ExternalDependencies): AppGraph#dependencies",
             "label": "AppGraph.Factory.create.dependencies"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ExternalDependencies"
+          }
         }
       ],
       "request": {
-        "key": "ExternalDependencies",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ExternalDependencies"
+        "key": "ExternalDependencies"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -408,17 +335,11 @@
           "declaration": {
             "id": "Value",
             "label": "Value"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "Value"
+          }
         }
       ],
       "request": {
-        "key": "Value",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "Value"
+        "key": "Value"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -441,15 +362,11 @@
             "id": "ExternalDependencies.endpoint: kotlin/String",
             "label": "ExternalDependencies.endpoint"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.String"
         }
       ],
       "request": {
         "key": "kotlin/String",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.String"
       },
       "details": [
@@ -473,8 +390,6 @@
             "id": "ExternalDependencies.endpoint: kotlin/String",
             "label": "ExternalDependencies.endpoint"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.String"
         }
       ],
@@ -484,8 +399,6 @@
           "id": "Value.MetroFactory.declarationMirror(Value.MetroFactory,Cache,kotlin/String): Value#endpoint",
           "label": "Value.MetroFactory.declarationMirror.endpoint"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.String"
       },
       "details": [

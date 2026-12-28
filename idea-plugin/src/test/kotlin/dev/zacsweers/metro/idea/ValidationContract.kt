@@ -202,12 +202,12 @@ internal class CompilerContractReader(
 
   private fun readMetadata(report: String): MetadataContract {
     val metadata = json.parseToJsonElement(reportsRoot.resolve(report).readText()).jsonObject
-    val rootsObject = metadata.getValue("roots").jsonObject
+    val rootsObject = metadata["roots"]?.jsonObject
     val roots = buildList {
-      for (root in rootsObject.getValue("accessors").jsonArray.objects()) {
+      for (root in rootsObject?.get("accessors")?.jsonArray?.objects().orEmpty()) {
         add(root.toRootContract())
       }
-      for (root in rootsObject.getValue("injectors").jsonArray.objects()) {
+      for (root in rootsObject?.get("injectors")?.jsonArray?.objects().orEmpty()) {
         add(root.toRootContract())
       }
     }

@@ -9,53 +9,18 @@
         "key": "parity/precedence/explicitinject/Thing",
         "renderedKey": "parity.precedence.explicitinject.Thing",
         "name": "thing",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
     "providerFactories": 1,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 1,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 2,
     "validatedKeys": 2,
     "reachableKeys": 2,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 0,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 1,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "providerDirectInvocations": 1
     }
   },
   "bindings": [
@@ -67,7 +32,6 @@
       "nameHint": "AppGraphProvider",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -83,7 +47,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "provideThing"
     }
   ],
@@ -105,8 +68,6 @@
             "id": "parity.precedence.explicitinject.AppGraph",
             "label": "parity.precedence.explicitinject.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.precedence.explicitinject.AppGraph"
         }
       ],
@@ -116,8 +77,6 @@
           "id": "parity.precedence.explicitinject.AppGraph.provideThing(parity/precedence/explicitinject/AppGraph): parity/precedence/explicitinject/Thing#<this>",
           "label": "parity.precedence.explicitinject.AppGraph.provideThing.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.precedence.explicitinject.AppGraph"
       },
       "details": [
@@ -141,15 +100,11 @@
             "id": "parity.precedence.explicitinject.AppGraph.provideThing(parity/precedence/explicitinject/AppGraph): parity/precedence/explicitinject/Thing",
             "label": "parity.precedence.explicitinject.AppGraph.provideThing"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.precedence.explicitinject.Thing"
         }
       ],
       "request": {
         "key": "parity/precedence/explicitinject/Thing",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.precedence.explicitinject.Thing"
       },
       "details": [

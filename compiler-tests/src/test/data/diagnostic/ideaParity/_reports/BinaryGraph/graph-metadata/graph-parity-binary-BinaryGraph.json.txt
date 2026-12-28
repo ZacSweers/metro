@@ -13,88 +13,52 @@
         "key": "libtest/LibClientWithDeps",
         "renderedKey": "libtest.LibClientWithDeps",
         "name": "client",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "libtest/LibService",
         "renderedKey": "libtest.LibService",
         "name": "service",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "kotlin/collections/Set<libtest/LibAnalytics>",
         "renderedKey": "kotlin.collections.Set<libtest.LibAnalytics>",
         "name": "analytics",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "libtest/LibExplicit",
         "renderedKey": "libtest.LibExplicit",
         "name": "explicit",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "libtest/LibContained",
         "renderedKey": "libtest.LibContained",
         "name": "contained",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "libtest/LibHidden?",
         "renderedKey": "libtest.LibHidden? = ...",
         "name": "hidden",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
     "providerFactories": 1,
     "bindsCallables": 3,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 6,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 10,
     "validatedKeys": 10,
     "reachableKeys": 10,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
     "providerProperties": 1,
     "scopedProviderProperties": 1,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
       "classConstructorDirectInvocations": 4,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 1,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "providerDirectInvocations": 1
     }
   },
   "bindings": [
@@ -111,7 +75,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "LibAnalyticsImpl",
       "aliasTarget": "libtest/LibAnalyticsImpl"
     },
@@ -128,7 +91,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "multibinding": {
         "type": "SET",
         "allowEmpty": false,
@@ -144,7 +106,6 @@
       "isScoped": false,
       "nameHint": "LibAnalyticsImpl",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "LibAnalyticsImpl"
     },
     {
@@ -160,7 +121,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "LibClientWithDeps"
     },
     {
@@ -170,7 +130,6 @@
       "isScoped": false,
       "nameHint": "provideLibContained",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "LibContainedImpl"
     },
     {
@@ -186,7 +145,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "LibExplicitImpl",
       "aliasTarget": "libtest/LibExplicitImpl"
     },
@@ -197,7 +155,6 @@
       "isScoped": false,
       "nameHint": "LibExplicitImpl",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "LibExplicitImpl"
     },
     {
@@ -208,7 +165,6 @@
       "isScoped": true,
       "nameHint": "LibHttpClient",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "LibHttpClient"
     },
     {
@@ -224,7 +180,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "LibServiceImpl",
       "aliasTarget": "libtest/LibServiceImpl"
     },
@@ -235,7 +190,6 @@
       "isScoped": false,
       "nameHint": "LibServiceImpl",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "LibServiceImpl"
     }
   ],
@@ -257,15 +211,11 @@
             "id": "libtest.LibAnalyticsImpl",
             "label": "libtest.LibAnalyticsImpl"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"libtest/LibAnalytics\", \"libtest/LibAnalyticsImpl|dev/zacsweers/metro/AppScope\") libtest.LibAnalytics"
         }
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"libtest/LibAnalytics\",\"libtest/LibAnalyticsImpl|dev/zacsweers/metro/AppScope\") libtest/LibAnalytics",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"libtest/LibAnalytics\", \"libtest/LibAnalyticsImpl|dev/zacsweers/metro/AppScope\") libtest.LibAnalytics"
       },
       "details": [
@@ -285,15 +235,11 @@
           "key": "kotlin/collections/Set<libtest/LibAnalytics>",
           "status": "selected",
           "reason": "selected_multibinding",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.collections.Set<libtest.LibAnalytics>"
         }
       ],
       "request": {
         "key": "kotlin/collections/Set<libtest/LibAnalytics>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.collections.Set<libtest.LibAnalytics>"
       },
       "details": [
@@ -317,8 +263,6 @@
             "id": "libtest.LibAnalyticsImpl",
             "label": "libtest.LibAnalyticsImpl"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "libtest.LibAnalyticsImpl"
         }
       ],
@@ -328,8 +272,6 @@
           "id": "libtest.LibAnalyticsImpl.MetroContributionToAppScope.bindIntoSetAsLibAnalytics(libtest/LibAnalyticsImpl.MetroContributionToAppScope,libtest/LibAnalyticsImpl): libtest/LibAnalytics#instance",
           "label": "libtest.LibAnalyticsImpl.MetroContributionToAppScope.bindIntoSetAsLibAnalytics.instance"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "libtest.LibAnalyticsImpl"
       },
       "details": [
@@ -353,15 +295,11 @@
             "id": "libtest.LibClientWithDeps",
             "label": "libtest.LibClientWithDeps"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "libtest.LibClientWithDeps"
         }
       ],
       "request": {
         "key": "libtest/LibClientWithDeps",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "libtest.LibClientWithDeps"
       },
       "details": [
@@ -385,15 +323,11 @@
             "id": "libtest.LibContainedImpl",
             "label": "libtest.LibContainedImpl"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "libtest.LibContained"
         }
       ],
       "request": {
         "key": "libtest/LibContained",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "libtest.LibContained"
       },
       "details": [
@@ -417,15 +351,11 @@
             "id": "libtest.LibExplicitImpl",
             "label": "libtest.LibExplicitImpl"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "libtest.LibExplicit"
         }
       ],
       "request": {
         "key": "libtest/LibExplicit",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "libtest.LibExplicit"
       },
       "details": [
@@ -449,8 +379,6 @@
             "id": "libtest.LibExplicitImpl",
             "label": "libtest.LibExplicitImpl"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "libtest.LibExplicitImpl"
         }
       ],
@@ -460,8 +388,6 @@
           "id": "libtest.LibExplicitImpl.MetroContributionToAppScope.bindsAsLibExplicit(libtest/LibExplicitImpl.MetroContributionToAppScope,libtest/LibExplicitImpl): libtest/LibExplicit#instance",
           "label": "libtest.LibExplicitImpl.MetroContributionToAppScope.bindsAsLibExplicit.instance"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "libtest.LibExplicitImpl"
       },
       "details": [
@@ -503,8 +429,6 @@
             "id": "libtest.LibHttpClient",
             "label": "libtest.LibHttpClient"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "libtest.LibHttpClient"
         }
       ],
@@ -514,8 +438,6 @@
           "id": "libtest.LibClientWithDeps.MetroFactory.declarationMirror(libtest/LibClientWithDeps.MetroFactory,libtest/LibHttpClient): libtest/LibClientWithDeps#client",
           "label": "libtest.LibClientWithDeps.MetroFactory.declarationMirror.client"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "libtest.LibHttpClient"
       },
       "details": [
@@ -539,15 +461,11 @@
             "id": "libtest.LibServiceImpl",
             "label": "libtest.LibServiceImpl"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "libtest.LibService"
         }
       ],
       "request": {
         "key": "libtest/LibService",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "libtest.LibService"
       },
       "details": [
@@ -571,8 +489,6 @@
             "id": "libtest.LibServiceImpl",
             "label": "libtest.LibServiceImpl"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "libtest.LibServiceImpl"
         }
       ],
@@ -582,8 +498,6 @@
           "id": "libtest.LibServiceImpl.MetroContributionToAppScope.bindsAsLibService(libtest/LibServiceImpl.MetroContributionToAppScope,libtest/LibServiceImpl): libtest/LibService#instance",
           "label": "libtest.LibServiceImpl.MetroContributionToAppScope.bindsAsLibService.instance"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "libtest.LibServiceImpl"
       },
       "details": [

@@ -9,53 +9,22 @@
         "key": "parity/core/Consumer",
         "renderedKey": "parity.core.Consumer",
         "name": "consumer",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
     "providerFactories": 2,
     "bindsCallables": 1,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 1,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 6,
     "validatedKeys": 6,
     "reachableKeys": 6,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
     "providerProperties": 1,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
       "classConstructorDirectInvocations": 2,
-      "classConstructorNewInstanceCalls": 0,
       "providerDirectInvocations": 1,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 1,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "providerInlines": 1
     }
   },
   "bindings": [
@@ -66,7 +35,6 @@
       "isScoped": false,
       "nameHint": "name",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "name"
     },
     {
@@ -82,7 +50,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "bindApi",
       "aliasTarget": "parity/core/RealApi"
     },
@@ -121,7 +88,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "Consumer"
     },
     {
@@ -131,7 +97,6 @@
       "isScoped": false,
       "nameHint": "Engine",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "Engine"
     },
     {
@@ -147,7 +112,6 @@
           "hasDefault": true
         }
       ],
-      "isSynthetic": false,
       "declaration": "optionalValue"
     },
     {
@@ -163,7 +127,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "RealApi"
     }
   ],
@@ -185,8 +148,6 @@
             "id": "parity.core.CoreBindings.Companion.name(parity/core/CoreBindings.Companion): kotlin/String",
             "label": "parity.core.CoreBindings.Companion.name"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.Named(\"base\") kotlin.String"
         }
       ],
@@ -196,8 +157,6 @@
           "id": "parity.core.Consumer.MetroFactory.declarationMirror(parity/core/Consumer.MetroFactory,parity/core/Api,kotlin/String,dev/zacsweers/metro/Provider<parity/core/Engine>,kotlin/Lazy<parity/core/Engine>,parity/core/OptionalValue): parity/core/Consumer#name",
           "label": "parity.core.Consumer.MetroFactory.declarationMirror.name"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.Named(\"base\") kotlin.String"
       },
       "details": [
@@ -221,8 +180,6 @@
             "id": "parity.core.CoreBindings.bindApi(parity/core/CoreBindings,parity/core/RealApi): parity/core/Api",
             "label": "parity.core.CoreBindings.bindApi"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.core.Api"
         }
       ],
@@ -232,8 +189,6 @@
           "id": "parity.core.Consumer.MetroFactory.declarationMirror(parity/core/Consumer.MetroFactory,parity/core/Api,kotlin/String,dev/zacsweers/metro/Provider<parity/core/Engine>,kotlin/Lazy<parity/core/Engine>,parity/core/OptionalValue): parity/core/Consumer#api",
           "label": "parity.core.Consumer.MetroFactory.declarationMirror.api"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.core.Api"
       },
       "details": [
@@ -257,15 +212,11 @@
             "id": "parity.core.Consumer",
             "label": "parity.core.Consumer"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.core.Consumer"
         }
       ],
       "request": {
         "key": "parity/core/Consumer",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.core.Consumer"
       },
       "details": [
@@ -289,8 +240,6 @@
             "id": "parity.core.Engine",
             "label": "parity.core.Engine"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.core.Engine"
         }
       ],
@@ -300,8 +249,6 @@
           "id": "parity.core.Consumer.MetroFactory.declarationMirror(parity/core/Consumer.MetroFactory,parity/core/Api,kotlin/String,dev/zacsweers/metro/Provider<parity/core/Engine>,kotlin/Lazy<parity/core/Engine>,parity/core/OptionalValue): parity/core/Consumer#engineLazy",
           "label": "parity.core.Consumer.MetroFactory.declarationMirror.engineLazy"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Lazy<parity.core.Engine>"
       },
       "details": [
@@ -325,8 +272,6 @@
             "id": "parity.core.Engine",
             "label": "parity.core.Engine"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.core.Engine"
         }
       ],
@@ -336,8 +281,6 @@
           "id": "parity.core.Consumer.MetroFactory.declarationMirror(parity/core/Consumer.MetroFactory,parity/core/Api,kotlin/String,dev/zacsweers/metro/Provider<parity/core/Engine>,kotlin/Lazy<parity/core/Engine>,parity/core/OptionalValue): parity/core/Consumer#engineProvider",
           "label": "parity.core.Consumer.MetroFactory.declarationMirror.engineProvider"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Provider<parity.core.Engine>"
       },
       "details": [
@@ -361,8 +304,6 @@
             "id": "parity.core.Engine",
             "label": "parity.core.Engine"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.core.Engine"
         }
       ],
@@ -372,8 +313,6 @@
           "id": "parity.core.RealApi.MetroFactory.declarationMirror(parity/core/RealApi.MetroFactory,parity/core/Engine): parity/core/RealApi#engine",
           "label": "parity.core.RealApi.MetroFactory.declarationMirror.engine"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.core.Engine"
       },
       "details": [
@@ -419,8 +358,6 @@
             "id": "parity.core.CoreBindings.Companion.optionalValue(parity/core/CoreBindings.Companion,parity/core/MissingDependency?): parity/core/OptionalValue",
             "label": "parity.core.CoreBindings.Companion.optionalValue"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.core.OptionalValue"
         }
       ],
@@ -430,8 +367,6 @@
           "id": "parity.core.Consumer.MetroFactory.declarationMirror(parity/core/Consumer.MetroFactory,parity/core/Api,kotlin/String,dev/zacsweers/metro/Provider<parity/core/Engine>,kotlin/Lazy<parity/core/Engine>,parity/core/OptionalValue): parity/core/Consumer#optionalValue",
           "label": "parity.core.Consumer.MetroFactory.declarationMirror.optionalValue"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.core.OptionalValue"
       },
       "details": [
@@ -455,8 +390,6 @@
             "id": "parity.core.RealApi",
             "label": "parity.core.RealApi"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.core.RealApi"
         }
       ],
@@ -466,8 +399,6 @@
           "id": "parity.core.CoreBindings.bindApi(parity/core/CoreBindings,parity/core/RealApi): parity/core/Api#impl",
           "label": "parity.core.CoreBindings.bindApi.impl"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.core.RealApi"
       },
       "details": [

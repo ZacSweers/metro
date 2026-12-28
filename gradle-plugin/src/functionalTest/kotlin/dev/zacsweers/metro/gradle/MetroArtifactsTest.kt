@@ -437,16 +437,9 @@ class MetroArtifactsTest {
                     "key": "kotlin/String",
                     "renderedKey": "kotlin.String",
                     "name": "value",
-                    "isProperty": true,
-                    "isDeferrable": false
+                    "isProperty": true
                   }
-                ],
-                "injectors": []
-              },
-              "extensions": {
-                "accessors": [],
-                "factoryAccessors": [],
-                "factoriesImplemented": []
+                ]
               },
               "config": {
                 "debug": false,
@@ -536,40 +529,12 @@ class MetroArtifactsTest {
               },
               "stats": {
                 "providerFactories": 1,
-                "bindsCallables": 0,
-                "multibindsCallables": 0,
-                "optionalBindings": 0,
                 "accessors": 1,
-                "injectors": 0,
-                "graphExtensionAccessors": 0,
-                "graphExtensionFactories": 0,
-                "includedGraphs": 0,
-                "bindingContainers": 0,
-                "dynamicBindings": 0,
-                "graphPrivateKeys": 0,
-                "publishedBindsKeys": 0,
                 "populatedKeys": 2,
                 "validatedKeys": 2,
                 "reachableKeys": 2,
-                "deferredKeys": 0,
-                "unusedInputs": 0,
-                "providerProperties": 0,
-                "scopedProviderProperties": 0,
-                "shards": 0,
                 "optimizations": {
-                  "bindingsPrunedByShrinking": 0,
-                  "classConstructorDirectInvocations": 0,
-                  "classConstructorNewInstanceCalls": 0,
-                  "providerDirectInvocations": 1,
-                  "providerNewInstanceCalls": 0,
-                  "shardsGenerated": 0,
-                  "shardedSupertypes": 0,
-                  "shardedInitFunctions": 0,
-                  "providerInlines": 0,
-                  "providerInlineFallbacks": {
-                    "deferredAccess": 0,
-                    "unavailableValue": 0
-                  }
+                  "providerDirectInvocations": 1
                 }
               },
               "bindings": [
@@ -586,7 +551,6 @@ class MetroArtifactsTest {
                       "hasDefault": false
                     }
                   ],
-                  "isSynthetic": false,
                   "origin": "AppGraph.kt:10:3",
                   "declaration": "provideValue"
                 },
@@ -598,7 +562,6 @@ class MetroArtifactsTest {
                   "nameHint": "AppGraphProvider",
                   "isGraphInput": false,
                   "dependencies": [],
-                  "isSynthetic": false,
                   "origin": "AppGraph.kt:5:1",
                   "declaration": "AppGraph"
                 }

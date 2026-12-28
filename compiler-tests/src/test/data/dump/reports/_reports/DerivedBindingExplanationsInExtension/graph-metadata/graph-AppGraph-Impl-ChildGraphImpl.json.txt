@@ -11,54 +11,15 @@
         "key": "Encoder<kotlin/collections/Map<kotlin/String,Token>>",
         "renderedKey": "Encoder<kotlin.collections.Map<kotlin.String, Token>>",
         "name": "tokensByName",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
-    "providerFactories": 0,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 1,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 2,
     "validatedKeys": 2,
-    "reachableKeys": 2,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
-    "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 0,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
-    }
+    "reachableKeys": 2
   },
   "bindings": [
     {
@@ -69,7 +30,6 @@
       "nameHint": "parent",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -89,8 +49,7 @@
           "renderedKey": "AppGraph",
           "hasDefault": false
         }
-      ],
-      "isSynthetic": false
+      ]
     }
   ],
   "bindingExplanations": [
@@ -111,17 +70,11 @@
             "id": "AppGraph",
             "label": "AppGraph"
           },
-          "ownerGraphId": "8:AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph"
+          "ownerGraphId": "8:AppGraph"
         }
       ],
       "request": {
-        "key": "AppGraph",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph"
+        "key": "AppGraph"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -145,7 +98,6 @@
             "label": "Encoders.map"
           },
           "ownerGraphId": "8:AppGraph",
-          "relatedDeclarations": [],
           "details": [
             "Derived from `Encoders.map` with `K = kotlin.String` and `V = Token`."
           ],
@@ -166,14 +118,11 @@
               "label": "Encoders.map"
             }
           ],
-          "details": [],
           "renderedKey": "Encoder<kotlin.collections.Map<kotlin.String, Token>>"
         }
       ],
       "request": {
         "key": "Encoder<kotlin/collections/Map<kotlin/String,Token>>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Encoder<kotlin.collections.Map<kotlin.String, Token>>"
       },
       "details": [

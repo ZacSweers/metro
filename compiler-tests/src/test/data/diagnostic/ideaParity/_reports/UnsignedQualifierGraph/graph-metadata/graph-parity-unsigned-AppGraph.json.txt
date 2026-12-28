@@ -9,74 +9,36 @@
         "key": "@parity/unsigned/ByteId(UByte\"255\") kotlin/String",
         "renderedKey": "@parity.unsigned.ByteId(255) kotlin.String",
         "name": "byteMax",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "@parity/unsigned/ShortId(UShort\"65535\") kotlin/String",
         "renderedKey": "@parity.unsigned.ShortId(65535) kotlin.String",
         "name": "shortMax",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "@parity/unsigned/IntId(UInt\"4294967295\") kotlin/String",
         "renderedKey": "@parity.unsigned.IntId(4294967295) kotlin.String",
         "name": "intMax",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "@parity/unsigned/LongId(ULong\"18446744073709551615\") kotlin/String",
         "renderedKey": "@parity.unsigned.LongId(18446744073709551615) kotlin.String",
         "name": "longMax",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
     "providerFactories": 4,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 4,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 5,
     "validatedKeys": 5,
     "reachableKeys": 5,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 0,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 4,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "providerDirectInvocations": 4
     }
   },
   "bindings": [
@@ -93,7 +55,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "provideByteMax"
     },
     {
@@ -109,7 +70,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "provideIntMax"
     },
     {
@@ -125,7 +85,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "provideLongMax"
     },
     {
@@ -141,7 +100,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "provideShortMax"
     },
     {
@@ -152,7 +110,6 @@
       "nameHint": "AppGraphProvider",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     }
   ],
@@ -174,15 +131,11 @@
             "id": "parity.unsigned.AppGraph.provideByteMax(parity/unsigned/AppGraph): kotlin/String",
             "label": "parity.unsigned.AppGraph.provideByteMax"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@parity.unsigned.ByteId(255) kotlin.String"
         }
       ],
       "request": {
         "key": "@parity/unsigned/ByteId(UByte\"255\") kotlin/String",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@parity.unsigned.ByteId(255) kotlin.String"
       },
       "details": [
@@ -206,15 +159,11 @@
             "id": "parity.unsigned.AppGraph.provideIntMax(parity/unsigned/AppGraph): kotlin/String",
             "label": "parity.unsigned.AppGraph.provideIntMax"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@parity.unsigned.IntId(4294967295) kotlin.String"
         }
       ],
       "request": {
         "key": "@parity/unsigned/IntId(UInt\"4294967295\") kotlin/String",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@parity.unsigned.IntId(4294967295) kotlin.String"
       },
       "details": [
@@ -238,15 +187,11 @@
             "id": "parity.unsigned.AppGraph.provideLongMax(parity/unsigned/AppGraph): kotlin/String",
             "label": "parity.unsigned.AppGraph.provideLongMax"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@parity.unsigned.LongId(18446744073709551615) kotlin.String"
         }
       ],
       "request": {
         "key": "@parity/unsigned/LongId(ULong\"18446744073709551615\") kotlin/String",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@parity.unsigned.LongId(18446744073709551615) kotlin.String"
       },
       "details": [
@@ -270,15 +215,11 @@
             "id": "parity.unsigned.AppGraph.provideShortMax(parity/unsigned/AppGraph): kotlin/String",
             "label": "parity.unsigned.AppGraph.provideShortMax"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@parity.unsigned.ShortId(65535) kotlin.String"
         }
       ],
       "request": {
         "key": "@parity/unsigned/ShortId(UShort\"65535\") kotlin/String",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@parity.unsigned.ShortId(65535) kotlin.String"
       },
       "details": [
@@ -302,8 +243,6 @@
             "id": "parity.unsigned.AppGraph",
             "label": "parity.unsigned.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.unsigned.AppGraph"
         }
       ],
@@ -313,8 +252,6 @@
           "id": "parity.unsigned.AppGraph.provideByteMax(parity/unsigned/AppGraph): kotlin/String#<this>",
           "label": "parity.unsigned.AppGraph.provideByteMax.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.unsigned.AppGraph"
       },
       "details": [
@@ -338,8 +275,6 @@
             "id": "parity.unsigned.AppGraph",
             "label": "parity.unsigned.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.unsigned.AppGraph"
         }
       ],
@@ -349,8 +284,6 @@
           "id": "parity.unsigned.AppGraph.provideIntMax(parity/unsigned/AppGraph): kotlin/String#<this>",
           "label": "parity.unsigned.AppGraph.provideIntMax.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.unsigned.AppGraph"
       },
       "details": [
@@ -374,8 +307,6 @@
             "id": "parity.unsigned.AppGraph",
             "label": "parity.unsigned.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.unsigned.AppGraph"
         }
       ],
@@ -385,8 +316,6 @@
           "id": "parity.unsigned.AppGraph.provideLongMax(parity/unsigned/AppGraph): kotlin/String#<this>",
           "label": "parity.unsigned.AppGraph.provideLongMax.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.unsigned.AppGraph"
       },
       "details": [
@@ -410,8 +339,6 @@
             "id": "parity.unsigned.AppGraph",
             "label": "parity.unsigned.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.unsigned.AppGraph"
         }
       ],
@@ -421,8 +348,6 @@
           "id": "parity.unsigned.AppGraph.provideShortMax(parity/unsigned/AppGraph): kotlin/String#<this>",
           "label": "parity.unsigned.AppGraph.provideShortMax.<this>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.unsigned.AppGraph"
       },
       "details": [

@@ -9,74 +9,43 @@
         "key": "parity/derived/Encoder<kotlin/collections/List<parity/derived/User>>",
         "renderedKey": "parity.derived.Encoder<kotlin.collections.List<parity.derived.User>>",
         "name": "users",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "parity/derived/Encoder<parity/derived/User?>",
         "renderedKey": "parity.derived.Encoder<parity.derived.User?>",
         "name": "nullableUser",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "parity/derived/Cache<kotlin/String>",
         "renderedKey": "parity.derived.Cache<kotlin.String>",
         "name": "stringCache",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
+    ]
   },
   "extensions": {
     "accessors": [
       {
         "key": "parity/derived/ChildGraph",
-        "renderedKey": "parity.derived.ChildGraph",
         "name": "child",
-        "isProperty": true
+        "isProperty": true,
+        "renderedKey": "parity.derived.ChildGraph"
       }
-    ],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
+    ]
   },
   "stats": {
     "providerFactories": 4,
     "bindsCallables": 1,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 3,
-    "injectors": 0,
     "graphExtensionAccessors": 1,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 7,
     "validatedKeys": 7,
     "reachableKeys": 7,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
       "classConstructorDirectInvocations": 1,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 4,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "providerDirectInvocations": 4
     }
   },
   "bindings": [
@@ -88,7 +57,6 @@
       "nameHint": "AppGraphProvider",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -104,7 +72,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "lru",
       "aliasTarget": "parity/derived/LruCache<kotlin/String>",
       "derivedFrom": {
@@ -127,7 +94,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-child>"
     },
     {
@@ -143,7 +109,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "list",
       "derivedFrom": {
         "provider": "parity.derived.Encoders.list",
@@ -159,7 +124,6 @@
       "isScoped": false,
       "nameHint": "user",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "user"
     },
     {
@@ -175,7 +139,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "nullable",
       "derivedFrom": {
         "provider": "parity.derived.Encoders.nullable",
@@ -191,7 +154,6 @@
       "isScoped": false,
       "nameHint": "LruCache",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "LruCache"
     }
   ],
@@ -213,15 +175,11 @@
             "id": "parity.derived.AppGraph",
             "label": "parity.derived.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.derived.AppGraph"
         }
       ],
       "request": {
         "key": "parity/derived/AppGraph",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.derived.AppGraph"
       },
       "details": [
@@ -245,8 +203,6 @@
             "id": "parity.derived.AppGraph",
             "label": "parity.derived.AppGraph"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.derived.AppGraph"
         }
       ],
@@ -256,8 +212,6 @@
           "id": "parity.derived.AppGraph.Impl.<get-child>(parity/derived/AppGraph.Impl): parity/derived/ChildGraph",
           "label": "parity.derived.AppGraph.Impl.<get-child>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.derived.AppGraph"
       },
       "details": [
@@ -281,7 +235,6 @@
             "id": "parity.derived.CacheBindings.lru(parity/derived/CacheBindings,parity/derived/LruCache<#parity.derived.CacheBindings.lru:0:T>): parity/derived/Cache<#parity.derived.CacheBindings.lru:0:T>",
             "label": "parity.derived.CacheBindings.lru"
           },
-          "relatedDeclarations": [],
           "details": [
             "Derived from `parity.derived.CacheBindings.lru` with `T = kotlin.String`."
           ],
@@ -290,8 +243,6 @@
       ],
       "request": {
         "key": "parity/derived/Cache<kotlin/String>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.derived.Cache<kotlin.String>"
       },
       "details": [
@@ -315,8 +266,6 @@
             "id": "parity.derived.AppGraph.Impl.<get-child>(parity/derived/AppGraph.Impl): parity/derived/ChildGraph",
             "label": "parity.derived.AppGraph.Impl.<get-child>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.derived.ChildGraph"
         }
       ],
@@ -326,8 +275,6 @@
           "id": "parity.derived.AppGraph.Impl.<get-child>(parity/derived/AppGraph.Impl): parity/derived/ChildGraph",
           "label": "parity.derived.AppGraph.Impl.<get-child>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.derived.ChildGraph"
       },
       "details": [
@@ -351,7 +298,6 @@
             "id": "parity.derived.Encoders.list(parity/derived/Encoders,parity/derived/Encoder<#parity.derived.Encoders.list:0:T>): parity/derived/Encoder<kotlin/collections/List<#parity.derived.Encoders.list:0:T>>",
             "label": "parity.derived.Encoders.list"
           },
-          "relatedDeclarations": [],
           "details": [
             "Derived from `parity.derived.Encoders.list` with `T = parity.derived.User`."
           ],
@@ -360,8 +306,6 @@
       ],
       "request": {
         "key": "parity/derived/Encoder<kotlin/collections/List<parity/derived/User>>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.derived.Encoder<kotlin.collections.List<parity.derived.User>>"
       },
       "details": [
@@ -385,8 +329,6 @@
             "id": "parity.derived.Encoders.user(parity/derived/Encoders): parity/derived/Encoder<parity/derived/User>",
             "label": "parity.derived.Encoders.user"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.derived.Encoder<parity.derived.User>"
         }
       ],
@@ -396,8 +338,6 @@
           "id": "parity.derived.Encoders.list(parity/derived/Encoders,parity/derived/Encoder<#parity.derived.Encoders.list:0:T>): parity/derived/Encoder<kotlin/collections/List<#parity.derived.Encoders.list:0:T>>#element",
           "label": "parity.derived.Encoders.list.element"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.derived.Encoder<parity.derived.User>"
       },
       "details": [
@@ -421,8 +361,6 @@
             "id": "parity.derived.Encoders.user(parity/derived/Encoders): parity/derived/Encoder<parity/derived/User>",
             "label": "parity.derived.Encoders.user"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.derived.Encoder<parity.derived.User>"
         }
       ],
@@ -432,8 +370,6 @@
           "id": "parity.derived.Encoders.nullable(parity/derived/Encoders,parity/derived/Encoder<#parity.derived.Encoders.nullable:0:T>): parity/derived/Encoder<#parity.derived.Encoders.nullable:0:T?>#inner",
           "label": "parity.derived.Encoders.nullable.inner"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.derived.Encoder<parity.derived.User>"
       },
       "details": [
@@ -457,7 +393,6 @@
             "id": "parity.derived.Encoders.nullable(parity/derived/Encoders,parity/derived/Encoder<#parity.derived.Encoders.nullable:0:T>): parity/derived/Encoder<#parity.derived.Encoders.nullable:0:T?>",
             "label": "parity.derived.Encoders.nullable"
           },
-          "relatedDeclarations": [],
           "details": [
             "Derived from `parity.derived.Encoders.nullable` with `T = parity.derived.User`."
           ],
@@ -466,8 +401,6 @@
       ],
       "request": {
         "key": "parity/derived/Encoder<parity/derived/User?>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.derived.Encoder<parity.derived.User?>"
       },
       "details": [
@@ -491,8 +424,6 @@
             "id": "parity.derived.LruCache",
             "label": "parity.derived.LruCache"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.derived.LruCache<kotlin.String>"
         }
       ],
@@ -502,8 +433,6 @@
           "id": "parity.derived.CacheBindings.lru(parity/derived/CacheBindings,parity/derived/LruCache<#parity.derived.CacheBindings.lru:0:T>): parity/derived/Cache<#parity.derived.CacheBindings.lru:0:T>#impl",
           "label": "parity.derived.CacheBindings.lru.impl"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "parity.derived.LruCache<kotlin.String>"
       },
       "details": [
@@ -527,8 +456,6 @@
             "id": "parity.derived.AppGraph.Impl.<get-child>(parity/derived/AppGraph.Impl): parity/derived/ChildGraph",
             "label": "parity.derived.AppGraph.Impl.<get-child>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "parity.derived.ChildGraph"
         }
       ],
