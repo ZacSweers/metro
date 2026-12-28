@@ -80,6 +80,7 @@ import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.supertypes
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
+import dev.zacsweers.metro.compiler.ir.trackClassMemberChanges
 import dev.zacsweers.metro.compiler.ir.usesKlib
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isPlatformType
@@ -1408,9 +1409,19 @@ internal class GraphNodes(
           val declaration = resolvedContainer.ir
           // The factory's dispatch receiver must match the implemented graph type.
           // Use the same type arguments when calling the factory creator.
+          // A provider inherited from Base<A> needs the graph's actual Base<List<T>> receiver.
+          // Explicitly included containers already have their own argument substitutions.
+          val supertype =
+            if (
+              declaration.typeParameters.isNotEmpty() &&
+                resolvedContainer !in resolvedBindingContainers
+            ) {
+              supertypes.firstOrNull { it.classOrNull == declaration.symbol }
+            } else {
+              null
+            }
           val container =
-            if (declaration == graphDeclaration && declaration.typeParameters.isNotEmpty()) {
-              val supertype = supertypes.first { it.classOrNull == declaration.symbol }
+            if (supertype != null) {
               resolvedContainer.withTypeSubstitution(declaration.deepRemapperFor(supertype))
             } else {
               resolvedContainer
@@ -1463,8 +1474,9 @@ internal class GraphNodes(
             }
           }
 
-          // Record an IC lookup of the container class
+          // An existing member can become a binding without changing the container's signature.
           trackClassLookup(graphDeclaration, container.ir)
+          trackClassMemberChanges(graphDeclaration, container.ir)
         }
       }
 

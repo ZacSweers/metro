@@ -52,7 +52,7 @@ interface AppGraph {
 
       <this>.init()
       <this>.init2()
-      SuspendDelegateFactory/* companion */.setDelegate<Session>(delegateFactory = <this>.#sessionSuspendProvider, delegate = SuspendDoubleCheck/* companion */.switchingProvider<Session>(dispatcher = <this>.#suspendDispatcher, id = 1))
+      <this>.init3()
     }
 
     private fun init() {
@@ -63,6 +63,10 @@ interface AppGraph {
     private fun init2() {
       <this>.#sessionSuspendProvider = SuspendDelegateFactory<Session>()
       <this>.#serviceSuspendProvider = SuspendDoubleCheck/* companion */.switchingProvider<Service>(dispatcher = <this>.#suspendDispatcher, id = 0)
+    }
+
+    private fun init3() {
+      SuspendDelegateFactory/* companion */.setDelegate<Session>(delegateFactory = <this>.#sessionSuspendProvider, delegate = SuspendDoubleCheck/* companion */.switchingProvider<Session>(dispatcher = <this>.#suspendDispatcher, id = 1))
     }
 
     override val service: SuspendProvider<Service>

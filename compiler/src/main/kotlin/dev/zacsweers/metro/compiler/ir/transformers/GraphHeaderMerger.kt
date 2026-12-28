@@ -13,8 +13,9 @@ import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.chunkSupertypesIfNeeded
 import dev.zacsweers.metro.compiler.ir.computePromotedParents
 import dev.zacsweers.metro.compiler.ir.rawType
-import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
+import dev.zacsweers.metro.compiler.ir.supertypes
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
+import dev.zacsweers.metro.compiler.ir.trackClassMemberChanges
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import org.jetbrains.kotlin.descriptors.ModuleDescriptor
@@ -27,6 +28,7 @@ import org.jetbrains.kotlin.ir.overrides.IrFakeOverrideBuilder
 import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.util.TypeRemapper
+import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.nonDispatchParameters
@@ -91,11 +93,17 @@ internal class GraphHeaderMerger(
       .buildFakeOverridesForClass(metroGraph, oldSignatures = false)
     reconcileContributionOverrides(metroGraph, contributions)
 
-    contributions.supertypes.forEach { marker ->
-      marker.rawTypeOrNull()?.let { trackClassLookup(graphDeclaration, it) }
-    }
-    promotedParents.values.forEach { parent ->
-      parent.rawTypeOrNull()?.let { trackClassLookup(graphDeclaration, it) }
+    for (type in contributions.supertypes.asSequence() + promotedParents.values) {
+      val contribution = type.rawType()
+      trackClassLookup(graphDeclaration, contribution)
+      trackClassMemberChanges(graphDeclaration, contribution)
+
+      // Source file links must reach each ancestor that can gain an accessor.
+      if (contribution.fileOrNull != null) {
+        for (ancestor in contribution.supertypes()) {
+          trackClassMemberChanges(graphDeclaration, ancestor.rawType())
+        }
+      }
     }
   }
 

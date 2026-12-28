@@ -190,6 +190,38 @@ class MetroCompilerOptionsTest {
   }
 
   @Test
+  fun `inline binding size defaults to 128 on JVM only`() {
+    val options = loadOptions("2.4.20")
+    assertThat(options.maxInlineBindingSize(isJvm = true)).isEqualTo(128)
+    assertThat(options.maxInlineBindingSize(isJvm = false)).isNull()
+  }
+
+  @Test
+  fun `inline binding size preserves the unscaled override`() {
+    val options = MetroOptions.buildOptions {
+      applyRawOption("max-inline-binding-size", "15")
+      functionChunkingFactor = 0.5f
+    }
+    val encoded = Json.encodeToJsonElement(MetroOptions.serializer(), options).jsonObject
+    assertThat(encoded["maxInlineBindingSize"]).isEqualTo(JsonPrimitive(15))
+
+    val restored = Json.decodeFromJsonElement(MetroOptions.serializer(), encoded)
+    assertThat(restored.toBuilder().maxInlineBindingSize).isEqualTo(15)
+    assertThat(restored.maxInlineBindingSize(isJvm = false)).isEqualTo(7)
+  }
+
+  @Test
+  fun `inline binding size requires a positive integer`() {
+    for (input in listOf("0", "-1", "1.5", "abc")) {
+      assertThrows<IllegalArgumentException> {
+          MetroOptions.buildOptions { applyRawOption("max-inline-binding-size", input) }
+        }
+        .hasMessageThat()
+        .contains("max-inline-binding-size must be a positive integer")
+    }
+  }
+
+  @Test
   fun `function chunking factor rejects invalid values`() {
     for (input in listOf("", "abc", "0", "-0.5", "NaN", "Infinity", "-Infinity", "1e40", "1e-50")) {
       assertThrows<IllegalArgumentException> {
