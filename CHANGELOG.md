@@ -128,6 +128,7 @@ Changelog
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/IC]** Pick up new bindings in nested binding containers, dynamic graph inputs and containers supplied by another module.
 - **[IR/IC]** Recompile graphs when the type of an injected method parameter changes in another module. Kotlin 2.4.0 and later also detect changes to qualifier arguments.
+- **[IR/IC]** Recompile graphs when a Dagger `@BindsOptionalOf` method in another Metro module changes its return type or qualifier, including when a graph extension inherits the binding.
 - **[IR/IC]** Recompile graphs when a constructor parameter with a default value gains or loses a matching binding.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an inherited accessor to an interface contributed to a graph extension. Incremental builds now regenerate the child implementation.
 - **[IR/IC]** Fix a `NoSuchFieldError` after an injected object becomes a class. Incremental builds now resolve the binding again.
