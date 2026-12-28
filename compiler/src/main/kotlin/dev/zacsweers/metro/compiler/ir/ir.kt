@@ -2927,10 +2927,15 @@ internal fun IrDeclarationWithVisibility.isVisibleAsInternalTo(
 /** Graph code must be able to access the declaration from the generated implementation. */
 context(_: IrAnnotationContext)
 internal fun IrDeclarationWithVisibility.isVisibleTo(other: IrDeclarationWithVisibility): Boolean {
-  // Kotlin treats Java package visibility as effectively private. Check the package first.
+  val isJavaProtected =
+    visibility == JavaDescriptorVisibilities.PROTECTED_AND_PACKAGE ||
+      visibility == JavaDescriptorVisibilities.PROTECTED_STATIC_VISIBILITY
+  val requiresPackageAccess = isJavaProtected && this is IrFunction
+
+  // Kotlin can treat Java package-private and protected declarations as effectively private.
   // A JVM cast checks access to the nested class itself. A graph in the same package can
   // cast to that class even if its enclosing class is private in Java source.
-  if (visibility == JavaDescriptorVisibilities.PACKAGE_VISIBILITY) {
+  if (visibility == JavaDescriptorVisibilities.PACKAGE_VISIBILITY || requiresPackageAccess) {
     return getPackageFragment().packageFqName == other.getPackageFragment().packageFqName
   }
 
