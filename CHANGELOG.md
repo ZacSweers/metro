@@ -169,7 +169,7 @@ Changelog
 - **[core]** **One-time upgrade note:** When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.
 - **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now still keeps `Feature.Bindings`. Previously Metro would sometimes exclude nested classes.
 - **[Compiler]** If a script reads metadata dumps, update it to use paths such as `graph-metadata/org/example/AppGraph.kt`. Read accessor names from the JSON report. The raw dump no longer lists them.
-- **[Runtime]** `metrox-android` now brings in `androidx.core:core-ktx` and `androidx.core:core` 1.20.0 transitively.
+- **[Runtime]** Update `androidx.core:core` to `1.20.0`.
 - Test IntelliJ IDEA `2025.3.6.4`, `2026.1.5.3`, `2026.2.6`, `2026.2.7`, `2026.3.1`, and `2026.3.2`.
 - Test Android Studio Rabbit 3, Rabbit 3 Patch 1, Stingray 1 RC 1, and Stingray 2 Canary 1.
 
