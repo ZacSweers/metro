@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798412419193,
+  "lastUpdate": 1798419928783,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -32648,6 +32648,62 @@ window.BENCHMARK_DATA = {
             "value": 0.07494272615932708,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: +1.28%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "18df7a50~1",
+          "message": "[before] Update dependency androidx.activity:activity-compo",
+          "timestamp": "2026-12-27T17:59:12-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/18df7a50b68dc8b4e728e00204e8818690b76f0e"
+        },
+        "date": 1798419928783,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.07322054658175688,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "18df7a50b68dc8b4e728e00204e8818690b76f0e",
+          "message": "[after] Update dependency androidx.activity:activity-compo",
+          "timestamp": "2026-12-27T17:59:12-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/18df7a50b68dc8b4e728e00204e8818690b76f0e"
+        },
+        "date": 1798419928784,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.07112837442032059,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: -2.86%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }

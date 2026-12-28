@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798412419383,
+  "lastUpdate": 1798419929164,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32648,6 +32648,62 @@ window.BENCHMARK_DATA = {
             "value": 13416.876,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +2.46%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "18df7a50~1",
+          "message": "[before] Update dependency androidx.activity:activity-compo",
+          "timestamp": "2026-12-27T17:59:12-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/18df7a50b68dc8b4e728e00204e8818690b76f0e"
+        },
+        "date": 1798419929164,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 21331.626,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "18df7a50b68dc8b4e728e00204e8818690b76f0e",
+          "message": "[after] Update dependency androidx.activity:activity-compo",
+          "timestamp": "2026-12-27T17:59:12-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/18df7a50b68dc8b4e728e00204e8818690b76f0e"
+        },
+        "date": 1798419929165,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 21609.603,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +1.30%"
           }
         ]
       }
