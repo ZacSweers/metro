@@ -1,5 +1,6 @@
 // ENABLE_SWITCHING_PROVIDERS: true
 // INDEXED_BINDING_CACHE: ALL
+// INDEXED_BINDING_CACHE_THRESHOLD: 2
 // CHECK_BYTECODE_TEXT
 // FILE: Graph.kt
 
@@ -12,26 +13,9 @@ var clients = 0
 }
 
 @Inject @SingleIn(AppScope::class) class Clock
-@Inject @SingleIn(AppScope::class) class Logger
-@Inject @SingleIn(AppScope::class) class Config
-@Inject @SingleIn(AppScope::class) class Store
-@Inject @SingleIn(AppScope::class) class Session
-@Inject @SingleIn(AppScope::class) class Account
-@Inject @SingleIn(AppScope::class) class Profile
 @Inject @SingleIn(AppScope::class) class Cache<T>
 
-@AssistedInject
-class Screen(
-  @Assisted val id: Int,
-  val client: Client,
-  val clock: Clock,
-  val logger: Logger,
-  val config: Config,
-  val store: Store,
-  val session: Session,
-  val account: Account,
-  val profile: Profile,
-)
+@AssistedInject class Screen(@Assisted val id: Int, val client: Client, val clock: Clock)
 
 @AssistedFactory
 fun interface ScreenFactory {
@@ -60,12 +44,6 @@ interface MixedGraph {
   val factory: Provider<ScreenFactory>
   val clients: Cache<Client>
   val clocks: Cache<Clock>
-  val loggers: Cache<Logger>
-  val configs: Cache<Config>
-  val stores: Cache<Store>
-  val sessions: Cache<Session>
-  val accounts: Cache<Account>
-  val profiles: Cache<Profile>
 }
 
 @DependencyGraph(AppScope::class)
@@ -107,30 +85,30 @@ fun box(): String {
   return "OK"
 }
 
-// Requesting the factory provider leaves all eight inputs for the switch to capture on first use.
+// Requesting the factory provider leaves both inputs for the switch to capture on first use.
 // @ProviderGraph$Impl.class:
 // 1 NEW dev/zacsweers/metro/internal/IndexedBindingCache
 // 1 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
 // @ProviderGraph$Impl$SwitchingProvider.class:
-// 8 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
+// 2 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
 
-// The ninth provider belongs to the independent cache accessor.
+// The third provider belongs to the independent cache accessor.
 // @PartialGraph$Impl.class:
 // 1 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
 // @PartialGraph$Impl$SwitchingProvider.class:
-// 8 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
+// 2 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
 
 // Direct values already need an array in this switch.
 // @MixedGraph$Impl.class:
-// 8 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.get
+// 2 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.get
 // @MixedGraph$Impl$SwitchingProvider.class:
-// 8 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
+// 2 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
 
 // A plain accessor builds the factory on demand.
 // @LazyGraph$Impl$SwitchingProvider.class:
-// 8 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
+// 2 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
 
 // Two scalar accessors share a target factory stored in a field.
 // @SharedGraph$Impl.class:
 // 0 NEW dev/zacsweers/metro/internal/IndexedBindingCache
-// 8 INVOKE.*\.switchingProvider
+// 2 INVOKE.*\.switchingProvider

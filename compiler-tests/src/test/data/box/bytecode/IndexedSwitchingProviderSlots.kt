@@ -55,6 +55,7 @@ fun box(): String {
 // @AppGraph$Impl.class:
 // 1 BIPUSH 16
 // 1 NEW dev/zacsweers/metro/internal/IndexedBindingCache
+// 0 final Ldev/zacsweers/metro/Provider;
 // 8 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider
 // 1 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.get\b
 // 0 INVOKE.*\.switchingProvider

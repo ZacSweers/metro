@@ -14,14 +14,13 @@ class IndexedBindingCacheTest {
   @Test
   fun `a provider slot retries after failure and caches null`() {
     var attempts = 0
-    val dispatcher = SwitchingProvider {
+    val cache = newCache {
       if (++attempts == 1) {
         throw UnsupportedOperationException()
       }
 
       null
     }
-    val cache = IndexedBindingCache(dispatcher, size = 1)
     val provider = cache.provider<String?>(0)
 
     assertFailsWith<UnsupportedOperationException> { provider() }
@@ -34,16 +33,15 @@ class IndexedBindingCacheTest {
   @Test
   fun `provider and lazy share a slot before and after initialization`() {
     val calls = mutableListOf<Int>()
-    lateinit var cache: IndexedBindingCache
-    val dispatcher = SwitchingProvider { id ->
-      calls += id
-      when (id) {
-        0 -> Any()
-        1 -> listOf(cache.get<Any>(0))
-        else -> error("Unexpected ID $id")
+    val cache =
+      newCache(size = 2) { id ->
+        calls += id
+        when (id) {
+          0 -> Any()
+          1 -> listOf(get<Any>(0))
+          else -> error("Unexpected ID $id")
+        }
       }
-    }
-    cache = IndexedBindingCache(dispatcher, size = 2)
     val provider = cache.provider<List<Any>>(1)
     val lazy = DoubleCheck.lazy(cache.provider<List<Any>>(1))
 
@@ -62,16 +60,15 @@ class IndexedBindingCacheTest {
   @Test
   fun `each ID caches its own value including null`() {
     val calls = mutableListOf<Int>()
-    lateinit var cache: IndexedBindingCache
-    val dispatcher = SwitchingProvider { id ->
-      calls += id
-      when (id) {
-        0 -> listOf(cache.get<String?>(2))
-        2 -> null
-        else -> error("Unexpected ID $id")
+    val cache =
+      newCache(size = 3) { id ->
+        calls += id
+        when (id) {
+          0 -> listOf(get<String?>(2))
+          2 -> null
+          else -> error("Unexpected ID $id")
+        }
       }
-    }
-    cache = IndexedBindingCache(dispatcher, size = 3)
 
     assertTrue(calls.isEmpty())
     val first = cache.get<List<String?>>(0)
@@ -84,7 +81,7 @@ class IndexedBindingCacheTest {
   @Test
   fun `a cached switching provider is returned without invoking it`() {
     val provider = DoubleCheck.switchingProvider<Any>({ error("Invoked") }, 0)
-    val cache = IndexedBindingCache({ provider }, size = 1)
+    val cache = newCache { provider }
 
     assertSame(provider, cache.get(0))
     assertSame(provider, cache.get(0))
@@ -93,15 +90,15 @@ class IndexedBindingCacheTest {
   @Test
   fun `a failed initialization retries the same ID`() {
     val calls = mutableListOf<Int>()
-    val dispatcher = SwitchingProvider { id ->
-      calls += id
-      if (calls.size == 1) {
-        throw UnsupportedOperationException()
-      }
+    val cache =
+      newCache(size = 2) { id ->
+        calls += id
+        if (calls.size == 1) {
+          throw UnsupportedOperationException()
+        }
 
-      Any()
-    }
-    val cache = IndexedBindingCache(dispatcher, size = 2)
+        Any()
+      }
 
     assertFailsWith<UnsupportedOperationException> { cache.get<Any>(1) }
     assertSame(cache.get<Any>(1), cache.get(1))
@@ -127,7 +124,7 @@ class IndexedBindingCacheTest {
 
   @Test
   fun `reentrant initialization rejects a different result after publishing null`() {
-    val cache = reentrantCache(inner = null, outer = Any())
+    val cache = reentrantCache(null) { Any() }
 
     assertFailsWith<IllegalStateException> { cache.get<Any?>(0) }
     assertNull(cache.get<Any?>(0))
@@ -136,7 +133,7 @@ class IndexedBindingCacheTest {
   @Test
   fun `reentrant initialization rejects distinct instances and keeps the first result`() {
     val instance = mutableListOf(1)
-    val cache = reentrantCache(instance, mutableListOf(1))
+    val cache = reentrantCache(instance) { mutableListOf(1) }
 
     assertFailsWith<IllegalStateException> { cache.get<MutableList<Int>>(0) }
     assertSame(instance, cache.get(0))
@@ -144,35 +141,36 @@ class IndexedBindingCacheTest {
 
   @Test
   fun `a recursive null result survives a failure in the outer call`() {
-    val calls = SimpleCounter()
-    lateinit var cache: IndexedBindingCache
-    val dispatcher = SwitchingProvider { id ->
-      if (calls.getAndIncrement() == 0) {
-        assertNull(cache.get<String?>(id))
-        throw UnsupportedOperationException()
-      }
-
-      null
-    }
-    cache = IndexedBindingCache(dispatcher, size = 1)
+    val cache = reentrantCache(null) { throw UnsupportedOperationException() }
 
     assertFailsWith<UnsupportedOperationException> { cache.get<String?>(0) }
     assertNull(cache.get<String?>(0))
-    assertEquals(2, calls.count)
   }
 
-  private fun reentrantCache(inner: Any?, outer: Any? = inner): IndexedBindingCache {
+  /** The recursive read publishes the inner result before the outer call finishes. */
+  private fun reentrantCache(inner: Any?, outer: () -> Any? = { inner }): IndexedBindingCache {
     val calls = SimpleCounter()
-    lateinit var cache: IndexedBindingCache
-    val dispatcher = SwitchingProvider { id ->
-      if (calls.getAndIncrement() == 0) {
-        cache.get<Any?>(id)
-        outer
-      } else {
-        inner
+
+    return newCache { id ->
+      when (calls.getAndIncrement()) {
+        0 -> {
+          assertSame(inner, get<Any?>(id))
+          outer()
+        }
+
+        1 -> inner
+        else -> error("Already initialized")
       }
     }
-    cache = IndexedBindingCache(dispatcher, size = 1)
+  }
+
+  /** A binding can resolve other slots in its own cache. */
+  private fun newCache(
+    size: Int = 1,
+    create: IndexedBindingCache.(Int) -> Any?,
+  ): IndexedBindingCache {
+    lateinit var cache: IndexedBindingCache
+    cache = IndexedBindingCache({ id -> cache.create(id) }, size)
     return cache
   }
 }

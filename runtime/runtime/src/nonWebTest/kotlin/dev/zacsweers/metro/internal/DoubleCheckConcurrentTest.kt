@@ -145,10 +145,7 @@ class DoubleCheckConcurrentTest {
     start.complete(Unit)
     val providers = readers.awaitAll()
     val cached = cache.provider<Any>(0)
-
-    for (provider in providers) {
-      assertSame(cached, provider)
-    }
+    providers.forEach { assertSame(cached, it) }
   }
 
   @Test
@@ -169,9 +166,7 @@ class DoubleCheckConcurrentTest {
       val second = cache.get<Any>(1)
       val first = cache.get<Any>(0)
 
-      for (result in readers.awaitAll()) {
-        assertSame(first, result)
-      }
+      readers.awaitAll().forEach { assertSame(first, it) }
 
       assertNotSame(first, second)
       assertSame(second, cache.get(1))
@@ -205,11 +200,7 @@ class DoubleCheckConcurrentTest {
     assertFailsWith<UnsupportedOperationException> { cache.get<Any>(0) }
     val results = readers.awaitAll()
     val cached = cache.get<Any>(0)
-
-    for (result in results) {
-      assertSame(cached, result)
-    }
-
+    results.forEach { assertSame(cached, it) }
     assertEquals(2, attempts.load())
   }
 

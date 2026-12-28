@@ -1,17 +1,12 @@
 // ENABLE_RUNTIME_TRACING
 // TEST_SWITCHING_PROVIDER_MODES
+// INDEXED_BINDING_CACHE_THRESHOLD: 2
 // IGNORE_BACKEND: JS_IR
 
 import androidx.tracing.Tracer
 import dev.zacsweers.metro.trace.internal.testMetroTrace
 
-@Inject @SingleIn(AppScope::class) class Host
-@Inject @SingleIn(AppScope::class) class Endpoint(val host: Host)
-@Inject @SingleIn(AppScope::class) class Client(val endpoint: Endpoint)
-@Inject @SingleIn(AppScope::class) class Service(val client: Client)
-@Inject @SingleIn(AppScope::class) class Repository(val service: Service)
-@Inject @SingleIn(AppScope::class) class Store(val repository: Repository)
-@Inject @SingleIn(AppScope::class) class Session(val store: Store)
+@Inject @SingleIn(AppScope::class) class Session
 @Inject @SingleIn(AppScope::class) class Screen(val session: Session)
 
 @DependencyGraph(AppScope::class)
@@ -40,7 +35,7 @@ fun box(): String {
     val graph = createGraphFactory<AppGraph.Factory>().create(tracer)
     val screen = graph.screen
     assertAccessor()
-    for (type in listOf("Screen", "Session", "Store", "Repository", "Service", "Client", "Endpoint", "Host")) {
+    for (type in listOf("Screen", "Session")) {
       assertTrace(name = type, graph = "AppGraph", path = "AppGraph", type = type, kind = "ConstructorInjected")
     }
 

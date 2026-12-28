@@ -37,7 +37,7 @@ fun box(): String {
   assertSame(client, graph.clientProvider())
   assertSame(store, graph.store)
   assertSame(client, graph.client)
-  assertSame(store, graph.store)
+  assertSame(store, graph.storeProvider())
   assertSame(graph.screen, graph.screen)
   return "OK"
 }

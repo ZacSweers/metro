@@ -1,12 +1,7 @@
 // TEST_SWITCHING_PROVIDER_MODES
+// INDEXED_BINDING_CACHE_THRESHOLD: 2
 
-@Inject @SingleIn(AppScope::class) class Host
-@Inject @SingleIn(AppScope::class) class Endpoint(val host: Host)
-@Inject @SingleIn(AppScope::class) class Client(val endpoint: Endpoint)
-@Inject @SingleIn(AppScope::class) class Service(val client: Client)
-@Inject @SingleIn(AppScope::class) class Repository(val service: Service)
-@Inject @SingleIn(AppScope::class) class Store(val repository: Repository)
-@Inject @SingleIn(AppScope::class) class Session(val store: Store)
+@Inject @SingleIn(AppScope::class) class Session
 @Inject @SingleIn(AppScope::class) class Account(val session: Session)
 
 @Inject @SingleIn(AppScope::class)

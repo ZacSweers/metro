@@ -1,5 +1,6 @@
 // ENABLE_SWITCHING_PROVIDERS: true
 // INDEXED_BINDING_CACHE: VALUE_ONLY
+// INDEXED_BINDING_CACHE_THRESHOLD: 2
 // CHECK_BYTECODE_TEXT
 // FILE: Graph.kt
 
@@ -10,14 +11,8 @@
   @Inject lateinit var member: Member
 }
 
-@Inject @SingleIn(AppScope::class) class Clock
-@Inject @SingleIn(AppScope::class) class Logger(val clock: Clock)
-@Inject @SingleIn(AppScope::class) class Config
-@Inject @SingleIn(AppScope::class) class Transport(val config: Config, val logger: Logger)
-@Inject @SingleIn(AppScope::class) class Client(val dependency: Dependency, val transport: Transport)
-@Inject @SingleIn(AppScope::class) class Repository(val client: Client)
-@Inject @SingleIn(AppScope::class) class Service(val repository: Repository)
-@Inject @SingleIn(AppScope::class) class Session(val service: Service)
+@Inject @SingleIn(AppScope::class) class Client(val dependency: Dependency)
+@Inject @SingleIn(AppScope::class) class Session(val client: Client)
 
 @DependencyGraph(AppScope::class)
 interface AppGraph {
@@ -31,7 +26,7 @@ fun box(): String {
   val graph = createGraph<AppGraph>()
   val target = graph.target
   assertNotSame(target.member, graph.target.member)
-  assertSame(target.dependency, graph.session.service.repository.client.dependency)
+  assertSame(target.dependency, graph.session.client.dependency)
   return "OK"
 }
 

@@ -1,15 +1,10 @@
 // TEST_SWITCHING_PROVIDER_MODES
+// INDEXED_BINDING_CACHE_THRESHOLD: 2
 
 interface Plugin
 class Secondary : Plugin
 
-@Inject @SingleIn(AppScope::class) class Endpoint
-@Inject @SingleIn(AppScope::class) class Client(val endpoint: Endpoint)
-@Inject @SingleIn(AppScope::class) class Service(val client: Client)
-@Inject @SingleIn(AppScope::class) class Repository(val service: Service)
-@Inject @SingleIn(AppScope::class) class Store(val repository: Repository)
-@Inject @SingleIn(AppScope::class) class Session(val store: Store)
-@Inject @SingleIn(AppScope::class) class Account(val session: Session)
+@Inject @SingleIn(AppScope::class) class Account
 @Inject @SingleIn(AppScope::class) class Primary(val account: Account) : Plugin
 @Inject @SingleIn(AppScope::class) class Registry(val primary: Primary)
 

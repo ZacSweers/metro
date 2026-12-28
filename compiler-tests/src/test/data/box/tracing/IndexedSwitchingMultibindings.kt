@@ -1,6 +1,7 @@
 // ENABLE_RUNTIME_TRACING
 // ENABLE_SWITCHING_PROVIDERS: true
 // INDEXED_BINDING_CACHE: VALUE_ONLY
+// INDEXED_BINDING_CACHE_THRESHOLD: 2
 // IGNORE_BACKEND: JS_IR
 // CHECK_BYTECODE_TEXT
 
@@ -12,14 +13,8 @@ interface Plugin
 @Inject @SingleIn(AppScope::class) class Config
 class Secondary(val config: Config) : Plugin
 
-// Keep eight other bindings eligible for indexing even when both contributions need providers.
-@Inject @SingleIn(AppScope::class) class Host
-@Inject @SingleIn(AppScope::class) class Endpoint(val host: Host)
-@Inject @SingleIn(AppScope::class) class Client(val endpoint: Endpoint)
-@Inject @SingleIn(AppScope::class) class Service(val client: Client)
-@Inject @SingleIn(AppScope::class) class Repository(val service: Service)
-@Inject @SingleIn(AppScope::class) class Store(val repository: Repository)
-@Inject @SingleIn(AppScope::class) class Session(val store: Store)
+// Keep two other bindings eligible for indexing even when both contributions need providers.
+@Inject @SingleIn(AppScope::class) class Session
 @Inject @SingleIn(AppScope::class) class Screen(val session: Session)
 
 @DependencyGraph(AppScope::class)

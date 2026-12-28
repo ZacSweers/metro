@@ -160,7 +160,7 @@ class MetroExtensionRegistrarConfigurator(
         indexedBindingCache = MetroDirectives.switchingProviderTestMode(module.directives)
       } else {
         enableSwitchingProviders = switching ?: false
-        indexedBindingCache = cache ?: IndexedBindingCacheMode.NONE
+        cache?.let { indexedBindingCache = it }
       }
 
       enableFullBindingGraphValidation =

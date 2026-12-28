@@ -1,17 +1,14 @@
 // ENABLE_SWITCHING_PROVIDERS: true
 // INDEXED_BINDING_CACHE: VALUE_ONLY
 // ENABLE_GRAPH_SHARDING: true
-// KEYS_PER_GRAPH_SHARD: 8
+// INDEXED_BINDING_CACHE_THRESHOLD: 4
+// KEYS_PER_GRAPH_SHARD: 4
 // STATEMENTS_PER_INIT_FUN: 3
 // DONT_SORT_DECLARATIONS
 
 // FILE: Bindings.kt
 // EXTERNAL_FILE
-@Inject @SingleIn(AppScope::class) class Settings
-@Inject @SingleIn(AppScope::class) class Credentials(val settings: Settings)
-@Inject @SingleIn(AppScope::class) class Account(val credentials: Credentials)
-@Inject @SingleIn(AppScope::class) class Endpoint(val account: Account)
-@Inject @SingleIn(AppScope::class) class Host(val endpoint: Endpoint)
+@Inject @SingleIn(AppScope::class) class Host
 @Inject @SingleIn(AppScope::class) class Client(val host: Host)
 @Inject @SingleIn(AppScope::class) class Repository(val client: Client)
 @Inject @SingleIn(AppScope::class) class Service(val repository: Repository)
