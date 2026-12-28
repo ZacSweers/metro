@@ -219,9 +219,7 @@ Metro discovers declarations in the current compilation and reads contribution h
 
 By default, Gradle caches a small index for each JVM or Android dependency using an [artifact transform](https://docs.gradle.org/current/userguide/artifact_transforms.html). The index lists Hilt's generated aggregation classes and their target components. Gradle can reuse the index when the dependency is unchanged.
 
-Adding or removing an aggregation class or changing its target components triggers a full Kotlin recompilation for each compilation that sees the change, even if it declares no graph. This lets graphs discover contributions they haven't seen before.
-
-On Kotlin 2.3, changing a qualifier argument on an internal entry point can escape Kotlin’s classpath checks. Metro also tracks the compile classpath ABI when it finds a Hilt wrapper or you select declarations by name. Other public API changes can then trigger a full consumer compilation.
+Adding or removing an aggregation class or changing its target components triggers a full Kotlin recompilation for each compilation that sees the change, even if it declares no graph. This important for Hilt interop as it's the only way graphs can safely discover contributions they haven't seen before.
 
 ### Select upstream Hilt declarations by name
 
@@ -291,7 +289,7 @@ Metro tracks the custom component itself during incremental compilation. Changin
 
 ### Limitations
 
-* Metro honors replacements in upstream aggregation metadata. It skips markers tied to a specific test. Metro does not process `@TestInstallIn` or `@CustomTestApplication` in source.
+* Metro supports replacements in upstream aggregation metadata. It skips markers tied to a specific test. Metro does not process `@TestInstallIn` or `@CustomTestApplication` in source.
 * `@DefineComponent.parent` is not used to derive Metro `@GraphExtension` parent/child relationships. Component hierarchy must be expressed through Metro's own graph extension APIs.
 * No `EntryPointAccessors`-style runtime helper is shipped. Cast the graph to the entry-point interface directly, or write a small helper that does so for your codebase.
 * The Hilt-internal `componentEntryPoints` field on `@AggregatedDeps` is ignored.

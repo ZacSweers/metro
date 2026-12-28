@@ -422,7 +422,7 @@ interface AppGraph {
 
 The tradeoff is that `Impl` is no longer available directly on the graph.
 
-Contribution priorities are also honored for generated providers, including contributions from `internal` implementations in upstream modules.
+Contribution priorities are also supported for generated providers, including contributions from `internal` implementations in upstream modules.
 
 Generic contributions are supported when [derived bindings](derived-bindings.md#generic-binding-contributions) are enabled.
 
