@@ -58,13 +58,12 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
         .map { KotlinToolingVersion(it) }
         .orElse(target.provider { target.kotlinToolingVersion })
 
-    val extension =
-      target.extensions.create(
-        "metro",
-        MetroPluginExtension::class.java,
-        compilerVersionProvider,
-        target.layout,
-      )
+    target.extensions.create(
+      "metro",
+      MetroPluginExtension::class.java,
+      compilerVersionProvider,
+      target.layout,
+    )
 
     target.registerHiltMarkerTransforms()
 
