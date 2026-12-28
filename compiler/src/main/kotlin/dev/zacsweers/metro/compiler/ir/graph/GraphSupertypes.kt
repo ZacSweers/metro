@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.ir.annotationsCompat
 import dev.zacsweers.metro.compiler.ir.classReferenceArgument
 import dev.zacsweers.metro.compiler.ir.classReferenceArrayArgument
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
+import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.scopeAnnotations
@@ -43,7 +44,19 @@ internal class GraphSupertypes(
   val types = buildList {
     val implementation = metroGraph ?: graphDeclaration
     add(implementation.symbol.starProjectedType)
-    addAll(implementation.supertypes())
+    // Cached supertypes refer to the declaring graph's type parameters. Use the implementation's
+    // parameters for inherited receivers so a child can substitute its own copies of them.
+    val inherited = implementation.supertypes()
+    val hasGenericAncestor = inherited.any { type ->
+      val owner = type.classOrFail.owner
+      owner != graphDeclaration && owner.typeParameters.isNotEmpty()
+    }
+    if (hasGenericAncestor) {
+      val remapper = implementation.deepRemapperFor(implementation.defaultType)
+      inherited.mapTo(this, remapper::remapType)
+    } else {
+      addAll(inherited)
+    }
 
     // Inherited providers use the source graph's dispatch receiver type.
     if (implementation.typeParameters.isNotEmpty() && graphDeclaration != implementation) {

@@ -51,13 +51,13 @@ interface AppGraph {
   @MetroImplMarker
   class Impl : AppGraph {
     private val dispatcher: SwitchingProvider
-      field = SwitchingProvider<Any?>(graph = <this>, id = -1)
+      field = SwitchingProvider<Int>(graph = <this>, id = 1)
 
     private val scopedClassProvider: Provider<ScopedClass>
       field = switchingProvider<ScopedClass>(dispatcher = <this>.#dispatcher, id = 2)
 
     private val provideReusedIntProvider: Provider<Int>
-      field = SwitchingProvider<Int>(graph = <this>, id = 1)
+      field = <this>.#dispatcher /*as Provider<Int> */
 
     private val provideStringProvider: Provider<String>
       field = switchingProvider<String>(dispatcher = <this>.#dispatcher, id = 0)

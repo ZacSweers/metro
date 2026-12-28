@@ -88,6 +88,7 @@ import org.jetbrains.kotlin.ir.builders.irDelegatingConstructorCall
 import org.jetbrains.kotlin.ir.builders.irExprBody
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
+import org.jetbrains.kotlin.ir.builders.irImplicitCast
 import org.jetbrains.kotlin.ir.builders.irNull
 import org.jetbrains.kotlin.ir.builders.irSetField
 import org.jetbrains.kotlin.ir.builders.irString
@@ -1120,7 +1121,7 @@ internal class IrGraphGenerator(
             shardExprContext = shardExprContext,
             classNameAllocator = shard.classNameAllocator,
           )
-          .generate(dispatcher, layout.allMemoized)
+          .generate(dispatcher)
 
       // The dispatcher captures the owner before any of its binding fields are initialized.
       if (dispatcher != null) {
@@ -1631,6 +1632,12 @@ internal class IrGraphGenerator(
             // The factory already caches this binding, even when it backs a deferred delegate.
             return irGetProperty(irGet(thisReceiver), dispatcher)
               .memoizingSwitchingProvider(metroSymbols, binding, switchingId, isSuspendBinding)
+          }
+
+          if (dispatcher != null && switchingId == switchingProvider.dispatcherBinding?.id) {
+            // Recover the typed provider interface from the dispatcher field.
+            val providerType = contextKey.asCanonicalProviderKey(isSuspendBinding).toIrType()
+            return irImplicitCast(irGetProperty(irGet(thisReceiver), dispatcher), providerType)
           }
 
           switchingProvider.construct(this, thisReceiver, binding.typeKey.type, switchingId)

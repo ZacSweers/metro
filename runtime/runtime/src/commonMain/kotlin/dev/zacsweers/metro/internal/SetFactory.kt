@@ -59,21 +59,29 @@ private constructor(
     }
   }
 
-  /** Returns a [Set] that contains the elements given by each of the providers. */
+  /**
+   * Matches a direct set request. Evaluate collection providers first so we can size the set.
+   * An individual provider can change a collection before we add its elements.
+   */
   override fun invoke(): Set<T> {
-    // Dagger used C-style for-each loops for performance, but we'll wait for someone to report and
-    // issue before premature optimization here
-    val collectionProviderElements = collectionProviders.flatMap { it() }
+    val collections =
+      if (collectionProviders.isEmpty()) {
+        emptyList()
+      } else {
+        collectionProviders.map { it() }
+      }
+    val capacity = individualProviders.size + collections.sumOf { it.size }
 
-    val providedValues =
-      buildSet(individualProviders.size + collectionProviderElements.size) {
-        for (provider in individualProviders) {
-          add(provider())
-        }
-        addAll(collectionProviderElements)
+    return buildSet(capacity) {
+      // Keep the loops simple until measurements justify Dagger's indexed loops.
+      for (provider in individualProviders) {
+        add(provider())
       }
 
-    return providedValues
+      for (collection in collections) {
+        addAll(collection)
+      }
+    }
   }
 
   public companion object {

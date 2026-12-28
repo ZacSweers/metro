@@ -26,30 +26,28 @@ internal val UNINITIALIZED = Any()
  *
  * [DoubleCheck] and the Dagger and Guice adapters use this specialization of [MemoizingProvider].
  */
-public abstract class BaseDoubleCheck<T>(provider: Provider<T>) :
-  MemoizingProvider<T, Provider<T>>(provider) {
+public abstract class BaseDoubleCheck<T>(provider: Provider<T>) : MemoizingProvider<T>() {
+  private var provider: Provider<T>? = provider
+
   override val value: T
-    get() = getOrInitialize { it() }
+    get() = getOrInitialize({ provider!!.invoke() }, { provider = null })
 }
 
 /**
- * [Provider] and [Lazy] requests for the same binding share one cached value. Keeping the delegate
- * type [D] lets subclasses call a [Provider] or a shared [SwitchingProvider] directly without
- * allocating a [Provider] adapter per ID. Each binding releases its reference to the delegate
- * after successful initialization.
+ * [Provider] and [Lazy] requests for the same binding share one cached value. Subclasses store
+ * the delegate in a field of its concrete interface type to avoid a cast on first use. Each binding
+ * releases its delegate after successful initialization.
  *
  * Platform-specific synchronization is provided by the [DoubleCheckInitGuard] superclass (the
  * instance's own monitor on JVM, a parking init guard on native, no-op on JS/Wasm).
  *
  * Ported from Dagger's `DoubleCheck` with modifications for KMP support.
  */
-public sealed class MemoizingProvider<T, D : Any>(delegate: D) :
-  DoubleCheckInitGuard(), Provider<T>, Lazy<T> {
-  private var delegate: D? = delegate
+public sealed class MemoizingProvider<T> : DoubleCheckInitGuard(), Provider<T>, Lazy<T> {
   @Volatile private var _value: Any? = UNINITIALIZED
 
   // Inline the delegate call so a switching provider doesn't need a lambda to capture its ID.
-  internal inline fun getOrInitialize(initialize: (D) -> T): T {
+  internal inline fun getOrInitialize(initialize: () -> T, release: () -> Unit): T {
     val result1 = _value
     if (result1 !== UNINITIALIZED) {
       @Suppress("UNCHECKED_CAST")
@@ -61,11 +59,11 @@ public sealed class MemoizingProvider<T, D : Any>(delegate: D) :
       if (result2 !== UNINITIALIZED) {
         @Suppress("UNCHECKED_CAST") (result2 as T)
       } else {
-        val typedValue = initialize(delegate!!)
+        val typedValue = initialize()
         _value = reentrantCheck(_value, typedValue)
         // Null out the reference to the delegate. We are never going to need it again, so we
         // can make it eligible for GC.
-        delegate = null
+        release()
         typedValue
       }
     }

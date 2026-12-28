@@ -499,7 +499,6 @@ internal class DependencyGraphTransformer(
           metroContext = metroContext,
           keyOwnership = parentKeys.associateWith { ownership },
           levelScopes = listOf(ParentContext.LevelInfo(node.scopes.toSet(), ownership)),
-          currentParentGraph = node.metroGraphOrFail,
           ancestorReader = parentContextReader,
           graphPrivateKeys =
             buildSet {

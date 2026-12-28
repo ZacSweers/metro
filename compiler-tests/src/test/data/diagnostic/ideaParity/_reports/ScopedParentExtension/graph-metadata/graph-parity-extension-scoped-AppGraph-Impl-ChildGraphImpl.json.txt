@@ -119,9 +119,9 @@
     "dynamicBindings": 0,
     "graphPrivateKeys": 0,
     "publishedBindsKeys": 0,
-    "populatedKeys": 4,
-    "validatedKeys": 4,
-    "reachableKeys": 4,
+    "populatedKeys": 3,
+    "validatedKeys": 3,
+    "reachableKeys": 3,
     "deferredKeys": 0,
     "unusedInputs": 0,
     "providerProperties": 0,
@@ -156,36 +156,20 @@
       "declaration": "AppGraph"
     },
     {
-      "key": "parity/extension/scoped/AppGraph.Impl",
-      "renderedKey": "parity.extension.scoped.AppGraph.Impl",
-      "bindingKind": "Alias",
-      "isScoped": false,
-      "nameHint": "Impl",
-      "dependencies": [
-        {
-          "key": "parity/extension/scoped/AppGraph",
-          "renderedKey": "parity.extension.scoped.AppGraph",
-          "hasDefault": false
-        }
-      ],
-      "isSynthetic": true,
-      "aliasTarget": "parity/extension/scoped/AppGraph"
-    },
-    {
       "key": "parity/extension/scoped/Cache",
       "renderedKey": "parity.extension.scoped.Cache",
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "ChildGraphImplCache",
       "graphDependency": {
-        "ownerKey": "parity/extension/scoped/AppGraph.Impl",
+        "ownerKey": "parity/extension/scoped/AppGraph",
         "ownerGraph": "parity.extension.scoped.AppGraph",
         "fromParent": true
       },
       "dependencies": [
         {
-          "key": "parity/extension/scoped/AppGraph.Impl",
-          "renderedKey": "parity.extension.scoped.AppGraph.Impl",
+          "key": "parity/extension/scoped/AppGraph",
+          "renderedKey": "parity.extension.scoped.AppGraph",
           "hasDefault": false
         }
       ],
@@ -237,34 +221,6 @@
         "hasDefault": false,
         "isOptional": false,
         "renderedKey": "parity.extension.scoped.AppGraph"
-      },
-      "details": [
-        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
-      ]
-    },
-    {
-      "context": {
-        "id": "32:parity/extension/scoped/AppGraph|52:parity/extension/scoped/AppGraph.Impl.ChildGraphImpl",
-        "label": "parity.extension.scoped.AppGraph -> parity.extension.scoped.AppGraph.Impl.ChildGraphImpl"
-      },
-      "phase": "lookup",
-      "outcome": "selected",
-      "candidates": [
-        {
-          "id": "37:parity/extension/scoped/AppGraph.Impl|9:generated",
-          "key": "parity/extension/scoped/AppGraph.Impl",
-          "status": "selected",
-          "reason": "selected_generated",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "parity.extension.scoped.AppGraph.Impl"
-        }
-      ],
-      "request": {
-        "key": "parity/extension/scoped/AppGraph.Impl",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "parity.extension.scoped.AppGraph.Impl"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
