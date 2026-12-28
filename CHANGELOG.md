@@ -181,6 +181,7 @@ Changelog
   - This deprecates `includeHilt()` and `includeHiltAnnotations` in favor of their properties within the new DSL.
 - Test IntelliJ IDEA `2025.3.6.4`, `2026.1.5.3`, `2026.2.6`, `2026.2.7`, `2026.3.1`, and `2026.3.2`.
 - Test Android Studio Rabbit 3, Rabbit 3 Patch 1, Stingray 1 RC 1, and Stingray 2 Canary 1.
+- Metro now compiles Android modules against Android SDK 37.1.
 
 ### Contributors
 

@@ -27,6 +27,13 @@ abstract class MetroProject(
   private val additionalGradleProperties: List<String> = emptyList(),
 ) : AbstractGradleProject() {
 
+  protected fun buildCompileSdkBlock(): String {
+    val sdk = System.getProperty("metro.androidCompileSdk")
+    val major = sdk.substringBefore('.')
+    val minor = sdk.substringAfter('.', "0")
+    return "compileSdk { version = release($major) { minorApiLevel = $minor } }"
+  }
+
   /** Source set this project's [source] declarations target by default. */
   private val defaultSourceSet: String = if (multiplatform) "commonMain" else DEFAULT_SOURCE_SET
 

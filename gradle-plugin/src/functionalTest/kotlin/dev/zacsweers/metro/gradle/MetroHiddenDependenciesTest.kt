@@ -634,7 +634,7 @@ class MetroHiddenDependenciesTest {
         """
         android {
           namespace = "$namespace"
-          compileSdk = ${System.getProperty("metro.androidCompileSdk")}
+          ${buildCompileSdkBlock()}
         }
 
         ${buildMetroBlock()}

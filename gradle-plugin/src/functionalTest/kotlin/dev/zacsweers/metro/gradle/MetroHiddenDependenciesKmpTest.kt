@@ -254,7 +254,7 @@ class MetroHiddenDependenciesKmpTest {
           android {
             namespace = "$namespace"
             minSdk = 36
-            compileSdk = ${System.getProperty("metro.androidCompileSdk")}
+            ${buildCompileSdkBlock()}
           }
           jvm()
 

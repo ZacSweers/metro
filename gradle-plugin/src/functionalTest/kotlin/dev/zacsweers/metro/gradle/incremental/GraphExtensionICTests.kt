@@ -872,7 +872,7 @@ class GraphExtensionICTests(target: KmpTarget) : BaseIncrementalCompilationTest(
                   """
                   android {
                     namespace = "test"
-                    compileSdk = ${System.getProperty("metro.androidCompileSdk")}
+                    ${buildCompileSdkBlock()}
                   }
 
                   ${buildMetroBlock()}
