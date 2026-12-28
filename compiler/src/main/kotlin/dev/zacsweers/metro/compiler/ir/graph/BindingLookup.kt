@@ -1852,14 +1852,15 @@ internal class BindingLookup(
       val requestQualifier = key.qualifier
       val isQualifiedRequest = requestQualifier != null
 
-      if (contextKey.hasDefault) {
-        // The class can gain or lose a binding even when the graph currently uses the default.
+      // The class can gain or lose a binding even when the graph currently uses the default.
+      // An object can also become a class, invalidating the graph's reference to its instance.
+      if (contextKey.hasDefault || irClass.isObject) {
         irClass.classId?.let { trackClassLookup(sourceGraph, it) }
+      }
 
-        // A class lookup alone can miss a change to a qualifier argument, such as @Named's value.
-        if (isQualifiedRequest) {
-          linkDeclarationsInCompilation(irClass, sourceGraph)
-        }
+      // A class lookup alone can miss a change to a qualifier argument, such as @Named's value.
+      if (contextKey.hasDefault && isQualifiedRequest) {
+        linkDeclarationsInCompilation(irClass, sourceGraph)
       }
 
       // A class only satisfies a qualified key when it carries that same qualifier.
