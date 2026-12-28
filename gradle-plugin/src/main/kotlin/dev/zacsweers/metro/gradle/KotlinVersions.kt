@@ -10,6 +10,7 @@ internal object KotlinVersions {
   val kotlin230 = KotlinToolingVersion(2, 3, 0, null)
   val kotlin2320 = KotlinToolingVersion(2, 3, 20, null)
   val kotlin2320Beta2 = KotlinToolingVersion("2.3.20-Beta2")
+  val kotlin240 = KotlinToolingVersion(2, 4, 0, null)
   val kotlin2420Beta1 = KotlinToolingVersion("2.4.20-Beta1")
   val kotlin2420Dev6138 = KotlinToolingVersion("2.4.20-dev-6138")
 

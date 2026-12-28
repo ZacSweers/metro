@@ -49,7 +49,7 @@ metro {
     includeAnvilForDagger()
 
     // Hilt
-    includeHilt()
+    hilt {}
 
     // kotlin-inject
     includeKotlinInject()
@@ -196,27 +196,52 @@ The Gradle plugin adds `dev.zacsweers.metro:interop-guice` automatically.
 
 ## Hilt
 
-Hilt interop lets a Metro `@DependencyGraph` merge Hilt modules and entry points during a migration. Enable it with:
+Hilt interop is experimental. A Metro `@DependencyGraph` can merge Hilt modules and entry points during a migration. The `hilt {}` block enables both Hilt and Dagger interop.
 
 ```kotlin
 metro {
   interop {
-    includeHilt()
+    hilt {}
   }
 }
 ```
 
-!!! tip
-    `includeHilt()` implicitly chains `includeDagger()`
+The block replaces the deprecated `includeHilt()` helper. It accepts the same `includeJavax` and `includeJakarta` arguments. Use `hilt { enabled.set(false) }` to turn off Hilt in a project that inherits this configuration. The deprecated `includeHiltAnnotations` property is an alias for `hilt.enabled`.
 
 Metro treats Hilt's component target as the graph scope. A `@DependencyGraph(<scope>)` will merge:
 
 * `@InstallIn(<component>::class) @Module` classes as binding containers. Their `@Provides` declarations enter the graph.
 * `@InstallIn(<component>::class) @EntryPoint` interfaces as graph supertypes. Their accessors are implemented by the graph.
 
-This works for Hilt declarations compiled in the same module as the graph, and for declarations coming from upstream modules. Upstream modules are discovered either through Metro's contribution hints, when they also apply `includeHilt()`, or through Hilt's generated aggregation metadata when Hilt's KSP or KAPT processor ran upstream.
+Metro discovers declarations in the current compilation and reads contribution hints from upstream Metro modules. If an upstream library uses Hilt's KSP or KAPT processor, Metro can also read the aggregation metadata that Hilt generates.
 
-With `includeHilt()`, Metro checks the compile classpath for upstream Hilt aggregation markers and their target components when Gradle evaluates Kotlin task inputs. Adding or removing a marker or changing its target components triggers a full Kotlin recompilation for each JVM or Android compilation that sees the change, even if it declares no graph. This lets graphs discover markers they haven't seen before.
+### Discover upstream Hilt declarations automatically
+
+By default, Gradle caches a small index for each JVM or Android dependency using an [artifact transform](https://docs.gradle.org/current/userguide/artifact_transforms.html). The index lists Hilt's generated aggregation classes and their target components. Gradle can reuse the index when the dependency is unchanged.
+
+Adding or removing an aggregation class or changing its target components triggers a full Kotlin recompilation for each compilation that sees the change, even if it declares no graph. This lets graphs discover contributions they haven't seen before.
+
+On Kotlin 2.3, changing a qualifier argument on an internal entry point can escape Kotlin’s classpath checks. Metro also tracks the compile classpath ABI when it finds a Hilt wrapper or you select declarations by name. Other public API changes can then trigger a full consumer compilation.
+
+### Select upstream Hilt declarations by name
+
+When you know which Hilt modules and entry points a consumer needs, list their fully qualified source names. Metro skips the transforms and looks up the generated metadata for those declarations in the compiler.
+
+```kotlin
+metro {
+  interop {
+    hilt {
+      declarations("com.example.NetworkModule", "com.example.Account.EntryPoint")
+    }
+  }
+}
+```
+
+Use dots for nested classes. Metro derives the names of Hilt's generated classes, including public wrappers for non-public declarations. Repeated calls add names. You can list a declaration before it appears on the classpath. Keep the list up to date, including any replacements. An omitted or misspelled name can silently leave a contribution out of the graph.
+
+### Disable artifact transforms
+
+Use `hilt { enableArtifactTransforms.set(false) }` when you only need local declarations or Metro contribution hints. You can still supply `declarations(...)` to read selected upstream Hilt metadata. Without a list, Metro ignores upstream Hilt aggregation metadata. Calling `declarations()` with an empty list has the same effect.
 
 ### Built-in component-to-scope mapping
 
@@ -266,7 +291,7 @@ Metro tracks the custom component itself during incremental compilation. Changin
 
 ### Limitations
 
-* `@TestInstallIn` and `@CustomTestApplication` are not supported.
+* Metro honors replacements in upstream aggregation metadata. It skips markers tied to a specific test. Metro does not process `@TestInstallIn` or `@CustomTestApplication` in source.
 * `@DefineComponent.parent` is not used to derive Metro `@GraphExtension` parent/child relationships. Component hierarchy must be expressed through Metro's own graph extension APIs.
 * No `EntryPointAccessors`-style runtime helper is shipped. Cast the graph to the entry-point interface directly, or write a small helper that does so for your codebase.
 * The Hilt-internal `componentEntryPoints` field on `@AggregatedDeps` is ignored.

@@ -195,6 +195,7 @@ abstract class MetroCompilerTest {
           GENERATE_CONTRIBUTION_PROVIDERS -> generateContributionProviders
           ENABLE_CIRCUIT_CODEGEN -> enableCircuitCodegen
           INTEROP_INCLUDE_HILT_ANNOTATIONS -> enableHiltInterop
+          INTEROP_HILT_DECLARATIONS -> hiltDeclarations?.joinToString(":")
           DIAGNOSTICS_RENDER_MODE -> diagnosticsRenderMode
           ENABLE_RUNTIME_TRACING -> enableRuntimeTracing
           GENERATE_STATIC_ANNOTATIONS -> generateStaticAnnotations

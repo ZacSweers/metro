@@ -1530,11 +1530,14 @@ internal fun NestedClassGenerationContext.nestedClasses(): List<FirRegularClassS
 }
 
 context(context: CheckerContext)
-internal fun FirClassSymbol<*>.callableSymbols(): List<FirCallableSymbol<*>> {
+internal fun FirClassSymbol<*>.callableSymbols(): List<FirCallableSymbol<*>> =
+  callableSymbols(context.session)
+
+internal fun FirClassSymbol<*>.callableSymbols(session: FirSession): List<FirCallableSymbol<*>> {
   val collected = mutableListOf<FirCallableSymbol<*>>()
   val scope =
     unsubstitutedScope(
-      context.session,
+      session,
       ScopeSession(),
       withForcedTypeCalculator = false,
       memberRequiredPhase = null,

@@ -29,8 +29,9 @@ internal object MetroHintScanner {
     scopes: Set<String>,
     formats: Set<HintFormat>,
     fileSystem: FileSystem = FileSystem.SYSTEM,
+    hiltNames: Set<String>? = null,
   ): Set<String> {
-    val matcher = HintMatcher(scopes)
+    val matcher = HintMatcher(scopes, hiltNames)
     return buildSet {
       val scan =
         Scan(formats) { entry, format, hint ->
@@ -42,15 +43,23 @@ internal object MetroHintScanner {
     }
   }
 
+  class HiltMarkerSummary(val entries: Set<String>, val hasWrappers: Boolean)
+
   /** A marker can become visible to a new component without changing its name. */
-  fun findHiltMarkers(artifact: File): Set<String> = buildSet {
+  fun findHiltMarkers(artifact: File): HiltMarkerSummary {
+    val entries = mutableSetOf<String>()
+    var hasWrappers = false
     val scan =
       Scan(setOf(HintFormat.HILT)) { entry, _, hint ->
-        for (component in hiltMarkerComponents(hint()).orEmpty()) {
-          add("$entry $component")
+        val marker = readAggregatedDeps(hint()) ?: return@Scan
+        hasWrappers = hasWrappers || marker.hasWrappers
+
+        for (component in marker.components) {
+          entries += "$entry $component"
         }
       }
     scanArtifact(artifact, FileSystem.SYSTEM, scan)
+    return HiltMarkerSummary(entries, hasWrappers)
   }
 
   private fun scanArtifact(artifact: File, fileSystem: FileSystem, scan: Scan) {

@@ -136,9 +136,15 @@ internal fun registerHiddenDependencyTasks(
         task.runtimeFiles.from(artifacts.artifactFiles.minus(associatedOutputs))
       }
       task.scopes.set(extension.hiddenDependencies.scopes)
-      val interop = extension.interop
+      val hilt = extension.interop.hilt
+      val hasMarkers =
+        hilt.automaticDiscovery.zip(hilt.names) { automatic, names ->
+          automatic || names.isNotEmpty()
+        }
+      val checkHilt = hilt.enabled.zip(hasMarkers) { enabled, markers -> enabled && markers }
       task.hintFormats.add(HintFormat.METRO)
-      task.hintFormats.addAll(interop.includeHiltAnnotations.formatIfEnabled(HintFormat.HILT))
+      task.hintFormats.addAll(checkHilt.formatIfEnabled(HintFormat.HILT))
+      task.hiltDeclarations.set(hilt.names)
       task.reportFile.convention(
         project.layout.buildDirectory.file(
           "reports/metro/$compilationPath/hidden-dependencies.txt",

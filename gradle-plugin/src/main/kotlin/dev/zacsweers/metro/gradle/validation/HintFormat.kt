@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.gradle.validation
 
 import dev.zacsweers.metro.compiler.HiltBuiltInComponents
+import dev.zacsweers.metro.compiler.HiltDeclarations
 import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.mapToSet
 import org.objectweb.asm.AnnotationVisitor
@@ -27,7 +28,7 @@ internal enum class HintFormat(val packagePath: String) {
  * Decides which hint classes count as contributions. Scopes use Kotlin's ClassId spelling, such as
  * `com/example/Scopes.App`. An empty set selects every hint.
  */
-internal class HintMatcher(scopes: Set<String>) {
+internal class HintMatcher(scopes: Set<String>, private val hiltNames: Set<String>? = null) {
   private val selectsAll = scopes.isEmpty()
 
   // Keep this spelling aligned with MetroHints.hintFunctionName without loading compiler classes.
@@ -84,8 +85,8 @@ internal class HintMatcher(scopes: Set<String>) {
 
   /** The compiler skips test markers and markers without modules or entry points. */
   private fun matchesHilt(bytecode: ByteArray): Boolean {
-    val components = hiltMarkerComponents(bytecode) ?: return false
-    return selectsAll || components.any { it in hiltComponents }
+    val marker = readAggregatedDeps(bytecode, hiltNames) ?: return false
+    return selectsAll || marker.components.any { it in hiltComponents }
   }
 }
 
@@ -97,23 +98,10 @@ private const val AGGREGATED_DEPS_DESCRIPTOR =
 private fun canonicalName(classId: String): String = classId.replace('/', '.')
 
 /** The parts of a Hilt `@AggregatedDeps` marker the compiler reads. */
-private class AggregatedDeps(
-  val components: Set<String>,
-  val isTest: Boolean,
-  val hasContributions: Boolean,
-)
+internal class AggregatedDeps(val components: Set<String>, val hasWrappers: Boolean)
 
-internal fun hiltMarkerComponents(bytecode: ByteArray): Set<String>? {
-  val deps = readAggregatedDeps(bytecode) ?: return null
-  if (deps.isTest || !deps.hasContributions) {
-    return null
-  }
-
-  return deps.components
-}
-
-private fun readAggregatedDeps(bytecode: ByteArray): AggregatedDeps? {
-  var found = false
+internal fun readAggregatedDeps(bytecode: ByteArray, names: Set<String>? = null): AggregatedDeps? {
+  var hasWrappers = false
   var isTest = false
   var hasContributions = false
   val components = mutableSetOf<String>()
@@ -123,7 +111,6 @@ private fun readAggregatedDeps(bytecode: ByteArray): AggregatedDeps? {
         if (descriptor != AGGREGATED_DEPS_DESCRIPTOR) {
           return null
         }
-        found = true
         return object : AnnotationVisitor(ASM_API) {
           override fun visit(name: String?, value: Any?) {
             if (name == "test" && value is String && value.isNotEmpty()) {
@@ -135,7 +122,15 @@ private fun readAggregatedDeps(bytecode: ByteArray): AggregatedDeps? {
             return when (name) {
               "components" -> StringArrayVisitor { components += it }
               "modules",
-              "entryPoints" -> StringArrayVisitor { hasContributions = true }
+              "entryPoints" ->
+                StringArrayVisitor {
+                  if (names == null || it in names) {
+                    hasContributions = true
+                    if (it.substringAfterLast('.').startsWith(HiltDeclarations.WRAPPER_PREFIX)) {
+                      hasWrappers = true
+                    }
+                  }
+                }
               else -> null
             }
           }
@@ -143,10 +138,11 @@ private fun readAggregatedDeps(bytecode: ByteArray): AggregatedDeps? {
       }
     },
   )
-  if (!found) {
+  if (isTest || !hasContributions) {
     return null
   }
-  return AggregatedDeps(components, isTest, hasContributions)
+
+  return AggregatedDeps(components, hasWrappers)
 }
 
 private class StringArrayVisitor(private val onValue: (String) -> Unit) :

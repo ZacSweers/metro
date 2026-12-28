@@ -36,6 +36,7 @@ Changelog
       Cache<C>(2) ──┘
     ```
 
+- **[Gradle]** Configure experimental Hilt interop with `metro { interop { hilt {} } }`. This deprecates `includeHilt()` and `includeHiltAnnotations`. Gradle caches upstream Hilt metadata per dependency. Use `declarations(...)` to select modules and entry points by source name or `enableArtifactTransforms.set(false)` to skip automatic discovery.
 - **[Runtime]** `runtime`, `runtime-coroutines`, `metrox-android`, `metrox-viewmodel`, and `metrox-viewmodel-compose` now each ship an Android Baseline Profile.
 - **[compat]** Add support for Kotlin `2.5.20-Beta1`.
 - **[compat]** Move Kotlin 2.5.20 dev support from `2.5.20-dev-6103` to `2.5.20-dev-8861`.
@@ -67,6 +68,9 @@ Changelog
 - **[FIR/Circuit]** Report duplicate Circuit factory names when `generateClassesInIr` is enabled.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[FIR/IR]** Fix strict IR verification for graphs that use Hilt wrappers around internal entry points and modules.
+- **[FIR/IR]** Honor replacements of Hilt modules that use a generated public wrapper.
+- **[FIR/IR]** Update graphs when a missing Hilt component or entry point becomes available without changes to its aggregation metadata.
 - **[FIR/IR]** Update graphs when a custom Hilt component changes scope during an incremental build.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.

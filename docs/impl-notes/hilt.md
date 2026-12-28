@@ -4,7 +4,7 @@ Internal notes for Metro's Hilt interop implementation. User-facing docs live in
 
 ## Goal
 
-`metro { interop { includeHilt() } }` lets a Metro graph merge Hilt declarations that target the same logical scope:
+`metro { interop { hilt {} } }` lets a Metro graph merge Hilt declarations that target the same logical scope:
 
 - `@InstallIn(<component>) @Module` contributes its `@Provides` declarations as a binding container.
 - `@InstallIn(<component>) @EntryPoint` contributes the entry point interface as a graph supertype.
@@ -31,14 +31,23 @@ There are two broad inputs.
 In-round source:
 
 - `HiltComponentScopeMapping.inRoundInstallIns` scans source classes annotated with `@InstallIn`.
-- Modules emit hints and are later handled as binding containers because `includeHilt()` also enables Dagger annotation interop.
+- Modules emit hints and are later handled as binding containers because `hilt {}` also enables Dagger annotation interop.
 - Entry points emit hints and `ContributionTarget`s. Metro generates a nested `MetroContributionTo<Scope>` interface that extends the entry point, matching native `@ContributesTo` behavior.
 
 Compiled classpath metadata:
 
 - Hilt's processor writes `@AggregatedDeps` markers.
-- `HiltAggregatedDepsScanner` parses marker fields into component/module/entry-point class IDs.
+- Automatic discovery uses the `HiltMarkers` artifact transform to track marker membership and target components. The Kotlin compile task consumes the per-artifact summaries.
+- With `declarations(...)`, the compiler derives direct and wrapper marker names from source names. It records lookups for absent markers too. An empty selection disables marker discovery. Local declarations and Metro hints use their usual paths.
+- `HiltAggregatedDepsScanner` parses marker fields into component, module and entry point class IDs. It records missing types so restoring a class can update the graph even when the marker stays unchanged.
+- Hilt can publish a wrapper for an internal module and name the original in `replaces`. Metro verifies that the wrapper includes the original before replacing both.
 - FIR queries the session component directly. Metro calls `snapshotForIr()` after annotation resolution so IR can merge graphs that never ran a FIR query.
+
+## Internal entry points
+
+Hilt can generate a public Java wrapper that extends an internal Kotlin entry point. When Kotlin creates a fake override for an inherited accessor, it can copy the internal dispatch receiver onto the graph and its implementation. Strict IR verification rejects that receiver before Metro runs its IR generators.
+
+FIR reserves candidate accessor names before it knows the merged supertypes. It generates an abstract override only for a wrapper the graph actually inherits. The override preserves the return type and qualifier annotations and appears on the graph in JVM bytecode. An existing declaration on the graph takes precedence. Graphs with `@MergeContributionsInIr` still implement the wrapper directly on the generated implementation.
 
 ## Component Scope Mapping
 
@@ -85,6 +94,7 @@ Box tests for cross-module Metro-only Hilt inputs should set `// GENERATE_CONTRI
 
 - `WITH_HILT`: adds `hilt-core`.
 - `ENABLE_HILT_INTEROP`: enables Metro Hilt interop and implies `WITH_HILT`.
+- `HILT_DECLARATION`: selects an upstream Hilt declaration by source name. Repeat it for each declaration.
 - `ENABLE_HILT_KSP`: runs Hilt KSP processors, implies `WITH_HILT`, and also enables Dagger KSP.
 - `GENERATE_CONTRIBUTION_HINTS_IN_FIR`: needed for cross-module Metro-only Hilt tests.
 

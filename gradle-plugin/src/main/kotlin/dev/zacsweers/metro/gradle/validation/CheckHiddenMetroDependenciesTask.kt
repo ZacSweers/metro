@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.gradle.validation
 
+import dev.zacsweers.metro.compiler.HiltDeclarations
 import java.io.File
 import java.io.Serializable
 import org.gradle.api.DefaultTask
@@ -53,6 +54,9 @@ internal abstract class CheckHiddenMetroDependenciesTask : DefaultTask() {
   /** Metro hints plus the formats of each enabled interop. */
   @get:Input abstract val hintFormats: SetProperty<HintFormat>
 
+  /** Explicit upstream Hilt names. An empty set leaves selection to [hintFormats]. */
+  @get:Input abstract val hiltDeclarations: SetProperty<String>
+
   /** The first resolved path to each runtime component, keyed by its stable component identity. */
   @get:Input abstract val runtimeDependencyPaths: MapProperty<String, String>
 
@@ -71,6 +75,8 @@ internal abstract class CheckHiddenMetroDependenciesTask : DefaultTask() {
     val compileIds = compileComponentIds.get()
     val selectedScopes = scopes.get()
     val formats = hintFormats.get()
+    val selectedHiltNames =
+      hiltDeclarations.get().takeIf { it.isNotEmpty() }?.let(HiltDeclarations::candidates)
     val paths = runtimeDependencyPaths.get()
     val hidden =
       runtimeArtifacts.get().filter { it.componentId !in compileIds }.groupBy { it.componentId }
@@ -80,7 +86,13 @@ internal abstract class CheckHiddenMetroDependenciesTask : DefaultTask() {
       for ([componentId, artifacts] in hidden.toSortedMap()) {
         val hints = sortedSetOf<String>()
         for (artifact in artifacts) {
-          hints += MetroHintScanner.findHints(artifact.file, selectedScopes, formats)
+          hints +=
+            MetroHintScanner.findHints(
+              artifact.file,
+              selectedScopes,
+              formats,
+              hiltNames = selectedHiltNames,
+            )
         }
         if (hints.isEmpty()) {
           continue

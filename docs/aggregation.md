@@ -85,7 +85,7 @@ metro {
 ```
 
 !!! tip "Interop"
-    With `includeHilt()`, the check also reads Hilt's `hilt_aggregated_deps` markers.
+    With `hilt {}`, the check also reads Hilt's `hilt_aggregated_deps` markers. It respects the [upstream declaration selection](interop.md#select-upstream-hilt-declarations-by-name).
     
     Hilt markers name the components they install into. A standard Hilt component matches its canonical scope, so `javax/inject/Singleton` selects `SingletonComponent` markers. To select a custom `@DefineComponent`, add the component's own ClassId.
 

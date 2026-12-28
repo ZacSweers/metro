@@ -640,13 +640,22 @@ constructor(
     public abstract val enableDaggerRuntimeInterop: Property<Boolean>
     public abstract val enableGuiceRuntimeInterop: Property<Boolean>
 
+    @ExperimentalMetroGradleApi
+    public val hilt: HiltHandler = objects.newInstance(HiltHandler::class.java)
+
+    @OptIn(ExperimentalMetroGradleApi::class) private val hiltEnabled = hilt.enabled
+
+    init {
+      enableDaggerRuntimeInterop.convention(hiltEnabled)
+    }
+
     // Interop mode flags
     public val includeJavaxAnnotations: Property<Boolean> =
-      objects.property(Boolean::class.java).convention(false)
+      objects.property(Boolean::class.java).convention(hiltEnabled)
     public val includeJakartaAnnotations: Property<Boolean> =
-      objects.property(Boolean::class.java).convention(false)
+      objects.property(Boolean::class.java).convention(hiltEnabled)
     public val includeDaggerAnnotations: Property<Boolean> =
-      objects.property(Boolean::class.java).convention(false)
+      objects.property(Boolean::class.java).convention(hiltEnabled)
     public val includeKotlinInjectAnnotations: Property<Boolean> =
       objects.property(Boolean::class.java).convention(false)
     public val includeAnvilAnnotations: Property<Boolean> =
@@ -655,9 +664,11 @@ constructor(
       objects.property(Boolean::class.java).convention(false)
     public val includeGuiceAnnotations: Property<Boolean> =
       objects.property(Boolean::class.java).convention(false)
+
     @ExperimentalMetroGradleApi
-    public val includeHiltAnnotations: Property<Boolean> =
-      objects.property(Boolean::class.java).convention(false)
+    @Deprecated("Use hilt { enabled.set(...) }.", ReplaceWith("hilt.enabled"))
+    public val includeHiltAnnotations: Property<Boolean>
+      get() = hilt.enabled
 
     // Intrinsics
     public val provider: SetProperty<String> = objects.setProperty(String::class.java)
@@ -742,16 +753,80 @@ constructor(
      * `@Module`s, so this implicitly enables Dagger annotation interop.
      */
     @ExperimentalMetroGradleApi
+    @Deprecated("Use hilt {}.", ReplaceWith("hilt(includeJavax, includeJakarta) {}"))
     @JvmOverloads
     public fun includeHilt(includeJavax: Boolean = true, includeJakarta: Boolean = true) {
-      includeHiltAnnotations.set(true)
-      includeDagger(includeJavax, includeJakarta)
+      hilt(includeJavax, includeJakarta) { it.enabled.set(true) }
+    }
+
+    /**
+     * Enables Hilt and Dagger interop. By default Gradle caches a summary of the Hilt metadata in
+     * each dependency. Use [HiltHandler.declarations] to select upstream declarations by name.
+     */
+    @ExperimentalMetroGradleApi
+    @JvmOverloads
+    public fun hilt(
+      includeJavax: Boolean = true,
+      includeJakarta: Boolean = true,
+      action: Action<HiltHandler>,
+    ) {
+      hilt.enabled.convention(true)
+
+      // Explicit inject and Dagger settings take precedence over Hilt's defaults.
+      if (!includeJavax) {
+        includeJavaxAnnotations.convention(false)
+      }
+      if (!includeJakarta) {
+        includeJakartaAnnotations.convention(false)
+      }
+
+      action.execute(hilt)
     }
 
     /** Recognizes Guice annotations. */
     public fun includeGuice() {
       enableGuiceRuntimeInterop.set(true)
       includeGuiceAnnotations.set(true)
+    }
+  }
+
+  @ExperimentalMetroGradleApi
+  @MetroExtensionMarker
+  public abstract class HiltHandler @Inject constructor(objects: ObjectFactory) {
+    /** Calling `hilt {}` enables interop unless you explicitly disable it. */
+    public val enabled: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
+
+    /**
+     * Enables automatic discovery of upstream Hilt metadata using cacheable artifact transforms.
+     * Disable this to use only [declarations], local declarations and Metro contribution hints.
+     */
+    public val enableArtifactTransforms: Property<Boolean> =
+      objects.property(Boolean::class.java).convention(true)
+
+    internal val names: SetProperty<String> = objects.setProperty(String::class.java)
+    internal val automaticDiscovery: Property<Boolean> =
+      objects.property(Boolean::class.java).convention(enableArtifactTransforms)
+
+    /**
+     * Limits upstream Hilt metadata to these fully qualified source names. Use dots for nested
+     * classes, for example `com.example.Outer.EntryPoint`. Metro derives generated names itself.
+     *
+     * Calls accumulate and bypass artifact transforms. Pass no names to start with an empty list.
+     * Local declarations and Metro contribution hints are always discovered separately.
+     */
+    public fun declarations(vararg names: String) {
+      for (name in names) {
+        require(name.split('.').all { it.isNotBlank() } && '.' in name) {
+          "Expected a fully qualified Hilt declaration name, got '$name'."
+        }
+        require(':' !in name && '/' !in name) {
+          "Use dots to separate packages and nested classes in Hilt declaration '$name'."
+        }
+      }
+
+      // Calling declarations() without arguments still selects explicit discovery.
+      automaticDiscovery.set(false)
+      this.names.addAll(*names)
     }
   }
 

@@ -15,6 +15,8 @@ import org.gradle.api.problems.ProblemGroup
 import org.gradle.api.problems.ProblemId
 import org.gradle.api.problems.Problems
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.CompileClasspathNormalizer
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -52,6 +54,7 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
 
   @OptIn(ExperimentalBuildToolsApi::class, ExperimentalKotlinGradlePluginApi::class)
   override fun apply(target: Project) {
+    target.registerHiltMarkerTransforms()
     val compilerVersionProvider =
       target.kotlinExtension.compilerVersion
         .map { KotlinToolingVersion(it) }
@@ -294,35 +297,53 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
     if (isJvmTarget) {
       registerHiddenDependencyTasks(project, extension, kotlinCompilation)
 
-      val hiltEnabled =
-        extension.enabled.zip(extension.interop.includeHiltAnnotations) { enabled, hilt ->
-          enabled && hilt
-        }
+      // Only automatic discovery needs to detect markers the graph has never seen.
+      val hilt = extension.interop.hilt
+      val hiltEnabled = extension.enabled.zip(hilt.enabled) { metro, enabled -> metro && enabled }
+      val discoverMarkers =
+        hiltEnabled.zip(hilt.automaticDiscovery) { enabled, automatic -> enabled && automatic }
       kotlinCompilation.compileTaskProvider.configure { task ->
-        // A graph can only record lookups for Hilt markers already visible in its scope.
-        // Track membership separately so it also sees new markers and component changes.
         val libraries = (task as KotlinCompileTool).libraries
+        val empty = project.files()
+        val classpath =
+          project.files(
+            discoverMarkers.map { discover ->
+              if (discover) {
+                libraries
+              } else {
+                empty
+              }
+            },
+          )
 
-        // A plugin can inspect task inputs before the producer runs. Create a fresh value
-        // source on each query so an early read cannot freeze the previous marker set.
-        val providers = project.providers
-        val markers =
-          libraries.elements.flatMap { files ->
-            providers.of(HiltMarkers::class.java) { spec ->
-              spec.parameters.libraries.from(files)
+        val markers = project.hiltMarkers(classpath)
+        task.inputs
+          .files(markers)
+          .withPropertyName("metroHiltMarkers")
+          .withPathSensitivity(PathSensitivity.NONE)
+
+        if (kotlinVersion < KotlinVersions.kotlin240) {
+          // Kotlin 2.3 misses changes to qualifier arguments on a wrapped entry point.
+          // Explicit selection skips transforms, so any selected name could have a wrapper.
+          val selected =
+            hiltEnabled.zip(hilt.names) { enabled, names -> enabled && names.isNotEmpty() }
+
+          // A filter runs after the producer. Mapping markers.elements here can freeze an empty
+          // artifact view when Gradle stores the configuration cache before the first compilation.
+          val wrapped = classpath.filter { markers.any { it.name == HILT_WRAPPER_MARKERS } }
+          val upstream = selected.map {
+            if (it) {
+              libraries
+            } else {
+              wrapped
             }
           }
-        val noMarkers = providers.provider { emptySet<String>() }
-        task.inputs.property(
-          "metroHiltMarkers",
-          hiltEnabled.flatMap { enabled ->
-            if (enabled) {
-              markers
-            } else {
-              noMarkers
-            }
-          },
-        )
+
+          task.inputs
+            .files(upstream)
+            .withPropertyName("metroLegacyHiltClasspath")
+            .withNormalizer(CompileClasspathNormalizer::class.java)
+        }
       }
     }
 
