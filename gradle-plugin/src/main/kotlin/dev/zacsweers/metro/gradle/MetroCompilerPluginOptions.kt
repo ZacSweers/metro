@@ -268,7 +268,17 @@ internal fun Project.metroCompilerPluginOptions(
           enableGuiceRuntimeInterop.getOrElse(false).toString(),
         ),
       )
-      add(metroOption(MetroOption.INTEROP_INCLUDE_HILT_ANNOTATIONS, includeHiltAnnotations))
+      add(metroOption(MetroOption.INTEROP_INCLUDE_HILT_ANNOTATIONS, hilt.enabled))
+
+      if (hilt.enabled.get() && !hilt.automaticDiscovery.get()) {
+        val names = hilt.names.get()
+        add(
+          MetroCompilerPluginOption(
+            MetroOption.INTEROP_HILT_DECLARATIONS.raw.name,
+            names.sorted().joinToString(":"),
+          ),
+        )
+      }
     }
   }
 }

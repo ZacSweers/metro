@@ -8,7 +8,6 @@ Changelog
 
 ### Enhancements
 
-- **[Compiler]** Compiler extensions can contribute generic interfaces such as `EntryPoint<T>` to `Graph<T>`. Migrate to [`MetroCompilerExtension`](compiler/API.md) and recompile your extension.
 - **[Compiler]** Metro now respects Kotlin's `-Xheader-mode` and `JVMConfigurationKeys.SKIP_BODIES`. It defers binding graph validation to full compilation and warns when a FIR-only header may be missing generated declarations.
 - **[FIR]** FIR contribution hints skip the `@GraphExtension` scan on unrelated edits unless a Metro extension or a Kotlin plugin other than serialization registers a declaration generator.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-7612`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
@@ -70,6 +69,10 @@ Changelog
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Fix a duplicate JVM signature for `@Inject fun members()`.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[FIR/IR/interop]** Fix strict IR verification for graphs that use Hilt wrappers around internal entry points and modules.
+- **[FIR/IR/interop]** Support replacements of Hilt modules that use a generated public wrapper.
+- **[FIR/IR/interop]** Update graphs when a missing Hilt component or entry point becomes available without changes to its aggregation metadata.
+- **[FIR/IR/interop]** Update graphs when a custom Hilt component changes scope during an incremental build.
 - **[IR]** Changing a qualifier’s default value now recompiles graphs that use it to choose between an injected binding and a default argument, including across JVM modules.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.
@@ -79,7 +82,7 @@ Changelog
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.
-- **[IR]** Fix Hilt entry points leaking into graphs with similarly named scopes such as `Feature.Scope` and `Feature_Scope`.
+- **[IR/interop]** Fix Hilt entry points leaking into graphs with similarly named scopes such as `Feature.Scope` and `Feature_Scope`.
 - **[IR]** Fix a `ClassCastException` when a sharded graph creates a graph extension.
 - **[IR]** Fix a compiler crash when a sharded graph exposes a factory input or a parent graph's binding as a `javax.inject.Provider`.
 - **[IR]** Fix graphs exceeding `keysPerGraphShard` when a binding needs both Metro and `javax.inject` providers.
@@ -137,6 +140,7 @@ Changelog
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an inherited accessor to an interface contributed to a graph extension. Incremental builds now regenerate the child implementation.
 - **[IR/IC]** Fix a `NoSuchFieldError` after an injected object becomes a class. Incremental builds now resolve the binding again.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
+- **[Gradle/IC/interop]** Recompile graphs when a dependency adds or restores a Hilt `@AggregatedDeps` marker or changes its target components.
 - **[Runtime]** If an `@IntoSet` provider modifies an `@ElementsIntoSet` collection, `Provider<Set<T>>` and traced reads now include those changes, just like direct set requests. If you ever ran into this problem, you were probably having a bad day.
 - **[IDEA]** Resolve contribution priorities using the declaring module's Anvil settings and the priorities recorded on compiled bindings.
 - **[IDEA]** Fix missing generic contributions and apply their priorities when resolving derived bindings.
@@ -170,6 +174,11 @@ Changelog
 - **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now still keeps `Feature.Bindings`. Previously Metro would sometimes exclude nested classes.
 - **[Compiler]** If a script reads metadata dumps, update it to use paths such as `graph-metadata/org/example/AppGraph.kt`. Read accessor names from the JSON report. The raw dump no longer lists them.
 - **[Runtime]** Update `androidx.core:core` to `1.20.0`.
+- **[Gradle/interop]** We've made some changes to better support incremental builds/compilation with Hilt interop.
+  - Configure experimental Hilt interop now with its nested DSL: `metro { interop { hilt {} } }`
+  - This introduces a new Gradle artifact transform that caches upstream Hilt metadata per dependency.
+    - Use `declarations(...)` to select specific modules and entry points by source name or `enableArtifactTransforms.set(false)` to skip automatic discovery.
+  - This deprecates `includeHilt()` and `includeHiltAnnotations` in favor of their properties within the new DSL.
 - Test IntelliJ IDEA `2025.3.6.4`, `2026.1.5.3`, `2026.2.6`, `2026.2.7`, `2026.3.1`, and `2026.3.2`.
 - Test Android Studio Rabbit 3, Rabbit 3 Patch 1, Stingray 1 RC 1, and Stingray 2 Canary 1.
 

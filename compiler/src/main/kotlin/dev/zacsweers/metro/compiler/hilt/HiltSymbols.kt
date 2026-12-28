@@ -18,6 +18,8 @@ internal object HiltSymbols {
   val InstallIn = ClassId(hiltPackage, "InstallIn".asName())
   val EntryPoint = ClassId(hiltPackage, "EntryPoint".asName())
   val DefineComponent = ClassId(hiltPackage, "DefineComponent".asName())
+  val OriginatingElement =
+    ClassId(hiltPackage.child("codegen".asName()), "OriginatingElement".asName())
   val AggregatedDeps =
     ClassId(FqName("dagger.hilt.processor.internal.aggregateddeps"), "AggregatedDeps".asName())
   val Module = ClassId(FqName("dagger"), "Module".asName())

@@ -400,6 +400,32 @@ class MetroHiddenDependenciesTest {
   }
 
   @Test
+  fun `hidden Hilt checks follow the upstream selection`() {
+    val project = InteropHintsProject().gradleProject
+    val script = project.rootDir.resolve("build.gradle.kts")
+    val original = script.readText()
+    // Gradle can reuse stale configuration if TestKit runs before it receives a file event.
+    val args = arrayOf(":checkMainMetroHiddenDependencies", "-PmetroTestInterop", "--no-watch-fs")
+
+    fun configure(body: String) {
+      script.writeText(original.replace("includeHilt()", "hilt { $body }"))
+    }
+
+    configure("enableArtifactTransforms.set(false)")
+    build(project.rootDir, *args)
+    assertThat(project.hiddenDependenciesReport()).isEmpty()
+
+    configure("""declarations("test.OtherModule")""")
+    build(project.rootDir, *args)
+    assertThat(project.hiddenDependenciesReport()).isEmpty()
+
+    configure("""declarations("test.HiltModule")""")
+    buildAndFail(project.rootDir, *args)
+    assertThat(project.hiddenDependenciesReport())
+      .contains("Hint: hilt_aggregated_deps/_test_HiltModule.class")
+  }
+
+  @Test
   fun `KMP JVM check scans only the selected target`() {
     val project = HiddenDependenciesProject(kmp = true).gradleProject
 

@@ -2,16 +2,21 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.compiler.hilt
 
+import dev.zacsweers.metro.compiler.HiltDeclarations
 import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
 import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.compatContext
+import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
+import dev.zacsweers.metro.compiler.fir.resolveClassId
+import dev.zacsweers.metro.compiler.fir.resolvedIncludesClassIds
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirCall
 import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.symbols.impl.FirRegularClassSymbol
+import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
@@ -35,16 +40,93 @@ internal class HiltAggregatedDepsScanner(private val session: FirSession) {
     val replaces: List<ClassId>,
   )
 
-  private val cached by session.cliCached { scan() }
+  private val declarations by lazy { session.metroFirBuiltIns.options.hiltDeclarations }
 
-  fun getAllDeps(): List<AggregatedDep> = cached
+  private val explicitMarkers by lazy {
+    declarations?.let { names ->
+      HiltDeclarations.candidates(names).mapTo(mutableSetOf()) {
+        Name.identifier(HiltDeclarations.markerName(it))
+      }
+    }
+  }
 
-  private fun scan(): List<AggregatedDep> {
-    val names =
-      session.symbolProvider.symbolNamesProvider
-        .getTopLevelClassifierNamesInPackage(HiltSymbols.aggregatedDepsPackage)
+  data class ScanResult(
+    val deps: List<AggregatedDep>,
+    val sharedLookups: Set<FqName>,
+    val wrappedEntryPoints: Map<ClassId, ClassId> = emptyMap(),
+  )
+
+  // A nested declaration and a top-level declaration with underscores can share a marker name.
+  private fun selected(id: ClassId, original: ClassId?): Boolean {
+    val names = declarations ?: return true
+    if (id.asSingleFqName().asString() in names) {
+      return true
+    }
+
+    return original?.asSingleFqName()?.asString() in names
+  }
+
+  private fun wrapperFor(id: ClassId): ClassId {
+    val wrapper = HiltDeclarations.wrapperName(id.relativeClassName.asString())
+    return ClassId(id.packageFqName, Name.identifier(wrapper))
+  }
+
+  private fun wrappedDeclaration(id: ClassId, module: Boolean): ClassId? {
+    if (!id.shortClassName.asString().startsWith(HiltDeclarations.WRAPPER_PREFIX)) {
+      return null
+    }
+
+    val symbol =
+      session.symbolProvider.getClassLikeSymbolByClassId(id) as? FirRegularClassSymbol
+        ?: return null
+    if (symbol.annotationsIn(session, setOf(HiltSymbols.OriginatingElement)).none()) {
+      return null
+    }
+
+    if (!module) {
+      return symbol.resolvedSuperTypes
+        .mapNotNull { it.classId }
+        .singleOrNull { wrapperFor(it) == id }
+    }
+
+    val annotation =
+      symbol.annotationsIn(session, setOf(HiltSymbols.Module)).firstOrNull() ?: return null
+    val original =
+      annotation
+        .resolvedIncludesClassIds(session)
         .orEmpty()
-    if (names.isEmpty()) return emptyList()
+        .singleOrNull()
+        ?.resolveClassId(session, null)
+    return original?.takeIf { wrapperFor(it) == id }
+  }
+
+  // Hilt records the original module in replaces even when the contribution is its public wrapper.
+  private fun replacementTargets(original: ClassId): List<ClassId> {
+    val wrapper = wrapperFor(original)
+    if (wrappedDeclaration(wrapper, module = true) == original) {
+      return listOf(original, wrapper)
+    }
+
+    return listOf(original)
+  }
+
+  val result by session.cliCached { scan() }
+
+  private fun scan(): ScanResult {
+    val names =
+      explicitMarkers
+        ?: session.symbolProvider.symbolNamesProvider
+          .getTopLevelClassifierNamesInPackage(HiltSymbols.aggregatedDepsPackage)
+          .orEmpty()
+    if (names.isEmpty()) {
+      return ScanResult(emptyList(), emptySet())
+    }
+
+    // A previously absent marker can appear or move to this graph's component.
+    val lookups = mutableSetOf<FqName>()
+    for (marker in explicitMarkers.orEmpty()) {
+      lookups += HiltSymbols.aggregatedDepsPackage.child(marker)
+    }
 
     // Keep name lookups local to the scan so later IDE reads can resolve new classes.
     val canonicalNames = mutableMapOf<String, ClassId?>()
@@ -54,11 +136,24 @@ internal class HiltAggregatedDepsScanner(private val session: FirSession) {
       }
 
       if (name !in canonicalNames) {
-        canonicalNames[name] = lookupCanonicalName(name)
+        val resolved = lookupCanonicalName(name)
+        canonicalNames[name] = resolved
+
+        // A dependency can supply a missing type later without changing the marker.
+        if (resolved == null) {
+          lookups += FqName(name)
+        }
       }
       return canonicalNames[name]
     }
 
+    for (name in declarations.orEmpty()) {
+      lookups += FqName(name)
+      val original = resolveCanonicalName(name) ?: continue
+      lookups += wrapperFor(original).asSingleFqName()
+    }
+
+    val wrappedEntryPoints = mutableMapOf<ClassId, ClassId>()
     val result = mutableListOf<AggregatedDep>()
     for (name in names) {
       val markerClassId = ClassId(HiltSymbols.aggregatedDepsPackage, name)
@@ -74,7 +169,9 @@ internal class HiltAggregatedDepsScanner(private val session: FirSession) {
             annotation.getStringArgumentCompat(HiltNames.test, session)
           }
           .orEmpty()
-      if (test.isNotEmpty()) continue
+      if (test.isNotEmpty()) {
+        continue
+      }
 
       result +=
         AggregatedDep(
@@ -86,18 +183,31 @@ internal class HiltAggregatedDepsScanner(private val session: FirSession) {
           modules =
             annotation
               .stringArrayArgument(session, HiltNames.modules, index = 3)
-              .mapNotNull(::resolveCanonicalName),
+              .mapNotNull(::resolveCanonicalName)
+              .filter {
+                declarations == null || selected(it, wrappedDeclaration(it, module = true))
+              },
           entryPoints =
             annotation
               .stringArrayArgument(session, HiltNames.entryPoints, index = 4)
-              .mapNotNull(::resolveCanonicalName),
+              .mapNotNull(::resolveCanonicalName)
+              .filter { entry ->
+                val original = wrappedDeclaration(entry, module = false)
+                val include = selected(entry, original)
+                if (include && original != null) {
+                  wrappedEntryPoints[entry] = original
+                }
+
+                include
+              },
           replaces =
             annotation
               .stringArrayArgument(session, HiltNames.replaces, index = 2)
-              .mapNotNull(::resolveCanonicalName),
+              .mapNotNull(::resolveCanonicalName)
+              .flatMap(::replacementTargets),
         )
     }
-    return result
+    return ScanResult(result, lookups, wrappedEntryPoints)
   }
 
   /**
@@ -108,7 +218,6 @@ internal class HiltAggregatedDepsScanner(private val session: FirSession) {
    */
   private fun lookupCanonicalName(canonicalName: String): ClassId? {
     val parts = canonicalName.split('.')
-    if (parts.isEmpty()) return null
 
     // Try longest package first so top-level classes resolve before nested fallbacks.
     for (packageDepth in parts.size - 1 downTo 1) {
@@ -119,6 +228,7 @@ internal class HiltAggregatedDepsScanner(private val session: FirSession) {
         return classId
       }
     }
+
     return null
   }
 }

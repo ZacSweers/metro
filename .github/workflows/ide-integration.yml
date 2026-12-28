@@ -23,9 +23,8 @@ jobs:
     name: Classify changes
     runs-on: ubuntu-slim
     outputs:
-      full: ${{ steps.changes.outputs.full }}
-      docs: ${{ steps.changes.outputs.docs }}
       idea: ${{ steps.changes.outputs.idea }}
+      ide_matrix: ${{ steps.changes.outputs.ide_matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/classify-changes
@@ -47,11 +46,12 @@ jobs:
       - name: Generate IDE matrix
         id: matrix
         env:
+          IDE_MATRIX: ${{ needs.changes.outputs.ide_matrix }}
           INPUT_IDE: ${{ github.event.inputs.ide }}
         # language=bash
         run: |
           json=$(python3 scripts/generate-ide-ci-matrix.py \
-            --event-name "$GITHUB_EVENT_NAME" --ide "$INPUT_IDE")
+            --event-name "$GITHUB_EVENT_NAME" --ide "$INPUT_IDE" --ide-matrix "$IDE_MATRIX")
           echo "ide-matrix=$json" >> "$GITHUB_OUTPUT"
 
   build-metro:

@@ -18,11 +18,7 @@ public class HiltCompilerExtension : MetroCompilerExtension {
     firRegistrars += HiltFirExtensionRegistrar()
     firContributions { session -> session.hilt }
 
-    if (options.generateClassesInIr) {
-      firHints { session -> HiltFirDeclarationExtension(session, options) }
-    } else {
-      firDeclarations { session -> HiltFirDeclarationExtension(session, options) }
-    }
+    firDeclarations { session -> HiltFirDeclarationExtension(session, options) }
   }
 }
 

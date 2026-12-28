@@ -137,7 +137,7 @@ anvil-kspCompiler = { module = "dev.zacsweers.anvil:compiler", version.ref = "an
 
 assertk = { module = "com.willowtreeapps.assertk:assertk", version = "0.28.1" }
 
-bcutil = "org.bouncycastle:bcutil-jdk18on:1.81.1"
+bcutil = "org.bouncycastle:bcutil-jdk18on:1.87"
 
 clikt = "com.github.ajalt.clikt:clikt:5.2.1"
 commonmark = "org.commonmark:commonmark:0.33.0"

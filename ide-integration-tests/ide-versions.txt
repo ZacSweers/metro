@@ -1,6 +1,7 @@
 # Format: <product>:<version>[:<extra>] [# Display Name]
 # Products: IU (IntelliJ Ultimate), AS (Android Studio)
-# PRs select the newest IntelliJ and the newest Android Studio for each IJ platform branch.
+# IDEA plugin PRs run the newest IntelliJ.
+# Broader PRs also run the newest Android Studio for each IJ platform branch.
 # Main runs every configured version.
 #
 # IU:

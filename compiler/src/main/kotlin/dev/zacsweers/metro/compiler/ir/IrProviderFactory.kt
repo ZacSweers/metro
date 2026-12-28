@@ -88,7 +88,14 @@ internal sealed class ProviderFactory(override val compatContext: CompatContext)
       // For Metro factories, we need to check the actual function's visibility
       // The `function` property is a copy that doesn't reflect transformed visibility,
       // so we look up the real function on the parent class
-      is IrFunction -> decl.isVisibleTo(from)
+      is IrFunction -> {
+        // Hilt's public wrapper can include an internal module. Its Dagger factory is public.
+        if (isDaggerFactory && decl.parentClassOrNull?.isVisibleTo(from) == false) {
+          return false
+        }
+
+        decl.isVisibleTo(from)
+      }
       // TODO support fields
       else -> false
     }

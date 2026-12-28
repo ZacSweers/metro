@@ -156,7 +156,7 @@ When migrating, an asynchronous `@Produces` method usually becomes a suspending 
 
 Metro is largely inspired by Dagger and Anvil, but not Hilt. Hilt works in different ways and has different goals. Hilt is largely focused around supporting android components and relies heavily on subcomponents to achieve this.
 
-As for [Hilt interop](interop.md#hilt), yes! With `includeHilt()`, you can merge Hilt’s `@InstallIn` modules and entry points into your Metro graphs. Metro doesn’t generate Hilt’s component hierarchy.
+As for [Hilt interop](interop.md#hilt), yes! With `hilt {}`, you can merge Hilt’s `@InstallIn` modules and entry points into your Metro graphs. Metro doesn’t generate Hilt’s component hierarchy.
 
 Some features overlap but just work differently in Metro:
 

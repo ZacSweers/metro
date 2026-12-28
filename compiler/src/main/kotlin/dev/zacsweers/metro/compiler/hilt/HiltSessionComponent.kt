@@ -28,6 +28,9 @@ internal class HiltSessionComponent(session: FirSession) :
   val componentScopes = HiltComponentScopeMapping(session)
   private val scanner = HiltAggregatedDepsScanner(session)
 
+  val wrappedEntryPoints
+    get() = scanner.result.wrappedEntryPoints
+
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(installInPredicate)
     register(HiltSymbols.modulePredicate)
@@ -55,10 +58,12 @@ internal class HiltSessionComponent(session: FirSession) :
       return it
     }
 
-    val result = HiltContributions()
+    val (deps, sharedLookups, wrappedEntryPoints) = scanner.result
+    val result = HiltContributions(sharedLookups)
     var cacheable = session.isCli()
 
     fun scopeOf(component: ClassId): ClassId? {
+      result.trackComponent(component)
       val scope = componentScopes.resolveScope(component)
       if (scope == null) {
         cacheable = false
@@ -67,17 +72,26 @@ internal class HiltSessionComponent(session: FirSession) :
       return scope
     }
 
-    for (dep in scanner.getAllDeps()) {
+    for (dep in deps) {
       for (component in dep.components) {
         val scope = scopeOf(component) ?: continue
         // Keep the lookup even when the marker has no remaining contributions.
         result.track(scope, dep.markerClassId.asSingleFqName())
+        result.track(scope, component.asSingleFqName())
+
+        // The marker names its targets as strings. Removing a class can leave the marker intact.
+        for (replaced in dep.replaces) {
+          result.track(scope, replaced.asSingleFqName())
+        }
 
         for (entry in dep.entryPoints) {
+          result.track(scope, entry.asSingleFqName())
+          wrappedEntryPoints[entry]?.let { result.track(scope, it.asSingleFqName()) }
           result.add(scope, GraphContribution.Supertype(entry, replaces = dep.replaces))
         }
 
         for (module in dep.modules) {
+          result.track(scope, module.asSingleFqName())
           result.add(
             scope,
             GraphContribution.BindingContainer(module, replaces = dep.replaces),

@@ -23,7 +23,7 @@ mkdocs-material==9.8.3
 mkdocs-material-extensions==1.3.1
 mkdocs-callouts==1.17.1
 Pygments==2.21.1
-pymdown-extensions==14.0.1
+pymdown-extensions==14.1
 python-dateutil==4.0.0
 mkdocs-git-revision-date-localized-plugin==1.8.1
 PyYAML==6.0.5
@@ -35,5 +35,4 @@ tornado==6.6.2
 # Imaging dependencies for mkdocs-material social plugin
 # https://squidfunk.github.io/mkdocs-material/plugins/requirements/image-processing/
 cairosvg==2.9.1
-# Use the ImageMath fix for GHSA-rr9w-vmjp-9cg9 until Pillow ships a patched release.
-pillow @ git+https://github.com/python-pillow/Pillow.git@13.0.0
+pillow==13.0.0

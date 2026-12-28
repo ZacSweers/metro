@@ -30,9 +30,11 @@ internal interface HiltContributionProvider : ContributionProvider {
 }
 
 /** The contributions and incremental lookup names discovered in one source set. */
-internal class HiltContributions : HiltContributionProvider, IrContributionScopes {
+internal class HiltContributions(sharedLookups: Set<FqName>) :
+  HiltContributionProvider, IrContributionScopes {
   private val byScope = mutableMapOf<ClassId, MutableSet<GraphContribution>>()
   private val markers = mutableMapOf<ClassId, MutableSet<FqName>>()
+  private val sharedLookups = sharedLookups.toMutableSet()
 
   fun add(scope: ClassId, contribution: GraphContribution) {
     byScope.getAndAdd(scope, contribution)
@@ -42,11 +44,24 @@ internal class HiltContributions : HiltContributionProvider, IrContributionScope
     markers.getAndAdd(scope, name)
   }
 
+  fun trackComponent(component: ClassId) {
+    // A custom component can switch scopes without changing its aggregation marker.
+    if (component !in HiltComponentScopeMapping.BUILT_INS) {
+      sharedLookups += component.asSingleFqName()
+    }
+  }
+
   override fun getContributions(scopeClassId: ClassId): List<GraphContribution> =
     byScope[scopeClassId].orEmpty().toList()
 
-  override fun lookupFqNames(scopeClassId: ClassId): Collection<FqName> =
-    markers[scopeClassId].orEmpty()
+  override fun lookupFqNames(scopeClassId: ClassId): Collection<FqName> {
+    val scoped = markers[scopeClassId].orEmpty()
+    if (sharedLookups.isEmpty()) {
+      return scoped
+    }
+
+    return scoped + sharedLookups
+  }
 
   context(context: IrAnnotationContext)
   override fun matchesHint(declaration: IrClass, scope: ClassId): Boolean? {

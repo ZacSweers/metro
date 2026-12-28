@@ -85,7 +85,7 @@ metro {
 ```
 
 !!! tip "Interop"
-    With `includeHilt()`, the check also reads Hilt's `hilt_aggregated_deps` markers.
+    With `hilt {}`, the check also reads Hilt's `hilt_aggregated_deps` markers. It respects the [upstream declaration selection](interop.md#select-upstream-hilt-declarations-by-name).
     
     Hilt markers name the components they install into. A standard Hilt component matches its canonical scope, so `javax/inject/Singleton` selects `SingletonComponent` markers. To select a custom `@DefineComponent`, add the component's own ClassId.
 
@@ -422,7 +422,7 @@ interface AppGraph {
 
 The tradeoff is that `Impl` is no longer available directly on the graph.
 
-Contribution priorities are also honored for generated providers, including contributions from `internal` implementations in upstream modules.
+Contribution priorities are also supported for generated providers, including contributions from `internal` implementations in upstream modules.
 
 Generic contributions are supported when [derived bindings](derived-bindings.md#generic-binding-contributions) are enabled.
 

@@ -40,12 +40,12 @@ Choose a migration strategy based on how much existing code you want to change.
     }
     ```
 
-    If your Dagger codebase also uses Hilt, use `includeHilt()` instead of `includeDagger()` in Metro modules that should consume Hilt declarations. This also enables Dagger interop.
+    If your Dagger codebase also uses Hilt, use `hilt {}` in Metro modules that should consume Hilt declarations. This also enables Dagger interop.
 
     ```kotlin
     metro {
       interop {
-        includeHilt()
+        hilt {}
       }
     }
     ```

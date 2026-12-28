@@ -255,6 +255,7 @@ object MetroDirectives : SimpleDirectivesContainer() {
   val WITH_HILT by directive("Add Hilt-core as dependency.")
   val ENABLE_HILT_INTEROP by
     directive("Enable Hilt @InstallIn/@AggregatedDeps interop and Dagger interop.")
+  val HILT_DECLARATION by stringDirective("Select an upstream Hilt module or entry point by name.")
   val ENABLE_HILT_KSP by
     directive(
       "Enable Hilt's KSP processors. Implicitly applies WITH_HILT and ENABLE_DAGGER_KSP since " +
