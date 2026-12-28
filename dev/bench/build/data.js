@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798422780702,
+  "lastUpdate": 1798426721555,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32760,6 +32760,62 @@ window.BENCHMARK_DATA = {
             "value": 17739.534,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -2.41%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "cda01474~1",
+          "message": "[before] Use typed delegates in DoubleCheck (#3368)",
+          "timestamp": "2026-12-28T00:34:50Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/cda014744e3fec2ca46229267b7a5672f7fcf27a"
+        },
+        "date": 1798426721555,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 12053.295,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "cda014744e3fec2ca46229267b7a5672f7fcf27a",
+          "message": "[after] Use typed delegates in DoubleCheck (#3368)",
+          "timestamp": "2026-12-28T00:34:50Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/cda014744e3fec2ca46229267b7a5672f7fcf27a"
+        },
+        "date": 1798426721556,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 12403.052,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +2.90%"
           }
         ]
       }
