@@ -63,6 +63,7 @@ import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.ir.trackFunctionCall
+import dev.zacsweers.metro.compiler.ir.trackQualifierDefaults
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
@@ -1857,10 +1858,14 @@ internal class BindingLookup(
         val classId = irClass.classId
         classId?.let { trackClassLookup(sourceGraph, it) }
 
-        // Keep the file link when a class lookup could miss a change to @Named's value.
-        val tracksQualifier = classId != null && context.icCapabilities.canTrackJvmClassAnnotations
-        if (isQualifiedRequest && !tracksQualifier) {
-          linkDeclarationsInCompilation(irClass, sourceGraph)
+        if (requestQualifier != null) {
+          trackQualifierDefaults(sourceGraph, requestQualifier)
+          classAnnotations.qualifier?.let { trackQualifierDefaults(sourceGraph, it) }
+
+          // Keep the file link when a class lookup could miss a change to @Named's value.
+          if (classId == null || !context.icCapabilities.canTrackJvmClassAnnotations) {
+            linkDeclarationsInCompilation(irClass, sourceGraph)
+          }
         }
       }
 

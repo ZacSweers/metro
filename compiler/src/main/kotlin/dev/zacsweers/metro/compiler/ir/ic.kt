@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.incremental.components.LocationInfo
 import org.jetbrains.kotlin.incremental.components.LookupTracker
 import org.jetbrains.kotlin.incremental.components.Position
 import org.jetbrains.kotlin.incremental.components.ScopeKind
+import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
@@ -17,6 +18,8 @@ import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrVararg
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.fileOrNull
@@ -145,6 +148,31 @@ internal fun trackClassLookup(
         },
     )
   }
+}
+
+/**
+ * Omitted arguments take their values from the annotation declaration. Those values can change
+ * without changing the annotated class. Follow nested annotations just as annotation identity does.
+ */
+context(context: IcTracker)
+internal fun trackQualifierDefaults(caller: IrDeclaration, qualifier: IrAnnotation) {
+  fun visit(value: IrElement?) {
+    when (value) {
+      is IrConstructorCall -> {
+        if (value.arguments.any { it == null }) {
+          trackClassLookup(caller, value.annotationClass)
+        }
+
+        for (index in value.arguments.indices) {
+          visit(value.annotationArgumentOrDefault(index))
+        }
+      }
+
+      is IrVararg -> value.elements.forEach(::visit)
+    }
+  }
+
+  visit(qualifier.ir)
 }
 
 /** Records the legacy fallback for a source-aware callable lookup. */

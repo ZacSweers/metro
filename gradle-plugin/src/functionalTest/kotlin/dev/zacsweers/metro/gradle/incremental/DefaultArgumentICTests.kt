@@ -78,6 +78,58 @@ class DefaultArgumentICTests :
     )
   }
 
+  @Test
+  fun changingQualifierDefaultOnBindingRecompilesGraph() {
+    checkQualifierDefault(
+      binding = "@Env",
+      request = """@Env("selected")""",
+    )
+  }
+
+  @Test
+  fun changingQualifierDefaultOnRequestRecompilesGraph() {
+    checkQualifierDefault(
+      binding = """@Env("selected")""",
+      request = "@Env",
+    )
+  }
+
+  @Test
+  fun changingNestedQualifierDefaultRecompilesGraph() {
+    checkQualifierDefault(
+      binding = "@Env([Value()])",
+      request = """@Env([Value("selected")])""",
+      annotations =
+        """
+        annotation class Value(val name: String = "other")
+        @Qualifier annotation class Env(val values: Array<Value>)
+        """,
+    )
+  }
+
+  @Test
+  fun changingQualifierDefaultInDependencyRecompilesGraph() {
+    checkQualifierDefault(
+      binding = "@Env",
+      request = """@Env("selected")""",
+      acrossModules = true,
+    )
+  }
+
+  private fun checkQualifierDefault(
+    binding: String,
+    request: String,
+    annotations: String = """@Qualifier annotation class Env(val name: String = "other")""",
+    acrossModules: Boolean = false,
+  ) {
+    checkDefaultArgument(
+      acrossModules = acrossModules,
+      qualifier = request,
+      initialAnnotations = "$binding @Inject",
+      qualifierWithDefault = annotations,
+    )
+  }
+
   private fun checkDefaultArgument(
     acrossModules: Boolean,
     qualifier: String = "",
@@ -85,6 +137,7 @@ class DefaultArgumentICTests :
     qualifierDeclaration: String = "",
     objectBinding: Boolean = false,
     editPrivateBody: Boolean = false,
+    qualifierWithDefault: String? = null,
   ) {
     val declaration =
       if (objectBinding) {
@@ -145,17 +198,25 @@ class DefaultArgumentICTests :
             """,
           )
 
+        private val producerSources = buildList {
+          add(service)
+          add(consumer)
+          if (qualifierWithDefault != null) {
+            add(source(qualifierWithDefault, "Env"))
+          }
+        }
+
         override fun buildGradleProject() = multiModuleProject {
           root {
             sources(graph)
             if (acrossModules) {
               dependencies(Dependency.implementation(":lib"))
             } else {
-              sources(service, consumer)
+              sources(*producerSources.toTypedArray())
             }
           }
           if (acrossModules) {
-            subproject("lib") { sources(service, consumer) }
+            subproject("lib") { sources(producerSources) }
           }
         }
       }
@@ -169,7 +230,13 @@ class DefaultArgumentICTests :
       } else {
         project.rootDir
       }
-    val file = producer.resolve("src/main/kotlin/test/Service.kt")
+    val fileName =
+      if (qualifierWithDefault == null) {
+        "Service.kt"
+      } else {
+        "Env.kt"
+      }
+    val file = producer.resolve("src/main/kotlin/test/$fileName")
     val reports = project.rootDir.resolve("build/reports/kotlin-build")
 
     fun recompile(usesDefault: Boolean, expectGraph: Boolean = true) {
@@ -199,7 +266,12 @@ class DefaultArgumentICTests :
     }
 
     val original = file.readText()
-    val injectable = original.replace(serviceBefore, serviceAfter)
+    val injectable =
+      if (qualifierWithDefault == null) {
+        original.replace(serviceBefore, serviceAfter)
+      } else {
+        original.replace("other", "selected")
+      }
     file.writeText(injectable)
     recompile(usesDefault = false)
 
