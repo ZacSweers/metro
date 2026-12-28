@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798426721404,
+  "lastUpdate": 1798430691816,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -32816,6 +32816,62 @@ window.BENCHMARK_DATA = {
             "value": 0.08332046901542894,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: -6.11%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "7297c053~1",
+          "message": "[before] Resolve inherited generic providers in the owning ",
+          "timestamp": "2026-12-27T20:03:23-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/7297c05364ae63e0e6f3ae31fd980b30926c3247"
+        },
+        "date": 1798430691816,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.09468148872876198,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "7297c05364ae63e0e6f3ae31fd980b30926c3247",
+          "message": "[after] Resolve inherited generic providers in the owning ",
+          "timestamp": "2026-12-27T20:03:23-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/7297c05364ae63e0e6f3ae31fd980b30926c3247"
+        },
+        "date": 1798430691817,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.09552009855107153,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +0.89%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
