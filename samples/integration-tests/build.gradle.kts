@@ -32,7 +32,9 @@ kotlin {
   js { browser() }
 
   wasmJs { browser() }
-  wasmWasi { nodejs() }
+  wasmWasi {
+    wasmtime()
+  }
 
   applyDefaultHierarchyTemplate {
     common {
@@ -96,10 +98,6 @@ fun KotlinMultiplatformExtension.configureOrCreateNativePlatforms() {
   iosArm64()
 
   // Tier 3
-  androidNativeArm32()
-  androidNativeArm64()
-  androidNativeX86()
-  androidNativeX64()
   mingwX64()
   watchosDeviceArm64()
 }
