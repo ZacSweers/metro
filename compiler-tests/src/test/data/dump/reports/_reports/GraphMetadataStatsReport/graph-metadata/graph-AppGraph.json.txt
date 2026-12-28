@@ -13,173 +13,55 @@
         "key": "F",
         "renderedKey": "F",
         "name": "f",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "G",
         "renderedKey": "G",
         "name": "g",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "kotlin/Int",
         "renderedKey": "kotlin.Int",
         "name": "number",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "A",
         "renderedKey": "A",
         "name": "a",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "B",
         "renderedKey": "B",
         "name": "b",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "C",
         "renderedKey": "C",
         "name": "c",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
-  },
-  "config": {
-    "debug": false,
-    "enabled": true,
-    "generateAssistedFactories": false,
-    "enableTopLevelFunctionInjection": false,
-    "generateContributionHints": true,
-    "generateContributionHintsInFir": false,
-    "generateClassesInIr": false,
-    "enablePrivateProviderProperties": false,
-    "shrinkUnusedBindings": true,
-    "statementsPerInitFun": 2,
-    "enableGraphSharding": true,
-    "keysPerGraphShard": 4,
-    "mergedSupertypeChunkSize": 2,
-    "multibindingChunkSize": 64,
-    "multibindingGetterThreshold": 25,
-    "forceProviderGetters": false,
-    "enableSwitchingProviders": false,
-    "indexedBindingCache": "NONE",
-    "indexedBindingCacheThreshold": 8,
-    "publicScopedProviderSeverity": "NONE",
-    "nonPublicContributionSeverity": "NONE",
-    "optionalBindingBehavior": "DEFAULT",
-    "warnOnInjectAnnotationPlacement": true,
-    "interopAnnotationsNamedArgSeverity": "NONE",
-    "unusedGraphInputsSeverity": "WARN",
-    "derivedBindingOverlapSeverity": "NONE",
-    "enabledLoggers": [],
-    "enableDaggerRuntimeInterop": false,
-    "enableGuiceRuntimeInterop": false,
-    "maxIrErrorsCount": 20,
-    "customProviderTypes": [],
-    "customLazyTypes": [],
-    "customAssistedAnnotations": [],
-    "customAssistedFactoryAnnotations": [],
-    "customAssistedInjectAnnotations": [],
-    "customBindsAnnotations": [],
-    "customContributesToAnnotations": [],
-    "customContributesBindingAnnotations": [],
-    "customContributesIntoSetAnnotations": [],
-    "customGraphExtensionAnnotations": [],
-    "customGraphExtensionFactoryAnnotations": [],
-    "customElementsIntoSetAnnotations": [],
-    "customGraphAnnotations": [],
-    "customGraphFactoryAnnotations": [],
-    "customInjectAnnotations": [],
-    "customIntoMapAnnotations": [],
-    "customIntoSetAnnotations": [],
-    "customMapKeyAnnotations": [],
-    "customMultibindsAnnotations": [],
-    "customProvidesAnnotations": [],
-    "customQualifierAnnotations": [],
-    "customScopeAnnotations": [],
-    "customBindingContainerAnnotations": [],
-    "enableDaggerAnvilInterop": false,
-    "enableFullBindingGraphValidation": false,
-    "enableGraphImplClassAsReturnType": false,
-    "customOriginAnnotations": [],
-    "customOptionalBindingAnnotations": [],
-    "contributesAsInject": false,
-    "enableKlibParamsCheck": false,
-    "patchKlibParams": true,
-    "forceEnableFirInIde": false,
-    "compilerVersionAliases": {},
-    "parallelThreads": 0,
-    "bufferedIcTracking": true,
-    "omitRedundantMirrors": false,
-    "fixEmptySmapRanges": false,
-    "enableProviderInlining": true,
-    "enableFunctionProviders": true,
-    "enableSuspendProviders": false,
-    "enableDerivedBindings": false,
-    "desugaredProviderSeverity": "WARN",
-    "enableKClassToClassInterop": false,
-    "generateContributionProviders": false,
-    "enableCircuitCodegen": false,
-    "enableHiltInterop": false,
-    "diagnosticsRenderMode": "PLAIN",
-    "generateStaticAnnotations": true,
-    "enableRuntimeTracing": false,
-    "memberNamingStrategy": "DESCRIPTIVE",
-    "maxGeneratedClassNameLength": 233,
-    "diagnosticLevels": {},
-    "companionMode": "COMPANION_OBJECT"
+    ]
   },
   "stats": {
     "providerFactories": 2,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 6,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 8,
     "validatedKeys": 8,
     "reachableKeys": 8,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
     "providerProperties": 6,
     "scopedProviderProperties": 6,
     "shards": 2,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 0,
-      "classConstructorNewInstanceCalls": 0,
       "providerDirectInvocations": 1,
-      "providerNewInstanceCalls": 0,
       "shardsGenerated": 2,
       "shardedSupertypes": 2,
       "shardedInitFunctions": 2,
-      "providerInlines": 1,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "providerInlines": 1
     }
   },
   "bindings": [
@@ -191,7 +73,6 @@
       "isScoped": true,
       "nameHint": "A",
       "dependencies": [],
-      "isSynthetic": false,
       "origin": "GraphMetadataStatsReport.kt:25:1",
       "declaration": "A"
     },
@@ -209,7 +90,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "origin": "GraphMetadataStatsReport.kt:27:1",
       "declaration": "B"
     },
@@ -227,7 +107,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "origin": "GraphMetadataStatsReport.kt:29:1",
       "declaration": "C"
     },
@@ -245,7 +124,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "origin": "GraphMetadataStatsReport.kt:31:1",
       "declaration": "D"
     },
@@ -263,7 +141,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "origin": "GraphMetadataStatsReport.kt:33:1",
       "declaration": "E"
     },
@@ -281,7 +158,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "origin": "GraphMetadataStatsReport.kt:35:1",
       "declaration": "F"
     },
@@ -298,7 +174,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "origin": "GraphMetadataStatsReport.kt:42:13",
       "declaration": "provideG"
     },
@@ -309,7 +184,6 @@
       "isScoped": false,
       "nameHint": "provideInt",
       "dependencies": [],
-      "isSynthetic": false,
       "origin": "GraphMetadataStatsReport.kt:44:13",
       "declaration": "provideInt"
     }
@@ -336,17 +210,11 @@
               "line": 25,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "A"
+          }
         }
       ],
       "request": {
-        "key": "A",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "A"
+        "key": "A"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -373,10 +241,7 @@
               "line": 25,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "A"
+          }
         }
       ],
       "request": {
@@ -389,10 +254,7 @@
             "line": 27,
             "column": 44
           }
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "A"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -419,17 +281,11 @@
               "line": 27,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "B"
+          }
         }
       ],
       "request": {
-        "key": "B",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "B"
+        "key": "B"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -456,10 +312,7 @@
               "line": 27,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "B"
+          }
         }
       ],
       "request": {
@@ -472,10 +325,7 @@
             "line": 29,
             "column": 44
           }
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "B"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -502,17 +352,11 @@
               "line": 29,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "C"
+          }
         }
       ],
       "request": {
-        "key": "C",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "C"
+        "key": "C"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -539,10 +383,7 @@
               "line": 29,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "C"
+          }
         }
       ],
       "request": {
@@ -555,10 +396,7 @@
             "line": 31,
             "column": 44
           }
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "C"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -585,10 +423,7 @@
               "line": 31,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "D"
+          }
         }
       ],
       "request": {
@@ -601,10 +436,7 @@
             "line": 33,
             "column": 44
           }
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "D"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -631,10 +463,7 @@
               "line": 33,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "E"
+          }
         }
       ],
       "request": {
@@ -647,10 +476,7 @@
             "line": 35,
             "column": 44
           }
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "E"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -677,17 +503,11 @@
               "line": 35,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "F"
+          }
         }
       ],
       "request": {
-        "key": "F",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "F"
+        "key": "F"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -714,10 +534,7 @@
               "line": 35,
               "column": 1
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "F"
+          }
         }
       ],
       "request": {
@@ -730,10 +547,7 @@
             "line": 42,
             "column": 26
           }
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "F"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -760,17 +574,11 @@
               "line": 42,
               "column": 13
             }
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "G"
+          }
         }
       ],
       "request": {
-        "key": "G",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "G"
+        "key": "G"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -798,15 +606,11 @@
               "column": 13
             }
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.Int"
         }
       ],
       "request": {
         "key": "kotlin/Int",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.Int"
       },
       "details": [

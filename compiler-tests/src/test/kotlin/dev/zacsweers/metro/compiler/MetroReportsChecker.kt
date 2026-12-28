@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
 import org.jetbrains.kotlin.test.directives.model.DirectivesContainer
 import org.jetbrains.kotlin.test.directives.model.RegisteredDirectives
 import org.jetbrains.kotlin.test.directives.model.singleOrZeroValue
@@ -124,16 +125,29 @@ class MetroReportsChecker(testServices: TestServices) :
     }
 
     val content = file.readText()
-    val normalize = MetroDirectives.NORMALIZE_REPORT_SOURCE_LOCATIONS in module.directives
-    if (normalize && reportName.endsWith(".json")) {
-      return normalizeReportSourceLocations(content)
+    if (!reportName.endsWith(".json")) {
+      return content
     }
 
-    return content
-  }
+    val graphMetadata = reportName.startsWith("graph-metadata/")
+    val normalizeLocations = MetroDirectives.NORMALIZE_REPORT_SOURCE_LOCATIONS in module.directives
+    if (!graphMetadata && !normalizeLocations) {
+      return content
+    }
 
-  private fun normalizeReportSourceLocations(content: String): String {
-    val report = REPORT_JSON.parseToJsonElement(content).withoutSourceLocations()
+    var report = REPORT_JSON.parseToJsonElement(content)
+    if (graphMetadata) {
+      val metadata = report.jsonObject
+      check(metadata["config"] is JsonObject) { "Expected a config object in $reportName" }
+
+      // Every graph repeats the compiler options, including defaults unrelated to the fixture.
+      report = JsonObject(metadata - "config")
+    }
+
+    if (normalizeLocations) {
+      report = report.withoutSourceLocations()
+    }
+
     return REPORT_JSON.encodeToString(JsonElement.serializer(), report)
   }
 

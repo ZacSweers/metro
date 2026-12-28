@@ -8,6 +8,7 @@ Changelog
 
 ### Enhancements
 
+- **[Compiler]** Graph metadata JSON now omits empty roots and extensions, zero counters, and optional fields that match their defaults. Scripts that read the JSON directly should treat missing counters as zero.
 - **[Compiler]** Metro now respects Kotlin's `-Xheader-mode` and `JVMConfigurationKeys.SKIP_BODIES`. It defers binding graph validation to full compilation and warns when a FIR-only header may be missing generated declarations.
 - **[FIR]** FIR contribution hints skip the `@GraphExtension` scan on unrelated edits unless a Metro extension or a Kotlin plugin other than serialization registers a declaration generator.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-7612`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.

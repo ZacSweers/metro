@@ -88,6 +88,8 @@ Create a `.kt` fixture anywhere under `src/test/data/dump/reports/`. Add one `//
 
 Run the fixture. The first run writes missing goldens and fails. Review the files under `_reports/<fixture-name>/`, then rerun the test. The generator skips `_reports` directories.
 
+Graph metadata goldens omit the top-level `config` object so changes to compiler options don’t rewrite every fixture. The checker verifies that the report contains the object.
+
 In a multi-module fixture, put `// CHECK_REPORTS` between `// MODULE` and `// FILE` to check that module's output. A check before the first `// MODULE` reads the final module's output. [Multi-module report fixture](src/test/data/dump/reports/MultiModuleReports.kt)
 
 ## Multiple files and modules

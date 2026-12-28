@@ -11,145 +11,28 @@
         "key": "Value",
         "renderedKey": "Value",
         "name": "value",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
+    ]
   },
   "extensions": {
     "accessors": [
       {
         "key": "GrandchildGraph",
-        "renderedKey": "GrandchildGraph",
         "name": "grandchild",
         "isProperty": true
       }
-    ],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
-  },
-  "config": {
-    "debug": false,
-    "enabled": true,
-    "generateAssistedFactories": false,
-    "enableTopLevelFunctionInjection": false,
-    "generateContributionHints": true,
-    "generateContributionHintsInFir": false,
-    "generateClassesInIr": false,
-    "enablePrivateProviderProperties": false,
-    "shrinkUnusedBindings": true,
-    "statementsPerInitFun": 25,
-    "enableGraphSharding": true,
-    "keysPerGraphShard": 2000,
-    "mergedSupertypeChunkSize": 0,
-    "multibindingChunkSize": 64,
-    "multibindingGetterThreshold": 25,
-    "forceProviderGetters": false,
-    "enableSwitchingProviders": false,
-    "indexedBindingCache": "NONE",
-    "indexedBindingCacheThreshold": 8,
-    "publicScopedProviderSeverity": "NONE",
-    "nonPublicContributionSeverity": "NONE",
-    "optionalBindingBehavior": "DEFAULT",
-    "warnOnInjectAnnotationPlacement": true,
-    "interopAnnotationsNamedArgSeverity": "NONE",
-    "unusedGraphInputsSeverity": "WARN",
-    "derivedBindingOverlapSeverity": "NONE",
-    "enabledLoggers": [],
-    "enableDaggerRuntimeInterop": false,
-    "enableGuiceRuntimeInterop": false,
-    "maxIrErrorsCount": 20,
-    "customProviderTypes": [],
-    "customLazyTypes": [],
-    "customAssistedAnnotations": [],
-    "customAssistedFactoryAnnotations": [],
-    "customAssistedInjectAnnotations": [],
-    "customBindsAnnotations": [],
-    "customContributesToAnnotations": [],
-    "customContributesBindingAnnotations": [],
-    "customContributesIntoSetAnnotations": [],
-    "customGraphExtensionAnnotations": [],
-    "customGraphExtensionFactoryAnnotations": [],
-    "customElementsIntoSetAnnotations": [],
-    "customGraphAnnotations": [],
-    "customGraphFactoryAnnotations": [],
-    "customInjectAnnotations": [],
-    "customIntoMapAnnotations": [],
-    "customIntoSetAnnotations": [],
-    "customMapKeyAnnotations": [],
-    "customMultibindsAnnotations": [],
-    "customProvidesAnnotations": [],
-    "customQualifierAnnotations": [],
-    "customScopeAnnotations": [],
-    "customBindingContainerAnnotations": [],
-    "enableDaggerAnvilInterop": false,
-    "enableFullBindingGraphValidation": false,
-    "enableGraphImplClassAsReturnType": false,
-    "customOriginAnnotations": [],
-    "customOptionalBindingAnnotations": [],
-    "contributesAsInject": false,
-    "enableKlibParamsCheck": false,
-    "patchKlibParams": true,
-    "forceEnableFirInIde": false,
-    "compilerVersionAliases": {},
-    "parallelThreads": 0,
-    "bufferedIcTracking": true,
-    "omitRedundantMirrors": false,
-    "fixEmptySmapRanges": false,
-    "enableProviderInlining": true,
-    "enableFunctionProviders": true,
-    "enableSuspendProviders": false,
-    "enableDerivedBindings": false,
-    "desugaredProviderSeverity": "WARN",
-    "enableKClassToClassInterop": false,
-    "generateContributionProviders": false,
-    "enableCircuitCodegen": false,
-    "enableHiltInterop": false,
-    "diagnosticsRenderMode": "PLAIN",
-    "generateStaticAnnotations": true,
-    "enableRuntimeTracing": false,
-    "memberNamingStrategy": "DESCRIPTIVE",
-    "maxGeneratedClassNameLength": 233,
-    "diagnosticLevels": {},
-    "companionMode": "COMPANION_OBJECT"
+    ]
   },
   "stats": {
-    "providerFactories": 0,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 1,
-    "injectors": 0,
     "graphExtensionAccessors": 1,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 6,
     "validatedKeys": 6,
     "reachableKeys": 6,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
     "providerProperties": 1,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 1,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "classConstructorDirectInvocations": 1
     }
   },
   "bindings": [
@@ -161,7 +44,6 @@
       "nameHint": "parent",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -172,7 +54,6 @@
       "nameHint": "ChildGraphImplProvider",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "ChildGraphImpl"
     },
     {
@@ -192,8 +73,7 @@
           "renderedKey": "AppGraph",
           "hasDefault": false
         }
-      ],
-      "isSynthetic": false
+      ]
     },
     {
       "key": "GrandchildGraph",
@@ -208,7 +88,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-grandchild>"
     },
     {
@@ -229,7 +108,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "Value"
     },
     {
@@ -249,8 +127,7 @@
           "renderedKey": "AppGraph",
           "hasDefault": false
         }
-      ],
-      "isSynthetic": false
+      ]
     }
   ],
   "bindingExplanations": [
@@ -271,17 +148,11 @@
             "id": "AppGraph",
             "label": "AppGraph"
           },
-          "ownerGraphId": "8:AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph"
+          "ownerGraphId": "8:AppGraph"
         }
       ],
       "request": {
-        "key": "AppGraph",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph"
+        "key": "AppGraph"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -303,17 +174,11 @@
           "declaration": {
             "id": "AppGraph.Impl.ChildGraphImpl",
             "label": "AppGraph.Impl.ChildGraphImpl"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph.Impl.ChildGraphImpl"
+          }
         }
       ],
       "request": {
-        "key": "AppGraph.Impl.ChildGraphImpl",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph.Impl.ChildGraphImpl"
+        "key": "AppGraph.Impl.ChildGraphImpl"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -335,10 +200,7 @@
           "declaration": {
             "id": "AppGraph.Impl.ChildGraphImpl",
             "label": "AppGraph.Impl.ChildGraphImpl"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph.Impl.ChildGraphImpl"
+          }
         }
       ],
       "request": {
@@ -346,10 +208,7 @@
         "declaration": {
           "id": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>(AppGraph.Impl.ChildGraphImpl): GrandchildGraph",
           "label": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph.Impl.ChildGraphImpl"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -372,16 +231,11 @@
             "id": "Cache",
             "label": "Cache"
           },
-          "ownerGraphId": "8:AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "Cache"
+          "ownerGraphId": "8:AppGraph"
         }
       ],
       "request": {
         "key": "Cache",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Provider<Cache>"
       },
       "details": [
@@ -405,10 +259,7 @@
             "id": "Cache",
             "label": "Cache"
           },
-          "ownerGraphId": "8:AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "Cache"
+          "ownerGraphId": "8:AppGraph"
         }
       ],
       "request": {
@@ -416,10 +267,7 @@
         "declaration": {
           "id": "Value.MetroFactory.declarationMirror(Value.MetroFactory,Cache,kotlin/String): Value#cache",
           "label": "Value.MetroFactory.declarationMirror.cache"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "Cache"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -441,10 +289,7 @@
           "declaration": {
             "id": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>(AppGraph.Impl.ChildGraphImpl): GrandchildGraph",
             "label": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "GrandchildGraph"
+          }
         }
       ],
       "request": {
@@ -452,10 +297,7 @@
         "declaration": {
           "id": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>(AppGraph.Impl.ChildGraphImpl): GrandchildGraph",
           "label": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "GrandchildGraph"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -477,17 +319,11 @@
           "declaration": {
             "id": "Value",
             "label": "Value"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "Value"
+          }
         }
       ],
       "request": {
-        "key": "Value",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "Value"
+        "key": "Value"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -507,15 +343,11 @@
           "status": "selected",
           "reason": "selected_parent",
           "ownerGraphId": "8:AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.String"
         }
       ],
       "request": {
         "key": "kotlin/String",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.String"
       },
       "details": [
@@ -536,8 +368,6 @@
           "status": "selected",
           "reason": "selected_parent",
           "ownerGraphId": "8:AppGraph",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.String"
         }
       ],
@@ -547,8 +377,6 @@
           "id": "Value.MetroFactory.declarationMirror(Value.MetroFactory,Cache,kotlin/String): Value#endpoint",
           "label": "Value.MetroFactory.declarationMirror.endpoint"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.String"
       },
       "details": [
@@ -571,10 +399,7 @@
           "declaration": {
             "id": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>(AppGraph.Impl.ChildGraphImpl): GrandchildGraph",
             "label": "AppGraph.Impl.ChildGraphImpl.<get-grandchild>"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "GrandchildGraph"
+          }
         }
       ],
       "details": [

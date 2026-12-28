@@ -13,247 +13,81 @@
         "key": "Service",
         "renderedKey": "Service",
         "name": "service",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "PrioritizedService",
         "renderedKey": "PrioritizedService",
         "name": "prioritizedService",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "kotlin/collections/Set<Handler>",
         "renderedKey": "kotlin.collections.Set<Handler>",
         "name": "handlers",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "ExplicitValue",
         "renderedKey": "ExplicitValue",
         "name": "explicitValue",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "DefaultValue",
         "renderedKey": "DefaultValue",
         "name": "defaultValue",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "java/util/Optional<kotlin/String>",
         "renderedKey": "java.util.Optional<kotlin.String>",
         "name": "optionalString",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "MemberTarget",
         "renderedKey": "MemberTarget",
         "name": "memberTarget",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "FirstMapConsumer",
         "renderedKey": "FirstMapConsumer",
         "name": "firstMapConsumer",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "MapConsumerHolder",
         "renderedKey": "MapConsumerHolder",
         "name": "mapConsumerHolder",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       }
-    ],
-    "injectors": []
+    ]
   },
   "extensions": {
     "accessors": [
       {
         "key": "ChildGraph",
-        "renderedKey": "ChildGraph",
         "name": "child",
         "isProperty": true
       }
-    ],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
-  },
-  "config": {
-    "debug": false,
-    "enabled": true,
-    "generateAssistedFactories": false,
-    "enableTopLevelFunctionInjection": false,
-    "generateContributionHints": true,
-    "generateContributionHintsInFir": false,
-    "generateClassesInIr": false,
-    "enablePrivateProviderProperties": false,
-    "shrinkUnusedBindings": true,
-    "statementsPerInitFun": 25,
-    "enableGraphSharding": true,
-    "keysPerGraphShard": 2000,
-    "mergedSupertypeChunkSize": 0,
-    "multibindingChunkSize": 64,
-    "multibindingGetterThreshold": 25,
-    "forceProviderGetters": false,
-    "enableSwitchingProviders": false,
-    "indexedBindingCache": "NONE",
-    "indexedBindingCacheThreshold": 8,
-    "publicScopedProviderSeverity": "NONE",
-    "nonPublicContributionSeverity": "NONE",
-    "optionalBindingBehavior": "DEFAULT",
-    "warnOnInjectAnnotationPlacement": true,
-    "interopAnnotationsNamedArgSeverity": "NONE",
-    "unusedGraphInputsSeverity": "WARN",
-    "derivedBindingOverlapSeverity": "NONE",
-    "enabledLoggers": [],
-    "enableDaggerRuntimeInterop": true,
-    "enableGuiceRuntimeInterop": false,
-    "maxIrErrorsCount": 20,
-    "customProviderTypes": [
-      "dagger/internal/Provider",
-      "javax/inject/Provider",
-      "jakarta/inject/Provider"
-    ],
-    "customLazyTypes": [
-      "dagger/Lazy"
-    ],
-    "customAssistedAnnotations": [
-      "dagger/assisted/Assisted"
-    ],
-    "customAssistedFactoryAnnotations": [
-      "dagger/assisted/AssistedFactory"
-    ],
-    "customAssistedInjectAnnotations": [
-      "dagger/assisted/AssistedInject"
-    ],
-    "customBindsAnnotations": [
-      "dagger/Binds"
-    ],
-    "customContributesToAnnotations": [],
-    "customContributesBindingAnnotations": [],
-    "customContributesIntoSetAnnotations": [],
-    "customGraphExtensionAnnotations": [
-      "dagger/Subcomponent"
-    ],
-    "customGraphExtensionFactoryAnnotations": [
-      "dagger/Subcomponent.Factory"
-    ],
-    "customElementsIntoSetAnnotations": [
-      "dagger/multibindings/ElementsIntoSet"
-    ],
-    "customGraphAnnotations": [
-      "dagger/Component"
-    ],
-    "customGraphFactoryAnnotations": [
-      "dagger/Component.Factory"
-    ],
-    "customInjectAnnotations": [
-      "javax/inject/Inject",
-      "jakarta/inject/Inject"
-    ],
-    "customIntoMapAnnotations": [
-      "dagger/multibindings/IntoMap"
-    ],
-    "customIntoSetAnnotations": [
-      "dagger/multibindings/IntoSet"
-    ],
-    "customMapKeyAnnotations": [
-      "dagger/MapKey"
-    ],
-    "customMultibindsAnnotations": [
-      "dagger/multibindings/Multibinds"
-    ],
-    "customProvidesAnnotations": [
-      "dagger/Provides",
-      "dagger/BindsInstance"
-    ],
-    "customQualifierAnnotations": [
-      "javax/inject/Qualifier",
-      "jakarta/inject/Qualifier"
-    ],
-    "customScopeAnnotations": [
-      "javax/inject/Scope",
-      "jakarta/inject/Scope"
-    ],
-    "customBindingContainerAnnotations": [
-      "dagger/Module"
-    ],
-    "enableDaggerAnvilInterop": false,
-    "enableFullBindingGraphValidation": false,
-    "enableGraphImplClassAsReturnType": false,
-    "customOriginAnnotations": [],
-    "customOptionalBindingAnnotations": [],
-    "contributesAsInject": false,
-    "enableKlibParamsCheck": false,
-    "patchKlibParams": true,
-    "forceEnableFirInIde": false,
-    "compilerVersionAliases": {},
-    "parallelThreads": 0,
-    "bufferedIcTracking": true,
-    "omitRedundantMirrors": false,
-    "fixEmptySmapRanges": false,
-    "enableProviderInlining": true,
-    "enableFunctionProviders": true,
-    "enableSuspendProviders": false,
-    "enableDerivedBindings": false,
-    "desugaredProviderSeverity": "WARN",
-    "enableKClassToClassInterop": false,
-    "generateContributionProviders": false,
-    "enableCircuitCodegen": false,
-    "enableHiltInterop": false,
-    "diagnosticsRenderMode": "PLAIN",
-    "generateStaticAnnotations": true,
-    "enableRuntimeTracing": false,
-    "memberNamingStrategy": "DESCRIPTIVE",
-    "maxGeneratedClassNameLength": 233,
-    "diagnosticLevels": {},
-    "companionMode": "COMPANION_OBJECT"
+    ]
   },
   "stats": {
     "providerFactories": 4,
     "bindsCallables": 4,
-    "multibindsCallables": 0,
     "optionalBindings": 1,
     "accessors": 9,
-    "injectors": 0,
     "graphExtensionAccessors": 1,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 21,
     "validatedKeys": 21,
     "reachableKeys": 21,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
     "providerProperties": 3,
     "scopedProviderProperties": 1,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
       "classConstructorDirectInvocations": 7,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 1,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "providerDirectInvocations": 1
     }
   },
   "bindings": [
@@ -270,7 +104,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "KeptHandler",
       "aliasTarget": "KeptHandler"
     },
@@ -287,7 +120,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "mapValue"
     },
     {
@@ -298,7 +130,6 @@
       "nameHint": "AppGraphProvider",
       "isGraphInput": false,
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "AppGraph"
     },
     {
@@ -314,7 +145,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-child>"
     },
     {
@@ -330,7 +160,6 @@
           "hasDefault": true
         }
       ],
-      "isSynthetic": false,
       "declaration": "DefaultValue"
     },
     {
@@ -346,7 +175,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "explicitValue"
     },
     {
@@ -363,7 +191,6 @@
           "wrapperType": "Provider"
         }
       ],
-      "isSynthetic": false,
       "declaration": "FirstMapConsumer"
     },
     {
@@ -373,7 +200,6 @@
       "isScoped": false,
       "nameHint": "HighPriorityService",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "HighPriorityService"
     },
     {
@@ -383,7 +209,6 @@
       "isScoped": false,
       "nameHint": "KeptHandler",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "KeptHandler"
     },
     {
@@ -399,7 +224,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "MapConsumerHolder"
     },
     {
@@ -415,7 +239,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "MemberTarget"
     },
     {
@@ -426,7 +249,6 @@
       "isScoped": true,
       "nameHint": "ParentValue",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "ParentValue"
     },
     {
@@ -442,7 +264,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "HighPriorityService",
       "aliasTarget": "HighPriorityService"
     },
@@ -453,7 +274,6 @@
       "isScoped": false,
       "nameHint": "ReplacementService",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "ReplacementService"
     },
     {
@@ -470,7 +290,6 @@
           "wrapperType": "Provider"
         }
       ],
-      "isSynthetic": false,
       "declaration": "SecondMapConsumer"
     },
     {
@@ -486,7 +305,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "ReplacementService",
       "aliasTarget": "ReplacementService"
     },
@@ -541,7 +359,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "text"
     },
     {
@@ -557,7 +374,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "multibinding": {
         "type": "MAP",
         "allowEmpty": false,
@@ -579,7 +395,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "multibinding": {
         "type": "SET",
         "allowEmpty": false,
@@ -606,10 +421,7 @@
           "declaration": {
             "id": "LowPriorityService",
             "label": "LowPriorityService"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "PrioritizedService"
+          }
         },
         {
           "id": "ExcludedHandler.MetroContributionToAppScope",
@@ -625,9 +437,7 @@
               "id": "AppGraph",
               "label": "AppGraph"
             }
-          ],
-          "details": [],
-          "renderedKey": "ExcludedHandler.MetroContributionToAppScope"
+          ]
         },
         {
           "id": "OriginalService.MetroContributionToAppScope",
@@ -643,9 +453,7 @@
               "id": "ReplacementService",
               "label": "ReplacementService"
             }
-          ],
-          "details": [],
-          "renderedKey": "OriginalService.MetroContributionToAppScope"
+          ]
         }
       ],
       "details": [
@@ -669,15 +477,11 @@
             "id": "KeptHandler",
             "label": "KeptHandler"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"Handler\", \"KeptHandler|dev/zacsweers/metro/AppScope\") Handler"
         }
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"Handler\",\"KeptHandler|dev/zacsweers/metro/AppScope\") Handler",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"Handler\", \"KeptHandler|dev/zacsweers/metro/AppScope\") Handler"
       },
       "details": [
@@ -701,15 +505,11 @@
             "id": "AppGraph.mapValue(AppGraph): kotlin/Int",
             "label": "AppGraph.mapValue"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|kotlin/Int\", \"1629395126#AppGraph.mapValue(AppGraph): kotlin/Int\") kotlin.Int"
         }
       ],
       "request": {
         "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String|kotlin/Int\",\"1629395126#AppGraph.mapValue(AppGraph): kotlin/Int\") kotlin/Int",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String|kotlin/Int\", \"1629395126#AppGraph.mapValue(AppGraph): kotlin/Int\") kotlin.Int"
       },
       "details": [
@@ -732,17 +532,11 @@
           "declaration": {
             "id": "AppGraph",
             "label": "AppGraph"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph"
+          }
         }
       ],
       "request": {
-        "key": "AppGraph",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph"
+        "key": "AppGraph"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -764,10 +558,7 @@
           "declaration": {
             "id": "AppGraph",
             "label": "AppGraph"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph"
+          }
         }
       ],
       "request": {
@@ -775,10 +566,7 @@
         "declaration": {
           "id": "AppGraph.Impl.<get-child>(AppGraph.Impl): ChildGraph",
           "label": "AppGraph.Impl.<get-child>"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -800,10 +588,7 @@
           "declaration": {
             "id": "AppGraph",
             "label": "AppGraph"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph"
+          }
         }
       ],
       "request": {
@@ -811,10 +596,7 @@
         "declaration": {
           "id": "AppGraph.explicitValue(AppGraph): ExplicitValue#<this>",
           "label": "AppGraph.explicitValue.<this>"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -836,10 +618,7 @@
           "declaration": {
             "id": "AppGraph",
             "label": "AppGraph"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph"
+          }
         }
       ],
       "request": {
@@ -847,10 +626,7 @@
         "declaration": {
           "id": "AppGraph.mapValue(AppGraph): kotlin/Int#<this>",
           "label": "AppGraph.mapValue.<this>"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -872,10 +648,7 @@
           "declaration": {
             "id": "AppGraph",
             "label": "AppGraph"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph"
+          }
         }
       ],
       "request": {
@@ -883,10 +656,7 @@
         "declaration": {
           "id": "AppGraph.text(AppGraph): kotlin/String#<this>",
           "label": "AppGraph.text.<this>"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -908,10 +678,7 @@
           "declaration": {
             "id": "AppGraph.Impl.<get-child>(AppGraph.Impl): ChildGraph",
             "label": "AppGraph.Impl.<get-child>"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ChildGraph"
+          }
         }
       ],
       "request": {
@@ -919,10 +686,7 @@
         "declaration": {
           "id": "AppGraph.Impl.<get-child>(AppGraph.Impl): ChildGraph",
           "label": "AppGraph.Impl.<get-child>"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ChildGraph"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -944,17 +708,11 @@
           "declaration": {
             "id": "DefaultValue",
             "label": "DefaultValue"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "DefaultValue"
+          }
         }
       ],
       "request": {
-        "key": "DefaultValue",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "DefaultValue"
+        "key": "DefaultValue"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -976,17 +734,11 @@
           "declaration": {
             "id": "AppGraph.explicitValue(AppGraph): ExplicitValue",
             "label": "AppGraph.explicitValue"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ExplicitValue"
+          }
         }
       ],
       "request": {
-        "key": "ExplicitValue",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ExplicitValue"
+        "key": "ExplicitValue"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -1008,17 +760,11 @@
           "declaration": {
             "id": "FirstMapConsumer",
             "label": "FirstMapConsumer"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "FirstMapConsumer"
+          }
         }
       ],
       "request": {
-        "key": "FirstMapConsumer",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "FirstMapConsumer"
+        "key": "FirstMapConsumer"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -1040,10 +786,7 @@
           "declaration": {
             "id": "HighPriorityService",
             "label": "HighPriorityService"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "HighPriorityService"
+          }
         }
       ],
       "request": {
@@ -1051,10 +794,7 @@
         "declaration": {
           "id": "HighPriorityService.MetroContributionToAppScope.bindsAsPrioritizedService(HighPriorityService.MetroContributionToAppScope,HighPriorityService): PrioritizedService#instance",
           "label": "HighPriorityService.MetroContributionToAppScope.bindsAsPrioritizedService.instance"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "HighPriorityService"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -1076,10 +816,7 @@
           "declaration": {
             "id": "KeptHandler",
             "label": "KeptHandler"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "KeptHandler"
+          }
         }
       ],
       "request": {
@@ -1087,10 +824,7 @@
         "declaration": {
           "id": "KeptHandler.MetroContributionToAppScope.bindIntoSetAsHandler(KeptHandler.MetroContributionToAppScope,KeptHandler): Handler#instance",
           "label": "KeptHandler.MetroContributionToAppScope.bindIntoSetAsHandler.instance"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "KeptHandler"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -1112,17 +846,11 @@
           "declaration": {
             "id": "MapConsumerHolder",
             "label": "MapConsumerHolder"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "MapConsumerHolder"
+          }
         }
       ],
       "request": {
-        "key": "MapConsumerHolder",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "MapConsumerHolder"
+        "key": "MapConsumerHolder"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -1144,17 +872,11 @@
           "declaration": {
             "id": "MemberTarget",
             "label": "MemberTarget"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "MemberTarget"
+          }
         }
       ],
       "request": {
-        "key": "MemberTarget",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "MemberTarget"
+        "key": "MemberTarget"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -1176,16 +898,11 @@
           "declaration": {
             "id": "ParentValue",
             "label": "ParentValue"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ParentValue"
+          }
         }
       ],
       "request": {
         "key": "ParentValue",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Provider<ParentValue>"
       },
       "details": [
@@ -1208,17 +925,11 @@
           "declaration": {
             "id": "HighPriorityService",
             "label": "HighPriorityService"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "PrioritizedService"
+          }
         }
       ],
       "request": {
-        "key": "PrioritizedService",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "PrioritizedService"
+        "key": "PrioritizedService"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -1240,10 +951,7 @@
           "declaration": {
             "id": "ReplacementService",
             "label": "ReplacementService"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ReplacementService"
+          }
         }
       ],
       "request": {
@@ -1251,10 +959,7 @@
         "declaration": {
           "id": "ReplacementService.MetroContributionToAppScope.bindsAsService(ReplacementService.MetroContributionToAppScope,ReplacementService): Service#instance",
           "label": "ReplacementService.MetroContributionToAppScope.bindsAsService.instance"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ReplacementService"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -1276,10 +981,7 @@
           "declaration": {
             "id": "SecondMapConsumer",
             "label": "SecondMapConsumer"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "SecondMapConsumer"
+          }
         }
       ],
       "request": {
@@ -1287,10 +989,7 @@
         "declaration": {
           "id": "MapConsumerHolder.MetroFactory.declarationMirror(MapConsumerHolder.MetroFactory,SecondMapConsumer): MapConsumerHolder#consumer",
           "label": "MapConsumerHolder.MetroFactory.declarationMirror.consumer"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "SecondMapConsumer"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -1312,17 +1011,11 @@
           "declaration": {
             "id": "ReplacementService",
             "label": "ReplacementService"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "Service"
+          }
         }
       ],
       "request": {
-        "key": "Service",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "Service"
+        "key": "Service"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -1345,15 +1038,11 @@
             "id": "MemberTarget",
             "label": "MemberTarget"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "dev.zacsweers.metro.MembersInjector<MemberTarget>"
         }
       ],
       "request": {
         "key": "dev/zacsweers/metro/MembersInjector<MemberTarget>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "dev.zacsweers.metro.MembersInjector<MemberTarget>"
       },
       "details": [
@@ -1377,15 +1066,11 @@
             "id": "OptionalBindings.BindsMirror.optionalString_opt(OptionalBindings): kotlin/String",
             "label": "OptionalBindings.BindsMirror.optionalString_opt"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "java.util.Optional<kotlin.String>"
         }
       ],
       "request": {
         "key": "java/util/Optional<kotlin/String>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "java.util.Optional<kotlin.String>"
       },
       "details": [
@@ -1431,8 +1116,6 @@
             "id": "AppGraph.text(AppGraph): kotlin/String",
             "label": "AppGraph.text"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.String"
         }
       ],
@@ -1463,8 +1146,6 @@
             "id": "AppGraph.text(AppGraph): kotlin/String",
             "label": "AppGraph.text"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.String"
         }
       ],
@@ -1474,8 +1155,6 @@
           "id": "MemberTarget.text: kotlin/String",
           "label": "MemberTarget.text"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.String"
       },
       "details": [
@@ -1499,8 +1178,6 @@
             "id": "AppGraph.directMap(AppGraph): kotlin/collections/Map<kotlin/String,kotlin/Int>",
             "label": "AppGraph.directMap"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.collections.Map<kotlin.String, kotlin.Int>"
         },
         {
@@ -1508,8 +1185,6 @@
           "key": "kotlin/collections/Map<kotlin/String,kotlin/Int>",
           "status": "selected",
           "reason": "selected_multibinding",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "Map<kotlin.String, kotlin.Int>"
         }
       ],
@@ -1519,8 +1194,6 @@
           "id": "FirstMapConsumer.MetroFactory.declarationMirror(FirstMapConsumer.MetroFactory,kotlin/collections/Map<kotlin/String,kotlin/Function0<kotlin/Int>>): FirstMapConsumer#values",
           "label": "FirstMapConsumer.MetroFactory.declarationMirror.values"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Map<kotlin.String, Provider<kotlin.Int>>"
       },
       "details": [
@@ -1544,8 +1217,6 @@
             "id": "AppGraph.directMap(AppGraph): kotlin/collections/Map<kotlin/String,kotlin/Int>",
             "label": "AppGraph.directMap"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.collections.Map<kotlin.String, kotlin.Int>"
         },
         {
@@ -1553,8 +1224,6 @@
           "key": "kotlin/collections/Map<kotlin/String,kotlin/Int>",
           "status": "selected",
           "reason": "selected_multibinding",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "Map<kotlin.String, kotlin.Int>"
         }
       ],
@@ -1564,8 +1233,6 @@
           "id": "SecondMapConsumer.MetroFactory.declarationMirror(SecondMapConsumer.MetroFactory,kotlin/collections/Map<kotlin/String,kotlin/Function0<kotlin/Int>>): SecondMapConsumer#values",
           "label": "SecondMapConsumer.MetroFactory.declarationMirror.values"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "Map<kotlin.String, Provider<kotlin.Int>>"
       },
       "details": [
@@ -1585,15 +1252,11 @@
           "key": "kotlin/collections/Set<Handler>",
           "status": "selected",
           "reason": "selected_multibinding",
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.collections.Set<Handler>"
         }
       ],
       "request": {
         "key": "kotlin/collections/Set<Handler>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.collections.Set<Handler>"
       },
       "details": [
@@ -1616,10 +1279,7 @@
           "declaration": {
             "id": "AppGraph.Impl.<get-child>(AppGraph.Impl): ChildGraph",
             "label": "AppGraph.Impl.<get-child>"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ChildGraph"
+          }
         }
       ],
       "details": [

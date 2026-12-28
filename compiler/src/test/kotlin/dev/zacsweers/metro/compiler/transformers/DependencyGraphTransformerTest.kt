@@ -17,14 +17,38 @@ import dev.zacsweers.metro.compiler.generatedImpl
 import dev.zacsweers.metro.compiler.graph.reporting.graphReportFileName
 import dev.zacsweers.metro.compiler.graphMetadataDumpPath
 import dev.zacsweers.metro.compiler.invokeMain
+import dev.zacsweers.metro.gradle.analysis.GraphMetadata
 import dev.zacsweers.metro.internal.MapFactory
 import dev.zacsweers.metro.internal.MapProviderFactory
 import kotlin.io.path.readText
 import kotlin.test.Ignore
 import kotlin.test.assertNotNull
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.jsonObject
 import org.junit.Test
 
 class DependencyGraphTransformerTest : MetroCompilerTest() {
+
+  @Test
+  fun `empty graph omits empty sections and decodes with default counters`() {
+    val destination = temporaryFolder.newFolder().toPath()
+    compile(
+      source("@DependencyGraph interface AppGraph"),
+      optionsBuilder = optionsBuilder.reportsDestination(destination),
+    )
+
+    val report = destination.resolve("graph-metadata/graph-test-AppGraph.json")
+    val json = Json.parseToJsonElement(report.readText()).jsonObject
+    assertThat(json).doesNotContainKey("extensions")
+    assertThat(json).doesNotContainKey("roots")
+    assertThat(json.getValue("stats").jsonObject).doesNotContainKey("graphExtensionAccessors")
+
+    val graph = Json.decodeFromJsonElement<GraphMetadata>(json)
+    assertThat(graph.extensions).isNull()
+    assertThat(graph.roots).isNull()
+    assertThat(assertNotNull(graph.stats).graphExtensionAccessors).isEqualTo(0)
+  }
 
   @Test
   fun `reading the report directory preserves the previous compilation's reports`() {

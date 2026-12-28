@@ -15,10 +15,16 @@ import dev.zacsweers.metro.compiler.ir.IrTypeKey
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.renderSourceLocation
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
+import dev.zacsweers.metro.gradle.analysis.ExtensionAccessorMetadata
+import dev.zacsweers.metro.gradle.analysis.ExtensionFactoryAccessorMetadata
+import dev.zacsweers.metro.gradle.analysis.ExtensionsMetadata
+import dev.zacsweers.metro.gradle.analysis.GraphOptimizationStatsMetadata
+import dev.zacsweers.metro.gradle.analysis.GraphStatsMetadata
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
@@ -56,7 +62,7 @@ internal class GraphMetadataReporter(
 
     // Build roots object with accessors, lifecycle callbacks, and injectors
     val rootsJson = buildJsonObject {
-      put(
+      putIfNotEmpty(
         "accessors",
         buildJsonArray {
           for (accessor in node.accessors) {
@@ -81,8 +87,8 @@ internal class GraphMetadataReporter(
                 buildJsonObject {
                   put("phase", JsonPrimitive(callback.phase.name))
                   put("declaration", JsonPrimitive(callback.original.kotlinFqName.asString()))
-                  put("isSuspend", JsonPrimitive(callback.graphFunction.isSuspend))
-                  put(
+                  putIfTrue("isSuspend", callback.graphFunction.isSuspend)
+                  putIfNotEmpty(
                     "parameters",
                     buildJsonArray {
                       for (parameter in callback.parameters) {
@@ -101,7 +107,7 @@ internal class GraphMetadataReporter(
           },
         )
       }
-      put(
+      putIfNotEmpty(
         "injectors",
         buildJsonArray {
           for (injector in node.injectors) {
@@ -123,65 +129,7 @@ internal class GraphMetadataReporter(
       )
     }
 
-    // Build extensions object
-    val extensionsJson = buildJsonObject {
-      // Extension accessors (non-factory)
-      val allExtensionAccessors = node.graphExtensions.values.flatten()
-      put(
-        "accessors",
-        buildJsonArray {
-          for (ext in allExtensionAccessors.filter { !it.isFactory }) {
-            val function = ext.accessor.ir
-            val property = function.correspondingPropertySymbol?.owner
-            val name = property?.name ?: function.name
-            add(
-              buildJsonObject {
-                put("key", JsonPrimitive(ext.key.typeKey.identity.encoded))
-                put(
-                  "renderedKey",
-                  JsonPrimitive(ext.key.render(short = false, includeQualifier = true)),
-                )
-                put("name", JsonPrimitive(name.asString()))
-                put("isProperty", JsonPrimitive(property != null))
-              },
-            )
-          }
-        },
-      )
-      // Extension factory accessors
-      put(
-        "factoryAccessors",
-        buildJsonArray {
-          for (ext in allExtensionAccessors.filter { it.isFactory }) {
-            val function = ext.accessor.ir
-            val property = function.correspondingPropertySymbol?.owner
-            val name = property?.name ?: function.name
-            add(
-              buildJsonObject {
-                put("key", JsonPrimitive(ext.key.typeKey.identity.encoded))
-                put(
-                  "renderedKey",
-                  JsonPrimitive(ext.key.render(short = false, includeQualifier = true)),
-                )
-                put("name", JsonPrimitive(name.asString()))
-                put("isProperty", JsonPrimitive(property != null))
-                put("isSAM", JsonPrimitive(ext.isFactorySAM))
-              },
-            )
-          }
-        },
-      )
-      // Factory interfaces implemented by this graph (from graph extension factory accessors)
-      put(
-        "factoriesImplemented",
-        buildJsonArray {
-          for (ext in allExtensionAccessors.filter { it.isFactory }) {
-            add(JsonPrimitive(ext.key.render(short = false, includeQualifier = true)))
-          }
-        },
-      )
-    }
-
+    val extensions = buildExtensions(node.graphExtensions.values.flatten())
     val graphJson = buildJsonObject {
       put("graph", JsonPrimitive(node.sourceGraph.kotlinFqName.asString()))
       put("key", JsonPrimitive(node.typeKey.identity.encoded))
@@ -209,13 +157,27 @@ internal class GraphMetadataReporter(
         "aggregationScopes",
         JsonArray(node.aggregationScopes.map { JsonPrimitive(it.asSingleFqName().asString()) }),
       )
-      put("roots", rootsJson)
-      put("extensions", extensionsJson)
+
+      if (rootsJson.isNotEmpty()) {
+        put("roots", rootsJson)
+      }
+
+      if (extensions.accessors.isNotEmpty() || extensions.factoryAccessors.isNotEmpty()) {
+        put("extensions", Json.encodeToJsonElement(extensions))
+      }
+
+      // Keep the full configuration even when other metadata omits default values.
       put("config", json.encodeToJsonElement(options))
-      codegenStats?.let { put("stats", buildStatsJson(node, bindingGraph, sealResult, it)) }
+      codegenStats?.let {
+        val stats = buildStats(node, bindingGraph, sealResult, it, extensions)
+        put("stats", Json.encodeToJsonElement(stats))
+      }
       put("bindings", JsonArray(bindings))
       bindingGraph.decisionCapture?.let { capture ->
-        put("bindingExplanations", json.encodeToJsonElement(capture.snapshot()))
+        val explanations = capture.snapshot()
+        if (explanations.isNotEmpty()) {
+          put("bindingExplanations", Json.encodeToJsonElement(explanations))
+        }
       }
     }
 
@@ -223,6 +185,56 @@ internal class GraphMetadataReporter(
     reports.write(
       "graph-metadata/$fileName",
       json.encodeToString(JsonObject.serializer(), graphJson),
+    )
+  }
+
+  private fun JsonObjectBuilder.putIfTrue(name: String, value: Boolean) {
+    if (value) {
+      put(name, JsonPrimitive(true))
+    }
+  }
+
+  private fun JsonObjectBuilder.putIfNotEmpty(name: String, values: JsonArray) {
+    if (values.isNotEmpty()) {
+      put(name, values)
+    }
+  }
+
+  private fun buildExtensions(extensions: List<GraphExtensionAccessor>): ExtensionsMetadata {
+    val accessors = mutableListOf<ExtensionAccessorMetadata>()
+    val factories = mutableListOf<ExtensionFactoryAccessorMetadata>()
+
+    for (extension in extensions) {
+      val function = extension.accessor.ir
+      val property = function.correspondingPropertySymbol?.owner
+      val name = (property?.name ?: function.name).asString()
+      val key = extension.key.typeKey.identity.encoded
+      val renderedKey = extension.key.render(short = false, includeQualifier = true)
+
+      if (extension.isFactory) {
+        factories +=
+          ExtensionFactoryAccessorMetadata(
+            key = key,
+            name = name,
+            isProperty = property != null,
+            renderedKey = renderedKey,
+            isSAM = extension.isFactorySAM,
+          )
+      } else {
+        accessors +=
+          ExtensionAccessorMetadata(
+            key = key,
+            name = name,
+            isProperty = property != null,
+            renderedKey = renderedKey,
+          )
+      }
+    }
+
+    return ExtensionsMetadata(
+      accessors = accessors,
+      factoryAccessors = factories,
+      factoriesImplemented = factories.map { it.renderedKey },
     )
   }
 
@@ -241,8 +253,8 @@ internal class GraphMetadataReporter(
         JsonPrimitive(accessor.contextKey.render(short = false, includeQualifier = true)),
       )
       put("name", JsonPrimitive(name.asString()))
-      put("isProperty", JsonPrimitive(property != null))
-      put("isDeferrable", JsonPrimitive(accessor.contextKey.wrappedType.isDeferrable()))
+      putIfTrue("isProperty", property != null)
+      putIfTrue("isDeferrable", accessor.contextKey.wrappedType.isDeferrable())
       accessor.contextKey.wrappedType.wrapperTypeName()?.let {
         put("wrapperType", JsonPrimitive(it))
       }
@@ -257,72 +269,68 @@ internal class GraphMetadataReporter(
     }
   }
 
-  private fun buildStatsJson(
+  private fun buildStats(
     node: GraphNode.Local,
     bindingGraph: IrBindingGraph,
     sealResult: IrBindingGraph.BindingGraphResult,
     codegenStats: CodegenStats,
-  ): JsonObject {
+    extensions: ExtensionsMetadata,
+  ): GraphStatsMetadata {
     val bindings = bindingGraph.bindingsSnapshot().asMap().values
     val shardedSupertypes =
       node.supertypes.count { it.rawTypeOrNull()?.origin == Origins.ContributionSupertypeChunk }
-    return buildJsonObject {
-      put("providerFactories", JsonPrimitive(node.providerFactories.values.sumOf { it.size }))
-      put("bindsCallables", JsonPrimitive(node.bindsCallables.values.sumOf { it.size }))
-      put("multibindsCallables", JsonPrimitive(node.multibindsCallables.size))
-      put("optionalBindings", JsonPrimitive(node.optionalKeys.values.sumOf { it.size }))
-      put("accessors", JsonPrimitive(node.accessors.size))
-      put("injectors", JsonPrimitive(node.injectors.size))
-      val graphExtensionAccessors = node.graphExtensions.values.flatten()
-      put("graphExtensionAccessors", JsonPrimitive(graphExtensionAccessors.count { !it.isFactory }))
-      put("graphExtensionFactories", JsonPrimitive(graphExtensionAccessors.count { it.isFactory }))
-      put("includedGraphs", JsonPrimitive(node.includedGraphNodes.size))
-      put("bindingContainers", JsonPrimitive(node.bindingContainers.size))
-      put("dynamicBindings", JsonPrimitive(node.dynamicTypeKeys.values.sumOf { it.size }))
-      put("graphPrivateKeys", JsonPrimitive(node.graphPrivateKeys.size))
-      put("publishedBindsKeys", JsonPrimitive(node.publishedBindsKeys.size))
-      put("populatedKeys", JsonPrimitive(bindings.size))
-      put("validatedKeys", JsonPrimitive(sealResult.sortedKeys.size))
-      put("reachableKeys", JsonPrimitive(sealResult.reachableKeys.size))
-      put("deferredKeys", JsonPrimitive(sealResult.deferredTypes.size))
-      put("unusedInputs", JsonPrimitive(sealResult.unusedKeys.count { it.value != null }))
-      put("providerProperties", JsonPrimitive(codegenStats.providerProperties))
-      put("scopedProviderProperties", JsonPrimitive(codegenStats.scopedProviderProperties))
-      put("shards", JsonPrimitive(codegenStats.shards))
-      put(
-        "optimizations",
-        buildJsonObject {
-          val bindingsPruned =
-            if (options.shrinkUnusedBindings) {
-              bindings.size - sealResult.sortedKeys.size
-            } else {
-              0
-            }
-          put("bindingsPrunedByShrinking", JsonPrimitive(bindingsPruned.coerceAtLeast(0)))
-          put(
-            "classConstructorDirectInvocations",
-            JsonPrimitive(codegenStats.classConstructorDirectInvocations),
-          )
-          put(
-            "classConstructorNewInstanceCalls",
-            JsonPrimitive(codegenStats.classConstructorNewInstanceCalls),
-          )
-          put("providerDirectInvocations", JsonPrimitive(codegenStats.providerDirectInvocations))
-          put("providerNewInstanceCalls", JsonPrimitive(codegenStats.providerNewInstanceCalls))
-          put("shardsGenerated", JsonPrimitive(codegenStats.shards))
-          put("shardedSupertypes", JsonPrimitive(shardedSupertypes))
-          put("shardedInitFunctions", JsonPrimitive(codegenStats.shardedInitFunctions))
-          put("providerInlines", JsonPrimitive(codegenStats.providerInlines))
-          put(
-            "providerInlineFallbacks",
-            buildJsonObject {
-              put("deferredAccess", JsonPrimitive(codegenStats.providerInlineDeferredAccess))
-              put("unavailableValue", JsonPrimitive(codegenStats.providerInlineUnavailableValue))
+    val bindingsPruned =
+      if (options.shrinkUnusedBindings) {
+        bindings.size - sealResult.sortedKeys.size
+      } else {
+        0
+      }
+
+    return GraphStatsMetadata(
+      providerFactories = node.providerFactories.values.sumOf { it.size },
+      bindsCallables = node.bindsCallables.values.sumOf { it.size },
+      multibindsCallables = node.multibindsCallables.size,
+      optionalBindings = node.optionalKeys.values.sumOf { it.size },
+      accessors = node.accessors.size,
+      injectors = node.injectors.size,
+      graphExtensionAccessors = extensions.accessors.size,
+      graphExtensionFactories = extensions.factoryAccessors.size,
+      includedGraphs = node.includedGraphNodes.size,
+      bindingContainers = node.bindingContainers.size,
+      dynamicBindings = node.dynamicTypeKeys.values.sumOf { it.size },
+      graphPrivateKeys = node.graphPrivateKeys.size,
+      publishedBindsKeys = node.publishedBindsKeys.size,
+      populatedKeys = bindings.size,
+      validatedKeys = sealResult.sortedKeys.size,
+      reachableKeys = sealResult.reachableKeys.size,
+      deferredKeys = sealResult.deferredTypes.size,
+      unusedInputs = sealResult.unusedKeys.count { it.value != null },
+      providerProperties = codegenStats.providerProperties,
+      scopedProviderProperties = codegenStats.scopedProviderProperties,
+      shards = codegenStats.shards,
+      optimizations =
+        GraphOptimizationStatsMetadata(
+          bindingsPrunedByShrinking = bindingsPruned.coerceAtLeast(0),
+          classConstructorDirectInvocations = codegenStats.classConstructorDirectInvocations,
+          classConstructorNewInstanceCalls = codegenStats.classConstructorNewInstanceCalls,
+          providerDirectInvocations = codegenStats.providerDirectInvocations,
+          providerNewInstanceCalls = codegenStats.providerNewInstanceCalls,
+          shardsGenerated = codegenStats.shards,
+          shardedSupertypes = shardedSupertypes,
+          shardedInitFunctions = codegenStats.shardedInitFunctions,
+          providerInlines = codegenStats.providerInlines,
+          providerInlineFallbacks =
+            buildMap {
+              if (codegenStats.providerInlineDeferredAccess != 0) {
+                put("deferredAccess", codegenStats.providerInlineDeferredAccess)
+              }
+
+              if (codegenStats.providerInlineUnavailableValue != 0) {
+                put("unavailableValue", codegenStats.providerInlineUnavailableValue)
+              }
             },
-          )
-        },
-      )
-    }
+        ),
+    )
   }
 
   /**
@@ -359,7 +367,7 @@ internal class GraphMetadataReporter(
             val ownerKey = binding.token?.ownerGraphKey ?: binding.ownerKey
             val owner = ownerKey.type.rawTypeOrNull()?.sourceGraphIfMetroGraph
             owner?.let { put("ownerGraph", JsonPrimitive(it.kotlinFqName.asString())) }
-            put("fromParent", JsonPrimitive(binding.token != null))
+            putIfTrue("fromParent", binding.token != null)
           },
         )
       }
@@ -393,7 +401,7 @@ internal class GraphMetadataReporter(
           binding is IrBinding.MembersInjected -> true
           else -> false
         }
-      put("isSynthetic", JsonPrimitive(isSynthetic))
+      putIfTrue("isSynthetic", isSynthetic)
 
       binding.reportableDeclaration?.let { declaration ->
         declaration.renderSourceLocation(short = true)?.let { location ->

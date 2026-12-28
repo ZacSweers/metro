@@ -11,15 +11,12 @@
         "key": "ChildValue",
         "renderedKey": "ChildValue",
         "name": "childValue",
-        "isProperty": true,
-        "isDeferrable": false
+        "isProperty": true
       },
       {
         "key": "kotlin/collections/Set<kotlin/String>",
         "renderedKey": "kotlin.collections.Set<kotlin.String>",
         "name": "names",
-        "isProperty": false,
-        "isDeferrable": false,
         "isInherited": true,
         "declaringGraph": "AppGraph.Impl.ChildGraphImpl",
         "declaringType": "ChildGraph"
@@ -29,140 +26,19 @@
         "renderedKey": "kotlin.collections.Set<ValueFactory>",
         "name": "factories",
         "isProperty": true,
-        "isDeferrable": false,
         "isInherited": true,
         "declaringGraph": "AppGraph",
         "declaringType": "ParentRoots"
       }
-    ],
-    "injectors": []
-  },
-  "extensions": {
-    "accessors": [],
-    "factoryAccessors": [],
-    "factoriesImplemented": []
-  },
-  "config": {
-    "debug": false,
-    "enabled": true,
-    "generateAssistedFactories": false,
-    "enableTopLevelFunctionInjection": false,
-    "generateContributionHints": true,
-    "generateContributionHintsInFir": false,
-    "generateClassesInIr": false,
-    "enablePrivateProviderProperties": false,
-    "shrinkUnusedBindings": true,
-    "statementsPerInitFun": 25,
-    "enableGraphSharding": true,
-    "keysPerGraphShard": 2000,
-    "mergedSupertypeChunkSize": 0,
-    "multibindingChunkSize": 64,
-    "multibindingGetterThreshold": 25,
-    "forceProviderGetters": false,
-    "enableSwitchingProviders": false,
-    "indexedBindingCache": "NONE",
-    "indexedBindingCacheThreshold": 8,
-    "publicScopedProviderSeverity": "NONE",
-    "nonPublicContributionSeverity": "NONE",
-    "optionalBindingBehavior": "DEFAULT",
-    "warnOnInjectAnnotationPlacement": true,
-    "interopAnnotationsNamedArgSeverity": "NONE",
-    "unusedGraphInputsSeverity": "WARN",
-    "derivedBindingOverlapSeverity": "NONE",
-    "enabledLoggers": [],
-    "enableDaggerRuntimeInterop": false,
-    "enableGuiceRuntimeInterop": false,
-    "maxIrErrorsCount": 20,
-    "customProviderTypes": [],
-    "customLazyTypes": [],
-    "customAssistedAnnotations": [],
-    "customAssistedFactoryAnnotations": [],
-    "customAssistedInjectAnnotations": [],
-    "customBindsAnnotations": [],
-    "customContributesToAnnotations": [],
-    "customContributesBindingAnnotations": [],
-    "customContributesIntoSetAnnotations": [],
-    "customGraphExtensionAnnotations": [],
-    "customGraphExtensionFactoryAnnotations": [],
-    "customElementsIntoSetAnnotations": [],
-    "customGraphAnnotations": [],
-    "customGraphFactoryAnnotations": [],
-    "customInjectAnnotations": [],
-    "customIntoMapAnnotations": [],
-    "customIntoSetAnnotations": [],
-    "customMapKeyAnnotations": [],
-    "customMultibindsAnnotations": [],
-    "customProvidesAnnotations": [],
-    "customQualifierAnnotations": [],
-    "customScopeAnnotations": [],
-    "customBindingContainerAnnotations": [],
-    "enableDaggerAnvilInterop": false,
-    "enableFullBindingGraphValidation": false,
-    "enableGraphImplClassAsReturnType": false,
-    "customOriginAnnotations": [],
-    "customOptionalBindingAnnotations": [],
-    "contributesAsInject": false,
-    "enableKlibParamsCheck": false,
-    "patchKlibParams": true,
-    "forceEnableFirInIde": false,
-    "compilerVersionAliases": {},
-    "parallelThreads": 0,
-    "bufferedIcTracking": true,
-    "omitRedundantMirrors": false,
-    "fixEmptySmapRanges": false,
-    "enableProviderInlining": true,
-    "enableFunctionProviders": true,
-    "enableSuspendProviders": false,
-    "enableDerivedBindings": false,
-    "desugaredProviderSeverity": "WARN",
-    "enableKClassToClassInterop": false,
-    "generateContributionProviders": false,
-    "enableCircuitCodegen": false,
-    "enableHiltInterop": false,
-    "diagnosticsRenderMode": "PLAIN",
-    "generateStaticAnnotations": true,
-    "enableRuntimeTracing": false,
-    "memberNamingStrategy": "DESCRIPTIVE",
-    "maxGeneratedClassNameLength": 233,
-    "diagnosticLevels": {},
-    "companionMode": "COMPANION_OBJECT"
+    ]
   },
   "stats": {
-    "providerFactories": 0,
-    "bindsCallables": 0,
-    "multibindsCallables": 0,
-    "optionalBindings": 0,
     "accessors": 1,
-    "injectors": 0,
-    "graphExtensionAccessors": 0,
-    "graphExtensionFactories": 0,
-    "includedGraphs": 0,
-    "bindingContainers": 0,
-    "dynamicBindings": 0,
-    "graphPrivateKeys": 0,
-    "publishedBindsKeys": 0,
     "populatedKeys": 6,
     "validatedKeys": 6,
     "reachableKeys": 6,
-    "deferredKeys": 0,
-    "unusedInputs": 0,
-    "providerProperties": 0,
-    "scopedProviderProperties": 0,
-    "shards": 0,
     "optimizations": {
-      "bindingsPrunedByShrinking": 0,
-      "classConstructorDirectInvocations": 1,
-      "classConstructorNewInstanceCalls": 0,
-      "providerDirectInvocations": 0,
-      "providerNewInstanceCalls": 0,
-      "shardsGenerated": 0,
-      "shardedSupertypes": 0,
-      "shardedInitFunctions": 0,
-      "providerInlines": 0,
-      "providerInlineFallbacks": {
-        "deferredAccess": 0,
-        "unavailableValue": 0
-      }
+      "classConstructorDirectInvocations": 1
     }
   },
   "bindings": [
@@ -179,7 +55,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "factory"
     },
     {
@@ -189,7 +64,6 @@
       "isScoped": false,
       "nameHint": "name",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "name"
     },
     {
@@ -199,7 +73,6 @@
       "isScoped": false,
       "nameHint": "ChildValue",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "ChildValue"
     },
     {
@@ -209,7 +82,6 @@
       "isScoped": false,
       "nameHint": "ValueFactory",
       "dependencies": [],
-      "isSynthetic": false,
       "declaration": "ValueFactory",
       "assistedTarget": {
         "key": "Value",
@@ -218,7 +90,6 @@
         "isScoped": false,
         "nameHint": "Value",
         "dependencies": [],
-        "isSynthetic": false,
         "declaration": "Value",
         "assistedParameters": [
           {
@@ -241,7 +112,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "<get-factories>",
       "multibinding": {
         "type": "SET",
@@ -264,7 +134,6 @@
           "hasDefault": false
         }
       ],
-      "isSynthetic": false,
       "declaration": "names",
       "multibinding": {
         "type": "SET",
@@ -293,8 +162,6 @@
             "id": "AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory",
             "label": "AppGraph.Companion.factory"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"ValueFactory\", \"610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory\") ValueFactory"
         }
       ],
@@ -304,8 +171,6 @@
           "id": "ParentRoots.<get-factories>(ParentRoots): kotlin/collections/Set<ValueFactory>",
           "label": "ParentRoots.<get-factories>"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"ValueFactory\", \"610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory\") ValueFactory"
       },
       "details": [
@@ -329,8 +194,6 @@
             "id": "AppGraph.Companion.name(AppGraph.Companion): kotlin/String",
             "label": "AppGraph.Companion.name"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String\") kotlin.String"
         }
       ],
@@ -340,8 +203,6 @@
           "id": "ChildGraph.names(ChildGraph): kotlin/collections/Set<kotlin/String>",
           "label": "ChildGraph.names"
         },
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String\") kotlin.String"
       },
       "details": [
@@ -364,17 +225,11 @@
           "declaration": {
             "id": "ChildValue",
             "label": "ChildValue"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ChildValue"
+          }
         }
       ],
       "request": {
-        "key": "ChildValue",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ChildValue"
+        "key": "ChildValue"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -396,10 +251,7 @@
           "declaration": {
             "id": "ValueFactory",
             "label": "ValueFactory"
-          },
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "ValueFactory"
+          }
         }
       ],
       "request": {
@@ -407,10 +259,7 @@
         "declaration": {
           "id": "AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory#factory",
           "label": "AppGraph.Companion.factory.factory"
-        },
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "ValueFactory"
+        }
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
@@ -433,15 +282,11 @@
             "id": "ParentRoots.<get-factories>(ParentRoots): kotlin/collections/Set<ValueFactory>",
             "label": "ParentRoots.<get-factories>"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.collections.Set<ValueFactory>"
         }
       ],
       "request": {
         "key": "kotlin/collections/Set<ValueFactory>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.collections.Set<ValueFactory>"
       },
       "details": [
@@ -465,15 +310,11 @@
             "id": "ChildGraph.names(ChildGraph): kotlin/collections/Set<kotlin/String>",
             "label": "ChildGraph.names"
           },
-          "relatedDeclarations": [],
-          "details": [],
           "renderedKey": "kotlin.collections.Set<kotlin.String>"
         }
       ],
       "request": {
         "key": "kotlin/collections/Set<kotlin/String>",
-        "hasDefault": false,
-        "isOptional": false,
         "renderedKey": "kotlin.collections.Set<kotlin.String>"
       },
       "details": [
