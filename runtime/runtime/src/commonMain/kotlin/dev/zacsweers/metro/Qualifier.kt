@@ -10,7 +10,9 @@ package dev.zacsweers.metro
  *    semantics to.
  *
  * Any annotation annotated with [Qualifier] becomes a "qualifier" annotation that will be
- * recognized and respected by the Metro compiler plugin.
+ * recognized and respected by the Metro compiler plugin. Qualifiers must have
+ * [AnnotationRetention.BINARY] or [AnnotationRetention.RUNTIME] retention so Metro can read them
+ * from compiled bindings.
  *
  * ```kotlin
  * @Qualifier

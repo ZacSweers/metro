@@ -1,0 +1,3 @@
+/JavaQualifierScopeRetention.kt:6:1: warning: This annotation is deprecated in Kotlin. Use '@kotlin.annotation.Retention' instead.
+
+/JavaQualifierScopeRetention.kt:7:18: error: '@JavaRetentionScope' has SOURCE retention. Qualifiers and scopes require at least BINARY retention.

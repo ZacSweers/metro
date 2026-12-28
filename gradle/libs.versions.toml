@@ -73,7 +73,7 @@ binaryCompatibilityValidator = { id = "org.jetbrains.kotlinx.binary-compatibilit
 buildConfig = { id = "com.github.gmazzo.buildconfig", version = "6.1.2" }
 compose = { id = "org.jetbrains.compose", version.ref = "compose-jb" }
 dependencyGuard = { id = "com.dropbox.dependency-guard", version = "0.5.0" }
-dokka = { id = "org.jetbrains.dokka", version = "2.3.0" }
+dokka = { id = "org.jetbrains.dokka", version = "2.3.1" }
 gradleTestRetry = { id = "org.gradle.test-retry", version = "1.6.6" }
 intellijPlatform = { id = "org.jetbrains.intellij.platform", version = "2.20.1" }
 jmh = { id = "me.champeau.jmh", version = "0.7.4" }
@@ -110,7 +110,7 @@ metro-viewmodelCompose = { module = "dev.zacsweers.metro:metrox-viewmodel-compos
 asm = "org.ow2.asm:asm:9.11.1"
 android-gradlePlugin = { module = "com.android.tools.build:gradle", version.ref = "agp" }
 
-androidx-activity = "androidx.activity:activity-compose:1.13.0"
+androidx-activity = "androidx.activity:activity-compose:1.13.1"
 androidx-annotation = { module = "androidx.annotation:annotation", version.ref = "annotation" }
 androidx-appcompat = "androidx.appcompat:appcompat:1.8.0"
 androidx-collection = "androidx.collection:collection:1.7.0"
@@ -169,7 +169,7 @@ dagger-compiler = { module = "com.google.dagger:dagger-compiler", version.ref = 
 hilt-core = { module = "com.google.dagger:hilt-core", version.ref = "dagger" }
 hilt-compiler = { module = "com.google.dagger:hilt-compiler", version.ref = "dagger" }
 
-foundry-betterProps = "com.slack.foundry:better-gradle-properties:0.37.4"
+foundry-betterProps = "com.slack.foundry:better-gradle-properties:0.38.0"
 
 guice = "com.google.inject:guice:7.0.0"
 guice-assistedInject = "com.google.inject.extensions:guice-assistedinject:7.0.0"

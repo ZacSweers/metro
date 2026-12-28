@@ -1,0 +1,3 @@
+/Consumer.kt:32:1: error: '@JavaScope' has SOURCE retention. Qualifiers and scopes require at least BINARY retention.
+
+/Consumer.kt:34:16: error: '@ExternalQualifier' has SOURCE retention. Qualifiers and scopes require at least BINARY retention.

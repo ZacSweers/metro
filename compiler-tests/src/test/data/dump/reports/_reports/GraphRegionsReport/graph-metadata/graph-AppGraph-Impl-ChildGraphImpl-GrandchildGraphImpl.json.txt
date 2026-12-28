@@ -119,9 +119,9 @@
     "dynamicBindings": 0,
     "graphPrivateKeys": 0,
     "publishedBindsKeys": 0,
-    "populatedKeys": 5,
-    "validatedKeys": 5,
-    "reachableKeys": 5,
+    "populatedKeys": 4,
+    "validatedKeys": 4,
+    "reachableKeys": 4,
     "deferredKeys": 0,
     "unusedInputs": 0,
     "providerProperties": 0,
@@ -156,31 +156,20 @@
       "declaration": "AppGraph"
     },
     {
-      "key": "AppGraph.Impl.ChildGraphImpl",
-      "renderedKey": "AppGraph.Impl.ChildGraphImpl",
-      "bindingKind": "BoundInstance",
-      "isScoped": false,
-      "nameHint": "parent",
-      "isGraphInput": false,
-      "dependencies": [],
-      "isSynthetic": false,
-      "declaration": "ChildGraphImpl"
-    },
-    {
       "key": "Cache",
       "renderedKey": "Cache",
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "GrandchildGraphImplCache",
       "graphDependency": {
-        "ownerKey": "AppGraph.Impl.ChildGraphImpl",
+        "ownerKey": "AppGraph",
         "ownerGraph": "AppGraph",
         "fromParent": true
       },
       "dependencies": [
         {
-          "key": "AppGraph.Impl.ChildGraphImpl",
-          "renderedKey": "AppGraph.Impl.ChildGraphImpl",
+          "key": "AppGraph",
+          "renderedKey": "AppGraph",
           "hasDefault": false
         }
       ],
@@ -257,39 +246,6 @@
         "hasDefault": false,
         "isOptional": false,
         "renderedKey": "AppGraph"
-      },
-      "details": [
-        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
-      ]
-    },
-    {
-      "context": {
-        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl|48:AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
-        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl -> AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl"
-      },
-      "phase": "lookup",
-      "outcome": "selected",
-      "candidates": [
-        {
-          "id": "28:AppGraph.Impl.ChildGraphImpl|28:AppGraph.Impl.ChildGraphImpl",
-          "key": "AppGraph.Impl.ChildGraphImpl",
-          "status": "selected",
-          "reason": "selected_parent",
-          "declaration": {
-            "id": "AppGraph.Impl.ChildGraphImpl",
-            "label": "AppGraph.Impl.ChildGraphImpl"
-          },
-          "ownerGraphId": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph.Impl.ChildGraphImpl"
-        }
-      ],
-      "request": {
-        "key": "AppGraph.Impl.ChildGraphImpl",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph.Impl.ChildGraphImpl"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."

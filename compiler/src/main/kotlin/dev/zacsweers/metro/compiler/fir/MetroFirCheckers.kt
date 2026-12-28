@@ -5,12 +5,12 @@ package dev.zacsweers.metro.compiler.fir
 import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
 import dev.zacsweers.metro.compiler.api.fir.FirContributionProvider
 import dev.zacsweers.metro.compiler.fir.checkers.AggregationChecker
+import dev.zacsweers.metro.compiler.fir.checkers.AnnotationRolesChecker
 import dev.zacsweers.metro.compiler.fir.checkers.ArrayClassKeyChecker
 import dev.zacsweers.metro.compiler.fir.checkers.AsContributionChecker
 import dev.zacsweers.metro.compiler.fir.checkers.AssistedInjectChecker
 import dev.zacsweers.metro.compiler.fir.checkers.BindingContainerCallableChecker
 import dev.zacsweers.metro.compiler.fir.checkers.BindingContainerClassChecker
-import dev.zacsweers.metro.compiler.fir.checkers.ConflictingAnnotationRolesChecker
 import dev.zacsweers.metro.compiler.fir.checkers.ContributesToBindingContainerChecker
 import dev.zacsweers.metro.compiler.fir.checkers.CreateGraphChecker
 import dev.zacsweers.metro.compiler.fir.checkers.DefaultBindingChecker
@@ -73,6 +73,7 @@ internal class MetroFirCheckers(
               BindingContainerClassChecker,
               MergedContributionChecker,
               MapKeyChecker,
+              AnnotationRolesChecker.Declaration,
               ArrayClassKeyChecker.Defaults,
               DefaultBindingChecker,
             )
@@ -94,7 +95,7 @@ internal class MetroFirCheckers(
       override val annotationCheckers: Set<FirAnnotationChecker>
         get() {
           return buildSet {
-            add(ConflictingAnnotationRolesChecker)
+            add(AnnotationRolesChecker)
             add(ArrayClassKeyChecker)
             if (session.metroFirBuiltIns.options.interopAnnotationsNamedArgSeverity.isEnabled) {
               add(InteropAnnotationChecker)

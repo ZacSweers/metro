@@ -27,6 +27,8 @@ Metro supports mappings for these compile-time annotations:
 * `@Qualifier`
 * `@Scope`
 
+The same retention rules apply to [qualifiers](bindings.md#qualifiers) and [scopes](scopes.md) from other frameworks. Use `BINARY` or `RUNTIME` in Kotlin and `CLASS` or `RUNTIME` in Java. If a library used `SOURCE` retention, recompile the library and its bindings after changing the annotation. Metro can’t recover annotations that were omitted from an existing binary.
+
 Configure annotation mappings in the Metro Gradle extension:
 
 ```kotlin

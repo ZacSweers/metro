@@ -29,6 +29,8 @@ package dev.zacsweers.metro
  * In the above example, every call to `AppGraph.httpClient` will always return the same instance.
  *
  * **Notes**
+ * - Scope annotations must have [AnnotationRetention.BINARY] or [AnnotationRetention.RUNTIME]
+ *   retention so Metro can read them from compiled bindings.
  * - Only one scope annotation is allowed per injected class or provider. More than one is
  *   considered an error.
  * - Dependency graphs may declare _multiple_ scopes that they support.
