@@ -15,7 +15,6 @@ import org.gradle.api.file.FileSystemLocation
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.Classpath
 
-internal const val HILT_WRAPPER_MARKERS = "hilt-wrapper-markers.txt"
 private const val HILT_MARKERS = "metro-hilt-markers"
 
 /** Only changes to the set of markers or their components require rediscovery. */
@@ -31,15 +30,9 @@ internal abstract class HiltMarkers : TransformAction<TransformParameters.None> 
       return
     }
 
-    val (entries, hasWrappers) = MetroHintScanner.findHiltMarkers(file)
+    val entries = MetroHintScanner.findHiltMarkers(file)
     if (entries.isNotEmpty()) {
-      val name =
-        if (hasWrappers) {
-          HILT_WRAPPER_MARKERS
-        } else {
-          "hilt-markers.txt"
-        }
-      outputs.file(name).writeText(entries.sorted().joinToString("\n"))
+      outputs.file("hilt-markers.txt").writeText(entries.sorted().joinToString("\n"))
     }
   }
 }

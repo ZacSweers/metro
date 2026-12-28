@@ -11,14 +11,11 @@ import javax.inject.Inject
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
-import org.gradle.api.file.FileCollection
 import org.gradle.api.problems.ProblemGroup
 import org.gradle.api.problems.ProblemId
 import org.gradle.api.problems.Problems
 import org.gradle.api.provider.Provider
-import org.gradle.api.tasks.CompileClasspathNormalizer
 import org.gradle.api.tasks.PathSensitivity
-import org.gradle.api.tasks.TaskInputs
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -301,7 +298,7 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
 
       // KGP can apply the compiler plugin before the build's afterEvaluate actions enable Hilt.
       project.afterEvaluate {
-        configureHiltInputs(kotlinCompilation, extension, kotlinVersion)
+        configureHiltInputs(kotlinCompilation, extension)
       }
     }
 
@@ -376,7 +373,6 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
   private fun configureHiltInputs(
     compilation: KotlinCompilation<*>,
     extension: MetroPluginExtension,
-    kotlinVersion: KotlinToolingVersion,
   ) {
     // Keep the compiler options and task inputs in sync if a plugin tries to change modes later.
     val hilt = extension.interop.hilt
@@ -392,14 +388,7 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
 
     hilt.enableArtifactTransforms.finalizeValue()
     hilt.automaticDiscovery.finalizeValue()
-    val legacy = kotlinVersion < KotlinVersions.kotlin240
     if (!hilt.automaticDiscovery.get()) {
-      // Without transforms, any explicitly selected name could have a wrapper.
-      if (legacy && hilt.names.get().isNotEmpty()) {
-        compilation.compileTaskProvider.configure { task ->
-          task.inputs.trackLegacyHiltClasspath((task as KotlinCompileTool).libraries)
-        }
-      }
       return
     }
 
@@ -417,21 +406,7 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
         .files(markers)
         .withPropertyName("metroHiltMarkers")
         .withPathSensitivity(PathSensitivity.NONE)
-
-      if (legacy) {
-        // A filter runs after the producer. Mapping markers.elements can freeze an empty
-        // artifact view when Gradle stores the configuration cache before the first compilation.
-        val wrapped = libraries.filter { markers.any { it.name == HILT_WRAPPER_MARKERS } }
-        task.inputs.trackLegacyHiltClasspath(wrapped)
-      }
     }
-  }
-
-  // Kotlin 2.3 misses changes to qualifier arguments on a wrapped entry point.
-  private fun TaskInputs.trackLegacyHiltClasspath(libraries: FileCollection) {
-    files(libraries)
-      .withPropertyName("metroLegacyHiltClasspath")
-      .withNormalizer(CompileClasspathNormalizer::class.java)
   }
 
   /** Keeps each report chain's compilation dependencies and output files together. */

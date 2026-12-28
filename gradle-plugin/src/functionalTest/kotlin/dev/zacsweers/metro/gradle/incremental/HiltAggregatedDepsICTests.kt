@@ -8,10 +8,13 @@ import com.autonomousapps.kit.gradle.Dependency
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
 import dev.zacsweers.metro.gradle.KmpTarget
+import dev.zacsweers.metro.gradle.KotlinToolingVersion
 import dev.zacsweers.metro.gradle.MetroProject
 import dev.zacsweers.metro.gradle.classLoader
+import dev.zacsweers.metro.gradle.getTestCompilerToolingVersion
 import java.net.URLClassLoader
 import org.gradle.testkit.runner.TaskOutcome
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
@@ -90,6 +93,9 @@ class HiltAggregatedDepsICTests :
   }
 
   private fun checkWrappedEntryPointQualifier(explicit: Boolean) {
+    // Before Kotlin 2.4.0, the classpath snapshot misses annotation argument changes.
+    assumeTrue(getTestCompilerToolingVersion() >= KotlinToolingVersion("2.4.0"))
+
     val fixture = HiltMarkersProject()
     if (explicit) {
       fixture.configureHilt("""declarations("test.Hidden")""")

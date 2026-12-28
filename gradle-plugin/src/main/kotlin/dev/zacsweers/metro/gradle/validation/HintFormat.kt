@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.gradle.validation
 
 import dev.zacsweers.metro.compiler.HiltBuiltInComponents
-import dev.zacsweers.metro.compiler.HiltDeclarations
 import dev.zacsweers.metro.compiler.MetroHints
 import dev.zacsweers.metro.compiler.mapToSet
 import org.objectweb.asm.AnnotationVisitor
@@ -85,8 +84,8 @@ internal class HintMatcher(scopes: Set<String>, private val hiltNames: Set<Strin
 
   /** The compiler skips test markers and markers without modules or entry points. */
   private fun matchesHilt(bytecode: ByteArray): Boolean {
-    val marker = readAggregatedDeps(bytecode, hiltNames) ?: return false
-    return selectsAll || marker.components.any { it in hiltComponents }
+    val components = readHiltComponents(bytecode, hiltNames) ?: return false
+    return selectsAll || components.any { it in hiltComponents }
   }
 }
 
@@ -97,11 +96,8 @@ private const val AGGREGATED_DEPS_DESCRIPTOR =
 /** Hilt stores canonical names, which use dots for both packages and nested classes. */
 private fun canonicalName(classId: String): String = classId.replace('/', '.')
 
-/** The parts of a Hilt `@AggregatedDeps` marker the compiler reads. */
-internal class AggregatedDeps(val components: Set<String>, val hasWrappers: Boolean)
-
-internal fun readAggregatedDeps(bytecode: ByteArray, names: Set<String>? = null): AggregatedDeps? {
-  var hasWrappers = false
+/** Returns the components of a Hilt `@AggregatedDeps` marker with a selected contribution. */
+internal fun readHiltComponents(bytecode: ByteArray, names: Set<String>? = null): Set<String>? {
   var isTest = false
   var hasContributions = false
   val components = mutableSetOf<String>()
@@ -126,9 +122,6 @@ internal fun readAggregatedDeps(bytecode: ByteArray, names: Set<String>? = null)
                 StringArrayVisitor {
                   if (names == null || it in names) {
                     hasContributions = true
-                    if (it.substringAfterLast('.').startsWith(HiltDeclarations.WRAPPER_PREFIX)) {
-                      hasWrappers = true
-                    }
                   }
                 }
               else -> null
@@ -142,7 +135,7 @@ internal fun readAggregatedDeps(bytecode: ByteArray, names: Set<String>? = null)
     return null
   }
 
-  return AggregatedDeps(components, hasWrappers)
+  return components
 }
 
 private class StringArrayVisitor(private val onValue: (String) -> Unit) :

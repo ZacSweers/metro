@@ -43,23 +43,16 @@ internal object MetroHintScanner {
     }
   }
 
-  class HiltMarkerSummary(val entries: Set<String>, val hasWrappers: Boolean)
-
   /** A marker can become visible to a new component without changing its name. */
-  fun findHiltMarkers(artifact: File): HiltMarkerSummary {
-    val entries = mutableSetOf<String>()
-    var hasWrappers = false
+  fun findHiltMarkers(artifact: File): Set<String> = buildSet {
     val scan =
       Scan(setOf(HintFormat.HILT)) { entry, _, hint ->
-        val marker = readAggregatedDeps(hint()) ?: return@Scan
-        hasWrappers = hasWrappers || marker.hasWrappers
-
-        for (component in marker.components) {
-          entries += "$entry $component"
+        val components = readHiltComponents(hint()) ?: return@Scan
+        for (component in components) {
+          add("$entry $component")
         }
       }
     scanArtifact(artifact, FileSystem.SYSTEM, scan)
-    return HiltMarkerSummary(entries, hasWrappers)
   }
 
   private fun scanArtifact(artifact: File, fileSystem: FileSystem, scan: Scan) {
