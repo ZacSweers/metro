@@ -1942,6 +1942,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#internal-entry-points" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Internal entry points
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#component-scope-mapping" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2049,7 +2060,7 @@
 <h1 id="hilt-interop-notes">Hilt Interop Notes<a class="headerlink" href="#hilt-interop-notes" title="Permanent link">&para;</a></h1>
 <p>Internal notes for Metro&rsquo;s Hilt interop implementation. User-facing docs live in <a href="../../interop/#hilt"><code>docs/interop.md</code></a>.</p>
 <h2 id="goal">Goal<a class="headerlink" href="#goal" title="Permanent link">&para;</a></h2>
-<p><code>metro { interop { includeHilt() } }</code> lets a Metro graph merge Hilt declarations that target the same logical scope:</p>
+<p><code>metro { interop { hilt {} } }</code> lets a Metro graph merge Hilt declarations that target the same logical scope:</p>
 <ul>
 <li><code>@InstallIn(&lt;component&gt;) @Module</code> contributes its <code>@Provides</code> declarations as a binding container.</li>
 <li><code>@InstallIn(&lt;component&gt;) @EntryPoint</code> contributes the entry point interface as a graph supertype.</li>
@@ -2073,15 +2084,21 @@
 <p>In-round source:</p>
 <ul>
 <li><code>HiltComponentScopeMapping.inRoundInstallIns</code> scans source classes annotated with <code>@InstallIn</code>.</li>
-<li>Modules emit hints and are later handled as binding containers because <code>includeHilt()</code> also enables Dagger annotation interop.</li>
+<li>Modules emit hints and are later handled as binding containers because <code>hilt {}</code> also enables Dagger annotation interop.</li>
 <li>Entry points emit hints and <code>ContributionTarget</code>s. Metro generates a nested <code>MetroContributionTo&lt;Scope&gt;</code> interface that extends the entry point, matching native <code>@ContributesTo</code> behavior.</li>
 </ul>
 <p>Compiled classpath metadata:</p>
 <ul>
 <li>Hilt&rsquo;s processor writes <code>@AggregatedDeps</code> markers.</li>
-<li><code>HiltAggregatedDepsScanner</code> parses marker fields into component/module/entry-point class IDs.</li>
+<li>Automatic discovery uses the <code>HiltMarkers</code> artifact transform to track marker membership and target components. The Kotlin compile task consumes the per-artifact summaries.</li>
+<li>With <code>declarations(...)</code>, the compiler derives direct and wrapper marker names from source names. It records lookups for absent markers too. An empty selection disables marker discovery. Local declarations and Metro hints use their usual paths.</li>
+<li><code>HiltAggregatedDepsScanner</code> parses marker fields into component, module and entry point class IDs. It records missing types so restoring a class can update the graph even when the marker stays unchanged.</li>
+<li>Hilt can publish a wrapper for an internal module and name the original in <code>replaces</code>. Metro verifies that the wrapper includes the original before replacing both.</li>
 <li>FIR queries the session component directly. Metro calls <code>snapshotForIr()</code> after annotation resolution so IR can merge graphs that never ran a FIR query.</li>
 </ul>
+<h2 id="internal-entry-points">Internal entry points<a class="headerlink" href="#internal-entry-points" title="Permanent link">&para;</a></h2>
+<p>Hilt can generate a public Java wrapper that extends an internal Kotlin entry point. When Kotlin creates a fake override for an inherited accessor, it can copy the internal dispatch receiver onto the graph and its implementation. Strict IR verification rejects that receiver before Metro runs its IR generators.</p>
+<p>FIR reserves candidate accessor names before it knows the merged supertypes. It generates an abstract override only for a wrapper the graph actually inherits. The override preserves the return type and qualifier annotations and appears on the graph in JVM bytecode. An existing declaration on the graph takes precedence. Graphs with <code>@MergeContributionsInIr</code> still implement the wrapper directly on the generated implementation.</p>
 <h2 id="component-scope-mapping">Component Scope Mapping<a class="headerlink" href="#component-scope-mapping" title="Permanent link">&para;</a></h2>
 <p>The built-in Hilt component mapping is:</p>
 <ul>
@@ -2115,6 +2132,7 @@
 <ul>
 <li><code>WITH_HILT</code>: adds <code>hilt-core</code>.</li>
 <li><code>ENABLE_HILT_INTEROP</code>: enables Metro Hilt interop and implies <code>WITH_HILT</code>.</li>
+<li><code>HILT_DECLARATION</code>: selects an upstream Hilt declaration by source name. Repeat it for each declaration.</li>
 <li><code>ENABLE_HILT_KSP</code>: runs Hilt KSP processors, implies <code>WITH_HILT</code>, and also enables Dagger KSP.</li>
 <li><code>GENERATE_CONTRIBUTION_HINTS_IN_FIR</code>: needed for cross-module Metro-only Hilt tests.</li>
 </ul>
@@ -2151,7 +2169,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 23, 2026 02:42:42 UTC">December 23, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 28, 2026 21:29:17 UTC">December 28, 2026</span>
   </span>
 
     
