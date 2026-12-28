@@ -126,17 +126,6 @@ internal inline fun <T> T.runIf(condition: Boolean, block: T.() -> T): T {
   return if (condition) block(this) else this
 }
 
-internal inline fun <T> T.alsoIf(condition: Boolean, block: (T) -> Unit): T {
-  @Suppress("RETURN_VALUE_NOT_USED")
-  contract {
-    callsInPlace(block, InvocationKind.AT_MOST_ONCE)
-    // Declares that the condition is assumed to be true inside the lambda
-    //    condition holdsIn block
-  }
-  if (condition) block(this)
-  return this
-}
-
 internal inline fun <T> T.applyIf(condition: Boolean, block: T.() -> Unit): T {
   @Suppress("RETURN_VALUE_NOT_USED")
   contract {
@@ -215,12 +204,6 @@ internal fun Name.suffixIfNot(suffix: String) =
   if (asString().endsWith(suffix)) this else "$this$suffix".asName()
 
 internal fun ClassId.scopeHintFunctionName(): Name = MetroHints.hintFunctionName(this)
-
-internal inline fun metroCheck(condition: Boolean, body: () -> String) {
-  if (!condition) {
-    reportCompilerBug(body())
-  }
-}
 
 internal fun StringBuilder.appendLineWithUnderlinedContent(
   content: String,

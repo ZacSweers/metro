@@ -81,9 +81,6 @@ public class ClassIds(private val options: MetroOptions = MetroOptions()) {
   internal val allContributesAnnotationsWithContainers =
     allContributesAnnotations + allRepeatableContributesAnnotationsContainers
 
-  internal val contributesBindingAnnotationsWithContainers =
-    contributesBindingAnnotations + contributesBindingAnnotations.toContainerAnnotations()
-
   internal val contributesToAnnotationsWithContainers =
     contributesToAnnotations + contributesToAnnotations.toContainerAnnotations()
 

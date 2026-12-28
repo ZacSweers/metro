@@ -103,8 +103,6 @@ internal value class BitField private constructor(private val words: IntArray) {
   companion object {
     private val EMPTY_ARRAY = IntArray(0)
 
-    fun Int.toBitField() = BitField(this)
-
     internal fun fromPackedWords(words: IntArray): BitField =
       if (words.isEmpty()) BitField() else BitField(words)
   }
