@@ -7,7 +7,6 @@ import dev.zacsweers.metro.compiler.MetroAnnotations
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.applyIf
-import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -49,6 +48,7 @@ import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.mirrorIrConstructorCalls
+import dev.zacsweers.metro.compiler.receiverlessInjectHelperName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.descriptors.Modality
@@ -679,10 +679,7 @@ internal fun IrFunction.copyMetroContribution(source: IrFunction) {
 
 context(context: IrMetroContext)
 internal fun shouldUseCreatorSignatureCarrier(): Boolean {
-  val supportsIrGeneratedClasses = context.icCapabilities.irGeneratedClasses
-  val annotationsAreReadable = context.icCapabilities.readableAnnotationMetadata
-  val annotationChangesInvalidateLookups = context.icCapabilities.annotationArgumentInvalidation
-  return supportsIrGeneratedClasses && annotationsAreReadable && annotationChangesInvalidateLookups
+  return context.icCapabilities.canTrackJvmClassAnnotations
 }
 
 /** Chooses the helper owner for this compilation. Object factories own their helpers directly. */
@@ -706,22 +703,6 @@ internal fun IrClass.factoryHelperDeclarationContainer(companionMode: CompanionM
   }
   return companionObject()
     ?: reportCompilerBug("No companion object holds the helpers of $kotlinFqName.")
-}
-
-/**
- * Returns the name of a receiverless `inject{Name}` helper on a members injector class.
- *
- * A no-arg `members()` function would get `injectMembers(instance)`. That has the same JVM
- * signature as the injector's `injectMembers()` override, so the helper gets a `_` suffix.
- */
-internal fun receiverlessInjectHelperName(helperName: Name, memberParameterCount: Int): Name {
-  val matchesOverrideName = helperName == MetroIds.Names.injectMembers
-  val takesOnlyInstance = memberParameterCount == 0
-  return if (matchesOverrideName && takesOnlyInstance) {
-    "${helperName.asString()}_".asName()
-  } else {
-    helperName
-  }
 }
 
 /**

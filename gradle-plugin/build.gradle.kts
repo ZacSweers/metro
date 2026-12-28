@@ -248,6 +248,7 @@ tasks.withType<Test>().configureEach {
   }
   systemProperty("metro.agpVersion", libs.versions.agp.get())
   systemProperty("metro.androidCompileSdk", libs.versions.android.compileSdk.get())
+  systemProperty("metro.serializationVersion", libs.versions.kotlinx.serialization.get())
   systemProperty("metro.circuitVersion", libs.versions.circuit.get())
   systemProperty("metro.buildKotlinVersion", libs.versions.kotlin.get())
   androidHomeOrNull()?.let { systemProperty("metro.androidHome", it.absolutePath) }

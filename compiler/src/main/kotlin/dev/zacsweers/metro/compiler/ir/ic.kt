@@ -10,6 +10,7 @@ import org.jetbrains.kotlin.incremental.components.LocationInfo
 import org.jetbrains.kotlin.incremental.components.LookupTracker
 import org.jetbrains.kotlin.incremental.components.Position
 import org.jetbrains.kotlin.incremental.components.ScopeKind
+import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
@@ -17,6 +18,8 @@ import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
+import org.jetbrains.kotlin.ir.expressions.IrVararg
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.fileOrNull
@@ -45,9 +48,10 @@ internal interface IcTracker {
 /**
  * Recompile [callingDeclaration] when [calleeClass] gains or loses members.
  *
- * We can link source files in the same compilation. Classes on the classpath have no source file to
- * link. Kotlin invalidates [SAM_LOOKUP_NAME] when their members change, even for interfaces that
- * aren't SAMs. This lets us track new members before we know their names.
+ * Link source files so the graph and extension compile together. An unrelated edit can cause FIR to
+ * recompile the extension alone and drop that link. Also record [SAM_LOOKUP_NAME] so Kotlin
+ * invalidates the graph when members change, even on interfaces that aren't SAMs. This lookup also
+ * covers classpath extensions where we have no source file to link.
  *
  * See https://github.com/ZacSweers/metro/issues/3252
  */
@@ -55,7 +59,6 @@ context(context: IrMetroContext)
 internal fun trackClassMemberChanges(callingDeclaration: IrDeclaration, calleeClass: IrClass) {
   if (calleeClass.fileOrNull != null) {
     linkDeclarationsInCompilation(callingDeclaration, calleeClass)
-    return
   }
 
   val members = CallableId(calleeClass.classIdOrFail, SAM_LOOKUP_NAME)
@@ -145,6 +148,31 @@ internal fun trackClassLookup(
         },
     )
   }
+}
+
+/**
+ * Omitted arguments take their values from the annotation declaration. Those values can change
+ * without changing the annotated class. Follow nested annotations just as annotation identity does.
+ */
+context(context: IcTracker)
+internal fun trackQualifierDefaults(caller: IrDeclaration, qualifier: IrAnnotation) {
+  fun visit(value: IrElement?) {
+    when (value) {
+      is IrConstructorCall -> {
+        if (value.arguments.any { it == null }) {
+          trackClassLookup(caller, value.annotationClass)
+        }
+
+        for (index in value.arguments.indices) {
+          visit(value.annotationArgumentOrDefault(index))
+        }
+      }
+
+      is IrVararg -> value.elements.forEach(::visit)
+    }
+  }
+
+  visit(qualifier.ir)
 }
 
 /** Records the legacy fallback for a source-aware callable lookup. */

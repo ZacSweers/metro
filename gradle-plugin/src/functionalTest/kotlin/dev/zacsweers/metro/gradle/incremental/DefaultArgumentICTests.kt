@@ -5,7 +5,10 @@ package dev.zacsweers.metro.gradle.incremental
 import com.autonomousapps.kit.gradle.Dependency
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.gradle.KmpTarget
+import dev.zacsweers.metro.gradle.KotlinToolingVersion
 import dev.zacsweers.metro.gradle.MetroProject
+import dev.zacsweers.metro.gradle.getTestCompilerToolingVersion
+import dev.zacsweers.metro.gradle.getTestOmitRedundantMirrorsOverride
 import dev.zacsweers.metro.gradle.invokeMain
 import org.junit.Test
 
@@ -42,6 +45,16 @@ class DefaultArgumentICTests :
   }
 
   @Test
+  fun qualifiedDefaultTracksQualifierChangesAfterPrivateBodyEdit() {
+    checkDefaultArgument(
+      acrossModules = false,
+      qualifier = """@Named("selected")""",
+      initialAnnotations = """@Named("rejected") @Inject""",
+      editPrivateBody = true,
+    )
+  }
+
+  @Test
   fun addingBinaryRetainedQualifierToInjectableClassReplacesDefaultArgument() {
     checkDefaultArgument(
       acrossModules = false,
@@ -65,12 +78,66 @@ class DefaultArgumentICTests :
     )
   }
 
+  @Test
+  fun changingQualifierDefaultOnBindingRecompilesGraph() {
+    checkQualifierDefault(
+      binding = "@Env",
+      request = """@Env("selected")""",
+    )
+  }
+
+  @Test
+  fun changingQualifierDefaultOnRequestRecompilesGraph() {
+    checkQualifierDefault(
+      binding = """@Env("selected")""",
+      request = "@Env",
+    )
+  }
+
+  @Test
+  fun changingNestedQualifierDefaultRecompilesGraph() {
+    checkQualifierDefault(
+      binding = "@Env([Value()])",
+      request = """@Env([Value("selected")])""",
+      annotations =
+        """
+        annotation class Value(val name: String = "other")
+        @Qualifier annotation class Env(val values: Array<Value>)
+        """,
+    )
+  }
+
+  @Test
+  fun changingQualifierDefaultInDependencyRecompilesGraph() {
+    checkQualifierDefault(
+      binding = "@Env",
+      request = """@Env("selected")""",
+      acrossModules = true,
+    )
+  }
+
+  private fun checkQualifierDefault(
+    binding: String,
+    request: String,
+    annotations: String = """@Qualifier annotation class Env(val name: String = "other")""",
+    acrossModules: Boolean = false,
+  ) {
+    checkDefaultArgument(
+      acrossModules = acrossModules,
+      qualifier = request,
+      initialAnnotations = "$binding @Inject",
+      qualifierWithDefault = annotations,
+    )
+  }
+
   private fun checkDefaultArgument(
     acrossModules: Boolean,
     qualifier: String = "",
     initialAnnotations: String = "",
     qualifierDeclaration: String = "",
     objectBinding: Boolean = false,
+    editPrivateBody: Boolean = false,
+    qualifierWithDefault: String? = null,
   ) {
     val declaration =
       if (objectBinding) {
@@ -98,7 +165,15 @@ class DefaultArgumentICTests :
           additionalGradleProperties =
             listOf("kotlin.build.report.output=file", "org.gradle.caching=false"),
         ) {
-        private val service = source(serviceBefore, "Service")
+        private val service =
+          source(
+            if (editPrivateBody) {
+              "$serviceBefore { private fun value() = 1 }"
+            } else {
+              serviceBefore
+            },
+            "Service",
+          )
         private val consumer =
           source(
             """
@@ -123,17 +198,25 @@ class DefaultArgumentICTests :
             """,
           )
 
+        private val producerSources = buildList {
+          add(service)
+          add(consumer)
+          if (qualifierWithDefault != null) {
+            add(source(qualifierWithDefault, "Env"))
+          }
+        }
+
         override fun buildGradleProject() = multiModuleProject {
           root {
             sources(graph)
             if (acrossModules) {
               dependencies(Dependency.implementation(":lib"))
             } else {
-              sources(service, consumer)
+              sources(*producerSources.toTypedArray())
             }
           }
           if (acrossModules) {
-            subproject("lib") { sources(service, consumer) }
+            subproject("lib") { sources(producerSources) }
           }
         }
       }
@@ -147,23 +230,48 @@ class DefaultArgumentICTests :
       } else {
         project.rootDir
       }
-    val file = producer.resolve("src/main/kotlin/test/Service.kt")
-    val original = file.readText()
-    val injectable = original.replace(serviceBefore, serviceAfter)
+    val fileName =
+      if (qualifierWithDefault == null) {
+        "Service.kt"
+      } else {
+        "Env.kt"
+      }
+    val file = producer.resolve("src/main/kotlin/test/$fileName")
     val reports = project.rootDir.resolve("build/reports/kotlin-build")
 
-    fun recompile(usesDefault: Boolean) {
+    fun recompile(usesDefault: Boolean, expectGraph: Boolean = true) {
       val previous = reports.listFiles().orEmpty().toSet()
       project.compileKotlin(task = ":compileKotlin")
       assertThat(project.invokeMain<Boolean>("test.AppGraphKt", target = null))
         .isEqualTo(usesDefault)
 
       val report = reports.listFiles().orEmpty().single { it !in previous }
-      assertThat(compiledSourceNames(report, ":compileKotlin")).contains("AppGraph.kt")
+      val compiled = compiledSourceNames(report, ":compileKotlin")
+      if (expectGraph) {
+        assertThat(compiled).contains("AppGraph.kt")
+      } else {
+        assertThat(compiled).containsExactly("Service.kt")
+      }
+
       assertThat(report.readText()).doesNotContain("Non-incremental compilation will be performed")
       assertThat(report.readText()).doesNotContain("IC_FAILED_TO_COMPILE_INCREMENTALLY")
     }
 
+    if (editPrivateBody) {
+      file.writeText(file.readText().replace("value() = 1", "value() = 2"))
+      val usesFileLink =
+        getTestOmitRedundantMirrorsOverride() == false ||
+          getTestCompilerToolingVersion() < KotlinToolingVersion("2.4.20-dev-6138")
+      recompile(usesDefault = true, expectGraph = usesFileLink)
+    }
+
+    val original = file.readText()
+    val injectable =
+      if (qualifierWithDefault == null) {
+        original.replace(serviceBefore, serviceAfter)
+      } else {
+        original.replace("other", "selected")
+      }
     file.writeText(injectable)
     recompile(usesDefault = false)
 
