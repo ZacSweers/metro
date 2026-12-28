@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798498594433,
+  "lastUpdate": 1798499122883,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -33768,6 +33768,62 @@ window.BENCHMARK_DATA = {
             "value": 15282.45,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -3.03%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "872e5913~1",
+          "message": "[before] Update dependency androidx.core:core-ktx to v1.20.",
+          "timestamp": "2026-12-28T16:57:10-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/872e59133a2ee4449ef64814777befd060052dc8"
+        },
+        "date": 1798499122883,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 18097.239999999998,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "872e59133a2ee4449ef64814777befd060052dc8",
+          "message": "[after] Update dependency androidx.core:core-ktx to v1.20.",
+          "timestamp": "2026-12-28T16:57:10-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/872e59133a2ee4449ef64814777befd060052dc8"
+        },
+        "date": 1798499122884,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 17863.688000000002,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -1.29%"
           }
         ]
       }
