@@ -120,6 +120,7 @@ Changelog
 - **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
 - **[IR/IC]** Recompile graphs that use `@MergeContributionsInIr` when a contributed interface or one of its parents gains or loses an accessor.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
+- **[IR/IC]** Fix an `AbstractMethodError` when a graph extension gains an accessor after an unrelated edit with `generateClassesInIr` disabled.
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/IC]** Pick up new bindings in nested binding containers, dynamic graph inputs and containers supplied by another module.
 - **[IR/IC]** Recompile graphs when the type of an injected method parameter changes in another module. Kotlin 2.4.0 and later also detect changes to qualifier arguments.
