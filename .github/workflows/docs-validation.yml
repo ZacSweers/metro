@@ -3,6 +3,10 @@ name: Validate documentation
 
 on:
   workflow_call:
+    inputs:
+      reuse-api:
+        type: boolean
+        default: false
     secrets:
       GRADLE_ENCRYPTION_KEY:
         required: false
@@ -31,8 +35,8 @@ jobs:
           python-version: '3.15'
 
       - parallel:
-          - name: Generate API docs
-            run: ./scripts/generate_docs_dokka.sh
+          - name: Prepare API docs
+            run: ./scripts/generate_docs_dokka.sh ${{ inputs.reuse-api && '--reuse-published' || '' }}
             env:
               GRADLE_OPTS: -Xmx4g # Dokka can be memory intensive, so we increase the heap size
 

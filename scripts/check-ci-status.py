@@ -11,11 +11,16 @@ import sys
 
 
 CI_JOBS = {
-    "compiler": ("compatibility", "shaded-compiler-smoke", "js-box"),
-    "gradle": ("generate-matrix", "core", "functional-compatibility"),
+    "compiler": (),
+    "fixtures": ("generate-matrix", "compatibility"),
+    "js_box": ("js-box",),
+    "shaded": ("shaded-compiler-smoke",),
+    "core": ("core",),
+    "functional": ("generate-matrix", "functional-compatibility"),
     "samples": ("samples",),
     "benchmarks": ("benchmarks",),
-    "idea": ("idea-plugin", "idea-plugin-compatibility"),
+    "idea_tests": ("idea-plugin",),
+    "idea": ("idea-plugin-compatibility",),
     "docs": ("docs",),
 }
 IDE_JOBS = {

@@ -20,7 +20,13 @@ jobs:
     runs-on: ubuntu-slim
     outputs:
       compiler: ${{ steps.changes.outputs.compiler }}
-      gradle: ${{ steps.changes.outputs.gradle }}
+      fixtures: ${{ steps.changes.outputs.fixtures }}
+      js_box: ${{ steps.changes.outputs.js_box }}
+      shaded: ${{ steps.changes.outputs.shaded }}
+      core: ${{ steps.changes.outputs.core }}
+      functional: ${{ steps.changes.outputs.functional }}
+      idea_tests: ${{ steps.changes.outputs.idea_tests }}
+      reuse_api: ${{ steps.changes.outputs.reuse_api }}
       samples: ${{ steps.changes.outputs.samples }}
       benchmarks: ${{ steps.changes.outputs.benchmarks }}
       docs: ${{ steps.changes.outputs.docs }}
@@ -37,6 +43,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.docs == 'true'
     uses: ./.github/workflows/docs-validation.yml
+    with:
+      reuse-api: ${{ needs.changes.outputs.reuse_api == 'true' }}
     secrets:
       GRADLE_ENCRYPTION_KEY: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -74,7 +82,7 @@ jobs:
   generate-matrix:
     name: "⊹ generate compiler matrix ⊹"
     needs: changes
-    if: needs.changes.outputs.gradle == 'true'
+    if: needs.changes.outputs.fixtures == 'true' || needs.changes.outputs.functional == 'true'
     runs-on: ubuntu-slim
     outputs:
       matrix: ${{ steps.generate.outputs.matrix }}
@@ -91,7 +99,7 @@ jobs:
   core:
     name: core artifacts
     needs: changes
-    if: needs.changes.outputs.gradle == 'true'
+    if: needs.changes.outputs.core == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -139,7 +147,7 @@ jobs:
     name: "compiler / ${{ matrix.kotlin-compiler }}"
     runs-on: ubuntu-latest
     needs: [changes, generate-matrix]
-    if: needs.changes.outputs.compiler == 'true'
+    if: needs.changes.outputs.fixtures == 'true'
     timeout-minutes: 40
     strategy:
       matrix: ${{ fromJson(needs.generate-matrix.outputs.matrix) }}
@@ -162,7 +170,7 @@ jobs:
 
       - name: Test compiler
         run: |
-          ./scripts/run-ci-gradle.sh :compiler:test :compiler-tests:test --continue --quiet \
+          ./scripts/run-ci-gradle.sh ${{ needs.changes.outputs.compiler == 'true' && ':compiler:test' || '' }} :compiler-tests:test --continue --quiet \
             '-Pmetro.testCompilerVersion=${{ matrix.kotlin-compiler }}' \
             "-Pmetro.testOmitRedundantMirrors=$METRO_TEST_OMIT_REDUNDANT_MIRRORS" \
             -Pmetro.excludeJsBoxTests \
@@ -192,7 +200,7 @@ jobs:
     name: "functional / ${{ matrix.kotlin-compiler }}"
     runs-on: ubuntu-latest
     needs: [changes, generate-matrix]
-    if: needs.changes.outputs.gradle == 'true'
+    if: needs.changes.outputs.functional == 'true'
     timeout-minutes: 40
     strategy:
       matrix: ${{ fromJson(needs.generate-matrix.outputs.matrix) }}
@@ -266,7 +274,7 @@ jobs:
   shaded-compiler-smoke:
     name: shaded compiler / JDK 21
     needs: changes
-    if: needs.changes.outputs.compiler == 'true'
+    if: needs.changes.outputs.shaded == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -303,6 +311,7 @@ jobs:
             ${{ github.ref != 'refs/heads/main' && '-Dorg.gradle.configuration-cache.read-only=true' || '' }}
 
       - name: Test shaded compiler through Gradle
+        if: needs.changes.outputs.compiler == 'true'
         run: |
           ./scripts/run-ci-gradle.sh :gradle-plugin:functionalTest --quiet \
             -Pmetro.testJavaVersion=21 \
@@ -331,7 +340,7 @@ jobs:
     name: ${{ matrix.suite == 'smoke' && 'web / smoke' || format('js box / {0}', matrix.suite) }}
     runs-on: ubuntu-latest
     needs: [changes, generate-matrix]
-    if: needs.changes.outputs.compiler == 'true'
+    if: needs.changes.outputs.js_box == 'true'
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -375,7 +384,7 @@ jobs:
             -Dorg.gradle.configuration-cache.read-only=true
 
       - name: Run Wasm contribution hint smoke tests
-        if: matrix.suite == 'smoke'
+        if: matrix.suite == 'smoke' && needs.changes.outputs.compiler == 'true'
         run: |
           ./gradlew :gradle-plugin:functionalTest --quiet \
             '-Pmetro.testCompilerVersion=${{ needs.generate-matrix.outputs.latest_kotlin_version }}' \
@@ -465,7 +474,7 @@ jobs:
   idea-plugin:
     name: idea-plugin
     needs: changes
-    if: needs.changes.outputs.idea == 'true'
+    if: needs.changes.outputs.idea_tests == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read

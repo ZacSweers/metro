@@ -29,8 +29,9 @@ DOC_WORKFLOW_PATHS = frozenset(
 )
 
 
-GRADLE = ("gradle", "samples", "benchmarks", "idea", "ide_matrix")
-FULL = ("compiler", *GRADLE)
+IDEA = ("idea_tests", "idea")
+GRADLE = ("core", "functional", "samples", "benchmarks", *IDEA, "ide_matrix")
+FULL = ("compiler", "fixtures", "js_box", "shaded", *GRADLE)
 
 
 def path_routes(path: str) -> tuple[str, ...]:
@@ -42,9 +43,22 @@ def path_routes(path: str) -> tuple[str, ...]:
     if path.endswith(".md") or path.startswith("docs/") or path in DOC_PATHS:
         return ("docs",)
     if path.startswith("idea-plugin/"):
-        return ("idea",)
+        return IDEA
     if path.startswith("ide-integration-tests/"):
-        return ("idea", "ide_matrix")
+        return (*IDEA, "ide_matrix")
+    if path.startswith("gradle-plugin/src/test/"):
+        return ("core",)
+    if path.startswith("gradle-plugin/src/functionalTest/"):
+        return ("functional",)
+    if path.startswith("compiler-tests/src/test/data/"):
+        fixture = path.removeprefix("compiler-tests/src/test/data/")
+        if fixture.startswith("box/"):
+            return ("fixtures", "js_box")
+        if fixture.startswith("diagnostic/ideaParity/"):
+            return ("fixtures", "idea_tests")
+        if fixture.startswith("diagnostic/rich/"):
+            return ("fixtures", "shaded")
+        return ("fixtures",)
     if path.startswith("gradle-plugin/"):
         return GRADLE
     if path.startswith("samples/"):
@@ -62,7 +76,12 @@ def classify_paths(paths: list[str], event_name: str) -> dict[str, bool]:
     else:
         for path in paths:
             selected.update(path_routes(path))
-    return {name: name in selected for name in (*FULL, "docs")}
+    routes = {name: name in selected for name in (*FULL, "docs")}
+    # Dokka includes the root README in the API landing page.
+    routes["reuse_api"] = selected == {"docs"} and all(
+        path.endswith(".md") and path != "README.md" for path in paths
+    )
+    return routes
 
 
 def git(repository: Path, *arguments: str) -> bytes:

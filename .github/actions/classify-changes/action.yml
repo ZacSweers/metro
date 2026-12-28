@@ -13,11 +13,29 @@ inputs:
 
 outputs:
   compiler:
-    description: 'Whether to run compiler tests'
+    description: 'Whether to include legacy compiler and Gradle smoke tests'
     value: ${{ steps.classify.outputs.compiler }}
-  gradle:
-    description: 'Whether to run core and Gradle functional checks'
-    value: ${{ steps.classify.outputs.gradle }}
+  fixtures:
+    description: 'Whether to run compiler fixtures'
+    value: ${{ steps.classify.outputs.fixtures }}
+  js_box:
+    description: 'Whether to run JS box tests'
+    value: ${{ steps.classify.outputs.js_box }}
+  shaded:
+    description: 'Whether to run shaded compiler smoke tests'
+    value: ${{ steps.classify.outputs.shaded }}
+  core:
+    description: 'Whether to run core checks including Gradle plugin unit tests'
+    value: ${{ steps.classify.outputs.core }}
+  functional:
+    description: 'Whether to run Gradle plugin functional tests'
+    value: ${{ steps.classify.outputs.functional }}
+  idea_tests:
+    description: 'Whether to run IDEA plugin unit tests'
+    value: ${{ steps.classify.outputs.idea_tests }}
+  reuse_api:
+    description: 'Whether to reuse published API docs for prose changes'
+    value: ${{ steps.classify.outputs.reuse_api }}
   samples:
     description: 'Whether to run sample checks'
     value: ${{ steps.classify.outputs.samples }}
