@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798491766553,
+  "lastUpdate": 1798498594433,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -33712,6 +33712,62 @@ window.BENCHMARK_DATA = {
             "value": 18335.388,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -8.46%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "3f899f4d~1",
+          "message": "[before] Recompile Hilt consumers when upstream aggregation",
+          "timestamp": "2026-12-28T21:29:17Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/3f899f4d505dd0ee5f9a8a602587efd30365c4be"
+        },
+        "date": 1798498594433,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15759.222,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "3f899f4d505dd0ee5f9a8a602587efd30365c4be",
+          "message": "[after] Recompile Hilt consumers when upstream aggregation",
+          "timestamp": "2026-12-28T21:29:17Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/3f899f4d505dd0ee5f9a8a602587efd30365c4be"
+        },
+        "date": 1798498594434,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15282.45,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -3.03%"
           }
         ]
       }
