@@ -12,9 +12,21 @@ inputs:
     default: ''
 
 outputs:
-  full:
-    description: 'Whether compiler and integration coverage is required'
-    value: ${{ steps.classify.outputs.full }}
+  compiler:
+    description: 'Whether to run compiler tests'
+    value: ${{ steps.classify.outputs.compiler }}
+  gradle:
+    description: 'Whether to run core and Gradle functional checks'
+    value: ${{ steps.classify.outputs.gradle }}
+  samples:
+    description: 'Whether to run sample checks'
+    value: ${{ steps.classify.outputs.samples }}
+  benchmarks:
+    description: 'Whether to run benchmark builds'
+    value: ${{ steps.classify.outputs.benchmarks }}
+  ide_matrix:
+    description: 'Whether to run the broader IDE matrix instead of just the newest IntelliJ'
+    value: ${{ steps.classify.outputs.ide_matrix }}
   docs:
     description: 'Whether documentation validation is required'
     value: ${{ steps.classify.outputs.docs }}

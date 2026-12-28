@@ -2,7 +2,7 @@
 # Copyright (C) 2026 Zac Sweers
 # SPDX-License-Identifier: Apache-2.0
 
-"""Select the newest configured IntelliJ and one Android Studio per IJ branch for PRs."""
+"""Select the newest configured IntelliJ and optionally one Android Studio per IJ branch for PRs."""
 
 import argparse
 import json
@@ -25,7 +25,7 @@ def read_versions(path: Path) -> list[str]:
     return versions
 
 
-def platform_builds() -> tuple[dict[str, str], dict[str, str]]:
+def platform_builds(include_studio: bool) -> tuple[dict[str, str], dict[str, str]]:
     """Resolve marketing versions to IntelliJ platform builds using the official feeds."""
     with urllib.request.urlopen(INTELLIJ_RELEASES_URL, timeout=30) as response:
         intellij_releases = json.load(response)
@@ -34,6 +34,9 @@ def platform_builds() -> tuple[dict[str, str], dict[str, str]]:
         for releases in intellij_releases.values()
         for release in releases
     }
+
+    if not include_studio:
+        return intellij_builds, {}
 
     with urllib.request.urlopen(ANDROID_STUDIO_RELEASES_URL, timeout=30) as response:
         studio_releases = ET.parse(response).getroot()
@@ -78,6 +81,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--event-name", required=True)
     parser.add_argument("--ide", default="")
+    parser.add_argument("--ide-matrix", choices=("true", "false"), default="true")
     parser.add_argument(
         "--versions-file",
         type=Path,
@@ -90,7 +94,12 @@ def main():
     else:
         versions = read_versions(args.versions_file)
         if args.event_name == "pull_request":
-            versions = select_pr_versions(versions, *platform_builds())
+            include_studio = args.ide_matrix == "true"
+            if not include_studio:
+                versions = [entry for entry in versions if entry.startswith("IU:")]
+                if not versions:
+                    parser.error("No IntelliJ versions configured")
+            versions = select_pr_versions(versions, *platform_builds(include_studio))
     print(json.dumps(versions, separators=(",", ":")))
 
 

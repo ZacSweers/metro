@@ -19,7 +19,10 @@ jobs:
     name: Classify changes
     runs-on: ubuntu-slim
     outputs:
-      full: ${{ steps.changes.outputs.full }}
+      compiler: ${{ steps.changes.outputs.compiler }}
+      gradle: ${{ steps.changes.outputs.gradle }}
+      samples: ${{ steps.changes.outputs.samples }}
+      benchmarks: ${{ steps.changes.outputs.benchmarks }}
       docs: ${{ steps.changes.outputs.docs }}
       idea: ${{ steps.changes.outputs.idea }}
     steps:
@@ -71,7 +74,7 @@ jobs:
   generate-matrix:
     name: "⊹ generate compiler matrix ⊹"
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.gradle == 'true'
     runs-on: ubuntu-slim
     outputs:
       matrix: ${{ steps.generate.outputs.matrix }}
@@ -88,7 +91,7 @@ jobs:
   core:
     name: core artifacts
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.gradle == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -136,7 +139,7 @@ jobs:
     name: "compiler / ${{ matrix.kotlin-compiler }}"
     runs-on: ubuntu-latest
     needs: [changes, generate-matrix]
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.compiler == 'true'
     timeout-minutes: 40
     strategy:
       matrix: ${{ fromJson(needs.generate-matrix.outputs.matrix) }}
@@ -189,7 +192,7 @@ jobs:
     name: "functional / ${{ matrix.kotlin-compiler }}"
     runs-on: ubuntu-latest
     needs: [changes, generate-matrix]
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.gradle == 'true'
     timeout-minutes: 40
     strategy:
       matrix: ${{ fromJson(needs.generate-matrix.outputs.matrix) }}
@@ -263,7 +266,7 @@ jobs:
   shaded-compiler-smoke:
     name: shaded compiler / JDK 21
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.compiler == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 40
     permissions:
@@ -328,7 +331,7 @@ jobs:
     name: ${{ matrix.suite == 'smoke' && 'web / smoke' || format('js box / {0}', matrix.suite) }}
     runs-on: ubuntu-latest
     needs: [changes, generate-matrix]
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.compiler == 'true'
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -421,7 +424,7 @@ jobs:
   samples:
     name: samples
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.samples == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -655,7 +658,7 @@ jobs:
 
   benchmarks:
     needs: changes
-    if: needs.changes.outputs.full == 'true'
+    if: needs.changes.outputs.benchmarks == 'true'
     runs-on: ubuntu-latest
 
     steps:

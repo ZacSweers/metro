@@ -10,6 +10,20 @@ import os
 import sys
 
 
+CI_JOBS = {
+    "compiler": ("compatibility", "shaded-compiler-smoke", "js-box"),
+    "gradle": ("generate-matrix", "core", "functional-compatibility"),
+    "samples": ("samples",),
+    "benchmarks": ("benchmarks",),
+    "idea": ("idea-plugin", "idea-plugin-compatibility"),
+    "docs": ("docs",),
+}
+IDE_JOBS = {
+    "idea": ("generate-matrix", "build-metro", "build-idea-plugin", "ide-tests"),
+    "ide_matrix": (),
+}
+
+
 def check_results(needs, workflow, is_main=False):
     """Return failures for missing jobs, failed jobs, and unexpected dependency skips."""
     changes = needs.get("changes", {})
@@ -17,26 +31,18 @@ def check_results(needs, workflow, is_main=False):
         return ["Change classification did not succeed"]
 
     routes = changes.get("outputs", {})
-    if any(routes.get(name) not in ("true", "false") for name in ("full", "docs", "idea")):
+    jobs = {"ci": CI_JOBS, "ide": IDE_JOBS}[workflow]
+    if any(routes.get(name) not in ("true", "false") for name in jobs):
         return ["Change classification returned invalid routes"]
 
     required = {"changes"}
+    for route, names in jobs.items():
+        if routes[route] == "true":
+            required.update(names)
     if workflow == "ci":
         required.add("format")
-        if routes["full"] == "true":
-            required.update(("generate-matrix", "core", "compatibility", "functional-compatibility", "shaded-compiler-smoke",
-                             "js-box", "benchmarks", "samples"))
-        if routes["idea"] == "true":
-            required.update(("idea-plugin", "idea-plugin-compatibility"))
-        if routes["docs"] == "true":
-            required.add("docs")
         if is_main:
             required.add("multiplatform-tests")
-    elif workflow == "ide":
-        if routes["idea"] == "true":
-            required.update(("generate-matrix", "build-metro", "build-idea-plugin", "ide-tests"))
-    else:
-        raise ValueError(f"Unknown workflow: {workflow}")
 
     errors = []
     for name in sorted(required | needs.keys()):

@@ -29,29 +29,40 @@ DOC_WORKFLOW_PATHS = frozenset(
 )
 
 
+GRADLE = ("gradle", "samples", "benchmarks", "idea", "ide_matrix")
+FULL = ("compiler", *GRADLE)
+
+
+def path_routes(path: str) -> tuple[str, ...]:
+    """Select checks for one path so mixed PRs can combine their coverage."""
+    if path in DOC_WORKFLOW_PATHS or path.startswith(("graphs/", "graph-viewer/")):
+        return (*FULL, "docs")
+    if path.startswith("gradle-plugin/src/main/resources/dev/zacsweers/metro/gradle/analysis/"):
+        return (*GRADLE, "docs")
+    if path.endswith(".md") or path.startswith("docs/") or path in DOC_PATHS:
+        return ("docs",)
+    if path.startswith("idea-plugin/"):
+        return ("idea",)
+    if path.startswith("ide-integration-tests/"):
+        return ("idea", "ide_matrix")
+    if path.startswith("gradle-plugin/"):
+        return GRADLE
+    if path.startswith("samples/"):
+        return ("samples",)
+    if path.startswith("benchmark/"):
+        return ("benchmarks",)
+    return FULL
+
+
 def classify_paths(paths: list[str], event_name: str) -> dict[str, bool]:
     """Keep main/manual coverage and combine routes for every changed PR path."""
-    if event_name != "pull_request":
-        return {"full": True, "docs": False, "idea": True}
-
-    full = not paths
-    docs = False
-    idea = False
-    for path in paths:
-        if path in DOC_WORKFLOW_PATHS:
-            # Changes to documentation infrastructure also validate the full CI path.
-            docs = True
-            full = True
-        elif path.startswith(("graphs/", "graph-viewer/")) or path.startswith("gradle-plugin/src/main/resources/dev/zacsweers/metro/gradle/analysis/"):
-            docs = True
-            full = True
-        elif path.endswith(".md") or path.startswith("docs/") or path in DOC_PATHS:
-            docs = True
-        elif path.startswith(("idea-plugin/", "ide-integration-tests/")):
-            idea = True
-        else:
-            full = True
-    return {"full": full, "docs": docs, "idea": full or idea}
+    selected = set()
+    if event_name != "pull_request" or not paths:
+        selected.update(FULL)
+    else:
+        for path in paths:
+            selected.update(path_routes(path))
+    return {name: name in selected for name in (*FULL, "docs")}
 
 
 def git(repository: Path, *arguments: str) -> bytes:
@@ -152,25 +163,16 @@ def render_summary(paths: list[str], event_name: str, routes: dict[str, bool]) -
             "remain selected as a conservative fallback."
         )
     else:
-        reasons = {
-            (True, False, True): "Other changed paths retain full CI and IDEA plugin tests",
-            (True, True, True): "Documentation infrastructure and viewer code select docs validation and full CI",
-            (False, True, False): "Documentation paths select docs validation",
-            (False, False, True): "IDEA plugin paths select IDEA plugin tests and IDE integration tests",
-        }
-        examples = {key: [] for key in reasons}
-        counts = {key: 0 for key in reasons}
+        examples = {}
+        counts = {}
         for path in paths:
-            # Derive each explanation from the same rules that selected the jobs.
-            route = classify_paths([path], event_name)
-            key = (route["full"], route["docs"], route["idea"])
-            counts[key] += 1
-            if len(examples[key]) < 5:
-                examples[key].append(path)
-        for key, reason in reasons.items():
-            count = counts[key]
-            if count == 0:
-                continue
+            key = path_routes(path)
+            counts[key] = counts.get(key, 0) + 1
+            group = examples.setdefault(key, [])
+            if len(group) < 5:
+                group.append(path)
+        for key, count in counts.items():
+            reason = "Selected checks: " + ", ".join(key)
             noun = "path" if count == 1 else "paths"
             lines.extend([f"{reason} ({count} changed {noun}).", ""])
             lines.extend(f"- {summary_code(path)}" for path in examples[key])
