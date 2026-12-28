@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.gradle.incremental
 
+import com.autonomousapps.kit.GradleBuilder.build
 import com.autonomousapps.kit.GradleProject
 import com.autonomousapps.kit.gradle.Dependency
 import com.google.common.truth.Truth.assertThat
@@ -21,6 +22,24 @@ import org.junit.Test
  */
 class HiltAggregatedDepsICTests :
   BaseIncrementalCompilationTest(KmpTarget.JVM, requiresMultiplatformIc = false) {
+
+  @Test
+  fun onlyAutomaticDiscoveryRegistersHiltTransforms() {
+    val fixture = HiltMarkersProject()
+    val root = fixture.gradleProject.rootDir
+
+    fun transforms(body: String): String {
+      fixture.configureHilt(body)
+      return build(root, ":artifactTransforms", "--console=plain").output
+    }
+
+    assertThat(transforms("enabled.set(false)")).doesNotContain("metro-hilt-markers")
+    assertThat(transforms("enableArtifactTransforms.set(false)"))
+      .doesNotContain("metro-hilt-markers")
+    assertThat(transforms("""declarations("test.InitialEntryPoint")"""))
+      .doesNotContain("metro-hilt-markers")
+    assertThat(transforms("")).contains("metro-hilt-markers")
+  }
 
   @Test
   fun restoringMissingComponentUpdatesAutomaticGraph() {

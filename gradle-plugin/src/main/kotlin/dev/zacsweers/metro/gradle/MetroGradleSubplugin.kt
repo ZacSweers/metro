@@ -11,12 +11,14 @@ import javax.inject.Inject
 import org.gradle.api.JavaVersion
 import org.gradle.api.Project
 import org.gradle.api.file.Directory
+import org.gradle.api.file.FileCollection
 import org.gradle.api.problems.ProblemGroup
 import org.gradle.api.problems.ProblemId
 import org.gradle.api.problems.Problems
 import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.CompileClasspathNormalizer
 import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskInputs
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -51,10 +53,10 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
   }
 
   private val problemReporter = problems.reporter
+  private var hiltTransformsRegistered = false
 
   @OptIn(ExperimentalBuildToolsApi::class, ExperimentalKotlinGradlePluginApi::class)
   override fun apply(target: Project) {
-    target.registerHiltMarkerTransforms()
     val compilerVersionProvider =
       target.kotlinExtension.compilerVersion
         .map { KotlinToolingVersion(it) }
@@ -297,53 +299,9 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
     if (isJvmTarget) {
       registerHiddenDependencyTasks(project, extension, kotlinCompilation)
 
-      // Only automatic discovery needs to detect markers the graph has never seen.
-      val hilt = extension.interop.hilt
-      val hiltEnabled = extension.enabled.zip(hilt.enabled) { metro, enabled -> metro && enabled }
-      val discoverMarkers =
-        hiltEnabled.zip(hilt.automaticDiscovery) { enabled, automatic -> enabled && automatic }
-      kotlinCompilation.compileTaskProvider.configure { task ->
-        val libraries = (task as KotlinCompileTool).libraries
-        val empty = project.files()
-        val classpath =
-          project.files(
-            discoverMarkers.map { discover ->
-              if (discover) {
-                libraries
-              } else {
-                empty
-              }
-            },
-          )
-
-        val markers = project.hiltMarkers(classpath)
-        task.inputs
-          .files(markers)
-          .withPropertyName("metroHiltMarkers")
-          .withPathSensitivity(PathSensitivity.NONE)
-
-        if (kotlinVersion < KotlinVersions.kotlin240) {
-          // Kotlin 2.3 misses changes to qualifier arguments on a wrapped entry point.
-          // Explicit selection skips transforms, so any selected name could have a wrapper.
-          val selected =
-            hiltEnabled.zip(hilt.names) { enabled, names -> enabled && names.isNotEmpty() }
-
-          // A filter runs after the producer. Mapping markers.elements here can freeze an empty
-          // artifact view when Gradle stores the configuration cache before the first compilation.
-          val wrapped = classpath.filter { markers.any { it.name == HILT_WRAPPER_MARKERS } }
-          val upstream = selected.map {
-            if (it) {
-              libraries
-            } else {
-              wrapped
-            }
-          }
-
-          task.inputs
-            .files(upstream)
-            .withPropertyName("metroLegacyHiltClasspath")
-            .withNormalizer(CompileClasspathNormalizer::class.java)
-        }
+      // KGP can apply the compiler plugin before the build's afterEvaluate actions enable Hilt.
+      project.afterEvaluate {
+        configureHiltInputs(kotlinCompilation, extension, kotlinVersion)
       }
     }
 
@@ -413,6 +371,67 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
           )
         }
       }
+  }
+
+  private fun configureHiltInputs(
+    compilation: KotlinCompilation<*>,
+    extension: MetroPluginExtension,
+    kotlinVersion: KotlinToolingVersion,
+  ) {
+    // Keep the compiler options and task inputs in sync if a plugin tries to change modes later.
+    val hilt = extension.interop.hilt
+    hilt.enabled.finalizeValue()
+    if (!hilt.enabled.get()) {
+      return
+    }
+
+    extension.enabled.finalizeValue()
+    if (!extension.enabled.get()) {
+      return
+    }
+
+    hilt.enableArtifactTransforms.finalizeValue()
+    hilt.automaticDiscovery.finalizeValue()
+    val legacy = kotlinVersion < KotlinVersions.kotlin240
+    if (!hilt.automaticDiscovery.get()) {
+      // Without transforms, any explicitly selected name could have a wrapper.
+      if (legacy && hilt.names.get().isNotEmpty()) {
+        compilation.compileTaskProvider.configure { task ->
+          task.inputs.trackLegacyHiltClasspath((task as KotlinCompileTool).libraries)
+        }
+      }
+      return
+    }
+
+    val project = compilation.target.project
+    if (!hiltTransformsRegistered) {
+      project.registerHiltMarkerTransforms()
+      hiltTransformsRegistered = true
+    }
+
+    // Only automatic discovery needs to detect markers the graph has never seen.
+    compilation.compileTaskProvider.configure { task ->
+      val libraries = (task as KotlinCompileTool).libraries
+      val markers = project.hiltMarkers(libraries)
+      task.inputs
+        .files(markers)
+        .withPropertyName("metroHiltMarkers")
+        .withPathSensitivity(PathSensitivity.NONE)
+
+      if (legacy) {
+        // A filter runs after the producer. Mapping markers.elements can freeze an empty
+        // artifact view when Gradle stores the configuration cache before the first compilation.
+        val wrapped = libraries.filter { markers.any { it.name == HILT_WRAPPER_MARKERS } }
+        task.inputs.trackLegacyHiltClasspath(wrapped)
+      }
+    }
+  }
+
+  // Kotlin 2.3 misses changes to qualifier arguments on a wrapped entry point.
+  private fun TaskInputs.trackLegacyHiltClasspath(libraries: FileCollection) {
+    files(libraries)
+      .withPropertyName("metroLegacyHiltClasspath")
+      .withNormalizer(CompileClasspathNormalizer::class.java)
   }
 
   /** Keeps each report chain's compilation dependencies and output files together. */
