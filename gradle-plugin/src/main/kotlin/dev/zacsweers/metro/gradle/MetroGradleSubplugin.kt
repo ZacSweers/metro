@@ -376,18 +376,14 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
   ) {
     // Keep the compiler options and task inputs in sync if a plugin tries to change modes later.
     val hilt = extension.interop.hilt
-    hilt.enabled.finalizeValue()
     if (!hilt.enabled.get()) {
       return
     }
 
-    extension.enabled.finalizeValue()
     if (!extension.enabled.get()) {
       return
     }
 
-    hilt.enableArtifactTransforms.finalizeValue()
-    hilt.automaticDiscovery.finalizeValue()
     if (!hilt.automaticDiscovery.get()) {
       return
     }
