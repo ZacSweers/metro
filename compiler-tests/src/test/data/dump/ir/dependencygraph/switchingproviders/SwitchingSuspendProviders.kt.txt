@@ -462,7 +462,7 @@ interface AppGraph {
 
     private fun init() {
       <this>.#dispatcher = SwitchingProvider(graph = <this>)
-      <this>.#suspendDispatcher = SwitchingSuspendProvider<Any?>(graph = <this>, id = -1)
+      <this>.#suspendDispatcher = SwitchingSuspendProvider<SharedUnscopedSuspendValue>(graph = <this>, id = 1)
     }
 
     private fun init2() {
@@ -471,7 +471,7 @@ interface AppGraph {
     }
 
     private fun init3() {
-      <this>.#sharedUnscopedSuspendValueSuspendProvider = SwitchingSuspendProvider<SharedUnscopedSuspendValue>(graph = <this>, id = 1)
+      <this>.#sharedUnscopedSuspendValueSuspendProvider = <this>.#suspendDispatcher /*as SuspendProvider<SharedUnscopedSuspendValue> */
       <this>.#synchronousScopedProvider = switchingProvider<SynchronousScoped>(dispatcher = <this>.#dispatcher, id = 0)
     }
 

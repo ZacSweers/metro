@@ -30,8 +30,9 @@ fun box(): String = runBlocking {
   "OK"
 }
 
-// Neither the unscoped request nor the suspend token gives the client a second scoped peer.
+// The request dispatches calls from the client cache. The suspend token has its own switch.
 // @AppGraph$Impl.class:
-// 2 NEW AppGraph\$Impl\$SwitchingProvider
+// 1 NEW AppGraph\$Impl\$SwitchingProvider
 // 1 NEW AppGraph\$Impl\$SwitchingSuspendProvider
-// 0 INVOKE.*\.switchingProvider
+// 1 INVOKE(STATIC|VIRTUAL) dev/zacsweers/metro/internal/DoubleCheck(\$Companion)?\.switchingProvider
+// 0 INVOKE.*SuspendDoubleCheck.*\.switchingProvider

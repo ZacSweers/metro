@@ -333,6 +333,8 @@ With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:function-chunk
 
 Metro multiplies `statements-per-init-fun`, [`multibinding-chunk-size`](#multibinding-chunk-size), [`multibinding-getter-threshold`](#multibinding-getter-threshold) and the inline binding depth limit by this factor and rounds down. Disabled chunking stays disabled.
 
+Lower `max-inline-binding-size` to split binding expressions into smaller getters. The factor scales this target (default `128` calls on JVM and Android, disabled elsewhere by default).
+
 ### `multibinding-chunk-size`
 
 On all targets, Metro splits map and set builders into helper methods when the number of entries exceeds `multibinding-chunk-size`. The default is `64`. For a map with 65 entries, one method adds the first 64 entries and a second adds the last entry to the same builder. Each `@ElementsIntoSet` collection counts as one entry.
