@@ -37,10 +37,16 @@ public fun interface SwitchingProvider {
  * the provider so both requests see the same value.
  */
 internal class DoubleCheckSwitchingProvider<T>(dispatcher: SwitchingProvider, private val id: Int) :
-  MemoizingProvider<T, SwitchingProvider>(dispatcher) {
+  MemoizingProvider<T>() {
+  private var dispatcher: SwitchingProvider? = dispatcher
+
   override val value: T
-    get() = getOrInitialize { dispatcher ->
-      @Suppress("UNCHECKED_CAST")
-      dispatcher(id) as T
-    }
+    get() =
+      getOrInitialize(
+        {
+          @Suppress("UNCHECKED_CAST")
+          dispatcher!!.invoke(id) as T
+        },
+        { dispatcher = null },
+      )
 }
