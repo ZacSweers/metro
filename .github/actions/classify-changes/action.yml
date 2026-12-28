@@ -12,9 +12,39 @@ inputs:
     default: ''
 
 outputs:
-  full:
-    description: 'Whether compiler and integration coverage is required'
-    value: ${{ steps.classify.outputs.full }}
+  compiler:
+    description: 'Whether to include legacy compiler and Gradle smoke tests'
+    value: ${{ steps.classify.outputs.compiler }}
+  fixtures:
+    description: 'Whether to run compiler fixtures'
+    value: ${{ steps.classify.outputs.fixtures }}
+  js_box:
+    description: 'Whether to run JS box tests'
+    value: ${{ steps.classify.outputs.js_box }}
+  shaded:
+    description: 'Whether to run shaded compiler smoke tests'
+    value: ${{ steps.classify.outputs.shaded }}
+  core:
+    description: 'Whether to run core checks including Gradle plugin unit tests'
+    value: ${{ steps.classify.outputs.core }}
+  functional:
+    description: 'Whether to run Gradle plugin functional tests'
+    value: ${{ steps.classify.outputs.functional }}
+  idea_tests:
+    description: 'Whether to run IDEA plugin unit tests'
+    value: ${{ steps.classify.outputs.idea_tests }}
+  reuse_api:
+    description: 'Whether to reuse published API docs for prose changes'
+    value: ${{ steps.classify.outputs.reuse_api }}
+  samples:
+    description: 'Whether to run sample checks'
+    value: ${{ steps.classify.outputs.samples }}
+  benchmarks:
+    description: 'Whether to run benchmark builds'
+    value: ${{ steps.classify.outputs.benchmarks }}
+  ide_matrix:
+    description: 'Whether to run the broader IDE matrix instead of just the newest IntelliJ'
+    value: ${{ steps.classify.outputs.ide_matrix }}
   docs:
     description: 'Whether documentation validation is required'
     value: ${{ steps.classify.outputs.docs }}
