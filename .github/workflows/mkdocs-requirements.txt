@@ -29,7 +29,7 @@ mkdocs-git-revision-date-localized-plugin==1.7.2
 PyYAML==6.0.5
 repackage==0.7.3
 six==1.17.0
-termcolor==3.3.0
+termcolor==3.4.0
 tornado==6.6.2
 
 # Imaging dependencies for mkdocs-material social plugin
