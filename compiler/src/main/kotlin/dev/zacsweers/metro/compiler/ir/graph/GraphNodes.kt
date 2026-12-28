@@ -1408,9 +1408,19 @@ internal class GraphNodes(
           val declaration = resolvedContainer.ir
           // The factory's dispatch receiver must match the implemented graph type.
           // Use the same type arguments when calling the factory creator.
+          // A provider inherited from Base<A> needs the graph's actual Base<List<T>> receiver.
+          // Explicitly included containers already have their own argument substitutions.
+          val supertype =
+            if (
+              declaration.typeParameters.isNotEmpty() &&
+                resolvedContainer !in resolvedBindingContainers
+            ) {
+              supertypes.firstOrNull { it.classOrNull == declaration.symbol }
+            } else {
+              null
+            }
           val container =
-            if (declaration == graphDeclaration && declaration.typeParameters.isNotEmpty()) {
-              val supertype = supertypes.first { it.classOrNull == declaration.symbol }
+            if (supertype != null) {
               resolvedContainer.withTypeSubstitution(declaration.deepRemapperFor(supertype))
             } else {
               resolvedContainer

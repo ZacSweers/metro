@@ -172,9 +172,9 @@
     "dynamicBindings": 0,
     "graphPrivateKeys": 0,
     "publishedBindsKeys": 0,
-    "populatedKeys": 5,
-    "validatedKeys": 5,
-    "reachableKeys": 5,
+    "populatedKeys": 4,
+    "validatedKeys": 4,
+    "reachableKeys": 4,
     "deferredKeys": 0,
     "unusedInputs": 0,
     "providerProperties": 0,
@@ -209,22 +209,6 @@
       "declaration": "AppGraph"
     },
     {
-      "key": "AppGraph.Impl",
-      "renderedKey": "AppGraph.Impl",
-      "bindingKind": "Alias",
-      "isScoped": false,
-      "nameHint": "Impl",
-      "dependencies": [
-        {
-          "key": "AppGraph",
-          "renderedKey": "AppGraph",
-          "hasDefault": false
-        }
-      ],
-      "isSynthetic": true,
-      "aliasTarget": "AppGraph"
-    },
-    {
       "key": "FirstParentConsumer",
       "renderedKey": "FirstParentConsumer",
       "bindingKind": "ConstructorInjected",
@@ -247,14 +231,14 @@
       "isScoped": false,
       "nameHint": "ChildGraphImplParentValue",
       "graphDependency": {
-        "ownerKey": "AppGraph.Impl",
+        "ownerKey": "AppGraph",
         "ownerGraph": "AppGraph",
         "fromParent": true
       },
       "dependencies": [
         {
-          "key": "AppGraph.Impl",
-          "renderedKey": "AppGraph.Impl",
+          "key": "AppGraph",
+          "renderedKey": "AppGraph",
           "hasDefault": false
         }
       ],
@@ -332,34 +316,6 @@
         "hasDefault": false,
         "isOptional": false,
         "renderedKey": "AppGraph"
-      },
-      "details": [
-        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
-      ]
-    },
-    {
-      "context": {
-        "id": "8:AppGraph|28:AppGraph.Impl.ChildGraphImpl",
-        "label": "AppGraph -> AppGraph.Impl.ChildGraphImpl"
-      },
-      "phase": "lookup",
-      "outcome": "selected",
-      "candidates": [
-        {
-          "id": "13:AppGraph.Impl|9:generated",
-          "key": "AppGraph.Impl",
-          "status": "selected",
-          "reason": "selected_generated",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "AppGraph.Impl"
-        }
-      ],
-      "request": {
-        "key": "AppGraph.Impl",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "AppGraph.Impl"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
