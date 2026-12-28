@@ -66,6 +66,7 @@ Changelog
 - **[FIR]** Fix a compiler crash when a class inherits injected members from a generic ancestor.
 - **[FIR/Circuit]** Report duplicate Circuit factory names when `generateClassesInIr` is enabled.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
+- **[FIR/IR]** Fix a duplicate JVM signature for `@Inject fun members()`.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.

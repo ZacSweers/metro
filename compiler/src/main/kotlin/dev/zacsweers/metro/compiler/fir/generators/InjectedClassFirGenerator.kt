@@ -66,6 +66,7 @@ import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
 import org.jetbrains.kotlin.fir.extensions.NestedClassGenerationContext
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
+import org.jetbrains.kotlin.fir.moduleData
 import org.jetbrains.kotlin.fir.plugin.createCompanionObject
 import org.jetbrains.kotlin.fir.plugin.createConstructor
 import org.jetbrains.kotlin.fir.plugin.createDefaultPrivateConstructor
@@ -93,6 +94,7 @@ import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames
+import org.jetbrains.kotlin.platform.jvm.isJvm
 import org.jetbrains.kotlin.types.ConstantValueKind
 
 /** Generates factory and membersinjector declarations for `@Inject`-annotated classes. */
@@ -329,7 +331,8 @@ internal class InjectedClassFirGenerator(session: FirSession) :
         }
       }
 
-      val helperNames = MemberInjectorNames()
+      val helperNames =
+        MemberInjectorNames(session.metroFirBuiltIns.options, session.moduleData.platform.isJvm())
       val members = LinkedHashMap<Name, List<MetroFirValueParameter>>()
       classSymbol
         .callableDeclarations(
@@ -381,7 +384,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
                 } else {
                   return@forEach
                 }
-              members[helperNames.allocate(propertyName)] = listOf(param)
+              members[helperNames.allocate(propertyName, 1)] = listOf(param)
             }
             is FirNamedFunctionSymbol -> {
               val params =
@@ -392,7 +395,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
                     name = parameterNameAllocator.newName(it.name),
                   )
                 }
-              members[helperNames.allocate(injectedMember.name)] = params
+              members[helperNames.allocate(injectedMember.name, params.size)] = params
             }
             // Handle injected fields from java supertypes (i.e. Dagger-processed)
             is FirFieldSymbol -> {
@@ -418,7 +421,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
                   symbol = injectedMember,
                   name = parameterNameAllocator.newName(propertyName),
                 )
-              members[helperNames.allocate(propertyName)] = listOf(param)
+              members[helperNames.allocate(propertyName, 1)] = listOf(param)
             }
           }
         }
