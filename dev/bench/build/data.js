@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798499122883,
+  "lastUpdate": 1798502382238,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -33824,6 +33824,62 @@ window.BENCHMARK_DATA = {
             "value": 17863.688000000002,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -1.29%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "da89dcdc~1",
+          "message": "[before] Prototype IndexedBindingCache for scoped bindings ",
+          "timestamp": "2026-12-28T18:05:50-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/da89dcdc2105a89d72ee17ebad8fab86f0963381"
+        },
+        "date": 1798502382238,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13592.601999999999,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "da89dcdc2105a89d72ee17ebad8fab86f0963381",
+          "message": "[after] Prototype IndexedBindingCache for scoped bindings ",
+          "timestamp": "2026-12-28T18:05:50-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/da89dcdc2105a89d72ee17ebad8fab86f0963381"
+        },
+        "date": 1798502382239,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 12510.333999999999,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -7.96%"
           }
         ]
       }
