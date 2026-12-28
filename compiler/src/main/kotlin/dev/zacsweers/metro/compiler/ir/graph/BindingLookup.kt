@@ -1854,10 +1854,12 @@ internal class BindingLookup(
 
       if (contextKey.hasDefault) {
         // The class can gain or lose a binding even when the graph currently uses the default.
-        irClass.classId?.let { trackClassLookup(sourceGraph, it) }
+        val classId = irClass.classId
+        classId?.let { trackClassLookup(sourceGraph, it) }
 
-        // A class lookup alone can miss a change to a qualifier argument, such as @Named's value.
-        if (isQualifiedRequest) {
+        // Keep the file link when a class lookup could miss a change to @Named's value.
+        val tracksQualifier = classId != null && context.icCapabilities.canTrackJvmClassAnnotations
+        if (isQualifiedRequest && !tracksQualifier) {
           linkDeclarationsInCompilation(irClass, sourceGraph)
         }
       }

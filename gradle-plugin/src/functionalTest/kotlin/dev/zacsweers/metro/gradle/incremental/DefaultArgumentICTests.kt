@@ -5,7 +5,10 @@ package dev.zacsweers.metro.gradle.incremental
 import com.autonomousapps.kit.gradle.Dependency
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.gradle.KmpTarget
+import dev.zacsweers.metro.gradle.KotlinToolingVersion
 import dev.zacsweers.metro.gradle.MetroProject
+import dev.zacsweers.metro.gradle.getTestCompilerToolingVersion
+import dev.zacsweers.metro.gradle.getTestOmitRedundantMirrorsOverride
 import dev.zacsweers.metro.gradle.invokeMain
 import org.junit.Test
 
@@ -42,6 +45,16 @@ class DefaultArgumentICTests :
   }
 
   @Test
+  fun qualifiedDefaultTracksQualifierChangesAfterPrivateBodyEdit() {
+    checkDefaultArgument(
+      acrossModules = false,
+      qualifier = """@Named("selected")""",
+      initialAnnotations = """@Named("rejected") @Inject""",
+      editPrivateBody = true,
+    )
+  }
+
+  @Test
   fun addingBinaryRetainedQualifierToInjectableClassReplacesDefaultArgument() {
     checkDefaultArgument(
       acrossModules = false,
@@ -71,6 +84,7 @@ class DefaultArgumentICTests :
     initialAnnotations: String = "",
     qualifierDeclaration: String = "",
     objectBinding: Boolean = false,
+    editPrivateBody: Boolean = false,
   ) {
     val declaration =
       if (objectBinding) {
@@ -98,7 +112,15 @@ class DefaultArgumentICTests :
           additionalGradleProperties =
             listOf("kotlin.build.report.output=file", "org.gradle.caching=false"),
         ) {
-        private val service = source(serviceBefore, "Service")
+        private val service =
+          source(
+            if (editPrivateBody) {
+              "$serviceBefore { private fun value() = 1 }"
+            } else {
+              serviceBefore
+            },
+            "Service",
+          )
         private val consumer =
           source(
             """
@@ -148,22 +170,36 @@ class DefaultArgumentICTests :
         project.rootDir
       }
     val file = producer.resolve("src/main/kotlin/test/Service.kt")
-    val original = file.readText()
-    val injectable = original.replace(serviceBefore, serviceAfter)
     val reports = project.rootDir.resolve("build/reports/kotlin-build")
 
-    fun recompile(usesDefault: Boolean) {
+    fun recompile(usesDefault: Boolean, expectGraph: Boolean = true) {
       val previous = reports.listFiles().orEmpty().toSet()
       project.compileKotlin(task = ":compileKotlin")
       assertThat(project.invokeMain<Boolean>("test.AppGraphKt", target = null))
         .isEqualTo(usesDefault)
 
       val report = reports.listFiles().orEmpty().single { it !in previous }
-      assertThat(compiledSourceNames(report, ":compileKotlin")).contains("AppGraph.kt")
+      val compiled = compiledSourceNames(report, ":compileKotlin")
+      if (expectGraph) {
+        assertThat(compiled).contains("AppGraph.kt")
+      } else {
+        assertThat(compiled).containsExactly("Service.kt")
+      }
+
       assertThat(report.readText()).doesNotContain("Non-incremental compilation will be performed")
       assertThat(report.readText()).doesNotContain("IC_FAILED_TO_COMPILE_INCREMENTALLY")
     }
 
+    if (editPrivateBody) {
+      file.writeText(file.readText().replace("value() = 1", "value() = 2"))
+      val usesFileLink =
+        getTestOmitRedundantMirrorsOverride() == false ||
+          getTestCompilerToolingVersion() < KotlinToolingVersion("2.4.20-dev-6138")
+      recompile(usesDefault = true, expectGraph = usesFileLink)
+    }
+
+    val original = file.readText()
+    val injectable = original.replace(serviceBefore, serviceAfter)
     file.writeText(injectable)
     recompile(usesDefault = false)
 
