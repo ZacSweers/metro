@@ -171,6 +171,7 @@ Changelog
 - **[Compiler]** If a script reads metadata dumps, update it to use paths such as `graph-metadata/org/example/AppGraph.kt`. Read accessor names from the JSON report. The raw dump no longer lists them.
 - Test IntelliJ IDEA `2025.3.6.4`, `2026.1.5.3`, `2026.2.6`, `2026.2.7`, `2026.3.1`, and `2026.3.2`.
 - Test Android Studio Rabbit 3, Rabbit 3 Patch 1, Stingray 1 RC 1, and Stingray 2 Canary 1.
+- Metro now compiles Android modules against Android SDK 37.1.
 
 ### Contributors
 
