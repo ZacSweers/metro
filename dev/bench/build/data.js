@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798419929164,
+  "lastUpdate": 1798422780702,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32704,6 +32704,62 @@ window.BENCHMARK_DATA = {
             "value": 21609.603,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +1.30%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "abe91d22~1",
+          "message": "[before] Chunk cycle delegate initialization (#3367)",
+          "timestamp": "2026-12-27T23:46:56Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/abe91d22814fe8c80f82ca690d359af4429d1a6f"
+        },
+        "date": 1798422780702,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 18177.715,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "abe91d22814fe8c80f82ca690d359af4429d1a6f",
+          "message": "[after] Chunk cycle delegate initialization (#3367)",
+          "timestamp": "2026-12-27T23:46:56Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/abe91d22814fe8c80f82ca690d359af4429d1a6f"
+        },
+        "date": 1798422780703,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 17739.534,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -2.41%"
           }
         ]
       }
