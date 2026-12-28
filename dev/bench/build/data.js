@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798491613172,
+  "lastUpdate": 1798491766553,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -33656,6 +33656,62 @@ window.BENCHMARK_DATA = {
             "value": 13511.448,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +0.31%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "9e38c101~1",
+          "message": "[before] Skip the FIR graph extension scan when no plugin c",
+          "timestamp": "2026-12-28T14:57:35-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/9e38c1012d2551ba43b0d2468e418f3401b7e16c"
+        },
+        "date": 1798491766553,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20029.263,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "9e38c1012d2551ba43b0d2468e418f3401b7e16c",
+          "message": "[after] Skip the FIR graph extension scan when no plugin c",
+          "timestamp": "2026-12-28T14:57:35-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/9e38c1012d2551ba43b0d2468e418f3401b7e16c"
+        },
+        "date": 1798491766554,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 18335.388,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -8.46%"
           }
         ]
       }
