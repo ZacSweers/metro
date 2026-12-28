@@ -1,6 +1,8 @@
 // Copyright (C) 2025 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
+import dev.zacsweers.metro.gradle.DelicateMetroGradleApi
 import dev.zacsweers.metro.gradle.ExperimentalMetroGradleApi
+import dev.zacsweers.metro.gradle.RequiresIdeSupport
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
@@ -11,9 +13,9 @@ plugins {
   id("dev.zacsweers.metro")
 }
 
-@OptIn(ExperimentalMetroGradleApi::class)
 metro {
-  enableCircuitCodegen.set(true)
+  @OptIn(ExperimentalMetroGradleApi::class) enableCircuitCodegen.set(true)
+  @OptIn(DelicateMetroGradleApi::class, RequiresIdeSupport::class)
   enableTopLevelFunctionInjection.set(true)
 }
 
