@@ -28,6 +28,4 @@ internal object CircuitOrigins {
   val IrFactoryConstructor = IrDeclarationOrigin.GeneratedByPlugin(FactoryConstructor)
   val IrSerializerRegistrationConstructor =
     IrDeclarationOrigin.GeneratedByPlugin(SerializerRegistrationConstructor)
-  val IrSerializerRegistrationFunction =
-    IrDeclarationOrigin.GeneratedByPlugin(SerializerRegistrationFunction)
 }

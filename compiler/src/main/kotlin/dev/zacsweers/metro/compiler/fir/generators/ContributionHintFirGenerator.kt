@@ -28,6 +28,8 @@ import org.jetbrains.kotlin.fir.extensions.ExperimentalTopLevelDeclarationsGener
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationGenerationExtension
 import org.jetbrains.kotlin.fir.extensions.FirDeclarationPredicateRegistrar
 import org.jetbrains.kotlin.fir.extensions.MemberGenerationContext
+import org.jetbrains.kotlin.fir.extensions.declarationGenerators
+import org.jetbrains.kotlin.fir.extensions.extensionService
 import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.scopes.getSingleClassifier
@@ -37,6 +39,9 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.FqName
+
+private const val SERIALIZATION_GENERATOR =
+  "org.jetbrains.kotlinx.serialization.compiler.fir.SerializationFirResolveExtension"
 
 /**
  * Generates hint marker functions in FIR for classes with contributing annotations.
@@ -48,6 +53,7 @@ import org.jetbrains.kotlin.name.FqName
 internal class ContributionHintFirGenerator(
   session: FirSession,
   private val externalHintExtensions: List<FirContributionHintProvider>,
+  private val hasMetroExtensionGenerators: Boolean,
 ) : FirDeclarationGenerationExtension(session) {
 
   private fun contributedClassSymbols(): List<FirClassSymbol<*>> {
@@ -56,25 +62,45 @@ internal class ContributionHintFirGenerator(
         session.predicates.contributesAnnotationPredicate,
       )
 
-    // Other plugins can generate contributed factories inside source graph extensions.
-    val nestedGraphExtensionFactories =
-      session.predicateBasedProvider
-        .getSymbolsByPredicate(session.predicates.graphExtensionPredicate)
-        .filterIsInstance<FirClassSymbol<*>>()
-        .flatMap { graphExtension ->
-          val memberScope = graphExtension.declaredMemberScope(session, memberRequiredPhase = null)
-          memberScope.getClassifierNames().mapNotNull { name ->
-            memberScope.getSingleClassifier(name) as? FirClassSymbol<*>
-          }
-        }
-        .filter { nestedClass ->
-          nestedClass.annotationsIn(session, session.classIds.allContributesAnnotations).any()
-        }
-
-    return (contributedClasses + nestedGraphExtensionFactories)
+    return (contributedClasses + nestedGraphExtensionFactories())
       .filterIsInstance<FirClassSymbol<*>>()
       .filterNot { it.visibility(session) == Visibilities.Private }
       .distinct()
+  }
+
+  private fun nestedGraphExtensionFactories(): List<FirClassSymbol<*>> {
+    // The contribution predicate finds source factories but can miss generated nested factories.
+    if (!hasMetroExtensionGenerators && !hasOtherFirGenerators()) {
+      return emptyList()
+    }
+
+    return session.predicateBasedProvider
+      .getSymbolsByPredicate(session.predicates.graphExtensionPredicate)
+      .filterIsInstance<FirClassSymbol<*>>()
+      .flatMap { graphExtension ->
+        val memberScope = graphExtension.declaredMemberScope(session, memberRequiredPhase = null)
+        memberScope.getClassifierNames().mapNotNull { name ->
+          memberScope.getSingleClassifier(name) as? FirClassSymbol<*>
+        }
+      }
+      .filter { nestedClass ->
+        nestedClass.annotationsIn(session, session.classIds.allContributesAnnotations).any()
+      }
+  }
+
+  private fun hasOtherFirGenerators(): Boolean {
+    // Metro registers its composite and, on newer compilers, a shared companion generator.
+    val metroGeneratorCount =
+      if (session.compatContext.supportsSharedCompanions) {
+        2
+      } else {
+        1
+      }
+
+    // Serialization generates serializers and companions.
+    // An exact match keeps the scan if Kotlin renames the generator or adds another one.
+    val generators = session.extensionService.declarationGenerators
+    return generators.count { it.javaClass.name != SERIALIZATION_GENERATOR } != metroGeneratorCount
   }
 
   /**

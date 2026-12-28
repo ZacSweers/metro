@@ -1824,7 +1824,13 @@ internal class IrBindingGraph(
           binding
         }
       if (source?.isDirectMap == true) {
-        directMaps[binding.typeKey] = source
+        // Check child requests against the declaration behind a parent token.
+        directMaps[binding.typeKey] =
+          if (source is IrBinding.GraphDependency && source.token != null) {
+            mapKeySourceOf(source) ?: source
+          } else {
+            source
+          }
       }
 
       if (suspendProvidersEnabled) {

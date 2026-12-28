@@ -43,12 +43,42 @@ internal inline fun <reified T : Any> Any.expectAsOrNull(): T? {
 }
 
 /** FIR and IR allocate one helper name per injected member in declaration order. */
-internal class MemberInjectorNames {
+internal class MemberInjectorNames(options: MetroOptions, isJvm: Boolean) {
+  private val mode = options.companionMode
+  private val jvmStatic = isJvm && options.generateStaticAnnotations
+
   // The inject prefix keeps generated names clear of Kotlin keywords.
   private val allocator =
     NameAllocator(preallocateKeywords = false, mode = NameAllocator.Mode.COUNT)
 
-  fun allocate(member: Name): Name = allocator.newName("inject${member.capitalizeUS()}").asName()
+  fun allocate(member: Name, parameterCount: Int): Name {
+    val name = allocator.newName("inject${member.capitalizeUS()}").asName()
+    val staticName = receiverlessInjectHelperName(name, parameterCount)
+    return when {
+      // Keep companion-block names stable. Compatibility mode names its bridge separately.
+      mode.usesStaticHelpers -> staticName
+      mode.addsStaticHelperBridges -> name
+      // Reserve a renamed JVM helper in case another member is named members_().
+      jvmStatic && staticName != name -> allocator.newName(staticName)
+      else -> name
+    }
+  }
+}
+
+/**
+ * Names a receiverless helper or the static bridge Kotlin generates for `@JvmStatic`.
+ *
+ * A no-arg `members()` function would get `injectMembers(instance)`. That has the same JVM
+ * signature as the injector's `injectMembers()` override, so the helper gets a `_` suffix.
+ */
+internal fun receiverlessInjectHelperName(helperName: Name, memberParameterCount: Int): Name {
+  val matchesOverrideName = helperName == MetroIds.Names.injectMembers
+  val takesOnlyInstance = memberParameterCount == 0
+  return if (matchesOverrideName && takesOnlyInstance) {
+    "${helperName.asString()}_".asName()
+  } else {
+    helperName
+  }
 }
 
 internal fun Name.capitalizeUS(): Name {
@@ -94,17 +124,6 @@ internal inline fun <T> T.runIf(condition: Boolean, block: T.() -> T): T {
     //    condition holdsIn block
   }
   return if (condition) block(this) else this
-}
-
-internal inline fun <T> T.alsoIf(condition: Boolean, block: (T) -> Unit): T {
-  @Suppress("RETURN_VALUE_NOT_USED")
-  contract {
-    callsInPlace(block, InvocationKind.AT_MOST_ONCE)
-    // Declares that the condition is assumed to be true inside the lambda
-    //    condition holdsIn block
-  }
-  if (condition) block(this)
-  return this
 }
 
 internal inline fun <T> T.applyIf(condition: Boolean, block: T.() -> Unit): T {
@@ -185,12 +204,6 @@ internal fun Name.suffixIfNot(suffix: String) =
   if (asString().endsWith(suffix)) this else "$this$suffix".asName()
 
 internal fun ClassId.scopeHintFunctionName(): Name = MetroHints.hintFunctionName(this)
-
-internal inline fun metroCheck(condition: Boolean, body: () -> String) {
-  if (!condition) {
-    reportCompilerBug(body())
-  }
-}
 
 internal fun StringBuilder.appendLineWithUnderlinedContent(
   content: String,

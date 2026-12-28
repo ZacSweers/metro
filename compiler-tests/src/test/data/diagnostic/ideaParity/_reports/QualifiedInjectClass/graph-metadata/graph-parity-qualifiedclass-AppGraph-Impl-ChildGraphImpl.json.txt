@@ -140,9 +140,9 @@
     "dynamicBindings": 0,
     "graphPrivateKeys": 0,
     "publishedBindsKeys": 0,
-    "populatedKeys": 6,
-    "validatedKeys": 6,
-    "reachableKeys": 6,
+    "populatedKeys": 5,
+    "validatedKeys": 5,
+    "reachableKeys": 5,
     "deferredKeys": 0,
     "unusedInputs": 0,
     "providerProperties": 0,
@@ -172,14 +172,14 @@
       "isScoped": false,
       "nameHint": "ChildGraphImplBattery",
       "graphDependency": {
-        "ownerKey": "parity/qualifiedclass/AppGraph.Impl",
+        "ownerKey": "parity/qualifiedclass/AppGraph",
         "ownerGraph": "parity.qualifiedclass.AppGraph",
         "fromParent": true
       },
       "dependencies": [
         {
-          "key": "parity/qualifiedclass/AppGraph.Impl",
-          "renderedKey": "parity.qualifiedclass.AppGraph.Impl",
+          "key": "parity/qualifiedclass/AppGraph",
+          "renderedKey": "parity.qualifiedclass.AppGraph",
           "hasDefault": false
         }
       ],
@@ -192,14 +192,14 @@
       "isScoped": false,
       "nameHint": "ChildGraphImplAntenna",
       "graphDependency": {
-        "ownerKey": "parity/qualifiedclass/AppGraph.Impl",
+        "ownerKey": "parity/qualifiedclass/AppGraph",
         "ownerGraph": "parity.qualifiedclass.AppGraph",
         "fromParent": true
       },
       "dependencies": [
         {
-          "key": "parity/qualifiedclass/AppGraph.Impl",
-          "renderedKey": "parity.qualifiedclass.AppGraph.Impl",
+          "key": "parity/qualifiedclass/AppGraph",
+          "renderedKey": "parity.qualifiedclass.AppGraph",
           "hasDefault": false
         }
       ],
@@ -215,22 +215,6 @@
       "dependencies": [],
       "isSynthetic": false,
       "declaration": "AppGraph"
-    },
-    {
-      "key": "parity/qualifiedclass/AppGraph.Impl",
-      "renderedKey": "parity.qualifiedclass.AppGraph.Impl",
-      "bindingKind": "Alias",
-      "isScoped": false,
-      "nameHint": "Impl",
-      "dependencies": [
-        {
-          "key": "parity/qualifiedclass/AppGraph",
-          "renderedKey": "parity.qualifiedclass.AppGraph",
-          "hasDefault": false
-        }
-      ],
-      "isSynthetic": true,
-      "aliasTarget": "parity/qualifiedclass/AppGraph"
     },
     {
       "key": "parity/qualifiedclass/Battery",
@@ -255,14 +239,14 @@
       "isScoped": false,
       "nameHint": "ChildGraphImplRadio",
       "graphDependency": {
-        "ownerKey": "parity/qualifiedclass/AppGraph.Impl",
+        "ownerKey": "parity/qualifiedclass/AppGraph",
         "ownerGraph": "parity.qualifiedclass.AppGraph",
         "fromParent": true
       },
       "dependencies": [
         {
-          "key": "parity/qualifiedclass/AppGraph.Impl",
-          "renderedKey": "parity.qualifiedclass.AppGraph.Impl",
+          "key": "parity/qualifiedclass/AppGraph",
+          "renderedKey": "parity.qualifiedclass.AppGraph",
           "hasDefault": false
         }
       ],
@@ -364,34 +348,6 @@
         "hasDefault": false,
         "isOptional": false,
         "renderedKey": "parity.qualifiedclass.AppGraph"
-      },
-      "details": [
-        "Records the candidates reached by this lookup; later fallbacks remain unevaluated."
-      ]
-    },
-    {
-      "context": {
-        "id": "30:parity/qualifiedclass/AppGraph|50:parity/qualifiedclass/AppGraph.Impl.ChildGraphImpl",
-        "label": "parity.qualifiedclass.AppGraph -> parity.qualifiedclass.AppGraph.Impl.ChildGraphImpl"
-      },
-      "phase": "lookup",
-      "outcome": "selected",
-      "candidates": [
-        {
-          "id": "35:parity/qualifiedclass/AppGraph.Impl|9:generated",
-          "key": "parity/qualifiedclass/AppGraph.Impl",
-          "status": "selected",
-          "reason": "selected_generated",
-          "relatedDeclarations": [],
-          "details": [],
-          "renderedKey": "parity.qualifiedclass.AppGraph.Impl"
-        }
-      ],
-      "request": {
-        "key": "parity/qualifiedclass/AppGraph.Impl",
-        "hasDefault": false,
-        "isOptional": false,
-        "renderedKey": "parity.qualifiedclass.AppGraph.Impl"
       },
       "details": [
         "Records the candidates reached by this lookup; later fallbacks remain unevaluated."

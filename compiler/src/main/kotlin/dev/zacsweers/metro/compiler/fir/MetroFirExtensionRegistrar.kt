@@ -147,7 +147,11 @@ internal class MetroFirExtensionRegistrar(
               }
             add(
               wrapNativeGenerator("FirGen - ContributionHints", true) { session ->
-                ContributionHintFirGenerator(session, externalHintExtensions)
+                ContributionHintFirGenerator(
+                  session,
+                  externalHintExtensions,
+                  hasMetroExtensionGenerators = externalExtensions.isNotEmpty(),
+                )
               }(session),
             )
           }
