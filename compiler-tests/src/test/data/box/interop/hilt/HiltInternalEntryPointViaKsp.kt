@@ -19,10 +19,14 @@ internal object HiddenModule {
   @Provides @Named("other") fun other(): Int = 7
 }
 
+interface NumberSource {
+  fun inheritedNumber(): Int
+}
+
 class Outer {
   @EntryPoint
   @InstallIn(SingletonComponent::class)
-  internal interface HiddenEntry {
+  internal interface HiddenEntry : NumberSource {
     fun number(): Int
     @get:Named("other") val other: Int
   }
@@ -32,7 +36,8 @@ class Outer {
 @InstallIn(SingletonComponent::class)
 interface UnlistedEntry
 
-fun read(graph: Any): Int = (graph as Outer.HiddenEntry).run { number() + other }
+fun read(graph: Any): List<Int> =
+  (graph as Outer.HiddenEntry).run { listOf(inheritedNumber(), number(), other) }
 
 // MODULE: main(lib)
 // ENABLE_HILT_INTEROP
@@ -55,7 +60,7 @@ fun box(): String {
   assertEquals(42, app.number())
   assertEquals(7, app.other)
   for (graph in listOf<Any>(app, createGraph<IrGraph>())) {
-    assertEquals(49, read(graph))
+    assertEquals(listOf(42, 42, 7), read(graph))
     assertFalse(graph is UnlistedEntry)
   }
   return "OK"

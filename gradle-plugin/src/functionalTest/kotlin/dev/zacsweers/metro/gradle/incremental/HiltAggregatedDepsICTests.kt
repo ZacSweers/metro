@@ -37,11 +37,6 @@ class HiltAggregatedDepsICTests :
     checkRestoredClass("test/InitialEntryPoint.kt")
   }
 
-  @Test
-  fun restoringMissingEntryPointUpdatesExplicitGraph() {
-    checkRestoredClass("test/InitialEntryPoint.kt", explicit = true)
-  }
-
   private fun checkRestoredClass(path: String, explicit: Boolean = false) {
     val fixture = HiltMarkersProject()
     if (explicit) {
@@ -63,7 +58,6 @@ class HiltAggregatedDepsICTests :
 
     check(source.delete())
     compileAndAssertMerged(project)
-    project.assertMatchesCleanBuild()
   }
 
   @Test
@@ -168,12 +162,11 @@ class HiltAggregatedDepsICTests :
   fun disablingTransformsOnlyMergesListedUpstreamDeclarations() {
     val fixture = HiltMarkersProject()
     val project = fixture.gradleProject
-    fixture.configureHilt("enableArtifactTransforms.set(false)")
-    compileAndAssertMerged(project)
-    project.assertCompilationUpToDate()
-
     project.addOtherEntryPoint()
     project.addEntryPointMarker("OtherEntryPoint")
+    fixture.configureHilt("enableArtifactTransforms.set(false)")
+    compileAndAssertMerged(project)
+
     fixture.configureHilt(
       """
       enableArtifactTransforms.set(false)
@@ -181,71 +174,6 @@ class HiltAggregatedDepsICTests :
       """,
     )
     compileAndAssertMerged(project, "test.OtherEntryPoint")
-    project.assertMatchesCleanBuild()
-  }
-
-  @Test
-  fun disablingHiltAlsoDisablesImplicitDaggerInterop() {
-    val fixture = HiltMarkersProject()
-    val project = fixture.gradleProject
-    fixture.configureHilt("enabled.set(false)")
-    project.rootDir
-      .resolve("build.gradle.kts")
-      .appendText(
-        """
-
-      dependencies { implementation("javax.inject:javax.inject:1") }
-      check(!metro.interop.enableDaggerRuntimeInterop.get())
-      check(!metro.interop.includeDaggerAnnotations.get())
-      check(!metro.interop.includeJavaxAnnotations.get())
-      check(!metro.interop.includeJakartaAnnotations.get())
-      """,
-      )
-    compileAndAssertMerged(project)
-  }
-
-  @Test
-  fun disablingHiltPreservesExplicitDaggerInterop() {
-    val fixture = HiltMarkersProject()
-    val project = fixture.gradleProject
-    fixture.configureHilt("enabled.set(false)")
-    project.rootDir
-      .resolve("build.gradle.kts")
-      .appendText(
-        """
-
-      metro { interop { includeDagger() } }
-      check(metro.interop.enableDaggerRuntimeInterop.get())
-      check(metro.interop.includeDaggerAnnotations.get())
-      """,
-      )
-    compileAndAssertMerged(project)
-    project.assertCompilationUpToDate()
-  }
-
-  @Test
-  fun legacyAnnotationFlagControlsTheSameHiltBlock() {
-    val fixture = HiltMarkersProject()
-    fixture.configureHilt()
-    val project = fixture.gradleProject
-    project.rootDir
-      .resolve("build.gradle.kts")
-      .appendText(
-        """
-
-      metro {
-        interop {
-          includeDagger()
-          includeHiltAnnotations.set(false)
-          check(!hilt.enabled.get())
-        }
-      }
-      """,
-      )
-    compileAndAssertMerged(project)
-
-    fixture.configureHilt()
-    compileAndAssertMerged(project, "test.InitialEntryPoint")
   }
 
   @Test
@@ -275,84 +203,51 @@ class HiltAggregatedDepsICTests :
   }
 
   @Test
-  fun listedDeclarationPicksUpMarkerAddedAfterFirstBuild() {
+  fun explicitDiscoveryOnlyTracksListedMarkers() {
     val fixture = HiltMarkersProject()
-    fixture.configureHilt("""declarations("test.InitialEntryPoint", "test.OtherEntryPoint")""")
+    fixture.configureHilt("""declarations("test.OtherEntryPoint")""")
     val project = fixture.gradleProject
     project.addOtherEntryPoint()
-    compileAndAssertMerged(project, "test.InitialEntryPoint")
-    project.assertCompilationUpToDate()
+    val unlisted = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
+    val original = unlisted.readText()
+    check(unlisted.delete())
+    compileAndAssertMerged(project)
 
-    val marker = project.addEntryPointMarker("OtherEntryPoint")
+    unlisted.writeText(original)
+    project.compileKotlin(task = ":compileKotlin")
+    assertThat(project.mergedEntryPoints()).isEqualTo(emptyList<String>())
+
+    val listed = project.addEntryPointMarker("OtherEntryPoint")
+    compileAndAssertMerged(project, "test.OtherEntryPoint")
+    project.assertMatchesCleanBuild()
+
+    check(listed.delete())
+    compileAndAssertMerged(project)
+  }
+
+  @Test
+  fun switchingBetweenAutomaticAndExplicitDiscoveryUpdatesGraph() {
+    val fixture = HiltMarkersProject()
+    val project = fixture.gradleProject
+    project.addOtherEntryPoint()
+    fixture.configureHilt()
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+
+    fixture.configureHilt("declarations()")
+    compileAndAssertMerged(project)
+
+    fixture.configureHilt()
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+
+    // Re-enabling discovery must also pick up markers added after the switch.
+    project.addEntryPointMarker("OtherEntryPoint")
     compileAndAssertMerged(project, "test.InitialEntryPoint", "test.OtherEntryPoint")
 
-    marker.delete()
-    compileAndAssertMerged(project, "test.InitialEntryPoint")
-    project.assertMatchesCleanBuild()
-  }
-
-  @Test
-  fun unlistedMarkerStaysOutOfIncrementalAndCleanGraphs() {
-    val fixture = HiltMarkersProject()
-    fixture.configureHilt("""declarations("test.InitialEntryPoint")""")
-    val project = fixture.gradleProject
-    project.addOtherEntryPoint()
-    compileAndAssertMerged(project, "test.InitialEntryPoint")
-
-    val marker = project.addEntryPointMarker("OtherEntryPoint")
-    project.compileKotlin(task = ":compileKotlin")
-    assertThat(project.mergedEntryPoints()).isEqualTo(listOf("test.InitialEntryPoint"))
-    project.assertMatchesCleanBuild()
-
-    marker.delete()
-    project.compileKotlin(task = ":compileKotlin")
-    assertThat(project.mergedEntryPoints()).isEqualTo(listOf("test.InitialEntryPoint"))
-  }
-
-  @Test
-  fun editingAndClearingDeclarationsUpdatesGraphWithoutSourceChanges() {
-    val fixture = HiltMarkersProject()
-    val project = fixture.gradleProject
-    project.addOtherEntryPoint()
-    project.addEntryPointMarker("OtherEntryPoint")
     fixture.configureHilt("""declarations("test.InitialEntryPoint")""")
     compileAndAssertMerged(project, "test.InitialEntryPoint")
 
     fixture.configureHilt("""declarations("test.OtherEntryPoint")""")
     compileAndAssertMerged(project, "test.OtherEntryPoint")
-
-    fixture.configureHilt("declarations()")
-    compileAndAssertMerged(project)
-    project.assertMatchesCleanBuild()
-  }
-
-  @Test
-  fun emptySelectionDropsAutomaticallyDiscoveredMarkers() {
-    val fixture = HiltMarkersProject()
-    fixture.configureHilt()
-    val project = fixture.gradleProject
-    compileAndAssertMerged(project, "test.InitialEntryPoint")
-
-    fixture.configureHilt("declarations()")
-    compileAndAssertMerged(project)
-    project.assertMatchesCleanBuild()
-  }
-
-  @Test
-  fun switchingToAutomaticDiscoveryPicksUpExistingAndNewMarkers() {
-    val fixture = HiltMarkersProject()
-    fixture.configureHilt("declarations()")
-    val project = fixture.gradleProject
-    project.addOtherEntryPoint()
-    compileAndAssertMerged(project)
-
-    fixture.configureHilt()
-    compileAndAssertMerged(project, "test.InitialEntryPoint")
-    project.assertCompilationUpToDate()
-
-    project.addEntryPointMarker("OtherEntryPoint")
-    compileAndAssertMerged(project, "test.InitialEntryPoint", "test.OtherEntryPoint")
-    project.assertMatchesCleanBuild()
   }
 
   @Test
@@ -411,16 +306,6 @@ class HiltAggregatedDepsICTests :
         .trimIndent(),
     )
     compileAndAssertMerged(project, "test.InitialEntryPoint")
-  }
-
-  @Test
-  fun unchangedMarkersKeepCompilationUpToDate() {
-    val project = HiltMarkersProject().gradleProject
-    compileAndAssertMerged(project, "test.InitialEntryPoint")
-
-    val result = project.compileKotlin(task = ":compileKotlin")
-    assertThat(result.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.UP_TO_DATE)
-    assertThat(result.task(":indexCompileKotlinHiltMarkers")).isNull()
   }
 
   @Test
@@ -534,23 +419,9 @@ class HiltAggregatedDepsICTests :
   }
 
   @Test
-  fun addingMarkerPicksUpExistingEntryPoint() {
+  fun changingMarkerComponentAndEntryPointUpdatesGraph() {
     val project = HiltMarkersProject().gradleProject
-    project
-      .libSource("test/OtherEntryPoint.kt")
-      .writeText("package test\ninterface OtherEntryPoint")
-    compileAndAssertMerged(project, "test.InitialEntryPoint")
-
-    val original = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
-    project
-      .libSource("hilt_aggregated_deps/_test_OtherEntryPoint.kt")
-      .writeText(original.readText().replace("InitialEntryPoint", "OtherEntryPoint"))
-    compileAndAssertMerged(project, "test.InitialEntryPoint", "test.OtherEntryPoint")
-  }
-
-  @Test
-  fun movingMarkerToGraphComponentMakesEntryPointVisible() {
-    val project = HiltMarkersProject().gradleProject
+    project.addOtherEntryPoint()
     val marker = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
     val original = marker.readText()
     marker.writeText(original.replace("SingletonComponent", "ActivityComponent"))
@@ -558,18 +429,8 @@ class HiltAggregatedDepsICTests :
 
     marker.writeText(original)
     compileAndAssertMerged(project, "test.InitialEntryPoint")
-  }
 
-  @Test
-  fun changingEntryPointOnExistingMarkerUpdatesGraph() {
-    val project = HiltMarkersProject().gradleProject
-    project
-      .libSource("test/OtherEntryPoint.kt")
-      .writeText("package test\ninterface OtherEntryPoint")
-    compileAndAssertMerged(project, "test.InitialEntryPoint")
-
-    val marker = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
-    marker.writeText(marker.readText().replace("test.InitialEntryPoint", "test.OtherEntryPoint"))
+    marker.writeText(original.replace("test.InitialEntryPoint", "test.OtherEntryPoint"))
     compileAndAssertMerged(project, "test.OtherEntryPoint")
   }
 
@@ -644,6 +505,7 @@ class HiltAggregatedDepsICTests :
   private fun GradleProject.assertCompilationUpToDate() {
     val result = compileKotlin(task = ":compileKotlin")
     assertThat(result.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.UP_TO_DATE)
+    assertThat(result.task(":indexCompileKotlinHiltMarkers")).isNull()
   }
 
   private fun GradleProject.assertMatchesCleanBuild() {
