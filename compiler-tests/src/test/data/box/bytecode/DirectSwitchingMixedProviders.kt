@@ -42,9 +42,9 @@ fun box(): String = runBlocking {
   "OK"
 }
 
-// Each kind has one shared dispatcher and one unscoped provider with its own ID.
+// Each unscoped provider also dispatches calls from its scoped peers.
 // @AppGraph$Impl.class:
-// 2 NEW AppGraph\$Impl\$SwitchingProvider
-// 2 NEW AppGraph\$Impl\$SwitchingSuspendProvider
+// 1 NEW AppGraph\$Impl\$SwitchingProvider
+// 1 NEW AppGraph\$Impl\$SwitchingSuspendProvider
 // 2 INVOKE(STATIC|VIRTUAL) dev/zacsweers/metro/internal/DoubleCheck(\$Companion)?\.switchingProvider
 // 2 INVOKEVIRTUAL dev/zacsweers/metro/internal/SuspendDoubleCheck\$Companion\.switchingProvider

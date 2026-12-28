@@ -122,7 +122,7 @@ internal class BindingLookup(
     val hasDefault: Boolean,
   )
 
-  private data class ParentGraphDepKey(val owner: IrClass, val typeKey: IrTypeKey)
+  private data class ParentGraphDepKey(val owner: IrTypeKey, val typeKey: IrTypeKey)
 
   private val parentGraphDepCache = mutableMapOf<ParentGraphDepKey, IrBinding.GraphDependency>()
 
@@ -1718,13 +1718,11 @@ internal class BindingLookup(
     key: IrTypeKey,
     token: ParentContext.Token,
   ): IrBinding.GraphDependency {
-    val parentGraph = parentContext!!.currentParentGraph
-    val cacheKey = ParentGraphDepKey(parentGraph, key)
+    // The token already identifies the owning ancestor, including its generic graph arguments.
+    val cacheKey = ParentGraphDepKey(token.ownerGraphKey, key)
     return parentGraphDepCache.getOrPut(cacheKey) {
-      val parentTypeKey = IrTypeKey(parentGraph.typeWith())
-
       IrBinding.GraphDependency(
-        ownerKey = parentTypeKey,
+        ownerKey = token.ownerGraphKey,
         graph = sourceGraph,
         token = token,
         typeKey = key,
@@ -1807,14 +1805,15 @@ internal class BindingLookup(
       val requestQualifier = key.qualifier
       val isQualifiedRequest = requestQualifier != null
 
-      if (contextKey.hasDefault) {
-        // The class can gain or lose a binding even when the graph currently uses the default.
+      // The class can gain or lose a binding even when the graph currently uses the default.
+      // An object can also become a class, invalidating the graph's reference to its instance.
+      if (contextKey.hasDefault || irClass.isObject) {
         irClass.classId?.let { trackClassLookup(sourceGraph, it) }
+      }
 
-        // A class lookup alone can miss a change to a qualifier argument, such as @Named's value.
-        if (isQualifiedRequest) {
-          linkDeclarationsInCompilation(irClass, sourceGraph)
-        }
+      // A class lookup alone can miss a change to a qualifier argument, such as @Named's value.
+      if (contextKey.hasDefault && isQualifiedRequest) {
+        linkDeclarationsInCompilation(irClass, sourceGraph)
       }
 
       // A class only satisfies a qualified key when it carries that same qualifier.

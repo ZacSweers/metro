@@ -45,9 +45,10 @@ internal interface IcTracker {
 /**
  * Recompile [callingDeclaration] when [calleeClass] gains or loses members.
  *
- * We can link source files in the same compilation. Classes on the classpath have no source file to
- * link. Kotlin invalidates [SAM_LOOKUP_NAME] when their members change, even for interfaces that
- * aren't SAMs. This lets us track new members before we know their names.
+ * Link source files so the graph and extension compile together. An unrelated edit can cause FIR to
+ * recompile the extension alone and drop that link. Also record [SAM_LOOKUP_NAME] so Kotlin
+ * invalidates the graph when members change, even on interfaces that aren't SAMs. This lookup also
+ * covers classpath extensions where we have no source file to link.
  *
  * See https://github.com/ZacSweers/metro/issues/3252
  */
@@ -55,7 +56,6 @@ context(context: IrMetroContext)
 internal fun trackClassMemberChanges(callingDeclaration: IrDeclaration, calleeClass: IrClass) {
   if (calleeClass.fileOrNull != null) {
     linkDeclarationsInCompilation(callingDeclaration, calleeClass)
-    return
   }
 
   val members = CallableId(calleeClass.classIdOrFail, SAM_LOOKUP_NAME)
