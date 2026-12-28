@@ -66,6 +66,13 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
         target.layout,
       )
 
+    // Build scripts can enable Hilt in afterEvaluate.
+    target.gradle.projectsEvaluated {
+      if (extension.usesAutomaticHiltDiscovery()) {
+        target.registerHiltMarkerTransforms()
+      }
+    }
+
     target.tasks.register(MetroEnvTask.AGGREGATE_NAME) { task ->
       task.group = "metro"
       task.description = "Generates Metro environment reports for all Kotlin compilations"
@@ -297,7 +304,9 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
 
       // KGP can apply the compiler plugin before the build's afterEvaluate actions enable Hilt.
       project.afterEvaluate {
-        configureHiltInputs(kotlinCompilation, extension)
+        if (extension.usesAutomaticHiltDiscovery()) {
+          configureHiltInputs(kotlinCompilation)
+        }
       }
     }
 
@@ -369,25 +378,17 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
       }
   }
 
-  private fun configureHiltInputs(
-    compilation: KotlinCompilation<*>,
-    extension: MetroPluginExtension,
-  ) {
-    val hilt = extension.interop.hilt
-    if (!hilt.enabled.get()) {
-      return
+  private fun MetroPluginExtension.usesAutomaticHiltDiscovery(): Boolean {
+    val hilt = interop.hilt
+    if (!hilt.enabled.get() || !enabled.get()) {
+      return false
     }
 
-    if (!extension.enabled.get()) {
-      return
-    }
+    return hilt.automaticDiscovery.get()
+  }
 
-    if (!hilt.automaticDiscovery.get()) {
-      return
-    }
-
+  private fun configureHiltInputs(compilation: KotlinCompilation<*>) {
     val project = compilation.target.project
-    project.pluginManager.apply(HiltMarkerTransformsPlugin::class.java)
 
     // Only automatic discovery needs to detect markers the graph has never seen.
     compilation.compileTaskProvider.configure { task ->

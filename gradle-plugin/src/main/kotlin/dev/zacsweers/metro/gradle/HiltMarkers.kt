@@ -3,7 +3,6 @@
 package dev.zacsweers.metro.gradle
 
 import dev.zacsweers.metro.gradle.validation.MetroHintScanner
-import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.artifacts.transform.CacheableTransform
 import org.gradle.api.artifacts.transform.InputArtifact
@@ -38,14 +37,11 @@ internal abstract class HiltMarkers : TransformAction<TransformParameters.None> 
   }
 }
 
-/** Gradle applies this once per project across all JVM and Android compilations. */
-internal class HiltMarkerTransformsPlugin : Plugin<Project> {
-  override fun apply(target: Project) {
-    for (type in listOf("jar", "aar", "directory")) {
-      target.dependencies.registerTransform(HiltMarkers::class.java) { spec ->
-        spec.from.attribute(ARTIFACT_TYPE_ATTRIBUTE, type)
-        spec.to.attribute(ARTIFACT_TYPE_ATTRIBUTE, HILT_MARKERS)
-      }
+internal fun Project.registerHiltMarkerTransforms() {
+  for (type in listOf("jar", "aar", "directory")) {
+    dependencies.registerTransform(HiltMarkers::class.java) { spec ->
+      spec.from.attribute(ARTIFACT_TYPE_ATTRIBUTE, type)
+      spec.to.attribute(ARTIFACT_TYPE_ATTRIBUTE, HILT_MARKERS)
     }
   }
 }
