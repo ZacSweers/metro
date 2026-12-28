@@ -179,7 +179,7 @@ internal class HiltFirDeclarationExtension(
         Keys.MetroGraphAccessorCallableOverride.origin,
         modality = Modality.ABSTRACT,
       )
-    function.replaceAnnotations(original.fir.annotations)
+    function.replaceAnnotations(original.annotations)
     return listOf(function.symbol as FirNamedFunctionSymbol)
   }
 
@@ -201,8 +201,8 @@ internal class HiltFirDeclarationExtension(
       ) {
         modality = Modality.ABSTRACT
       }
-    property.replaceAnnotations(original.fir.annotations)
-    property.getter?.replaceAnnotations(original.fir.getter?.annotations.orEmpty())
+    property.replaceAnnotations(original.annotations)
+    property.getter?.replaceAnnotations(original.getterSymbol?.annotations.orEmpty())
     return listOf(property.symbol)
   }
 
