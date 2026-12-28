@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798431675237,
+  "lastUpdate": 1798444292794,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32984,6 +32984,62 @@ window.BENCHMARK_DATA = {
             "value": 20264.647999999997,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -2.27%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "37a87c42~1",
+          "message": "[before] Track binding changes in nested, dynamic and upstr",
+          "timestamp": "2026-12-28T00:41:15-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/37a87c422d5e97093ac52d6ed980c72d9cf4b4be"
+        },
+        "date": 1798444292794,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 11755.612,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "37a87c422d5e97093ac52d6ed980c72d9cf4b4be",
+          "message": "[after] Track binding changes in nested, dynamic and upstr",
+          "timestamp": "2026-12-28T00:41:15-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/37a87c422d5e97093ac52d6ed980c72d9cf4b4be"
+        },
+        "date": 1798444292795,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 12251.316,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +4.22%"
           }
         ]
       }
