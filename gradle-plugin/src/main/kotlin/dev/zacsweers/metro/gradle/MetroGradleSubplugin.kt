@@ -50,7 +50,6 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
   }
 
   private val problemReporter = problems.reporter
-  private var hiltTransformsRegistered = false
 
   @OptIn(ExperimentalBuildToolsApi::class, ExperimentalKotlinGradlePluginApi::class)
   override fun apply(target: Project) {
@@ -388,10 +387,7 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
     }
 
     val project = compilation.target.project
-    if (!hiltTransformsRegistered) {
-      project.registerHiltMarkerTransforms()
-      hiltTransformsRegistered = true
-    }
+    project.pluginManager.apply(HiltMarkerTransformsPlugin::class.java)
 
     // Only automatic discovery needs to detect markers the graph has never seen.
     compilation.compileTaskProvider.configure { task ->
