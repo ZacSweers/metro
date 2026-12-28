@@ -68,8 +68,6 @@ exclude = [
   "**/SetFactoryTest.kt",
   "**/SingleCheckSwitchingProvider.kt",
   "**/StringKey.kt",
-  "**/SuspendSwitchingProvider.kt",
-  "**/SuspendSwitchingProviderTest.kt",
   "**/SwitchingProvider.kt",
   "**/SwitchingProviderTest.kt",
   "**/collectionUtil.kt",

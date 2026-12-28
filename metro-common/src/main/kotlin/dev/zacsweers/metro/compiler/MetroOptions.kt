@@ -32,6 +32,10 @@ public const val DEFAULT_STATEMENTS_PER_INIT_FUN: Int = 25
 // builder starts to crowd its reader's method.
 public const val DEFAULT_MULTIBINDING_GETTER_THRESHOLD: Int = 25
 
+// In the JVM benchmark, eight synchronous bindings broke even on allocations when every value
+// was read. Suspend bindings save the most when some slots never need a mutex.
+private const val DEFAULT_INDEXED_BINDING_CACHE_THRESHOLD = 8
+
 // Maximum number of consecutive bindings to inline before inserting a getter.
 private const val DEFAULT_MAX_INLINE_BINDING_DEPTH = 64
 
@@ -111,6 +115,10 @@ public object MetroClassIds {
   public val suspendProvider: ClassId = metroRuntimePackage.classId("SuspendProvider")
   public val suspendLazy: ClassId = metroRuntimePackage.classId("SuspendLazy")
   public val suspendDoubleCheck: ClassId = metroRuntimeInternalPackage.classId("SuspendDoubleCheck")
+  public val indexedBindingCache: ClassId =
+    metroRuntimeInternalPackage.classId("IndexedBindingCache")
+  public val suspendIndexedBindingCache: ClassId =
+    metroRuntimeInternalPackage.classId("SuspendIndexedBindingCache")
   public val includes: ClassId = metroRuntimePackage.classId("Includes")
   public val metroContribution: ClassId = metroRuntimeInternalPackage.classId("MetroContribution")
   public val multibindingElement: ClassId =
@@ -440,6 +448,27 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       description = "Use SwitchingProviders for deferred class loading.",
       required = false,
       allowMultipleOccurrences = false,
+    ),
+  ),
+  INDEXED_BINDING_CACHE(
+    RawMetroOption(
+      name = "indexed-binding-cache",
+      defaultValue = IndexedBindingCacheMode.NONE,
+      valueDescription = IndexedBindingCacheMode.entries.joinToString("|") { it.cliValue },
+      description =
+        "Cache eligible scoped values or providers by ID. Has no effect when switching providers are disabled.",
+      valueMapper = IndexedBindingCacheMode::parse,
+    ),
+  ),
+  INDEXED_BINDING_CACHE_THRESHOLD(
+    RawMetroOption(
+      name = "indexed-binding-cache-threshold",
+      defaultValue = DEFAULT_INDEXED_BINDING_CACHE_THRESHOLD,
+      valueDescription = "<positive integer>",
+      description =
+        "Minimum number of eligible bindings per switch for indexed caching. Values and providers" +
+          " count separately. Default is $DEFAULT_INDEXED_BINDING_CACHE_THRESHOLD.",
+      valueMapper = { input -> requireIndexedBindingCacheThreshold(input.toIntOrNull(), input) },
     ),
   ),
   PUBLIC_SCOPED_PROVIDER_SEVERITY(
@@ -1335,6 +1364,10 @@ public class MetroOptions(
     MetroOption.FORCE_PROVIDER_GETTERS.raw.defaultValue.expectAs(),
   public val enableSwitchingProviders: Boolean =
     MetroOption.ENABLE_SWITCHING_PROVIDERS.raw.defaultValue.expectAs(),
+  public val indexedBindingCache: IndexedBindingCacheMode =
+    MetroOption.INDEXED_BINDING_CACHE.raw.defaultValue.expectAs(),
+  public val indexedBindingCacheThreshold: Int =
+    MetroOption.INDEXED_BINDING_CACHE_THRESHOLD.raw.defaultValue.expectAs(),
   public val publicScopedProviderSeverity: DiagnosticSeverity =
     MetroOption.PUBLIC_SCOPED_PROVIDER_SEVERITY.raw.defaultValue.expectAs<String>().let {
       DiagnosticSeverity.valueOf(it)
@@ -1503,6 +1536,10 @@ public class MetroOptions(
   public val companionMode: CompanionMode =
     CompanionMode.parse(MetroOption.COMPANION_MODE.raw.defaultValue.expectAs()),
 ) {
+  init {
+    requireIndexedBindingCacheThreshold(indexedBindingCacheThreshold)
+  }
+
   /** An explicit factor overrides the default chosen by [enableRuntimeTracing]. */
   @Transient
   public val functionChunkingFactor: Float =
@@ -1818,6 +1855,8 @@ public class MetroOptions(
     public var multibindingGetterThreshold: Int = base.rawMultibindingGetterThreshold
     public var forceProviderGetters: Boolean = base.forceProviderGetters
     public var enableSwitchingProviders: Boolean = base.enableSwitchingProviders
+    public var indexedBindingCache: IndexedBindingCacheMode = base.indexedBindingCache
+    public var indexedBindingCacheThreshold: Int = base.indexedBindingCacheThreshold
     public var publicScopedProviderSeverity: DiagnosticSeverity = base.publicScopedProviderSeverity
     public var nonPublicContributionSeverity: DiagnosticSeverity =
       base.nonPublicContributionSeverity
@@ -2188,6 +2227,9 @@ public class MetroOptions(
         MetroOption.MULTIBINDING_GETTER_THRESHOLD -> multibindingGetterThreshold = value.expectAs()
         MetroOption.FORCE_PROVIDER_GETTERS -> forceProviderGetters = value.expectAs()
         MetroOption.ENABLE_SWITCHING_PROVIDERS -> enableSwitchingProviders = value.expectAs()
+        MetroOption.INDEXED_BINDING_CACHE -> indexedBindingCache = value.expectAs()
+        MetroOption.INDEXED_BINDING_CACHE_THRESHOLD ->
+          indexedBindingCacheThreshold = value.expectAs()
         MetroOption.PUBLIC_SCOPED_PROVIDER_SEVERITY ->
           publicScopedProviderSeverity = value.diagnosticSeverity()
         MetroOption.NON_PUBLIC_CONTRIBUTION_SEVERITY ->
@@ -2334,6 +2376,8 @@ public class MetroOptions(
         rawMultibindingGetterThreshold = multibindingGetterThreshold,
         forceProviderGetters = forceProviderGetters,
         enableSwitchingProviders = enableSwitchingProviders,
+        indexedBindingCache = indexedBindingCache,
+        indexedBindingCacheThreshold = indexedBindingCacheThreshold,
         publicScopedProviderSeverity = publicScopedProviderSeverity,
         nonPublicContributionSeverity = nonPublicContributionSeverity,
         optionalBindingBehavior = optionalBindingBehavior,
@@ -2527,6 +2571,13 @@ internal object ClassIdSerializer : KSerializer<ClassId> {
 
 private inline fun <reified T : Any> Any.expectAs(): T {
   return this as? T ?: error("Expected $this to be of type ${T::class.qualifiedName}")
+}
+
+private fun requireIndexedBindingCacheThreshold(threshold: Int?, input: String? = null): Int {
+  require(threshold != null && threshold > 0) {
+    "indexed-binding-cache-threshold must be a positive integer. Got '${input ?: threshold}'."
+  }
+  return threshold
 }
 
 /** Parses a `diagnostic-level` value made of comma-separated `NAME:level` entries. */

@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.internal
 
+import kotlin.concurrent.atomics.AtomicArray
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+
 /**
- * Platform-specific guard for [MemoizingProvider]'s first value publication.
+ * Guards initialization of a [MemoizingProvider] or a single [IndexedBindingCache] slot.
  *
- * This is runtime-internal machinery, not a general lock abstraction. Implementations may rely on
- * the fact that [MemoizingProvider] only uses the guard until `_value` is initialized. Same-thread
- * reentrancy is intentional: recursive providers should reach [reentrantCheck] instead of
- * deadlocking.
+ * This guard is specific to runtime initialization. Implementations can assume that each binding
+ * stops using its guard once it publishes a value. Same-thread reentrancy lets recursive providers
+ * reach [reentrantCheck] without deadlocking.
  *
  * On native, [GraphChildren] also uses it to serialize single map operations. Any other use has to
  * keep its guarded sections that short, because contended callers share one parker there.
@@ -18,7 +20,10 @@ public expect open class DoubleCheckInitGuard()
 /**
  * Runs [block] while holding this guard.
  *
- * Recursive calls from the owning thread run [block] immediately; [MemoizingProvider] validates the
- * resulting publication with [reentrantCheck].
+ * Recursive calls from the owning thread run [block] immediately. [MemoizingProvider] and
+ * [IndexedBindingCache] use [reentrantCheck] to ensure those calls return the same instance.
  */
 internal expect inline fun <T> DoubleCheckInitGuard.guarded(block: () -> T): T
+
+/** Allocates the slots for both synchronous and suspend caches without copying an empty array. */
+@ExperimentalAtomicApi public expect fun newIndexedBindingCacheSlots(size: Int): AtomicArray<Any?>

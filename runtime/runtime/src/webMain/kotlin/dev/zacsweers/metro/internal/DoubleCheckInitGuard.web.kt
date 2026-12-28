@@ -2,6 +2,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.internal
 
+import kotlin.concurrent.atomics.AtomicArray
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.atomicArrayOfNulls
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
@@ -14,3 +17,7 @@ internal actual inline fun <T> DoubleCheckInitGuard.guarded(block: () -> T): T {
   contract { callsInPlace(block, InvocationKind.EXACTLY_ONCE) }
   return block()
 }
+
+@ExperimentalAtomicApi
+public actual fun newIndexedBindingCacheSlots(size: Int): AtomicArray<Any?> =
+  atomicArrayOfNulls<Any>(size)

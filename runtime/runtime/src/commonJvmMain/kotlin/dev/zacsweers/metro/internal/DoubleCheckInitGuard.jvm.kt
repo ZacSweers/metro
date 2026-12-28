@@ -2,6 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.internal
 
+import java.util.concurrent.atomic.AtomicReferenceArray
+import kotlin.concurrent.atomics.AtomicArray
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
+import kotlin.concurrent.atomics.asKotlinAtomicArray
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
 import kotlin.contracts.contract
@@ -26,3 +30,8 @@ internal actual inline fun <T> DoubleCheckInitGuard.guarded(block: () -> T): T {
   contract { callsInPlace(block, InvocationKind.EXACTLY_ONCE) }
   return synchronized(this, block)
 }
+
+// atomicArrayOfNulls creates a temporary array that AtomicReferenceArray copies.
+@ExperimentalAtomicApi
+public actual fun newIndexedBindingCacheSlots(size: Int): AtomicArray<Any?> =
+  AtomicReferenceArray<Any?>(size).asKotlinAtomicArray()

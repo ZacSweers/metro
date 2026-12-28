@@ -29,6 +29,11 @@ class MetroTestConfigurator(testServices: TestServices) : MetaTestConfigurator(t
       return true
     }
 
+    val onlySwitchingTests = MetroDirectives.SWITCHING_PROVIDER_TESTS_ONLY in directives
+    if (onlySwitchingTests && MetroDirectives.TEST_SWITCHING_PROVIDER_MODES !in directives) {
+      return true
+    }
+
     val testClassName = testServices.testInfo.className.substringAfterLast('.').substringBefore('$')
     if (
       testClassName == "OmitRedundantMirrorsIrOnlyClassesBoxTestGenerated" &&

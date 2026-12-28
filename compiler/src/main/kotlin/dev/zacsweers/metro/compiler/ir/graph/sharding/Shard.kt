@@ -30,9 +30,11 @@ internal class Shard(
   val classNameAllocator: NameAllocator,
 ) {
   /** Dispatchers belong to the shard and have no binding key of their own. */
+  class SwitchingFields(val dispatcher: IrProperty, val cache: IrProperty?)
+
   class Properties(
-    val synchronousDispatcher: IrProperty?,
-    val suspendDispatcher: IrProperty?,
+    val synchronous: SwitchingFields?,
+    val suspending: SwitchingFields?,
     /** Properties owned by this shard, keyed by binding contextual type key. */
     val bindings: Map<IrContextualTypeKey, ShardProperty>,
   )

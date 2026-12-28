@@ -290,6 +290,64 @@ class MetroCompilerOptionsTest {
   }
 
   @Test
+  fun `indexed caching requires both switching providers and a cache mode`() {
+    val defaults =
+      loadOptions("2.4.20") {
+        MetroOption.ENABLE_SWITCHING_PROVIDERS.raw.put(this, "true")
+      }
+    assertThat(defaults.indexedBindingCache).isEqualTo(IndexedBindingCacheMode.NONE)
+    assertThat(defaults.indexedBindingCacheThreshold).isEqualTo(8)
+    assertThat(defaults.indexingEnabled).isFalse()
+    assertThat(MetroOptions(indexedBindingCache = IndexedBindingCacheMode.ALL).indexingEnabled)
+      .isFalse()
+  }
+
+  @Test
+  fun `raw and CLI options preserve the cache mode and threshold`() {
+    for (mode in IndexedBindingCacheMode.entries) {
+      val raw = MetroOptions.buildOptions {
+        applyRawOption("indexed-binding-cache", mode.name.lowercase())
+        applyRawOption("indexed-binding-cache-threshold", "1")
+      }
+      val loaded =
+        loadOptions("2.4.20") {
+          MetroOption.INDEXED_BINDING_CACHE.raw.put(this, " ${mode.name} ")
+          MetroOption.INDEXED_BINDING_CACHE_THRESHOLD.raw.put(this, "1")
+        }
+
+      for (options in listOf(raw.toBuilder().build(), loaded)) {
+        assertThat(options.indexedBindingCache).isEqualTo(mode)
+        assertThat(options.indexedBindingCacheThreshold).isEqualTo(1)
+      }
+    }
+  }
+
+  @Test
+  fun `the CLI rejects unknown indexed cache modes`() {
+    val processor = MetroCommandLineProcessor()
+    val option = MetroOption.INDEXED_BINDING_CACHE.raw.cliOption
+    assertThrows<CliOptionProcessingException> {
+        processor.processOption(option, "mixed", createCompilerConfiguration())
+      }
+      .hasMessageThat()
+      .contains("none, value_only, all")
+  }
+
+  @Test
+  fun `cache thresholds must be positive integers`() {
+    assertThrows<IllegalArgumentException> { MetroOptions(indexedBindingCacheThreshold = 0) }
+    val processor = MetroCommandLineProcessor()
+    val option = MetroOption.INDEXED_BINDING_CACHE_THRESHOLD.raw.cliOption
+    for (input in listOf("0", "-1", "1.5")) {
+      assertThrows<CliOptionProcessingException> {
+          processor.processOption(option, input, createCompilerConfiguration())
+        }
+        .hasMessageThat()
+        .contains("indexed-binding-cache-threshold must be a positive integer")
+    }
+  }
+
+  @Test
   fun `empty SMAP workaround is disabled by default`() {
     assertThat(MetroOptions.buildOptions {}.fixEmptySmapRanges).isFalse()
     for (version in listOf("2.3.20", "2.4.20")) {

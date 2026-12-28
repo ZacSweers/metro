@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -26,7 +27,40 @@ import kotlinx.coroutines.withTimeout
 @OptIn(ExperimentalAtomicApi::class)
 class SuspendDoubleCheckConcurrentTest {
   @Test
-  fun `different IDs initialize concurrently and each publishes one value`() = runBlocking {
+  fun `racing lookups publish one provider without invoking it`() = runBlocking {
+    val cache = SuspendIndexedBindingCache({ error("Invoked") }, size = 1)
+    val start = CompletableDeferred<Unit>()
+    val readers =
+      List(10) {
+        async(Dispatchers.Default, start = CoroutineStart.UNDISPATCHED) {
+          start.await()
+          cache.provider<Any>(0)
+        }
+      }
+
+    start.complete(Unit)
+    val providers = readers.awaitAll()
+    val cached = cache.provider<Any>(0)
+    providers.forEach { assertSame(cached, it) }
+  }
+
+  @Test
+  fun `indexed cache initializes different IDs concurrently and publishes once per ID`() =
+    checkIndependentIds { dispatcher ->
+      val cache = SuspendIndexedBindingCache(dispatcher, size = 2)
+      List(2) { id -> SuspendProvider { cache.get<Any>(id) } }
+    }
+
+  @Test
+  fun `different IDs initialize concurrently and each publishes one value`() =
+    checkIndependentIds { dispatcher ->
+      List(2) { SuspendDoubleCheck.switchingProvider<Any>(dispatcher, it) }
+    }
+
+  /** Block each ID until the other starts, then verify all readers see the published values. */
+  private fun checkIndependentIds(
+    createProviders: (SuspendSwitchingProvider) -> List<SuspendProvider<Any>>,
+  ) = runBlocking {
     val started = List(2) { CompletableDeferred<Unit>() }
     val calls = List(2) { AtomicInt(0) }
     val dispatcher = SuspendSwitchingProvider { id ->
@@ -36,7 +70,7 @@ class SuspendDoubleCheckConcurrentTest {
       withTimeout(10_000) { started[1 - id].await() }
       Any()
     }
-    val providers = List(2) { SuspendDoubleCheck.switchingProvider<Any>(dispatcher, it) }
+    val providers = createProviders(dispatcher)
 
     val results = List(10) { async(Dispatchers.Default) { providers[it % 2]() } }.awaitAll()
 
@@ -44,6 +78,8 @@ class SuspendDoubleCheckConcurrentTest {
       assertSame(results[index % 2], result)
     }
 
+    assertSame(results[0], providers[0]())
+    assertSame(results[1], providers[1]())
     assertEquals(listOf(1, 1), calls.map { it.load() })
   }
 
