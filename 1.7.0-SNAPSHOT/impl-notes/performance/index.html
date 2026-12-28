@@ -2188,6 +2188,34 @@
     </span>
   </a>
   
+    <nav class="md-nav" aria-label="Switching providers">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#indexed-binding-cache" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Indexed binding cache
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#switching-provider-tradeoffs" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Switching provider tradeoffs
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
 </li>
         
       </ul>
@@ -2591,7 +2619,7 @@ Stored order:           A -&gt; B, C
 </code></pre></div>
 <p>The fast path avoids repeating the guarded initialization. The delegate is released after initialization, and an existing memoizing provider or lazy wrapper is reused when possible.</p>
 <p>Suspend bindings use <code>SuspendDoubleCheck</code> when scoped. Its initialization path coordinates concurrent requests and preserves cancellation behavior without turning an ordinary property getter into a suspend function.</p>
-<p>Do not add caching to unscoped bindings as a general performance shortcut. It changes object identity and side effect timing.</p>
+<p>An unscoped binding can reuse its provider. Caching the result would change object identity and when side effects run.</p>
 <h3 id="collection-bindings">Collection bindings<a class="headerlink" href="#collection-bindings" title="Permanent link">&para;</a></h3>
 <p><code>MultibindingExpressionGenerator</code> uses smaller generated shapes for empty and singleton collections.</p>
 <div class="highlight"><pre><span></span><code><span class="n">emptySet</span><span class="p">()</span>
@@ -2727,15 +2755,27 @@ Stored order:           A -&gt; B, C
 <span class="w">  </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
-<p>Metro assigns consecutive IDs in reverse initialization order so the backend can generate switch dispatch. IDs start at 0 in each shard. Suspend provider fields use a separate <a href="../suspend-providers/#graph-fields"><code>SwitchingSuspendProvider</code></a> with its own IDs. Metro splits large switches into helper methods using the same initialization chunk size.</p>
-<p>When a switch has at least two eligible scoped bindings, the graph or shard stores one <a href="../../dependency-graphs/#switching-providers">shared dispatcher</a>. Each scoped provider stores its own ID and calls <code>dispatcher(id)</code> directly on a cache miss. For N scoped bindings, one dispatcher replaces N switching-provider instances. This saves N − 1 allocations at graph initialization and keeps all N caches separate.</p>
-<p>If every binding in the switch is scoped, the shared dispatcher only stores the graph or shard reference. If the switch also has unscoped bindings, the generated class implements both the provider and dispatcher interfaces. Each unscoped provider forwards <code>invoke()</code> to <code>invoke(id)</code> with its stored ID on every call.</p>
-<p>A single scoped binding still gets its own switching provider.</p>
-<p>Switching providers have several tradeoffs:</p>
+<p>Metro assigns consecutive IDs so the backend can generate a switch. IDs start at 0 in each shard. Suspend bindings use a separate <a href="../suspend-providers/#graph-fields"><code>SwitchingSuspendProvider</code></a> with its own IDs. Metro splits large switches into helper methods using the same chunk size as graph initialization.</p>
+<p>By default, a scoped binding that&rsquo;s alone in its switch gets its own switching provider. When two or more eligible scoped bindings use the same switch, the graph or shard stores one <a href="../../dependency-graphs/#switching-providers">shared dispatcher</a>. Each scoped provider stores its own ID and calls <code>dispatcher(id)</code> directly on a cache miss. Sharing one dispatcher across N scoped bindings saves N − 1 allocations when the graph is created. Each binding still caches its own value.</p>
+<p>An assisted factory uses the dispatcher even when it&rsquo;s the only binding in the switch. <code>SingleCheckSwitchingProvider</code> caches the factory on first use. Each call to the factory still creates a fresh product.</p>
+<p>If the switch only handles scoped bindings and assisted factories, the shared dispatcher stores just the graph or shard reference. If other unscoped bindings share the switch, the generated class implements both the provider and dispatcher interfaces. Their providers forward <code>invoke()</code> to <code>invoke(id)</code> with their stored ID on every call.</p>
+<h4 id="indexed-binding-cache">Indexed binding cache<a class="headerlink" href="#indexed-binding-cache" title="Permanent link">&para;</a></h4>
+<p>The <code>indexed-binding-cache</code> compiler option defaults to <code>none</code>. It has no effect when switching providers are disabled. In <code>value_only</code> mode, each switch can store scoped values in one atomic array. In <code>all</code> mode, it can also store scoped providers in that array. Unscoped providers keep their fields in both modes.</p>
+<p>Metro divides eligible scoped bindings into two groups. The first contains bindings that callers only request by value. The second contains bindings that need a provider. A <code>Provider</code> or <code>Lazy</code> request puts a binding in the second group. A factory can also need a provider for a plain value parameter.</p>
+<p>Providers used by adapters during graph construction keep their fields. So do deferred cycle delegates and <code>@Provides</code> contributions to sets and maps. Metro also skips bindings it reserves for a child graph, including the targets of <code>@Binds</code> aliases the child reads.</p>
+<p>The <code>indexed-binding-cache-threshold</code> compiler option sets the minimum number of eligible bindings per group in each switch. It defaults to <code>8</code> and accepts any positive integer. For example, a switch with eight values and seven providers indexes only the values at the default threshold. Lowering the threshold to <code>7</code> lets both groups use the array in <code>all</code> mode.</p>
+<p>Metro skips a provider-only array when it can tell that graph construction would fill every slot. For example, a stored set factory captures the providers for its <code>@Binds</code> entries when the graph is built. The same can happen with stored map entries or a target shared by two assisted factories. Metro follows inline factory arguments to find those providers. If the switch already has an array for values, eligible providers can share it.</p>
+<p>If an <code>@OnGraphInit</code> callback takes a <code>Service</code>, Metro follows the dependencies needed to construct it. If the callback takes a <code>Provider&lt;Service&gt;</code>, Metro counts only the provider. It can&rsquo;t predict whether the callback will invoke it.</p>
+<p>Metro assigns consecutive IDs to indexed values first, then indexed providers. Each ID doubles as the array index. The remaining bindings get IDs after the last slot. Each group keeps its reverse initialization order.</p>
+<p>For example, if 100 scoped bindings need only their values, their IDs run from 0 through 99. All 100 slots start empty. If the app reads ten distinct bindings, only those ten slots need guards.</p>
+<p>The first caller installs a guard in the value slot. Once initialization succeeds, the cached value replaces the guard. If initialization fails before the slot has a value, the next caller retries with the same guard. Different slots can initialize concurrently.</p>
+<p>A provider slot holds one provider for the life of the graph. Metro creates it on first use, which can happen during graph construction. If another binding requests the value directly, the generated code calls that same provider. A scoped provider releases its dispatcher once it caches the value. <a href="../suspend-providers/#graph-fields">Suspend bindings</a> follow the same rule.</p>
+<p>A switch with one binding calls it directly. A threshold of <code>1</code> lets a single eligible scoped binding get a cache and a dispatcher.</p>
+<h4 id="switching-provider-tradeoffs">Switching provider tradeoffs<a class="headerlink" href="#switching-provider-tradeoffs" title="Permanent link">&para;</a></h4>
 <ul>
 <li>They can reduce eager class loading and graph initialization work.</li>
-<li>They add dispatch on each unscoped call and on scoped cache misses.</li>
-<li>Each switching provider retains its graph or shard. A scoped cache releases its reference to the dispatcher after successful initialization. The graph or shard keeps its dispatcher field for its lifetime.</li>
+<li>Scoped providers and assisted factory providers dispatch on cache misses. Other switching providers dispatch on every call.</li>
+<li>A provider that caches a scoped value or an assisted factory releases its dispatcher after initialization. Other switching providers keep their graph or shard alive. The graph or shard keeps the dispatcher and any shared array for its lifetime.</li>
 </ul>
 <h2 id="generated-binary-size">Generated binary size<a class="headerlink" href="#generated-binary-size" title="Permanent link">&para;</a></h2>
 <h3 id="smaller-call-sites">Smaller call sites<a class="headerlink" href="#smaller-call-sites" title="Permanent link">&para;</a></h3>
@@ -2851,6 +2891,16 @@ Stored order:           A -&gt; B, C
 <td>Keeps ordinary binding-specific provider generation</td>
 </tr>
 <tr>
+<td><code>indexed-binding-cache</code></td>
+<td><code>none</code></td>
+<td>Keeps individual provider fields</td>
+</tr>
+<tr>
+<td><code>indexed-binding-cache-threshold</code></td>
+<td><code>8</code></td>
+<td>Sets the minimum per group of values or providers</td>
+</tr>
+<tr>
 <td><code>merged-supertype-chunk-size</code></td>
 <td><code>0</code></td>
 <td>Leaves contribution supertypes unchunked</td>
@@ -2936,7 +2986,7 @@ Stored order:           A -&gt; B, C
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 06:24:54 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 28, 2026 23:05:50 UTC">December 28, 2026</span>
   </span>
 
     
