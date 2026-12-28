@@ -66,12 +66,7 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
         target.layout,
       )
 
-    // Build scripts can enable Hilt in afterEvaluate.
-    target.gradle.projectsEvaluated {
-      if (extension.usesAutomaticHiltDiscovery()) {
-        target.registerHiltMarkerTransforms()
-      }
-    }
+    target.registerHiltMarkerTransforms()
 
     target.tasks.register(MetroEnvTask.AGGREGATE_NAME) { task ->
       task.group = "metro"

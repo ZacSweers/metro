@@ -27,21 +27,25 @@ class HiltAggregatedDepsICTests :
   BaseIncrementalCompilationTest(KmpTarget.JVM, requiresMultiplatformIc = false) {
 
   @Test
-  fun onlyAutomaticDiscoveryRegistersHiltTransforms() {
+  fun onlyAutomaticDiscoveryAddsHiltMarkerInputs() {
     val fixture = HiltMarkersProject()
     val root = fixture.gradleProject.rootDir
 
-    fun transforms(body: String): String {
+    // The graph uses javax.inject.Singleton even when Hilt is disabled.
+    root.resolve("build.gradle.kts").appendText("\nmetro { interop { includeDagger() } }\n")
+
+    fun compileInputs(body: String): String {
       fixture.configureHilt(body)
-      return build(root, ":artifactTransforms", "--console=plain").output
+      return build(root, ":compileKotlin", "--build-cache", "-Dorg.gradle.caching.debug=true")
+        .output
     }
 
-    assertThat(transforms("enabled.set(false)")).doesNotContain("metro-hilt-markers")
-    assertThat(transforms("enableArtifactTransforms.set(false)"))
-      .doesNotContain("metro-hilt-markers")
-    assertThat(transforms("""declarations("test.InitialEntryPoint")"""))
-      .doesNotContain("metro-hilt-markers")
-    assertThat(transforms("")).contains("metro-hilt-markers")
+    assertThat(compileInputs("enabled.set(false)")).doesNotContain("metroHiltMarkers")
+    assertThat(compileInputs("enableArtifactTransforms.set(false)"))
+      .doesNotContain("metroHiltMarkers")
+    assertThat(compileInputs("""declarations("test.InitialEntryPoint")"""))
+      .doesNotContain("metroHiltMarkers")
+    assertThat(compileInputs("")).contains("metroHiltMarkers")
   }
 
   @Test
