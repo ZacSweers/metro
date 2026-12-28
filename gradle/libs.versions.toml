@@ -153,7 +153,7 @@ circuit-subcircuit = { module = "com.slack.circuit:circuitx-subcircuit", version
 
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose-jb" }
 compose-materialIcons = { module = "org.jetbrains.compose.material:material-icons-core", version = "1.7.3" }
-compose-material3 = { module = "org.jetbrains.compose.material3:material3", version = "1.9.0" }
+compose-material3 = { module = "org.jetbrains.compose.material3:material3", version = "1.13.0" }
 compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.ref = "compose-jb" }
 compose-components-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose-jb" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose-jb" }
