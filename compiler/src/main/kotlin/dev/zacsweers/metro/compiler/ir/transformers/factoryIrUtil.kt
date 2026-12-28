@@ -679,10 +679,7 @@ internal fun IrFunction.copyMetroContribution(source: IrFunction) {
 
 context(context: IrMetroContext)
 internal fun shouldUseCreatorSignatureCarrier(): Boolean {
-  val supportsIrGeneratedClasses = context.icCapabilities.irGeneratedClasses
-  val annotationsAreReadable = context.icCapabilities.readableAnnotationMetadata
-  val annotationChangesInvalidateLookups = context.icCapabilities.annotationArgumentInvalidation
-  return supportsIrGeneratedClasses && annotationsAreReadable && annotationChangesInvalidateLookups
+  return context.icCapabilities.canTrackJvmClassAnnotations
 }
 
 /** Chooses the helper owner for this compilation. Object factories own their helpers directly. */
