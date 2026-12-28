@@ -14,6 +14,7 @@ Changelog
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-8861`, other compiler plugins can add members to Metro's generated graph companions.
 - **[IR]** `Metro/MissingBinding` now points out when a direct graph extension declares the requested binding.
+- **[IR]** On JVM builds with IR-generated classes and annotation tracking, a private body edit in the requested class no longer forces a graph to recompile solely because it uses a qualified default argument.
 - **[IR]** Build `Map<K, Provider<V>>` on demand for direct requests.
 - **[IR]** Allocate fewer graph shards by filling gaps left by dependency cycles and provider adapters.
 - **[IR]** When `parallel-threads` is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.
@@ -67,15 +68,18 @@ Changelog
 - **[FIR]** Fix a compiler crash when a class inherits injected members from a generic ancestor.
 - **[FIR/Circuit]** Report duplicate Circuit factory names when `generateClassesInIr` is enabled.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
+- **[FIR/IR]** Fix a duplicate JVM signature for `@Inject fun members()`.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
 - **[FIR/IR]** Fix strict IR verification for graphs that use Hilt wrappers around internal entry points and modules.
 - **[FIR/IR]** Honor replacements of Hilt modules that use a generated public wrapper.
 - **[FIR/IR]** Update graphs when a missing Hilt component or entry point becomes available without changes to its aggregation metadata.
 - **[FIR/IR]** Update graphs when a custom Hilt component changes scope during an incremental build.
+- **[IR]** Changing a qualifier’s default value now recompiles graphs that use it to choose between an injected binding and a default argument, including across JVM modules.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.
 - **[IR]** Fix a compiler crash when Metro splits initialization for a generic graph across methods.
 - **[IR]** Fix invalid IR when Metro shards a generic graph.
+- **[IR]** Fix cross-package calls to protected providers, protected constructors and Java package-private declarations.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.
@@ -108,6 +112,7 @@ Changelog
 - **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
 - **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.
 - **[IR]** Fix scoped dependencies getting separate instances when they're only reachable through a `@Provides` function returning a map of providers.
+- **[IR]** Fix missing bindings when a child graph requests a scoped map of providers from its parent.
 - **[IR]** Fix missing bindings inherited by a contributed interface when Metro generates graph classes in IR.
 - **[IR]** Dynamic graphs and their factories now see contributions declared later in the same module.
 - **[IR]** Fix a missing binding error when injecting a `@BindingContainer` that a library uses in a dynamic graph.
@@ -131,6 +136,7 @@ Changelog
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
 - **[IR/IC]** Pick up new bindings in nested binding containers, dynamic graph inputs and containers supplied by another module.
 - **[IR/IC]** Recompile graphs when the type of an injected method parameter changes in another module. Kotlin 2.4.0 and later also detect changes to qualifier arguments.
+- **[IR/IC]** Recompile graphs when a Dagger `@BindsOptionalOf` method in another Metro module changes its return type or qualifier, including when a graph extension inherits the binding.
 - **[IR/IC]** Recompile graphs when a constructor parameter with a default value gains or loses a matching binding.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an inherited accessor to an interface contributed to a graph extension. Incremental builds now regenerate the child implementation.
 - **[IR/IC]** Fix a `NoSuchFieldError` after an injected object becomes a class. Incremental builds now resolve the binding again.

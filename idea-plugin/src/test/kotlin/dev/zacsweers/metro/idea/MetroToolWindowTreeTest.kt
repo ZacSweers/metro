@@ -2194,7 +2194,7 @@ class MetroToolWindowTreeTest : BasePlatformTestCase() {
 
       DumbModeTestUtils.runInDumbModeSynchronously(project) {
         panel = MetroToolWindowPanel(project)
-        assertEquals(0, toolWindowTree(checkNotNull(panel)).rowCount)
+        assertTrue(treeNodes(toolWindowTree(checkNotNull(panel))).isEmpty())
         checkNotNull(panel).refreshGraphsAction.refresh()
         val status = toolWindowStatus(checkNotNull(panel))
         object : WaitFor(30_000) {

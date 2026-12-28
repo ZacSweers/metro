@@ -123,6 +123,8 @@ internal class ParentContext(
     val receiverParameter: IrValueParameter,
     val isSuspend: (IrTypeKey) -> Boolean,
     val createsFreshInstances: (IrTypeKey) -> Boolean,
+    /** The canonical key omits value wrappers from a directly provided map. */
+    val declaredMap: IrContextualTypeKey? = null,
   )
 
   /** Information about a level for scope matching. */
@@ -183,14 +185,16 @@ internal class ParentContext(
     collector: UsedKeyCollector?,
     mode: ParentContextLookupMode,
   ): ParentContext.Token? {
+    val localOwner = keyOwnership[key]
     val contextKey =
       metroContext.createParentContextKey(
         key,
         isProvider = requiresProviderProperty || scope != null,
+        declaredMap = localOwner?.declaredMap,
       )
 
     // Check if key is already available
-    keyOwnership[key]?.let { ownership ->
+    localOwner?.let { ownership ->
       collector?.record(contextKey)
       return ParentContext.Token(
         contextKey = contextKey,
@@ -223,7 +227,8 @@ internal class ParentContext(
           ParentContextLookupMode.TOKEN_ONLY -> reader.findToken(key)
         }
       token?.let {
-        collector?.record(contextKey)
+        // The owner receives the same scope and provider flag and knows the map value wrappers.
+        collector?.record(token.contextKey)
         return token
       }
     }
@@ -324,16 +329,18 @@ internal class ParentContext(
 private fun IrMetroContext.createParentContextKey(
   key: IrTypeKey,
   isProvider: Boolean,
+  declaredMap: IrContextualTypeKey?,
 ): IrContextualTypeKey {
   // Map types use WrappedType.Map so the token's contextKey matches the property stored in
   // BindingPropertyContext by addBoundInstanceProperty.
   val baseKey =
-    key.type.asContextualTypeKey(
-      qualifierAnnotation = key.qualifier,
-      hasDefault = false,
-      patchMutableCollections = false,
-      declaration = null,
-    )
+    declaredMap?.canonicalize()
+      ?: key.type.asContextualTypeKey(
+        qualifierAnnotation = key.qualifier,
+        hasDefault = false,
+        patchMutableCollections = false,
+        declaration = null,
+      )
   return if (isProvider) {
     baseKey.wrapInProvider()
   } else {

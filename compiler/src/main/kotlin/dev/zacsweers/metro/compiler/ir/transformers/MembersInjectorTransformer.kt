@@ -109,6 +109,7 @@ import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.superClass
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.platform.jvm.isJvm
 
 internal fun interface ExternalInjectorLoader {
   fun loadExternalInjector(declaration: IrClass): MemberInjectClass?
@@ -483,7 +484,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
       return emptyMap()
     }
 
-    val helperNames = MemberInjectorNames()
+    val helperNames = MemberInjectorNames(options, pluginContext.platform.isJvm())
     // Helpers on a class are companion-block members, which have no receiver.
     val isStatic = !isObject
     val existing =
@@ -492,13 +493,7 @@ internal class MembersInjectorTransformer(context: IrMetroContext, traceScope: T
         .associateBy { it.name }
     return members.associateBy { params ->
       val memberName = params.irProperty?.name ?: params.callableId.callableName
-      val baseName = helperNames.allocate(memberName)
-      val helperName =
-        if (isStatic) {
-          receiverlessInjectHelperName(baseName, params.regularParameters.size)
-        } else {
-          baseName
-        }
+      val helperName = helperNames.allocate(memberName, params.regularParameters.size)
 
       val function = existing[helperName]
       if (function != null) {

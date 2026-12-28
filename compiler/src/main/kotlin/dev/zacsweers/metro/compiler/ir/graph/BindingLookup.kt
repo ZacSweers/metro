@@ -63,6 +63,7 @@ import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.ir.trackFunctionCall
+import dev.zacsweers.metro.compiler.ir.trackQualifierDefaults
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
@@ -1811,9 +1812,14 @@ internal class BindingLookup(
         irClass.classId?.let { trackClassLookup(sourceGraph, it) }
       }
 
-      // A class lookup alone can miss a change to a qualifier argument, such as @Named's value.
-      if (contextKey.hasDefault && isQualifiedRequest) {
-        linkDeclarationsInCompilation(irClass, sourceGraph)
+      if (contextKey.hasDefault && requestQualifier != null) {
+        trackQualifierDefaults(sourceGraph, requestQualifier)
+        classAnnotations.qualifier?.let { trackQualifierDefaults(sourceGraph, it) }
+
+        // Keep the file link when a class lookup could miss a change to @Named's value.
+        if (irClass.classId == null || !context.icCapabilities.canTrackJvmClassAnnotations) {
+          linkDeclarationsInCompilation(irClass, sourceGraph)
+        }
       }
 
       // A class only satisfies a qualified key when it carries that same qualifier.
