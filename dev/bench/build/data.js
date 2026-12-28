@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798454368829,
+  "lastUpdate": 1798456048185,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -33432,6 +33432,62 @@ window.BENCHMARK_DATA = {
             "value": 21237.127,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +1.29%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "164e3c50~1",
+          "message": "[before] Use factory helpers for inaccessible constructors ",
+          "timestamp": "2026-12-28T09:59:41Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/164e3c5088f6b379c884f91ef18b14dc1c7acffc"
+        },
+        "date": 1798456048185,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 17401.036,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "164e3c5088f6b379c884f91ef18b14dc1c7acffc",
+          "message": "[after] Use factory helpers for inaccessible constructors ",
+          "timestamp": "2026-12-28T09:59:41Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/164e3c5088f6b379c884f91ef18b14dc1c7acffc"
+        },
+        "date": 1798456048186,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 17472.84,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +0.41%"
           }
         ]
       }
