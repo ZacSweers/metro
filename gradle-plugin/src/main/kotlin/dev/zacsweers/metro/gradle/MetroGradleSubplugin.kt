@@ -15,7 +15,6 @@ import org.gradle.api.problems.ProblemGroup
 import org.gradle.api.problems.ProblemId
 import org.gradle.api.problems.Problems
 import org.gradle.api.provider.Provider
-import org.gradle.api.tasks.PathSensitivity
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -296,29 +295,21 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
       registerHiddenDependencyTasks(project, extension, kotlinCompilation)
 
       if (extension.enabled.get() && extension.interop.includeHiltAnnotations.get()) {
-        val compileTaskName = kotlinCompilation.compileKotlinTaskName
-        val markerIndex =
-          project.tasks.register(
-            "index${compileTaskName.capitalizeUS()}HiltMarkers",
-            IndexHiltMarkersTask::class.java,
-          ) { task ->
-            // Use the same artifacts as Kotlin, including the classes selected by AGP.
-            task.classpath.from(
-              kotlinCompilation.compileTaskProvider.flatMap { compileTask ->
-                (compileTask as KotlinCompileTool).libraries.elements
-              },
-            )
-            task.outputFile.set(
-              project.layout.buildDirectory.file("metro/$compileTaskName/hilt-markers.txt"),
-            )
-          }
-
-        // Kotlin can't look up a marker whose name it hasn't seen yet.
         kotlinCompilation.compileTaskProvider.configure { task ->
-          task.inputs
-            .file(markerIndex.flatMap { it.outputFile })
-            .withPropertyName("metroHiltMarkers")
-            .withPathSensitivity(PathSensitivity.NONE)
+          // A graph can only record lookups for Hilt markers already visible in its scope.
+          // Track membership separately so it also sees new markers and component changes.
+          val libraries = (task as KotlinCompileTool).libraries
+
+          // A plugin can inspect task inputs before the producer runs. Create a fresh value
+          // source on each query so an early read cannot freeze the previous marker set.
+          val providers = project.providers
+          val markers =
+            libraries.elements.flatMap { files ->
+              providers.of(HiltMarkers::class.java) { spec ->
+                spec.parameters.libraries.from(files)
+              }
+            }
+          task.inputs.property("metroHiltMarkers", markers)
         }
       }
     }

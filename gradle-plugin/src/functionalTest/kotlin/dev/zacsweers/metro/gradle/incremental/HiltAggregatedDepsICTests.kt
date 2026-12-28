@@ -21,6 +21,88 @@ class HiltAggregatedDepsICTests :
   BaseIncrementalCompilationTest(KmpTarget.JVM, requiresMultiplatformIc = false) {
 
   @Test
+  fun addingFirstJavaMarkerPicksUpExistingEntryPoint() {
+    val project = HiltMarkersProject().gradleProject
+    project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt").delete()
+    compileAndAssertMerged(project)
+
+    // Hilt processors can add a marker without changing the entry point itself.
+    val marker =
+      project.rootDir.resolve("lib/src/main/java/hilt_aggregated_deps/_test_InitialEntryPoint.java")
+    marker.parentFile.mkdirs()
+    marker.writeText(
+      """
+      package hilt_aggregated_deps;
+
+      import dagger.hilt.processor.internal.aggregateddeps.AggregatedDeps;
+
+      @AggregatedDeps(
+          components = {"dagger.hilt.components.SingletonComponent"},
+          entryPoints = {"test.InitialEntryPoint"})
+      public class _test_InitialEntryPoint {}
+      """
+        .trimIndent(),
+    )
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+  }
+
+  @Test
+  fun unchangedMarkersKeepCompilationUpToDate() {
+    val project = HiltMarkersProject().gradleProject
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+
+    val result = project.compileKotlin(task = ":compileKotlin")
+    assertThat(result.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.UP_TO_DATE)
+    assertThat(result.task(":indexCompileKotlinHiltMarkers")).isNull()
+  }
+
+  @Test
+  fun unrelatedUpstreamChangeDoesNotRecompileGraph() {
+    val project = HiltMarkersProject().gradleProject
+    project.rootDir
+      .resolve("gradle.properties")
+      .appendText("\nkotlin.build.report.output=file\norg.gradle.caching=false\n")
+    val helper = project.libSource("test/Helper.kt")
+    helper.writeText("package test\nclass Helper")
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+
+    val reports = project.rootDir.resolve("build/reports/kotlin-build")
+    val previous = reports.listFiles().orEmpty().toSet()
+    helper.writeText("package test\nclass Helper(val value: Int)")
+    project.compileKotlin(task = ":compileKotlin")
+
+    val report = reports.listFiles().orEmpty().single { it !in previous }
+    assertThat(report.readText()).doesNotContain("Non-incremental compilation will be performed")
+    assertThat(report.readText()).doesNotContain("IC_FAILED_TO_COMPILE_INCREMENTALLY")
+    assertThat(compiledSourceNames(report, ":lib:compileKotlin")).contains("Helper.kt")
+    assertThat(compiledSourceNames(report, ":compileKotlin")).doesNotContain("AppGraph.kt")
+  }
+
+  @Test
+  fun inspectingCompileInputsBeforeProducerRunsDoesNotHideNewMarkers() {
+    val project = HiltMarkersProject().gradleProject
+    project.rootDir
+      .resolve("build.gradle.kts")
+      .appendText(
+        """
+
+        // A plugin may query task inputs while configuring the build.
+        afterEvaluate {
+          check(tasks.named("compileKotlin").get().inputs.properties.isNotEmpty())
+        }
+        """
+          .trimIndent(),
+      )
+    val marker = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
+    val original = marker.readText()
+    marker.delete()
+    compileAndAssertMerged(project)
+
+    marker.writeText(original)
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+  }
+
+  @Test
   fun restoringMarkerRestoresEntryPoint() {
     val project = HiltMarkersProject().gradleProject
     val marker = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
