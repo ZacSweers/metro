@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798448644523,
+  "lastUpdate": 1798448669225,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -33320,6 +33320,62 @@ window.BENCHMARK_DATA = {
             "value": 19361.712,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -0.52%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "86cf22a4~1",
+          "message": "[before] Preserve wrapped map values in generated factories",
+          "timestamp": "2026-12-28T00:48:12-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/86cf22a4c082a915472ee0d5c0aebd54d7dcd8fa"
+        },
+        "date": 1798448669225,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 21584.564000000002,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "86cf22a4c082a915472ee0d5c0aebd54d7dcd8fa",
+          "message": "[after] Preserve wrapped map values in generated factories",
+          "timestamp": "2026-12-28T00:48:12-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/86cf22a4c082a915472ee0d5c0aebd54d7dcd8fa"
+        },
+        "date": 1798448669226,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20819.556,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -3.54%"
           }
         ]
       }
