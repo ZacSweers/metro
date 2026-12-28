@@ -953,6 +953,17 @@ public enum class MetroOption(public val raw: RawMetroOption<*>) {
       allowMultipleOccurrences = false,
     ),
   ),
+  INTEROP_HILT_DECLARATIONS(
+    RawMetroOption(
+      name = "interop-hilt-declarations",
+      defaultValue = emptySet(),
+      valueDescription = "<declaration[:declaration...]>",
+      description = "Canonical names of upstream Hilt entry points and modules.",
+      required = false,
+      allowMultipleOccurrences = false,
+      valueMapper = { it.splitToSequence(':').filter(String::isNotBlank).toSet() },
+    ),
+  ),
   INTEROP_INCLUDE_HILT_ANNOTATIONS(
     RawMetroOption.boolean(
       name = "interop-include-hilt-annotations",
@@ -1469,6 +1480,8 @@ public class MetroOptions(
     MetroOption.GENERATE_CONTRIBUTION_PROVIDERS.raw.defaultValue.expectAs(),
   public val enableCircuitCodegen: Boolean =
     MetroOption.ENABLE_CIRCUIT_CODEGEN.raw.defaultValue.expectAs(),
+  /** Null discovers all upstream Hilt markers. An empty set selects none. */
+  public val hiltDeclarations: Set<String>? = null,
   public val enableHiltInterop: Boolean =
     MetroOption.INTEROP_INCLUDE_HILT_ANNOTATIONS.raw.defaultValue.expectAs(),
   public val diagnosticsRenderMode: DiagnosticsRenderMode =
@@ -1891,6 +1904,7 @@ public class MetroOptions(
     public var enableKClassToClassInterop: Boolean = base.enableKClassToClassInterop
     public var generateContributionProviders: Boolean = base.generateContributionProviders
     public var enableCircuitCodegen: Boolean = base.enableCircuitCodegen
+    public var hiltDeclarations: Set<String>? = base.hiltDeclarations
     public var enableHiltInterop: Boolean = base.enableHiltInterop
     public var diagnosticsRenderMode: DiagnosticsRenderMode = base.diagnosticsRenderMode
     public var generateStaticAnnotations: Boolean = base.generateStaticAnnotations
@@ -2254,6 +2268,7 @@ public class MetroOptions(
           if (value.expectAs<Boolean>()) includeAnvilAnnotations()
         MetroOption.INTEROP_INCLUDE_KOTLIN_INJECT_ANVIL_ANNOTATIONS ->
           if (value.expectAs<Boolean>()) includeKotlinInjectAnvilAnnotations()
+        MetroOption.INTEROP_HILT_DECLARATIONS -> hiltDeclarations = value.expectAs<Set<String>>()
         MetroOption.INTEROP_INCLUDE_HILT_ANNOTATIONS ->
           if (value.expectAs<Boolean>()) includeHiltAnnotations()
         MetroOption.INTEROP_INCLUDE_GUICE_ANNOTATIONS ->
@@ -2387,6 +2402,7 @@ public class MetroOptions(
         enableKClassToClassInterop = enableKClassToClassInterop,
         generateContributionProviders = generateContributionProviders,
         enableCircuitCodegen = enableCircuitCodegen,
+        hiltDeclarations = hiltDeclarations,
         enableHiltInterop = enableHiltInterop,
         diagnosticsRenderMode = diagnosticsRenderMode,
         generateStaticAnnotations = generateStaticAnnotations,

@@ -27,7 +27,7 @@ internal enum class HintFormat(val packagePath: String) {
  * Decides which hint classes count as contributions. Scopes use Kotlin's ClassId spelling, such as
  * `com/example/Scopes.App`. An empty set selects every hint.
  */
-internal class HintMatcher(scopes: Set<String>) {
+internal class HintMatcher(scopes: Set<String>, private val hiltNames: Set<String>? = null) {
   private val selectsAll = scopes.isEmpty()
 
   // Keep this spelling aligned with MetroHints.hintFunctionName without loading compiler classes.
@@ -84,11 +84,8 @@ internal class HintMatcher(scopes: Set<String>) {
 
   /** The compiler skips test markers and markers without modules or entry points. */
   private fun matchesHilt(bytecode: ByteArray): Boolean {
-    val deps = readAggregatedDeps(bytecode) ?: return false
-    if (deps.isTest || !deps.hasContributions) {
-      return false
-    }
-    return selectsAll || deps.components.any { it in hiltComponents }
+    val components = readHiltComponents(bytecode, hiltNames) ?: return false
+    return selectsAll || components.any { it in hiltComponents }
   }
 }
 
@@ -99,15 +96,8 @@ private const val AGGREGATED_DEPS_DESCRIPTOR =
 /** Hilt stores canonical names, which use dots for both packages and nested classes. */
 private fun canonicalName(classId: String): String = classId.replace('/', '.')
 
-/** The parts of a Hilt `@AggregatedDeps` marker the compiler reads. */
-private class AggregatedDeps(
-  val components: Set<String>,
-  val isTest: Boolean,
-  val hasContributions: Boolean,
-)
-
-private fun readAggregatedDeps(bytecode: ByteArray): AggregatedDeps? {
-  var found = false
+/** Returns the components of a Hilt `@AggregatedDeps` marker with a selected contribution. */
+internal fun readHiltComponents(bytecode: ByteArray, names: Set<String>? = null): Set<String>? {
   var isTest = false
   var hasContributions = false
   val components = mutableSetOf<String>()
@@ -117,7 +107,6 @@ private fun readAggregatedDeps(bytecode: ByteArray): AggregatedDeps? {
         if (descriptor != AGGREGATED_DEPS_DESCRIPTOR) {
           return null
         }
-        found = true
         return object : AnnotationVisitor(ASM_API) {
           override fun visit(name: String?, value: Any?) {
             if (name == "test" && value is String && value.isNotEmpty()) {
@@ -129,7 +118,12 @@ private fun readAggregatedDeps(bytecode: ByteArray): AggregatedDeps? {
             return when (name) {
               "components" -> StringArrayVisitor { components += it }
               "modules",
-              "entryPoints" -> StringArrayVisitor { hasContributions = true }
+              "entryPoints" ->
+                StringArrayVisitor {
+                  if (names == null || it in names) {
+                    hasContributions = true
+                  }
+                }
               else -> null
             }
           }
@@ -137,10 +131,11 @@ private fun readAggregatedDeps(bytecode: ByteArray): AggregatedDeps? {
       }
     },
   )
-  if (!found) {
+  if (isTest || !hasContributions) {
     return null
   }
-  return AggregatedDeps(components, isTest, hasContributions)
+
+  return components
 }
 
 private class StringArrayVisitor(private val onValue: (String) -> Unit) :

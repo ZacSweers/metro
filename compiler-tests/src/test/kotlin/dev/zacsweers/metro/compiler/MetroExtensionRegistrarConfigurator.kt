@@ -240,6 +240,10 @@ class MetroExtensionRegistrarConfigurator(
 
       if (MetroDirectives.ENABLE_HILT_INTEROP in module.directives) {
         includeHiltAnnotations()
+        val declarations = module.directives[MetroDirectives.HILT_DECLARATION]
+        if (declarations.isNotEmpty()) {
+          hiltDeclarations = declarations.toSet()
+        }
       }
 
       // The Hilt and Anvil helpers include Dagger annotations themselves.

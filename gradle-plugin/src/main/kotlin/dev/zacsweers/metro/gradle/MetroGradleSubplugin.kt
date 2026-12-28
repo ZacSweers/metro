@@ -15,6 +15,7 @@ import org.gradle.api.problems.ProblemGroup
 import org.gradle.api.problems.ProblemId
 import org.gradle.api.problems.Problems
 import org.gradle.api.provider.Provider
+import org.gradle.api.tasks.PathSensitivity
 import org.gradle.util.GradleVersion
 import org.jetbrains.kotlin.buildtools.api.ExperimentalBuildToolsApi
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
@@ -27,6 +28,7 @@ import org.jetbrains.kotlin.gradle.plugin.SubpluginArtifact
 import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 import org.jetbrains.kotlin.gradle.plugin.kotlinToolingVersion
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
 @OptIn(ExperimentalMetroGradleApi::class)
@@ -56,13 +58,14 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
         .map { KotlinToolingVersion(it) }
         .orElse(target.provider { target.kotlinToolingVersion })
 
-    val extension =
-      target.extensions.create(
-        "metro",
-        MetroPluginExtension::class.java,
-        compilerVersionProvider,
-        target.layout,
-      )
+    target.extensions.create(
+      "metro",
+      MetroPluginExtension::class.java,
+      compilerVersionProvider,
+      target.layout,
+    )
+
+    target.registerHiltMarkerTransforms()
 
     target.tasks.register(MetroEnvTask.AGGREGATE_NAME) { task ->
       task.group = "metro"
@@ -292,6 +295,13 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
     registerGraphReportTasks(project, extension, kotlinCompilation, reportsDir)
     if (isJvmTarget) {
       registerHiddenDependencyTasks(project, extension, kotlinCompilation)
+
+      // KGP can apply the compiler plugin before the build's afterEvaluate actions enable Hilt.
+      project.afterEvaluate {
+        if (extension.usesAutomaticHiltDiscovery()) {
+          configureHiltInputs(kotlinCompilation)
+        }
+      }
     }
 
     val metroOptions =
@@ -360,6 +370,29 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
           )
         }
       }
+  }
+
+  private fun MetroPluginExtension.usesAutomaticHiltDiscovery(): Boolean {
+    val hilt = interop.hilt
+    if (!hilt.enabled.get() || !enabled.get()) {
+      return false
+    }
+
+    return hilt.automaticDiscovery.get()
+  }
+
+  private fun configureHiltInputs(compilation: KotlinCompilation<*>) {
+    val project = compilation.target.project
+
+    // Only automatic discovery needs to detect markers the graph has never seen.
+    compilation.compileTaskProvider.configure { task ->
+      val libraries = (task as KotlinCompileTool).libraries
+      val markers = project.hiltMarkers(libraries)
+      task.inputs
+        .files(markers)
+        .withPropertyName("metroHiltMarkers")
+        .withPathSensitivity(PathSensitivity.NONE)
+    }
   }
 
   /** Keeps each report chain's compilation dependencies and output files together. */

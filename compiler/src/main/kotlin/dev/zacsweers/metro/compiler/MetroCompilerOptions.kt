@@ -86,6 +86,23 @@ internal fun MetroOptions.validate(
   onError: (String) -> Unit,
 ): Boolean {
   var valid = true
+
+  val declarations = hiltDeclarations.orEmpty()
+  if (enableHiltInterop && declarations.size > 1) {
+    // Hilt flattens package and nested-class separators to underscores.
+    val candidates = declarations.groupBy(HiltDeclarations::markerName)
+    for (names in candidates.values) {
+      if (names.size > 1) {
+        onError(
+          "Ambiguous Hilt declarations ${names.sorted().joinToString()}. " +
+            "Hilt can generate the same aggregation name for these declarations. " +
+            "Rename one of the declarations or separate their compilation classpaths.",
+        )
+        valid = false
+      }
+    }
+  }
+
   if (!validateKotlinJsIC(compilerVersion, configuration, onError)) {
     valid = false
   }
