@@ -80,6 +80,7 @@ object MetroDirectives : SimpleDirectivesContainer() {
     }
   val FUNCTION_CHUNKING_FACTOR by
     stringDirective("Scale the limits Metro uses to split generated functions.")
+  val MAX_INLINE_BINDING_SIZE by stringDirective("Maximum number of calls per binding expression.")
   val MULTIBINDING_CHUNK_SIZE by
     valueDirective(
       "Maximum number of entries per multibinding helper. Values below 2 disable chunking.",
@@ -247,6 +248,8 @@ object MetroDirectives : SimpleDirectivesContainer() {
   val ENABLE_SERIALIZATION by directive("Enables the kotlinx-serialization compiler plugin.")
   val WITH_INDEPENDENT_GRAPH_PLUGIN by
     directive("Register the sample graph generator outside Metro's composite.")
+  val WITH_INDEPENDENT_GRAPH_EXTENSION_PLUGIN by
+    directive("Register the sample graph extension generator outside Metro's composite.")
   val WITH_SAMPLE_EXTENSIONS by directive("Load the sample Metro compiler extensions in api/.")
   val ENABLE_CIRCUIT by directive("Enables Circuit code gen.")
   val WITH_HILT by directive("Add Hilt-core as dependency.")

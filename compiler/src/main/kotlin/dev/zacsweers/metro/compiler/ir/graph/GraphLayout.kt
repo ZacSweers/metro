@@ -19,7 +19,6 @@ import dev.zacsweers.metro.compiler.ir.transformers.ValidationResult
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.ir.wrapInSuspendProvider
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
-import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.suffixIfNot
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import dev.zacsweers.metro.compiler.tracing.diagnosticTag
@@ -52,7 +51,6 @@ internal class SwitchingProviderLayout(
   val bindings: List<SwitchingBinding>,
   /** Null when each binding keeps its own provider. */
   val dispatcherType: IrType?,
-  val allMemoized: Boolean,
 )
 
 /** The graph reuses scoped values and assisted factory instances. Assisted products stay fresh. */
@@ -64,13 +62,12 @@ private fun switchingProviderLayout(
   bindings: List<SwitchingBinding>,
   isSuspend: Boolean,
 ): SwitchingProviderLayout {
-  // Count deferred providers too. They get their memoizer in setDelegate().
-  // Sharing saves one allocation for each memoized binding after the first.
-  val memoizedCount = bindings.count { it.binding.requiresMemoizedProvider() }
+  // Deferred providers get their memoizer in setDelegate().
+  val hasMemoized = bindings.any { it.binding.requiresMemoizedProvider() }
 
   // Even a lone assisted factory uses the dispatcher to build its implementation on first use.
-  val needsDispatcher =
-    memoizedCount >= 2 || bindings.any { it.binding is IrBinding.AssistedFactory }
+  val hasAssistedFactory = bindings.any { it.binding is IrBinding.AssistedFactory }
+  val needsDispatcher = (hasMemoized && bindings.size > 1) || hasAssistedFactory
   val canShare = metro.options.enableSwitchingProviders && needsDispatcher
   val dispatcherType =
     when {
@@ -79,11 +76,7 @@ private fun switchingProviderLayout(
       else -> metro.metroSymbols.metroSwitchingProvider.defaultType
     }
 
-  return SwitchingProviderLayout(
-    bindings,
-    dispatcherType,
-    allMemoized = memoizedCount == bindings.size,
-  )
+  return SwitchingProviderLayout(bindings, dispatcherType)
 }
 
 /**
@@ -345,17 +338,22 @@ private fun ValidationResult.shardBinding(
   val key = binding.typeKey
   val isSuspendBinding = bindingGraph.isSuspend(binding, collectedContextKey)
 
+  val isProviderField = propertyType == PropertyKind.FIELD && isProviderType
   val isProviderGetter = propertyType == PropertyKind.GETTER && isProviderType
   val requiresProviderWrapper = propertyType == PropertyKind.FIELD || isProviderGetter
 
   // A getter returns a suspend provider so its caller can invoke it in a suspend context.
   val usesSuspendProvider = isSuspendBinding && requiresProviderWrapper
   val finalContextKey =
-    if (usesSuspendProvider) {
-      collectedContextKey.wrapInSuspendProvider()
-    } else {
-      collectedContextKey.letIf(isProviderType) { it.wrapInProvider() }
+    when {
+      // Provider fields retain the map value wrappers that lookup removes.
+      isProviderField && binding !is IrBinding.Multibinding ->
+        collectedContextKey.asCanonicalProviderKey(usesSuspendProvider)
+      usesSuspendProvider -> collectedContextKey.wrapInSuspendProvider()
+      isProviderType -> collectedContextKey.wrapInProvider()
+      else -> collectedContextKey
     }
+
   val suffix: String
   val kind: MemberNamer.Kind
   val irType =
@@ -363,7 +361,7 @@ private fun ValidationResult.shardBinding(
       suffix = "Factory"
       kind = MemberNamer.Kind.FACTORY
       binding.classFactory.factoryClass.typeWith()
-    } else if (propertyType == PropertyKind.GETTER || binding is IrBinding.Multibinding) {
+    } else {
       if (isProviderType) {
         suffix =
           if (usesSuspendProvider) {
@@ -377,15 +375,6 @@ private fun ValidationResult.shardBinding(
         kind = MemberNamer.Kind.INSTANCE
       }
       finalContextKey.toIrType()
-    } else if (isSuspendBinding) {
-      // Suspend bindings use SuspendProvider<T> for field storage
-      suffix = "SuspendProvider"
-      kind = MemberNamer.Kind.PROVIDER
-      metro.metroSymbols.metroSuspendProvider.typeWith(key.type)
-    } else {
-      suffix = "Provider"
-      kind = MemberNamer.Kind.PROVIDER
-      metro.metroSymbols.metroProvider.typeWith(key.type)
     }
 
   return ShardBinding(

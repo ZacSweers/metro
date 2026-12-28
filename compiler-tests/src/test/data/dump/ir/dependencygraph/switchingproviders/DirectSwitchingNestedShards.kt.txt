@@ -45,13 +45,13 @@ interface AppGraph {
       }
 
       private fun init() {
-        <this>.#dispatcher = SwitchingProvider<Any?>(graph = <this>, id = -1)
+        <this>.#dispatcher = SwitchingProvider<Request>(graph = <this>, id = 0)
         <this>.#hostProvider = switchingProvider<Host>(dispatcher = <this>.#dispatcher, id = 2)
         <this>.#clientProvider = switchingProvider<Client>(dispatcher = <this>.#dispatcher, id = 1)
       }
 
       private fun init2() {
-        <this>.#requestProvider = SwitchingProvider<Request>(graph = <this>, id = 0)
+        <this>.#requestProvider = <this>.#dispatcher /*as Provider<Request> */
       }
 
       internal val clientProvider: Provider<Client>

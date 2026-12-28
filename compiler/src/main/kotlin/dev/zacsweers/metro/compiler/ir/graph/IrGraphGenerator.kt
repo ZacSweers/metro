@@ -88,6 +88,7 @@ import org.jetbrains.kotlin.ir.builders.irDelegatingConstructorCall
 import org.jetbrains.kotlin.ir.builders.irExprBody
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetObject
+import org.jetbrains.kotlin.ir.builders.irImplicitCast
 import org.jetbrains.kotlin.ir.builders.irNull
 import org.jetbrains.kotlin.ir.builders.irSetField
 import org.jetbrains.kotlin.ir.builders.irString
@@ -1120,7 +1121,7 @@ internal class IrGraphGenerator(
             shardExprContext = shardExprContext,
             classNameAllocator = shard.classNameAllocator,
           )
-          .generate(dispatcher, layout.allMemoized)
+          .generate(dispatcher)
 
       // The dispatcher captures the owner before any of its binding fields are initialized.
       if (dispatcher != null) {
@@ -1150,19 +1151,12 @@ internal class IrGraphGenerator(
         )
       }
 
-    // Code that runs in a nested shard's constructor reads the graph from its constructor parameter
-    // instead of the field. Field initializers only run there when they aren't chunked into
-    // separate init functions.
+    // Code in a nested shard's constructor can read the graph from its constructor parameter.
+    // Separate init functions need the graph field.
     val shardGraphParam = shard.graphParam
-    val constructorExprContext =
-      if (shardGraphParam != null) {
+    val initExprContext =
+      if (shardGraphParam != null && shard.layout.initializeInConstructor) {
         shardExprContext.withLocalReceiver(shardGraphParam)
-      } else {
-        shardExprContext
-      }
-    val fieldInitExprContext =
-      if (shard.layout.initializeInConstructor) {
-        constructorExprContext
       } else {
         shardExprContext
       }
@@ -1173,7 +1167,7 @@ internal class IrGraphGenerator(
       collectShardPropertyInitializers(
         shard = shard,
         shardExprContext = shardExprContext,
-        fieldInitContext = fieldInitExprContext,
+        fieldInitContext = initExprContext,
         expressionGeneratorFactory = expressionGeneratorFactory,
         shardPropertyInitializers = shardPropertyInitializers,
         shardDeferredProperties = shardDeferredProperties,
@@ -1187,8 +1181,7 @@ internal class IrGraphGenerator(
       trace("Generate shard chunking") {
         generateShardChunking(
           shard = shard,
-          // Deferred setDelegate calls always run in the shard constructor.
-          shardExprContext = constructorExprContext,
+          shardExprContext = initExprContext,
           expressionGeneratorFactory = expressionGeneratorFactory,
           shardPropertyInitializers = shardPropertyInitializers,
           shardDeferredProperties = shardDeferredProperties,
@@ -1225,9 +1218,9 @@ internal class IrGraphGenerator(
       fun IrExpression.applyScoping(): IrExpression {
         return if (requiresDoubleCheck) {
           if (isSuspendBinding) {
-            suspendDoubleCheck(metroSymbols, binding.typeKey)
+            suspendDoubleCheck(metroSymbols, binding.providerValueType())
           } else {
-            doubleCheck(metroSymbols, binding.typeKey)
+            doubleCheck(metroSymbols, binding.providerValueType())
           }
         } else {
           this
@@ -1320,7 +1313,7 @@ internal class IrGraphGenerator(
         // Deferred properties are initialized with empty DelegateFactory()
         // (or SuspendDelegateFactory() for suspend bindings), then setDelegate is called
         // after all properties in this shard are initialized.
-        val deferredType = contextKey.typeKey.type
+        val deferredType = binding.providerValueType()
         val delegateCtor =
           if (isSuspendBinding) {
             metroSymbols.metroSuspendDelegateFactoryConstructor
@@ -1387,7 +1380,7 @@ internal class IrGraphGenerator(
     }
   }
 
-  /** Applies chunking logic to shard property initializers. */
+  /** Initializes shard fields before installing cycle delegates. */
   private fun generateShardChunking(
     shard: Shard,
     shardExprContext: ReceiverScope,
@@ -1400,8 +1393,6 @@ internal class IrGraphGenerator(
   ) {
     val mustChunkInits = !shard.layout.initializeInConstructor
 
-    // Install delegates after the last field initializer, even when the fields span several
-    // init functions. The graph and nested shards both run these calls in their constructors.
     val deferredStatements: List<InitStatement> =
       shardDeferredProperties.map {
         (deferredTypeKey = typeKey, deferredProperty = property, switchingId, isSuspend) ->
@@ -1436,7 +1427,7 @@ internal class IrGraphGenerator(
           irInvoke(
             dispatchReceiver = irGetObject(companion),
             callee = setDelegate,
-            typeArgs = listOf(deferredTypeKey.type),
+            typeArgs = listOf(binding.providerValueType()),
             args = listOf(irGetProperty(irGet(thisReceiver), deferredProperty), delegate),
           )
         }
@@ -1462,11 +1453,11 @@ internal class IrGraphGenerator(
           deferredStatements = deferredStatements,
         )
       }
-    }
 
-    if (shard.isGraphAsShard && deferredStatements.isNotEmpty()) {
-      trace("Add graph-as-shard deferred statements") {
-        constructorStatements += deferredStatements
+      if (shard.isGraphAsShard && deferredStatements.isNotEmpty()) {
+        trace("Add graph-as-shard deferred statements") {
+          constructorStatements += deferredStatements
+        }
       }
     }
   }
@@ -1486,6 +1477,9 @@ internal class IrGraphGenerator(
               irSetField(irGet(thisReceiver), property.backingField!!, init(thisReceiver))
             }
           }
+
+          // A delegate can read any field in this shard, including the last one initialized.
+          addAll(deferredStatements)
         }
         .chunked(options.statementsPerInitFun)
 
@@ -1522,10 +1516,6 @@ internal class IrGraphGenerator(
       shard.buildConstructor {
         initFunctionsToCall.forEach { initFunction ->
           +irInvoke(dispatchReceiver = irGet(targetThisReceiver), callee = initFunction.symbol)
-        }
-
-        for (statement in deferredStatements) {
-          +statement(targetThisReceiver)
         }
       }
     }
@@ -1635,16 +1625,29 @@ internal class IrGraphGenerator(
     with(scope) {
       val isSuspendBinding = accessType == BindingExpressionGenerator.AccessType.SUSPEND_PROVIDER
       val switchingProvider = switchingProviders.forBinding(isSuspendBinding)
+      val valueType = binding.providerValueType()
       val providerExpr =
         if (switchingId != null && switchingProvider != null) {
           val dispatcher = switchingProvider.dispatcher
           if (dispatcher != null && binding.requiresMemoizedProvider()) {
             // The factory already caches this binding, even when it backs a deferred delegate.
             return irGetProperty(irGet(thisReceiver), dispatcher)
-              .memoizingSwitchingProvider(metroSymbols, binding, switchingId, isSuspendBinding)
+              .memoizingSwitchingProvider(
+                metroSymbols,
+                binding,
+                valueType,
+                switchingId,
+                isSuspendBinding,
+              )
           }
 
-          switchingProvider.construct(this, thisReceiver, binding.typeKey.type, switchingId)
+          if (dispatcher != null && switchingId == switchingProvider.dispatcherBinding?.id) {
+            // Recover the typed provider interface from the dispatcher field.
+            val providerType = contextKey.asCanonicalProviderKey(isSuspendBinding).toIrType()
+            return irImplicitCast(irGetProperty(irGet(thisReceiver), dispatcher), providerType)
+          }
+
+          switchingProvider.construct(this, thisReceiver, valueType, switchingId)
         } else {
           expressionGeneratorFactory
             .create(thisReceiver, receiverScope = shardExprContext)
@@ -1658,9 +1661,9 @@ internal class IrGraphGenerator(
 
       return if (applyScoping) {
         if (isSuspendBinding) {
-          providerExpr.suspendDoubleCheck(metroSymbols, binding.typeKey)
+          providerExpr.suspendDoubleCheck(metroSymbols, valueType)
         } else {
-          providerExpr.doubleCheck(metroSymbols, binding.typeKey)
+          providerExpr.doubleCheck(metroSymbols, valueType)
         }
       } else {
         providerExpr

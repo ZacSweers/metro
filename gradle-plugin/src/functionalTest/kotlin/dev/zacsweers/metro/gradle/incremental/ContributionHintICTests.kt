@@ -3,12 +3,15 @@
 package dev.zacsweers.metro.gradle.incremental
 
 import com.autonomousapps.kit.gradle.Dependency
+import com.autonomousapps.kit.gradle.Plugin
 import com.google.common.truth.Truth.assertThat
+import dev.zacsweers.metro.gradle.GradlePlugins
 import dev.zacsweers.metro.gradle.KmpTarget
 import dev.zacsweers.metro.gradle.KotlinToolingVersion
 import dev.zacsweers.metro.gradle.MetroProject
 import dev.zacsweers.metro.gradle.classLoader
 import dev.zacsweers.metro.gradle.getTestCompilerToolingVersion
+import dev.zacsweers.metro.gradle.getTestCompilerVersion
 import dev.zacsweers.metro.gradle.invokeMain
 import dev.zacsweers.metro.gradle.supportsTopLevelFirGen
 import java.io.File
@@ -169,6 +172,101 @@ class ContributionHintICTests :
     val report = reportsDir.listFiles().orEmpty().single { it !in initialReports }
     assertThat(compiledMainSources(report)).containsExactly("AppGraph.kt", "DirectCaller.kt")
     assertThat(project.invokeMain<Boolean>("test.AppGraphKt", target = null)).isTrue()
+  }
+
+  @Test
+  fun unrelatedPrivateEditSkipsGraphExtensions() {
+    checkUnrelatedGraphExtension(withSerialization = false)
+  }
+
+  @Test
+  fun unrelatedPrivateEditSkipsGraphExtensionsWithSerialization() {
+    checkUnrelatedGraphExtension(withSerialization = true)
+  }
+
+  private fun checkUnrelatedGraphExtension(withSerialization: Boolean) {
+    assumeFirHintsSupported()
+    val fixture =
+      object :
+        MetroProject(
+          multiplatform = false,
+          additionalGradleProperties = listOf("kotlin.build.report.output=file"),
+        ) {
+        override fun buildGradleProject() = multiModuleProject {
+          root {
+            if (withSerialization) {
+              buildScript {
+                plugins(
+                  GradlePlugins.Kotlin.jvm(),
+                  GradlePlugins.metro,
+                  Plugin("org.jetbrains.kotlin.plugin.serialization", getTestCompilerVersion()),
+                )
+              }
+              val version = System.getProperty("metro.serializationVersion")
+              dependencies(
+                Dependency.implementation(
+                  "org.jetbrains.kotlinx:kotlinx-serialization-core:$version",
+                ),
+              )
+              sources(
+                source(
+                  """
+                  @kotlinx.serialization.Serializable
+                  data class Payload(val value: String)
+
+                  fun serializer() = Payload.serializer()
+                  """,
+                  "Payload",
+                ),
+              )
+            }
+
+            sources(
+              source(
+                """
+                @GraphExtension
+                interface ChildGraph {
+                  val message: String
+
+                  @GraphExtension.Factory
+                  interface Factory {
+                    fun createChild(@Provides message: String): ChildGraph
+                  }
+                }
+                """,
+                "ChildGraph",
+              ),
+              source(
+                """
+                @DependencyGraph
+                interface AppGraph : ChildGraph.Factory
+
+                fun main(): String = createGraph<AppGraph>().createChild("child").message
+                """,
+                "Main",
+              ),
+              source("private fun unrelated(): String = \"before\"", "Unrelated"),
+            )
+          }
+        }
+      }
+
+    val project = fixture.gradleProject
+    val firstBuild = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
+    assertThat(firstBuild.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    assertThat(project.invokeMain<String>(target = null)).isEqualTo("child")
+    val reportsDir = project.rootDir.resolve("build/reports/kotlin-build")
+    val initialReports = reportsDir.listFiles().orEmpty().toSet()
+
+    project.rootDir
+      .resolve("src/main/kotlin/test/Unrelated.kt")
+      .writeText("package test\nprivate fun unrelated(): String = \"after\"\n")
+
+    val secondBuild = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
+    assertThat(secondBuild.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    val report = reportsDir.listFiles().orEmpty().single { it !in initialReports }
+    assertThat(compiledMainSources(report)).containsExactly("Unrelated.kt")
+    assertThat(project.invokeMain<String>(target = null)).isEqualTo("child")
   }
 
   // https://github.com/ZacSweers/metro/issues/2890

@@ -85,6 +85,7 @@ import org.jetbrains.kotlin.ir.util.getAllSuperclasses
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.StandardClassIds
 
 /**
  * Result of validating a dependency graph. Contains all information needed to generate the graph
@@ -497,9 +498,16 @@ internal class DependencyGraphTransformer(
       val parentContext =
         ParentContext(
           metroContext = metroContext,
-          keyOwnership = parentKeys.associateWith { ownership },
+          keyOwnership =
+            parentKeys.associateWith { key ->
+              if (key.classId == StandardClassIds.Map) {
+                val declaredMap = node.providerFactories[key]?.firstOrNull()?.contextualTypeKey
+                ownership.copy(declaredMap = declaredMap)
+              } else {
+                ownership
+              }
+            },
           levelScopes = listOf(ParentContext.LevelInfo(node.scopes.toSet(), ownership)),
-          currentParentGraph = node.metroGraphOrFail,
           ancestorReader = parentContextReader,
           graphPrivateKeys =
             buildSet {

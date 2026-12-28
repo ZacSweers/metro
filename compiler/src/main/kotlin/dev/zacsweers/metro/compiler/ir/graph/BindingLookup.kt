@@ -63,6 +63,7 @@ import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.ir.trackFunctionCall
+import dev.zacsweers.metro.compiler.ir.trackQualifierDefaults
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
@@ -122,7 +123,7 @@ internal class BindingLookup(
     val hasDefault: Boolean,
   )
 
-  private data class ParentGraphDepKey(val owner: IrClass, val typeKey: IrTypeKey)
+  private data class ParentGraphDepKey(val owner: IrTypeKey, val typeKey: IrTypeKey)
 
   private val parentGraphDepCache = mutableMapOf<ParentGraphDepKey, IrBinding.GraphDependency>()
 
@@ -408,20 +409,7 @@ internal class BindingLookup(
 
     when (binding) {
       is IrBinding.StaticBinding if binding.annotations.isIntoMultibinding -> {
-        registerMultibindingContribution(binding.typeKey) {
-          // The contribution's qualifier and value type decide which collection it joins.
-          val qualifier =
-            when (binding) {
-              is Provided -> binding.providerFactory.rawTypeKey.qualifier
-              is Alias -> binding.bindsCallable?.callableMetadata?.annotations?.qualifier
-            }
-
-          computeMultibindingTypeKey(
-            annotations = binding.annotations,
-            valueType = binding.contextualTypeKey.typeKey.type,
-            qualifier = qualifier,
-          )
-        }
+        registerMultibindingContributionByBindingId(binding.typeKey)
       }
 
       is IrBinding.MembersInjected -> {
@@ -499,32 +487,14 @@ internal class BindingLookup(
     locallyDeclaredKeys += typeKey
   }
 
-  /**
-   * Computes the multibinding type key (Set<T> or Map<K, V>) from the annotations of a contributor.
-   */
+  /** A generic container's source key already carries its substituted type arguments. */
   context(context: IrMetroContext)
-  private fun computeMultibindingTypeKey(
-    annotations: dev.zacsweers.metro.compiler.MetroAnnotations<IrAnnotation>,
-    valueType: IrType,
-    qualifier: IrAnnotation?,
-  ): IrTypeKey {
+  private fun IrTypeKey.collectionType(data: IrTypeKey.MultibindingKeyData): IrType {
+    val builtIns = context.irBuiltIns
     return when {
-      annotations.isIntoSet -> {
-        val setType = metroContext.irBuiltIns.setClass.typeWith(valueType)
-        IrTypeKey(setType, qualifier)
-      }
-      annotations.isElementsIntoSet -> {
-        val elementType = (valueType as IrSimpleType).arguments.single().typeOrFail
-        val setType = metroContext.irBuiltIns.setClass.typeWith(elementType)
-        IrTypeKey(setType, qualifier)
-      }
-      annotations.isIntoMap -> {
-        val mapKey = annotations.mapKey ?: reportCompilerBug("Missing @MapKey for @IntoMap binding")
-        val keyType = mapKeyType(mapKey)
-        val mapType = metroContext.irBuiltIns.mapClass.typeWith(keyType, valueType)
-        IrTypeKey(mapType, qualifier)
-      }
-      else -> reportCompilerBug("Unknown multibinding type")
+      data.mapKey != null -> builtIns.mapClass.typeWith(mapKeyType(data.mapKey), type)
+      data.isElementsIntoSet -> builtIns.setClass.typeWith(requireSetElementType())
+      else -> builtIns.setClass.typeWith(type)
     }
   }
 
@@ -549,30 +519,14 @@ internal class BindingLookup(
     }
   }
 
-  /** A scoped parent contribution carries its original element type and qualifier on the key. */
+  /** Local and inherited contributions keep their declared qualifier after type substitution. */
   context(context: IrMetroContext)
   fun registerMultibindingContributionByBindingId(sourceBindingKey: IrTypeKey) {
-    val multibindingKeyData = sourceBindingKey.multibindingKeyData ?: return
-    val originalElementTypeKey = multibindingKeyData.multibindingTypeKey ?: return
+    val data = sourceBindingKey.multibindingKeyData ?: return
+    val declaredKey = data.multibindingTypeKey ?: return
 
     registerMultibindingContribution(sourceBindingKey) {
-      if (multibindingKeyData.mapKey == null) {
-        // It's a Set
-        val elementType =
-          if (multibindingKeyData.isElementsIntoSet) {
-            // It's a collection type Collection<AuthInterceptor>, pull out the element type
-            originalElementTypeKey.type.requireSimpleType().arguments[0].typeOrFail
-          } else {
-            originalElementTypeKey.type
-          }
-        originalElementTypeKey.copy(context.irBuiltIns.setClass.typeWith(elementType))
-      } else {
-        // It's a map
-        val keyType = mapKeyType(multibindingKeyData.mapKey)
-        originalElementTypeKey.copy(
-          context.irBuiltIns.mapClass.typeWith(keyType, originalElementTypeKey.type),
-        )
-      }
+      IrTypeKey(sourceBindingKey.collectionType(data), declaredKey.qualifier)
     }
   }
 
@@ -1765,13 +1719,11 @@ internal class BindingLookup(
     key: IrTypeKey,
     token: ParentContext.Token,
   ): IrBinding.GraphDependency {
-    val parentGraph = parentContext!!.currentParentGraph
-    val cacheKey = ParentGraphDepKey(parentGraph, key)
+    // The token already identifies the owning ancestor, including its generic graph arguments.
+    val cacheKey = ParentGraphDepKey(token.ownerGraphKey, key)
     return parentGraphDepCache.getOrPut(cacheKey) {
-      val parentTypeKey = IrTypeKey(parentGraph.typeWith())
-
       IrBinding.GraphDependency(
-        ownerKey = parentTypeKey,
+        ownerKey = token.ownerGraphKey,
         graph = sourceGraph,
         token = token,
         typeKey = key,
@@ -1854,12 +1806,18 @@ internal class BindingLookup(
       val requestQualifier = key.qualifier
       val isQualifiedRequest = requestQualifier != null
 
-      if (contextKey.hasDefault) {
-        // The class can gain or lose a binding even when the graph currently uses the default.
+      // The class can gain or lose a binding even when the graph currently uses the default.
+      // An object can also become a class, invalidating the graph's reference to its instance.
+      if (contextKey.hasDefault || irClass.isObject) {
         irClass.classId?.let { trackClassLookup(sourceGraph, it) }
+      }
 
-        // A class lookup alone can miss a change to a qualifier argument, such as @Named's value.
-        if (isQualifiedRequest) {
+      if (contextKey.hasDefault && requestQualifier != null) {
+        trackQualifierDefaults(sourceGraph, requestQualifier)
+        classAnnotations.qualifier?.let { trackQualifierDefaults(sourceGraph, it) }
+
+        // Keep the file link when a class lookup could miss a change to @Named's value.
+        if (irClass.classId == null || !context.icCapabilities.canTrackJvmClassAnnotations) {
           linkDeclarationsInCompilation(irClass, sourceGraph)
         }
       }

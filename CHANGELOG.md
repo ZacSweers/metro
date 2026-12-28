@@ -10,10 +10,12 @@ Changelog
 
 - **[Compiler]** Compiler extensions can contribute generic interfaces such as `EntryPoint<T>` to `Graph<T>`. Migrate to [`MetroCompilerExtension`](compiler/API.md) and recompile your extension.
 - **[Compiler]** Metro now respects Kotlin's `-Xheader-mode` and `JVMConfigurationKeys.SKIP_BODIES`. It defers binding graph validation to full compilation and warns when a FIR-only header may be missing generated declarations.
+- **[FIR]** FIR contribution hints skip the `@GraphExtension` scan on unrelated edits unless a Metro extension or a Kotlin plugin other than serialization registers a declaration generator.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-7612`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-8861`, other compiler plugins can add members to Metro's generated graph companions.
 - **[IR]** `Metro/MissingBinding` now points out when a direct graph extension declares the requested binding.
+- **[IR]** On JVM builds with IR-generated classes and annotation tracking, a private body edit in the requested class no longer forces a graph to recompile solely because it uses a qualified default argument.
 - **[IR]** Build `Map<K, Provider<V>>` on demand for direct requests.
 - **[IR]** Allocate fewer graph shards by filling gaps left by dependency cycles and provider adapters.
 - **[IR]** When `parallel-threads` is enabled, Metro now analyzes the graphs of all roots in a module together. Graphs at the same depth can run in parallel across roots.
@@ -21,6 +23,7 @@ Changelog
 - **[IR]** Skip redundant provider fields for constructor arguments in switching providers.
 - **[IR]** Switching providers now skip redundant provider fields for arguments passed by value to `@Provides` methods.
 - **[IR]** Don't copy a `Provider` reference into a second graph field for an `@Binds` alias.
+- **[IR]** Split large binding expressions into smaller getters so ART and HotSpot can optimize them.
 - **[IR]** Metro now allocates fewer objects for scoped bindings when creating graphs with switching providers enabled.
 
     ```text
@@ -65,11 +68,14 @@ Changelog
 - **[FIR]** Fix a compiler crash when a class inherits injected members from a generic ancestor.
 - **[FIR/Circuit]** Report duplicate Circuit factory names when `generateClassesInIr` is enabled.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
+- **[FIR/IR]** Fix a duplicate JVM signature for `@Inject fun members()`.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[IR]** Changing a qualifier’s default value now recompiles graphs that use it to choose between an injected binding and a default argument, including across JVM modules.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.
 - **[IR]** Fix a compiler crash when Metro splits initialization for a generic graph across methods.
 - **[IR]** Fix invalid IR when Metro shards a generic graph.
+- **[IR]** Fix cross-package calls to protected providers, protected constructors and Java package-private declarations.
 - **[FIR/IR/Circuit]** Fix a `ClassCastException` when injecting a `Map` or `Lazy<*>` into a `@CircuitInject` class.
 - **[FIR/IR/Circuit]** Circuit factories now call the secondary constructor marked `@Inject` when a class has one.
 - **[FIR/IR/Circuit]** Check only the injected constructor of a `@CircuitInject` class. Circuit factories now accept injected dependencies named `screen` or `factory` and match screen and navigator arguments by type.
@@ -94,6 +100,7 @@ Changelog
 - **[IR]** Fix missing bindings when Java graph accessors or Java constructors injected by Dagger request a multibound `Set` or `Map`. Previously these could get interpreted as `MutableSet` or `MutableMap`.
 - **[IR]** Fix a `ClassCastException` when a class implements `javax.inject.Provider` of itself and is bound to another interface. For example, given `class SystemClock : Clock, javax.inject.Provider<SystemClock>`, requesting `Clock` caused Metro to cast the `SystemClock` instance to `dev.zacsweers.metro.Provider` and invoke it. The graph now returns the clock directly.
 - **[IR]** Fix a compiler crash when a graph exposes a generic `@GraphExtension.Factory` such as `ChildGraph.Factory<String>`.
+- **[IR]** Fix a compiler crash when a graph extension requests a scoped injectable from a generic parent.
 - **[IR]** Fix a bug where Metro could use more threads than `parallel-threads` allowed when the Kotlin compiler ran inside another `ForkJoinPool`.
 - **[IR]** Fix a compiler crash when runtime tracing is enabled on a sharded graph.
 - **[IR]** Preserve individual priorities when a class in another module repeats `@ContributesBinding` or `@ContributesIntoMap` in the same scope. This fixes false duplicate binding and map key errors.
@@ -101,6 +108,7 @@ Changelog
 - **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
 - **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.
 - **[IR]** Fix scoped dependencies getting separate instances when they're only reachable through a `@Provides` function returning a map of providers.
+- **[IR]** Fix missing bindings when a child graph requests a scoped map of providers from its parent.
 - **[IR]** Fix missing bindings inherited by a contributed interface when Metro generates graph classes in IR.
 - **[IR]** Dynamic graphs and their factories now see contributions declared later in the same module.
 - **[IR]** Fix a missing binding error when injecting a `@BindingContainer` that a library uses in a dynamic graph.
@@ -113,14 +121,25 @@ Changelog
 - **[IR]** Fix a compiler crash when a graph extension requests a provider from a generic parent.
 - **[IR]** Reject an entry point that extends `Graph<String>` when it contributes to `Graph<Int>`.
 - **[IR]** If a parent closes while a graph extension is initializing, suspend creators now wait for the extension’s cleanup before reporting failure.
+- **[IR]** Fix generated `@Provides` factories that exposed `Map<K, Provider<V>>` as `Map<K, V>`.
+- **[IR]** Fix missing scoped entries from generic binding containers in a graph extension’s sets and maps.
+- **[IR]** Fix missing bindings for providers inherited from generic graph supertypes.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
+- **[IR/IC]** Recompile graphs that use `@MergeContributionsInIr` when a contributed interface or one of its parents gains or loses an accessor.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
+- **[IR/IC]** Fix an `AbstractMethodError` when a graph extension gains an accessor after an unrelated edit with `generateClassesInIr` disabled.
 - **[IR/IC]** Fix stale bindings after changing `@DefaultBinding` on a type with multiple implementations.
+- **[IR/IC]** Pick up new bindings in nested binding containers, dynamic graph inputs and containers supplied by another module.
 - **[IR/IC]** Recompile graphs when the type of an injected method parameter changes in another module. Kotlin 2.4.0 and later also detect changes to qualifier arguments.
+- **[IR/IC]** Recompile graphs when a Dagger `@BindsOptionalOf` method in another Metro module changes its return type or qualifier, including when a graph extension inherits the binding.
 - **[IR/IC]** Recompile graphs when a constructor parameter with a default value gains or loses a matching binding.
+- **[IR/IC]** Fix an `AbstractMethodError` after adding an inherited accessor to an interface contributed to a graph extension. Incremental builds now regenerate the child implementation.
+- **[IR/IC]** Fix a `NoSuchFieldError` after an injected object becomes a class. Incremental builds now resolve the binding again.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
+- **[Runtime]** If an `@IntoSet` provider modifies an `@ElementsIntoSet` collection, `Provider<Set<T>>` and traced reads now include those changes, just like direct set requests. If you ever ran into this problem, you were probably having a bad day.
 - **[IDEA]** Resolve contribution priorities using the declaring module's Anvil settings and the priorities recorded on compiled bindings.
+- **[IDEA]** Fix missing generic contributions and apply their priorities when resolving derived bindings.
 - **[IDEA]** Fix missing bindings from compiled libraries that use `generateContributionProviders`, including bindings for internal implementations.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
 - **[IDEA]** Dependency cycle diagnostics now link to each binding in the cycle.
@@ -150,6 +169,7 @@ Changelog
 - **[core]** **One-time upgrade note:** When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.
 - **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now still keeps `Feature.Bindings`. Previously Metro would sometimes exclude nested classes.
 - **[Compiler]** If a script reads metadata dumps, update it to use paths such as `graph-metadata/org/example/AppGraph.kt`. Read accessor names from the JSON report. The raw dump no longer lists them.
+- **[Runtime]** `metrox-android` now brings in `androidx.core:core-ktx` and `androidx.core:core` 1.20.0 transitively.
 - Test IntelliJ IDEA `2025.3.6.4`, `2026.1.5.3`, `2026.2.6`, `2026.2.7`, `2026.3.1`, and `2026.3.2`.
 - Test Android Studio Rabbit 3, Rabbit 3 Patch 1, Stingray 1 RC 1, and Stingray 2 Canary 1.
 

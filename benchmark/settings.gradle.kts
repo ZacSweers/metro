@@ -6,7 +6,7 @@ pluginManagement {
   apply(from = "../gradle/repositories.gradle.kts")
   val metroSettingsRepositories: Action<Settings> by extra
   metroSettingsRepositories.execute(settings)
-  plugins { id("com.gradle.develocity") version "4.6.1" }
+  plugins { id("com.gradle.develocity") version "4.6.2" }
 }
 
 dependencyResolutionManagement {

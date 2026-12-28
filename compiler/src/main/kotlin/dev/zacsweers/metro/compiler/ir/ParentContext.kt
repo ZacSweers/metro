@@ -4,7 +4,6 @@ package dev.zacsweers.metro.compiler.ir
 
 import dev.zacsweers.metro.compiler.ir.graph.BindingPropertyCollector
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
-import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
 
 /** Tracks one child graph's parent requests. Reads and writes stay on the main compiler thread. */
@@ -53,9 +52,6 @@ internal interface ParentContextReader {
 
   /** Returns graph-private keys from parent graphs (for hinting in missing binding messages). */
   fun graphPrivateKeys(): Set<IrTypeKey> = emptySet()
-
-  /** The current (topmost) parent graph. */
-  val currentParentGraph: IrClass
 
   /** Returns a token without marking the key as used. */
   fun findToken(key: IrTypeKey): ParentContext.Token?
@@ -109,8 +105,6 @@ internal class ParentContext(
   private val keyOwnership: Map<IrTypeKey, KeyOwnership>,
   /** Scopes available at each level (for scope matching). */
   private val levelScopes: List<LevelInfo>,
-  /** The current (topmost) parent graph. */
-  val currentParentGraph: IrClass,
   /**
    * Delegates missing keys and scopes to earlier ancestors. A child graph's snapshot includes its
    * local parent level and uses this reader to reach the rest of the hierarchy.
@@ -129,6 +123,8 @@ internal class ParentContext(
     val receiverParameter: IrValueParameter,
     val isSuspend: (IrTypeKey) -> Boolean,
     val createsFreshInstances: (IrTypeKey) -> Boolean,
+    /** The canonical key omits value wrappers from a directly provided map. */
+    val declaredMap: IrContextualTypeKey? = null,
   )
 
   /** Information about a level for scope matching. */
@@ -189,14 +185,16 @@ internal class ParentContext(
     collector: UsedKeyCollector?,
     mode: ParentContextLookupMode,
   ): ParentContext.Token? {
+    val localOwner = keyOwnership[key]
     val contextKey =
       metroContext.createParentContextKey(
         key,
         isProvider = requiresProviderProperty || scope != null,
+        declaredMap = localOwner?.declaredMap,
       )
 
     // Check if key is already available
-    keyOwnership[key]?.let { ownership ->
+    localOwner?.let { ownership ->
       collector?.record(contextKey)
       return ParentContext.Token(
         contextKey = contextKey,
@@ -229,7 +227,8 @@ internal class ParentContext(
           ParentContextLookupMode.TOKEN_ONLY -> reader.findToken(key)
         }
       token?.let {
-        collector?.record(contextKey)
+        // The owner receives the same scope and provider flag and knows the map value wrappers.
+        collector?.record(token.contextKey)
         return token
       }
     }
@@ -257,8 +256,6 @@ internal class ParentContext(
       override fun availableKeys() = this@ParentContext.availableKeys()
 
       override fun graphPrivateKeys() = this@ParentContext.graphPrivateKeys()
-
-      override val currentParentGraph = this@ParentContext.currentParentGraph
 
       override fun findToken(key: IrTypeKey) = this@ParentContext.findToken(key)
 
@@ -332,16 +329,18 @@ internal class ParentContext(
 private fun IrMetroContext.createParentContextKey(
   key: IrTypeKey,
   isProvider: Boolean,
+  declaredMap: IrContextualTypeKey?,
 ): IrContextualTypeKey {
   // Map types use WrappedType.Map so the token's contextKey matches the property stored in
   // BindingPropertyContext by addBoundInstanceProperty.
   val baseKey =
-    key.type.asContextualTypeKey(
-      qualifierAnnotation = key.qualifier,
-      hasDefault = false,
-      patchMutableCollections = false,
-      declaration = null,
-    )
+    declaredMap?.canonicalize()
+      ?: key.type.asContextualTypeKey(
+        qualifierAnnotation = key.qualifier,
+        hasDefault = false,
+        patchMutableCollections = false,
+        declaration = null,
+      )
   return if (isProvider) {
     baseKey.wrapInProvider()
   } else {

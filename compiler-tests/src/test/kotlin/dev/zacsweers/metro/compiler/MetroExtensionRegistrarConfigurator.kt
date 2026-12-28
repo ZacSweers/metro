@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler
 import androidx.compose.compiler.plugins.kotlin.ComposePluginRegistrar
 import androidx.compose.compiler.plugins.kotlin.k2.ComposeFirExtensionRegistrar
 import dev.zacsweers.metro.compiler.api.GenerateDependencyGraphExtension
+import dev.zacsweers.metro.compiler.api.GraphExtensionGenerator
 import dev.zacsweers.metro.compiler.api.SampleCompilerExtension
 import dev.zacsweers.metro.compiler.api.SharedCompanionTestRegistrar
 import dev.zacsweers.metro.compiler.circuit.configureCircuit
@@ -130,6 +131,9 @@ class MetroExtensionRegistrarConfigurator(
       }
       module.directives.singleOrZeroValue(MetroDirectives.FUNCTION_CHUNKING_FACTOR)?.let {
         applyRawOption("function-chunking-factor", it)
+      }
+      module.directives.singleOrZeroValue(MetroDirectives.MAX_INLINE_BINDING_SIZE)?.let {
+        applyRawOption("max-inline-binding-size", it)
       }
       module.directives.singleOrZeroValue(MetroDirectives.MULTIBINDING_CHUNK_SIZE)?.let {
         multibindingChunkSize = it
@@ -269,11 +273,21 @@ class MetroExtensionRegistrarConfigurator(
 
     if (!options.enabled) return
 
-    if (MetroDirectives.WITH_INDEPENDENT_GRAPH_PLUGIN in module.directives) {
+    val independentGraph = MetroDirectives.WITH_INDEPENDENT_GRAPH_PLUGIN in module.directives
+    val independentGraphExtension =
+      MetroDirectives.WITH_INDEPENDENT_GRAPH_EXTENSION_PLUGIN in module.directives
+
+    if (independentGraph || independentGraphExtension) {
       FirExtensionRegistrarAdapter.registerExtension(
         object : FirExtensionRegistrar() {
           override fun ExtensionRegistrarContext.configurePlugin() {
-            +{ session: FirSession -> GenerateDependencyGraphExtension(session, compatContext) }
+            if (independentGraph) {
+              +{ session: FirSession -> GenerateDependencyGraphExtension(session, compatContext) }
+            }
+
+            if (independentGraphExtension) {
+              +{ session: FirSession -> GraphExtensionGenerator(session, compatContext) }
+            }
           }
         },
       )

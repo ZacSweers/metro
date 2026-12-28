@@ -257,7 +257,9 @@ Below are some results from real-world projects, shared with the developers' per
 
 On Kotlin 2.3.20 and later, Metro generates contribution hints as top-level declarations in FIR. Kotlin can't tell which source file a generated top-level declaration came from. To keep them up to date, it regenerates them on every incremental build. That means recompiling every file the plugin found them through ([KT-75864](https://youtrack.jetbrains.com/issue/KT-75864)).
 
-For Metro, every file with a `@Contributes*`-annotated class recompiles on every incremental build of its module. This happens even when you only edit an unrelated file. Files with `@GraphExtension`-annotated classes recompile too. When an edit changes a public API, Kotlin runs a second compile pass and recompiles these files again.
+For Metro, every file with a `@Contributes*`-annotated class recompiles on every incremental build of its module. This happens even when you only edit an unrelated file. When an edit changes a public API, Kotlin runs a second compile pass and recompiles these files again.
+
+Metro can skip scanning `@GraphExtension` files when it runs alone or alongside Kotlin serialization. A factory explicitly annotated with `@ContributesTo` still counts as a contribution. If a Metro extension or another Kotlin compiler plugin registers a declaration generator, Metro scans graph extensions for generated nested factories. That scan recompiles the matching files even after an unrelated edit.
 
 When `enableTopLevelFunctionInjection` is on, files containing injected top-level functions also recompile. Starting with Kotlin `2.5.20-dev-7612`, Metro [limits this lookup to top-level functions](https://youtrack.jetbrains.com/issue/KT-89706). An `@Inject` annotation on a class, constructor, or member doesn't cause that file to recompile for function injection. On older compilers, the default lookup includes every file containing an `@Inject` declaration.
 
@@ -332,6 +334,8 @@ metro {
 With the Kotlin CLI, pass `-P plugin:dev.zacsweers.metro.compiler:function-chunking-factor=0.5`.
 
 Metro multiplies `statements-per-init-fun`, [`multibinding-chunk-size`](#multibinding-chunk-size), [`multibinding-getter-threshold`](#multibinding-getter-threshold) and the inline binding depth limit by this factor and rounds down. Disabled chunking stays disabled.
+
+Lower `max-inline-binding-size` to split binding expressions into smaller getters. The factor scales this target (default `128` calls on JVM and Android, disabled elsewhere by default).
 
 ### `multibinding-chunk-size`
 

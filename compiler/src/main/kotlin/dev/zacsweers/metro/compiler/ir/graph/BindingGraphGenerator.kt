@@ -574,6 +574,13 @@ internal class BindingGraphGenerator(
       for ([optionalKey, callables] in allOptionalKeys) {
         for (callable in callables) {
           bindingLookup.registerOptionalBinding(optionalKey, callable)
+
+          // An empty optional still depends on the declaration that made the request valid.
+          trackFunctionCall(node.sourceGraph, callable.function)
+          val signature = callable.callableMetadata.signatureFunction
+          if (signature !== callable.function) {
+            trackFunctionCall(node.sourceGraph, signature)
+          }
         }
       }
     }
