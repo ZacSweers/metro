@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798458859797,
+  "lastUpdate": 1798491613172,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -33600,6 +33600,62 @@ window.BENCHMARK_DATA = {
             "value": 13357.431,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +0.95%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "486363d9~1",
+          "message": "[before] Remove unused internal helpers from the compiler a",
+          "timestamp": "2026-12-28T14:55:04-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/486363d994b38d91f0f5ee992795cfd065e67968"
+        },
+        "date": 1798491613172,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13469.779999999999,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "486363d994b38d91f0f5ee992795cfd065e67968",
+          "message": "[after] Remove unused internal helpers from the compiler a",
+          "timestamp": "2026-12-28T14:55:04-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/486363d994b38d91f0f5ee992795cfd065e67968"
+        },
+        "date": 1798491613173,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13511.448,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +0.31%"
           }
         ]
       }
