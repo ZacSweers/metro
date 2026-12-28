@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798430691816,
+  "lastUpdate": 1798430727724,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -32872,6 +32872,62 @@ window.BENCHMARK_DATA = {
             "value": 0.09552009855107153,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: +0.89%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "fc2e9ed5~1",
+          "message": "[before] Update plugin com.gradle.develocity to v4.6.2 (#33",
+          "timestamp": "2026-12-27T20:03:48-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/fc2e9ed5caa268ea09ddf9c7a9fb779d71536b9b"
+        },
+        "date": 1798430727724,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06792286081367248,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "fc2e9ed5caa268ea09ddf9c7a9fb779d71536b9b",
+          "message": "[after] Update plugin com.gradle.develocity to v4.6.2 (#33",
+          "timestamp": "2026-12-27T20:03:48-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/fc2e9ed5caa268ea09ddf9c7a9fb779d71536b9b"
+        },
+        "date": 1798430727725,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.0690674910580567,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +1.69%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }

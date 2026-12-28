@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798430691990,
+  "lastUpdate": 1798430727940,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32872,6 +32872,62 @@ window.BENCHMARK_DATA = {
             "value": 15927.106,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -5.45%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "fc2e9ed5~1",
+          "message": "[before] Update plugin com.gradle.develocity to v4.6.2 (#33",
+          "timestamp": "2026-12-27T20:03:48-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/fc2e9ed5caa268ea09ddf9c7a9fb779d71536b9b"
+        },
+        "date": 1798430727940,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13531.707999999999,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "fc2e9ed5caa268ea09ddf9c7a9fb779d71536b9b",
+          "message": "[after] Update plugin com.gradle.develocity to v4.6.2 (#33",
+          "timestamp": "2026-12-27T20:03:48-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/fc2e9ed5caa268ea09ddf9c7a9fb779d71536b9b"
+        },
+        "date": 1798430727941,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13516.179999999998,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -0.11%"
           }
         ]
       }
