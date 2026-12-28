@@ -262,6 +262,8 @@ interface FeatureGraph {
 
 The `@DependencyGraph(FeatureScoped::class)` argument is the aggregation key. If contributed Hilt bindings are also scoped with `@FeatureScoped`, put `@FeatureScoped` on the graph too so Metro's scope compatibility check sees the concrete scope annotation.
 
+Metro tracks the custom component itself during incremental compilation. Changing the scope on `FeatureComponent` can move contributions between graphs even when Hilt's aggregation markers stay the same.
+
 ### Limitations
 
 * `@TestInstallIn` and `@CustomTestApplication` are not supported.

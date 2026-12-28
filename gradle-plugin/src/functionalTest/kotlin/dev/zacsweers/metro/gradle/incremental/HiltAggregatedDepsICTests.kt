@@ -103,6 +103,56 @@ class HiltAggregatedDepsICTests :
   }
 
   @Test
+  fun enablingHiltAfterEvaluationTracksNewMarkers() {
+    val project = HiltMarkersProject(configureHiltLate = true).gradleProject
+    val marker = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
+    val original = marker.readText()
+    marker.delete()
+    compileAndAssertMerged(project)
+
+    marker.writeText(original)
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+  }
+
+  @Test
+  fun changingCustomComponentScopeUpdatesGraphWithUnchangedMarker() {
+    val project = HiltMarkersProject().gradleProject
+    project.rootDir
+      .resolve("lib/build.gradle.kts")
+      .appendText("\ndependencies { implementation(\"javax.inject:javax.inject:1\") }\n")
+    project
+      .libSource("dagger/hilt/DefineComponent.kt")
+      .writeText("package dagger.hilt\nannotation class DefineComponent")
+    val marker = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
+    marker.writeText(
+      marker
+        .readText()
+        .replace("dagger.hilt.components.SingletonComponent", "test.FeatureComponent"),
+    )
+
+    val component = project.libSource("test/FeatureComponent.kt")
+    val original =
+      """
+      package test
+
+      @javax.inject.Scope annotation class FeatureScope
+
+      @FeatureScope
+      @dagger.hilt.DefineComponent
+      interface FeatureComponent
+      """
+        .trimIndent()
+    component.writeText(original)
+    compileAndAssertMerged(project)
+
+    component.writeText(original.replace("@FeatureScope", "@javax.inject.Singleton"))
+    compileAndAssertMerged(project, "test.InitialEntryPoint")
+
+    component.writeText(original)
+    compileAndAssertMerged(project)
+  }
+
+  @Test
   fun restoringMarkerRestoresEntryPoint() {
     val project = HiltMarkersProject().gradleProject
     val marker = project.libSource("hilt_aggregated_deps/_test_InitialEntryPoint.kt")
@@ -219,13 +269,20 @@ class HiltAggregatedDepsICTests :
 
   private fun GradleProject.libSource(path: String) = rootDir.resolve("lib/src/main/kotlin/$path")
 
-  private class HiltMarkersProject : MetroProject(multiplatform = false, reportsEnabled = false) {
+  private class HiltMarkersProject(private val configureHiltLate: Boolean = false) :
+    MetroProject(multiplatform = false, reportsEnabled = false) {
     override fun StringBuilder.onBuildScript() {
+      val interop =
+        if (configureHiltLate) {
+          "includeDagger()"
+        } else {
+          "includeHilt()"
+        }
       appendLine(
         """
         metro {
           if (path == ":") {
-            interop { includeHilt() }
+            interop { $interop }
           } else {
             enabled.set(false)
           }
@@ -233,6 +290,10 @@ class HiltAggregatedDepsICTests :
         """
           .trimIndent(),
       )
+
+      if (configureHiltLate) {
+        appendLine("""if (path == ":") { afterEvaluate { metro { interop { includeHilt() } } } }""")
+      }
     }
 
     override fun buildGradleProject() = multiModuleProject {

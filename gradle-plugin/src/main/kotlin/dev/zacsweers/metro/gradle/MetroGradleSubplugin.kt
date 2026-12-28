@@ -294,23 +294,35 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
     if (isJvmTarget) {
       registerHiddenDependencyTasks(project, extension, kotlinCompilation)
 
-      if (extension.enabled.get() && extension.interop.includeHiltAnnotations.get()) {
-        kotlinCompilation.compileTaskProvider.configure { task ->
-          // A graph can only record lookups for Hilt markers already visible in its scope.
-          // Track membership separately so it also sees new markers and component changes.
-          val libraries = (task as KotlinCompileTool).libraries
-
-          // A plugin can inspect task inputs before the producer runs. Create a fresh value
-          // source on each query so an early read cannot freeze the previous marker set.
-          val providers = project.providers
-          val markers =
-            libraries.elements.flatMap { files ->
-              providers.of(HiltMarkers::class.java) { spec ->
-                spec.parameters.libraries.from(files)
-              }
-            }
-          task.inputs.property("metroHiltMarkers", markers)
+      val hiltEnabled =
+        extension.enabled.zip(extension.interop.includeHiltAnnotations) { enabled, hilt ->
+          enabled && hilt
         }
+      kotlinCompilation.compileTaskProvider.configure { task ->
+        // A graph can only record lookups for Hilt markers already visible in its scope.
+        // Track membership separately so it also sees new markers and component changes.
+        val libraries = (task as KotlinCompileTool).libraries
+
+        // A plugin can inspect task inputs before the producer runs. Create a fresh value
+        // source on each query so an early read cannot freeze the previous marker set.
+        val providers = project.providers
+        val markers =
+          libraries.elements.flatMap { files ->
+            providers.of(HiltMarkers::class.java) { spec ->
+              spec.parameters.libraries.from(files)
+            }
+          }
+        val noMarkers = providers.provider { emptySet<String>() }
+        task.inputs.property(
+          "metroHiltMarkers",
+          hiltEnabled.flatMap { enabled ->
+            if (enabled) {
+              markers
+            } else {
+              noMarkers
+            }
+          },
+        )
       }
     }
 

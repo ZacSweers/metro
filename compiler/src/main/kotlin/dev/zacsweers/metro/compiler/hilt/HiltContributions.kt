@@ -33,6 +33,7 @@ internal interface HiltContributionProvider : ContributionProvider {
 internal class HiltContributions : HiltContributionProvider, IrContributionScopes {
   private val byScope = mutableMapOf<ClassId, MutableSet<GraphContribution>>()
   private val markers = mutableMapOf<ClassId, MutableSet<FqName>>()
+  private val customComponents = mutableSetOf<FqName>()
 
   fun add(scope: ClassId, contribution: GraphContribution) {
     byScope.getAndAdd(scope, contribution)
@@ -42,11 +43,24 @@ internal class HiltContributions : HiltContributionProvider, IrContributionScope
     markers.getAndAdd(scope, name)
   }
 
+  fun trackComponent(component: ClassId) {
+    if (component !in HiltComponentScopeMapping.BUILT_INS) {
+      customComponents += component.asSingleFqName()
+    }
+  }
+
   override fun getContributions(scopeClassId: ClassId): List<GraphContribution> =
     byScope[scopeClassId].orEmpty().toList()
 
-  override fun lookupFqNames(scopeClassId: ClassId): Collection<FqName> =
-    markers[scopeClassId].orEmpty()
+  override fun lookupFqNames(scopeClassId: ClassId): Collection<FqName> {
+    val scoped = markers[scopeClassId].orEmpty()
+    if (customComponents.isEmpty()) {
+      return scoped
+    }
+
+    // A custom component can switch to this scope without changing its aggregation marker.
+    return scoped + customComponents
+  }
 
   context(context: IrAnnotationContext)
   override fun matchesHint(declaration: IrClass, scope: ClassId): Boolean? {

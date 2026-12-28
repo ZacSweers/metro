@@ -59,6 +59,7 @@ internal class HiltSessionComponent(session: FirSession) :
     var cacheable = session.isCli()
 
     fun scopeOf(component: ClassId): ClassId? {
+      result.trackComponent(component)
       val scope = componentScopes.resolveScope(component)
       if (scope == null) {
         cacheable = false
