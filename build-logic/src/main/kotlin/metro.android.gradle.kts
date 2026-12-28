@@ -22,7 +22,9 @@ pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
       .targets
       .withType(KotlinMultiplatformAndroidLibraryTarget::class.java)
       .configureEach {
-        compileSdk { version = release(compileSdkVersion) { minorApiLevel = compileSdkMinorVersion } }
+        compileSdk {
+          version = release(compileSdkVersion) { minorApiLevel = compileSdkMinorVersion }
+        }
         minSdk = minSdkVersion
         compilations.withType(KotlinMultiplatformAndroidHostTestCompilation::class.java) {
           targetSdk { release(compileSdkVersion) }
