@@ -374,7 +374,6 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
     compilation: KotlinCompilation<*>,
     extension: MetroPluginExtension,
   ) {
-    // Keep the compiler options and task inputs in sync if a plugin tries to change modes later.
     val hilt = extension.interop.hilt
     if (!hilt.enabled.get()) {
       return
