@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798430727940,
+  "lastUpdate": 1798431675237,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -32928,6 +32928,62 @@ window.BENCHMARK_DATA = {
             "value": 13516.179999999998,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -0.11%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "378a0221~1",
+          "message": "[before] Limit getter size and reuse switching dispatchers ",
+          "timestamp": "2026-12-27T20:02:49-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/378a0221dfbf20e351714d52b698c948895d8b94"
+        },
+        "date": 1798431675237,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20735.958,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "378a0221dfbf20e351714d52b698c948895d8b94",
+          "message": "[after] Limit getter size and reuse switching dispatchers ",
+          "timestamp": "2026-12-27T20:02:49-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/378a0221dfbf20e351714d52b698c948895d8b94"
+        },
+        "date": 1798431675238,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20264.647999999997,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -2.27%"
           }
         ]
       }
