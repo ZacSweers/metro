@@ -51,11 +51,9 @@ SPLdev/zacsweers/metro/internal/MapProviderFactory$Companion;-><init>()V
 SPLdev/zacsweers/metro/internal/MapProviderFactory$Companion;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 SPLdev/zacsweers/metro/internal/MapProviderFactory$Companion;->singleton(Ljava/lang/Object;Ldev/zacsweers/metro/Provider;)Ldev/zacsweers/metro/internal/Factory;
 Ldev/zacsweers/metro/internal/MemoizingProvider;
-SPLdev/zacsweers/metro/internal/MemoizingProvider;-><init>(Ljava/lang/Object;)V
-SPLdev/zacsweers/metro/internal/MemoizingProvider;-><init>(Ljava/lang/Object;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
-SPLdev/zacsweers/metro/internal/MemoizingProvider;->access$getDelegate$p(Ldev/zacsweers/metro/internal/MemoizingProvider;)Ljava/lang/Object;
+SPLdev/zacsweers/metro/internal/MemoizingProvider;-><init>()V
+SPLdev/zacsweers/metro/internal/MemoizingProvider;-><init>(Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 SPLdev/zacsweers/metro/internal/MemoizingProvider;->access$get_value$p(Ldev/zacsweers/metro/internal/MemoizingProvider;)Ljava/lang/Object;
-SPLdev/zacsweers/metro/internal/MemoizingProvider;->access$setDelegate$p(Ldev/zacsweers/metro/internal/MemoizingProvider;Ljava/lang/Object;)V
 SPLdev/zacsweers/metro/internal/MemoizingProvider;->access$set_value$p(Ldev/zacsweers/metro/internal/MemoizingProvider;Ljava/lang/Object;)V
 SPLdev/zacsweers/metro/internal/MemoizingProvider;->invoke()Ljava/lang/Object;
 Ldev/zacsweers/metro/internal/SingletonMap;

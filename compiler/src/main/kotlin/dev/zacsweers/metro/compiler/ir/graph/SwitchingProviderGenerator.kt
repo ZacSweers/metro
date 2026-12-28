@@ -133,16 +133,19 @@ internal class SwitchingProviderGenerator(
     private val irClass: IrClass,
     private val constructor: IrConstructor,
     val dispatcher: IrProperty?,
+    val dispatcherBinding: SwitchingBinding?,
   ) {
-    /**
-     * Mixed groups need an ID field for providers without a cache. The shared instance receives the
-     * ID from its caller, so an accidental call to `invoke()` should fail.
-     */
+    /** A mixed switch uses the unscoped binding's ID for zero-argument calls. */
     fun constructShared(
       builder: IrBuilderWithScope,
       graphReceiver: IrValueParameter,
     ): IrExpression =
-      construct(builder, graphReceiver, builder.context.irBuiltIns.anyNType, switchingId = -1)
+      construct(
+        builder,
+        graphReceiver,
+        dispatcherBinding?.binding?.typeKey?.type ?: builder.context.irBuiltIns.anyNType,
+        switchingId = dispatcherBinding?.id ?: -1,
+      )
 
     /**
      * Supplies the graph type arguments before the provider's result type. Only classes that
@@ -173,8 +176,17 @@ internal class SwitchingProviderGenerator(
   }
 
   /** Generates the switching provider nested class for the configured provider flavor. */
-  fun generate(dispatcher: IrProperty?, allMemoized: Boolean): SwitchingProvider {
+  fun generate(dispatcher: IrProperty?): SwitchingProvider {
     val shared = dispatcher != null
+
+    // An unscoped provider can also dispatch calls from the memoizers.
+    val dispatcherBinding =
+      if (shared) {
+        switchingBindings.firstOrNull { !it.binding.requiresMemoizedProvider() }
+      } else {
+        null
+      }
+
     val className =
       if (isSuspend) {
         "SwitchingSuspendProvider"
@@ -191,7 +203,7 @@ internal class SwitchingProviderGenerator(
           graphOrShardClass.addChild(this)
         }
     val graphTypeParameters = switchingClass.copyTypeParametersFrom(graphOrShardClass)
-    val dispatcherOnly = shared && allMemoized
+    val dispatcherOnly = shared && dispatcherBinding == null
     val providerResultType =
       if (dispatcherOnly) {
         null
@@ -253,7 +265,7 @@ internal class SwitchingProviderGenerator(
       switchingClass.remapTypes(remapper)
     }
 
-    return SwitchingProvider(switchingClass, constructor, dispatcher)
+    return SwitchingProvider(switchingClass, constructor, dispatcher, dispatcherBinding)
   }
 
   /** The graph can already have a type parameter named T. */
