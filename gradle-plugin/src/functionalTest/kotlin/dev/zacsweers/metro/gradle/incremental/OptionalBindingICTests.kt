@@ -5,11 +5,8 @@ package dev.zacsweers.metro.gradle.incremental
 import com.autonomousapps.kit.gradle.Dependency
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.gradle.KmpTarget
-import dev.zacsweers.metro.gradle.KotlinToolingVersion
 import dev.zacsweers.metro.gradle.MetroProject
-import dev.zacsweers.metro.gradle.getTestCompilerToolingVersion
 import dev.zacsweers.metro.gradle.invokeMain
-import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 class OptionalBindingICTests :
@@ -22,13 +19,20 @@ class OptionalBindingICTests :
 
   @Test
   fun changingOptionalBindingQualifierRecompilesConsumer() {
-    // Before Kotlin 2.4.0, the classpath snapshot misses annotation argument changes.
-    assumeTrue(getTestCompilerToolingVersion() >= KotlinToolingVersion("2.4.0"))
-
     checkOptionalBindingChange("""@Named("y") fun optional(): Long""")
   }
 
-  private fun checkOptionalBindingChange(after: String) {
+  @Test
+  fun changingInheritedOptionalBindingTypeRecompilesConsumer() {
+    checkOptionalBindingChange("""@Named("x") fun optional(): Int""", inherited = true)
+  }
+
+  @Test
+  fun changingInheritedOptionalBindingQualifierRecompilesConsumer() {
+    checkOptionalBindingChange("""@Named("y") fun optional(): Long""", inherited = true)
+  }
+
+  private fun checkOptionalBindingChange(after: String, inherited: Boolean = false) {
     fun module(method: String) =
       """
       @dagger.Module interface ExternalBindings {
@@ -40,6 +44,14 @@ class OptionalBindingICTests :
     val fixture =
       object : MetroProject(multiplatform = false) {
         val bindings = source(original)
+        val child =
+          source(
+            """
+          @GraphExtension interface ChildGraph {
+            @Named("x") val value: java.util.Optional<Long>
+          }
+          """,
+          )
 
         override fun StringBuilder.onBuildScript() {
           appendLine("metro { interop { includeDagger() } }")
@@ -48,20 +60,32 @@ class OptionalBindingICTests :
         override fun buildGradleProject() = multiModuleProject {
           root {
             dependencies(Dependency.implementation(":lib"))
+            val accessor =
+              if (inherited) {
+                "val child: ChildGraph"
+              } else {
+                """@Named("x") val value: java.util.Optional<Long>"""
+              }
+            val request = if (inherited) "child.value" else "value"
             sources(
               source(
                 """
                 @DependencyGraph(bindingContainers = [ExternalBindings::class])
                 interface AppGraph {
-                  @Named("x") val value: java.util.Optional<Long>
+                  $accessor
                 }
 
-                fun main() = createGraph<AppGraph>().value.isPresent
+                fun main() = createGraph<AppGraph>().$request.isPresent
                 """,
               ),
             )
           }
-          subproject("lib") { sources(bindings) }
+          subproject("lib") {
+            sources(bindings)
+            if (inherited) {
+              sources(child)
+            }
+          }
         }
       }
     val project = fixture.gradleProject
