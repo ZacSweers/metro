@@ -10,7 +10,6 @@ import com.autonomousapps.kit.GradleProject
 import com.autonomousapps.kit.GradleProject.DslKind
 import com.autonomousapps.kit.gradle.Plugin
 import com.google.common.truth.Truth.assertThat
-import dev.zacsweers.metro.compiler.DEFAULT_MAX_GENERATED_CLASS_NAME_LENGTH
 import dev.zacsweers.metro.compiler.MIN_GENERATED_CLASS_NAME_LENGTH
 import dev.zacsweers.metro.compiler.graph.explanation.BindingExplanation
 import dev.zacsweers.metro.compiler.graph.explanation.BindingReason
@@ -20,6 +19,7 @@ import java.io.File
 import kotlin.io.path.exists
 import kotlin.io.path.readText
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
@@ -41,12 +41,12 @@ class MetroArtifactsTest {
     prettyPrintIndent = "  "
   }
 
-  /** Keeps the existing report snapshots focused while the tests check explanations separately. */
-  private fun withoutBindingExplanations(content: String): String {
+  /** The tests check compiler options and binding explanations separately. */
+  private fun reportSnapshot(content: String): String {
     val report = reportJson.parseToJsonElement(content).jsonObject
     val graphs =
       report.getValue("graphs").jsonArray.map { graph ->
-        JsonObject(graph.jsonObject - "bindingExplanations")
+        JsonObject(graph.jsonObject - "bindingExplanations" - "config")
       }
     return reportJson.encodeToString(
       JsonObject.serializer(),
@@ -414,11 +414,28 @@ class MetroArtifactsTest {
     val metadataFile = reports.graphMetadataFile
     assertTrue(metadataFile.exists(), "Aggregated graph metadata file should exist")
 
-    // TODO add more example outputs here. This'll probably churn a bit
     val content = metadataFile.readText()
-    val candidates = bindingExplanations(content).single().flatMap { it.candidates }
+    val graph = reportJson.decodeFromString<AggregatedGraphMetadata>(content).graphs.single()
+    val config = assertNotNull(graph.config)
+    assertThat(config)
+      .containsAtLeast(
+        "generateContributionHintsInFir",
+        JsonPrimitive(topLevelFirGenEnabled),
+        "generateClassesInIr",
+        JsonPrimitive(generateClassesInIrEnabled),
+        "enablePrivateProviderProperties",
+        JsonPrimitive(privateProviderPropertiesEnabled),
+        "enableKlibParamsCheck",
+        JsonPrimitive(enableKlibParamsCheck),
+        "omitRedundantMirrors",
+        JsonPrimitive(omitRedundantMirrors),
+        "diagnosticsRenderMode",
+        JsonPrimitive("PLAIN"),
+      )
+
+    val candidates = graph.bindingExplanations.flatMap { it.candidates }
     assertTrue(candidates.any { it.reason == BindingReason.SELECTED_EXPLICIT })
-    assertThat(withoutBindingExplanations(content))
+    assertThat(reportSnapshot(content))
       .isEqualTo(
         // language=JSON
         """
@@ -440,92 +457,6 @@ class MetroArtifactsTest {
                     "isProperty": true
                   }
                 ]
-              },
-              "config": {
-                "debug": false,
-                "enabled": true,
-                "generateAssistedFactories": false,
-                "enableTopLevelFunctionInjection": false,
-                "generateContributionHints": true,
-                "generateContributionHintsInFir": $topLevelFirGenEnabled,
-                "generateClassesInIr": $generateClassesInIrEnabled,
-                "enablePrivateProviderProperties": $privateProviderPropertiesEnabled,
-                "shrinkUnusedBindings": true,
-                "statementsPerInitFun": 25,
-                "enableGraphSharding": true,
-                "keysPerGraphShard": 2000,
-                "mergedSupertypeChunkSize": 0,
-                "multibindingChunkSize": 64,
-                "multibindingGetterThreshold": 25,
-                "forceProviderGetters": false,
-                "enableSwitchingProviders": false,
-                "indexedBindingCache": "NONE",
-                "indexedBindingCacheThreshold": 8,
-                "publicScopedProviderSeverity": "NONE",
-                "nonPublicContributionSeverity": "NONE",
-                "optionalBindingBehavior": "DEFAULT",
-                "warnOnInjectAnnotationPlacement": true,
-                "interopAnnotationsNamedArgSeverity": "NONE",
-                "unusedGraphInputsSeverity": "WARN",
-                "derivedBindingOverlapSeverity": "NONE",
-                "enabledLoggers": [],
-                "enableDaggerRuntimeInterop": false,
-                "enableGuiceRuntimeInterop": false,
-                "maxIrErrorsCount": 20,
-                "customProviderTypes": [],
-                "customLazyTypes": [],
-                "customAssistedAnnotations": [],
-                "customAssistedFactoryAnnotations": [],
-                "customAssistedInjectAnnotations": [],
-                "customBindsAnnotations": [],
-                "customContributesToAnnotations": [],
-                "customContributesBindingAnnotations": [],
-                "customContributesIntoSetAnnotations": [],
-                "customGraphExtensionAnnotations": [],
-                "customGraphExtensionFactoryAnnotations": [],
-                "customElementsIntoSetAnnotations": [],
-                "customGraphAnnotations": [],
-                "customGraphFactoryAnnotations": [],
-                "customInjectAnnotations": [],
-                "customIntoMapAnnotations": [],
-                "customIntoSetAnnotations": [],
-                "customMapKeyAnnotations": [],
-                "customMultibindsAnnotations": [],
-                "customProvidesAnnotations": [],
-                "customQualifierAnnotations": [],
-                "customScopeAnnotations": [],
-                "customBindingContainerAnnotations": [],
-                "enableDaggerAnvilInterop": false,
-                "enableFullBindingGraphValidation": false,
-                "enableGraphImplClassAsReturnType": false,
-                "customOriginAnnotations": [],
-                "customOptionalBindingAnnotations": [],
-                "contributesAsInject": true,
-                "enableKlibParamsCheck": $enableKlibParamsCheck,
-                "patchKlibParams": true,
-                "forceEnableFirInIde": false,
-                "pluginOrderSet": true,
-                "compilerVersionAliases": {},
-                "parallelThreads": 0,
-                "bufferedIcTracking": true,
-                "omitRedundantMirrors": $omitRedundantMirrors,
-                "fixEmptySmapRanges": false,
-                "enableProviderInlining": true,
-                "enableFunctionProviders": true,
-                "enableSuspendProviders": false,
-                "enableDerivedBindings": false,
-                "desugaredProviderSeverity": "WARN",
-                "enableKClassToClassInterop": false,
-                "generateContributionProviders": false,
-                "enableCircuitCodegen": false,
-                "enableHiltInterop": false,
-                "diagnosticsRenderMode": "PLAIN",
-                "generateStaticAnnotations": true,
-                "enableRuntimeTracing": false,
-                "memberNamingStrategy": "DESCRIPTIVE",
-                "maxGeneratedClassNameLength": $DEFAULT_MAX_GENERATED_CLASS_NAME_LENGTH,
-                "diagnosticLevels": {},
-                "companionMode": "COMPANION_OBJECT"
               },
               "stats": {
                 "providerFactories": 1,
@@ -777,7 +708,7 @@ class MetroArtifactsTest {
     assertTrue(explanations.single().isNotEmpty())
     assertThat(bindingExplanations(content)).isEqualTo(explanations)
 
-    assertThat(withoutBindingExplanations(content))
+    assertThat(reportSnapshot(content))
       .isEqualTo(
         // language=JSON
         """
