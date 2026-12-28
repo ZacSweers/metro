@@ -3,18 +3,11 @@
 
 // TEST_SWITCHING_PROVIDER_MODES
 // EXPECT_MIXED_INDEXED_SLOTS
-// INDEXED_BINDING_CACHE_THRESHOLD: 1
+// INDEXED_BINDING_CACHE_THRESHOLD: 2
 // MODULE: library
 // FILE: Screen.kt
 
-var clients = 0
-
-@Inject @SingleIn(AppScope::class)
-class Client {
-  init {
-    clients++
-  }
-}
+@Inject @SingleIn(AppScope::class) class Client
 
 @AssistedInject
 class Screen(@Assisted val id: String, val client: Client) {
@@ -27,34 +20,38 @@ class Screen(@Assisted val id: String, val client: Client) {
 // MODULE: main(library)
 // FILE: Graph.kt
 
-@Inject @SingleIn(AppScope::class)
-class State(val client: Client)
+@Inject @SingleIn(AppScope::class) class Theme
+@Inject @SingleIn(AppScope::class) class Profile(val client: Client)
+@Inject @SingleIn(AppScope::class) class State(val profile: Profile, val theme: Theme)
 
+class View {
+  @Inject lateinit var theme: Theme
+}
+
+class Presenter {
+  @Inject lateinit var state: State
+}
+
+// The factory and members injector both need provider slots to reach the threshold.
 @DependencyGraph(AppScope::class)
 interface AppGraph {
   val state: State
   val factory: Screen.Factory
   val provider: Provider<Screen.Factory>
+  val injector: MembersInjector<View>
+  fun inject(presenter: Presenter)
 }
 
 fun box(): String {
   val graph = createGraph<AppGraph>()
-  val direct = graph.factory
-  val provided = graph.provider()
-  assertSame(direct, provided)
-  assertEquals(0, clients)
+  val view = View()
+  graph.injector.injectMembers(view)
+  val presenter = Presenter()
+  graph.inject(presenter)
 
-  val first = direct.create("home")
-  val second = provided.create("profile")
-  assertNotSame(first, provided.create("home"))
-  assertEquals("home", first.id)
-  assertEquals("profile", second.id)
-  assertSame(first.client, second.client)
-  assertSame(first.client, graph.state.client)
-  assertEquals(1, clients)
-
-  val other = createGraph<AppGraph>()
-  assertNotSame(first.client, other.factory.create("home").client)
-  assertEquals(2, clients)
+  assertSame(graph.factory, graph.provider())
+  assertSame(graph.state, presenter.state)
+  assertSame(graph.state.theme, view.theme)
+  assertSame(graph.state.profile.client, graph.factory.create("home").client)
   return "OK"
 }

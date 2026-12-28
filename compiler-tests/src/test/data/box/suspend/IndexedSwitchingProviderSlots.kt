@@ -22,7 +22,7 @@ interface AppGraph {
   }
 
   val token: SuspendLazy<Token?>
-  val client: SuspendProvider<Client>
+  val client: suspend () -> Client
   val service: SuspendProvider<Service>
   suspend fun clientValue(): Client
 }

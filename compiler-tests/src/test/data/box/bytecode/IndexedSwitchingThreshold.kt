@@ -13,7 +13,12 @@
 @Inject @SingleIn(AppScope::class) class Profile(val account: Account)
 
 @DependencyGraph(AppScope::class)
-interface AppGraph {
+interface ValueGraph {
+  val profile: Profile
+}
+
+@DependencyGraph(AppScope::class)
+interface MixedGraph {
   val profile: Profile
   val account: Lazy<Account>
 }
@@ -21,12 +26,18 @@ interface AppGraph {
 // FILE: Test.kt
 
 fun box(): String {
-  val graph = createGraph<AppGraph>()
-  assertSame(graph.profile.account, graph.account.value)
+  val values = createGraph<ValueGraph>()
+  assertSame(values.profile, values.profile)
+  val mixed = createGraph<MixedGraph>()
+  assertSame(mixed.profile.account, mixed.account.value)
   return "OK"
 }
 
+// @ValueGraph$Impl.class:
+// 1 NEW dev/zacsweers/metro/internal/IndexedBindingCache
+// 0 final Ldev/zacsweers/metro/Provider;
+
 // The lazy accessor puts Account in the provider group. Neither group reaches eight bindings.
-// @AppGraph$Impl.class:
+// @MixedGraph$Impl.class:
 // 0 NEW dev/zacsweers/metro/internal/IndexedBindingCache
 // 8 INVOKE.*\.switchingProvider

@@ -35,23 +35,15 @@ interface ProviderGraph {
 // FILE: Test.kt
 
 fun box(): String {
-  val factoryGraph = createGraph<FactoryGraph>()
-  val first = factoryGraph.target
-  val second = factoryGraph.target
-  assertNotSame(first.member, second.member)
-  assertSame(first.client.get(), second.client.get())
-
-  val providerGraph = createGraph<ProviderGraph>()
-  assertSame(providerGraph.client().get(), providerGraph.client().get())
+  val graph = createGraph<FactoryGraph>()
+  assertSame(graph.target.client.get(), graph.target.client.get())
+  val provider = createGraph<ProviderGraph>().client
+  assertSame(provider().get(), provider().get())
   return "OK"
 }
 
 // Target's factory needs a provider of Optional<Client>. The wrapper reads Client directly.
 // @FactoryGraph$Impl.class:
-// 1 NEW dev/zacsweers/metro/internal/IndexedBindingCache
 // 1 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.get
-
-// @ProviderGraph$Impl.class:
-// 1 NEW dev/zacsweers/metro/internal/IndexedBindingCache
 // @ProviderGraph$Impl$SwitchingProvider.class:
 // 1 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.get

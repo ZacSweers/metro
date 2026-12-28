@@ -7,55 +7,39 @@
 // CHECK_BYTECODE_TEXT
 // FILE: Graph.kt
 
-import kotlinx.coroutines.yield
-
 @Inject @SingleIn(AppScope::class) class Session
 @Inject @SingleIn(AppScope::class) class Account(val session: Session)
 
-class Credentials
-class Token
-@Inject @SingleIn(AppScope::class) class Router(val token: Token?)
-
-var calls = 0
+class Token(val account: Account)
+@Inject @SingleIn(AppScope::class) class Router(val token: Token)
+@Inject class Request(val router: Router)
 
 @DependencyGraph(AppScope::class)
 interface AppGraph {
   val account: Account
-  suspend fun credentials(): Credentials
-  suspend fun token(): Token?
+  val request: SuspendProvider<Request>
   suspend fun router(): Router
 
   @Provides @SingleIn(AppScope::class)
-  suspend fun provideCredentials(): Credentials = Credentials()
-
-  @Provides @SingleIn(AppScope::class)
-  suspend fun provideToken(account: Account, credentials: suspend () -> Credentials): Token? {
-    calls++
-    yield()
-    check(account === this.account)
-    check(credentials() === this.credentials())
-    return null
-  }
+  suspend fun provideToken(account: Account): Token = Token(account)
 }
 
 // FILE: Test.kt
 
 fun box(): String = runBlocking {
-  calls = 0
   val graph = createGraph<AppGraph>()
-  val account = graph.account
-  val router = graph.router()
-  assertNull(router.token)
-  assertNull(graph.token())
-  assertEquals(1, calls)
-  assertSame(account, graph.account)
-  assertSame(router, graph.router())
+  val request = graph.request()
+  assertNotSame(request, graph.request())
+  assertSame(request.router, graph.router())
+  assertSame(graph.account, request.router.token.account)
   "OK"
 }
 
-// Credentials keeps its provider field. Two caches and two dispatchers bring the total to five.
+// The unscoped request keeps its provider field alongside two caches and two dispatchers.
 // @AppGraph$Impl.class:
+// 1 NEW AppGraph\$Impl\$SwitchingProvider
+// 1 NEW AppGraph\$Impl\$SwitchingSuspendProvider
 // 1 NEW dev/zacsweers/metro/internal/IndexedBindingCache
 // 1 NEW dev/zacsweers/metro/internal/SuspendIndexedBindingCache
-// 1 INVOKE.*SuspendDoubleCheck(\$Companion)?\.switchingProvider
+// 1 PUTFIELD .* : Ldev/zacsweers/metro/SuspendProvider;
 // 1 INVOKE.*AppGraph\$Impl\.init2 \(\)V

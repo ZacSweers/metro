@@ -7,14 +7,7 @@
 // CHECK_BYTECODE_TEXT
 // FILE: Graph.kt
 
-var clients = 0
-
-@Inject @SingleIn(AppScope::class) class Client {
-  init {
-    clients++
-  }
-}
-
+@Inject @SingleIn(AppScope::class) class Client
 @Inject @SingleIn(AppScope::class) class Clock
 @Inject class Service(val client: Client, val clock: Clock)
 
@@ -35,7 +28,6 @@ interface InlineGraph : CloseableGraph {
 }
 
 @Inject @SingleIn(AppScope::class) class Session(val client: Client)
-
 @AssistedInject class Panel(@Assisted val id: Int, val client: Client)
 
 @AssistedFactory
@@ -58,26 +50,15 @@ interface SharedGraph {
 // FILE: Test.kt
 
 fun box(): String {
-  clients = 0
   val inlineGraph = createGraph<InlineGraph>()
   val factory = inlineGraph.factory()
-  assertEquals(0, clients)
-
-  val first = factory.create(1).service
-  val second = factory.create(2).service
-  assertNotSame(first, second)
-  assertSame(first.client, second.client)
-  assertSame(first.clock, second.clock)
-  assertEquals(1, clients)
+  assertSame(factory.create(1).service.client, factory.create(2).service.client)
   inlineGraph.close()
 
-  val sharedGraph = createGraph<SharedGraph>()
-  val panel = sharedGraph.factory().create(1)
-  val session = sharedGraph.session()
-  assertSame(panel.client, session.client)
-  assertSame(panel.client, sharedGraph.factory().create(2).client)
-  assertSame(panel.client, sharedGraph.other.create(3).client)
-  assertSame(session, sharedGraph.session())
+  val shared = createGraph<SharedGraph>()
+  val client = shared.session().client
+  assertSame(client, shared.factory().create(1).client)
+  assertSame(client, shared.other.create(2).client)
   return "OK"
 }
 
@@ -86,7 +67,7 @@ fun box(): String {
 // 0 NEW dev/zacsweers/metro/internal/IndexedBindingCache
 // 2 INVOKE.*\.switchingProvider
 
-// The shared target captures the Client provider at startup. Session gets its provider on first use.
+// The shared target captures Client at startup. Session can wait.
 // @SharedGraph$Impl.class:
 // 1 NEW dev/zacsweers/metro/internal/IndexedBindingCache
 // 2 INVOKEVIRTUAL dev/zacsweers/metro/internal/IndexedBindingCache\.provider

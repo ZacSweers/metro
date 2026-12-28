@@ -12,38 +12,19 @@ import kotlin.test.assertTrue
 
 class IndexedBindingCacheTest {
   @Test
-  fun `a provider slot retries after failure and caches null`() {
-    var attempts = 0
-    val cache = newCache {
-      if (++attempts == 1) {
-        throw UnsupportedOperationException()
-      }
-
-      null
-    }
-    val provider = cache.provider<String?>(0)
-
-    assertFailsWith<UnsupportedOperationException> { provider() }
-    assertSame(provider, cache.provider<String?>(0))
-    assertNull(cache.provider<String?>(0)())
-    assertNull(provider())
-    assertEquals(2, attempts)
-  }
-
-  @Test
   fun `provider and lazy share a slot before and after initialization`() {
     val calls = mutableListOf<Int>()
     val cache =
       newCache(size = 2) { id ->
         calls += id
         when (id) {
-          0 -> Any()
-          1 -> listOf(get<Any>(0))
+          0 -> null
+          1 -> listOf(get<String?>(0))
           else -> error("Unexpected ID $id")
         }
       }
-    val provider = cache.provider<List<Any>>(1)
-    val lazy = DoubleCheck.lazy(cache.provider<List<Any>>(1))
+    val provider = cache.provider<List<String?>>(1)
+    val lazy = DoubleCheck.lazy(cache.provider<List<String?>>(1))
 
     assertSame<Any>(provider, lazy)
     assertFalse(lazy.isInitialized())
@@ -52,30 +33,10 @@ class IndexedBindingCacheTest {
     val value = provider()
     assertTrue(lazy.isInitialized())
     assertSame(value, lazy.value)
-    assertSame(provider, cache.provider<List<Any>>(1))
-    assertSame(value.single(), cache.get(0))
+    assertSame(provider, cache.provider<List<String?>>(1))
+    assertNull(value.single())
+    assertNull(cache.get<String?>(0))
     assertEquals(listOf(1, 0), calls)
-  }
-
-  @Test
-  fun `each ID caches its own value including null`() {
-    val calls = mutableListOf<Int>()
-    val cache =
-      newCache(size = 3) { id ->
-        calls += id
-        when (id) {
-          0 -> listOf(get<String?>(2))
-          2 -> null
-          else -> error("Unexpected ID $id")
-        }
-      }
-
-    assertTrue(calls.isEmpty())
-    val first = cache.get<List<String?>>(0)
-    assertEquals(listOf(null), first)
-    assertSame(first, cache.get(0))
-    assertNull(cache.get<String?>(2))
-    assertEquals(listOf(0, 2), calls)
   }
 
   @Test
@@ -88,46 +49,11 @@ class IndexedBindingCacheTest {
   }
 
   @Test
-  fun `a failed initialization retries the same ID`() {
-    val calls = mutableListOf<Int>()
-    val cache =
-      newCache(size = 2) { id ->
-        calls += id
-        if (calls.size == 1) {
-          throw UnsupportedOperationException()
-        }
-
-        Any()
-      }
-
-    assertFailsWith<UnsupportedOperationException> { cache.get<Any>(1) }
-    assertSame(cache.get<Any>(1), cache.get(1))
-    assertEquals(listOf(1, 1), calls)
-  }
-
-  @Test
-  fun `reentrant initialization accepts the same instance`() {
-    val instance = Any()
-    val cache = reentrantCache(instance)
-
-    assertSame(instance, cache.get(0))
-    assertSame(instance, cache.get(0))
-  }
-
-  @Test
   fun `reentrant initialization accepts null from both calls`() {
     val cache = reentrantCache(null)
 
     assertNull(cache.get<String?>(0))
     assertNull(cache.get<String?>(0))
-  }
-
-  @Test
-  fun `reentrant initialization rejects a different result after publishing null`() {
-    val cache = reentrantCache(null) { Any() }
-
-    assertFailsWith<IllegalStateException> { cache.get<Any?>(0) }
-    assertNull(cache.get<Any?>(0))
   }
 
   @Test

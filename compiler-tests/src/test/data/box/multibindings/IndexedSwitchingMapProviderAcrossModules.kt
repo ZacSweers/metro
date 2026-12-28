@@ -4,12 +4,16 @@
 // MODULE: bindings
 // FILE: Bindings.kt
 
-@Inject @SingleIn(AppScope::class) class Account
+class Account
 
 @BindingContainer
 object Accounts {
   @Provides @SingleIn(AppScope::class)
-  fun accounts(account: Account): Map<String, Lazy<Account>> = mapOf("main" to lazy { account })
+  fun byName(): Map<String, Lazy<Account>> = mapOf("main" to lazy { Account() })
+
+  @Provides @SingleIn(AppScope::class)
+  fun byId(byName: Map<String, Lazy<Account>>): Map<Int, Lazy<Account>> =
+    mapOf(1 to byName.getValue("main"))
 }
 
 // MODULE: main(bindings)
@@ -17,21 +21,21 @@ object Accounts {
 
 @DependencyGraph(AppScope::class, bindingContainers = [Accounts::class])
 interface AppGraph {
-  val account: Account
-  val accounts: Map<String, Lazy<Account>>
-  val deferred: Lazy<Map<String, Lazy<Account>>>
+  val byName: Map<String, Lazy<Account>>
+  val byId: Map<Int, Lazy<Account>>
+  val deferred: Lazy<Map<Int, Lazy<Account>>>
 }
 
 fun box(): String {
   val graph = createGraph<AppGraph>()
   val deferred = graph.deferred
   assertFalse(deferred.isInitialized())
-  val accounts = graph.accounts
+  val accounts = graph.byId
   assertTrue(deferred.isInitialized())
   assertSame(accounts, deferred.value)
 
-  val main = accounts.getValue("main")
+  val main = accounts.getValue(1)
   assertFalse(main.isInitialized())
-  assertSame(graph.account, main.value)
+  assertSame(graph.byName.getValue("main"), main)
   return "OK"
 }

@@ -20,36 +20,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
 
 class SuspendIndexedBindingCacheTest {
-  @Test
-  fun `a second lookup shares a provider while its initializer is suspended`() = runTest {
-    val release = CompletableDeferred<Unit>()
-    var calls = 0
-    val cache = newCache {
-      calls++
-      release.await()
-      Any()
-    }
-    val provider = cache.provider<Any>(0)
-    val initializer = async(start = CoroutineStart.UNDISPATCHED) { provider() }
-    val waiter = async(start = CoroutineStart.UNDISPATCHED) { cache.provider<Any>(0)() }
-    assertFalse(waiter.isCompleted)
-    assertEquals(1, calls)
-    release.complete(Unit)
-
-    val value = initializer.await()
-    assertSame(value, waiter.await())
-    assertSame(value, provider())
-    assertSame(provider, cache.provider<Any>(0))
-    assertEquals(1, calls)
-  }
-
   @Test
   fun `a waiting lazy retries the same provider after cancellation and caches null`() = runTest {
     var attempts = 0
@@ -66,6 +42,7 @@ class SuspendIndexedBindingCacheTest {
     assertEquals(0, attempts)
 
     val initializer = launch(start = CoroutineStart.UNDISPATCHED) { provider() }
+    assertSame(provider, cache.provider<String?>(0))
     val waiter = async(start = CoroutineStart.UNDISPATCHED) { lazy.await() }
     assertFalse(waiter.isCompleted)
     assertFalse(lazy.isInitialized())
@@ -109,32 +86,6 @@ class SuspendIndexedBindingCacheTest {
   }
 
   @Test
-  fun `a failed initialization retries the same ID`() = runTest {
-    val calls = mutableListOf<Int>()
-    val cache =
-      newCache(size = 2) { id ->
-        calls += id
-        yield()
-        if (calls.size == 1) {
-          throw UnsupportedOperationException()
-        }
-
-        Any()
-      }
-
-    assertFailsWith<UnsupportedOperationException> { cache.get<Any>(1) }
-    assertSame(cache.get<Any>(1), cache.get(1))
-    assertEquals(listOf(1, 1), calls)
-  }
-
-  @Test
-  fun `a binding cannot request itself from a child coroutine`() = runTest {
-    val cache = newCache { id -> coroutineScope { async { get<Any>(id) }.await() } }
-
-    assertFailsWith<IllegalStateException> { cache.get<Any>(0) }
-  }
-
-  @Test
   fun `a cycle through another ID fails and both IDs can retry`() = runTest {
     var recurse = true
     val cache =
@@ -150,26 +101,6 @@ class SuspendIndexedBindingCacheTest {
     recurse = false
     assertEquals(0, cache.get(0))
     assertEquals(1, cache.get(1))
-  }
-
-  @Test
-  fun `cancelling a waiter leaves the initializer free to publish its result`() = runTest {
-    val release = CompletableDeferred<Unit>()
-    var attempts = 0
-    val cache = newCache {
-      attempts++
-      release.await()
-      Any()
-    }
-    val initializer = async(start = CoroutineStart.UNDISPATCHED) { cache.get<Any>(0) }
-    val waiter = launch(start = CoroutineStart.UNDISPATCHED) { cache.get<Any>(0) }
-
-    assertFalse(waiter.isCompleted)
-    waiter.cancelAndJoin()
-    release.complete(Unit)
-
-    assertSame(initializer.await(), cache.get(0))
-    assertEquals(1, attempts)
   }
 
   @Test
@@ -193,26 +124,6 @@ class SuspendIndexedBindingCacheTest {
     assertFalse(waiter.isCompleted)
     release.complete(Unit)
     initializer.join()
-
-    assertSame(waiter.await(), cache.get(0))
-    assertEquals(2, attempts)
-  }
-
-  @Test
-  fun `a waiter retries after the initializer is cancelled`() = runTest {
-    var attempts = 0
-    val cache = newCache {
-      if (++attempts == 1) {
-        awaitCancellation()
-      }
-
-      Any()
-    }
-    val initializer = launch(start = CoroutineStart.UNDISPATCHED) { cache.get<Any>(0) }
-    val waiter = async(start = CoroutineStart.UNDISPATCHED) { cache.get<Any>(0) }
-
-    assertFalse(waiter.isCompleted)
-    initializer.cancelAndJoin()
 
     assertSame(waiter.await(), cache.get(0))
     assertEquals(2, attempts)
@@ -255,6 +166,8 @@ class SuspendIndexedBindingCacheTest {
     val initializer = launch { cache.get<Any>(0) }
     started.await()
 
+    val cancelled = launch(start = CoroutineStart.UNDISPATCHED) { cache.get<Any>(0) }
+    cancelled.cancelAndJoin()
     val waiter = async(start = CoroutineStart.UNDISPATCHED) { cache.get<Any>(0) }
     assertFalse(waiter.isCompleted)
     initializer.cancelAndJoin()

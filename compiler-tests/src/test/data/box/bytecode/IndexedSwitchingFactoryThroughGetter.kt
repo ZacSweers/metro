@@ -1,23 +1,17 @@
 // ENABLE_SWITCHING_PROVIDERS: true
 // INDEXED_BINDING_CACHE: VALUE_ONLY
-// INDEXED_BINDING_CACHE_THRESHOLD: 2
+// INDEXED_BINDING_CACHE_THRESHOLD: 1
 // CHECK_BYTECODE_TEXT
 // FILE: Graph.kt
 
 @Inject @SingleIn(AppScope::class) class Config
 @Inject class Client(val config: Config)
 @Inject class View
-
 @Inject class Screen(val client: Client) {
-  lateinit var view: View
-
-  @Inject fun attach(view: View) {
-    this.view = view
-  }
+  @Inject lateinit var view: View
 }
 
-@Inject @SingleIn(AppScope::class) class Endpoint
-@Inject @SingleIn(AppScope::class) class Service(val endpoint: Endpoint)
+@Inject @SingleIn(AppScope::class) class Service
 
 @DependencyGraph(AppScope::class)
 interface AppGraph {
