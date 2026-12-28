@@ -303,8 +303,11 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
             IndexHiltMarkersTask::class.java,
           ) { task ->
             // Use the same artifacts as Kotlin, including the classes selected by AGP.
-            val compileTask = kotlinCompilation.compileTaskProvider.get() as KotlinCompileTool
-            task.classpath.from(compileTask.libraries)
+            task.classpath.from(
+              kotlinCompilation.compileTaskProvider.flatMap { compileTask ->
+                (compileTask as KotlinCompileTool).libraries.elements
+              },
+            )
             task.outputFile.set(
               project.layout.buildDirectory.file("metro/$compileTaskName/hilt-markers.txt"),
             )
