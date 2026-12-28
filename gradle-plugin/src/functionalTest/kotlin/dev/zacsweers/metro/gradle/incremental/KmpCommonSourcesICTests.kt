@@ -321,7 +321,7 @@ class KmpCommonSourcesICTests : BaseIncrementalCompilationTest(KmpTarget.JVM) {
                     android {
                       namespace = "test.app"
                       minSdk = 36
-                      compileSdk = ${System.getProperty("metro.androidCompileSdk")}
+                      ${buildCompileSdkBlock()}
                     }
                   }
 

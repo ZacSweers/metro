@@ -633,6 +633,65 @@ class GraphExtensionICTests(target: KmpTarget) : BaseIncrementalCompilationTest(
     ifJvmTarget { assertThat(project.invokeMain<String>()).isEqualTo("App") }
   }
 
+  @Test
+  fun `adding a child accessor after an unrelated edit invalidates the FIR generated graph`() {
+    assumeTrue(target == KmpTarget.JVM)
+
+    val fixture =
+      object :
+        MetroProject(
+          multiplatform = false,
+          additionalGradleProperties = listOf("metro.generateClassesInIr=false"),
+        ) {
+        fun child(accessor: String) =
+          source(
+            """
+            @GraphExtension
+            interface Child {
+              $accessor
+
+              @GraphExtension.Factory
+              fun interface Factory {
+                fun create(): Child
+              }
+            }
+            """,
+            "Screens",
+          )
+
+        fun helper(value: Int) = source("private fun helper() = $value", "Helper")
+
+        override fun sources() =
+          listOf(
+            helper(0),
+            child(""),
+            source("@Inject class Leaf", "Leaf"),
+            source("@DependencyGraph interface Graph { val child: Child.Factory }", "Graph"),
+            source("fun main(): Child = createGraph<Graph>().child.create()", "Main"),
+          )
+      }
+
+    val project = fixture.gradleProject
+    val sources = project.rootDir.resolve("src/main/kotlin/test")
+
+    fun compileAndCreateChild(): Any {
+      val result = project.compileKotlin(":compileKotlin", false, "--no-build-cache")
+      assertThat(result.task(":compileKotlin")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+      return project.invokeMain<Any>(target = null)
+    }
+
+    compileAndCreateChild()
+    sources.resolve("Helper.kt").writeText(fixture.helper(1).source)
+    compileAndCreateChild()
+
+    // Invoke the new getter through the interface so the caller stays unchanged.
+    sources.resolve("Screens.kt").writeText(fixture.child("val leaf: Leaf").source)
+    val child = compileAndCreateChild()
+    val childInterface = child.javaClass.classLoader.loadClass("test.Child")
+    val leaf = childInterface.getMethod("getLeaf").invoke(child)
+    assertThat(leaf.javaClass.name).isEqualTo("test.Leaf")
+  }
+
   // https://github.com/ZacSweers/metro/issues/3252
   @Test
   fun `adding an accessor to a main graph extension invalidates the test graph`() {
@@ -813,7 +872,7 @@ class GraphExtensionICTests(target: KmpTarget) : BaseIncrementalCompilationTest(
                   """
                   android {
                     namespace = "test"
-                    compileSdk = ${System.getProperty("metro.androidCompileSdk")}
+                    ${buildCompileSdkBlock()}
                   }
 
                   ${buildMetroBlock()}

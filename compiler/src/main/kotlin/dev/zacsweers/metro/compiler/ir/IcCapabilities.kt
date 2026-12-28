@@ -14,6 +14,12 @@ internal data class IcCapabilities(
   val readableAnnotationMetadata: Boolean,
   val irGeneratedClasses: Boolean,
 ) {
+  val canTrackJvmClassAnnotations: Boolean
+    get() {
+      val tracksArguments = annotationArgumentInvalidation && readableAnnotationMetadata
+      return irGeneratedClasses && tracksArguments
+    }
+
   companion object {
     fun create(
       options: MetroOptions,

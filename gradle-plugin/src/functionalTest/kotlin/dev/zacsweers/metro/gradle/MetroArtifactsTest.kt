@@ -1304,7 +1304,7 @@ class MetroArtifactsTest {
                       android {
                         namespace = "com.example.test"
                         minSdk = 36
-                        compileSdk = ${System.getProperty("metro.androidCompileSdk")}
+                        ${buildCompileSdkBlock()}
                       }
                     }
 
@@ -1415,7 +1415,7 @@ class MetroArtifactsTest {
                   """
                   android {
                     namespace = "test"
-                    compileSdk = ${System.getProperty("metro.androidCompileSdk")}
+                    ${buildCompileSdkBlock()}
                     flavorDimensions += "distribution"
                     productFlavors {
                       create("internal") { dimension = "distribution" }

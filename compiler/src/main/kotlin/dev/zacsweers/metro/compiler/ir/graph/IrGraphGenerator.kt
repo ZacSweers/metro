@@ -1218,9 +1218,9 @@ internal class IrGraphGenerator(
       fun IrExpression.applyScoping(): IrExpression {
         return if (requiresDoubleCheck) {
           if (isSuspendBinding) {
-            suspendDoubleCheck(metroSymbols, binding.typeKey)
+            suspendDoubleCheck(metroSymbols, binding.providerValueType())
           } else {
-            doubleCheck(metroSymbols, binding.typeKey)
+            doubleCheck(metroSymbols, binding.providerValueType())
           }
         } else {
           this
@@ -1313,7 +1313,7 @@ internal class IrGraphGenerator(
         // Deferred properties are initialized with empty DelegateFactory()
         // (or SuspendDelegateFactory() for suspend bindings), then setDelegate is called
         // after all properties in this shard are initialized.
-        val deferredType = contextKey.typeKey.type
+        val deferredType = binding.providerValueType()
         val delegateCtor =
           if (isSuspendBinding) {
             metroSymbols.metroSuspendDelegateFactoryConstructor
@@ -1427,7 +1427,7 @@ internal class IrGraphGenerator(
           irInvoke(
             dispatchReceiver = irGetObject(companion),
             callee = setDelegate,
-            typeArgs = listOf(deferredTypeKey.type),
+            typeArgs = listOf(binding.providerValueType()),
             args = listOf(irGetProperty(irGet(thisReceiver), deferredProperty), delegate),
           )
         }
@@ -1625,13 +1625,20 @@ internal class IrGraphGenerator(
     with(scope) {
       val isSuspendBinding = accessType == BindingExpressionGenerator.AccessType.SUSPEND_PROVIDER
       val switchingProvider = switchingProviders.forBinding(isSuspendBinding)
+      val valueType = binding.providerValueType()
       val providerExpr =
         if (switchingId != null && switchingProvider != null) {
           val dispatcher = switchingProvider.dispatcher
           if (dispatcher != null && binding.requiresMemoizedProvider()) {
             // The factory already caches this binding, even when it backs a deferred delegate.
             return irGetProperty(irGet(thisReceiver), dispatcher)
-              .memoizingSwitchingProvider(metroSymbols, binding, switchingId, isSuspendBinding)
+              .memoizingSwitchingProvider(
+                metroSymbols,
+                binding,
+                valueType,
+                switchingId,
+                isSuspendBinding,
+              )
           }
 
           if (dispatcher != null && switchingId == switchingProvider.dispatcherBinding?.id) {
@@ -1640,7 +1647,7 @@ internal class IrGraphGenerator(
             return irImplicitCast(irGetProperty(irGet(thisReceiver), dispatcher), providerType)
           }
 
-          switchingProvider.construct(this, thisReceiver, binding.typeKey.type, switchingId)
+          switchingProvider.construct(this, thisReceiver, valueType, switchingId)
         } else {
           expressionGeneratorFactory
             .create(thisReceiver, receiverScope = shardExprContext)
@@ -1654,9 +1661,9 @@ internal class IrGraphGenerator(
 
       return if (applyScoping) {
         if (isSuspendBinding) {
-          providerExpr.suspendDoubleCheck(metroSymbols, binding.typeKey)
+          providerExpr.suspendDoubleCheck(metroSymbols, valueType)
         } else {
-          providerExpr.doubleCheck(metroSymbols, binding.typeKey)
+          providerExpr.doubleCheck(metroSymbols, valueType)
         }
       } else {
         providerExpr

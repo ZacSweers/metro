@@ -10,7 +10,9 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.kotlinExtension
 
 val jvmTargetVersion = JavaVersion.toVersion(catalogVersion("jvmTarget"))
-val compileSdkVersion = catalogVersion("android-compileSdk").toInt()
+val compileSdkRelease = catalogVersion("android-compileSdk")
+val compileSdkVersion = compileSdkRelease.substringBefore('.').toInt()
+val compileSdkMinorVersion = compileSdkRelease.substringAfter('.', "0").toInt()
 val minSdkVersion = catalogVersion("android-minSdk").toInt()
 val targetSdkVersion = catalogVersion("android-targetSdk").toInt()
 
@@ -20,7 +22,7 @@ pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
       .targets
       .withType(KotlinMultiplatformAndroidLibraryTarget::class.java)
       .configureEach {
-        compileSdk = compileSdkVersion
+        compileSdk { version = release(compileSdkVersion) { minorApiLevel = compileSdkMinorVersion } }
         minSdk = minSdkVersion
         compilations.withType(KotlinMultiplatformAndroidHostTestCompilation::class.java) {
           targetSdk { release(compileSdkVersion) }
@@ -31,7 +33,7 @@ pluginManager.withPlugin("com.android.kotlin.multiplatform.library") {
 
 // Configure common Android settings
 fun CommonExtension.configureCommonAndroid() {
-  compileSdk = compileSdkVersion
+  compileSdk { version = release(compileSdkVersion) { minorApiLevel = compileSdkMinorVersion } }
   defaultConfig.minSdk = minSdkVersion
   compileOptions.sourceCompatibility = jvmTargetVersion
   compileOptions.targetCompatibility = jvmTargetVersion

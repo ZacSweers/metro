@@ -46,8 +46,10 @@ import dev.zacsweers.metro.compiler.ir.replaceAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.scopeClassOrNull
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
+import dev.zacsweers.metro.compiler.ir.supertypes
 import dev.zacsweers.metro.compiler.ir.toIrVararg
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
+import dev.zacsweers.metro.compiler.ir.trackClassMemberChanges
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.safeNestedSimpleName
 import dev.zacsweers.metro.compiler.suffixIfNot
@@ -77,6 +79,7 @@ import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
+import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isSubtypeOf
@@ -289,9 +292,20 @@ internal class SyntheticGraphGenerator(
       // Add only non-binding-container contributions as supertypes
       if (contributions != null) {
         superTypes += chunkSupertypesIfNeeded(contributions.supertypes, this)
-        contributions.supertypes.forEach { contribution ->
-          contribution.rawTypeOrNull()?.let {
-            trackClassLookup(parentGraph ?: originDeclaration, it)
+        for (type in contributions.supertypes) {
+          val contribution = type.rawTypeOrNull() ?: continue
+          trackClassLookup(contributionLookupDeclaration, contribution)
+
+          // The parent generates the child implementation, including its inherited accessors.
+          if (parentGraph != null) {
+            trackClassMemberChanges(parentGraph, contribution)
+
+            // Source file links don't cover members declared in a separate ancestor file.
+            if (contribution.fileOrNull != null) {
+              for (ancestor in contribution.supertypes()) {
+                trackClassMemberChanges(parentGraph, ancestor.rawType())
+              }
+            }
           }
         }
       }

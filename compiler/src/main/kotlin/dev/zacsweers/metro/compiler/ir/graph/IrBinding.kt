@@ -40,6 +40,7 @@ import dev.zacsweers.metro.compiler.ir.renderForDiagnostic
 import dev.zacsweers.metro.compiler.ir.renderSourceLocation
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.toDiagnosticSpan
+import dev.zacsweers.metro.compiler.ir.toIrType
 import dev.zacsweers.metro.compiler.ir.toNameDiagnosticSpan
 import dev.zacsweers.metro.compiler.ir.toTypeDiagnosticSpan
 import dev.zacsweers.metro.compiler.ir.toUnknownLocationContext
@@ -84,6 +85,16 @@ internal fun IrBinding.declaredMapType(): IrContextualTypeKey =
     }
     else -> contextualTypeKey
   }
+
+/** Ordinary map providers return their declared value wrappers. Only lookup strips them. */
+context(context: IrMetroContext)
+internal fun IrBinding.providerValueType(): IrType {
+  if (isDirectMap) {
+    return declaredMapType().wrappedType.scalarLeaf().toIrType()
+  }
+
+  return typeKey.type
+}
 
 internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextualTypeKey> {
   override val typeKey: IrTypeKey
