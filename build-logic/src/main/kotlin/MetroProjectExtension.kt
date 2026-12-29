@@ -248,6 +248,11 @@ constructor(private val project: Project, objects: ObjectFactory) {
           // Lincheck attaches its instrumentation agent to the running test JVM.
           jvmArgs("-XX:+EnableDynamicAgentLoading")
           maxHeapSize = "2g"
+
+          // Lincheck can't run two tests at once in one JVM, so the test classes are spread over
+          // forked JVMs. A model-checked test runs one thread at a time, so the forks don't compete
+          // for cores.
+          maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
         }
 
       project.pluginManager.withPlugin("java-base") {

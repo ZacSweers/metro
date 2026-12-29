@@ -32,6 +32,25 @@ internal expect fun testThreadId(): Long
  */
 @OptIn(ExperimentalAtomicApi::class)
 class GuardParkerRaceTest {
+  /**
+   * The smallest contended case. One thread finds the guard taken and parks, and the owner's
+   * release has to wake it.
+   *
+   * A waiter can check the owner, lose the processor, and park after the owner has already left.
+   * Two threads with one entry each keep the schedule space small enough for the model checker to
+   * reach that window.
+   */
+  @Test
+  fun waiterBehindTheOwnerIsWoken() = raceTest {
+    val guard = TestGuard(testGuardParker())
+    var entries = 0
+
+    race(2) { guard.guarded { entries++ } }
+
+    assertEquals(2, entries)
+    assertEquals(0L, guard.owner.load())
+  }
+
   @Test
   fun guardedSectionsNeverOverlap() = raceTest {
     val guard = TestGuard(testGuardParker())

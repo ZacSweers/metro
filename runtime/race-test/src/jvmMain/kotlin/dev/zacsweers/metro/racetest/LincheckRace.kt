@@ -9,7 +9,9 @@ import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
 import kotlin.reflect.KClass
 import org.jetbrains.lincheck.Lincheck
+import org.jetbrains.lincheck.LincheckAssertionError
 import org.jetbrains.lincheck.LincheckSettings
+import org.jetbrains.lincheck.datastructures.forClasses
 
 /**
  * How many interleavings Lincheck explores per scenario unless the build or the test overrides it.
@@ -30,8 +32,52 @@ val lincheckInvocations: Int
  * deadlocks or spins without progress.
  */
 fun lincheckRaceTest(invocations: Int = lincheckInvocations, scenario: RaceScope.() -> Unit) {
-  Lincheck.runConcurrentTest(invocations) { LincheckRaceScope().scenario() }
+  val settings = LincheckSettings { modelChecking { addGuarantee(kotlinAtomicsHelpersAreAtomic) } }
+  Lincheck.runConcurrentTest(invocations, settings) { LincheckRaceScope().scenario() }
 }
+
+/**
+ * Model-checks [scenario] and expects Lincheck to report a schedule that breaks it.
+ *
+ * Canary tests use this to show that Lincheck reaches a seeded bug. A plain
+ * `assertFailsWith<LincheckAssertionError>` would also accept a run that hit Lincheck's wall-clock
+ * timeout. That report has no schedule in it, and it usually means the harness itself is stuck.
+ */
+fun expectLincheckFailure(invocations: Int = lincheckInvocations, scenario: RaceScope.() -> Unit) {
+  val failure =
+    try {
+      lincheckRaceTest(invocations, scenario)
+      null
+    } catch (reported: LincheckAssertionError) {
+      reported
+    }
+  if (failure == null) {
+    throw AssertionError("Lincheck explored $invocations interleavings without finding the bug.")
+  }
+
+  val hasSchedule = FAILING_SCHEDULE_MARKER in failure.message.orEmpty()
+  if (!hasSchedule) {
+    throw AssertionError("Lincheck failed without a schedule that leads to the bug.", failure)
+  }
+}
+
+/** Lincheck prints this line above the schedule of a failure that its model checker found. */
+private const val FAILING_SCHEDULE_MARKER = "The following interleaving leads to the error"
+
+/**
+ * Makes Lincheck treat the stdlib helpers for common atomics as single atomic steps.
+ *
+ * Most calls on a `kotlin.concurrent.atomics` type compile to a direct call on the
+ * `java.util.concurrent.atomic` class behind it, and Lincheck can switch threads before those. A
+ * few, like `incrementAndFetch`, compile to a call into the Kotlin stdlib that makes the atomic
+ * call for them. Lincheck doesn't instrument that part of the stdlib. Without this guarantee it
+ * never switches threads right before such a call, and it misses the bugs that need that switch.
+ */
+private val kotlinAtomicsHelpersAreAtomic = forClasses { className ->
+  className.startsWith("kotlin.concurrent.atomics.")
+}
+  .allMethods()
+  .treatAsAtomic()
 
 /** How many random scenarios [lincheckOperationsTest] generates. */
 const val DEFAULT_LINCHECK_SCENARIOS: Int = 30
@@ -53,7 +99,7 @@ fun lincheckOperationsTest(
   configure: LincheckSettings.() -> Unit = {},
 ) {
   val settings = LincheckSettings {
-    modelChecking()
+    modelChecking { addGuarantee(kotlinAtomicsHelpersAreAtomic) }
     scenarioGeneration {
       threads = threadCount
       operationsPerThread = operationCountPerThread
@@ -83,7 +129,7 @@ private class LincheckRaceScope : RaceScope() {
   }
 
   override fun <T> raceSuspending(racers: List<suspend () -> T>): List<T> =
-    race(racers.map { racer -> { runSuspending(racer) } })
+    race(racers.map { racer -> { runCoroutineBlocking(racer) } })
 }
 
 /**
@@ -93,7 +139,7 @@ private class LincheckRaceScope : RaceScope() {
  * it, which is how Lincheck runs its own suspending operations. `runBlocking` would add an event
  * loop and park through `LockSupport`, and both only add noise for the model checker.
  */
-private fun <T> runSuspending(block: suspend () -> T): T {
+private fun <T> runCoroutineBlocking(block: suspend () -> T): T {
   val completion = BlockingContinuation<T>()
   block.startCoroutine(completion)
   return completion.await()

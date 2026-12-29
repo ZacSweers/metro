@@ -40,7 +40,7 @@ abstract class RaceScope internal constructor() {
    *
    * This returns once every racer has finished. If racers throw, it rethrows the first failure in
    * [racers] order and attaches the others as suppressed. A racer that expects a failure should
-   * catch it and return it as a value.
+   * catch it with [catching] and return it as a value.
    */
   abstract fun <T> race(racers: List<() -> T>): List<T>
 
@@ -48,7 +48,8 @@ abstract class RaceScope internal constructor() {
    * Like [race], for suspending blocks.
    *
    * Under Lincheck and on web a racer runs without a dispatcher. Keep `launch`, `async` and `delay`
-   * out of the racers, because those would move work onto threads the test doesn't control.
+   * out of the racers, because those would move work onto threads the test doesn't control. A racer
+   * that expects a failure should catch it with [catchingSuspending].
    */
   abstract fun <T> raceSuspending(racers: List<suspend () -> T>): List<T>
 
@@ -65,6 +66,14 @@ abstract class RaceScope internal constructor() {
   /** Races [count] copies of the suspending [racer]. Each copy gets its index. */
   fun <T> raceSuspending(count: Int, racer: suspend (index: Int) -> T): List<T> =
     raceSuspending(List(count) { index -> suspend { racer(index) } })
+
+  /**
+   * Runs one suspending [block] to completion and returns its result.
+   *
+   * A scenario isn't a suspend function. This is for the suspending steps it takes on its own,
+   * before or after a race.
+   */
+  fun <T> runSuspending(block: suspend () -> T): T = raceSuspending(listOf(block)).single()
 }
 
 /**
@@ -73,8 +82,28 @@ abstract class RaceScope internal constructor() {
  * Use this in a racer that expects a failure, in place of `runCatching`. It catches exceptions and
  * assertion failures only. Any other [Error] propagates, which includes the errors Lincheck throws
  * to unwind a thread it's stopping.
+ *
+ * A suspending racer uses [catchingSuspending].
  */
-inline fun <T> catching(block: () -> T): Result<T> =
+fun <T> catching(block: () -> T): Result<T> =
+  try {
+    Result.success(block())
+  } catch (failure: Exception) {
+    Result.failure(failure)
+  } catch (failure: AssertionError) {
+    Result.failure(failure)
+  }
+
+/**
+ * Like [catching], for a block that suspends. A cancellation is captured like any other exception.
+ *
+ * This and [catching] are deliberately not inline. Under Lincheck 4.0, a coroutine can lose a
+ * `catch` when the suspend call that throws sits in the lambda of an inline function from outside
+ * the stdlib. The exception then escapes the racer and fails the scenario. Catching through this
+ * function, or with a `try` written directly around the suspend call, avoids that. A suspend call
+ * in the block of [catching] doesn't compile, so a racer can't pick the wrong one.
+ */
+suspend fun <T> catchingSuspending(block: suspend () -> T): Result<T> =
   try {
     Result.success(block())
   } catch (failure: Exception) {
