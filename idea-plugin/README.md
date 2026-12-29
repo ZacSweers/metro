@@ -35,6 +35,12 @@ field. Custom keys with required array or nested-annotation arguments can be add
 Both actions support preview and undo. Closing a picker leaves the source unchanged. The contribution
 suggestion is informational and can be disabled under `Settings > Editor > Inspections > Metro`.
 
+### Convert Graph Extensions to Standalone Graphs
+
+First, run the [graph dependencies Gradle task](https://zacsweers.github.io/metro/latest/graph-analysis#generating-graph-dependencies-interfaces) to generate the extension's `Dependencies` interface. Then use **Convert graph extension to standalone graph** from Alt+Enter on the `@GraphExtension` class. The action is available only when the interface exists.
+
+The action changes the extension and its factory to `@DependencyGraph` and `@DependencyGraph.Factory`. It adds an `@Includes` parameter of the interface type to the factory. Parent graphs lose the accessors and supertypes that created the extension, and they implement the interface. The action doesn't update the call sites that create the extension. Those become compile errors to fix by hand. The intention description lists the other manual steps.
+
 ### Unused Declaration Suppression
 
 Metro-generated code can be the only caller of providers, injected classes, etc. The plugin marks those
