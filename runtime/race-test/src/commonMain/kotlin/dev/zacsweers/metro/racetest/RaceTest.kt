@@ -24,7 +24,7 @@ const val DEFAULT_STRESS_ITERATIONS: Int = 1_000
  * - On JVM under `jvmLincheckTest`, Lincheck schedules the racers and explores their interleavings.
  *   A failure prints the schedule that caused it.
  * - On JVM under `jvmTest` and on native, racers run on real threads [stressIterations] times.
- * - On web, racers run one after another, in a different order on each pass.
+ * - On web, racers run one after another. The passes cover every order of two or three racers.
  *
  * Name the test class `*RaceTest` so `jvmLincheckTest` picks it up.
  */

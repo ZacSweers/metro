@@ -103,7 +103,10 @@ fun lincheckOperationsTest(
     scenarioGeneration {
       threads = threadCount
       operationsPerThread = operationCountPerThread
-      operationsBefore = 1
+
+      // The classes under test initialize once. An operation ahead of the parallel part would
+      // often do that alone, and the threads would then only race reads of a finished value.
+      operationsBefore = 0
       operationsAfter = 1
       randomScenarios = DEFAULT_LINCHECK_SCENARIOS
       invocationsPerScenario = lincheckInvocations
