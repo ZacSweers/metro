@@ -141,7 +141,8 @@ class MetroReportsChecker(testServices: TestServices) :
       check(metadata["config"] is JsonObject) { "Expected a config object in $reportName" }
 
       // Every graph repeats the compiler options, including defaults unrelated to the fixture.
-      report = JsonObject(metadata - "config")
+      // The absolute path to the graph source varies by machine.
+      report = JsonObject(metadata - "config" - "sourceFile")
     }
 
     if (normalizeLocations) {

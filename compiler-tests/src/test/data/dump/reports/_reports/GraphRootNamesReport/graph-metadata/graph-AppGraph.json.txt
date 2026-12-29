@@ -19,19 +19,22 @@
       {
         "key": "Value",
         "renderedKey": "Value",
-        "name": "inheritedValue"
+        "name": "inheritedValue",
+        "declaringType": "BinaryParent"
       },
       {
         "key": "Value",
         "renderedKey": "Value",
         "name": "inherited",
-        "isProperty": true
+        "isProperty": true,
+        "declaringType": "BinaryParent"
       },
       {
         "key": "Value",
         "renderedKey": "Value",
         "name": "sourceValue",
-        "isProperty": true
+        "isProperty": true,
+        "declaringType": "SourceParent"
       }
     ],
     "injectors": [

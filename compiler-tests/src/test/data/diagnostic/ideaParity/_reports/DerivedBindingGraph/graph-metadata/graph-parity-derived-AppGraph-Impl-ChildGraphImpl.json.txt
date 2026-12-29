@@ -2,6 +2,7 @@
   "graph": "parity.derived.AppGraph.Impl.ChildGraphImpl",
   "key": "parity/derived/AppGraph.Impl.ChildGraphImpl",
   "graphType": "parity/derived/ChildGraph",
+  "extensionClassId": "parity/derived/ChildGraph",
   "parentGraph": "parity.derived.AppGraph",
   "scopes": [],
   "aggregationScopes": [],
@@ -35,6 +36,23 @@
     {
       "key": "parity/derived/Cache<parity/derived/User>",
       "renderedKey": "parity.derived.Cache<parity.derived.User>",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/derived/Cache",
+          "arguments": [
+            {
+              "tag": "projection",
+              "variance": "Invariant",
+              "type": {
+                "tag": "class",
+                "classId": "parity/derived/User"
+              }
+            }
+          ]
+        }
+      },
+      "inheritedFrom": "parity.derived.AppGraph",
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "lru",
@@ -57,6 +75,43 @@
     {
       "key": "parity/derived/Encoder<kotlin/collections/List<kotlin/collections/List<parity/derived/User>>>",
       "renderedKey": "parity.derived.Encoder<kotlin.collections.List<kotlin.collections.List<parity.derived.User>>>",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/derived/Encoder",
+          "arguments": [
+            {
+              "tag": "projection",
+              "variance": "Invariant",
+              "type": {
+                "tag": "class",
+                "classId": "kotlin/collections/List",
+                "arguments": [
+                  {
+                    "tag": "projection",
+                    "variance": "Invariant",
+                    "type": {
+                      "tag": "class",
+                      "classId": "kotlin/collections/List",
+                      "arguments": [
+                        {
+                          "tag": "projection",
+                          "variance": "Invariant",
+                          "type": {
+                            "tag": "class",
+                            "classId": "parity/derived/User"
+                          }
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inheritedFrom": "parity.derived.AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "list",
@@ -78,6 +133,33 @@
     {
       "key": "parity/derived/Encoder<kotlin/collections/List<parity/derived/User>>",
       "renderedKey": "parity.derived.Encoder<kotlin.collections.List<parity.derived.User>>",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/derived/Encoder",
+          "arguments": [
+            {
+              "tag": "projection",
+              "variance": "Invariant",
+              "type": {
+                "tag": "class",
+                "classId": "kotlin/collections/List",
+                "arguments": [
+                  {
+                    "tag": "projection",
+                    "variance": "Invariant",
+                    "type": {
+                      "tag": "class",
+                      "classId": "parity/derived/User"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "inheritedFrom": "parity.derived.AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "list",
@@ -99,6 +181,23 @@
     {
       "key": "parity/derived/Encoder<parity/derived/User>",
       "renderedKey": "parity.derived.Encoder<parity.derived.User>",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/derived/Encoder",
+          "arguments": [
+            {
+              "tag": "projection",
+              "variance": "Invariant",
+              "type": {
+                "tag": "class",
+                "classId": "parity/derived/User"
+              }
+            }
+          ]
+        }
+      },
+      "inheritedFrom": "parity.derived.AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "user",
@@ -108,6 +207,22 @@
     {
       "key": "parity/derived/LruCache<parity/derived/User>",
       "renderedKey": "parity.derived.LruCache<parity.derived.User>",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/derived/LruCache",
+          "arguments": [
+            {
+              "tag": "projection",
+              "variance": "Invariant",
+              "type": {
+                "tag": "class",
+                "classId": "parity/derived/User"
+              }
+            }
+          ]
+        }
+      },
       "bindingKind": "ConstructorInjected",
       "isScoped": false,
       "nameHint": "LruCache",

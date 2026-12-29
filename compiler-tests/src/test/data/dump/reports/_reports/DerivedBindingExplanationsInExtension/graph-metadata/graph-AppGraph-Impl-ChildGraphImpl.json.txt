@@ -2,6 +2,7 @@
   "graph": "AppGraph.Impl.ChildGraphImpl",
   "key": "AppGraph.Impl.ChildGraphImpl",
   "graphType": "ChildGraph",
+  "extensionClassId": "ChildGraph",
   "parentGraph": "AppGraph",
   "scopes": [],
   "aggregationScopes": [],
@@ -25,6 +26,12 @@
     {
       "key": "AppGraph",
       "renderedKey": "AppGraph",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "AppGraph"
+        }
+      },
       "bindingKind": "BoundInstance",
       "isScoped": false,
       "nameHint": "parent",
@@ -35,6 +42,40 @@
     {
       "key": "Encoder<kotlin/collections/Map<kotlin/String,Token>>",
       "renderedKey": "Encoder<kotlin.collections.Map<kotlin.String, Token>>",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "Encoder",
+          "arguments": [
+            {
+              "tag": "projection",
+              "variance": "Invariant",
+              "type": {
+                "tag": "class",
+                "classId": "kotlin/collections/Map",
+                "arguments": [
+                  {
+                    "tag": "projection",
+                    "variance": "Invariant",
+                    "type": {
+                      "tag": "class",
+                      "classId": "kotlin/String"
+                    }
+                  },
+                  {
+                    "tag": "projection",
+                    "variance": "Invariant",
+                    "type": {
+                      "tag": "class",
+                      "classId": "Token"
+                    }
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      },
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "ChildGraphImplEncoder",

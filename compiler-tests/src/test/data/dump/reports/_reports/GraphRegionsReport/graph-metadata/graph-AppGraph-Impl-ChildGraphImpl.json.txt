@@ -2,6 +2,7 @@
   "graph": "AppGraph.Impl.ChildGraphImpl",
   "key": "AppGraph.Impl.ChildGraphImpl",
   "graphType": "ChildGraph",
+  "extensionClassId": "ChildGraph",
   "parentGraph": "AppGraph",
   "scopes": [],
   "aggregationScopes": [],
@@ -39,6 +40,12 @@
     {
       "key": "AppGraph",
       "renderedKey": "AppGraph",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "AppGraph"
+        }
+      },
       "bindingKind": "BoundInstance",
       "isScoped": false,
       "nameHint": "parent",
@@ -49,6 +56,12 @@
     {
       "key": "AppGraph.Impl.ChildGraphImpl",
       "renderedKey": "AppGraph.Impl.ChildGraphImpl",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "AppGraph.Impl.ChildGraphImpl"
+        }
+      },
       "bindingKind": "BoundInstance",
       "isScoped": false,
       "nameHint": "ChildGraphImplProvider",
@@ -59,6 +72,12 @@
     {
       "key": "Cache",
       "renderedKey": "Cache",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "Cache"
+        }
+      },
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "ChildGraphImplCache",
@@ -78,6 +97,12 @@
     {
       "key": "GrandchildGraph",
       "renderedKey": "GrandchildGraph",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "GrandchildGraph"
+        }
+      },
       "bindingKind": "GraphExtension",
       "isScoped": false,
       "nameHint": "GrandchildGraph",
@@ -93,6 +118,12 @@
     {
       "key": "Value",
       "renderedKey": "Value",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "Value"
+        }
+      },
       "bindingKind": "ConstructorInjected",
       "isScoped": false,
       "nameHint": "Value",
@@ -113,6 +144,12 @@
     {
       "key": "kotlin/String",
       "renderedKey": "kotlin.String",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "kotlin/String"
+        }
+      },
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "ChildGraphImplString",
