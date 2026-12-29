@@ -113,19 +113,14 @@ internal class ParentBindingOverrideResolver(
     key: IrTypeKey,
     declarations: List<IrBinding>,
   ): ParentBindingOverride? {
-    // GraphNode lists ancestors nearest first. A private declaration is only visible to its owner.
-    for (ancestor in node.allParentGraphs.values) {
-      if (key in ancestor.graphPrivateKeys) {
-        continue
-      }
-
+    node.forEachVisibleAncestor(key) { ancestor ->
       if (ancestor is GraphNode.Local && key in ancestor.dynamicTypeKeys) {
         return null
       }
 
       val inherited = lookupFor(ancestor).declarationsFor(key)
       if (inherited.isEmpty()) {
-        continue
+        return@forEachVisibleAncestor
       }
 
       // A binding container can supply the same declaration at both levels.

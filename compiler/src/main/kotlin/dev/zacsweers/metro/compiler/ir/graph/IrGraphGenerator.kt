@@ -217,9 +217,6 @@ internal class IrGraphGenerator(
       validationResult.layout(bindingPropertyContext, runtimeTracingAvailability.isAvailable())
     }
 
-  private val graphMetadataReporter =
-    trace("Init graphMetadataReporter") { GraphMetadataReporter(reports, options) }
-
   private val codegenStats = if (reports != null) GraphMetadataReporter.CodegenStats() else null
 
   @IgnorableReturnValue
@@ -430,7 +427,12 @@ internal class IrGraphGenerator(
           graphClass.metroMetadata = metroMetadata
         }
       }
-      graphMetadataReporter.write(node, bindingGraph, sealResult, codegenStats)
+
+      reports?.let { sink ->
+        trace("Write graph metadata report") {
+          GraphMetadataReporter(sink, options).write(node, bindingGraph, sealResult, codegenStats)
+        }
+      }
     }
     if (platform.isJvm()) {
       graphClass.relaxPrivateFieldsForJvm()

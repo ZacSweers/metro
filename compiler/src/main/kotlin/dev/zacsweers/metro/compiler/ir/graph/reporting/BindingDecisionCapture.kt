@@ -17,6 +17,7 @@ import dev.zacsweers.metro.compiler.ir.graph.GraphNode
 import dev.zacsweers.metro.compiler.ir.graph.IrBinding
 import dev.zacsweers.metro.compiler.ir.graph.IrBindingStack
 import java.util.IdentityHashMap
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 
 /** One candidate removed during graph construction, before requests reach binding lookup. */
@@ -49,6 +50,9 @@ internal class BindingDecisionCapture(private val node: GraphNode.Local) {
       .mapTo(hashSetOf()) {
         IrBindingStack.Entry.requestedAt(it.contextKey, it.metroFunction.ir).declaration
       }
+
+  /** Maps each copied binding to the ancestor that declared it. */
+  var inheritedFrom: Map<IrTypeKey, IrClass> = emptyMap()
 
   /** A registration has no request site; full validation can populate these before lookup. */
   fun registered(binding: IrBinding) {

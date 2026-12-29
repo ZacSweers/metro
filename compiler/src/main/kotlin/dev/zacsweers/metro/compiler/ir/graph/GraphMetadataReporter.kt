@@ -7,14 +7,21 @@ import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.graph.WrappedType.Canonical
 import dev.zacsweers.metro.compiler.graph.WrappedType.Provider
+import dev.zacsweers.metro.compiler.graph.identity.TypeArgumentIdentity
+import dev.zacsweers.metro.compiler.graph.identity.TypeIdentity
+import dev.zacsweers.metro.compiler.graph.reporting.ExtensionTypeParameter
 import dev.zacsweers.metro.compiler.graph.reporting.graphReportFileName
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrReportSink
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
+import dev.zacsweers.metro.compiler.ir.getAnnotation
+import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.renderSourceLocation
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
+import dev.zacsweers.metro.compiler.ir.toProjectionVariance
+import dev.zacsweers.metro.compiler.ir.typeIdentity
 import dev.zacsweers.metro.gradle.analysis.ExtensionAccessorMetadata
 import dev.zacsweers.metro.gradle.analysis.ExtensionFactoryAccessorMetadata
 import dev.zacsweers.metro.gradle.analysis.ExtensionsMetadata
@@ -29,10 +36,15 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.encodeToJsonElement
+import org.jetbrains.kotlin.ir.expressions.IrGetEnumValue
+import org.jetbrains.kotlin.ir.expressions.IrVararg
+import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.ir.util.parentAsClass
+import org.jetbrains.kotlin.name.StandardClassIds
 
 internal class GraphMetadataReporter(
-  private val sink: IrReportSink?,
+  private val reports: IrReportSink,
   private val options: MetroOptions,
   private val json: Json = Json {
     prettyPrint = true
@@ -50,15 +62,15 @@ internal class GraphMetadataReporter(
     sealResult: IrBindingGraph.BindingGraphResult,
     codegenStats: CodegenStats?,
   ) {
-    val reports = sink ?: return
-
+    val extensionType = node.contributedGraphTypeKey
+    val extensionGraph = bindingGraph.takeIf { extensionType != null }
     val bindings =
       bindingGraph
         .bindingsSnapshot()
         .asMap()
         .values
         .sortedBy { it.typeKey }
-        .map { binding -> buildBindingJson(binding, node.typeKey) }
+        .map { binding -> buildBindingJson(binding, node.typeKey, extensionGraph) }
 
     // Build roots object with accessors, lifecycle callbacks, and injectors
     val rootsJson = buildJsonObject {
@@ -133,7 +145,26 @@ internal class GraphMetadataReporter(
     val graphJson = buildJsonObject {
       put("graph", JsonPrimitive(node.sourceGraph.kotlinFqName.asString()))
       put("key", JsonPrimitive(node.typeKey.identity.encoded))
-      node.contributedGraphTypeKey?.let { put("graphType", JsonPrimitive(it.identity.encoded)) }
+      graphSourceFile(node)?.let { put("sourceFile", JsonPrimitive(it)) }
+      if (extensionType != null) {
+        put("graphType", JsonPrimitive(extensionType.identity.encoded))
+        extensionType.classId?.let { put("extensionClassId", JsonPrimitive(it.asString())) }
+        val parameters = extensionType.type.rawTypeOrNull()?.typeParameters.orEmpty()
+        if (parameters.isNotEmpty()) {
+          val arguments = (extensionType.identity.type as TypeIdentity.Class).arguments
+          val declarations = parameters.mapIndexed { index, parameter ->
+            val argument = arguments[index] as? TypeArgumentIdentity.Projection
+            ExtensionTypeParameter(
+              name = parameter.name.asString(),
+              variance = parameter.variance.toProjectionVariance(),
+              bounds = parameter.superTypes.map { it.typeIdentity() },
+              argument = argument?.type as? TypeIdentity.TypeParameter,
+            )
+          }
+          put("extensionTypeParameters", Json.encodeToJsonElement(declarations))
+        }
+      }
+
       node.parentGraph?.let {
         put("parentGraph", JsonPrimitive(it.sourceGraph.kotlinFqName.asString()))
       }
@@ -238,6 +269,16 @@ internal class GraphMetadataReporter(
     )
   }
 
+  /**
+   * Returns the absolute path of the file that declares the user's graph class, or null if it's in
+   * another module. For an extension, that's the declared `@GraphExtension` type.
+   */
+  private fun graphSourceFile(node: GraphNode.Local): String? {
+    val extensionClass = node.contributedGraphTypeKey?.type?.rawTypeOrNull()
+    val userGraph = extensionClass ?: node.sourceGraph.sourceGraphIfMetroGraph
+    return userGraph.fileOrNull?.fileEntry?.name
+  }
+
   private fun buildAnnotationArray(annotations: Collection<IrAnnotation>): JsonArray {
     return JsonArray(annotations.map { JsonPrimitive(it.render(short = false)) })
   }
@@ -254,6 +295,20 @@ internal class GraphMetadataReporter(
       )
       put("name", JsonPrimitive(name.asString()))
       putIfTrue("isProperty", property != null)
+      putIfTrue("isSuspend", function.isSuspend)
+      putIfTrue("isMultibinds", accessor.metroFunction.annotations.isMultibinds)
+      // Keep the declaring interface for members merged into this graph.
+      val owner =
+        function
+          .overriddenSymbolsSequence()
+          .map { it.owner }
+          .filterNot { it.isFakeOverride }
+          .map { it.parentAsClass }
+          .distinct()
+          .singleOrNull()
+      if (owner != null && owner != function.parentAsClass.sourceGraphIfMetroGraph) {
+        put("declaringType", JsonPrimitive(owner.kotlinFqName.asString()))
+      }
       putIfTrue("isDeferrable", accessor.contextKey.wrappedType.isDeferrable())
       accessor.contextKey.wrappedType.wrapperTypeName()?.let {
         put("wrapperType", JsonPrimitive(it))
@@ -340,14 +395,36 @@ internal class GraphMetadataReporter(
    * @param binding The binding to serialize
    * @param graphTypeKey The graph's type key (for detecting the graph's own BoundInstance). Pass
    *   null when serializing assisted-inject targets (they're not in the graph).
+   * @param extensionGraph Supplies the metadata for generating dependency accessors. It's null for
+   *   root graphs and assisted-inject targets.
    */
-  private fun buildBindingJson(binding: IrBinding, graphTypeKey: IrTypeKey?): JsonObject {
+  private fun buildBindingJson(
+    binding: IrBinding,
+    graphTypeKey: IrTypeKey?,
+    extensionGraph: IrBindingGraph?,
+  ): JsonObject {
     return buildJsonObject {
       put("key", JsonPrimitive(binding.typeKey.identity.encoded))
       put(
         "renderedKey",
         JsonPrimitive(binding.contextualTypeKey.render(short = false, includeQualifier = true)),
       )
+
+      if (extensionGraph != null) {
+        put("identity", Json.encodeToJsonElement(binding.typeKey.identity))
+        putIfTrue("requiresSuspend", extensionGraph.isTransitivelySuspend(binding.typeKey))
+        binding.typeKey.qualifier?.let { qualifier ->
+          put("qualifierParameters", buildQualifierParametersJson(qualifier))
+          qualifierTargets(qualifier)?.let { put("qualifierTargets", it) }
+        }
+
+        val inheritedFrom = extensionGraph.decisionCapture?.inheritedFrom?.get(binding.typeKey)
+        if (inheritedFrom != null) {
+          val ancestorName = inheritedFrom.sourceGraphIfMetroGraph.kotlinFqName.asString()
+          put("inheritedFrom", JsonPrimitive(ancestorName))
+        }
+      }
+
       val bindingKind = binding.javaClass.simpleName ?: binding.javaClass.name
       put("bindingKind", JsonPrimitive(bindingKind))
       binding.scope?.let { put("scope", JsonPrimitive(it.render(short = false))) }
@@ -471,7 +548,37 @@ internal class GraphMetadataReporter(
   private fun buildAssistedTargetJson(assistedFactory: IrBinding.AssistedFactory): JsonObject {
     // Reuse the standard binding serialization, passing null for graphTypeKey
     // since assisted-inject targets are not in the main graph
-    return buildBindingJson(assistedFactory.targetBinding, graphTypeKey = null)
+    return buildBindingJson(
+      assistedFactory.targetBinding,
+      graphTypeKey = null,
+      extensionGraph = null,
+    )
+  }
+
+  /**
+   * Lists the qualifier's constructor parameter names. The encoded key writes one positional
+   * argument for each constructor argument slot in the same order, so index i names argument i. A
+   * vararg parameter takes one slot.
+   */
+  private fun buildQualifierParametersJson(qualifier: IrAnnotation): JsonArray {
+    val call = qualifier.ir
+    val parameters = call.symbol.owner.parameters
+    return JsonArray(call.arguments.indices.map { JsonPrimitive(parameters[it].name.asString()) })
+  }
+
+  /** Read the annotation's `@Target` so a generated accessor can carry the same qualifier. */
+  private fun qualifierTargets(qualifier: IrAnnotation): JsonArray? {
+    val type = qualifier.ir.symbol.owner.parentAsClass
+    val target =
+      type.getAnnotation(StandardClassIds.Annotations.Target.asSingleFqName()) ?: return null
+    val targets = target.arguments[0] as? IrVararg ?: return null
+    val names =
+      targets.elements.filterIsInstance<IrGetEnumValue>().map { it.symbol.owner.name.asString() }
+    if ("PROPERTY" in names && "FUNCTION" in names) {
+      return null
+    }
+
+    return JsonArray(names.map(::JsonPrimitive))
   }
 
   private fun buildDependenciesArray(
