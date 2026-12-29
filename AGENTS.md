@@ -92,7 +92,7 @@ If a Compose-heavy JS test exhausts the default 2 GB heap, run `./gradlew :compi
 | API documentation | `./gradlew dokkaGeneratePublicationHtml` |
 | Benchmarks | `cd benchmark && ./run_benchmarks.sh metro` |
 
-`jvmLincheckTest` model-checks the runtime's `*RaceTest` and `*LincheckTest` classes with [Lincheck](https://github.com/JetBrains/lincheck), which explores thread interleavings and prints the schedule that broke a test. It stays out of `check`, so run it when you change the runtime's thread-safety code. Add `-Pmetro.raceTest.invocations=20000` to explore more interleavings per scenario than the default 5,000. Write new scenarios with `raceTest {}` from `runtime/race-test`. The same `*RaceTest` classes run in `allTests` as real-thread stress tests on JVM and native.
+`jvmLincheckTest` model-checks the runtime's `*RaceTest` and `*LincheckTest` classes with [Lincheck](https://github.com/JetBrains/lincheck), which explores thread interleavings and prints the schedule that broke a test. It stays out of `check`, so run it when you change the runtime's thread-safety code. Add `-Pmetro.raceTest.invocations=20000` to explore more interleavings per scenario than the default 5,000. Write new scenarios with `raceTest {}` from `runtime/race-test`. If you add or remove a `@Volatile` field in the runtime, cover it in a `*VolatilePublicationLincheckTest` with `lincheckRelaxedMemoryTest`. The other scenarios pass with or without the annotation. The same `*RaceTest` classes run in `allTests` as real-thread stress tests on JVM and native.
 
 ## Writing
 
