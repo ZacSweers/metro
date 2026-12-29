@@ -15,7 +15,7 @@ interface ExampleClassFactory {
 @DependencyGraph
 interface ExampleGraph {
   val exampleClassFactory: ExampleClassFactory
-  val exampleClass: <!INVALID_ASSISTED_BINDING!>ExampleClass<!>
+  val <!ASSISTED_INJECTION_ERROR!>exampleClass<!>: ExampleClass
 
   @Provides val string: String get() = "Hello, world!"
 }
