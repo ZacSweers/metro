@@ -12,6 +12,7 @@ import dev.zacsweers.metro.racetest.raceTest
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -82,10 +83,20 @@ class GraphCleanupRaceTest {
     runSuspending { child.start() }
     val job = Job()
 
-    raceSuspending<Unit>(
-      { catchingSuspending { withContext(job) { parent.close() } } },
-      { job.cancel() },
-    )
+    val outcomes =
+      raceSuspending<Result<Unit>?>(
+        { catchingSuspending { withContext(job) { parent.close() } } },
+        {
+          job.cancel()
+          null
+        },
+      )
+
+    // Cancelling the caller is the only reason close() may fail here.
+    val failure = outcomes[0]!!.exceptionOrNull()
+    if (failure != null) {
+      assertIs<CancellationException>(failure)
+    }
 
     // The cancellation can land before close() starts. A second markClosed() tells which happened.
     val closeStarted = !parent.lifecycle.markClosed()
