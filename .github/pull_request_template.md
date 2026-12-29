@@ -2,6 +2,6 @@
   STOP AND READ!
 
   Couple small asks to help with review 🥺
-  - Please write a description (however long or short as necessary.)
-  - If you are showing me AI-generated output (code or otherwise), please be upfront about it, indicate what parts, and de-fluff _before_ opening the PR.
+  - Please write your own description (however long or short as necessary.) AI-generated descriptions aren't welcome, even with disclosure.
+  - If you used AI to help write code, please be upfront about it and indicate which parts _before_ opening the PR.
 -->

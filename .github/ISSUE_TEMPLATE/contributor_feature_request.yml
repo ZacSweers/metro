@@ -10,7 +10,7 @@ body:
 
         For more involved or vaguely defined feature requests, consider using the [Ideas feature of the repo's Discussions section](https://github.com/ZacSweers/metro/discussions/new?category=ideas) instead of creating an issue.
 
-        Provide a brief summary of the request in the title above.
+        Provide a brief, **HUMAN-WRITTEN** summary of the request in the title above. AI-generated walls of text are not welcome. The issue tracker is for human-to-human discussion. AI-generated issues may be closed even if you disclose that you used AI.
         
         When submitting, please use conventional **markdown formatting** and **syntax highlighting** for readability.
         
@@ -29,3 +29,11 @@ body:
       description: What else have you tried (if applicable)?
     validations:
       required: false
+  - type: checkboxes
+    id: authorship
+    attributes:
+      label: Human authorship
+      description: "See Metro's [Code of Conduct](https://github.com/ZacSweers/metro/blob/main/.github/CODE_OF_CONDUCT.md#aillm-policy)."
+      options:
+        - label: I wrote this issue myself.
+          required: true

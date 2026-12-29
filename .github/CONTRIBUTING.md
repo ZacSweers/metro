@@ -2,6 +2,8 @@
 
 Metro welcomes contributions! Small contributions like documentation improvements, small obvious fixes, etc are always good and don't need prior discussion. I liberally leave TODO comments in code that don't quite meet the standard of an issue but are still things worth improving :). For larger functionality changes or features, please raise a discussion or issue first before starting work.
 
+Please write your own issues, PR descriptions, and comments. If you used AI to help write code, let us know which parts in your PR description. See the [AI/LLM policy](CODE_OF_CONDUCT.md#aillm-policy) for details.
+
 ## Development
 
 Local development with Metro is fairly straightforward. You should be able to clone the repo and open it in IntelliJ as a standard Gradle project.
