@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: Apache-2.0
 package libtest
 
+import dev.zacsweers.metro.AssistedInject
+import dev.zacsweers.metro.DependencyGraph
 import dev.zacsweers.metro.BindingContainer
 import dev.zacsweers.metro.ContributesTo
 import dev.zacsweers.metro.GraphExtension
@@ -124,5 +126,39 @@ interface LibHiddenChildGraph {
   @GraphExtension.Factory
   interface Factory {
     fun create(): LibHiddenChildGraph
+  }
+}
+
+abstract class LibImplicitCreatorScope
+
+/** This child has no factory. A contributed parent function creates it. */
+@GraphExtension
+interface LibImplicitChildGraph {
+  val value: String
+  val number: Int
+  val longValue: Long
+}
+
+/** Its parameters become the child's inputs, like a factory's parameters. */
+@ContributesTo(LibImplicitCreatorScope::class)
+interface LibImplicitChildCreator {
+  fun createChild(
+    @Provides value: String,
+    @Includes extras: LibFactoryExtras,
+    @Includes dependency: LibFactoryDependency,
+  ): LibImplicitChildGraph
+}
+
+interface LibClockApi
+
+@AssistedInject class LibClock(val api: LibClockApi)
+
+@DependencyGraph
+interface LibClockGraph {
+  val clock: LibClock
+
+  @DependencyGraph.Factory
+  interface Factory {
+    fun create(@Provides clock: LibClock): LibClockGraph
   }
 }
