@@ -4,8 +4,6 @@ Changelog
 **Unreleased**
 --------------
 
-- Metro now builds with Kotlin 2.5.0. Runtime targets still target Kotlin 2.3.0.
-
 ### Enhancements
 
 - **[Compiler]** Graph metadata JSON now omits empty roots and extensions, zero counters, and optional fields that match their defaults. Scripts that read the JSON directly should treat missing counters as zero.
@@ -183,6 +181,7 @@ Changelog
 - Test IntelliJ IDEA `2025.3.6.4`, `2026.1.5.3`, `2026.2.6`, `2026.2.7`, `2026.3.1`, and `2026.3.2`.
 - Test Android Studio Rabbit 3, Rabbit 3 Patch 1, Stingray 1 RC 1, and Stingray 2 Canary 1.
 - Metro now compiles Android modules against Android SDK 37.1.
+- Metro now builds with Kotlin 2.5.0. Runtime targets still target Kotlin 2.3.0.
 
 ### Contributors
 
