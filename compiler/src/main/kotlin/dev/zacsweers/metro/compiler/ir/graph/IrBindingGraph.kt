@@ -90,6 +90,7 @@ import dev.zacsweers.metro.compiler.ir.resolveImplicitClassKeyType
 import dev.zacsweers.metro.compiler.ir.shouldUnwrapMapKeyValues
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.toDiagnosticSpan
+import dev.zacsweers.metro.compiler.ir.withPopulatedImplicitClassKey
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.safePathString
@@ -1661,31 +1662,20 @@ internal class IrBindingGraph(
   }
 
   /**
-   * Returns true for a map entry that this graph inherits from an ancestor without copying its
-   * declaration. Scoped parent entries arrive this way.
-   *
-   * Entries whose implicit class key is still unresolved are left out. [effectiveMapKey] can't
-   * resolve their class from a [IrBinding.GraphDependency].
+   * Matches the unwrapping and implicit class resolution used when generating map keys. An
+   * inherited entry computes its key from its owner's binding, like the owner's own graph does.
    */
-  private fun isInheritedMapContribution(binding: IrBinding): Boolean {
-    if (binding !is IrBinding.GraphDependency) {
-      return false
-    }
-
-    return inheritedElementMapKey(binding.typeKey) != null
-  }
-
-  /** Matches the unwrapping and implicit class resolution used when generating map keys. */
   private fun effectiveMapKey(binding: IrBinding): EffectiveMapKey? {
-    val annotation = declaredMapKey(binding) ?: return null
+    val source = mapKeySourceOf(binding) ?: binding
+    val annotation = declaredMapKey(source) ?: return null
 
-    val emittedAnnotation = binding.typeKey.multibindingKeyData?.mapKey ?: annotation
+    val emittedAnnotation = source.typeKey.multibindingKeyData?.mapKey ?: annotation
     val mapKey = emittedAnnotation.ir
     val identity =
       if (!shouldUnwrapMapKeyValues(mapKey)) {
         emittedAnnotation
       } else if (isImplicitClassKeySentinel(mapKey)) {
-        mapClassKey(resolveImplicitClassKeyType(binding))
+        mapClassKey(resolveImplicitClassKeyType(source))
       } else {
         when (val value = mapKey.annotationArgumentOrDefault(0)) {
           is IrConst -> checkNotNull(value.value)
@@ -1796,10 +1786,8 @@ internal class IrBindingGraph(
         },
         multibindingAllowsEmpty = { (it as IrBinding.Multibinding).allowEmpty },
         multibindingSourceKeys = { (it as IrBinding.Multibinding).sourceBindings },
-        isMapContribution = { binding ->
-          val isAnnotatedBinding = binding is IrBinding.BindingWithAnnotations
-          isAnnotatedBinding || isInheritedMapContribution(binding)
-        },
+        // Don't group entries with unreadable keys as duplicates.
+        isMapContribution = { declaredMapKey(it) != null },
         mapKeyOf = ::effectiveMapKey,
         rootKeys = rootsByTypeKey.keys,
         reverseAdjacency = adjacency.reverse,
@@ -2284,14 +2272,37 @@ internal class IrBindingGraph(
 
   /**
    * Returns the map key a map contribution declares. An inherited entry has no annotations here, so
-   * its key comes from its element key.
+   * its key comes from its owner's binding.
+   *
+   * The element key is the fallback when the owner's declaration can't be found. That returns null
+   * for an implicit class key, since only the owner's declaration names the class.
    */
   private fun declaredMapKey(contribution: IrBinding): IrAnnotation? {
     if (contribution is IrBinding.BindingWithAnnotations) {
       return contribution.annotations.mapKey
     }
 
-    return inheritedElementMapKey(contribution.typeKey)
+    val source = mapKeySourceOf(contribution) as? IrBinding.BindingWithAnnotations
+    return source?.annotations?.mapKey ?: inheritedElementMapKey(contribution.typeKey)
+  }
+
+  /**
+   * Returns [mapKey] in the form that a report shows for [contribution].
+   *
+   * A `@Provides` entry keeps the `Nothing::class` sentinel of an implicit class key, which has no
+   * value to show. This returns a copy that names the class the entry resolves to.
+   */
+  private fun reportedMapKey(mapKey: IrAnnotation, contribution: IrBinding): IrAnnotation {
+    return mapKey.withPopulatedImplicitClassKey {
+      val type = implicitClassKeyType(contribution)
+      val raw = type.rawType()
+      // Only array class literals distinguish their type arguments on the JVM.
+      if (raw.classId == StandardClassIds.Array && pluginContext.platform.isJvm()) {
+        type
+      } else {
+        raw.typeWith()
+      }
+    }
   }
 
   /**
@@ -2327,9 +2338,10 @@ internal class IrBindingGraph(
           ),
         )
     val representative = locatedContributions.first().first
-    val mapKey =
+    val declaredKey =
       declaredMapKey(representative)
         ?: reportCompilerBug("Map key should not be null for map multibindings")
+    val mapKey = reportedMapKey(declaredKey, representative)
     val locationDiagnostics = locatedContributions.map { it.second }
     val locationItems = locationDiagnostics.map { it.toLocatedItem() }
     val extraNotes = buildList {
@@ -2342,7 +2354,7 @@ internal class IrBindingGraph(
               val emittedMapKey =
                 contribution.typeKey.multibindingKeyData?.mapKey
                   ?: checkNotNull(declaredMapKey(contribution))
-              emittedMapKey.renderForDiagnostic(short = false)
+              reportedMapKey(emittedMapKey, contribution).renderForDiagnostic(short = false)
             }
             .distinct()
         add(unwrappedMapKeysNote(mapKeys))
