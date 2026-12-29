@@ -17,7 +17,7 @@ metro {
 }
 ```
 
-With `WARN`, the compiler reports `Metro/ParentBindingOverride` on the extension's `Clock` binding. Use `ERROR` to fail the build (this would also match Dagger's behavior). The check is off by default (`NONE`). 
+With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on the extension's binding. Use `ERROR` to fail the build (this would also match Dagger's behavior). The check is off by default (`NONE`).
 
 ### Enhancements
 
@@ -162,6 +162,7 @@ With `WARN`, the compiler reports `Metro/ParentBindingOverride` on the extension
 - **[IDEA]** Fix missing generic contributions and apply their priorities when resolving derived bindings.
 - **[IDEA]** Fix missing bindings from compiled libraries that use `generateContributionProviders`, including bindings for internal implementations.
 - **[IDEA]** Implementation inlay hints and code vision now appear when new binding data is ready, without reopening the file.
+- **[IDEA]** Graph validation no longer reports a duplicate binding when a graph extension declares a binding that its parent gets from an `@Includes` graph. The extension's binding wins, like in the compiler.
 - **[IDEA]** Dependency cycle diagnostics now link to each binding in the cycle.
 - **[IDEA]** Duplicate map key diagnostics list contributions in source order, matching the compiler.
 - **[IDEA]** When an accessor or lifecycle callback requests a suspend binding, the diagnostic now shows how to make the request suspend or defer it.
