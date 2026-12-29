@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798502382238,
+  "lastUpdate": 1798505737255,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -33880,6 +33880,62 @@ window.BENCHMARK_DATA = {
             "value": 12510.333999999999,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -7.96%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "2628fbc4~1",
+          "message": "[before] Omit compiler options from graph metadata goldens ",
+          "timestamp": "2026-12-28T23:55:28Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/2628fbc41574aa510cbd71df5781f8b68771b0d6"
+        },
+        "date": 1798505737255,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 19646.463,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "2628fbc41574aa510cbd71df5781f8b68771b0d6",
+          "message": "[after] Omit compiler options from graph metadata goldens ",
+          "timestamp": "2026-12-28T23:55:28Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/2628fbc41574aa510cbd71df5781f8b68771b0d6"
+        },
+        "date": 1798505737256,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 19442.923000000003,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -1.04%"
           }
         ]
       }
