@@ -124,8 +124,9 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[IR]** Fix a false `SuspiciousUnusedMultibinding` warning for collections declared with `@Multibinds`.
 - **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
 - **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.
-- **[IR]** Metro now reports a duplicate map key when a graph extension reuses the key of a scoped `@IntoMap` entry from its parent. Previously, the code compiled and the extension's map silently kept the parent's value.
+- **[IR]** Metro now reports a duplicate map key when a graph extension reuses the key of a scoped `@IntoMap` entry from its parent, including an implicit `@ClassKey`. Previously, the code compiled and the extension's map silently kept the parent's value.
 - **[IR]** Make an `@Includes` input available to the graph and its extensions even when the input declares no accessors.
+- **[IR]** Omit defaulted annotation arguments from diagnostics. For example, a bare `@Tagged` qualifier now appears as `@Tagged` instead of `@Tagged(<null>)`.
 - **[IR]** Fix scoped dependencies getting separate instances when they're only reachable through a `@Provides` function returning a map of providers.
 - **[IR]** Fix missing bindings when a child graph requests a scoped map of providers from its parent.
 - **[IR]** Fix missing bindings inherited by a contributed interface when Metro generates graph classes in IR.
