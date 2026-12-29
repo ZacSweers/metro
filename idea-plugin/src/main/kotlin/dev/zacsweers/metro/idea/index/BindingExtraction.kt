@@ -489,7 +489,31 @@ internal fun CallableBindingView.bindingData(
       annotations.isBinds -> {
         val source = callable.receiver ?: callable.valueParameters.singleOrNull()
         if (source == null) {
-          return@with emptyList()
+          if (callable.valueParameters.isNotEmpty()) {
+            return@with emptyList()
+          }
+
+          // A parameterless @Binds explicitly provides the target through its own constructor.
+          val target = returnType.fullyExpandedType as? KaClassType ?: return@with emptyList()
+          val owner = target.symbol as? KaNamedClassSymbol ?: return@with emptyList()
+          val constructor = findInjectConstructorSymbol(owner, options) ?: return@with emptyList()
+          owner.psi?.containingFile?.let { onDeclarationFile?.invoke(it) }
+          val inputs =
+            injectConstructorDependencyKeys(owner, options, constructor, onDeclarationFile)
+          val members = memberInjectDependencyKeys(owner, options, onDeclarationFile)
+
+          return@with listOf(
+            BindingData(
+              typeKey(returnType, qualifier),
+              BindingData.Kind.PROVIDED,
+              scopeAnnotation(owner, options),
+              owner.name.asString(),
+              dependencies = inputs + members,
+              memberInjectionOwnerIds = memberInjectOwnerClassIds(owner),
+              isGraphPrivate = annotations.isGraphPrivate,
+              isParameterlessBinds = true,
+            ),
+          )
         }
 
         // Alias inputs use this key directly and skip ordinary parameter extraction.

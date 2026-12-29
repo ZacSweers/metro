@@ -135,6 +135,7 @@ internal fun BindingData.toKaBinding(
         contributionScopes = contributionScopes,
         priority = priority,
         isClassContribution = isClassContribution,
+        isParameterlessBinds = isParameterlessBinds,
         memberInjectionOwnerIds = memberInjectionOwnerIds,
         dependencies = listOfNotNull(ownerDependency) + dependencies,
         isSuspend = isSuspend,

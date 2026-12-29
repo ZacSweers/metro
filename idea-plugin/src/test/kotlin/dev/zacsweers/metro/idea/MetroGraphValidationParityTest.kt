@@ -316,6 +316,68 @@ class MetroGraphValidationParityTest : BasePlatformTestCase() {
     )
   }
 
+  fun testParentBindingOverridesMatchCompiler() {
+    // Every kind of child declaration, against every kind of inherited declaration.
+    val fixture = "ParentBindingOverride"
+    val graphPackage = "parity.failures.parentoverride"
+    assertOverrideParity(
+      fixture,
+      listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
+      populatedReport =
+        "$fixture/keys-populated/parity/failures/parentoverride/AppGraph/Impl/ChildGraphImpl.txt",
+    )
+  }
+
+  /** The compiler reports nothing for these graphs, so the IDE must not either. */
+  fun testParentBindingOverrideExclusionsMatchCompiler() {
+    val graphPackage = "parity.extension.overrideexclusions"
+    for (name in listOf("SharedSupertype", "PrivateInput")) {
+      assertOverrideParity(
+        "ParentBindingOverrideExclusions",
+        listOf("$graphPackage.${name}ChildGraph", "$graphPackage.${name}Graph"),
+        diagnosticReport = null,
+      )
+    }
+  }
+
+  /**
+   * A qualified scoped `@Inject` class is inherited under both of its keys. A request for both keys
+   * with no declaration isn't an override.
+   */
+  fun testQualifiedScopedInjectClassOverridesMatchCompiler() {
+    val graphPackage = "parity.failures.parentoverridequalifiedscopedinject"
+    assertOverrideParity(
+      "ParentBindingOverrideQualifiedScopedInject",
+      listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
+    )
+  }
+
+  /** A map entry with an inherited key is a duplicate map key, next to a regular override. */
+  fun testParentMapEntryConflictMatchesCompiler() {
+    val graphPackage = "parity.failures.parentmapentry"
+    assertOverrideParity(
+      "ParentMapEntryConflict",
+      listOf("$graphPackage.ChildGraph", "$graphPackage.AppGraph"),
+    )
+  }
+
+  private fun assertOverrideParity(
+    fixtureName: String,
+    graphPath: List<String>,
+    populatedReport: String? = null,
+    diagnosticReport: String? = "$fixtureName.ir.diag.txt",
+  ) {
+    assertParity(
+      ParityCase(
+        fixtureName = fixtureName,
+        graphPath = graphPath,
+        populatedReport = populatedReport,
+        diagnosticReport = diagnosticReport,
+        metroOptions = mapOf("parent-binding-override-severity" to "ERROR"),
+      ),
+    )
+  }
+
   private fun failureCase(
     fixtureName: String,
     packageName: String,

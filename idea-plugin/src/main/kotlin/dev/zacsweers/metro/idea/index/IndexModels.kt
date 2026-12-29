@@ -72,6 +72,7 @@ internal class BindingData(
   val mapKey: KaMapKey? = null,
   /** See [KaBinding.Alias.isClassContribution]. */
   val isClassContribution: Boolean = false,
+  val isParameterlessBinds: Boolean = false,
   /** See [KaBinding.Multibinding.allowEmpty]. */
   val allowEmpty: Boolean = false,
   /** See [KaBinding.Multibinding.metroMultibindsAnnotation]. */
