@@ -669,7 +669,7 @@ internal class DependencyGraphTransformer(
             hasPrivateBinding = key in node.graphPrivateKeys,
             declaresPrivateMultibinds = annotations.isGraphPrivate && annotations.isMultibinds,
           ) {
-            key.renderForDiagnostic(short = false)
+            key.renderDeclaredKey(short = false)
           } ?: continue
 
         // Resolve the generated fake override to the user's property or function.

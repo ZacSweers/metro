@@ -81,7 +81,7 @@ internal fun IrBinding.derivedBindingNotes(): List<Note> {
 
   val text =
     DerivedBindingDiagnosticMessages.derivedBindingNote(
-      key = typeKey.render(short = true),
+      key = typeKey.renderDiagnostic(short = true),
       provider = derivation.providerName,
       typeArguments = derivation.renderedTypeArguments(short = true),
     )
