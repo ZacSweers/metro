@@ -231,46 +231,45 @@ theorem Distances.walk_ge {E : Nat → Nat → Prop} {r : Nat} {reached : Nat �
 /-! ## Acyclic input
 
 `LongestPath` and the paths to root need an acyclic graph. `GraphAnalyzer` gives them the report's
-eager edges. `analysisEdges` builds those from each binding's unwrapped dependencies and from the
-parameters of the graph's init callbacks. -/
+eager edges, which `analysisEdges` builds from each binding's unwrapped dependencies. -/
+
+/-- `Settled M v` holds when every edge of `M` that leaves `v` leads to a settled vertex. A vertex
+with no edges leaving it is settled. -/
+inductive Settled (M : Nat → Nat → Prop) : Nat → Prop
+  | intro {v : Nat} : (∀ w, M v w → Settled M w) → Settled M v
+
+/-- A settled vertex is on no cycle. -/
+theorem Settled.not_cycle {M : Nat → Nat → Prop} {v : Nat} (settled : Settled M v) :
+    ¬ Reaches M v v := by
+  induction settled with
+  | intro _ ih =>
+    intro cycle
+    cases cycle with
+    | step e => exact ih _ e (.step e)
+    | trans e r => exact ih _ e (r.append (.step e))
 
 /-- The report's eager edges `M` have no cycle when the compiler accepted the graph and each edge
-of `M` meets one of three conditions. The compiler treats the edge as eager too, or the edge points
-at a vertex that no edge of `M` leaves, or it leaves a vertex that no edge of `M` enters.
+of `M` meets one of two conditions. Either the compiler treats the edge as eager too, or the edge
+points at a settled vertex.
 
-The second covers a binding that the compiler defers without a wrapper and that has no eager
-dependencies in the report, like a graph input. The third covers the edges from the graph's own key
-to its init callback parameters, as long as no eager edge points at that key. -/
+The second covers a binding that the compiler defers without a wrapper. In the report, a graph
+input has no eager dependencies, and a graph extension has one on its parent's instance. -/
 theorem eager_report_acyclic (g : MetroSort.Graph) {M : Nat → Nat → Prop}
-    (agree : ∀ u v, M u v → g.eager u v ∨ (∀ w, ¬ M v w) ∨ (∀ w, ¬ M w u))
-    (accepted : ∃ D, g.Breaks D) : Acyclic M := by
-  have leaves : ∀ {u v}, Reaches M u v → ∃ w, M u w := by
-    intro u v r
-    cases r with
-    | step e => exact ⟨_, e⟩
-    | trans e _ => exact ⟨_, e⟩
-  have enters : ∀ {u v}, Reaches M u v → ∃ w, M w v := by
-    intro u v r
-    induction r with
-    | step e => exact ⟨_, e⟩
-    | trans _ _ ih => exact ih
-  -- An edge with an edge before it and an edge after it can only meet the first condition.
-  have eagerEdge : ∀ {u v}, M u v → (∃ w, M w u) → (∃ w, M v w) → g.eager u v := by
-    intro u v e before after
+    (agree : ∀ u v, M u v → g.eager u v ∨ Settled M v) (accepted : ∃ D, g.Breaks D) :
+    Acyclic M := by
+  -- An edge whose target is on a cycle can only meet the first condition.
+  have eagerEdge : ∀ {u v}, M u v → Reaches M v v → g.eager u v := by
+    intro u v e cycle
     cases agree u v e with
     | inl eager => exact eager
-    | inr rest =>
-      cases rest with
-      | inl sink => exact absurd after (fun ⟨w, out⟩ => sink w out)
-      | inr source => exact absurd before (fun ⟨w, into⟩ => source w into)
-  have eagerPath :
-      ∀ {u v}, Reaches M u v → (∃ w, M w u) → (∃ w, M v w) → Reaches g.eager u v := by
+    | inr settled => exact absurd cycle settled.not_cycle
+  have eagerPath : ∀ {u v}, Reaches M u v → Reaches M v u → Reaches g.eager u v := by
     intro u v r
     induction r with
-    | step e => exact fun before after => .step (eagerEdge e before after)
+    | step e => exact fun back => .step (eagerEdge e (back.append (.step e)))
     | trans e r ih =>
-      exact fun before after => .trans (eagerEdge e before (leaves r)) (ih ⟨_, e⟩ after)
-  exact fun v cycle =>
-    g.breakable_iff_eager_acyclic.mp accepted v (eagerPath cycle (enters cycle) (leaves cycle))
+      exact fun back =>
+        .trans (eagerEdge e (r.append (back.append (.step e)))) (ih (back.append (.step e)))
+  exact fun v cycle => g.breakable_iff_eager_acyclic.mp accepted v (eagerPath cycle cycle)
 
 end GraphAnalysis

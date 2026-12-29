@@ -284,7 +284,7 @@ For example, if `AuthManager` dominates `UserProfile`, every path from the graph
 
 ### Longest Path Analysis
 
-This measures the deepest path through the eager binding graph. Graph accessor relationships and deferred dependencies are excluded. Aliases and supplied graph inputs count as bindings.
+This measures the deepest path through the eager binding graph. Graph accessor relationships, lifecycle callback parameters and deferred dependencies are excluded. Aliases and supplied graph inputs count as bindings.
 
 For example, `A → B → C → D` contains four bindings and three dependency edges. The analysis reports a length of four. Several paths can have the same length. The viewer highlights the first reported path.
 
@@ -292,7 +292,7 @@ Long paths give you more dependencies to inspect when debugging initialization. 
 
 ### Shortest Paths to Root
 
-The JSON report's `pathsToRoot` field uses eager dependencies from the recorded graph instance binding. Accessor connections and deferred dependencies are excluded. The result is empty when no graph instance binding is recorded. Bindings unreachable from that instance have empty path lists.
+The JSON report's `pathsToRoot` field uses eager dependencies from the recorded graph instance binding. Accessor connections, lifecycle callback parameters and deferred dependencies are excluded. The result is empty when no graph instance binding is recorded. Bindings unreachable from that instance have empty path lists.
 
 The viewer's **Route from root** action starts from recorded accessors and injectors. It includes deferred dependencies. Use this action to trace how a root reaches a binding.
 

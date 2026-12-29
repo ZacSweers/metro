@@ -660,6 +660,69 @@ class MetroArtifactsTest {
   }
 
   @Test
+  fun `analyzeMetroGraph accepts an init callback parameter that depends on the graph`() {
+    val fixture =
+      object : MetroProject(multiplatform = false) {
+        override fun sources() =
+          listOf(
+            source(
+              """
+              @SingleIn(AppScope::class) @Inject class Starter(val graph: AppGraph)
+
+              @OptIn(ExperimentalMetroApi::class)
+              @DependencyGraph(AppScope::class)
+              interface AppGraph : CloseableGraph {
+                @OnGraphInit fun start(starter: Starter) {}
+              }
+              """,
+              "AppGraph",
+            ),
+          )
+      }
+    val project = fixture.gradleProject
+    val reports = AnalysisReports.from(project.rootDir, compilationName = "main")
+
+    val result = build(project.rootDir, "analyzeMetroGraph")
+
+    assertThat(result.task(":analyzeMainMetroGraph")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    val analysis = reportJson.decodeFromString<FullAnalysisReport>(reports.analysisFile.readText())
+    assertThat(analysis.graphs.single().longestPath.longestPaths)
+      .containsExactly(listOf("test/Starter", "test/AppGraph"))
+  }
+
+  @Test
+  fun `analyzeMetroGraph accepts a binding that defers itself`() {
+    val fixture =
+      object : MetroProject(multiplatform = false) {
+        override fun sources() =
+          listOf(
+            source(
+              """
+              @Inject class S(val sProvider: () -> S)
+
+              @DependencyGraph
+              interface AppGraph {
+                val s: S
+              }
+              """,
+              "AppGraph",
+            ),
+          )
+      }
+    val project = fixture.gradleProject
+    val reports = AnalysisReports.from(project.rootDir, compilationName = "main")
+
+    val result = build(project.rootDir, "analyzeMetroGraph")
+
+    assertThat(result.task(":analyzeMainMetroGraph")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
+    val analysis = reportJson.decodeFromString<FullAnalysisReport>(reports.analysisFile.readText())
+    assertThat(
+        analysis.graphs.single().fanAnalysis.highFanOut.single { it.key == "test/S" }.dependencies,
+      )
+      .containsExactly("test/S")
+  }
+
+  @Test
   fun `analyzeMainMetroGraph task for graph with just injectors`() {
     val fixture =
       object : MetroProject(multiplatform = false) {
