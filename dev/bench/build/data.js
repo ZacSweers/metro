@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798505737255,
+  "lastUpdate": 1798571300109,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -33936,6 +33936,62 @@ window.BENCHMARK_DATA = {
             "value": 19442.923000000003,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -1.04%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ab7e7e6e~1",
+          "message": "[before] Report duplicate implicit class keys against scope",
+          "timestamp": "2026-12-29T18:01:51Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ab7e7e6e4a088f9dac61ae837598bac8f907f976"
+        },
+        "date": 1798571300109,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20388.311999999998,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ab7e7e6e4a088f9dac61ae837598bac8f907f976",
+          "message": "[after] Report duplicate implicit class keys against scope",
+          "timestamp": "2026-12-29T18:01:51Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ab7e7e6e4a088f9dac61ae837598bac8f907f976"
+        },
+        "date": 1798571300110,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 21868.189000000002,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +7.26%"
           }
         ]
       }
