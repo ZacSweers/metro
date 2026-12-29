@@ -75,7 +75,10 @@ internal fun ValidationResult.layout(
   bindings: BindingPropertyContext,
   tracing: Boolean,
 ): GraphLayout {
-  val accessors = node.accessors.map { it.contextKey }
+  val accessors = buildList {
+    node.accessors.mapTo(this) { it.contextKey }
+    addAll(bindingGraph.implicitAssistedFactoryRootKeys())
+  }
   val injectors = node.injectors.map { it.contextKey }
   val conversions = providerConversions(accessors + injectors, bindings)
   val cachedRequests =

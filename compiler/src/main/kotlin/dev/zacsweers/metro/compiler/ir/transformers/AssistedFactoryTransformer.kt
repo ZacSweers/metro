@@ -18,6 +18,7 @@ import dev.zacsweers.metro.compiler.ir.IrScope
 import dev.zacsweers.metro.compiler.ir.MemberNamer
 import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
 import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
+import dev.zacsweers.metro.compiler.ir.assistedParameterKeys
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.finalizeFakeOverride
@@ -29,19 +30,14 @@ import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.metroMetadata
-import dev.zacsweers.metro.compiler.ir.parameters.Parameter
-import dev.zacsweers.metro.compiler.ir.parameters.Parameter.AssistedParameterKey.Companion.toAssistedParameterKey
-import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.regularParameters
-import dev.zacsweers.metro.compiler.ir.remapTypes
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.toCompanionMode
 import dev.zacsweers.metro.compiler.ir.toProto
-import dev.zacsweers.metro.compiler.ir.transformers.AssistedFactoryTransformer.AssistedFactoryFunction.Companion.toAssistedFactoryFunction
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.proto.AssistedFactoryImplProto
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -72,7 +68,6 @@ import org.jetbrains.kotlin.ir.util.copyTypeParametersFrom
 import org.jetbrains.kotlin.ir.util.createThisReceiverParameter
 import org.jetbrains.kotlin.ir.util.defaultType
 import org.jetbrains.kotlin.ir.util.functions
-import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.nestedClasses
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.name.ClassId
@@ -409,22 +404,13 @@ internal class AssistedFactoryTransformer(
 
     val remapper = typeRemapperFor(typeSubstitutions)
 
-    val creatorFunction = samFunction.toAssistedFactoryFunction(implSamFunction, remapper)
+    val memberKeys = samFunction.assistedParameterKeys(implSamFunction, remapper)
 
     val generatedFactory =
       injectedClassTransformer.findFactory(targetType, injectConstructor) ?: return
 
-    val constructorParams = injectConstructor.parameters()
-    val assistedParameters =
-      constructorParams.regularParameters.filter { parameter -> parameter.isAssisted }
-
     // Apply substitutions when creating assisted parameter keys
-    val assistedParameterKeys = assistedParameters.map { parameter ->
-      val substitutedTypeKey = parameter.typeKey.remapTypes(remapper)
-      parameter
-        .copy(contextualTypeKey = parameter.contextualTypeKey.withIrTypeKey(substitutedTypeKey))
-        .assistedParameterKey
-    }
+    val assistedParameterKeys = injectConstructor.assistedParameterKeys(remapper)
 
     val ctor = implClass.primaryConstructor!!
     val delegateFactoryField =
@@ -439,7 +425,7 @@ internal class AssistedFactoryTransformer(
 
     implSamFunction.apply {
       val functionParams =
-        regularParameters.zip(creatorFunction.parameterKeys).associate { [valueParam, paramKey] ->
+        regularParameters.zip(memberKeys).associate { [valueParam, paramKey] ->
           paramKey to valueParam
         }
       body =
@@ -490,41 +476,6 @@ internal class AssistedFactoryTransformer(
             ),
           )
         }
-    }
-  }
-
-  /** Represents a parsed function in an `@AssistedFactory`-annotated interface. */
-  private data class AssistedFactoryFunction(
-    val simpleName: String,
-    val qualifiedName: String,
-    val returnType: IrType,
-    val originalFunction: IrSimpleFunction,
-    val parameterKeys: List<Parameter.AssistedParameterKey>,
-  ) {
-
-    companion object {
-      context(context: IrMetroContext)
-      fun IrSimpleFunction.toAssistedFactoryFunction(
-        originalDeclaration: IrSimpleFunction,
-        remapper: TypeRemapper? = null,
-      ): AssistedFactoryFunction {
-        val params = parameters()
-        return AssistedFactoryFunction(
-          simpleName = originalDeclaration.name.asString(),
-          qualifiedName = originalDeclaration.kotlinFqName.asString(),
-          returnType = returnType,
-          originalFunction = originalDeclaration,
-          parameterKeys =
-            originalDeclaration.regularParameters.mapIndexed { index, param ->
-              val baseTypeKey = params.regularParameters[index].typeKey
-              val substitutedTypeKey = remapper?.let { baseTypeKey.remapTypes(it) } ?: baseTypeKey
-              param.toAssistedParameterKey(
-                symbols = context.metroSymbols,
-                typeKey = substitutedTypeKey,
-              )
-            },
-        )
-      }
     }
   }
 }

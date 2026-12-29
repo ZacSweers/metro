@@ -195,10 +195,13 @@ internal sealed class GraphNode {
     val bindsFunctions: List<MetroSimpleFunction>,
     /** TypeKey key is the injected type wrapped in MembersInjector. */
     val injectors: List<InjectorFunction>,
+    /** Abstract members that create an `@AssistedInject` class from their parameters. */
+    val implicitAssistedFactories: List<ImplicitAssistedFactoryMember> = emptyList(),
     val creator: Creator?,
     /**
-     * For synthetic graph extensions, this references the original factory interface and its SAM
-     * method, allowing access to the original parameter declarations for reporting unused inputs.
+     * For synthetic graph extensions, this references the function that creates the extension. It's
+     * either the original factory interface's SAM method or a parent graph function with parameters
+     * that returns the extension directly. Its parameters are used for reporting unused inputs.
      */
     val originalCreator: Creator.Factory? = null,
     override val parentGraph: GraphNode?,
@@ -249,6 +252,14 @@ internal sealed class GraphNode {
   }
 }
 
+/**
+ * A parent graph member that creates or exposes a graph extension.
+ *
+ * [isFactory] members return the extension's `@GraphExtension.Factory`. [isFactorySAM] members
+ * implement that factory's create function. [isImplicitFactory] members are abstract functions with
+ * parameters that return a factory-less extension directly. Their parameters become the extension's
+ * inputs, so like SAMs they don't add a binding for the extension to the parent graph.
+ */
 internal data class GraphExtensionAccessor(
   val accessor: MetroSimpleFunction,
   val key: IrContextualTypeKey,
@@ -256,12 +267,13 @@ internal data class GraphExtensionAccessor(
   val factoryFunction: IrSimpleFunction?,
   /** True when the accessor returns the factory itself. */
   val isFactory: Boolean,
+  val isImplicitFactory: Boolean = false,
 ) {
   val isFactorySAM: Boolean
     get() = factoryFunction != null && !isFactory
 
   val isSimpleAccessor: Boolean
-    get() = factoryFunction == null
+    get() = factoryFunction == null && !isImplicitFactory
 }
 
 /** Cached [GraphNode.Creator.Factory] for this graph extension factory's SAM function. */

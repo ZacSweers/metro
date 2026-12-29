@@ -47,9 +47,13 @@ import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.allCallableMembers
 import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsIn
+import dev.zacsweers.metro.compiler.ir.assistedParameterKeys
 import dev.zacsweers.metro.compiler.ir.bindingContainerClasses
+import dev.zacsweers.metro.compiler.ir.contextParameters
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.excludedClasses
+import dev.zacsweers.metro.compiler.ir.extensionReceiverParameterCompat
+import dev.zacsweers.metro.compiler.ir.findAssistedInjectConstructorOrNull
 import dev.zacsweers.metro.compiler.ir.findGraphFactoryFunction
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
 import dev.zacsweers.metro.compiler.ir.graph.reporting.contributionDecisions
@@ -65,8 +69,10 @@ import dev.zacsweers.metro.compiler.ir.metroAnnotationsOf
 import dev.zacsweers.metro.compiler.ir.metroFunctionOf
 import dev.zacsweers.metro.compiler.ir.metroGraphOrFail
 import dev.zacsweers.metro.compiler.ir.metroGraphOrNull
+import dev.zacsweers.metro.compiler.ir.metroMetadata
 import dev.zacsweers.metro.compiler.ir.overriddenSymbolsSequence
 import dev.zacsweers.metro.compiler.ir.padForConsole
+import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
 import dev.zacsweers.metro.compiler.ir.parameters.wrapInMembersInjector
@@ -86,6 +92,7 @@ import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.isPlatformType
 import dev.zacsweers.metro.compiler.isSyntheticGeneratedGraph
 import dev.zacsweers.metro.compiler.mapNotNullToSet
+import dev.zacsweers.metro.compiler.mapToSetWithDupes
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.tracing.TraceScope
@@ -95,6 +102,7 @@ import org.jetbrains.kotlin.descriptors.Modality
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
+import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
@@ -106,6 +114,7 @@ import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.types.classFqName
 import org.jetbrains.kotlin.ir.types.classOrFail
 import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.types.isMarkedNullable
 import org.jetbrains.kotlin.ir.types.isUnit
 import org.jetbrains.kotlin.ir.types.starProjectedType
 import org.jetbrains.kotlin.ir.types.typeWith
@@ -218,6 +227,7 @@ internal class GraphNodes(
     private var parentGraph: GraphNode? = null
     private val graphExtensions = mutableMapOf<IrTypeKey, MutableList<GraphExtensionAccessor>>()
     private val injectors = mutableListOf<InjectorFunction>()
+    private val implicitAssistedFactories = mutableListOf<ImplicitAssistedFactoryMember>()
     private val includedGraphNodes = mutableMapOf<IrTypeKey, GraphNode>()
     // Rebuilding a generic parent for a grandchild must preserve its star-projected lookup key.
     private val graphTypeKey =
@@ -384,7 +394,13 @@ internal class GraphNodes(
 
     /** Use the original extension parameters when reporting unused inputs. */
     private fun originalExtensionCreator(): GraphNode.Creator.Factory? {
-      val method = graphDeclaration.generatedGraphExtensionData?.factoryFunction
+      val extension = graphDeclaration.generatedGraphExtensionData ?: return null
+      val implicitCreator = extension.implicitCreator
+      if (implicitCreator != null) {
+        return originalFactoryCreator(implicitCreator.parentAsClass, implicitCreator)
+      }
+
+      val method = extension.factoryFunction
       val factory =
         method?.parentAsClass
           ?: graphDeclaration.sourceGraphIfMetroGraph.nestedClasses.singleOrNull {
@@ -398,24 +414,9 @@ internal class GraphNodes(
       }
 
       val createFunction = method ?: factory.singleAbstractFunction()
-      val parameters = createFunction.parameters()
-      val bindingContainerFields = BitFieldBuilder()
-      for ((i = index, parameter = value) in parameters.regularParameters.withIndex()) {
-        if (parameter.isIncludes) {
-          val parameterClass = parameter.typeKey.type.classOrNull?.owner ?: continue
-          if (parameterClass.isBindingContainer()) {
-            bindingContainerFields.set(i)
-          }
-        }
+      return originalFactoryCreator(factory, createFunction).also {
+        factory.cachedFactoryCreator = it
       }
-
-      return GraphNode.Creator.Factory(
-          factory,
-          createFunction,
-          parameters,
-          bindingContainerFields.build(),
-        )
-        .also { factory.cachedFactoryCreator = it }
     }
 
     private fun buildCreator(diagnosticTag: String): GraphNode.Creator? {
@@ -563,6 +564,136 @@ internal class GraphNodes(
       return creator
     }
 
+    /**
+     * Checks an implicit graph extension factory function that FIR may not have seen.
+     *
+     * FIR checks members of graphs it sees in full. Interfaces contributed to graph extensions only
+     * merge in IR, so this repeats the checks that would otherwise let a bad shape through. An
+     * extension with a `@GraphExtension.Factory` must be created through it, and each parameter
+     * needs exactly one `@Provides` or `@Includes`.
+     */
+    private fun validateImplicitExtensionFactory(
+      function: IrSimpleFunction,
+      extensionClass: IrClass,
+    ) {
+      val originalFunction =
+        function.originalDeclarationIfOverride().expectAs<IrDeclarationWithName>()
+      val memberName = originalFunction.fqNameWhenAvailable?.asString() ?: function.name.asString()
+      val reportCandidates = sequenceOf(graphDeclaration.sourceGraphIfMetroGraph, originalFunction)
+
+      val factory =
+        extensionClass.nestedClasses.firstOrNull { nestedClass ->
+          nestedClass.isAnnotatedWithAny(metroSymbols.classIds.graphExtensionFactoryAnnotations)
+        }
+      if (factory != null) {
+        reportCompat(
+          reportCandidates,
+          metroDiagnostics.GRAPH_EXTENSION_FACTORY_REQUIRED,
+          "Graph extension '${extensionClass.kotlinFqName}' has a creator type " +
+            "'${factory.kotlinFqName}' that must be used to create its instances. Expose an " +
+            "accessor for '${factory.kotlinFqName}' instead of declaring '$memberName' with " +
+            "parameters.",
+        )
+        exitProcessing()
+      }
+
+      val unsupported =
+        when {
+          function.typeParameters.isNotEmpty() -> "type parameters"
+          function.contextParameters.isNotEmpty() -> "context parameters"
+          function.extensionReceiverParameterCompat != null -> "extension receivers"
+          else -> null
+        }
+      if (unsupported != null) {
+        reportCompat(
+          reportCandidates,
+          metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+          "Graph extension factory functions may not have $unsupported.",
+        )
+        exitProcessing()
+      }
+
+      val inputKeys = mutableSetOf<IrTypeKey>()
+      for (parameter in function.parameters().regularParameters) {
+        val error =
+          when {
+            parameter.isBindsInstance == parameter.isIncludes ->
+              "must be annotated with exactly one @Includes or @Provides"
+            parameter.asValueParameter.varargElementType != null -> "cannot be vararg"
+            parameter.typeKey.classId == extensionClass.classId -> "cannot be the target graph"
+            !inputKeys.add(parameter.typeKey) ->
+              "duplicates another input of type ${parameter.typeKey}"
+            else -> continue
+          }
+
+        reportCompat(
+          reportCandidates,
+          metroDiagnostics.GRAPH_CREATORS_ERROR,
+          "Graph extension factory function '$memberName' parameter '${parameter.name}' $error.",
+        )
+        exitProcessing()
+      }
+    }
+
+    /**
+     * Reports graph extensions that this graph creates through more than one member when one of
+     * those members has parameters.
+     *
+     * Metro generates one implementation of an extension per parent graph. An implicit factory's
+     * parameters become that implementation's constructor parameters, so no other member can create
+     * it. FIR reports this for members it sees. Members merged in IR only show up here.
+     */
+    private fun checkExtensionCreationMembers() {
+      for ([typeKey, accessors] in graphExtensions) {
+        val hasImplicitFactory = accessors.any { it.isImplicitFactory }
+        val hasMultipleMembers = accessors.size > 1
+        if (!hasImplicitFactory || !hasMultipleMembers) {
+          continue
+        }
+
+        val memberNames = accessors.joinToString { accessor ->
+          val declaration =
+            accessor.accessor.ir.propertyIfAccessorCompat
+              .originalDeclarationIfOverride()
+              .expectAs<IrDeclarationWithName>()
+          "'${declaration.fqNameWhenAvailable?.asString() ?: declaration.name.asString()}'"
+        }
+        val graphName = graphDeclaration.sourceGraphIfMetroGraph.kotlinFqName
+        reportCompat(
+          graphDeclaration.sourceGraphIfMetroGraph,
+          metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+          "'$graphName' declares multiple members that create graph extension " +
+            "'${typeKey.type.rawType().kotlinFqName}': $memberNames. A graph extension without a " +
+            "@GraphExtension.Factory can only have one creation member in a parent graph when " +
+            "that member has parameters. Remove all but one of them.",
+        )
+        exitProcessing()
+      }
+    }
+
+    private fun originalFactoryCreator(
+      type: IrClass,
+      createFunction: IrSimpleFunction,
+    ): GraphNode.Creator.Factory {
+      val parameters = createFunction.parameters()
+      // Compute binding container fields similar to buildCreator
+      val bindingContainerFields = BitFieldBuilder()
+      for ((i = index, parameter = value) in parameters.regularParameters.withIndex()) {
+        if (parameter.isIncludes) {
+          val parameterClass = parameter.typeKey.type.classOrNull?.owner ?: continue
+          if (parameterClass.isBindingContainer()) {
+            bindingContainerFields.set(i)
+          }
+        }
+      }
+      return GraphNode.Creator.Factory(
+        type,
+        createFunction,
+        parameters,
+        bindingContainerFields.build(),
+      )
+    }
+
     private fun checkGraphSelfCycle(
       graphDeclaration: IrClass,
       graphTypeKey: IrTypeKey,
@@ -610,6 +741,160 @@ internal class GraphNodes(
     )
 
     private val qualifierMismatches = mutableListOf<QualifierMismatchEntry>()
+
+    /** An abstract override can replace a default implementation further up the hierarchy. */
+    private fun IrSimpleFunction.hasInheritedImplementation(): Boolean {
+      val effective = resolveFakeOverrideMaybeAbstract() ?: return false
+      return effective.modality != Modality.ABSTRACT
+    }
+
+    /**
+     * Returns the implicit assisted factory that [function] declares, or null if it has another
+     * shape. [function] is a member function or a property getter.
+     *
+     * An abstract member is one when its return type is exactly a class with an `@AssistedInject`
+     * constructor. A qualified property or no-arg function stays an ordinary accessor, because
+     * users can provide an assisted class under a qualifier. FIR checks members declared in the
+     * graph. Members inherited from supertypes or contributed interfaces only reach IR, so this
+     * repeats the shape and parameter checks and stops processing on an error.
+     */
+    private fun implicitAssistedFactoryOrNull(
+      function: IrSimpleFunction,
+      annotations: MetroAnnotations<IrAnnotation>,
+      reportDeclaration: IrDeclaration,
+    ): ImplicitAssistedFactoryMember? {
+      val returnType = function.returnType
+      if (returnType.isMarkedNullable()) {
+        return null
+      }
+
+      val targetClass = returnType.rawTypeOrNull() ?: return null
+      val injectConstructor = targetClass.findAssistedInjectConstructorOrNull() ?: return null
+
+      val qualifier = annotations.qualifier ?: function.qualifierAnnotation()
+      val hasParameters = function.regularParameters.isNotEmpty()
+      val isQualifiedAccessor = qualifier != null && !hasParameters
+      if (isQualifiedAccessor) {
+        return null
+      }
+
+      val property = function.correspondingPropertySymbol?.owner
+      val original =
+        reportDeclaration.originalDeclarationIfOverride().expectAs<IrDeclarationWithName>()
+      val memberName = original.fqNameWhenAvailable?.asString() ?: original.name.asString()
+      val reportCandidates = sequenceOf(graphDeclaration.sourceGraphIfMetroGraph, reportDeclaration)
+
+      // Reject member shapes the generated implementation can't support.
+      val shapeError =
+        when {
+          function.typeParameters.isNotEmpty() -> "cannot have type parameters"
+          function.contextParameters.isNotEmpty() -> "cannot have context parameters"
+          function.extensionReceiverParameterCompat != null -> "cannot have extension receivers"
+          qualifier != null -> "cannot have qualifier annotations"
+          annotations.isOptionalBinding -> "cannot be annotated with @OptionalBinding"
+          function.isSuspend -> {
+            "cannot be suspend. Use a suspend function on an @AssistedFactory instead"
+          }
+          property?.isVar == true -> "cannot be var"
+          else -> null
+        }
+      if (shapeError != null) {
+        reportCompat(
+          reportCandidates,
+          metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
+          "Graph member '$memberName' returns @AssistedInject class " +
+            "'${targetClass.kotlinFqName}' and $shapeError.",
+        )
+        exitProcessing()
+      }
+
+      // Match the member's parameters to the constructor's @Assisted parameters by assisted key.
+      // The member's parameter and return types are already substituted for this graph.
+      val memberKeys = function.assistedParameterKeys()
+      val constructorKeys =
+        injectConstructor.assistedParameterKeys(targetClass.deepRemapperFor(returnType))
+      val [memberKeySet, duplicateMemberKeys] = memberKeys.mapToSetWithDupes { it }
+      val constructorKeySet = constructorKeys.toSet()
+      val keysMatch = memberKeySet == constructorKeySet
+
+      if (duplicateMemberKeys.isNotEmpty() || !keysMatch) {
+        val message = buildString {
+          if (property != null) {
+            append("Graph property '$memberName' can't supply the @Assisted constructor ")
+            append("parameters of '${targetClass.kotlinFqName}'. ")
+            append("Declare a function with matching parameters instead.")
+          } else {
+            append("Graph function '$memberName' must have parameters that match the @Assisted ")
+            append("constructor parameters of '${targetClass.kotlinFqName}' (name and type).")
+          }
+          appendAssistedKeys("Duplicate function parameters", duplicateMemberKeys)
+          val memberLabel =
+            if (property != null) {
+              "property"
+            } else {
+              "function"
+            }
+          appendAssistedKeys("Missing from $memberLabel", constructorKeySet - memberKeySet)
+          appendAssistedKeys("Missing from constructor", memberKeySet - constructorKeySet)
+        }
+        reportCompat(reportCandidates, metroDiagnostics.ASSISTED_INJECTION_ERROR, message)
+        exitProcessing()
+      }
+
+      return ImplicitAssistedFactoryMember(
+        metroFunction = metroFunctionOf(function, annotations),
+        targetType = returnType,
+        argumentIndices =
+          IntArray(constructorKeys.size) { i -> memberKeys.indexOf(constructorKeys[i]) },
+      )
+    }
+
+    /** Once the inputs are known, keep existing bindings for eligible no-arg members. */
+    private fun resolveAssistedAccessors(graph: GraphNode) {
+      implicitAssistedFactories.removeAll { factory ->
+        val isNoArg = factory.argumentIndices.isEmpty()
+        if (!isNoArg || !graph.supplies(IrTypeKey(factory.targetType))) {
+          return@removeAll false
+        }
+
+        val function = factory.metroFunction
+        accessors += GraphAccessor(IrContextualTypeKey.from(function.ir), function, false)
+        true
+      }
+    }
+
+    /** An explicit binding takes precedence over constructing a new assisted instance. */
+    private fun GraphNode.supplies(key: IrTypeKey): Boolean {
+      for (graph in generateSequence(this) { it.parentGraph }) {
+        if (graph !== this && key in graph.graphPrivateKeys) {
+          continue
+        }
+        if (key in graph.directlyProvidedKeys || key in graph.includedGraphNodes) {
+          return true
+        }
+        if (graph.includedGraphNodes.values.any { key in it.publicAccessors }) {
+          return true
+        }
+      }
+
+      return false
+    }
+
+    private fun StringBuilder.appendAssistedKeys(
+      label: String,
+      keys: Collection<Parameter.AssistedParameterKey>,
+    ) {
+      if (keys.isEmpty()) {
+        return
+      }
+
+      appendLine()
+      append("  $label:")
+      for (key in keys) {
+        appendLine()
+        append("    - ${key.assistedIdentifier}: ${key.typeKey.render(short = true)}")
+      }
+    }
 
     private fun reportQualifierMismatch(
       declaration: IrOverridableDeclaration<*>,
@@ -874,10 +1159,7 @@ internal class GraphNodes(
           // Metro implements close() on closeable graphs, so it's neither an accessor nor user
           // code.
           if (declaration is IrSimpleFunction && declaration.isGeneratedClose()) {
-            val implementation = declaration.resolveFakeOverrideMaybeAbstract()
-            val isImplemented =
-              implementation != null && implementation.modality != Modality.ABSTRACT
-            if (isImplemented && needsIrLifecycleChecks) {
+            if (declaration.hasInheritedImplementation() && needsIrLifecycleChecks) {
               reportCompat(
                 graphDeclaration.sourceGraphIfMetroGraph,
                 metroDiagnostics.DEPENDENCY_GRAPH_ERROR,
@@ -927,7 +1209,7 @@ internal class GraphNodes(
                           )
                           .isOptionalBinding
                     }
-                    hasDefaultImplementation = true
+                    hasDefaultImplementation = declaration.hasInheritedImplementation()
                     break
                   }
 
@@ -1011,6 +1293,18 @@ internal class GraphNodes(
                 )
               }
 
+              // Abstract members that return an @AssistedInject class create it directly.
+              val canBeImplicitAssistedFactory =
+                !isGraphExtension && !isBindsLike && !hasDefaultImplementation
+              if (canBeImplicitAssistedFactory) {
+                val implicitAssistedFactory =
+                  implicitAssistedFactoryOrNull(declaration, annotations, declaration)
+                if (implicitAssistedFactory != null) {
+                  implicitAssistedFactories += implicitAssistedFactory
+                  continue
+                }
+              }
+
               val isInjector = !isGraphExtension && isInjectorCandidate
 
               if (isInjector && !declaration.returnType.isUnit()) {
@@ -1058,6 +1352,13 @@ internal class GraphNodes(
                   }
                 } else {
                   // Regular graph extension
+                  val factoryMethod = metroFunction.ir.overriddenFactoryMethod()
+                  val hasParameters = declaration.regularParameters.isNotEmpty()
+                  val isImplicitFactory = factoryMethod == null && hasParameters
+                  if (isImplicitFactory) {
+                    validateImplicitExtensionFactory(declaration, rawType)
+                  }
+
                   val contextKey =
                     if (
                       functionParent != null &&
@@ -1076,8 +1377,9 @@ internal class GraphNodes(
                     GraphExtensionAccessor(
                       metroFunction,
                       key = contextKey,
-                      factoryFunction = metroFunction.ir.overriddenFactoryMethod(),
+                      factoryFunction = factoryMethod,
                       isFactory = false,
+                      isImplicitFactory = isImplicitFactory,
                     ),
                   )
                 }
@@ -1166,7 +1468,7 @@ internal class GraphNodes(
                             )
                             .isOptionalBinding
                       }
-                      hasDefaultImplementation = true
+                      hasDefaultImplementation = getter.hasInheritedImplementation()
                       break
                     }
                   }
@@ -1219,6 +1521,18 @@ internal class GraphNodes(
                   overriddenProperty,
                   false, // properties are never injectors
                 )
+              }
+
+              // Abstract properties that return an @AssistedInject class create it directly.
+              val canBeImplicitAssistedFactory =
+                !isGraphExtension && !isBindsLike && !hasDefaultImplementation
+              if (canBeImplicitAssistedFactory) {
+                val implicitAssistedFactory =
+                  implicitAssistedFactoryOrNull(getter, annotations, declaration)
+                if (implicitAssistedFactory != null) {
+                  implicitAssistedFactories += implicitAssistedFactory
+                  continue
+                }
               }
 
               val metroFunction = metroFunctionOf(getter, annotations)
@@ -1286,6 +1600,9 @@ internal class GraphNodes(
           }
         }
       }
+
+      // Extension impls are built from the first creation member, so check this before that.
+      checkExtensionCreationMembers()
 
       val creator = trace("Build creator") { buildCreator(diagnosticTag) }
 
@@ -1504,6 +1821,7 @@ internal class GraphNodes(
             providerFactories = providerFactories,
             accessors = accessors,
             injectors = injectors,
+            implicitAssistedFactories = implicitAssistedFactories,
             creator = creator,
             originalCreator = originalCreator,
             parentGraph = parentGraph,
@@ -1519,6 +1837,7 @@ internal class GraphNodes(
               },
           )
 
+        resolveAssistedAccessors(graphNode)
         validateLifecycle(graphNode)
 
         // Check after creating a node for access to recursive allDependencies
@@ -1596,9 +1915,14 @@ internal class GraphNodes(
           }
         }
 
+      val factoryNames =
+        metroGraph?.metroMetadata?.dependency_graph?.implicit_assisted_factory_names.orEmpty()
       accessors +=
         accessorsToCheck
           .filter { it.isAccessorCandidate }
+          // A compiled graph's implicit assisted factory members create a new instance on each
+          // call, so they aren't bindings.
+          .filterNot { it.ir.name.asString() in factoryNames }
           .map { metroFunction ->
             GraphAccessor(
               IrContextualTypeKey.from(metroFunction.ir),

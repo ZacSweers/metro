@@ -6,6 +6,7 @@ import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.MetroLogger
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
+import dev.zacsweers.metro.compiler.exitProcessing
 import dev.zacsweers.metro.compiler.graph.computeLowerPriorityContributions
 import dev.zacsweers.metro.compiler.graph.explanation.BindingReason
 import dev.zacsweers.metro.compiler.ir.BindsCallable
@@ -34,6 +35,7 @@ import dev.zacsweers.metro.compiler.ir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.renderSourceLocation
+import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.scopeOrNull
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
@@ -191,6 +193,24 @@ internal class BindingGraphGenerator(
         }
         // Register the injector function - binding will be created lazily in BindingLookup
         bindingLookup.registerInjectorFunction(contextKey.typeKey, injector.ir, injector.callableId)
+      }
+    }
+
+    trace("Add implicit assisted factories") {
+      // The target binding stays out of the graph. Its dependencies become roots.
+      for (member in node.implicitAssistedFactories) {
+        val targetBinding = bindingLookup.createAssistedTargetBinding(member.targetType)
+        if (targetBinding == null) {
+          reportCompat(
+            sequenceOf(member.metroFunction.ir, node.sourceGraph),
+            metroDiagnostics.METRO_ERROR,
+            "Graph member '${member.metroFunction.callableId.callableName}' returns " +
+              "${member.targetClass.kotlinFqName}, but no generated factory was found for its " +
+              "@AssistedInject constructor.",
+          )
+          exitProcessing()
+        }
+        graph.addImplicitAssistedFactory(member, targetBinding)
       }
     }
 
