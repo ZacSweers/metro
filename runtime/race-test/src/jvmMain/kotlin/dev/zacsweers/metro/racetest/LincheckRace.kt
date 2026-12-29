@@ -51,9 +51,21 @@ fun expectLincheckFailure(
   invocations: Int = lincheckInvocations,
   scenario: RaceScope.() -> Unit,
 ) {
+  expectReportedFailure(expectedFailure, invocations) { lincheckRaceTest(invocations, scenario) }
+}
+
+/**
+ * Runs [modelCheck] and expects it to throw a Lincheck report that has a failing schedule and
+ * mentions [expectedFailure].
+ */
+internal fun expectReportedFailure(
+  expectedFailure: String,
+  invocations: Int,
+  modelCheck: () -> Unit,
+) {
   val failure =
     try {
-      lincheckRaceTest(invocations, scenario)
+      modelCheck()
       null
     } catch (reported: LincheckAssertionError) {
       reported
