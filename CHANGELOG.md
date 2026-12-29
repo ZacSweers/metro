@@ -8,7 +8,7 @@ Changelog
 
 #### [**[MEEP-2341]**](https://github.com/ZacSweers/metro/discussions/2341) Reporting binding overrides in graph extensions
 
-If your app graph provides a `Clock`, a graph extension can [override that binding](docs/dependency-graphs.md#overriding-inherited-bindings) with its own `Clock`. To catch accidental overrides, set the experimental `parentBindingOverrideSeverity` option in your buildscript.
+By default, if a graph extension provides a binding that it already inherits from a parent graph, the child's binding then [overrides that inherited binding](docs/dependency-graphs.md#overriding-inherited-bindings) in the child graph. This can be undesirable behavior for some though, so this release introduces a new experimental `parentBindingOverrideSeverity` option in your buildscript to allow configuring this behavior.
 
 ```kotlin
 @OptIn(ExperimentalMetroGradleApi::class)
@@ -17,7 +17,7 @@ metro {
 }
 ```
 
-With `WARN`, the compiler reports `Metro/ParentBindingOverride` on the extension's `Clock` binding. Use `ERROR` to fail the build. The check is off by default (`NONE`).
+With `WARN`, the compiler reports `Metro/ParentBindingOverride` on the extension's `Clock` binding. Use `ERROR` to fail the build (this would also match Dagger's behavior). The check is off by default (`NONE`). 
 
 ### Enhancements
 
