@@ -110,7 +110,7 @@ internal data class ExplanationSelection(
 internal data class ExplanationRejection(val declaration: String, val reason: BindingReason)
 
 internal class CompilerContractReader(
-  private val root: Path = compilerParityDataRoot(),
+  private val root: Path = compilerDiagnosticDataRoot().resolve("ideaParity"),
   private val json: Json = Json,
 ) {
   private val reportsRoot = root.resolve("_reports")
@@ -536,12 +536,19 @@ private fun normalizeTitle(value: String): String {
 
 private fun normalizeWhitespace(value: String): String = value.trim().replace(WHITESPACE, " ")
 
-private fun compilerParityDataRoot(): Path {
+/** Loads a single-file extension fixture for tests that check IDE-specific behavior. */
+internal fun extensionFixture(name: String): String =
+  compilerDiagnosticDataRoot()
+    .resolve("dependencygraph/extensions/$name.kt")
+    .readText()
+    .stripDiagnosticMarkup()
+
+private fun compilerDiagnosticDataRoot(): Path {
   val testData =
     checkNotNull(System.getProperty("metroCompilerTestData.path")) {
       "Missing metroCompilerTestData.path test property"
     }
-  return Path.of(testData).resolve("diagnostic/ideaParity")
+  return Path.of(testData).resolve("diagnostic")
 }
 
 private val bindingComparator = compareBy<BindingContract>({ it.key }, { it.declaration.orEmpty() })
