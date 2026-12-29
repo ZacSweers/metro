@@ -74,7 +74,8 @@ internal abstract class GuardParker {
     // Skip the parker entirely when nothing is waiting (the common case). This unsynchronized
     // read is safe: waiters increment the count before reading owner under the parker mutex,
     // and releasers clear owner before this read. Both are seq-cst, so if we read 0 here, a
-    // late-arriving waiter is guaranteed to observe owner == 0 and not park.
+    // late-arriving waiter reads owner after our clear. It observes owner == 0 and doesn't park,
+    // or it observes a thread that took the guard since, and that thread's release wakes it.
     if (waiters.load() == 0) {
       return
     }
@@ -89,8 +90,9 @@ internal abstract class GuardParker {
  * Runs [block] while the calling thread holds the guard with this [owner] word. [self] is the
  * calling thread's id. It must be stable for the thread and never 0.
  *
- * An uncontended caller acquires the guard with a single compare-and-set on [owner] and never locks
- * the parker. A recursive call from the owning thread runs [block] immediately.
+ * An uncontended caller acquires the guard with a single compare-and-set on [owner]. Its release
+ * only locks the parker when some thread is parked at that moment, which can be a waiter of another
+ * guard. A recursive call from the owning thread runs [block] immediately.
  */
 @OptIn(ExperimentalContracts::class)
 internal inline fun <T> GuardParker.withGuard(owner: AtomicLong, self: Long, block: () -> T): T {
