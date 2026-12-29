@@ -6,6 +6,9 @@ import kotlin.text.set
 import org.gradle.api.Project
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.Property
+import org.gradle.api.tasks.testing.Test
+import org.gradle.jvm.toolchain.JavaLanguageVersion
+import org.gradle.jvm.toolchain.JavaToolchainService
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JsModuleKind.MODULE_UMD
@@ -190,5 +193,73 @@ constructor(private val project: Project, objects: ObjectFactory) {
           }
       }
     }
+  }
+
+  /**
+   * Registers `jvmLincheckTest`, which model-checks this module's concurrency tests with
+   * [Lincheck](https://github.com/JetBrains/lincheck).
+   *
+   * `jvmTest` runs `*RaceTest` classes as a quick real-thread stress test and skips `*LincheckTest`
+   * classes. `jvmLincheckTest` reruns the `*RaceTest` classes under Lincheck's scheduler and adds
+   * the `*LincheckTest` suites. It's a plain [Test] task on the `jvmTest` classes, so `allTests`
+   * and `check` don't run it.
+   *
+   * Pass `-Pmetro.raceTest.invocations=<n>` to change how many interleavings each scenario
+   * explores.
+   */
+  fun configureLincheckTests() {
+    project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+      val kotlin = project.kotlinExtension as KotlinMultiplatformExtension
+      val testCompilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
+
+      project.tasks
+        .named { it == "jvmTest" }
+        .withType(Test::class.java)
+        .configureEach {
+          exclude(LINCHECK_ONLY_TESTS)
+        }
+
+      val invocations = project.providers.gradleProperty("metro.raceTest.invocations")
+      // Lincheck 4.0 refuses to run on a JDK newer than 25, so this task can't follow the JDK that
+      // runs Gradle.
+      val launcherVersion =
+        project.providers
+          .gradleProperty("metro.testJavaVersion")
+          .orElse(project.catalogVersion("jdk"))
+          .map(JavaLanguageVersion::of)
+
+      val lincheckTest =
+        project.tasks.register("jvmLincheckTest", Test::class.java) {
+          group = "verification"
+          description = "Model-checks the JVM race tests and Lincheck suites."
+          testClassesDirs = testCompilation.output.classesDirs
+          classpath =
+            project.files(
+              testCompilation.runtimeDependencyFiles,
+              testCompilation.output.allOutputs,
+            )
+          include("**/*RaceTest*", LINCHECK_ONLY_TESTS)
+
+          systemProperty("metro.raceTest.lincheck", "true")
+          if (invocations.isPresent) {
+            systemProperty("metro.raceTest.invocations", invocations.get())
+          }
+
+          // Lincheck attaches its instrumentation agent to the running test JVM.
+          jvmArgs("-XX:+EnableDynamicAgentLoading")
+          maxHeapSize = "2g"
+        }
+
+      project.pluginManager.withPlugin("java-base") {
+        val javaToolchains = project.extensions.getByType(JavaToolchainService::class.java)
+        lincheckTest.configure {
+          javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(launcherVersion) })
+        }
+      }
+    }
+  }
+
+  private companion object {
+    const val LINCHECK_ONLY_TESTS = "**/*LincheckTest*"
   }
 }

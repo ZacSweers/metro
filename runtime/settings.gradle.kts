@@ -32,6 +32,7 @@ include(
   ":metrox-android",
   ":metrox-viewmodel",
   ":metrox-viewmodel-compose",
+  ":race-test",
   ":runtime",
   ":runtime-coroutines",
 )

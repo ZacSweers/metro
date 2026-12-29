@@ -200,7 +200,11 @@ plugins.withType<KotlinBasePlugin> {
 }
 
 pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
-  if (isRuntime) {
+  // An unpublished helper like race-test has no Android consumers. It sets this in its own
+  // gradle.properties to skip the target. providers.gradleProperty() doesn't read a subproject's
+  // gradle.properties, so this looks the property up on the project.
+  val skipsAndroidTarget = findProperty("metro.kmp.skipAndroid")?.toString().toBoolean()
+  if (isRuntime && !skipsAndroidTarget) {
     apply(plugin = "com.android.kotlin.multiplatform.library")
   }
 
