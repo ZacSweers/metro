@@ -5,6 +5,7 @@ package dev.zacsweers.metro.internal
 import dev.zacsweers.metro.racetest.raceTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 /**
@@ -29,6 +30,11 @@ class GraphChildrenRaceTest {
         { children.removeAll() },
         { children.removeAll() },
       )
+
+    // remove() can only return the child that was put for its own state.
+    for (removed in taken[0]) {
+      assertSame(graphs[0], removed)
+    }
 
     val handedOut = taken.flatten()
     for (graph in graphs) {
@@ -55,6 +61,9 @@ class GraphChildrenRaceTest {
         },
         { children.removeAll() },
       )
+
+    // The child that was tracked all along can't be missed by the racing removeAll().
+    assertEquals(1, taken[1].count { it === tracked })
 
     val handedOut = taken.flatten() + children.removeAll()
     assertEquals(1, handedOut.count { it === tracked })

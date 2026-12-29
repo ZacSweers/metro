@@ -9,6 +9,7 @@ import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
@@ -97,7 +98,9 @@ class IndexedBindingCacheRaceTest {
 
     val outcomes = race(3) { catching { cache.get<Any>(0) } }
 
-    assertEquals(1, outcomes.count { it.isFailure })
+    val failures = outcomes.mapNotNull { it.exceptionOrNull() }
+    assertEquals(listOf("The first dispatch fails"), failures.map { it.message })
+    assertIs<IllegalStateException>(failures.single())
     for (outcome in outcomes.filter { it.isSuccess }) {
       assertSame(instance, outcome.getOrNull())
     }

@@ -10,8 +10,11 @@ import dev.zacsweers.metro.racetest.catchingSuspending
 import dev.zacsweers.metro.racetest.expectLincheckFailure
 import dev.zacsweers.metro.suspendLazy
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
+import kotlin.test.assertTrue
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 
@@ -38,10 +41,14 @@ class SuspendCanaryLincheckTest {
     }
   }
 
-  /** The cancellation has to land while the cancelled caller is the one initializing. */
+  /**
+   * The cancellation has to land while the cancelled caller is the one initializing. The scenario
+   * only reports a second initialization under [RETRIED_AFTER_CANCELLATION] when the first caller
+   * really was cancelled, so a retry with any other cause fails this test.
+   */
   @Test
   fun `a cancelled initialization is retried by the next caller`() {
-    expectLincheckFailure(INITIALIZED_TWICE) {
+    expectLincheckFailure(RETRIED_AFTER_CANCELLATION) {
       val initializations = AtomicInteger(0)
       val delegate = SuspendProvider {
         initializations.incrementAndGet()
@@ -50,16 +57,36 @@ class SuspendCanaryLincheckTest {
       val lazy = SuspendDoubleCheck.lazy(delegate)
       val job = Job()
 
-      raceSuspending<Unit>(
-        { catchingSuspending { withContext(job) { lazy.await() } } },
-        { lazy.await() },
-        { job.cancel() },
-      )
+      val outcomes =
+        raceSuspending<Result<Any>?>(
+          { catchingSuspending { withContext(job) { lazy.await() } } },
+          { catchingSuspending { lazy.await() } },
+          {
+            job.cancel()
+            null
+          },
+        )
 
-      assertEquals(1, initializations.get())
+      val cancellation = outcomes[0]!!.exceptionOrNull()
+      if (cancellation != null) {
+        assertIs<CancellationException>(cancellation)
+      }
+      assertTrue(outcomes[1]!!.isSuccess)
+
+      val wasCancelled = cancellation != null
+      val message =
+        if (wasCancelled) {
+          RETRIED_AFTER_CANCELLATION
+        } else {
+          "initialized twice without a cancellation"
+        }
+      assertEquals(1, initializations.get(), message)
     }
   }
 }
+
+/** Marks the second initialization that follows a cancelled first one. */
+private const val RETRIED_AFTER_CANCELLATION = "a cancelled initialization was retried"
 
 /** The message of `assertEquals(1, initializations.get())` when a second initializer ran. */
 private const val INITIALIZED_TWICE = "expected:<1> but was:<2>"

@@ -83,7 +83,9 @@ class SuspendDoubleCheckRaceTest {
 
     val outcomes = raceSuspending(3) { catchingSuspending { lazy.await() } }
 
-    assertEquals(1, outcomes.count { it.isFailure })
+    val failures = outcomes.mapNotNull { it.exceptionOrNull() }
+    assertEquals(listOf("The first initialization fails"), failures.map { it.message })
+    assertIs<IllegalStateException>(failures.single())
     for (outcome in outcomes.filter { it.isSuccess }) {
       assertSame(instance, outcome.getOrNull())
     }
