@@ -54,7 +54,7 @@ internal class MetroDiagnostics(compat: CompatContext) : KtDiagnosticsContainer(
   val DEPENDENCY_GRAPH_MUTABLE_PROPERTY by compat.error1<KtElement, String>(VAL_OR_VAR_NODE)
   val SCOPED_GRAPH_ACCESSOR by compat.error0<KtElement>(NAME_IDENTIFIER)
   val SCOPED_GRAPH_FACTORY_PARAMETER by compat.error0<KtElement>(NAME_IDENTIFIER)
-  val ADHOC_GRAPH_EXTENSION_FACTORY by compat.error0<KtElement>(NAME_IDENTIFIER)
+  val GRAPH_EXTENSION_FACTORY_REQUIRED by compat.error1<KtElement, String>(NAME_IDENTIFIER)
   val SUSPICIOUS_MEMBER_INJECT_FUNCTION by compat.warning1<KtElement, String>(NAME_IDENTIFIER)
   val UNUSED_GRAPH_INPUT_ERROR by compat.error1<KtElement, String>(NAME_IDENTIFIER)
   val UNUSED_GRAPH_INPUT_WARNING by compat.warning1<KtElement, String>(NAME_IDENTIFIER)
@@ -234,10 +234,7 @@ internal class MetroDiagnostics(compat: CompatContext) : KtDiagnosticsContainer(
             SCOPED_GRAPH_FACTORY_PARAMETER,
             "Graph factory parameters should not have scope annotations. Inputs are implicitly scoped to the graph they are passed to.",
           )
-          put(
-            ADHOC_GRAPH_EXTENSION_FACTORY,
-            "Ad-hoc graph extension factories are not supported in Metro. Use `@GraphExtension.Factory` instead.",
-          )
+          put(GRAPH_EXTENSION_FACTORY_REQUIRED, "{0}", STRING)
           put(SUSPICIOUS_MEMBER_INJECT_FUNCTION, "{0}", STRING)
           put(UNUSED_GRAPH_INPUT_ERROR, "{0}", STRING)
           put(UNUSED_GRAPH_INPUT_WARNING, "{0}", STRING)
