@@ -162,7 +162,9 @@ internal sealed interface KaBinding :
       get() = isObject
   }
 
-  /** A `@Provides` callable, or a generated factory contribution modeled as one. */
+  /**
+   * An explicit provider, including a parameterless `@Binds` or a generated factory contribution.
+   */
   class Provided(
     override val pointer: SmartPsiElementPointer<out PsiElement>,
     typeKey: KaTypeKey,
@@ -179,6 +181,7 @@ internal sealed interface KaBinding :
     override val priority: Int = Int.MIN_VALUE,
     /** True for a generated `@ContributesBinding` provider rather than an authored callable. */
     val isClassContribution: Boolean = false,
+    val isParameterlessBinds: Boolean = false,
     override val dependencies: List<KaContextualTypeKey> = emptyList(),
     override val memberInjectionOwnerIds: Set<ClassId> = emptySet(),
     override val isSuspend: Boolean = false,
@@ -190,7 +193,12 @@ internal sealed interface KaBinding :
     override val contextualTypeKey = typeKey.canonicalContextKey()
 
     override val label: String
-      get() = if (multibindingId != null) "multibinding contribution" else "provides"
+      get() =
+        when {
+          multibindingId != null -> "multibinding contribution"
+          isParameterlessBinds -> "binds"
+          else -> "provides"
+        }
   }
 
   /** A `@Binds` callable or contributed binding aliasing [consumedKey]. */

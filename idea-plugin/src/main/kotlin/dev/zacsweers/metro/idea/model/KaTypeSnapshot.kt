@@ -34,6 +34,10 @@ internal class KaTypeSnapshot(
   val renderedType: String = RENDER_INTERNER.intern(renderedType)
   val shortType: String = RENDER_INTERNER.intern(shortType)
 
+  /** Constructor lookup needs a concrete argument for each type parameter of this class. */
+  val hasStarArgument: Boolean
+    get() = typeArguments.any { it is KaTypeArgumentSnapshot.Star }
+
   override fun equals(other: Any?): Boolean {
     if (this === other) return true
     if (other !is KaTypeSnapshot) return false
