@@ -304,6 +304,20 @@ constructor(
     )
 
   /**
+   * Severity for a graph extension binding that overrides a binding an ancestor graph already
+   * provides. The extension's binding wins under NONE and WARN. ERROR fails the build.
+   *
+   * Accepts [DiagnosticSeverity.NONE] (the default), [DiagnosticSeverity.WARN], or
+   * [DiagnosticSeverity.ERROR].
+   */
+  @ExperimentalMetroGradleApi
+  public val parentBindingOverrideSeverity: Property<DiagnosticSeverity> =
+    objects.enumProperty<DiagnosticSeverity>(
+      "parentBindingOverrideSeverity",
+      DiagnosticSeverity.NONE,
+    )
+
+  /**
    * Treats `@Contributes*` annotations, except `@ContributesTo`, as implicit `@Inject` annotations.
    *
    * Enabled by default.

@@ -54,6 +54,8 @@ internal class DiagnosticNames(private val diagnostics: MetroDiagnostics) {
         diagnostics.MISSING_RUNTIME_COROUTINES,
         diagnostics.MULTIBINDING_CONFLICT,
         diagnostics.MULTIBINDING_OVER_SUSPEND_BINDINGS,
+        diagnostics.PARENT_BINDING_OVERRIDE_ERROR,
+        diagnostics.PARENT_BINDING_OVERRIDE_WARNING,
         diagnostics.PRIVATE_BINDING_ERROR,
         diagnostics.QUALIFIER_OVERRIDE_MISMATCH,
         diagnostics.SOURCELESS_METRO_ERROR,

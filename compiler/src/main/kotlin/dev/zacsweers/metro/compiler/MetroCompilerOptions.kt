@@ -144,6 +144,13 @@ internal fun MetroOptions.validate(
     valid = false
   }
 
+  if (parentBindingOverrideSeverity.isIdeOnly) {
+    onError(
+      "parentBindingOverrideSeverity must be WARN, ERROR, or NONE. Received ${parentBindingOverrideSeverity.name}.",
+    )
+    valid = false
+  }
+
   return valid
 }
 
