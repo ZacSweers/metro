@@ -183,6 +183,7 @@ internal class DependencyGraphTransformer(
 ) : IrMetroContext by context, TraceScope by traceScope {
 
   private val bindingLookupCache = BindingLookupCache()
+  private val overrideSeverity = options.parentBindingOverrideSeverity.resolve(isIde = false)
 
   private val graphNodes =
     GraphNodes(this, metroDeclarations, bindingContainerResolver, contributionMerger)
@@ -372,6 +373,12 @@ internal class DependencyGraphTransformer(
     metroGraph: IrClass,
     parentContextReader: ParentContextReader?,
     diagnosticTag: String,
+    ancestors: MutableMap<IrTypeKey, IrBindingGraph>? =
+      if (overrideSeverity.isEnabled) {
+        mutableMapOf()
+      } else {
+        null
+      },
   ): GraphUnit {
     val node =
       graphNodes.getOrComputeNode(
@@ -399,6 +406,11 @@ internal class DependencyGraphTransformer(
           )
           .generate()
       }
+
+    // Compare selected bindings before sealing releases the ancestor lookups.
+    if (ancestors != null && ancestors.isNotEmpty()) {
+      bindingGraph.reportParentBindingOverrides(overrideSeverity, ancestors)
+    }
 
     val childGraphs = mutableListOf<GraphUnit>()
     var extensions: PreparedExtensions? = null
@@ -518,6 +530,8 @@ internal class DependencyGraphTransformer(
           declaresSameBinding = bindingGraph::declaresSameBindingAs,
         )
 
+      ancestors?.put(node.typeKey, bindingGraph)
+
       val collectors =
         node.graphExtensions.entries.map { [contributedGraphKey, _] ->
           val contributedGraph = graphExtensionImpls.getValue(contributedGraphKey)
@@ -533,11 +547,13 @@ internal class DependencyGraphTransformer(
                 contributedGraph,
                 parentContext.asReader(collector),
                 diagnosticTag,
+                ancestors,
               )
             }
           collector
         }
 
+      ancestors?.remove(node.typeKey)
       extensions = PreparedExtensions(graphExtensionImpls, directExtensions, collectors)
     }
 

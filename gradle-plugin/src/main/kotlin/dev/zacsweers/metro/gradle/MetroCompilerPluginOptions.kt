@@ -138,6 +138,17 @@ internal fun Project.metroCompilerPluginOptions(
     )
     add(
       metroOption(
+        MetroOption.PARENT_BINDING_OVERRIDE_SEVERITY,
+        extension.parentBindingOverrideSeverity.map { severity ->
+          check(!severity.isIdeOnly) {
+            "metro.parentBindingOverrideSeverity must be WARN, ERROR, or NONE. Received ${severity.name}."
+          }
+          severity
+        },
+      ),
+    )
+    add(
+      metroOption(
         MetroOption.ENABLE_TOP_LEVEL_FUNCTION_INJECTION,
         extension.enableTopLevelFunctionInjection,
       ),
