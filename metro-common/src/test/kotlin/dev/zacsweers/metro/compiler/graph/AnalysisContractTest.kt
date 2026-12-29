@@ -4,6 +4,7 @@ package dev.zacsweers.metro.compiler.graph
 
 import dev.zacsweers.metro.compiler.tracing.TraceScope
 import java.util.BitSet
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -11,8 +12,8 @@ import kotlin.test.assertTrue
 import kotlin.test.fail
 
 /**
- * Checks [analyze] against [ContractRule] on every small graph, and checks that each rule rejects
- * an output that breaks it.
+ * Checks [analyze] against [ContractRule] on every three-vertex graph and a sample of four-vertex
+ * graphs, and checks that each rule rejects an output that breaks it.
  */
 class AnalysisContractTest : TraceScope by TraceScope.noop() {
   /**
@@ -20,44 +21,58 @@ class AnalysisContractTest : TraceScope by TraceScope.noop() {
    * deferrable. Each vertex is implicitly deferrable or not, and each subset of the vertices serves
    * as the roots.
    *
-   * Three vertices give at most three deferral candidates, so `findMinimalDeferralSet` never
-   * removes two candidates in a row here. That takes four.
+   * Three vertices give at most three deferral candidates, and `findMinimalDeferralSet` drops at
+   * most one of three. The four-vertex sample covers dropping two.
    */
   @Test
   fun `every three vertex graph follows the contract`() {
-    var cases = 0
-    var hardCycles = 0
-    var singleDeferrals = 0
-    var multipleDeferrals = 0
+    val outcomes = Outcomes()
 
     for (edgeCode in 0 until THREE_VERTEX_EDGE_CODES) {
       for (implicitMask in 0 until SUBSETS_OF_THREE) {
         for (rootMask in 0 until SUBSETS_OF_THREE) {
-          val input = threeVertexInput(edgeCode, implicitMask, rootMask)
-          val output = analyzeOrFail(input)
-          val violation = contractViolation(input, output)
-          if (violation != null) {
-            fail("$violation\n${describe(input)}")
-          }
-
-          // The same input must always give the same output.
-          assertEquals(output.snapshot(), analyzeOrFail(input).snapshot(), describe(input))
-
-          cases++
-          when {
-            output.hardCycle != null -> hardCycles++
-            output.deferred.cardinality() == 1 -> singleDeferrals++
-            output.deferred.cardinality() > 1 -> multipleDeferrals++
-          }
+          val input = decodedInput(vertexCount = 3, edgeCode, implicitMask, rootMask)
+          outcomes.record(checkedOutput(input))
         }
       }
     }
 
-    assertEquals(THREE_VERTEX_EDGE_CODES * SUBSETS_OF_THREE * SUBSETS_OF_THREE, cases)
-    // A generator that lost its cycles or its deferrable edges would pass every rule above.
-    assertTrue(hardCycles > 0)
-    assertTrue(singleDeferrals > 0)
-    assertTrue(multipleDeferrals > 0)
+    assertEquals(THREE_VERTEX_EDGE_CODES * SUBSETS_OF_THREE * SUBSETS_OF_THREE, outcomes.cases)
+    outcomes.assertEveryKindSeen()
+  }
+
+  /**
+   * Covers a seeded sample of the inputs with four vertices. Each one draws its edges, its
+   * implicitly deferrable vertices and its roots uniformly.
+   *
+   * Four vertices can give four deferral candidates. `findMinimalDeferralSet` can drop two of
+   * those, so it checks a removal after an earlier one succeeded.
+   */
+  @Test
+  fun `sampled four vertex graphs follow the contract`() {
+    val random = Random(8675309)
+    val outcomes = Outcomes()
+    var twoOfFourDropped = 0
+
+    repeat(FOUR_VERTEX_SAMPLES) {
+      val input =
+        decodedInput(
+          vertexCount = 4,
+          edgeCode = random.nextInt(FOUR_VERTEX_EDGE_CODES),
+          implicitMask = random.nextInt(SUBSETS_OF_FOUR),
+          rootMask = random.nextInt(SUBSETS_OF_FOUR),
+        )
+      val output = checkedOutput(input)
+
+      outcomes.record(output)
+      if (droppedTwoOfFour(input, output)) {
+        twoOfFourDropped++
+      }
+    }
+
+    outcomes.assertEveryKindSeen()
+    // The sample has to reach the removals that three vertices can't.
+    assertTrue(twoOfFourDropped > 0)
   }
 
   @Test
@@ -208,14 +223,53 @@ class AnalysisContractTest : TraceScope by TraceScope.noop() {
       fail("analyze threw: ${failure.message}\n${describe(input)}", failure)
     }
 
-  /** Decodes [edgeCode] as nine base-3 digits, one per ordered pair of vertices. */
-  private fun threeVertexInput(edgeCode: Int, implicitMask: Int, rootMask: Int): AnalysisInput {
+  /** Runs [analyze] on [input]. Fails if the output breaks a rule or differs on a second run. */
+  private fun checkedOutput(input: AnalysisInput): AnalysisOutput {
+    val output = analyzeOrFail(input)
+    val violation = contractViolation(input, output)
+    if (violation != null) {
+      fail("$violation\n${describe(input)}")
+    }
+
+    // The same input must always give the same output.
+    assertEquals(output.snapshot(), analyzeOrFail(input).snapshot(), describe(input))
+
+    return output
+  }
+
+  /**
+   * True when [output] defers two of four deferral candidates. A candidate is a vertex with a
+   * deferrable edge inside its component. This looks for one component that holds four of them.
+   */
+  private fun droppedTwoOfFour(input: AnalysisInput, output: AnalysisOutput): Boolean {
+    val isOneComponent = output.componentStarts.size == 2 && output.componentMembers.size == 4
+    if (!isOneComponent) {
+      return false
+    }
+
+    val candidates = (0 until 4).count { vertex -> input.hasDeferrableEdge(vertex) }
+    return candidates == 4 && output.deferred.cardinality() == 2
+  }
+
+  private fun AnalysisInput.hasDeferrableEdge(vertex: Int): Boolean =
+    deferredEdges.nextSetBit(rowStarts[vertex]) in rowStarts[vertex] until rowStarts[vertex + 1]
+
+  /**
+   * Decodes [edgeCode] as base-3 digits, one per ordered pair of vertices. The masks pick the
+   * implicitly deferrable vertices and the roots.
+   */
+  private fun decodedInput(
+    vertexCount: Int,
+    edgeCode: Int,
+    implicitMask: Int,
+    rootMask: Int,
+  ): AnalysisInput {
     val eager = ArrayList<Pair<Int, Int>>()
     val deferrable = ArrayList<Pair<Int, Int>>()
     var remaining = edgeCode
 
-    for (from in 0 until 3) {
-      for (to in 0 until 3) {
+    for (from in 0 until vertexCount) {
+      for (to in 0 until vertexCount) {
         when (remaining % 3) {
           1 -> eager += from to to
           2 -> deferrable += from to to
@@ -225,16 +279,16 @@ class AnalysisContractTest : TraceScope by TraceScope.noop() {
     }
 
     return analysisInput(
-      vertexCount = 3,
+      vertexCount = vertexCount,
       eager = eager,
       deferrable = deferrable,
-      implicitlyDeferrable = verticesIn(implicitMask),
-      roots = verticesIn(rootMask).toList(),
+      implicitlyDeferrable = verticesIn(implicitMask, vertexCount),
+      roots = verticesIn(rootMask, vertexCount).toList(),
     )
   }
 
-  private fun verticesIn(mask: Int): Set<Int> =
-    (0 until 3).filterTo(LinkedHashSet()) { vertex -> mask and (1 shl vertex) != 0 }
+  private fun verticesIn(mask: Int, vertexCount: Int): Set<Int> =
+    (0 until vertexCount).filterTo(LinkedHashSet()) { vertex -> mask and (1 shl vertex) != 0 }
 
   private fun bitSetOf(vararg vertices: Int): BitSet {
     val bits = BitSet()
@@ -277,9 +331,38 @@ class AnalysisContractTest : TraceScope by TraceScope.noop() {
       componentMembers = componentMembers,
     )
 
+  /** Counts each kind of output, so a test can tell that its inputs reached all of them. */
+  private class Outcomes {
+    var cases = 0
+    var hardCycles = 0
+    var singleDeferrals = 0
+    var multipleDeferrals = 0
+
+    fun record(output: AnalysisOutput) {
+      cases++
+      when {
+        output.hardCycle != null -> hardCycles++
+        output.deferred.cardinality() == 1 -> singleDeferrals++
+        output.deferred.cardinality() > 1 -> multipleDeferrals++
+      }
+    }
+
+    /** A generator that lost its cycles or its deferrable edges would pass every rule. */
+    fun assertEveryKindSeen() {
+      assertTrue(hardCycles > 0)
+      assertTrue(singleDeferrals > 0)
+      assertTrue(multipleDeferrals > 0)
+    }
+  }
+
   private companion object {
     /** Nine ordered pairs with three states each. */
     const val THREE_VERTEX_EDGE_CODES = 19_683
     const val SUBSETS_OF_THREE = 8
+
+    /** Sixteen ordered pairs with three states each. */
+    const val FOUR_VERTEX_EDGE_CODES = 43_046_721
+    const val SUBSETS_OF_FOUR = 16
+    const val FOUR_VERTEX_SAMPLES = 250_000
   }
 }
