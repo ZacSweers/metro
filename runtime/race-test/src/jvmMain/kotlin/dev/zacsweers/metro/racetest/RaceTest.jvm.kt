@@ -11,7 +11,7 @@ actual fun raceTest(stressIterations: Int, scenario: RaceScope.() -> Unit) {
   if (isLincheckRun) {
     lincheckRaceTest(scenario = scenario)
   } else {
-    stressRaceTest(stressIterations, scenario)
+    stressRaceTest(stressIterations, scenario = scenario)
   }
 }
 
