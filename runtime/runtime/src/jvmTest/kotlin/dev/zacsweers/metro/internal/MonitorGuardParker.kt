@@ -18,7 +18,8 @@ internal actual fun testGuardParker(): GuardParker = MonitorGuardParker()
  * after a [signalAll], where a pthread wait can also wake up on its own.
  */
 internal open class MonitorGuardParker : GuardParker() {
-  @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") private val monitor = Object()
+  /** Guards all state here. A subclass that changes how [await] wakes up waits on it too. */
+  @Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN") protected val monitor = Object()
 
   /** True while a thread holds the parker mutex. */
   private var isLocked = false
@@ -54,15 +55,16 @@ internal open class MonitorGuardParker : GuardParker() {
     }
   }
 
-  // Call both with the monitor held.
-  private fun acquire() {
+  /** Takes the parker mutex. Call it with the [monitor] held. */
+  protected fun acquire() {
     while (isLocked) {
       monitor.wait()
     }
     isLocked = true
   }
 
-  private fun release() {
+  /** Gives up the parker mutex. Call it with the [monitor] held. */
+  protected fun release() {
     isLocked = false
     monitor.notifyAll()
   }

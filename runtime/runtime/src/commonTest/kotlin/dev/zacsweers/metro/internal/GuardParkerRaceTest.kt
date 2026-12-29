@@ -84,6 +84,36 @@ class GuardParkerRaceTest {
     assertEquals(2, otherEntries)
   }
 
+  /**
+   * Waiters of two guards sleep in the shared parker at the same time. The second racer holds one
+   * guard while it waits for the other, like a scoped binding whose provider needs another one.
+   *
+   * A release has to wake every sleeper. If it woke only one, that one could be waiting for the
+   * other guard, and the thread the release was meant for would sleep on.
+   */
+  @Test
+  fun releaseWakesTheWaitersOfEveryGuard() = raceTest {
+    val parker = testGuardParker()
+    val inner = TestGuard(parker)
+    val outer = TestGuard(parker)
+    var innerEntries = 0
+    var outerEntries = 0
+
+    race<Unit>(
+      { inner.guarded { innerEntries++ } },
+      {
+        outer.guarded {
+          outerEntries++
+          inner.guarded { innerEntries++ }
+        }
+      },
+      { outer.guarded { outerEntries++ } },
+    )
+
+    assertEquals(2, innerEntries)
+    assertEquals(2, outerEntries)
+  }
+
   /** A nested entry runs right away on the owning thread, and its exit leaves the guard held. */
   @Test
   fun nestedEntryKeepsTheGuardHeld() = raceTest {
@@ -119,7 +149,7 @@ class GuardParkerRaceTest {
         }
       }
 
-    assertTrue(outcomes[0].isFailure)
+    assertEquals("The guarded block fails", outcomes[0].exceptionOrNull()?.message)
     assertTrue(outcomes[1].isSuccess)
     assertTrue(outcomes[2].isSuccess)
     assertEquals(3, entries)
