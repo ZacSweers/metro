@@ -1092,6 +1092,45 @@ internal fun KaSession.findInjectConstructorSymbol(
 }
 
 /**
+ * An abstract graph member can create a non-null `@AssistedInject` class directly. Wrapped types
+ * like `Provider<T>` stay ordinary requests. FIR checks that factory parameters match the
+ * constructor.
+ *
+ * A member without parameters can't supply `@Assisted` values. It stays an accessor so graph
+ * validation reports the invalid request. A qualified accessor requests a separate binding.
+ */
+internal fun KaSession.implicitAssistedFactoryTarget(
+  view: CallableBindingView,
+  options: MetroOptions,
+): KaClassType? {
+  if (view.symbol.modality != KaSymbolModality.ABSTRACT || view.returnType.isMarkedNullable) {
+    return null
+  }
+
+  val type = view.returnType.fullyExpandedType as? KaClassType ?: return null
+  val symbol = type.symbol as? KaNamedClassSymbol ?: return null
+  val constructor = findInjectConstructorSymbol(symbol, options) ?: return null
+  val isAssisted =
+    symbol.hasAnyAnnotation(options.assistedInjectAnnotations) ||
+      constructor.hasAnyAnnotation(options.assistedInjectAnnotations)
+  if (!isAssisted) {
+    return null
+  }
+
+  if (view.valueParameters.isEmpty()) {
+    if (qualifierAnnotation(view.symbol, options) != null) {
+      return null
+    }
+
+    if (constructor.valueParameters.any { it.hasAnyAnnotation(options.assistedAnnotations) }) {
+      return null
+    }
+  }
+
+  return type
+}
+
+/**
  * The dependency keys of [classSymbol]'s inject constructor. `@Assisted` parameters are excluded
  * because they are supplied at creation time, not by the graph.
  */
