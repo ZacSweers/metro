@@ -32,7 +32,7 @@ private class StressRaceScope : RaceScope() {
       async(Dispatchers.Default) {
         gate.await()
         awaitOtherRacers(started, racers.size)
-        runRacer { racer() }
+        catching { racer() }
       }
     }
 

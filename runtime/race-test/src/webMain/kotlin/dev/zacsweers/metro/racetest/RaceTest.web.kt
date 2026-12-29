@@ -22,7 +22,7 @@ private class SequentialRaceScope(private val pass: Int) : RaceScope() {
     val outcomes = arrayOfNulls<Result<T>>(racers.size)
     for (step in racers.indices) {
       val index = (step + pass) % racers.size
-      outcomes[index] = runRacer(racers[index])
+      outcomes[index] = catching(racers[index])
     }
 
     return outcomes.map { it!! }.valuesOrThrow()

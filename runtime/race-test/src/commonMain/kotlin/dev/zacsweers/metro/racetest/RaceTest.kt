@@ -68,12 +68,13 @@ abstract class RaceScope internal constructor() {
 }
 
 /**
- * Runs one racer and captures what it produced.
+ * Runs [block] and captures its value or the exception it threw.
  *
- * Exceptions and assertion failures are the outcomes a scenario can assert on. Any other [Error]
- * propagates, which includes the errors Lincheck throws to unwind a thread it's aborting.
+ * Use this in a racer that expects a failure, in place of `runCatching`. It catches exceptions and
+ * assertion failures only. Any other [Error] propagates, which includes the errors Lincheck throws
+ * to unwind a thread it's stopping.
  */
-internal inline fun <T> runRacer(block: () -> T): Result<T> =
+inline fun <T> catching(block: () -> T): Result<T> =
   try {
     Result.success(block())
   } catch (failure: Exception) {

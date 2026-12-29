@@ -7,7 +7,9 @@ import kotlin.coroutines.Continuation
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 import kotlin.coroutines.startCoroutine
+import kotlin.reflect.KClass
 import org.jetbrains.lincheck.Lincheck
+import org.jetbrains.lincheck.LincheckSettings
 
 /**
  * How many interleavings Lincheck explores per scenario unless the build or the test overrides it.
@@ -31,6 +33,40 @@ fun lincheckRaceTest(invocations: Int = lincheckInvocations, scenario: RaceScope
   Lincheck.runConcurrentTest(invocations) { LincheckRaceScope().scenario() }
 }
 
+/** How many random scenarios [lincheckOperationsTest] generates. */
+const val DEFAULT_LINCHECK_SCENARIOS: Int = 30
+
+/**
+ * Checks the `@Operation` functions of [testClass] for linearizability.
+ *
+ * Lincheck generates random scenarios that call the operations from [threadCount] threads. It
+ * model-checks each scenario. Every result has to match the same calls run one at a time, in some
+ * order. Lincheck also cancels suspended `suspend` operations, so a scenario covers cancellation.
+ *
+ * [testClass] needs a no-argument constructor. Lincheck creates a new instance for every run, and
+ * uses the same class for the one-at-a-time runs it compares against.
+ */
+fun lincheckOperationsTest(
+  testClass: KClass<*>,
+  threadCount: Int = 3,
+  operationCountPerThread: Int = 2,
+  configure: LincheckSettings.() -> Unit = {},
+) {
+  val settings = LincheckSettings {
+    modelChecking()
+    scenarioGeneration {
+      threads = threadCount
+      operationsPerThread = operationCountPerThread
+      operationsBefore = 1
+      operationsAfter = 1
+      randomScenarios = DEFAULT_LINCHECK_SCENARIOS
+      invocationsPerScenario = lincheckInvocations
+    }
+    configure()
+  }
+  Lincheck.runConcurrentTest(settings, testClass)
+}
+
 /**
  * Starts each racer with [thread]. Lincheck only schedules threads that the tested block creates
  * itself, so a shared pool like `Dispatchers.Default` would hide the racers from it.
@@ -38,7 +74,7 @@ fun lincheckRaceTest(invocations: Int = lincheckInvocations, scenario: RaceScope
 private class LincheckRaceScope : RaceScope() {
   override fun <T> race(racers: List<() -> T>): List<T> {
     val outcomes = arrayOfNulls<Result<T>>(racers.size)
-    val threads = racers.mapIndexed { index, racer -> thread { outcomes[index] = runRacer(racer) } }
+    val threads = racers.mapIndexed { index, racer -> thread { outcomes[index] = catching(racer) } }
     for (thread in threads) {
       thread.join()
     }
