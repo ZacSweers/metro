@@ -104,6 +104,10 @@ const val DEFAULT_LINCHECK_SCENARIOS: Int = 30
  *
  * [testClass] needs a no-argument constructor. Lincheck creates a new instance for every run, and
  * uses the same class for the one-at-a-time runs it compares against.
+ *
+ * A scenario ends with one more operation after the threads finish, which checks the state they
+ * left behind. Lincheck leaves that operation out when the class has `suspend` operations. Give
+ * such a class a `@Validate` function that reads through [runWithoutSuspending] in its place.
  */
 fun lincheckOperationsTest(
   testClass: KClass<*>,
@@ -127,6 +131,21 @@ fun lincheckOperationsTest(
     configure()
   }
   Lincheck.runConcurrentTest(settings, testClass)
+}
+
+/**
+ * Runs [block] on the calling thread and fails if it suspends.
+ *
+ * This is for a `@Validate` function, which runs once a scenario's operations are done. Nothing is
+ * left to resume a coroutine by then. A read that suspends there is waiting on something that an
+ * operation left behind, like a mutex that a cancelled caller never released.
+ */
+fun <T> runWithoutSuspending(block: suspend () -> T): T {
+  var outcome: Result<T>? = null
+  block.startCoroutine(Continuation(EmptyCoroutineContext) { outcome = it })
+
+  val completed = outcome ?: throw AssertionError("The block suspended, and nothing can resume it.")
+  return completed.getOrThrow()
 }
 
 /**

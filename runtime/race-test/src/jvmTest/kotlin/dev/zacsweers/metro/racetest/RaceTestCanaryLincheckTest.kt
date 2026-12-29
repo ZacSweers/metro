@@ -11,6 +11,9 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.jetbrains.lincheck.LincheckAssertionError
+import org.jetbrains.lincheck.datastructures.Operation
+import org.jetbrains.lincheck.datastructures.Validate
 
 /**
  * Seeded bugs that Lincheck has to report through the DSL.
@@ -19,6 +22,25 @@ import kotlinx.coroutines.sync.withLock
  * `jvmLincheckTest` means the model checker was really driving the racers.
  */
 class RaceTestCanaryLincheckTest {
+  /**
+   * The other canaries call Lincheck directly. This one goes through [raceTest], which is how every
+   * `*RaceTest` class gets here. It fails if the task stops telling [raceTest] to model-check, and
+   * the race tests would otherwise fall back to stress mode without anyone noticing.
+   */
+  @Test
+  fun `raceTest model-checks its scenario in this task`() {
+    val failure =
+      assertFailsWith<LincheckAssertionError> {
+        raceTest {
+          var counter = 0
+          race(2) { counter++ }
+          assertEquals(2, counter)
+        }
+      }
+
+    assertContains(failure.message.orEmpty(), LOST_UPDATE)
+  }
+
   @Test
   fun `a lost update is reported`() {
     expectLincheckFailure(LOST_UPDATE) {
@@ -106,6 +128,26 @@ class RaceTestCanaryLincheckTest {
   }
 
   /** A canary that fails for a reason it didn't name has to fail its test. */
+  /**
+   * A suite of `suspend` operations gets no operation after its threads finish. Its `@Validate`
+   * function is the only thing that looks at the state they left behind.
+   */
+  @Test
+  fun `a lock that a suspend operation leaks is reported by the validation`() {
+    val failure =
+      assertFailsWith<LincheckAssertionError> {
+        lincheckOperationsTest(LeakedLock::class, threadCount = 1, operationCountPerThread = 1)
+      }
+
+    assertContains(failure.message.orEmpty(), "The block suspended")
+  }
+
+  /** The suites' validations initialize what they read, which would spoil a race still to come. */
+  @Test
+  fun `the validation runs once the operations are done`() {
+    lincheckOperationsTest(ValidatedLast::class)
+  }
+
   @Test
   fun `a failure for another reason is rejected`() {
     val rejection =
@@ -132,6 +174,34 @@ class RaceTestCanaryLincheckTest {
       }
 
     assertContains(rejection.message.orEmpty(), "without finding the bug")
+  }
+}
+
+/** Takes a lock in its one operation and never gives it back. */
+class LeakedLock {
+  private val mutex = Mutex()
+
+  @Operation suspend fun lock() = mutex.lock()
+
+  @Validate fun lockIsFree() = runWithoutSuspending { mutex.withLock {} }
+}
+
+/** Fails its validation if an operation ran after an earlier validation. */
+class ValidatedLast {
+  private var validations = 0
+  private var operationsAfterValidation = 0
+
+  @Operation
+  suspend fun touch() {
+    if (validations > 0) {
+      operationsAfterValidation++
+    }
+  }
+
+  @Validate
+  fun noOperationFollowedAValidation() {
+    validations++
+    check(operationsAfterValidation == 0) { "An operation ran after a validation." }
   }
 }
 

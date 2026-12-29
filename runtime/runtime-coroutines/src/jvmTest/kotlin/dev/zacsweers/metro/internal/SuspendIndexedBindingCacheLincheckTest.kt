@@ -6,11 +6,13 @@ package dev.zacsweers.metro.internal
 
 import dev.zacsweers.metro.ExperimentalMetroCoroutinesApi
 import dev.zacsweers.metro.racetest.lincheckOperationsTest
+import dev.zacsweers.metro.racetest.runWithoutSuspending
 import java.util.concurrent.atomic.AtomicIntegerArray
 import kotlin.test.Test
 import org.jetbrains.lincheck.datastructures.IntGen
 import org.jetbrains.lincheck.datastructures.Operation
 import org.jetbrains.lincheck.datastructures.Param
+import org.jetbrains.lincheck.datastructures.Validate
 
 /**
  * Checks [SuspendIndexedBindingCache] against random mixes of reads across four slots.
@@ -35,6 +37,24 @@ class SuspendIndexedBindingCacheLincheckTest {
   @Operation
   suspend fun provide(@Param(name = "offset") offset: Int): String =
     cache.provider<String>(FIRST_PROVIDER_SLOT + offset)()
+
+  /**
+   * Reads every slot once more after the threads finish. A read can't suspend unless a cancelled
+   * reader left its slot's mutex locked, and it still has to see the slot's first dispatch.
+   */
+  @Validate
+  fun slotsAreStillReadable() {
+    for (id in 0 until SLOTS) {
+      val value = runWithoutSuspending {
+        if (id < FIRST_PROVIDER_SLOT) {
+          cache.get(id)
+        } else {
+          cache.provider<String>(id)()
+        }
+      }
+      check(value == "$id:1") { "A read of slot $id after the race returned $value." }
+    }
+  }
 
   @Test fun operationsAreLinearizable() = lincheckOperationsTest(this::class)
 
