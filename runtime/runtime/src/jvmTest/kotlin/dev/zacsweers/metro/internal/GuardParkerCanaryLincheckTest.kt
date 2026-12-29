@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.internal
 
+import dev.zacsweers.metro.racetest.LINCHECK_HANG
 import dev.zacsweers.metro.racetest.expectLincheckFailure
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.atomics.AtomicLong
@@ -20,7 +21,7 @@ class GuardParkerCanaryLincheckTest {
   /** Without the wakeup, a thread that parked behind the guard's owner sleeps forever. */
   @Test
   fun `a parker that never signals strands a waiter`() {
-    expectLincheckFailure {
+    expectLincheckFailure(LINCHECK_HANG) {
       val parker =
         object : MonitorGuardParker() {
           override fun signalAll() {}
@@ -37,7 +38,7 @@ class GuardParkerCanaryLincheckTest {
   /** `SingleCheckSwitchingProvider` doesn't lock, and Lincheck has to see the double dispatch. */
   @Test
   fun `racing first reads of a single check provider can dispatch twice`() {
-    expectLincheckFailure {
+    expectLincheckFailure("expected:<1> but was:<2>") {
       val dispatches = AtomicInteger(0)
       val dispatcher = SwitchingProvider {
         dispatches.incrementAndGet()

@@ -37,13 +37,20 @@ fun lincheckRaceTest(invocations: Int = lincheckInvocations, scenario: RaceScope
 }
 
 /**
- * Model-checks [scenario] and expects Lincheck to report a schedule that breaks it.
+ * Model-checks [scenario] and expects Lincheck to report a schedule that breaks it in the expected
+ * way. [expectedFailure] is text from Lincheck's report, like the scenario's assertion message or
+ * [LINCHECK_HANG].
  *
  * Canary tests use this to show that Lincheck reaches a seeded bug. A plain
- * `assertFailsWith<LincheckAssertionError>` would also accept a run that hit Lincheck's wall-clock
- * timeout. That report has no schedule in it, and it usually means the harness itself is stuck.
+ * `assertFailsWith<LincheckAssertionError>` accepts any failure. That includes an exception that
+ * escaped a racer because of a harness bug, and a run that hit Lincheck's wall-clock timeout. The
+ * timeout report has no schedule in it, and it usually means the harness itself is stuck.
  */
-fun expectLincheckFailure(invocations: Int = lincheckInvocations, scenario: RaceScope.() -> Unit) {
+fun expectLincheckFailure(
+  expectedFailure: String,
+  invocations: Int = lincheckInvocations,
+  scenario: RaceScope.() -> Unit,
+) {
   val failure =
     try {
       lincheckRaceTest(invocations, scenario)
@@ -55,11 +62,17 @@ fun expectLincheckFailure(invocations: Int = lincheckInvocations, scenario: Race
     throw AssertionError("Lincheck explored $invocations interleavings without finding the bug.")
   }
 
-  val hasSchedule = FAILING_SCHEDULE_MARKER in failure.message.orEmpty()
-  if (!hasSchedule) {
+  val report = failure.message.orEmpty()
+  if (FAILING_SCHEDULE_MARKER !in report) {
     throw AssertionError("Lincheck failed without a schedule that leads to the bug.", failure)
   }
+  if (expectedFailure !in report) {
+    throw AssertionError("Lincheck's report doesn't mention \"$expectedFailure\".", failure)
+  }
 }
+
+/** What Lincheck's report says when the racers deadlock or stop making progress. */
+const val LINCHECK_HANG: String = "Concurrent test has hung"
 
 /** Lincheck prints this line above the schedule of a failure that its model checker found. */
 private const val FAILING_SCHEDULE_MARKER = "The following interleaving leads to the error"

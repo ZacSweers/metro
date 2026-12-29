@@ -24,7 +24,7 @@ import kotlinx.coroutines.withContext
 class SuspendCanaryLincheckTest {
   @Test
   fun `publication mode initializers can overlap`() {
-    expectLincheckFailure {
+    expectLincheckFailure(INITIALIZED_TWICE) {
       val initializations = AtomicInteger(0)
       val lazy =
         suspendLazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -41,7 +41,7 @@ class SuspendCanaryLincheckTest {
   /** The cancellation has to land while the cancelled caller is the one initializing. */
   @Test
   fun `a cancelled initialization is retried by the next caller`() {
-    expectLincheckFailure {
+    expectLincheckFailure(INITIALIZED_TWICE) {
       val initializations = AtomicInteger(0)
       val delegate = SuspendProvider {
         initializations.incrementAndGet()
@@ -60,3 +60,6 @@ class SuspendCanaryLincheckTest {
     }
   }
 }
+
+/** The message of `assertEquals(1, initializations.get())` when a second initializer ran. */
+private const val INITIALIZED_TWICE = "expected:<1> but was:<2>"

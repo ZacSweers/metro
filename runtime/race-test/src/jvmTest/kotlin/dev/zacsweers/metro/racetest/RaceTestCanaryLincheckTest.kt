@@ -5,7 +5,9 @@ package dev.zacsweers.metro.racetest
 import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -19,7 +21,7 @@ import kotlinx.coroutines.sync.withLock
 class RaceTestCanaryLincheckTest {
   @Test
   fun `a lost update is reported`() {
-    expectLincheckFailure {
+    expectLincheckFailure(LOST_UPDATE) {
       var counter = 0
       race(2) { counter++ }
       assertEquals(2, counter)
@@ -28,7 +30,7 @@ class RaceTestCanaryLincheckTest {
 
   @Test
   fun `a lost update between suspending racers is reported`() {
-    expectLincheckFailure {
+    expectLincheckFailure(LOST_UPDATE) {
       var counter = 0
       raceSuspending(2) { counter++ }
       assertEquals(2, counter)
@@ -37,7 +39,7 @@ class RaceTestCanaryLincheckTest {
 
   @Test
   fun `a lost update around a mutex is reported`() {
-    expectLincheckFailure {
+    expectLincheckFailure(LOST_UPDATE) {
       val mutex = Mutex()
       var counter = 0
       raceSuspending(2) {
@@ -51,7 +53,7 @@ class RaceTestCanaryLincheckTest {
 
   @Test
   fun `a lock ordering deadlock is reported`() {
-    expectLincheckFailure {
+    expectLincheckFailure(LINCHECK_HANG) {
       val first = Any()
       val second = Any()
       race(
@@ -63,9 +65,10 @@ class RaceTestCanaryLincheckTest {
 
   @Test
   fun `a racer that only fails in one interleaving is reported`() {
-    expectLincheckFailure {
+    val sawTheWrite = "saw the other racer's write"
+    expectLincheckFailure(sawTheWrite) {
       var published = false
-      race({ published = true }, { check(!published) { "saw the other racer's write" } })
+      race({ published = true }, { check(!published) { sawTheWrite } })
     }
   }
 
@@ -77,7 +80,8 @@ class RaceTestCanaryLincheckTest {
    */
   @Test
   fun `a switch right before a stdlib atomics helper is explored`() {
-    expectLincheckFailure {
+    val stranded = "the waiter parked after the release"
+    expectLincheckFailure(stranded) {
       val released = AtomicInt(0)
       val waiters = AtomicInt(0)
       var isParked = false
@@ -97,7 +101,39 @@ class RaceTestCanaryLincheckTest {
       )
 
       val isStranded = isParked && !sawWaiter
-      assertFalse(isStranded)
+      assertFalse(isStranded, stranded)
     }
   }
+
+  /** A canary that fails for a reason it didn't name has to fail its test. */
+  @Test
+  fun `a failure for another reason is rejected`() {
+    val rejection =
+      assertFailsWith<AssertionError> {
+        expectLincheckFailure("a message that the scenario never produces") {
+          var counter = 0
+          race(2) { counter++ }
+          assertEquals(2, counter)
+        }
+      }
+
+    assertContains(rejection.message.orEmpty(), "doesn't mention")
+  }
+
+  @Test
+  fun `a scenario that Lincheck can't break is rejected`() {
+    val rejection =
+      assertFailsWith<AssertionError> {
+        expectLincheckFailure(LOST_UPDATE, invocations = 200) {
+          val counter = AtomicInt(0)
+          race(2) { counter.incrementAndFetch() }
+          assertEquals(2, counter.load())
+        }
+      }
+
+    assertContains(rejection.message.orEmpty(), "without finding the bug")
+  }
 }
+
+/** The message of `assertEquals(2, counter)` when one of two increments was lost. */
+private const val LOST_UPDATE = "expected:<2> but was:<1>"
