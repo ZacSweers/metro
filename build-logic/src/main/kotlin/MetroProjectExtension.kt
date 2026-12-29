@@ -210,7 +210,6 @@ constructor(private val project: Project, objects: ObjectFactory) {
   fun configureLincheckTests() {
     project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
       val kotlin = project.kotlinExtension as KotlinMultiplatformExtension
-      val testCompilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
 
       project.tasks
         .named { it == "jvmTest" }
@@ -232,6 +231,10 @@ constructor(private val project: Project, objects: ObjectFactory) {
         project.tasks.register("jvmLincheckTest", Test::class.java) {
           group = "verification"
           description = "Model-checks the JVM race tests and Lincheck suites."
+
+          // Looked up when the task is configured, so this works whether the build script calls
+          // this function before or after it declares the JVM target.
+          val testCompilation = kotlin.targets.getByName("jvm").compilations.getByName("test")
           testClassesDirs = testCompilation.output.classesDirs
           classpath =
             project.files(
