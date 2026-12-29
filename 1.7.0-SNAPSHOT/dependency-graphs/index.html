@@ -1062,6 +1062,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#overriding-inherited-bindings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Overriding Inherited Bindings
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#creators" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2750,6 +2761,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#overriding-inherited-bindings" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Overriding Inherited Bindings
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#creators" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -3510,6 +3532,71 @@
 <span class="p">}</span>
 </code></pre></div>
 </details>
+<h3 id="overriding-inherited-bindings">Overriding Inherited Bindings<a class="headerlink" href="#overriding-inherited-bindings" title="Permanent link">&para;</a></h3>
+<p>A graph extension can declare a binding for a type key that an ancestor graph already provides. The extension&rsquo;s binding wins in the extension and its own extensions.</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@DependencyGraph</span><span class="p">(</span><span class="n">AppScope</span><span class="o">::</span><span class="n">class</span><span class="p">)</span>
+<span class="kd">interface</span><span class="w"> </span><span class="nc">AppGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">val</span><span class="w"> </span><span class="nv">clock</span><span class="p">:</span><span class="w"> </span><span class="n">Clock</span><span class="w"> </span><span class="c1">// SystemClock</span>
+
+<span class="w">  </span><span class="nd">@Provides</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">provideClock</span><span class="p">():</span><span class="w"> </span><span class="n">Clock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SystemClock</span>
+
+<span class="w">  </span><span class="kd">val</span><span class="w"> </span><span class="nv">loggedInGraph</span><span class="p">:</span><span class="w"> </span><span class="n">LoggedInGraph</span>
+<span class="p">}</span>
+
+<span class="nd">@GraphExtension</span><span class="p">(</span><span class="n">LoggedInScope</span><span class="o">::</span><span class="n">class</span><span class="p">)</span>
+<span class="kd">interface</span><span class="w"> </span><span class="nc">LoggedInGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="kd">val</span><span class="w"> </span><span class="nv">clock</span><span class="p">:</span><span class="w"> </span><span class="n">Clock</span><span class="w"> </span><span class="c1">// FakeClock</span>
+
+<span class="w">  </span><span class="nd">@Provides</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">provideClock</span><span class="p">():</span><span class="w"> </span><span class="n">Clock</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">FakeClock</span><span class="p">()</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>By default, Metro doesn&rsquo;t report overrides. To report them as <a href="../diagnostics/#parentbindingoverride"><code>Metro/ParentBindingOverride</code></a>, set <code>parentBindingOverrideSeverity</code> to <code>WARN</code> or <code>ERROR</code>. Under <code>WARN</code>, the extension&rsquo;s binding still wins. <code>ERROR</code> fails the build.</p>
+<div class="admonition warning">
+<p class="admonition-title">Experimental</p>
+<p>This option is experimental.</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@OptIn</span><span class="p">(</span><span class="n">ExperimentalMetroGradleApi</span><span class="o">::</span><span class="n">class</span><span class="p">)</span>
+<span class="n">metro</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">parentBindingOverrideSeverity</span><span class="p">.</span><span class="na">set</span><span class="p">(</span><span class="n">DiagnosticSeverity</span><span class="p">.</span><span class="na">ERROR</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>The compiler checks overrides in IR. The Metro IDE plugin checks them during graph validation. The Gradle option accepts <code>NONE</code>, <code>WARN</code>, and <code>ERROR</code>.</p>
+</div>
+<p>An inherited binding is an explicit declaration in an ancestor graph. This includes <code>@Provides</code> and <code>@Binds</code> declarations, contributed bindings, graph factory inputs, and accessors of included graphs. A scoped <code>@Inject</code> class is also an inherited binding. It belongs to the ancestor that owns its scope, which keeps the one instance. Metro reports each override once, on the extension&rsquo;s declaration, even if nothing uses the binding. A declaration from another module has no source location, so Metro reports it on the extension.</p>
+<p>Metro does not report these cases:</p>
+<ul>
+<li>Both graphs reach the same declaration, such as one binding container that the parent and the extension both include.</li>
+<li>The ancestor&rsquo;s binding is <code>@GraphPrivate</code>. Extensions do not inherit it.</li>
+<li>Either binding is a <a href="#dynamic-graphs">dynamic graph</a> replacement.</li>
+<li>The ancestor only provides the type through an unscoped <code>@Inject</code> constructor. Every graph builds its own instances of that class.</li>
+<li>Either binding is a <a href="../derived-bindings/">generic provider</a>. The <code>derivedBindingOverlapSeverity</code> option covers these.</li>
+</ul>
+<p>Metro does not yet check a binding that the extension gets from its own <code>@Includes</code> factory parameter, even when it wins over an inherited binding.</p>
+<p>To resolve <code>Metro/ParentBindingOverride</code>, do one of these:</p>
+<ul>
+<li>Give one of the bindings a qualifier.</li>
+<li>Mark the ancestor&rsquo;s binding <code>@GraphPrivate</code>. This does not apply to a scoped <code>@Inject</code> class.</li>
+</ul>
+<p>An override does not change bindings that the parent graph owns. A scoped binding in the parent keeps the parent&rsquo;s dependencies, even when an extension requests it.</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@SingleIn</span><span class="p">(</span><span class="n">AppScope</span><span class="o">::</span><span class="n">class</span><span class="p">)</span>
+<span class="nd">@Inject</span>
+<span class="kd">class</span><span class="w"> </span><span class="nc">Repo</span><span class="p">(</span><span class="kd">val</span><span class="w"> </span><span class="nv">logger</span><span class="p">:</span><span class="w"> </span><span class="n">Logger</span><span class="p">)</span>
+
+<span class="nd">@DependencyGraph</span><span class="p">(</span><span class="n">AppScope</span><span class="o">::</span><span class="n">class</span><span class="p">)</span>
+<span class="kd">interface</span><span class="w"> </span><span class="nc">AppGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="nd">@Provides</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">provideLogger</span><span class="p">():</span><span class="w"> </span><span class="n">Logger</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">AppLogger</span><span class="p">()</span>
+
+<span class="w">  </span><span class="kd">val</span><span class="w"> </span><span class="nv">loggedInGraph</span><span class="p">:</span><span class="w"> </span><span class="n">LoggedInGraph</span>
+<span class="p">}</span>
+
+<span class="nd">@GraphExtension</span><span class="p">(</span><span class="n">LoggedInScope</span><span class="o">::</span><span class="n">class</span><span class="p">)</span>
+<span class="kd">interface</span><span class="w"> </span><span class="nc">LoggedInGraph</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="c1">// The parent's Repo instance. Its logger is AppLogger.</span>
+<span class="w">  </span><span class="kd">val</span><span class="w"> </span><span class="nv">repo</span><span class="p">:</span><span class="w"> </span><span class="n">Repo</span>
+
+<span class="w">  </span><span class="nd">@Provides</span><span class="w"> </span><span class="kd">fun</span><span class="w"> </span><span class="nf">provideLogger</span><span class="p">():</span><span class="w"> </span><span class="n">Logger</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">TestLogger</span><span class="p">()</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>Map entries can&rsquo;t be overridden. Each <code>@IntoMap</code> contribution is its own binding, so an extension entry with the same map key as an inherited entry is a duplicate map key error at every severity.</p>
 <h3 id="creators">Creators<a class="headerlink" href="#creators" title="Permanent link">&para;</a></h3>
 <p>See <a href="#inputs">DependencyGraph</a>&rsquo;s section on creators.</p>
 <h3 id="aggregation">Aggregation<a class="headerlink" href="#aggregation" title="Permanent link">&para;</a></h3>
@@ -3951,7 +4038,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 25, 2026 06:24:54 UTC">December 25, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 29, 2026 18:01:50 UTC">December 29, 2026</span>
   </span>
 
     
