@@ -40,38 +40,39 @@ Examples of unacceptable behavior include:
 
 ## AI/LLM Policy
 
-Using AI as a helper tool is fine. The issue isn't whether you used AI, it's whether you
-did the work of reviewing, understanding, and refining the output before sharing it. We
-have a few expectations around AI use in project spaces (issues, pull requests,
-discussions, etc.).
+Using AI as a helper tool is fine. We have a few expectations around AI use in
+project spaces (issues, pull requests, discussions, etc.).
 
-**Do not submit AI-generated walls of text as your own comments.** When you paste raw
-LLM output into an issue, PR description, or comment, you are offloading the work of
-interpreting and condensing that output onto maintainers and other contributors. 
-This is disrespectful of others' time. Maintainers may close or ignore 
-issues/PRs/comments that appear to be unreviewed AI output.
+Please write your own comments, issues, PR descriptions, reviews, and discussion
+posts. This includes titles and replies. When you paste a wall of LLM output into a
+comment, you're offloading the work of interpreting and condensing that output onto
+maintainers and other contributors. This is disrespectful of others' time.
+
+Tacking “I used AI to write this” onto the end doesn't make it OK.
 
 **AI-assisted contributions to code are welcome, provided you've done your due diligence.**
 If you use AI to help write code in a PR, you must disclose this (see the
 [pull request template](https://github.com/ZacSweers/metro/blob/main/.github/pull_request_template.md)). You are still fully responsible for
 understanding, testing, and defending any code you submit. "the AI wrote it" is not an
-acceptable explanation for bugs or design decisions. Indicate what parts are AI-generated
-and de-fluff _before_ opening the PR.
+acceptable explanation for bugs or design decisions. Indicate which parts of the
+code you used AI to write.
 
 **What's fine:**
 * Using AI to help with boilerplate, mechanical refactors, or tedious repetition
 * Using AI to brainstorm or take on a narrowly-focused bugfix or change
 * Using AI to help you understand unfamiliar parts of the codebase
-* Using AI for translation assistance when writing in English as a non-native speaker
+* Using AI to translate something you wrote yourself
 
 **What's not fine:**
-* Pasting raw AI output as issue descriptions, comments, or PR descriptions without
-  reviewing, condensing, and rewriting it in your own words
+* Having an LLM draft or rewrite a message for you, even if you review or edit it
+  before posting
 * Submitting AI-generated code without understanding what it does or why
 * Using AI to generate speculative feature requests or design proposals you haven't
   thought through yourself
 
-Maintainers may ask you to stop using an LLM for your PRs if they deem it to be overused or counterproductive.
+Maintainers may close or ignore issues, PRs, or comments that violate this policy
+without further explanation. They may ask you to stop using an LLM for your PRs if
+they deem it to be overused or counterproductive.
 
 ## Enforcement Responsibilities
 

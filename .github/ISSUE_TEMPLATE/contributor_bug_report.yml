@@ -10,7 +10,7 @@ body:
 
         If you have a usage or debugging question, please use the [Q&A feature of the repo's Discussions section](https://github.com/ZacSweers/metro/discussions/new?category=q-a) instead of creating an issue.
 
-        Provide a brief, **HUMAN-WRITTEN** summary of the issue in the title above. AI-generated walls of text are not generally welcome, the issue tracker is for human-to-human discussion. Pasting AI output without disclosure may result in your issue being closed.
+        Provide a brief, **HUMAN-WRITTEN** summary of the issue in the title above. AI-generated walls of text are not welcome. The issue tracker is for human-to-human discussion. AI-generated issues may be closed even if you disclose that you used AI.
         
         When submitting, DO
         - Use conventional **markdown formatting**
@@ -91,3 +91,11 @@ body:
         Include as many relevant details about the environment as you can. Is it a compiler failure, a runtime failure, etc.
     validations:
       required: false
+  - type: checkboxes
+    id: authorship
+    attributes:
+      label: Human authorship
+      description: "See Metro's [Code of Conduct](https://github.com/ZacSweers/metro/blob/main/.github/CODE_OF_CONDUCT.md#aillm-policy)."
+      options:
+        - label: I wrote this issue myself.
+          required: true
