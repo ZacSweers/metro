@@ -248,11 +248,9 @@ constructor(private val project: Project, objects: ObjectFactory) {
             systemProperty("metro.raceTest.invocations", invocations.get())
           }
 
-          // Lincheck attaches its instrumentation agent to the running test JVM. JDK 21 added this
-          // flag to allow that without a warning, and an older JVM won't start with it.
-          if (launcherVersion.get() >= 21) {
-            jvmArgs("-XX:+EnableDynamicAgentLoading")
-          }
+          // Lincheck attaches its instrumentation agent to the running test JVM. JDK 21 and newer
+          // print a warning about that unless this flag is set.
+          jvmArgs("-XX:+EnableDynamicAgentLoading")
           maxHeapSize = "2g"
 
           // Lincheck can't run two tests at once in one JVM, so the test classes are spread over
