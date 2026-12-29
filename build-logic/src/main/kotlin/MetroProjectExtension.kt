@@ -256,8 +256,8 @@ constructor(private val project: Project, objects: ObjectFactory) {
           maxHeapSize = "2g"
 
           // Lincheck can't run two tests at once in one JVM, so the test classes are spread over
-          // forked JVMs. A model-checked test runs one thread at a time, so the forks don't compete
-          // for cores.
+          // forked JVMs. A fork keeps more than one core busy, and Gradle runs the other modules'
+          // Lincheck tasks at the same time, so this stays well below the core count.
           maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
         }
 
