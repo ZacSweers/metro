@@ -13,7 +13,10 @@ metroArtifact {
   name.set("Metro Runtime (Coroutines)")
 }
 
-metroProject { configureCommonKmpTargets("metro-runtime-coroutines") }
+metroProject {
+  configureCommonKmpTargets("metro-runtime-coroutines")
+  configureLincheckTests()
+}
 
 kotlin {
   android { namespace = "dev.zacsweers.metro.coroutines" }
@@ -29,6 +32,7 @@ kotlin {
       dependencies {
         implementation(libs.kotlin.test)
         implementation(libs.coroutines.test)
+        implementation(project(":race-test"))
       }
     }
   }
