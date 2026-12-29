@@ -34,13 +34,17 @@ GRADLE = ("core", "functional", "samples", "benchmarks", *IDEA, "ide_matrix")
 FULL = ("compiler", "fixtures", "js_box", "shaded", *GRADLE)
 
 
+def is_prose(path: str) -> bool:
+    return path.endswith(".md") or path.startswith(".github/ISSUE_TEMPLATE/")
+
+
 def path_routes(path: str) -> tuple[str, ...]:
     """Select checks for one path so mixed PRs can combine their coverage."""
     if path in DOC_WORKFLOW_PATHS or path.startswith(("graphs/", "graph-viewer/")):
         return (*FULL, "docs")
     if path.startswith("gradle-plugin/src/main/resources/dev/zacsweers/metro/gradle/analysis/"):
         return (*GRADLE, "docs")
-    if path.endswith(".md") or path.startswith("docs/") or path in DOC_PATHS:
+    if is_prose(path) or path.startswith("docs/") or path in DOC_PATHS:
         return ("docs",)
     if path.startswith("idea-plugin/"):
         return IDEA
@@ -79,7 +83,7 @@ def classify_paths(paths: list[str], event_name: str) -> dict[str, bool]:
     routes = {name: name in selected for name in (*FULL, "docs")}
     # Dokka includes the root README in the API landing page.
     routes["reuse_api"] = selected == {"docs"} and all(
-        path.endswith(".md") and path != "README.md" for path in paths
+        is_prose(path) and path != "README.md" for path in paths
     )
     return routes
 
