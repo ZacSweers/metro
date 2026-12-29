@@ -19,6 +19,31 @@ metro {
 
 With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on the extension's binding. Use `ERROR` to fail the build (this would also match Dagger's behavior). The check is off by default (`NONE`).
 
+#### Implicit factory functions on graphs
+
+If you only call a factory through your graph, you can now replace the factory interface with a function on the graph. This works for [`@AssistedInject` classes](docs/injection-types.md#assisted-injection) and [graph extensions](docs/dependency-graphs.md#creating-graph-extensions) that take inputs.
+
+```kotlin
+@AssistedInject class LoginScreen(api: ApiService, @Assisted token: UserToken)
+
+@GraphExtension
+interface LoggedInGraph {
+  val user: User
+}
+
+@DependencyGraph
+interface AppGraph {
+  fun createLoginScreen(token: UserToken): LoginScreen
+  fun createLoggedInGraph(@Provides user: User): LoggedInGraph
+}
+```
+
+When you call `createLoginScreen`, you pass the token and Metro supplies the `ApiService`. The function's parameters must match the `@Assisted` parameters by name and type. If there are none, you can also use a property or a no-arg function.
+
+`createLoggedInGraph` makes the `User` you pass in available to the new graph. Its inputs follow the same rules as `@GraphExtension.Factory`. If you use Dagger interop, component methods can now take `@BindsInstance` parameters and return a `@Subcomponent`.
+
+- **[IDEA]** The IDE plugin validates implicit factory functions for assisted injection and graph extensions. Click the gutter icon on an assisted factory function to see where its dependencies come from.
+
 ### Enhancements
 
 - **[Compiler]** Graph metadata JSON now omits empty roots and extensions, zero counters, and optional fields that match their defaults. Scripts that read the JSON directly should treat missing counters as zero.
