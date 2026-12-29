@@ -2039,6 +2039,57 @@ internal class IrBindingGraph(
   }
 
   /**
+   * Reports each override of an inherited binding on the child's declaration. Errors stop code
+   * generation like other graph validation errors.
+   */
+  fun reportParentBindingOverrides(
+    severity: MetroOptions.DiagnosticSeverity,
+    graphs: Map<IrTypeKey, IrBindingGraph>,
+  ) {
+    val overrides =
+      ParentBindingOverrideResolver(metroContext, node, bindingLookup) { ancestor ->
+          graphs.getValue(ancestor.typeKey).bindingLookup
+        }
+        .resolve()
+    if (overrides.isEmpty()) {
+      return
+    }
+
+    val isError = severity == MetroOptions.DiagnosticSeverity.ERROR
+    val [factory, diagnosticSeverity] =
+      if (isError) {
+        metroDiagnostics.PARENT_BINDING_OVERRIDE_ERROR to MetroSeverity.ERROR
+      } else {
+        metroDiagnostics.PARENT_BINDING_OVERRIDE_WARNING to MetroSeverity.WARNING
+      }
+
+    if (isError) {
+      hasErrors = true
+    }
+
+    // A generated extension's reportable declaration is its parent graph, so prefer the
+    // extension's own interface.
+    val graphDeclaration = node.originalTypeKey.type.rawTypeOrNull()
+
+    // Overrides from declarations without a source all fall back to the graph. The batcher joins
+    // their messages so each one is still reported.
+    val batcher = DiagnosticBatcher()
+    for (override in overrides) {
+      val targets =
+        sequenceOf(
+          override.reportTarget,
+          graphDeclaration,
+          node.reportableSourceGraphDeclaration as? IrDeclaration,
+          node.sourceGraph,
+        )
+      val diagnostic = override.toDiagnostic(node, diagnosticSeverity)
+      batcher.add(factory, targets, metroContext.render(diagnostic))
+    }
+
+    batcher.flush()
+  }
+
+  /**
    * Reports keys whose derivation kept growing or passed the depth limit. Each key gets one
    * message. All of them go in one report on the graph, sorted by key. The graph skips its plain
    * missing-binding report for these keys.
