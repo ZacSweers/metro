@@ -87,7 +87,7 @@ If a Compose-heavy JS test exhausts the default 2 GB heap, run `./gradlew :compi
 | IDEA plugin compilation | `./gradlew -p idea-plugin compileKotlin` |
 | IDEA test compilation | `./gradlew -p idea-plugin compileTestKotlin` |
 | Focused IDEA tests | `./gradlew -p idea-plugin test --tests '*MyTest*'` |
-| Runtime race tests under Lincheck | `./gradlew -p runtime :runtime:jvmLincheckTest :runtime-coroutines:jvmLincheckTest` |
+| Runtime race tests under Lincheck | `./gradlew -p runtime jvmLincheckTest` |
 | Root and sample checks (expensive) | `./metrow check` |
 | API documentation | `./gradlew dokkaGeneratePublicationHtml` |
 | Benchmarks | `cd benchmark && ./run_benchmarks.sh metro` |

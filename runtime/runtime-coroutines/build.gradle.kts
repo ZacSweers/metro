@@ -40,6 +40,8 @@ kotlin {
   compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
 }
 
-tasks.withType<Test>().configureEach {
-  maxParallelForks = Runtime.getRuntime().availableProcessors() * 2
-}
+// jvmLincheckTest sets its own fork count. Its forks get a larger heap than these tests need.
+tasks
+  .withType<Test>()
+  .named { it != "jvmLincheckTest" }
+  .configureEach { maxParallelForks = Runtime.getRuntime().availableProcessors() * 2 }

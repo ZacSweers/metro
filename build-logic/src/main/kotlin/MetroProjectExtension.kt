@@ -220,12 +220,12 @@ constructor(private val project: Project, objects: ObjectFactory) {
 
       val invocations = project.providers.gradleProperty("metro.raceTest.invocations")
       // Lincheck 4.0 refuses to run on a JDK newer than 25, so this task can't follow the JDK that
-      // runs Gradle.
+      // runs Gradle or a newer metro.testJavaVersion.
       val launcherVersion =
         project.providers
           .gradleProperty("metro.testJavaVersion")
           .orElse(project.catalogVersion("jdk"))
-          .map(JavaLanguageVersion::of)
+          .map { version -> minOf(version.toInt(), NEWEST_LINCHECK_JDK) }
 
       val lincheckTest =
         project.tasks.register("jvmLincheckTest", Test::class.java) {
@@ -248,8 +248,11 @@ constructor(private val project: Project, objects: ObjectFactory) {
             systemProperty("metro.raceTest.invocations", invocations.get())
           }
 
-          // Lincheck attaches its instrumentation agent to the running test JVM.
-          jvmArgs("-XX:+EnableDynamicAgentLoading")
+          // Lincheck attaches its instrumentation agent to the running test JVM. JDK 21 added this
+          // flag to allow that without a warning, and an older JVM won't start with it.
+          if (launcherVersion.get() >= 21) {
+            jvmArgs("-XX:+EnableDynamicAgentLoading")
+          }
           maxHeapSize = "2g"
 
           // Lincheck can't run two tests at once in one JVM, so the test classes are spread over
@@ -261,7 +264,11 @@ constructor(private val project: Project, objects: ObjectFactory) {
       project.pluginManager.withPlugin("java-base") {
         val javaToolchains = project.extensions.getByType(JavaToolchainService::class.java)
         lincheckTest.configure {
-          javaLauncher.set(javaToolchains.launcherFor { languageVersion.set(launcherVersion) })
+          javaLauncher.set(
+            javaToolchains.launcherFor {
+              languageVersion.set(launcherVersion.map(JavaLanguageVersion::of))
+            },
+          )
         }
       }
     }
@@ -269,5 +276,6 @@ constructor(private val project: Project, objects: ObjectFactory) {
 
   private companion object {
     const val LINCHECK_ONLY_TESTS = "**/*LincheckTest*"
+    const val NEWEST_LINCHECK_JDK = 25
   }
 }
