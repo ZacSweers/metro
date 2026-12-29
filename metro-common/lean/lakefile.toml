@@ -1,0 +1,10 @@
+# Copyright (C) 2026 Zac Sweers
+# SPDX-License-Identifier: Apache-2.0
+
+# Lake is Lean's build tool. `lake build` in this directory checks every proof in the files below.
+name = "metro"
+defaultTargets = ["Metro"]
+
+[[lean_lib]]
+name = "Metro"
+roots = ["MetroSort", "GraphAnalysis"]
