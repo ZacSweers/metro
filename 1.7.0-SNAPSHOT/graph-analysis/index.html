@@ -2722,7 +2722,7 @@
 <p>The <code>phase</code> identifies binding registration, dependency lookup, or candidate filtering. A filtering record can describe an excluded contribution before anything requests it. Lookup records include only candidates reached by the compiler&rsquo;s normal lookup. Fallbacks that weren&rsquo;t evaluated are absent. The IDE can show additional alternatives from its project index.</p>
 <p>Setting <code>reportsDestination</code> enables explanation collection without changing binding selection. JSON reports are written during code generation. A compilation that stops earlier may have no report for the failing graph.</p>
 <h2 id="provider-inlining-counts">Provider inlining counts<a class="headerlink" href="#provider-inlining-counts" title="Permanent link">&para;</a></h2>
-<p>Each graph&rsquo;s JSON report includes <code>stats.optimizations.providerInlines</code>. This counts inline value expressions emitted for that graph. A provider used at two generated access sites can count twice. These counts don&rsquo;t measure runtime calls.</p>
+<p>When present, <code>stats.optimizations.providerInlines</code> counts inline value expressions emitted for that graph. A provider used at two generated access sites can count twice. These counts don&rsquo;t measure runtime calls.</p>
 <p><code>providerInlineFallbacks</code> records known inline candidates that use another code path:</p>
 <table>
 <thead>
@@ -2998,6 +2998,7 @@ open<span class="w"> </span>app/build/reports/metro/internalDebug/html/index.htm
 <span class="w">    </span><span class="p">}</span>
 <span class="p">}</span>
 </code></pre></div>
+<p>The compiler omits <code>extensions</code> and <code>roots</code> when they have no entries. The Kotlin model reads these sections as <code>null</code>. Within either section, missing lists default to empty. When reading JSON directly, treat omitted counters in <code>stats</code> and <code>stats.optimizations</code> as zero. This also applies to missing reasons in <code>providerInlineFallbacks</code>. The compiler still records the full <code>config</code>.</p>
 <p>The raw metadata includes:</p>
 <ul>
 <li><strong>roots</strong> - Accessor and injector roots<ul>
@@ -3077,7 +3078,7 @@ open<span class="w"> </span>app/build/reports/metro/internalDebug/html/index.htm
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="November 13, 2026 16:22:34 UTC">November 13, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 28, 2026 23:55:28 UTC">December 28, 2026</span>
   </span>
 
     
