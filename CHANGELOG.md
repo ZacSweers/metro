@@ -4,6 +4,21 @@ Changelog
 **Unreleased**
 --------------
 
+### New
+
+#### [**[MEEP-2341]**](https://github.com/ZacSweers/metro/discussions/2341) Reporting binding overrides in graph extensions
+
+If your app graph provides a `Clock`, a graph extension can [override that binding](docs/dependency-graphs.md#overriding-inherited-bindings) with its own `Clock`. To catch accidental overrides, set the experimental `parentBindingOverrideSeverity` option in your buildscript.
+
+```kotlin
+@OptIn(ExperimentalMetroGradleApi::class)
+metro {
+  parentBindingOverrideSeverity.set(DiagnosticSeverity.WARN)
+}
+```
+
+With `WARN`, the compiler reports `Metro/ParentBindingOverride` on the extension's `Clock` binding. Use `ERROR` to fail the build. The check is off by default (`NONE`).
+
 ### Enhancements
 
 - **[Compiler]** Graph metadata JSON now omits empty roots and extensions, zero counters, and optional fields that match their defaults. Scripts that read the JSON directly should treat missing counters as zero.
@@ -109,6 +124,8 @@ Changelog
 - **[IR]** Fix a false `SuspiciousUnusedMultibinding` warning for collections declared with `@Multibinds`.
 - **[IR]** Fix `@IntoSet` contributions to `Set<Set<T>>` when the graph also declares a `Set<T>`.
 - **[IR]** Fix false duplicate binding errors when a dynamic graph replaces a binding.
+- **[IR]** Metro now reports a duplicate map key when a graph extension reuses the key of a scoped `@IntoMap` entry from its parent. Previously, the code compiled and the extension's map silently kept the parent's value.
+- **[IR]** Make an `@Includes` input available to the graph and its extensions even when the input declares no accessors.
 - **[IR]** Fix scoped dependencies getting separate instances when they're only reachable through a `@Provides` function returning a map of providers.
 - **[IR]** Fix missing bindings when a child graph requests a scoped map of providers from its parent.
 - **[IR]** Fix missing bindings inherited by a contributed interface when Metro generates graph classes in IR.
