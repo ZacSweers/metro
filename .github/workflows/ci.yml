@@ -152,7 +152,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.lincheck == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 40
     permissions:
       contents: read
 
