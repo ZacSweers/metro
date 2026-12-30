@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798604840933,
+  "lastUpdate": 1798604862758,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -34048,6 +34048,62 @@ window.BENCHMARK_DATA = {
             "value": 11304.393,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -3.57%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ca8fa137~1",
+          "message": "[before] Update dagger to v2.61 (#3414)",
+          "timestamp": "2026-12-29T22:22:18-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ca8fa1377c78f961f11cb3b45a40efe0e2b9fea2"
+        },
+        "date": 1798604862758,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 19344.593,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ca8fa1377c78f961f11cb3b45a40efe0e2b9fea2",
+          "message": "[after] Update dagger to v2.61 (#3414)",
+          "timestamp": "2026-12-29T22:22:18-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ca8fa1377c78f961f11cb3b45a40efe0e2b9fea2"
+        },
+        "date": 1798604862759,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 19233.938000000002,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: -0.57%"
           }
         ]
       }

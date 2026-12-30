@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798604840721,
+  "lastUpdate": 1798604862574,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -34048,6 +34048,62 @@ window.BENCHMARK_DATA = {
             "value": 0.05948802222125721,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: -0.94%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ca8fa137~1",
+          "message": "[before] Update dagger to v2.61 (#3414)",
+          "timestamp": "2026-12-29T22:22:18-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ca8fa1377c78f961f11cb3b45a40efe0e2b9fea2"
+        },
+        "date": 1798604862574,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.09984487374877864,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "ca8fa1377c78f961f11cb3b45a40efe0e2b9fea2",
+          "message": "[after] Update dagger to v2.61 (#3414)",
+          "timestamp": "2026-12-29T22:22:18-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/ca8fa1377c78f961f11cb3b45a40efe0e2b9fea2"
+        },
+        "date": 1798604862575,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.09524145733145385,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: -4.61%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
