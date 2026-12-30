@@ -108,10 +108,12 @@ is_current_checkout() {
 }
 
 resolve_metro_commit() {
-    git -C "$SCRIPT_DIR" rev-parse --verify --quiet --end-of-options "$1^{commit}" || {
-        echo "Invalid Metro git ref: $1" >&2
-        return 1
-    }
+    # CI fetches remote branches without creating local branches for them.
+    git -C "$SCRIPT_DIR" rev-parse --verify --quiet --end-of-options "$1^{commit}" ||
+        git -C "$SCRIPT_DIR" rev-parse --verify --quiet --end-of-options "refs/remotes/origin/$1^{commit}" || {
+            echo "Invalid Metro git ref: $1" >&2
+            return 1
+        }
 }
 
 validate_metro_ref() {

@@ -262,7 +262,7 @@ show_usage() {
     echo "  $0 jvm                              # Run JVM benchmarks for all modes"
     echo "  $0 jvm-r8                           # Run JVM benchmarks with R8-minified classes for all modes"
     echo "  $0 multiplatform                    # Run kotlinx-benchmark for all targets (Metro only)"
-    echo "  $0 multiplatform --target jvm       # Run kotlinx-benchmark for JVM only"
+    echo "  $0 multiplatform --ref main --target jvm # Run kotlinx-benchmark for JVM only"
     echo "  $0 jvm --modes metro,dagger-ksp     # Run JVM benchmarks for specific modes"
     echo "  $0 all --count 250                  # Run all benchmarks with 250 modules"
     echo "  $0 android --include-macrobenchmark # Run Android benchmarks including macrobenchmarks"
@@ -5062,6 +5062,7 @@ main() {
         multiplatform)
             print_header "Running Multiplatform Benchmarks"
             print_info "Target: $MULTIPLATFORM_TARGET"
+            prepare_metro_source "${SINGLE_REF:-HEAD}" "$RESULTS_DIR/$TIMESTAMP"
             run_multiplatform_benchmark "$MULTIPLATFORM_TARGET"
             print_success "Multiplatform benchmarks complete!"
             print_final_results "$RESULTS_DIR/${TIMESTAMP}"

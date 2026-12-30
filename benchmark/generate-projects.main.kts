@@ -682,7 +682,7 @@ kotlin {
   sourceSets {
     commonMain {
       dependencies {
-        implementation("dev.zacsweers.metro:runtime:+")
+        implementation(libs.metro.runtime)
         implementation(project(":core:foundation"))
 $dependencies
       }
@@ -699,7 +699,7 @@ plugins {
 }
 ${metroDsl()}
 dependencies {
-  implementation("dev.zacsweers.metro:runtime:+")
+  implementation(libs.metro.runtime)
   implementation(project(":core:foundation"))
 $jvmDependencies
 }
@@ -1839,7 +1839,7 @@ kotlin {
   sourceSets {
     commonMain {
       dependencies {
-        implementation("dev.zacsweers.metro:runtime:+")
+        implementation(libs.metro.runtime)
         implementation(project(":core:foundation"))
 
         // Depend on all generated modules to aggregate everything
@@ -1858,7 +1858,7 @@ plugins {
 }
 ${metroDsl(includeRuntimeTracing = enableRuntimeTracing)}
 dependencies {
-  implementation("dev.zacsweers.metro:runtime:+")
+  implementation(libs.metro.runtime)
 ${if (enableRuntimeTracing) "  implementation(libs.androidx.tracing.wire)\n" else ""}  implementation(project(":core:foundation"))
 
   // Depend on all generated modules to aggregate everything

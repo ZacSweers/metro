@@ -19,6 +19,7 @@ dependencyResolutionManagement {
       val metroVersion = System.getenv("METRO_VERSION")
       if (!metroVersion.isNullOrEmpty()) {
         version("metro", metroVersion)
+        version("metroArtifacts", metroVersion)
       }
     }
   }

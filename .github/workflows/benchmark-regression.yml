@@ -32,7 +32,6 @@ jobs:
         run: |
           if [[ "${{ github.event_name }}" == "push" ]]; then
             # On push to main: compare HEAD~1 (baseline) vs HEAD (current)
-            # Resolve to absolute SHAs so refs remain valid after git checkout
             echo "baseline_ref=$(git rev-parse HEAD~1)" >> $GITHUB_OUTPUT
             echo "current_ref=${{ github.sha }}" >> $GITHUB_OUTPUT
             echo "baseline_name=main~1" >> $GITHUB_OUTPUT
@@ -52,13 +51,10 @@ jobs:
           cache-read-only: true
 
       # Run baseline benchmark
-      - name: Checkout baseline (${{ steps.refs.outputs.baseline_name }})
-        run: git checkout ${{ steps.refs.outputs.baseline_ref }}
-
       - name: Run baseline benchmark
         run: |
           cd benchmark
-          ./run_startup_benchmarks.sh jvm --modes metro --count 500
+          ./run_startup_benchmarks.sh single --ref "${{ steps.refs.outputs.baseline_ref }}" --benchmark jvm --modes metro --count 500
 
       - name: Save baseline results
         id: baseline
@@ -112,15 +108,12 @@ jobs:
           fi
 
       # Run current benchmark
-      - name: Checkout current (${{ steps.refs.outputs.current_name }})
-        run: git checkout ${{ steps.refs.outputs.current_ref }}
-
       - name: Run current benchmark
         run: |
           cd benchmark
           # Clean previous results
           rm -rf startup-benchmark-results
-          ./run_startup_benchmarks.sh jvm --modes metro --count 500
+          ./run_startup_benchmarks.sh single --ref "${{ steps.refs.outputs.current_ref }}" --benchmark jvm --modes metro --count 500
 
       - name: Save current results
         id: current
@@ -329,10 +322,6 @@ jobs:
             /tmp/benchmark-current/
           retention-days: 7
 
-      - name: Restore original checkout
-        if: always()
-        run: git checkout ${{ github.sha }}
-
   build-benchmark:
     name: "Build Time Benchmark"
     # Run on push to main, or on PRs with 'run-benchmarks' label
@@ -349,7 +338,6 @@ jobs:
         id: refs
         run: |
           if [[ "${{ github.event_name }}" == "push" ]]; then
-            # Resolve to absolute SHAs so refs remain valid after git checkout
             echo "baseline_ref=$(git rev-parse HEAD~1)" >> $GITHUB_OUTPUT
             echo "current_ref=${{ github.sha }}" >> $GITHUB_OUTPUT
             echo "baseline_name=main~1" >> $GITHUB_OUTPUT
@@ -382,13 +370,10 @@ jobs:
         run: ./benchmark/install-gradle-profiler.sh
 
       # Run baseline benchmark
-      - name: Checkout baseline (${{ steps.refs.outputs.baseline_name }})
-        run: git checkout ${{ steps.refs.outputs.baseline_ref }}
-
       - name: Run baseline build benchmark
         run: |
           cd benchmark
-          ./run_benchmarks.sh single --ref HEAD --modes metro --scenarios raw_compilation 500
+          ./run_benchmarks.sh single --ref "${{ steps.refs.outputs.baseline_ref }}" --modes metro --scenarios raw_compilation 500
 
       - name: Save baseline results
         id: baseline
@@ -429,14 +414,11 @@ jobs:
           echo "json_path=/tmp/build-benchmark-baseline/baseline.json" >> $GITHUB_OUTPUT
 
       # Run current benchmark
-      - name: Checkout current (${{ steps.refs.outputs.current_name }})
-        run: git checkout ${{ steps.refs.outputs.current_ref }}
-
       - name: Run current build benchmark
         run: |
           cd benchmark
           rm -rf benchmark-results
-          ./run_benchmarks.sh single --ref HEAD --modes metro --scenarios raw_compilation 500
+          ./run_benchmarks.sh single --ref "${{ steps.refs.outputs.current_ref }}" --modes metro --scenarios raw_compilation 500
 
       - name: Save current results
         id: current
@@ -548,10 +530,6 @@ jobs:
             /tmp/build-benchmark-baseline/
             /tmp/build-benchmark-current/
           retention-days: 7
-
-      - name: Restore original checkout
-        if: always()
-        run: git checkout ${{ github.sha }}
 
   publish-benchmarks:
     name: "Publish Benchmark Results"
