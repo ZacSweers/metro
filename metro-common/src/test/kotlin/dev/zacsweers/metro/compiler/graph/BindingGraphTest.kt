@@ -642,22 +642,16 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
   }
 
   @Test
-  fun `a strict cycle between unused bindings is reported only on request`() {
+  fun `a strict cycle between unused bindings is reported`() {
     val root = "Root".contextualTypeKey
-    val roots = mapOf(root to StringBindingStack.Entry(root))
-    fun newGraph() =
-      newStringBindingGraph().apply {
-        tryPut(root.typeKey.toBinding())
-        tryPut("A".typeKey.toBinding("B".typeKey))
-        tryPut("B".typeKey.toBinding("A".typeKey))
-      }
+    val graph = newStringBindingGraph()
+    graph.tryPut(root.typeKey.toBinding())
+    graph.tryPut("A".typeKey.toBinding("B".typeKey))
+    graph.tryPut("B".typeKey.toBinding("A".typeKey))
 
-    val shrunk = newGraph().prepareSeal(roots = roots)
-    val topology = assertIs<GraphTopology<StringTypeKey>>(shrunk.finish(shrunk.analyze()))
-    assertThat(topology.sortedKeys).containsExactly(root.typeKey)
+    val prepared = graph.prepareSeal(roots = mapOf(root to StringBindingStack.Entry(root)))
+    val failure = assertFailsWith<IllegalStateException> { prepared.finish(prepared.analyze()) }
 
-    val checked = newGraph().prepareSeal(roots = roots, reportUnusedCycles = true)
-    val failure = assertFailsWith<IllegalStateException> { checked.finish(checked.analyze()) }
     assertThat(failure).hasMessageThat().contains("+-> B -> A --+")
   }
 
@@ -669,11 +663,7 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
     graph.tryPut("A".typeKey.toBinding("Lazy<B>".contextualTypeKey))
     graph.tryPut("B".typeKey.toBinding("A".typeKey))
 
-    val prepared =
-      graph.prepareSeal(
-        roots = mapOf(root to StringBindingStack.Entry(root)),
-        reportUnusedCycles = true,
-      )
+    val prepared = graph.prepareSeal(roots = mapOf(root to StringBindingStack.Entry(root)))
     val topology = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(prepared.analyze()))
 
     assertThat(topology.sortedKeys).containsExactly(root.typeKey)

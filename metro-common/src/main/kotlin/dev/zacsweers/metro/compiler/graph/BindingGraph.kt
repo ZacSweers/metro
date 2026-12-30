@@ -136,7 +136,6 @@ public open class MutableBindingGraph<
     roots: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
     keep: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
     shrinkUnusedBindings: Boolean = true,
-    reportUnusedCycles: Boolean = false,
     ensureActive: () -> Unit = {},
     validateBindings:
       (
@@ -153,7 +152,6 @@ public open class MutableBindingGraph<
         roots = roots,
         keep = keep,
         shrinkUnusedBindings = shrinkUnusedBindings,
-        reportUnusedCycles = reportUnusedCycles,
         ensureActive = ensureActive,
         validateBindings = validateBindings,
       )
@@ -174,13 +172,12 @@ public open class MutableBindingGraph<
    * generation.
    *
    * [PreparedGraphSeal.finish] reports strict cycles to [errorReporter] and validates the reachable
-   * bindings. It then visits the sorted keys if the caller supplied [onSortedKey].
+   * bindings. It also reports a strict cycle among bindings that no root or keep reaches. It then
+   * visits the sorted keys if the caller supplied [onSortedKey].
    *
    * @param onPopulated a callback for when the graph is fully populated but not yet validated.
    * @param validateBindings a callback to perform optional extra validation during finalization.
    * @param keep optional set of keys to keep, even if they are unused.
-   * @param reportUnusedCycles also reports a strict cycle among bindings that no root or keep
-   *   reaches. Analysis only walks from those, so it doesn't see such a cycle.
    * @param ensureActive cancellation callback invoked throughout graph validation.
    */
   context(traceScope: TraceScope)
@@ -188,7 +185,6 @@ public open class MutableBindingGraph<
     roots: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
     keep: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
     shrinkUnusedBindings: Boolean = true,
-    reportUnusedCycles: Boolean = false,
     onPopulated: () -> Unit = {},
     onSortedCycle: (List<TypeKey>) -> Unit = {},
     ensureActive: () -> Unit = {},
@@ -343,7 +339,9 @@ public open class MutableBindingGraph<
           return reportHardCycle(hardCycle, roots, ensureActive)
         }
 
-        if (reportUnusedCycles) {
+        // Analysis only walks from the roots, so it can't see a cycle among the other bindings.
+        val hasUnreachedBindings = analysis.output.componentMembers.size < input.vertexCount
+        if (hasUnreachedBindings) {
           val unusedCycle =
             trace("Check unused bindings for cycles") {
               findUnreachedHardCycle(input, analysis.output, ensureActive)
