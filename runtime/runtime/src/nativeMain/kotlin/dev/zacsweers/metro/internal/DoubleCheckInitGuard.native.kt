@@ -29,8 +29,9 @@ internal fun syntheticThreadId(): Long = SyntheticThread.id
 /**
  * A reentrant initialization guard. Not a general-purpose lock: it protects the one-time
  * initialization in [MemoizingProvider], so the contended path is rare (a first-read race per
- * instance). An uncontended caller acquires the guard with a single compare-and-set on [owner]
- * without locking the shared parker. Cached reads skip the guard entirely.
+ * instance). An uncontended caller acquires the guard with a single compare-and-set on [owner]. Its
+ * release only locks the shared parker when some thread is parked at that moment, which can be a
+ * waiter of another guard. Cached reads skip the guard entirely.
  *
  * [GraphChildren] also holds it for single map operations when graph extensions register and close.
  * Those sections are a few instructions long, so they rarely contend either.
@@ -97,7 +98,8 @@ internal fun wakeGuardWaiters() {
   // Skip the parker entirely when nothing is waiting (the common case). This unsynchronized
   // read is safe: waiters increment guardWaiters before reading owner under the parker mutex,
   // and releasers clear owner before this read. Both are seq-cst, so if we read 0 here, a
-  // late-arriving waiter is guaranteed to observe owner == 0 and not park.
+  // late-arriving waiter reads owner after our clear. It observes owner == 0 and doesn't park,
+  // or it observes a thread that took the guard since, and that thread's release wakes it.
   if (guardWaiters.load() == 0) return
   parkerLock()
   parkerBroadcast()

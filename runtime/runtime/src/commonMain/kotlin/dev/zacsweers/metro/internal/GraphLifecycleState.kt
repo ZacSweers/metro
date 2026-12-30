@@ -107,6 +107,10 @@ public class GraphLifecycleState {
    * Records the failure of one cleanup step so the remaining steps still run. Generated `close()`
    * functions call this for each child and close callback that throws, then call
    * [throwCloseFailure] once cleanup finishes.
+   *
+   * Only the `close()` that won [markClosed] calls this, and it runs its cleanup steps one at a
+   * time. Calls must never overlap. On Kotlin/Native, `addSuppressed` adds to a plain list without
+   * synchronization, so two calls at once could corrupt it.
    */
   public fun recordCloseFailure(failure: Throwable) {
     if (closeFailure.compareAndSet(null, failure)) {
