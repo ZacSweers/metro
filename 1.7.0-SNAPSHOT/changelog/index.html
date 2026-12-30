@@ -9307,8 +9307,9 @@ After (3 caches, 1 switching provider)
 </code></pre></div>
 </li>
 <li>
-<p><strong>[Runtime]</strong> <code>runtime</code>, <code>runtime-coroutines</code>, <code>metrox-android</code>, <code>metrox-viewmodel</code>, and <code>metrox-viewmodel-compose</code> now each ship an Android Baseline Profile.</p>
+<p><strong>[IR/IC]</strong> Allow the compiler to skip recompiling a graph after a private edit in the same file as a local <code>@Inject</code> class when <code>generateClassesInIr</code> is enabled.</p>
 </li>
+<li><strong>[Runtime]</strong> <code>runtime</code>, <code>runtime-coroutines</code>, <code>metrox-android</code>, <code>metrox-viewmodel</code>, and <code>metrox-viewmodel-compose</code> now each ship an Android Baseline Profile.</li>
 <li><strong>[compat]</strong> Add support for Kotlin <code>2.5.20-Beta1</code>.</li>
 <li><strong>[compat]</strong> Move Kotlin 2.5.20 dev support from <code>2.5.20-dev-6103</code> to <code>2.5.20-dev-8861</code>.</li>
 <li><strong>[compat]</strong> Use Kotlin&rsquo;s declaration filters for FIR lookups in top-level function injection, contribution discovery, Circuit and Hilt starting with Kotlin <code>2.5.20-dev-7612</code>.</li>
@@ -9415,6 +9416,7 @@ After (3 caches, 1 switching provider)
 <li><strong>[IR/IC]</strong> Fix a <code>NoSuchFieldError</code> after an injected object becomes a class. Incremental builds now resolve the binding again.</li>
 <li><strong>[IR/Circuit]</strong> Fix a <code>ClassCastException</code> when generated Circuit factories pass <code>dagger.Lazy</code> or <code>javax.inject.Provider</code> to <code>@CircuitInject</code> classes and functions.</li>
 <li><strong>[Gradle/IC/interop]</strong> Recompile graphs when a dependency adds or restores a Hilt <code>@AggregatedDeps</code> marker or changes its target components.</li>
+<li><strong>[Gradle]</strong> Keep Metro&rsquo;s classloader out of compile task cache keys. Previously it would accidentally capture the buildscript classpath in <code>KotlinCompile</code> task inputs, causing build cache misses if anything about the buildscript classpath changed even if it was unrelated.</li>
 <li><strong>[Runtime]</strong> If an <code>@IntoSet</code> provider modifies an <code>@ElementsIntoSet</code> collection, <code>Provider&lt;Set&lt;T&gt;&gt;</code> and traced reads now include those changes, just like direct set requests. If you ever ran into this problem, you were probably having a bad day.</li>
 <li><strong>[IDEA]</strong> Resolve contribution priorities using the declaring module&rsquo;s Anvil settings and the priorities recorded on compiled bindings.</li>
 <li><strong>[IDEA]</strong> Fix missing generic contributions and apply their priorities when resolving derived bindings.</li>
@@ -9465,6 +9467,7 @@ After (3 caches, 1 switching provider)
 <p>Special thanks to the following contributors for contributing to this release!</p>
 <ul>
 <li><a href="https://github.com/consp1racy">@consp1racy</a></li>
+<li><a href="https://github.com/eygraber">@eygraber</a></li>
 <li><a href="https://github.com/dimka-sark">@dimka-sark</a></li>
 <li><a href="https://github.com/SebastianHeil">@SebastianHeil</a></li>
 </ul>
@@ -12300,7 +12303,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 21:49:39 UTC">December 30, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 30, 2026 22:03:28 UTC">December 30, 2026</span>
   </span>
 
     
