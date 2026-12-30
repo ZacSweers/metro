@@ -7,7 +7,7 @@ val runtimeTracingEnabled =
 
 android {
   namespace = "dev.zacsweers.metro.benchmark.startup.android"
-  compileSdk = 36
+  compileSdk = 37
 
   defaultConfig {
     applicationId = "dev.zacsweers.metro.benchmark.startup.android"

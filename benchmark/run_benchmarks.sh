@@ -50,8 +50,6 @@ COMPARE_REF2=""
 COMPARE_MODES="$STANDARD_MODES"
 # Scenarios filter (empty = all default scenarios for the mode)
 SCENARIOS_FILTER=""
-ORIGINAL_GIT_REF=""
-ORIGINAL_GIT_IS_BRANCH=false
 # Whether to re-run non-metro modes in ref2 (default: false to save time)
 RERUN_NON_METRO=false
 # Whether to include the optional Metro-NOOP baseline
@@ -257,9 +255,10 @@ collect_build_metadata() {
     local repo_root
     repo_root="$(cd "$SCRIPT_DIR/.." && pwd)"
     local versions_file="$repo_root/gradle/libs.versions.toml"
+    local source_root="${METRO_LOCAL_CLONE:-$repo_root}"
     local metro_version="${METRO_VERSION:-}"
     if [ -z "$metro_version" ]; then
-        metro_version=$(grep "^VERSION_NAME=" "$repo_root/gradle.properties" 2>/dev/null | cut -d= -f2- | head -1)
+        metro_version=$(grep "^VERSION_NAME=" "$source_root/gradle.properties" 2>/dev/null | cut -d= -f2- | head -1)
     fi
 
     # Helper to extract version from libs.versions.toml
@@ -269,12 +268,13 @@ collect_build_metadata() {
     }
 
     # Git info
-    local git_branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo "detached")
-    local git_sha=$(git rev-parse HEAD 2>/dev/null || echo "unknown")
-    local git_sha_short=$(git rev-parse --short HEAD 2>/dev/null || echo "unknown")
+    local git_branch=$(git -C "$source_root" symbolic-ref --short HEAD 2>/dev/null || echo "detached")
+    local git_sha=$(git -C "$source_root" rev-parse HEAD 2>/dev/null || echo "unknown")
+    local git_sha_short=$(git -C "$source_root" rev-parse --short HEAD 2>/dev/null || echo "unknown")
 
     # Versions from libs.versions.toml
     local kotlin_version=$(get_version "kotlin")
+    kotlin_version=${ORG_GRADLE_PROJECT_benchmarkKotlinVersion:-$kotlin_version}
     local dagger_version=$(get_version "dagger")
     local ksp_version=$(get_version "ksp")
     local kotlin_inject_version=$(get_version "kotlinInject")
@@ -1178,40 +1178,10 @@ run_benchmarks_for_ref() {
         print_header "Running benchmarks for: $ref_label"
     fi
 
-    # Check if ref is a Metro version, HEAD/current, or git ref
-    if is_metro_version "$ref"; then
-        print_status "Using Metro version: $ref (staying on current branch)"
-        export METRO_VERSION="$ref"
-    elif [[ "$ref" =~ ^(HEAD|head|current)$ ]]; then
-        # HEAD/current means stay on current branch, no checkout needed
-        print_status "Using current branch (no checkout)"
-        unset METRO_VERSION
-    else
-        # It's a git ref - checkout
-        checkout_ref "$ref" || return 1
-        # Unset METRO_VERSION to use included build
-        unset METRO_VERSION
-    fi
-
-    # Create ref-specific results directory
     local ref_dir="$RESULTS_DIR/${TIMESTAMP}/${ref_label}"
-    mkdir -p "$ref_dir"
+    prepare_metro_source "$ref" "$ref_dir"
 
-    local dirty_diff_fingerprint
-    if ! dirty_diff_fingerprint=$(benchmark_repo_state_fingerprint); then
-        return 1
-    fi
-    echo "$dirty_diff_fingerprint" > "$ref_dir/repo-dirty-diff-fingerprint.txt"
-
-    # Save version/commit info for reference
-    if is_metro_version "$ref"; then
-        echo "Metro version: $ref" > "$ref_dir/version-info.txt"
-        git rev-parse HEAD > "$ref_dir/commit.txt"
-        git log -1 --format='%h %s (Metro $ref)' | sed "s/\$ref/$ref/" > "$ref_dir/commit-info.txt"
-    else
-        git rev-parse HEAD > "$ref_dir/commit.txt"
-        git log -1 --format='%h %s' > "$ref_dir/commit-info.txt"
-    fi
+    benchmark_repo_state_fingerprint "${METRO_LOCAL_CLONE:-$SCRIPT_DIR/..}" > "$ref_dir/repo-dirty-diff-fingerprint.txt"
 
     # Run benchmarks for each mode
     IFS=',' read -ra MODE_ARRAY <<< "$modes"
@@ -2690,34 +2660,13 @@ run_single() {
 
     # Expand "all" mode to actual mode list
     local modes=$(expand_modes "$COMPARE_MODES")
+    configure_benchmark_kotlin "$modes"
 
-    # Check if ref is a Metro version or HEAD/current (no checkout needed)
-    local is_metro_ver=false
-    local is_current_branch=false
+    validate_metro_ref "$SINGLE_REF"
     if is_metro_version "$SINGLE_REF"; then
-        is_metro_ver=true
-    elif [[ "$SINGLE_REF" =~ ^(HEAD|head|current)$ ]]; then
-        is_current_branch=true
-    fi
-
-    # Validate git ref exists (skip for Metro versions and HEAD/current)
-    if [ "$is_metro_ver" = false ] && [ "$is_current_branch" = false ]; then
-        if ! git rev-parse --verify "$SINGLE_REF" > /dev/null 2>&1; then
-            print_error "Invalid git ref: $SINGLE_REF"
-            exit 1
-        fi
-
-        # Check for uncommitted changes only when checking out a different ref
-        if ! git diff-index --quiet HEAD -- 2>/dev/null; then
-            print_error "You have uncommitted changes. Please commit or stash them before running benchmarks."
-            exit 1
-        fi
-    fi
-
-    if [ "$is_metro_ver" = true ]; then
         print_header "Running Benchmarks with Metro Version"
         print_status "Metro version: $SINGLE_REF"
-    elif [ "$is_current_branch" = true ]; then
+    elif is_current_checkout "$SINGLE_REF"; then
         print_header "Running Benchmarks on Current Branch"
     else
         print_header "Running Benchmarks on Git Ref"
@@ -2734,13 +2683,6 @@ run_single() {
     # Create results directory
     mkdir -p "$RESULTS_DIR/${TIMESTAMP}"
 
-    # For git refs that require checkout, save current git state and set up restore trap
-    if [ "$is_metro_ver" = false ] && [ "$is_current_branch" = false ]; then
-        save_git_state
-        trap 'restore_git_state' EXIT
-    fi
-
-    # Run benchmarks for the ref (all modes, not second ref)
     run_benchmarks_for_ref "$SINGLE_REF" "$ref_label" "$count" "$include_clean_builds" "$modes" false "$build_only"
 
     if [ "$build_only" = true ]; then
@@ -2769,40 +2711,10 @@ run_compare() {
 
     # Expand "all" mode to actual mode list
     local modes=$(expand_modes "$COMPARE_MODES")
+    configure_benchmark_kotlin "$modes"
 
-    # Check if refs are Metro versions or git refs
-    local ref1_is_metro=false
-    local ref2_is_metro=false
-    if is_metro_version "$COMPARE_REF1"; then
-        ref1_is_metro=true
-    fi
-    if is_metro_version "$COMPARE_REF2"; then
-        ref2_is_metro=true
-    fi
-
-    # Validate git refs exist (skip for Metro versions)
-    if [ "$ref1_is_metro" = false ]; then
-        if ! git rev-parse --verify "$COMPARE_REF1" > /dev/null 2>&1; then
-            print_error "Invalid git ref: $COMPARE_REF1"
-            exit 1
-        fi
-    fi
-    if [ "$ref2_is_metro" = false ]; then
-        if ! git rev-parse --verify "$COMPARE_REF2" > /dev/null 2>&1; then
-            print_error "Invalid git ref: $COMPARE_REF2"
-            exit 1
-        fi
-    fi
-
-    # Check for uncommitted changes only if we need to checkout git refs
-    local needs_git_checkout=false
-    if [ "$ref1_is_metro" = false ] || [ "$ref2_is_metro" = false ]; then
-        needs_git_checkout=true
-        if ! git diff-index --quiet HEAD -- 2>/dev/null; then
-            print_error "You have uncommitted changes. Please commit or stash them before comparing."
-            exit 1
-        fi
-    fi
+    validate_metro_ref "$COMPARE_REF1"
+    validate_metro_ref "$COMPARE_REF2"
 
     print_header "Comparing Benchmarks"
     print_status "Baseline (ref1): $COMPARE_REF1 ($(get_ref_type_description "$COMPARE_REF1"))"
@@ -2829,13 +2741,6 @@ run_compare() {
 
     # Create results directory
     mkdir -p "$RESULTS_DIR/${TIMESTAMP}"
-
-    # Save current git state only if we need to checkout git refs
-    if [ "$needs_git_checkout" = true ]; then
-        save_git_state
-        # Set up trap to restore git state on exit
-        trap 'restore_git_state' EXIT
-    fi
 
     # Run benchmarks for ref1 (baseline) - run all modes
     run_benchmarks_for_ref "$COMPARE_REF1" "$ref1_label" "$count" "$include_clean_builds" "$modes" false "$build_only"

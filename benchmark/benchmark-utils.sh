@@ -11,6 +11,13 @@ if [ -n "${BENCHMARK_UTILS_SOURCED:-}" ]; then
 fi
 BENCHMARK_UTILS_SOURCED=true
 
+configure_benchmark_kotlin() {
+    # Koin compiler 1.2.4 calls a removed Kotlin 2.5 IR API. Keep the whole matrix on one version.
+    if [[ ",$1," == *,koin,* ]]; then
+        export ORG_GRADLE_PROJECT_benchmarkKotlinVersion=2.4.20
+    fi
+}
+
 # ============================================================================
 # Colors for output
 # ============================================================================
@@ -49,9 +56,7 @@ get_ref_type_description() {
 # Git State Management
 # ============================================================================
 
-# Variables to track git state (must be declared in sourcing script or will be global)
-# ORIGINAL_GIT_REF=""
-# ORIGINAL_GIT_IS_BRANCH=false
+BENCHMARK_CHECKOUT_DIR=""
 
 benchmark_sha256_stream() {
     if command -v sha256sum &> /dev/null; then
@@ -98,57 +103,59 @@ benchmark_repo_state_fingerprint() {
     echo "sha256:$fingerprint"
 }
 
-# Save current git state (branch or commit)
-# Sets ORIGINAL_GIT_REF and ORIGINAL_GIT_IS_BRANCH
-save_git_state() {
-    # Check if we're on a branch or in detached HEAD state
-    local current_branch=$(git symbolic-ref --short HEAD 2>/dev/null || echo "")
-    if [ -n "$current_branch" ]; then
-        ORIGINAL_GIT_REF="$current_branch"
-        ORIGINAL_GIT_IS_BRANCH=true
-        echo -e "${BLUE}ℹ Saved current branch: $ORIGINAL_GIT_REF${NC}"
-    else
-        # Detached HEAD - save the commit hash
-        ORIGINAL_GIT_REF=$(git rev-parse HEAD)
-        ORIGINAL_GIT_IS_BRANCH=false
-        echo -e "${BLUE}ℹ Saved current commit: ${ORIGINAL_GIT_REF:0:12}${NC}"
-    fi
+is_current_checkout() {
+    [[ "$1" =~ ^(HEAD|head|current)$ ]]
 }
 
-# Restore to original git state
-# Requires ORIGINAL_GIT_REF and ORIGINAL_GIT_IS_BRANCH to be set
-restore_git_state() {
-    if [ -z "$ORIGINAL_GIT_REF" ]; then
-        echo -e "${RED}✗ No git state saved to restore${NC}"
-        return 1
-    fi
-
-    echo -e "${YELLOW}→ Restoring to original git state...${NC}"
-    if [ "$ORIGINAL_GIT_IS_BRANCH" = true ]; then
-        git checkout "$ORIGINAL_GIT_REF" 2>/dev/null || {
-            echo -e "${RED}✗ Failed to restore to branch: $ORIGINAL_GIT_REF${NC}"
-            return 1
-        }
-        echo -e "${GREEN}✓ Restored to branch: $ORIGINAL_GIT_REF${NC}"
-    else
-        git checkout "$ORIGINAL_GIT_REF" 2>/dev/null || {
-            echo -e "${RED}✗ Failed to restore to commit: ${ORIGINAL_GIT_REF:0:12}${NC}"
-            return 1
-        }
-        echo -e "${GREEN}✓ Restored to commit: ${ORIGINAL_GIT_REF:0:12}${NC}"
-    fi
-}
-
-# Checkout a git ref (branch or commit)
-checkout_ref() {
-    local ref="$1"
-    echo -e "${YELLOW}→ Checking out: $ref${NC}"
-    git checkout "$ref" 2>/dev/null || {
-        echo -e "${RED}✗ Failed to checkout: $ref${NC}"
+resolve_metro_commit() {
+    git -C "$SCRIPT_DIR" rev-parse --verify --quiet --end-of-options "$1^{commit}" || {
+        echo "Invalid Metro git ref: $1" >&2
         return 1
     }
-    local short_ref=$(git rev-parse --short HEAD)
-    echo -e "${GREEN}✓ Checked out: $ref ($short_ref)${NC}"
+}
+
+validate_metro_ref() {
+    if ! is_current_checkout "$1" && ! is_metro_version "$1"; then
+        resolve_metro_commit "$1" >/dev/null
+    fi
+}
+
+# Only the Metro composite changes between runs. Keep the generator, Gradle wrapper and
+# benchmark modules in the invoking checkout, including any local edits.
+prepare_metro_source() {
+    local ref="$1" ref_dir="$2"
+    local harness_root
+    harness_root=$(git -C "$SCRIPT_DIR" rev-parse --show-toplevel)
+    unset METRO_VERSION METRO_LOCAL_CLONE
+    mkdir -p "$ref_dir"
+
+    git -C "$harness_root" rev-parse HEAD > "$ref_dir/harness-commit.txt"
+    benchmark_repo_state_fingerprint "$harness_root" > "$ref_dir/harness-dirty-diff-fingerprint.txt"
+
+    local suffix=""
+    if is_metro_version "$ref"; then
+        export METRO_VERSION="$ref"
+        suffix=" (Metro $ref)"
+        echo "Metro version: $ref" > "$ref_dir/version-info.txt"
+    elif ! is_current_checkout "$ref"; then
+        local commit
+        commit=$(resolve_metro_commit "$ref") || return 1
+        if [ -z "$BENCHMARK_CHECKOUT_DIR" ]; then
+            BENCHMARK_CHECKOUT_DIR=$(mktemp -d "${TMPDIR:-/tmp}/metro-benchmarks.XXXXXXXX")
+            trap 'rm -rf -- "$BENCHMARK_CHECKOUT_DIR"' EXIT
+        fi
+
+        # Resolve in the original repository so local branches and relative refs work.
+        local checkout
+        checkout=$(mktemp -d "$BENCHMARK_CHECKOUT_DIR/ref.XXXXXXXX")
+        git clone --quiet --local --no-checkout "$harness_root" "$checkout/metro"
+        git -C "$checkout/metro" checkout --quiet --detach "$commit"
+        export METRO_LOCAL_CLONE="$checkout/metro"
+    fi
+
+    local source_root="${METRO_LOCAL_CLONE:-$harness_root}"
+    git -C "$source_root" rev-parse HEAD > "$ref_dir/commit.txt"
+    git -C "$source_root" log -1 --format="%h %s$suffix" > "$ref_dir/commit-info.txt"
 }
 
 # Get a filesystem-safe name for a git ref or version

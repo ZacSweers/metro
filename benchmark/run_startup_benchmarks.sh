@@ -29,8 +29,6 @@ MODES="metro,dagger-ksp,kotlin-inject-anvil,koin"
 SINGLE_REF=""
 COMPARE_REF1=""
 COMPARE_REF2=""
-ORIGINAL_GIT_REF=""
-ORIGINAL_GIT_IS_BRANCH=false
 # Whether to re-run non-baseline modes in ref2 (default: false to save time)
 RERUN_NON_METRO=false
 # Whether to include macrobenchmarks (disabled by default as startup time is low-signal for DI perf)
@@ -437,9 +435,10 @@ build_benchmark_metadata_json() {
     local repo_root
     repo_root="$(cd "$SCRIPT_DIR/.." && pwd)"
     local versions_file="$repo_root/gradle/libs.versions.toml"
+    local source_root="${METRO_LOCAL_CLONE:-$repo_root}"
     local metro_version="${METRO_VERSION:-}"
     if [ -z "$metro_version" ]; then
-        metro_version=$(grep "^VERSION_NAME=" "$repo_root/gradle.properties" 2>/dev/null | cut -d= -f2- | head -1)
+        metro_version=$(grep "^VERSION_NAME=" "$source_root/gradle.properties" 2>/dev/null | cut -d= -f2- | head -1)
     fi
     local result_manifest="$RESULTS_DIR/${TIMESTAMP}/workload-manifest.json"
     local manifest_metadata='{}'
@@ -459,6 +458,7 @@ build_benchmark_metadata_json() {
 
     local kotlin_version
     kotlin_version=$(grep "^kotlin = " "$versions_file" 2>/dev/null | sed 's/.*= *"\([^"]*\)".*/\1/' | head -1)
+    kotlin_version=${ORG_GRADLE_PROJECT_benchmarkKotlinVersion:-$kotlin_version}
     local dagger_version
     dagger_version=$(grep "^dagger = " "$versions_file" 2>/dev/null | sed 's/.*= *"\([^"]*\)".*/\1/' | head -1)
     local ksp_version
@@ -478,7 +478,7 @@ build_benchmark_metadata_json() {
     local jmh_version
     jmh_version=$(grep "me.champeau.jmh" "$versions_file" 2>/dev/null | sed 's/.*version *= *"\([^"]*\)".*/\1/' | head -1)
     local benchmark_version
-    benchmark_version=$(grep "androidx.benchmark" "$versions_file" 2>/dev/null | sed 's/.*version *= *"\([^"]*\)".*/\1/' | head -1)
+    benchmark_version=$(grep '^androidx-benchmark = ' "$versions_file" | cut -d '"' -f2)
 
     local java_version
     java_version=$(java -version 2>&1 | head -1 | sed 's/.*"\([^"]*\)".*/\1/' || echo "unknown")
@@ -495,14 +495,14 @@ build_benchmark_metadata_json() {
     fi
 
     local commit
-    commit=$(git -C "$repo_root" rev-parse HEAD 2>/dev/null || echo "unknown")
+    commit=$(git -C "$source_root" rev-parse HEAD 2>/dev/null || echo "unknown")
     local branch
-    branch=$(git -C "$repo_root" branch --show-current 2>/dev/null || echo "")
+    branch=$(git -C "$source_root" branch --show-current 2>/dev/null || echo "")
     if [ -z "$branch" ]; then
         branch="detached"
     fi
     local dirty_diff_fingerprint
-    if ! dirty_diff_fingerprint=$(benchmark_repo_state_fingerprint "$repo_root"); then
+    if ! dirty_diff_fingerprint=$(benchmark_repo_state_fingerprint "$source_root"); then
         return 1
     fi
     local dirty=false
@@ -510,7 +510,6 @@ build_benchmark_metadata_json() {
         dirty=true
     fi
 
-    local android_serial=""
     local android_manufacturer=""
     local android_device=""
     local android_version=""
@@ -518,7 +517,6 @@ build_benchmark_metadata_json() {
     local android_build_fingerprint=""
     local android_abi=""
     if command -v adb > /dev/null 2>&1; then
-        android_serial=$(adb get-serialno 2>/dev/null | tr -d '\r' || echo "")
         android_manufacturer=$(adb shell getprop ro.product.manufacturer 2>/dev/null | tr -d '\r' || echo "")
         android_device=$(adb shell getprop ro.product.model 2>/dev/null | tr -d '\r' || echo "")
         android_version=$(adb shell getprop ro.build.version.release 2>/dev/null | tr -d '\r' || echo "")
@@ -564,7 +562,6 @@ build_benchmark_metadata_json() {
         --arg modes "$MODES" \
         --arg graph_sharding_requested "$graph_sharding_requested" \
         --arg dagger_fast_init "$dagger_fast_init" \
-        --arg android_serial "$android_serial" \
         --arg android_manufacturer "$android_manufacturer" \
         --arg android_device "$android_device" \
         --arg android_version "$android_version" \
@@ -633,7 +630,6 @@ build_benchmark_metadata_json() {
             ram: $ram
           },
           android: {
-            serial: $android_serial,
             manufacturer: $android_manufacturer,
             device: $android_device,
             version: $android_version,
@@ -1218,7 +1214,7 @@ run_android_benchmark_only() {
     else
         # Full benchmark mode
         # Build tasks - only include macrobenchmark if enabled
-        local build_tasks=":startup-android:app:assembleRelease :startup-android:microbenchmark:assembleBenchmark"
+        local build_tasks=":startup-android:app:assembleRelease :startup-android:microbenchmark:assembleBenchmark :startup-android:microbenchmark:assembleRelease"
         if [ "$INCLUDE_MACROBENCHMARK" = true ]; then
             build_tasks="$build_tasks :startup-android:benchmark:assembleBenchmark"
         fi
@@ -1263,25 +1259,52 @@ run_android_benchmark_only() {
             fi
         fi
 
-        print_step "Running Android microbenchmark for $mode..."
-        clear_android_runtime_traces
-        if ./gradlew --quiet $gradle_args :startup-android:microbenchmark:connectedBenchmarkAndroidTest 2>&1 | tee "$output_dir/micro-benchmark-output.txt"; then
-            # Copy microbenchmark results
-            local micro_output="startup-android/microbenchmark/build/outputs/connected_android_test_additional_output"
-            if [ -d "$micro_output" ]; then
-                mkdir -p "$output_dir/microbenchmark"
-                cp -R "$micro_output"/. "$output_dir/microbenchmark/"
-            else
-                print_error "Android microbenchmark results directory not found for $mode"
-                return 1
-            fi
-            print_success "Android microbenchmark complete for $mode"
-        else
-            print_error "Android microbenchmark failed for $mode"
+        local outputs="startup-android/microbenchmark/build/outputs"
+        local config="$outputs/mapping/release/configuration.txt"
+        if [ ! -s "$config" ] || grep -Fxq -- '-keep class * {*;}' "$config"; then
+            print_error "Expected R8 to optimize the microbenchmark APK for $mode"
             return 1
         fi
+
+        # Reverse the order on the second pass to balance warm-up effects.
+        local run variant apk
+        for run in r8-1 d8-1 d8-2 r8-2; do
+            variant=benchmark
+            if [[ "$run" == r8-* ]]; then
+                variant=release
+            fi
+            apk="$outputs/apk/$variant/microbenchmark-$variant.apk"
+            print_step "Running Android microbenchmark for $mode ($run)..."
+            run_android_microbenchmark "$apk" "$output_dir/microbenchmark/$run"
+            if [ "$run" != r8-2 ]; then
+                sleep 25
+            fi
+        done
     fi
 }
+
+# Install the self-instrumenting APK directly so both variants use full AOT compilation.
+run_android_microbenchmark() (
+    local apk="$1" destination="$2"
+    local package="$ANDROID_MICROBENCHMARK_PACKAGE"
+    local remote="/sdcard/Android/media/$package/benchmark-results"
+    if [ "$(apkanalyzer manifest debuggable "$apk")" != false ]; then
+        print_error "Expected a non-debuggable APK at $apk"
+        return 1
+    fi
+
+    if [ -e "$destination/files" ]; then
+        print_error "Results already exist in $destination. Use a fresh timestamp."
+        return 1
+    fi
+    mkdir -p "$destination"
+    adb install -t --dexopt-compiler-filter speed "$apk"
+    trap 'adb uninstall "$package" >/dev/null' EXIT
+    adb shell am instrument -w -e additionalTestOutputDir "$remote" \
+        "$package/androidx.benchmark.junit4.AndroidBenchmarkRunner" | tee "$destination/instrumentation.txt"
+    grep -q 'OK (1 test)' "$destination/instrumentation.txt"
+    adb pull "$remote" "$destination/files"
+)
 
 # Run Android benchmark for a specific mode (with clean/generate)
 run_android_benchmark() {
@@ -1325,7 +1348,7 @@ extract_jmh_score() {
 extract_android_macro_score() {
     local results_dir="$1"
     # Find the benchmark JSON file (look for benchmarkData.json specifically)
-    local json_file=$(find "$results_dir" -name "*benchmarkData.json" -type f 2>/dev/null | head -1)
+    local json_file=$(find "$results_dir" -not -path "*/microbenchmark/*" -name "*benchmarkData.json" -type f 2>/dev/null | head -1)
     if [ -n "$json_file" ] && [ -f "$json_file" ]; then
         if command -v jq &> /dev/null; then
             # Extract median startup time from the "startup" benchmark (macrobenchmark)
@@ -1334,30 +1357,20 @@ extract_android_macro_score() {
     fi
 }
 
-# Extract Android microbenchmark score from results (in nanoseconds, convert to ms)
+# Average the two AndroidX medians for this variant and convert nanoseconds to milliseconds.
 extract_android_micro_score() {
-    local results_dir="$1"
-    # Find the microbenchmark JSON file
-    local json_file=$(find "$results_dir/microbenchmark" -name "*benchmarkData.json" -type f 2>/dev/null | head -1)
-    if [ -n "$json_file" ] && [ -f "$json_file" ]; then
-        if command -v jq &> /dev/null; then
-            # Extract median time in nanoseconds, convert to milliseconds
-            local ns=$(jq -r '.benchmarks[] | select(.name | contains("graphCreationAndInitialization")) | .metrics.timeNs.median // empty' "$json_file" 2>/dev/null || echo "")
-            if [ -n "$ns" ]; then
-                # Preserve the raw benchmark precision when converting ns to ms. Prefix
-                # fractional values so the result is valid JSON as well as JavaScript.
-                if [[ "$ns" =~ ^([0-9]+([.][0-9]+)?)[eE][+]?(-?[0-9]+)$ ]]; then
-                    ns="(${BASH_REMATCH[1]} * 10^${BASH_REMATCH[3]})"
-                fi
-                local ms
-                ms=$(echo "scale=20; $ns / 1000000" | bc 2>/dev/null || echo "")
-                if [[ "$ms" == .* ]]; then
-                    ms="0$ms"
-                fi
-                echo "$ms" | sed -e 's/0*$//' -e 's/\.$//'
-            fi
-        fi
+    local dir="$1/microbenchmark" variant="$2"
+    local file="$ANDROID_MICROBENCHMARK_PACKAGE-benchmarkData.json"
+    local first="$dir/$variant-1/files/$file" second="$dir/$variant-2/files/$file"
+    if [ ! -s "$first" ] || [ ! -s "$second" ]; then
+        return
     fi
+    jq -sr '
+        map(select(.context.compilationMode == "speed") | .benchmarks[]
+            | select(.name == "graphCreationAndInitialization") | .metrics.timeNs.median)
+        | select(length == 2 and all(type == "number" and . > 0))
+        | add / 2000000
+    ' "$first" "$second"
 }
 
 validate_result_completeness() {
@@ -1416,12 +1429,13 @@ validate_result_completeness() {
                 failed=true
             fi
             if [ "$BINARY_METRICS_ONLY" != true ]; then
-                local micro_score
-                micro_score=$(extract_android_micro_score "$android_dir")
-                if [ -z "$micro_score" ]; then
-                    print_error "Missing Android microbenchmark score for $mode in $android_dir"
-                    failed=true
-                fi
+                local variant
+                for variant in d8 r8; do
+                    if [ -z "$(extract_android_micro_score "$android_dir" "$variant")" ]; then
+                        print_error "Incomplete Android $variant results for $mode in $android_dir"
+                        failed=true
+                    fi
+                done
                 if [ "$INCLUDE_MACROBENCHMARK" = true ]; then
                     local macro_score
                     macro_score=$(extract_android_macro_score "$android_dir")
@@ -1626,42 +1640,8 @@ EOF
         done
     fi
 
-    if [ "$benchmark_type" = "android" ] || [ "$benchmark_type" = "all" ]; then
-        cat >> "$summary_file" << EOF
-
-## Android Benchmarks (Microbenchmark)
-
-Graph creation and initialization time on Android (lower is better):
-
-| Framework | Time (ms) | vs $baseline_name |
-|-----------|-----------|------------|
-EOF
-
-        # Collect Android microbenchmark results
-        local baseline_android_micro_score
-        baseline_android_micro_score=$(extract_android_micro_score "$RESULTS_DIR/${TIMESTAMP}/android_${baseline_mode}")
-
-        for mode in "${MODE_ARRAY[@]}"; do
-            local android_dir="$RESULTS_DIR/${TIMESTAMP}/android_${mode}"
-            local score=$(extract_android_micro_score "$android_dir")
-
-            # Calculate comparison
-            local comparison="-"
-            if [ -n "$score" ] && [ -n "$baseline_android_micro_score" ] && [ "$baseline_android_micro_score" != "0" ]; then
-                if [ "$mode" = "$baseline_mode" ]; then
-                    comparison="baseline"
-                else
-                    comparison=$(format_pct_diff "$score" "$baseline_android_micro_score")
-                fi
-            fi
-
-            local display_score="${score:-N/A}"
-            if [ -n "$score" ]; then
-                display_score="$score"
-            fi
-
-            echo "| $(mode_display_name "$mode") | $display_score | $comparison |" >> "$summary_file"
-        done
+    if [ "$BINARY_METRICS_ONLY" = false ] && [[ "$benchmark_type" = android || "$benchmark_type" = all ]]; then
+        android_micro_summary "$RESULTS_DIR/$TIMESTAMP" >> "$summary_file"
     fi
 
     # Add binary metrics section
@@ -1913,6 +1893,7 @@ const colors = { 'metro': '#4CAF50', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#F
 const benchmarkDescriptions = {
     'jvm': 'Lower is better. Measures graph creation and initialization on the JVM.',
     'jvm_r8': 'Lower is better. Measures the same JVM graph after R8 minification.',
+    'android_micro_r8': 'Graph creation and initialization after R8 optimization. Times average two AndroidX medians.',
     'android_micro': 'Lower is better. Measures graph creation and initialization on the connected Android device.',
 };
 let selectedBaseline = benchmarkData.benchmarks[0]?.results.some(r => r.key === 'metro')
@@ -2030,17 +2011,18 @@ function frameworkVersion(key) {
 }
 
 function chartGroupsFor(benchmark) {
-    if (benchmark.key !== 'android_micro') {
+    if (!benchmark.key.startsWith('android_micro')) {
         return [{ label: '', results: benchmark.results }];
     }
-    const compiledKeys = new Set(['metro', 'dagger_ksp', 'dagger_kapt']);
-    const compiledResults = benchmark.results.filter(result => compiledKeys.has(result.key));
-    const hasOutsizedResults = benchmark.results.some(result => !compiledKeys.has(result.key));
-    if (!compiledResults.length || !hasOutsizedResults) {
+    const detailKeys = new Set(['metro', 'dagger_ksp', 'dagger_kapt']);
+    if (benchmark.key === 'android_micro_r8') detailKeys.add('kotlin_inject_anvil');
+    const detailResults = benchmark.results.filter(result => detailKeys.has(result.key));
+    const hasOutsizedResults = benchmark.results.some(result => !detailKeys.has(result.key));
+    if (!detailResults.length || !hasOutsizedResults) {
         return [{ label: '', results: benchmark.results }];
     }
     return [
-        { label: 'Metro and Dagger detail', results: compiledResults },
+        { label: 'Detail', results: detailResults },
         { label: 'All frameworks (full scale)', results: benchmark.results },
     ];
 }
@@ -2051,7 +2033,7 @@ function renderBenchmarks() {
     benchmarkData.benchmarks.forEach((benchmark, idx) => {
         const chartGroups = chartGroupsFor(benchmark);
         const splitNote = chartGroups.length > 1
-            ? '<p class="chart-note">Android uses two linear scales. The detail view shows Metro and Dagger. The full-scale view includes all frameworks and accommodates the longer kotlin-inject and Koin times.</p>'
+            ? '<p class="chart-note">Android uses two linear scales. The full scale includes every framework.</p>'
             : '';
         const chartsHtml = chartGroups.map((group, groupIdx) => `
             ${group.label ? `<h3 class="chart-group-title">${group.label}</h3>` : ''}
@@ -2184,7 +2166,6 @@ function renderMetadata() {
             ${hasAndroid ? `<div class="metadata-group">
                 <h3>Android Device</h3>
                 <dl>
-                    <dt>Serial</dt><dd>${m.android?.serial || '—'}</dd>
                     <dt>Manufacturer</dt><dd>${m.android?.manufacturer || '—'}</dd>
                     <dt>Device</dt><dd>${m.android?.device || '—'}</dd>
                     <dt>Android Version</dt><dd>${m.android?.version || '—'}</dd>
@@ -2417,48 +2398,9 @@ build_non_ref_benchmark_json() {
             echo -n '    }'
         fi
 
-        # Android microbenchmark section
-        if [ "$first_test" = false ]; then echo ","; fi
-        first_test=false
-
-        echo '    {'
-        echo '      "name": "Android Component Init (Microbenchmark)",'
-        echo '      "key": "android_micro",'
-        echo '      "unit": "ms",'
-        echo '      "results": ['
-
-        local first_mode=true
-        for mode in "${MODE_ARRAY[@]}"; do
-            local mode_key mode_name
-            case "$mode" in
-                "metro") mode_key="metro"; mode_name="Metro" ;;
-                "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-                "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-                "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-                "koin") mode_key="koin"; mode_name="Koin" ;;
-                *) continue ;;
-            esac
-
-            if [ "$first_mode" = false ]; then echo ","; fi
-            first_mode=false
-
-            local android_dir="$RESULTS_DIR/${TIMESTAMP}/android_${mode}"
-            local score=$(extract_android_micro_score "$android_dir")
-
-            echo '        {'
-            echo '          "framework": "'"$mode_name"'",'
-            echo '          "key": "'"$mode_key"'",'
-            if [ -n "$score" ]; then
-                echo '          "value": '"$score"
-            else
-                echo '          "value": null'
-            fi
-            echo -n '        }'
-        done
-
-        echo ''
-        echo '      ]'
-        echo -n '    }'
+        if [ "$BINARY_METRICS_ONLY" = false ]; then
+            android_micro_json
+        fi
     fi
 
     echo ''
@@ -2526,44 +2468,17 @@ run_all_benchmarks() {
 }
 
 # Run benchmarks for a specific git ref or Metro version
-# Arguments: ref, benchmark_type (jvm|android|all), ref_label, is_second_ref, skip_checkout
+# Arguments: ref, benchmark_type (jvm|android|all), ref_label, is_second_ref
 run_benchmarks_for_ref() {
     local ref="$1"
     local benchmark_type="$2"
     local ref_label="$3"
     local is_second_ref="${4:-false}"
-    local skip_checkout="${5:-false}"
 
     print_header "Running benchmarks for: $ref_label"
 
-    # Check if ref is a Metro version or git ref
-    if is_metro_version "$ref"; then
-        print_info "Using Metro version: $ref (staying on current branch)"
-        export METRO_VERSION="$ref"
-    elif [ "$skip_checkout" = true ]; then
-        print_info "Using current working state (no checkout)"
-        # Unset METRO_VERSION to use included build
-        unset METRO_VERSION
-    else
-        # It's a git ref - checkout
-        checkout_ref "$ref"
-        # Unset METRO_VERSION to use included build
-        unset METRO_VERSION
-    fi
-
-    # Create ref-specific results directory
     local ref_dir="$RESULTS_DIR/${TIMESTAMP}/${ref_label}"
-    mkdir -p "$ref_dir"
-
-    # Save version/commit info for reference
-    if is_metro_version "$ref"; then
-        echo "Metro version: $ref" > "$ref_dir/version-info.txt"
-        git rev-parse HEAD > "$ref_dir/commit.txt"
-        git log -1 --format='%h %s (Metro $ref)' | sed "s/\$ref/$ref/" > "$ref_dir/commit-info.txt"
-    else
-        git rev-parse HEAD > "$ref_dir/commit.txt"
-        git log -1 --format='%h %s' > "$ref_dir/commit-info.txt"
-    fi
+    prepare_metro_source "$ref" "$ref_dir"
 
     local completed_modes=""
     local ref2_baseline_mode
@@ -2698,12 +2613,137 @@ extract_android_macro_score_for_ref() {
     extract_android_macro_score "$android_dir"
 }
 
-# Extract Android micro score for a ref
-extract_android_micro_score_for_ref() {
-    local ref_label="$1"
-    local mode="$2"
-    local android_dir="$RESULTS_DIR/${TIMESTAMP}/${ref_label}/android_${mode}"
-    extract_android_micro_score "$android_dir"
+android_micro_comparison() {
+    local variant="$1"
+    local ref2_baseline_micro_score
+    ref2_baseline_micro_score=$(extract_android_micro_score "$RESULTS_DIR/$TIMESTAMP/$ref2_label/android_$baseline_mode" "$variant")
+    local baseline_micro_score1=$(extract_android_micro_score "$RESULTS_DIR/$TIMESTAMP/$ref1_label/android_$baseline_mode" "$variant")
+    local baseline_micro_score2="$ref2_baseline_micro_score"
+    if [ -z "$baseline_micro_score2" ]; then
+        baseline_micro_score2="$baseline_micro_score1"
+    fi
+
+    cat << EOF
+## $(android_variant_name "$variant") graph initialization
+
+Graph creation and initialization time on Android (lower is better):
+
+| Framework | $ref1_label | vs $baseline_name | $ref2_label | vs $baseline_name | Difference |
+|-----------|-------------|------------|-------------|------------|------------|
+EOF
+
+    for mode in "${MODE_ARRAY[@]}"; do
+        local score1=$(extract_android_micro_score "$RESULTS_DIR/$TIMESTAMP/$ref1_label/android_$mode" "$variant")
+
+        # Check if this mode was run on ref2
+        local mode_ran_on_ref2=false
+        if mode_was_run_for_ref "$ref2_label" "$mode" "android"; then
+            mode_ran_on_ref2=true
+        fi
+
+        local score2=""
+        local display2="N/A"
+        local vs_baseline1="—"
+        local vs_baseline2="—"
+        local diff="-"
+
+        if [ "$mode_ran_on_ref2" = true ]; then
+            # Mode was run on ref2, use its result
+            score2=$(extract_android_micro_score "$RESULTS_DIR/$TIMESTAMP/$ref2_label/android_$mode" "$variant")
+            if [ -n "$score2" ]; then
+                display2="$score2 ms"
+            fi
+        elif [ "$mode" != "$baseline_mode" ] && [ -n "$ref2_baseline_micro_score" ]; then
+            # Compare the ref2 baseline against this mode's ref1 result.
+            score2="$ref2_baseline_micro_score"
+            display2="-"
+        fi
+
+        local display1="${score1:-N/A}"
+        if [ -n "$score1" ]; then
+            display1="$score1 ms"
+            if [ "$mode" = "$baseline_mode" ]; then
+                vs_baseline1="baseline"
+            elif [ -n "$baseline_micro_score1" ] && [ "$baseline_micro_score1" != "0" ]; then
+                vs_baseline1=$(format_vs_baseline "$score1" "$baseline_micro_score1")
+            fi
+        fi
+
+        if [ "$mode_ran_on_ref2" = true ] && [ -n "$score2" ]; then
+            if [ "$mode" = "$baseline_mode" ]; then
+                vs_baseline2="baseline"
+            elif [ -n "$baseline_micro_score2" ] && [ "$baseline_micro_score2" != "0" ]; then
+                vs_baseline2=$(format_vs_baseline "$score2" "$baseline_micro_score2")
+            fi
+        fi
+
+        if [ -n "$score1" ] && [ -n "$score2" ] && [ "$score1" != "0" ]; then
+            local pct_diff=$(format_pct_diff "$score2" "$score1" 2)
+            if [ "$pct_diff" = "0%" ] || [ "$pct_diff" = "0.00%" ]; then
+                diff="+0.00% (no change)"
+            else
+                diff="$pct_diff"
+            fi
+        fi
+
+        echo "| $(mode_display_name "$mode") | $display1 | $vs_baseline1 | $display2 | $vs_baseline2 | $diff |"
+    done
+
+    echo ""
+}
+
+android_micro_summary() {
+    local dir="$1" variant mode baseline score comparison
+    local baseline_mode=$(preferred_baseline_mode "$MODES")
+    for variant in d8 r8; do
+        echo "## $(android_variant_name "$variant") graph initialization"
+        echo
+        echo "| Framework | Time (ms) | vs $(mode_display_name "$baseline_mode") |"
+        echo "|---|---:|---:|"
+        baseline=$(extract_android_micro_score "$dir/android_$baseline_mode" "$variant")
+        for mode in "${MODE_ARRAY[@]}"; do
+            score=$(extract_android_micro_score "$dir/android_$mode" "$variant")
+            comparison=baseline
+            if [ "$mode" != "$baseline_mode" ]; then
+                comparison=$(format_vs_baseline "$score" "$baseline")
+            fi
+            echo "| $(mode_display_name "$mode") | $score | $comparison |"
+        done
+        echo
+    done
+}
+
+android_variant_name() {
+    if [ "$1" = r8 ]; then echo "Android R8"; else echo "Android"; fi
+}
+
+android_micro_json() {
+    local ref1="${1:-}" ref2="${2:-}" variant key mode score other first
+    local dir="$RESULTS_DIR/$TIMESTAMP"
+    for variant in d8 r8; do
+        key=android_micro
+        if [ "$variant" = r8 ]; then key=android_micro_r8; fi
+        if [ "$first_test" = false ]; then echo ","; fi
+        first_test=false
+        echo "    {\"name\": \"$(android_variant_name "$variant")\", \"key\": \"$key\", \"unit\": \"ms\", \"results\": ["
+        first=true
+        for mode in "${MODE_ARRAY[@]}"; do
+            if [ "$first" = false ]; then echo ","; fi
+            first=false
+            score=$(extract_android_micro_score "$dir/$ref1/android_$mode" "$variant")
+            printf '      {"framework":"%s","key":"%s",' "$(mode_display_name "$mode")" "$(mode_key "$mode")"
+            if [ -z "$ref1" ]; then
+                printf '"value":%s}' "${score:-null}"
+            else
+                other=""
+                if [ -n "$ref2" ]; then
+                    other=$(extract_android_micro_score "$dir/$ref2/android_$mode" "$variant")
+                fi
+                printf '"ref1":%s,"ref2":%s}' "${score:-null}" "${other:-null}"
+            fi
+        done
+        echo '    ]}'
+    done
 }
 
 # Check if a mode was run for a given ref (by checking if results exist)
@@ -2765,7 +2805,6 @@ generate_comparison_summary() {
     local ref2_baseline_jvm_score=$(extract_jmh_score_for_ref "$ref2_label" "$baseline_mode")
     local baseline_jvm_r8_score2=$(extract_jmh_r8_score_for_ref "$ref2_label" "$baseline_mode")
     local ref2_baseline_macro_score=$(extract_android_macro_score_for_ref "$ref2_label" "$baseline_mode")
-    local ref2_baseline_micro_score=$(extract_android_micro_score_for_ref "$ref2_label" "$baseline_mode")
 
     cat > "$summary_file" << EOF
 # Benchmark Comparison: $ref1_label vs $ref2_label
@@ -3046,79 +3085,12 @@ EOF
             echo "" >> "$summary_file"
         fi
 
-        local baseline_micro_score1=$(extract_android_micro_score_for_ref "$ref1_label" "$baseline_mode")
-        local baseline_micro_score2="$ref2_baseline_micro_score"
-        if [ -z "$baseline_micro_score2" ]; then
-            baseline_micro_score2="$baseline_micro_score1"
+        if [ "$BINARY_METRICS_ONLY" = false ]; then
+            local variant
+            for variant in d8 r8; do
+                android_micro_comparison "$variant" >> "$summary_file"
+            done
         fi
-
-        cat >> "$summary_file" << EOF
-## Android Benchmarks (Microbenchmark)
-
-Graph creation and initialization time on Android (lower is better):
-
-| Framework | $ref1_label | vs $baseline_name | $ref2_label | vs $baseline_name | Difference |
-|-----------|-------------|------------|-------------|------------|------------|
-EOF
-
-        for mode in "${MODE_ARRAY[@]}"; do
-            local score1=$(extract_android_micro_score_for_ref "$ref1_label" "$mode")
-
-            # Check if this mode was run on ref2
-            local mode_ran_on_ref2=false
-            if mode_was_run_for_ref "$ref2_label" "$mode" "android"; then
-                mode_ran_on_ref2=true
-            fi
-
-            local score2=""
-            local display2="N/A"
-            local vs_baseline1="—"
-            local vs_baseline2="—"
-            local diff="-"
-
-            if [ "$mode_ran_on_ref2" = true ]; then
-                # Mode was run on ref2, use its result
-                score2=$(extract_android_micro_score_for_ref "$ref2_label" "$mode")
-                if [ -n "$score2" ]; then
-                    display2="$score2 ms"
-                fi
-            elif [ "$mode" != "$baseline_mode" ] && [ -n "$ref2_baseline_micro_score" ]; then
-                # Compare the ref2 baseline against this mode's ref1 result.
-                score2="$ref2_baseline_micro_score"
-                display2="-"
-            fi
-
-            local display1="${score1:-N/A}"
-            if [ -n "$score1" ]; then
-                display1="$score1 ms"
-                if [ "$mode" = "$baseline_mode" ]; then
-                    vs_baseline1="baseline"
-                elif [ -n "$baseline_micro_score1" ] && [ "$baseline_micro_score1" != "0" ]; then
-                    vs_baseline1=$(format_vs_baseline "$score1" "$baseline_micro_score1")
-                fi
-            fi
-
-            if [ "$mode_ran_on_ref2" = true ] && [ -n "$score2" ]; then
-                if [ "$mode" = "$baseline_mode" ]; then
-                    vs_baseline2="baseline"
-                elif [ -n "$baseline_micro_score2" ] && [ "$baseline_micro_score2" != "0" ]; then
-                    vs_baseline2=$(format_vs_baseline "$score2" "$baseline_micro_score2")
-                fi
-            fi
-
-            if [ -n "$score1" ] && [ -n "$score2" ] && [ "$score1" != "0" ]; then
-                local pct_diff=$(format_pct_diff "$score2" "$score1" 2)
-                if [ "$pct_diff" = "0%" ] || [ "$pct_diff" = "0.00%" ]; then
-                    diff="+0.00% (no change)"
-                else
-                    diff="$pct_diff"
-                fi
-            fi
-
-            echo "| $(mode_display_name "$mode") | $display1 | $vs_baseline1 | $display2 | $vs_baseline2 | $diff |" >> "$summary_file"
-        done
-
-        echo "" >> "$summary_file"
     fi
 
     # Add binary metrics comparison section
@@ -3627,34 +3599,9 @@ EOF
             echo "" >> "$summary_file"
         fi
 
-        local baseline_micro_score=$(extract_android_micro_score_for_ref "$ref_label" "$baseline_mode")
-
-        cat >> "$summary_file" << EOF
-## Android Benchmarks (Microbenchmark)
-
-Graph creation and initialization time on Android (lower is better):
-
-| Framework | Time (ms) | vs $baseline_name |
-|-----------|-----------|------------|
-EOF
-
-        for mode in "${MODE_ARRAY[@]}"; do
-            local score=$(extract_android_micro_score_for_ref "$ref_label" "$mode")
-            local display="${score:-N/A}"
-            local vs_baseline="—"
-
-            if [ -n "$score" ]; then
-                display="$score"
-                if [ "$mode" = "$baseline_mode" ]; then
-                    vs_baseline="baseline"
-                elif [ -n "$baseline_micro_score" ] && [ "$baseline_micro_score" != "0" ]; then
-                    vs_baseline=$(format_vs_baseline "$score" "$baseline_micro_score")
-                fi
-            fi
-            echo "| $(mode_display_name "$mode") | $display | $vs_baseline |" >> "$summary_file"
-        done
-
-        echo "" >> "$summary_file"
+        if [ "$BINARY_METRICS_ONLY" = false ]; then
+            android_micro_summary "$RESULTS_DIR/$TIMESTAMP/$ref_label" >> "$summary_file"
+        fi
     fi
 
     # Add binary metrics summary
@@ -3915,57 +3862,9 @@ build_startup_benchmark_json() {
             echo -n '    }'
         fi
 
-        # Android microbenchmark section
-        if [ "$first_test" = false ]; then echo ","; fi
-        first_test=false
-
-        echo '    {'
-        echo '      "name": "Android Component Init (Microbenchmark)",'
-        echo '      "key": "android_micro",'
-        echo '      "unit": "ms",'
-        echo '      "results": ['
-
-        local first_mode=true
-        for mode in "${MODE_ARRAY[@]}"; do
-            local mode_key
-            local mode_name
-            case "$mode" in
-                "metro") mode_key="metro"; mode_name="Metro" ;;
-                "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-                "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-                "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-                "koin") mode_key="koin"; mode_name="Koin" ;;
-                *) continue ;;
-            esac
-
-            if [ "$first_mode" = false ]; then echo ","; fi
-            first_mode=false
-
-            local score1=$(extract_android_micro_score_for_ref "$ref1_label" "$mode")
-            local score2=""
-            if [ -n "$ref2_label" ]; then
-                score2=$(extract_android_micro_score_for_ref "$ref2_label" "$mode")
-            fi
-
-            echo '        {'
-            echo '          "framework": "'"$mode_name"'",'
-            echo '          "key": "'"$mode_key"'",'
-            if [ -n "$score1" ]; then
-                echo '          "ref1": '"$score1"','
-            else
-                echo '          "ref1": null,'
-            fi
-            if [ -n "$score2" ]; then
-                echo '          "ref2": '"$score2"
-            else
-                echo '          "ref2": null'
-            fi
-            echo -n '        }'
-        done
-
-        echo ''
-        echo '      ]'
-        echo -n '    }'
+        if [ "$BINARY_METRICS_ONLY" = false ]; then
+            android_micro_json "$ref1_label" "$ref2_label"
+        fi
     fi
 
     echo ''
@@ -4284,6 +4183,7 @@ const colors = { 'metro': '#4CAF50', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#F
 const benchmarkDescriptions = {
     'jvm': 'Lower is better. Measures graph creation and initialization on the JVM.',
     'jvm_r8': 'Lower is better. Measures the same JVM graph after R8 minification.',
+    'android_micro_r8': 'Graph creation and initialization after R8 optimization. Times average two AndroidX medians.',
     'android_micro': 'Lower is better. Measures graph creation and initialization on the connected Android device.',
 };
 
@@ -4437,17 +4337,18 @@ function frameworkVersion(key) {
 }
 
 function chartGroupsFor(benchmark) {
-    if (benchmark.key !== 'android_micro') {
+    if (!benchmark.key.startsWith('android_micro')) {
         return [{ label: '', results: benchmark.results }];
     }
-    const compiledKeys = new Set(['metro', 'dagger_ksp', 'dagger_kapt']);
-    const compiledResults = benchmark.results.filter(result => compiledKeys.has(result.key));
-    const hasOutsizedResults = benchmark.results.some(result => !compiledKeys.has(result.key));
-    if (!compiledResults.length || !hasOutsizedResults) {
+    const detailKeys = new Set(['metro', 'dagger_ksp', 'dagger_kapt']);
+    if (benchmark.key === 'android_micro_r8') detailKeys.add('kotlin_inject_anvil');
+    const detailResults = benchmark.results.filter(result => detailKeys.has(result.key));
+    const hasOutsizedResults = benchmark.results.some(result => !detailKeys.has(result.key));
+    if (!detailResults.length || !hasOutsizedResults) {
         return [{ label: '', results: benchmark.results }];
     }
     return [
-        { label: 'Metro and Dagger detail', results: compiledResults },
+        { label: 'Detail', results: detailResults },
         { label: 'All frameworks (full scale)', results: benchmark.results },
     ];
 }
@@ -4459,7 +4360,7 @@ function renderBenchmarks() {
     benchmarkData.benchmarks.forEach((benchmark, idx) => {
         const chartGroups = chartGroupsFor(benchmark);
         const splitNote = chartGroups.length > 1
-            ? '<p class="chart-note">Android uses two linear scales. The detail view shows Metro and Dagger. The full-scale view includes all frameworks and accommodates the longer kotlin-inject and Koin times.</p>'
+            ? '<p class="chart-note">Android uses two linear scales. The full scale includes every framework.</p>'
             : '';
         const chartsHtml = chartGroups.map((group, groupIdx) => `
             ${group.label ? `<h3 class="chart-group-title">${group.label}</h3>` : ''}
@@ -4615,7 +4516,6 @@ function renderMetadata() {
                 <div class="metadata-group">
                     <h3>Android Device</h3>
                     <dl>
-                        <dt>Serial</dt><dd>${m.android?.serial || '—'}</dd>
                         <dt>Manufacturer</dt><dd>${m.android?.manufacturer || '—'}</dd>
                         <dt>Device</dt><dd>${m.android?.device || '—'}</dd>
                         <dt>Android Version</dt><dd>${m.android?.version || '—'}</dd>
@@ -4972,40 +4872,13 @@ run_single() {
         exit 1
     fi
 
-    # Check if ref is a Metro version
-    local is_metro_ver=false
+    validate_metro_ref "$SINGLE_REF"
     if is_metro_version "$SINGLE_REF"; then
-        is_metro_ver=true
-    fi
-
-    # Check if using current working state (HEAD with possible uncommitted changes)
-    local use_current_state=false
-    if [ "$SINGLE_REF" = "HEAD" ] || [ "$SINGLE_REF" = "head" ] || [ "$SINGLE_REF" = "current" ]; then
-        use_current_state=true
-        SINGLE_REF="HEAD"
-    fi
-
-    # Validate ref exists (skip for Metro versions and HEAD)
-    if [ "$is_metro_ver" = false ] && [ "$use_current_state" = false ]; then
-        if ! git rev-parse --verify "$SINGLE_REF" > /dev/null 2>&1; then
-            print_error "Invalid git ref: $SINGLE_REF"
-            exit 1
-        fi
-
-        # Check for uncommitted changes only when checking out a different ref
-        if ! git diff-index --quiet HEAD -- 2>/dev/null; then
-            print_error "You have uncommitted changes. Please commit or stash them before running benchmarks."
-            print_info "Or use '--ref HEAD' to benchmark the current working state (including uncommitted changes)."
-            exit 1
-        fi
-    fi
-
-    if [ "$is_metro_ver" = true ]; then
         print_header "Running Benchmarks with Metro Version"
         print_info "Metro version: $SINGLE_REF"
     else
         print_header "Running Benchmarks on Single Git Ref"
-        if [ "$use_current_state" = true ]; then
+        if is_current_checkout "$SINGLE_REF"; then
             print_info "Ref: HEAD (current working state)"
         else
             print_info "Ref: $SINGLE_REF"
@@ -5018,9 +4891,7 @@ run_single() {
 
     # Create safe label for directory name
     local ref_label
-    if [ "$is_metro_ver" = true ]; then
-        ref_label=$(get_ref_safe_name "$SINGLE_REF")
-    elif [ "$use_current_state" = true ]; then
+    if is_current_checkout "$SINGLE_REF"; then
         # Use current branch name or "HEAD" if detached
         ref_label=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "HEAD")
         if [ "$ref_label" = "HEAD" ]; then
@@ -5030,16 +4901,7 @@ run_single() {
         ref_label=$(get_ref_safe_name "$SINGLE_REF")
     fi
 
-    # For git refs (not Metro versions), save current git state and set up restore trap
-    if [ "$is_metro_ver" = false ] && [ "$use_current_state" = false ]; then
-        # Save current git state and set up restore trap
-        save_git_state
-        trap 'restore_git_state' EXIT
-    fi
-
-    # Run benchmarks for the ref (all modes, not second ref)
-    # Pass use_current_state as 5th arg to skip checkout
-    run_benchmarks_for_ref "$SINGLE_REF" "$benchmark_type" "$ref_label" false "$use_current_state"
+    run_benchmarks_for_ref "$SINGLE_REF" "$benchmark_type" "$ref_label" false
 
     # Generate summary
     generate_single_summary "$ref_label" "$benchmark_type"
@@ -5057,39 +4919,8 @@ run_compare() {
         exit 1
     fi
 
-    # Check if refs are Metro versions or git refs
-    local ref1_is_metro=false
-    local ref2_is_metro=false
-    if is_metro_version "$COMPARE_REF1"; then
-        ref1_is_metro=true
-    fi
-    if is_metro_version "$COMPARE_REF2"; then
-        ref2_is_metro=true
-    fi
-
-    # Validate git refs exist (skip for Metro versions)
-    if [ "$ref1_is_metro" = false ]; then
-        if ! git rev-parse --verify "$COMPARE_REF1" > /dev/null 2>&1; then
-            print_error "Invalid git ref: $COMPARE_REF1"
-            exit 1
-        fi
-    fi
-    if [ "$ref2_is_metro" = false ]; then
-        if ! git rev-parse --verify "$COMPARE_REF2" > /dev/null 2>&1; then
-            print_error "Invalid git ref: $COMPARE_REF2"
-            exit 1
-        fi
-    fi
-
-    # Check for uncommitted changes only if we need to checkout git refs
-    local needs_git_checkout=false
-    if [ "$ref1_is_metro" = false ] || [ "$ref2_is_metro" = false ]; then
-        needs_git_checkout=true
-        if ! git diff-index --quiet HEAD -- 2>/dev/null; then
-            print_error "You have uncommitted changes. Please commit or stash them before comparing."
-            exit 1
-        fi
-    fi
+    validate_metro_ref "$COMPARE_REF1"
+    validate_metro_ref "$COMPARE_REF2"
 
     print_header "Comparing Benchmarks"
     print_info "Baseline (ref1): $COMPARE_REF1 ($(get_ref_type_description "$COMPARE_REF1"))"
@@ -5103,13 +4934,6 @@ run_compare() {
         print_info "Re-run non-baseline modes on ref2: no (using ref1 results)"
     fi
     echo ""
-
-    # Save current git state only if we need to checkout git refs
-    if [ "$needs_git_checkout" = true ]; then
-        save_git_state
-        # Set up trap to restore git state on exit
-        trap 'restore_git_state' EXIT
-    fi
 
     # Create safe labels for directory names
     local ref1_label=$(get_ref_safe_name "$COMPARE_REF1")
@@ -5131,8 +4955,6 @@ run_compare() {
     generate_comparison_summary "$ref1_label" "$ref2_label" "$benchmark_type"
 
     print_final_results "$RESULTS_DIR/${TIMESTAMP}"
-
-    # Restore will happen via trap (if set)
 }
 
 # Default benchmark type for single/compare commands
@@ -5219,6 +5041,8 @@ main() {
 
     validate_benchmark_inputs
     validate_runtime_tracing_options
+
+    configure_benchmark_kotlin "$MODES"
 
     mkdir -p "$RESULTS_DIR/${TIMESTAMP}"
 

@@ -267,7 +267,7 @@ const benchmarkData =
       ]
     },
     {
-      "name": "Android Component Init (Microbenchmark)",
+      "name": "Android",
       "key": "android_micro",
       "unit": "ms",
       "results": [
@@ -293,6 +293,37 @@ const benchmarkData =
           "framework": "Koin",
           "key": "koin",
           "ref1": 22.2045126,
+          "ref2": null
+        }
+      ]
+    },
+    {
+      "name": "Android R8",
+      "key": "android_micro_r8",
+      "unit": "ms",
+      "results": [
+        {
+          "framework": "Metro",
+          "key": "metro",
+          "ref1": 0.08330749752607561,
+          "ref2": null
+        },
+        {
+          "framework": "Dagger (KSP)",
+          "key": "dagger_ksp",
+          "ref1": 0.13202463468358444,
+          "ref2": null
+        },
+        {
+          "framework": "kotlin-inject",
+          "key": "kotlin_inject_anvil",
+          "ref1": 0.28833052733578524,
+          "ref2": null
+        },
+        {
+          "framework": "Koin",
+          "key": "koin",
+          "ref1": 12.380157444444444,
           "ref2": null
         }
       ]
@@ -498,6 +529,7 @@ const colors = { 'metro': '#4CAF50', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#F
 const benchmarkDescriptions = {
     'jvm': 'Lower is better. Measures graph creation and initialization on the JVM.',
     'jvm_r8': 'Lower is better. Measures the same JVM graph after R8 minification.',
+    'android_micro_r8': 'Graph creation and initialization after R8 optimization. Times average two AndroidX medians.',
     'android_micro': 'Lower is better. Measures graph creation and initialization on the connected Android device.',
 };
 
@@ -651,17 +683,18 @@ function frameworkVersion(key) {
 }
 
 function chartGroupsFor(benchmark) {
-    if (benchmark.key !== 'android_micro') {
+    if (!benchmark.key.startsWith('android_micro')) {
         return [{ label: '', results: benchmark.results }];
     }
-    const compiledKeys = new Set(['metro', 'dagger_ksp', 'dagger_kapt']);
-    const compiledResults = benchmark.results.filter(result => compiledKeys.has(result.key));
-    const hasOutsizedResults = benchmark.results.some(result => !compiledKeys.has(result.key));
-    if (!compiledResults.length || !hasOutsizedResults) {
+    const detailKeys = new Set(['metro', 'dagger_ksp', 'dagger_kapt']);
+    if (benchmark.key === 'android_micro_r8') detailKeys.add('kotlin_inject_anvil');
+    const detailResults = benchmark.results.filter(result => detailKeys.has(result.key));
+    const hasOutsizedResults = benchmark.results.some(result => !detailKeys.has(result.key));
+    if (!detailResults.length || !hasOutsizedResults) {
         return [{ label: '', results: benchmark.results }];
     }
     return [
-        { label: 'Metro and Dagger detail', results: compiledResults },
+        { label: 'Detail', results: detailResults },
         { label: 'All frameworks (full scale)', results: benchmark.results },
     ];
 }
@@ -673,7 +706,7 @@ function renderBenchmarks() {
     benchmarkData.benchmarks.forEach((benchmark, idx) => {
         const chartGroups = chartGroupsFor(benchmark);
         const splitNote = chartGroups.length > 1
-            ? '<p class="chart-note">Android uses two linear scales. The detail view shows Metro and Dagger. The full-scale view includes all frameworks and accommodates the longer kotlin-inject and Koin times.</p>'
+            ? '<p class="chart-note">Android uses two linear scales. The full scale includes every framework.</p>'
             : '';
         const chartsHtml = chartGroups.map((group, groupIdx) => `
             ${group.label ? `<h3 class="chart-group-title">${group.label}</h3>` : ''}
@@ -829,7 +862,6 @@ function renderMetadata() {
                 <div class="metadata-group">
                     <h3>Android Device</h3>
                     <dl>
-                        <dt>Serial</dt><dd>${m.android?.serial || '—'}</dd>
                         <dt>Manufacturer</dt><dd>${m.android?.manufacturer || '—'}</dd>
                         <dt>Device</dt><dd>${m.android?.device || '—'}</dd>
                         <dt>Android Version</dt><dd>${m.android?.version || '—'}</dd>

@@ -158,12 +158,12 @@ The JVM and R8 measurements use JMH average-time mode. Android uses an AndroidX 
 
     Exact values are milliseconds per graph creation and initialization. The value in parentheses is the ratio to Metro within the same environment.
 
-    | Framework | JVM JMH | JVM R8 | Android microbenchmark |
-    |---|---:|---:|---:|
-    | Metro | 0.09499300875873985 (1.00×) | 0.09511758384273834 (1.00×) | 0.11321091379310345 (1.00×) |
-    | Dagger (KSP) | 0.17560610273281177 (1.85×) | 0.1622967825809003 (1.71×) | 0.15216609252873564 (1.34×) |
-    | kotlin-inject | 0.22945197227730768 (2.42×) | 0.23214612760566494 (2.44×) | 20.334259125 (179.61×) |
-    | Koin | 4.57447542155542 (48.16×) | 2.672640110102904 (28.10×) | 22.2045126 (196.13×) |
+    | Framework | JVM JMH | JVM R8 | Android | Android R8 |
+    |---|---:|---:|---:|---:|
+    | Metro | 0.09499300875873985 (1.00×) | 0.09511758384273834 (1.00×) | 0.11321091379310345 (1.00×) | 0.08330749752607561 (1.00×) |
+    | Dagger (KSP) | 0.17560610273281177 (1.85×) | 0.1622967825809003 (1.71×) | 0.15216609252873564 (1.34×) | 0.13202463468358444 (1.58×) |
+    | kotlin-inject | 0.22945197227730768 (2.42×) | 0.23214612760566494 (2.44×) | 20.334259125 (179.61×) | 0.28833052733578524 (3.46×) |
+    | Koin | 4.57447542155542 (48.16×) | 2.672640110102904 (28.10×) | 22.2045126 (196.13×) | 12.380157444444444 (148.61×) |
 
     Dagger KAPT is omitted from the current runtime matrix because its generated graph implementation is equivalent to Dagger KSP's for this workload.
 
@@ -173,11 +173,11 @@ The JVM and R8 measurements use JMH average-time mode. Android uses an AndroidX 
 
     ![Graph creation and initialization on JVM after R8 in milliseconds.](benchmark_assets/runs/2026-12-30/runtime_jvm_r8.png)
 
-    ![Graph creation and initialization on Pixel 9 · Metro and Dagger in milliseconds.](benchmark_assets/runs/2026-12-30/runtime_android_compiled.png)
+    ![Graph creation and initialization on Pixel 9 · Metro and Dagger in milliseconds.](benchmark_assets/runs/2026-12-30/runtime_android_detail.png)
 
-    ![Graph creation and initialization on Pixel 9 · All frameworks in milliseconds.](benchmark_assets/runs/2026-12-30/runtime_android_runtime.png)
+    ![Graph creation and initialization on Pixel 9 · All frameworks in milliseconds.](benchmark_assets/runs/2026-12-30/runtime_android_full.png)
 
-    After a cooldown, we repeated the Android benchmarks. Koin changed by more than both 10% and 0.02 ms. Its ranking against kotlin-inject reversed on the second pass. The chart and interactive report use the first pass.
+    After a cooldown, we repeated the unminified Android benchmarks. Koin changed by more than both 10% and 0.02 ms. Its ranking against kotlin-inject reversed on the second pass. The Android column and charts use the first pass.
 
     | Framework | First pass (ms) | Second pass (ms) | Absolute difference (ms) | Difference |
     |---|---:|---:|---:|---:|
@@ -186,13 +186,30 @@ The JVM and R8 measurements use JMH average-time mode. Android uses an AndroidX 
     | kotlin-inject | 20.334259125 | 20.297887125 | 0.036372 | 0.18% |
     | Koin | 22.2045126 | 18.79208716666667 | 3.412425 | 15.37% |
 
+    **Android with R8**
+
+    We repeated the comparison on the same Pixel 9 with and without R8. Each time below averages two run medians. The Android R8 column above uses these results.
+
+    | Framework | Without R8 (ms) | With R8 (ms) | Time saved | Allocations without R8 | Allocations with R8 |
+    |---|---:|---:|---:|---:|---:|
+    | Metro | 0.115525 | 0.083307 | 27.9% | 3,680 | 1,880 |
+    | Dagger (KSP) | 0.148970 | 0.132025 | 11.4% | 4,657 | 3,755 |
+    | kotlin-inject | 20.211011 | 0.288331 | 98.6% | 3,751 | 3,747 |
+    | Koin | 20.286490 | 12.380157 | 39.0% | 204,820 | 149,026 |
+
+    Koin took 11.53–13.23 ms with R8 and 18.32–22.25 ms without it. The other frameworks varied by less than 4% between passes in this session.
+
+    ![Pixel 9 graph initialization after R8 for Metro, Dagger and kotlin-inject.](benchmark_assets/runs/2026-12-30/runtime_android_r8_detail.png)
+
+    ![Pixel 9 graph initialization after R8 for all four frameworks.](benchmark_assets/runs/2026-12-30/runtime_android_r8_full.png)
+
     **Run metadata**
 
     - [Metro 1.7.0-SNAPSHOT at `5e01c261f`](https://github.com/ZacSweers/metro/commit/5e01c261f0f39892cacf1a7d6d141c01ac412e70) on an Apple M5 Pro with 64 GB RAM, macOS, JDK 25.0.5.1, and JVM target 11.
     - The benchmark build used Kotlin 2.4.20 because Koin compiler 1.2.4 failed on Kotlin 2.5.0. The framework versions were Dagger 2.61, KSP 2.3.16, Anvil 0.5.4, kotlin-inject 0.9.0, kotlin-inject-anvil 0.1.7, and Koin 4.2.2.
     - Seed `0` generated 500 modules and 2,756 contributions. The workload fingerprint was `sha256:7b20f05437d03f4742fc1bfa884d66091e025d86651c5f519f4a3f97e28ebdf4`.
     - JVM runs used JMH plugin 0.7.4 and JMH 1.37. Graph sharding was enabled and switching providers were disabled.
-    - AndroidX Benchmark 1.5.0 ran on a Pixel 9 with Android 17 (API 37, arm64-v8a, build `DP21.261204.009`). The benchmark used compile SDK 37 and the stable `BlackHole.consume` API. The test APK was fully compiled with the `speed` filter on both passes.
+    - AndroidX Benchmark 1.5.0 ran on a Pixel 9 with Android 17 (API 37, arm64-v8a, build `DP21.261204.009`). The benchmark used compile SDK 37 and the stable `BlackHole.consume` API. All APKs were non-debuggable and fully compiled with the `speed` filter. The optimized APKs used R8 9.2.14 in full mode.
 
 === "2026-07-30"
 
