@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798604862758,
+  "lastUpdate": 1798670632660,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -34104,6 +34104,62 @@ window.BENCHMARK_DATA = {
             "value": 19233.938000000002,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: -0.57%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d29ca7c0~1",
+          "message": "[before] Improve IC for factory lookups (#3421)",
+          "timestamp": "2026-12-30T16:55:40-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d29ca7c00108a343988f047843a0792220464998"
+        },
+        "date": 1798670632660,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13114.951000000001,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "d29ca7c00108a343988f047843a0792220464998",
+          "message": "[after] Improve IC for factory lookups (#3421)",
+          "timestamp": "2026-12-30T16:55:40-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/d29ca7c00108a343988f047843a0792220464998"
+        },
+        "date": 1798670632661,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 13433.220000000001,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +2.43%"
           }
         ]
       }
