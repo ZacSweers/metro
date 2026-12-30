@@ -12,8 +12,9 @@ public data class AnalysisEdge(val source: String, val target: String, val eager
  * Resolves recorded dependencies and root edges for graph analysis.
  *
  * A dependency is eager unless the compiler can break a cycle at it. It can when the request is
- * wrapped, like `Provider<T>`, or when the target is implicitly deferrable. The compiler sorts with
- * the same rule, so the eager edges among the bindings it sorted have no cycle.
+ * wrapped, like `Provider<T>`, or when the target is implicitly deferrable. The compiler rejects a
+ * cycle of eager edges by the same rule. It checks the bindings a root reaches, and every binding
+ * when full binding graph validation is on.
  *
  * Accessors and lifecycle callback parameters are roots. The compiler doesn't treat a root as a
  * dependency of the graph instance, so a root edge is never eager.

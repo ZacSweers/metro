@@ -279,7 +279,8 @@ dependencies the compiler sorted and `r` the ones the report lists. The report m
 out or mark it wrapped, as it does for a members injector's dependencies.
 
 The compiler only sorts the bindings that a root reaches. With `enableFullBindingGraphValidation`,
-a report also lists unused bindings, and `accepted` says nothing about a cycle among those. -/
+a report also lists unused bindings, and the compiler checks those for a cycle of eager edges in a
+second pass. -/
 theorem eager_acyclic {c r : Report}
     (unwrapped : ∀ u v, r.request u v false → c.request u v false)
     (implicit : ∀ v, c.implicit v → r.implicit v) (accepted : ∃ D, c.compiler.Breaks D) :
