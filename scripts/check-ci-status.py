@@ -21,6 +21,7 @@ CI_JOBS = {
     "benchmarks": ("benchmarks",),
     "idea_tests": ("idea-plugin",),
     "idea": ("idea-plugin-compatibility",),
+    "lincheck": ("runtime-lincheck",),
     "docs": ("docs",),
 }
 IDE_JOBS = {

@@ -33,6 +33,18 @@ IDEA = ("idea_tests", "idea")
 GRADLE = ("core", "functional", "samples", "benchmarks", *IDEA, "ide_matrix")
 FULL = ("compiler", "fixtures", "js_box", "shaded", *GRADLE)
 
+# Lincheck model-checks the runtime's race tests, which takes much longer than the other jobs.
+# It has its own route outside FULL, so an unknown path doesn't select it.
+# These paths decide what `jvmLincheckTest` checks or how its CI job runs.
+LINCHECK_PREFIXES = ("runtime/", "build-logic/", "gradle/", ".github/actions/setup-gradle/")
+LINCHECK_PATHS = frozenset(
+    {
+        ".github/workflows/ci.yml",
+        ".github/workflows/.java-version",
+        "scripts/run-ci-gradle.sh",
+    }
+)
+
 
 def is_prose(path: str) -> bool:
     return path.endswith(".md") or path.startswith(".github/ISSUE_TEMPLATE/")
@@ -69,18 +81,23 @@ def path_routes(path: str) -> tuple[str, ...]:
         return ("samples",)
     if path.startswith("benchmark/"):
         return ("benchmarks",)
+    if path.startswith(LINCHECK_PREFIXES) or path in LINCHECK_PATHS:
+        return (*FULL, "lincheck")
     return FULL
 
 
 def classify_paths(paths: list[str], event_name: str) -> dict[str, bool]:
-    """Keep main/manual coverage and combine routes for every changed PR path."""
+    """Keep main/manual coverage and combine routes for every changed PR path.
+
+    Only a changed PR path selects Lincheck. Pushes to main and PRs with an empty diff skip it.
+    """
     selected = set()
     if event_name != "pull_request" or not paths:
         selected.update(FULL)
     else:
         for path in paths:
             selected.update(path_routes(path))
-    routes = {name: name in selected for name in (*FULL, "docs")}
+    routes = {name: name in selected for name in (*FULL, "lincheck", "docs")}
     # Dokka includes the root README in the API landing page.
     routes["reuse_api"] = selected == {"docs"} and all(
         is_prose(path) and path != "README.md" for path in paths
@@ -178,12 +195,13 @@ def render_summary(paths: list[str], event_name: str, routes: dict[str, bool]) -
     if event_name != "pull_request":
         lines.append(
             "This event keeps full CI and IDEA plugin tests. No PR diff was inspected. "
+            "Lincheck model checking only runs on PRs. "
             "Documentation publishing uses its separate workflow."
         )
     elif not paths:
         lines.append(
             "The PR diff contains no changed paths. Full CI and IDEA plugin tests "
-            "remain selected as a conservative fallback."
+            "remain selected as a conservative fallback. Lincheck model checking is skipped."
         )
     else:
         examples = {}

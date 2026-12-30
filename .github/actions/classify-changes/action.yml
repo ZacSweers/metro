@@ -45,6 +45,9 @@ outputs:
   ide_matrix:
     description: 'Whether to run the broader IDE matrix instead of just the newest IntelliJ'
     value: ${{ steps.classify.outputs.ide_matrix }}
+  lincheck:
+    description: 'Whether to model-check the runtime race tests with Lincheck'
+    value: ${{ steps.classify.outputs.lincheck }}
   docs:
     description: 'Whether documentation validation is required'
     value: ${{ steps.classify.outputs.docs }}

@@ -29,6 +29,7 @@ jobs:
       reuse_api: ${{ steps.changes.outputs.reuse_api }}
       samples: ${{ steps.changes.outputs.samples }}
       benchmarks: ${{ steps.changes.outputs.benchmarks }}
+      lincheck: ${{ steps.changes.outputs.lincheck }}
       docs: ${{ steps.changes.outputs.docs }}
       idea: ${{ steps.changes.outputs.idea }}
     steps:
@@ -142,6 +143,52 @@ jobs:
           annotate_only: true
           report_paths: '**/build/test-results/**/TEST-*.xml'
           check_name: 'Test Report - core'
+
+  # Model-checks the runtime's race tests with Lincheck. This takes much longer than core's
+  # runtime tests, so the classifier only selects it on PRs that change the runtime or the build
+  # setup this job runs on.
+  runtime-lincheck:
+    name: runtime / lincheck
+    needs: changes
+    if: needs.changes.outputs.lincheck == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Gradle
+        uses: ./.github/actions/setup-gradle
+        with:
+          encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          # This job never runs on main, so it only reads the caches that other jobs seed there.
+          cache-read-only: true
+
+      - name: Model-check runtime race tests
+        run: |
+          ./scripts/run-ci-gradle.sh -p runtime jvmLincheckTest --continue --quiet \
+            -Dorg.gradle.configuration-cache.read-only=true
+
+      # Lincheck prints the thread schedule that broke a test in that test's failure message.
+      - name: (Fail-only) Upload reports
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports-runtime-lincheck
+          path: |
+            runtime/**/build/reports/**
+
+      # Keep failures on the job so a passing retry clears the failed check.
+      - name: Publish Test Report
+        uses: mikepenz/action-junit-report@v6
+        if: failure()
+        with:
+          annotate_only: true
+          report_paths: 'runtime/**/build/test-results/jvmLincheckTest/TEST-*.xml'
+          check_name: 'Test Report - runtime / lincheck'
 
   compatibility:
     name: "compiler / ${{ matrix.kotlin-compiler }}"
@@ -704,6 +751,7 @@ jobs:
       - format
       - generate-matrix
       - core
+      - runtime-lincheck
       - compatibility
       - functional-compatibility
       - shaded-compiler-smoke
