@@ -129,6 +129,7 @@
       "isScoped": false,
       "nameHint": "AppGraphProvider",
       "isGraphInput": false,
+      "isImplicitlyDeferrable": true,
       "dependencies": [],
       "declaration": "AppGraph"
     },
@@ -138,6 +139,7 @@
       "bindingKind": "GraphExtension",
       "isScoped": false,
       "nameHint": "ChildGraph",
+      "isImplicitlyDeferrable": true,
       "dependencies": [
         {
           "key": "AppGraph",
@@ -314,6 +316,7 @@
       "bindingKind": "MembersInjected",
       "isScoped": false,
       "nameHint": "MemberTargetMembersInjector",
+      "isImplicitlyDeferrable": true,
       "dependencies": [
         {
           "key": "kotlin/String",

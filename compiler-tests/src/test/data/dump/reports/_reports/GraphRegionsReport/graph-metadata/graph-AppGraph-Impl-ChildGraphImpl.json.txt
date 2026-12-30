@@ -43,6 +43,7 @@
       "isScoped": false,
       "nameHint": "parent",
       "isGraphInput": false,
+      "isImplicitlyDeferrable": true,
       "dependencies": [],
       "declaration": "AppGraph"
     },
@@ -53,6 +54,7 @@
       "isScoped": false,
       "nameHint": "ChildGraphImplProvider",
       "isGraphInput": false,
+      "isImplicitlyDeferrable": true,
       "dependencies": [],
       "declaration": "ChildGraphImpl"
     },
@@ -81,6 +83,7 @@
       "bindingKind": "GraphExtension",
       "isScoped": false,
       "nameHint": "GrandchildGraph",
+      "isImplicitlyDeferrable": true,
       "dependencies": [
         {
           "key": "AppGraph.Impl.ChildGraphImpl",

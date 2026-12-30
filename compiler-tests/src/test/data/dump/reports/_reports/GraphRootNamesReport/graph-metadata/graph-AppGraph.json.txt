@@ -68,6 +68,7 @@
       "bindingKind": "MembersInjected",
       "isScoped": false,
       "nameHint": "TargetMembersInjector",
+      "isImplicitlyDeferrable": true,
       "dependencies": [
         {
           "key": "Value",

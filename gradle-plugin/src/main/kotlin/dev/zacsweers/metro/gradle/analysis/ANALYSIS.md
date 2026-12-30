@@ -98,6 +98,7 @@ data class BindingMetadata(
   val isScoped: Boolean,
   val dependencies: List<DependencyMetadata>,
   val isSynthetic: Boolean,  // Generated/internal bindings (aliases, contributions)
+  val isImplicitlyDeferrable: Boolean, // The compiler can break a cycle at any dependency on it
   // ... other fields
 )
 ```
@@ -270,7 +271,7 @@ Ordinary bindings highlight their root ancestry and immediate neighbors. Graph i
 
 This traversal is separate from `GraphAnalyzer.computePathsToRoot()`. The analysis JSON preserves its eager-graph paths. Its results can differ because the viewer's routes include the recorded root and deferred relationships.
 
-**Longest chain** uses the first path from `analysis.longestPath.longestPaths`. Its binding count includes aliases and graph inputs. It excludes deferred dependencies and graph accessor relationships. The metric represents dependency depth and does not measure runtime duration.
+**Longest chain** uses the first path from `analysis.longestPath.longestPaths`. Its binding count includes aliases. It excludes deferred dependencies, dependencies on implicitly deferrable bindings such as graph inputs, and graph accessor relationships. The metric represents dependency depth and does not measure runtime duration.
 
 The viewer highlights the chain's exact eager edges in full, radial, and circular layouts. The highlight persists when switching those layouts or changing Direction. Display filters keep the measured bindings and edges visible. An optional isolated route adds the named graph entry path as unnumbered context. Only bindings in the measured chain receive step numbers. Alias edges remain dotted. Deferred edges remain dashed.
 
