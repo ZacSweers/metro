@@ -35,15 +35,8 @@ FULL = ("compiler", "fixtures", "js_box", "shaded", *GRADLE)
 
 # Lincheck model-checks the runtime's race tests, which takes much longer than the other jobs.
 # It has its own route outside FULL, so an unknown path doesn't select it.
-# These paths decide what `jvmLincheckTest` checks or how its CI job runs.
-LINCHECK_PREFIXES = ("runtime/", "build-logic/", "gradle/", ".github/actions/setup-gradle/")
-LINCHECK_PATHS = frozenset(
-    {
-        ".github/workflows/ci.yml",
-        ".github/workflows/.java-version",
-        "scripts/run-ci-gradle.sh",
-    }
-)
+# Only the runtime projects that `jvmLincheckTest` builds from select it.
+LINCHECK_PREFIXES = ("runtime/race-test/", "runtime/runtime/", "runtime/runtime-coroutines/")
 
 
 def is_prose(path: str) -> bool:
@@ -81,7 +74,7 @@ def path_routes(path: str) -> tuple[str, ...]:
         return ("samples",)
     if path.startswith("benchmark/"):
         return ("benchmarks",)
-    if path.startswith(LINCHECK_PREFIXES) or path in LINCHECK_PATHS:
+    if path.startswith(LINCHECK_PREFIXES):
         return (*FULL, "lincheck")
     return FULL
 

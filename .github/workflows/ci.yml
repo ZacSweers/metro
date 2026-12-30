@@ -145,8 +145,8 @@ jobs:
           check_name: 'Test Report - core'
 
   # Model-checks the runtime's race tests with Lincheck. This takes much longer than core's
-  # runtime tests, so the classifier only selects it on PRs that change the runtime or the build
-  # setup this job runs on.
+  # runtime tests, so the classifier only selects it on PRs that change the runtime projects it
+  # builds from.
   runtime-lincheck:
     name: runtime / lincheck
     needs: changes
