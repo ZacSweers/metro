@@ -126,6 +126,7 @@ Changelog
 - **[IR]** Fix generated `@Provides` factories that exposed `Map<K, Provider<V>>` as `Map<K, V>`.
 - **[IR]** Fix missing scoped entries from generic binding containers in a graph extension’s sets and maps.
 - **[IR]** Fix missing bindings for providers inherited from generic graph supertypes.
+- **[IR]** Report a dependency cycle between unused bindings when `enableFullBindingGraphValidation` is enabled. A build with such a cycle now fails.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
 - **[IR/IC]** Recompile graphs that use `@MergeContributionsInIr` when a contributed interface or one of its parents gains or loses an accessor.
