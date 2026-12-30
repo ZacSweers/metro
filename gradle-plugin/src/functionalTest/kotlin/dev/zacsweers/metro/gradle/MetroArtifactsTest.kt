@@ -492,6 +492,7 @@ class MetroArtifactsTest {
                   "isScoped": false,
                   "nameHint": "AppGraphProvider",
                   "isGraphInput": false,
+                  "isImplicitlyDeferrable": true,
                   "dependencies": [],
                   "origin": "AppGraph.kt:5:1",
                   "declaration": "AppGraph"
@@ -686,8 +687,8 @@ class MetroArtifactsTest {
 
     assertThat(result.task(":analyzeMainMetroGraph")?.outcome).isEqualTo(TaskOutcome.SUCCESS)
     val analysis = reportJson.decodeFromString<FullAnalysisReport>(reports.analysisFile.readText())
-    assertThat(analysis.graphs.single().longestPath.longestPaths)
-      .containsExactly(listOf("test/Starter", "test/AppGraph"))
+    // The graph instance is implicitly deferrable, so `Starter`'s dependency on it isn't eager.
+    assertThat(analysis.graphs.single().longestPath.longestPathLength).isEqualTo(1)
   }
 
   @Test
@@ -799,18 +800,17 @@ class MetroArtifactsTest {
                 "aliasCount": 1
               },
               "longestPath": {
-                "longestPathLength": 3,
+                "longestPathLength": 2,
                 "longestPaths": [
                   [
                     "test/ExampleClass",
-                    "test/Context",
-                    "test/App"
+                    "test/Context"
                   ]
                 ],
-                "averagePathLength": 2.0,
+                "averagePathLength": 1.3333333333333333,
                 "pathLengthDistribution": {
-                  "1": 1,
-                  "3": 1
+                  "1": 2,
+                  "2": 1
                 }
               },
               "dominator": {
@@ -818,21 +818,11 @@ class MetroArtifactsTest {
                   {
                     "key": "test/ExampleClass",
                     "bindingKind": "ConstructorInjected",
-                    "dominatedCount": 2,
+                    "dominatedCount": 1,
                     "dominatedKeys": [
-                      "test/App",
                       "test/Context"
                     ],
                     "renderedKey": "test.ExampleClass"
-                  },
-                  {
-                    "key": "test/Context",
-                    "bindingKind": "Alias",
-                    "dominatedCount": 1,
-                    "dominatedKeys": [
-                      "test/App"
-                    ],
-                    "renderedKey": "test.Context"
                   },
                   {
                     "key": "dev/zacsweers/metro/MembersInjector<test/App>",
@@ -847,6 +837,13 @@ class MetroArtifactsTest {
                     "dominatedCount": 0,
                     "dominatedKeys": [],
                     "renderedKey": "test.App"
+                  },
+                  {
+                    "key": "test/Context",
+                    "bindingKind": "Alias",
+                    "dominatedCount": 0,
+                    "dominatedKeys": [],
+                    "renderedKey": "test.Context"
                   }
                 ]
               },

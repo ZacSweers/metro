@@ -173,6 +173,7 @@ Changelog
 - **[core]** **One-time upgrade note:** When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.
 - **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now still keeps `Feature.Bindings`. Previously Metro would sometimes exclude nested classes.
 - **[Compiler]** If a script reads metadata dumps, update it to use paths such as `graph-metadata/org/example/AppGraph.kt`. Read accessor names from the JSON report. The raw dump no longer lists them.
+- **[Gradle]** `analyzeMetroGraph` now uses the compiler's rule for eager dependencies. A dependency on a graph input, the graph instance, an object or another implicitly deferrable binding no longer counts, so longest paths don't end at those bindings. Graph metadata JSON marks them with `isImplicitlyDeferrable`.
 - **[Runtime]** Update `androidx.core:core` to `1.20.0`.
 - **[Gradle/interop]** We've made some changes to better support incremental builds/compilation with Hilt interop.
   - Configure experimental Hilt interop now with its nested DSL: `metro { interop { hilt {} } }`

@@ -33,6 +33,7 @@
       "isScoped": false,
       "nameHint": "AppGraphProvider",
       "isGraphInput": false,
+      "isImplicitlyDeferrable": true,
       "dependencies": [],
       "declaration": "AppGraph"
     },
@@ -42,6 +43,7 @@
       "bindingKind": "GraphExtension",
       "isScoped": false,
       "nameHint": "ChildGraph",
+      "isImplicitlyDeferrable": true,
       "dependencies": [
         {
           "key": "AppGraph",

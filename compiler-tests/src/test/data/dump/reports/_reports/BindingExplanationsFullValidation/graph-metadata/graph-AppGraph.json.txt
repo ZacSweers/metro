@@ -32,6 +32,7 @@
       "isScoped": false,
       "nameHint": "AppGraphProvider",
       "isGraphInput": false,
+      "isImplicitlyDeferrable": true,
       "dependencies": [],
       "origin": "BindingExplanationsFullValidation.kt:10:1",
       "declaration": "AppGraph"

@@ -356,6 +356,8 @@ internal class GraphMetadataReporter(
       if (binding is IrBinding.BoundInstance) {
         put("isGraphInput", JsonPrimitive(binding.isGraphInput))
       }
+      // Graph analysis needs this to tell which dependencies can break a cycle.
+      putIfTrue("isImplicitlyDeferrable", binding.isImplicitlyDeferrable)
       if (binding is IrBinding.GraphExtensionFactory) {
         put("extensionType", JsonPrimitive(binding.extensionTypeKey.identity.encoded))
       }

@@ -32,6 +32,7 @@
       "isScoped": false,
       "nameHint": "parent",
       "isGraphInput": false,
+      "isImplicitlyDeferrable": true,
       "dependencies": [],
       "declaration": "AppGraph"
     },

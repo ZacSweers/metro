@@ -95,6 +95,36 @@ class GraphAnalyzerTest {
       .isEqualTo(listOf("test.S"))
   }
 
+  @Test
+  fun `a dependency on an implicitly deferrable binding is not eager`() {
+    // The compiler breaks this cycle at the edge into the implicitly deferrable binding.
+    val deferrable =
+      binding("test.Deferrable")
+        .copy(
+          dependencies = listOf(DependencyMetadata("test.Consumer", false)),
+          isImplicitlyDeferrable = true,
+        )
+    val consumer =
+      binding("test.Consumer")
+        .copy(dependencies = listOf(DependencyMetadata("test.Deferrable", false)))
+    val graph = BindingGraph.from(graph(deferrable, consumer))
+    val analyzer = GraphAnalyzer(graph)
+
+    assertThat(graph.graph.hasEdgeConnecting("test.Consumer", "test.Deferrable")).isTrue()
+    assertThat(graph.eagerGraph.hasEdgeConnecting("test.Consumer", "test.Deferrable")).isFalse()
+    assertThat(graph.eagerGraph.hasEdgeConnecting("test.Deferrable", "test.Consumer")).isTrue()
+    assertThat(analyzer.findLongestPaths().longestPaths)
+      .isEqualTo(listOf(listOf("test.Deferrable", "test.Consumer")))
+    assertThat(
+        analyzer
+          .computeDominators()
+          .dominators
+          .single { it.key == "test.Deferrable" }
+          .dominatedKeys,
+      )
+      .isEqualTo(listOf("test.Consumer"))
+  }
+
   private fun graph(vararg bindings: BindingMetadata): GraphMetadata =
     GraphMetadata(
       graph = "test.AppGraph.Impl.ChildImpl",

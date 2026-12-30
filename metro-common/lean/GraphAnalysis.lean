@@ -14,8 +14,8 @@ centrality isn't modeled. `Dominators` adds a virtual root above the in-degree-0
 file states dominance from those nodes directly.
 
 These proofs cover the model in this file. The test ties the Kotlin to the first three sections by
-checking their conditions on every acyclic graph of up to five nodes. No test checks the conditions
-of the last section.
+checking their conditions on every acyclic graph of up to five nodes. The last section's conditions
+describe what the compiler writes into a report, and no test checks them.
 
 Run `lake build` in this directory to check the file. It prints an error when a proof fails.
 -/
@@ -231,45 +231,63 @@ theorem Distances.walk_ge {E : Nat → Nat → Prop} {r : Nat} {reached : Nat �
 /-! ## Acyclic input
 
 `LongestPath` and the paths to root need an acyclic graph. `GraphAnalyzer` gives them the report's
-eager edges, which `analysisEdges` builds from each binding's unwrapped dependencies. -/
+eager edges. `analysisEdges` picks those with the compiler's rule for an edge that can break a
+cycle. -/
 
-/-- `Settled M v` holds when every edge of `M` that leaves `v` leads to a settled vertex. A vertex
-with no edges leaving it is settled. -/
-inductive Settled (M : Nat → Nat → Prop) : Nat → Prop
-  | intro {v : Nat} : (∀ w, M v w → Settled M w) → Settled M v
+/-- The dependencies of a graph. `request u v wrapped` is a dependency of `u` on `v`, and `wrapped`
+says whether the request has a wrapper like `Provider`. `implicit v` is `v`'s
+`isImplicitlyDeferrable` flag. -/
+structure Report where
+  request : Nat → Nat → Bool → Prop
+  implicit : Nat → Prop
 
-/-- A settled vertex is on no cycle. -/
-theorem Settled.not_cycle {M : Nat → Nat → Prop} {v : Nat} (settled : Settled M v) :
-    ¬ Reaches M v v := by
-  induction settled with
-  | intro _ ih =>
-    intro cycle
-    cases cycle with
-    | step e => exact ih _ e (.step e)
-    | trans e r => exact ih _ e (r.append (.step e))
+namespace Report
 
-/-- The report's eager edges `M` have no cycle when the compiler accepted the graph and each edge
-of `M` meets one of two conditions. Either the compiler treats the edge as eager too, or the edge
-points at a settled vertex.
+/-- The eager edges that `analysisEdges` builds. An edge needs one unwrapped request, and its
+target can't be implicitly deferrable. -/
+def eager (r : Report) (u v : Nat) : Prop := r.request u v false ∧ ¬ r.implicit v
 
-The second covers a binding that the compiler defers without a wrapper. In the report, a graph
-input has no eager dependencies, and a graph extension has one on its parent's instance. -/
-theorem eager_report_acyclic (g : MetroSort.Graph) {M : Nat → Nat → Prop}
-    (agree : ∀ u v, M u v → g.eager u v ∨ Settled M v) (accepted : ∃ D, g.Breaks D) :
-    Acyclic M := by
-  -- An edge whose target is on a cycle can only meet the first condition.
-  have eagerEdge : ∀ {u v}, M u v → Reaches M v v → g.eager u v := by
-    intro u v e cycle
-    cases agree u v e with
-    | inl eager => exact eager
-    | inr settled => exact absurd cycle settled.not_cycle
-  have eagerPath : ∀ {u v}, Reaches M u v → Reaches M v u → Reaches g.eager u v := by
-    intro u v r
-    induction r with
-    | step e => exact fun back => .step (eagerEdge e (back.append (.step e)))
-    | trans e r ih =>
-      exact fun back =>
-        .trans (eagerEdge e (r.append (back.append (.step e)))) (ih (back.append (.step e)))
-  exact fun v cycle => g.breakable_iff_eager_acyclic.mp accepted v (eagerPath cycle cycle)
+/-- The compiler's graph over the same requests. `BindingGraph.deferredEdgesOf` lets an edge break a
+cycle when its target is implicitly deferrable or every request for it from its source is
+wrapped. -/
+def compiler (r : Report) : MetroSort.Graph where
+  edge u v := ∃ wrapped, r.request u v wrapped
+  deferrable u v := r.implicit v ∨ ∀ wrapped, r.request u v wrapped → wrapped = true
+
+/-- The analysis and the compiler agree on which edges are eager. -/
+theorem eager_iff (r : Report) (u v : Nat) : r.eager u v ↔ r.compiler.eager u v := by
+  constructor
+  · intro ⟨req, notImplicit⟩
+    refine ⟨⟨false, req⟩, fun deferrable => ?_⟩
+    cases deferrable with
+    | inl implicit => exact notImplicit implicit
+    | inr allWrapped => exact absurd (allWrapped false req) Bool.false_ne_true
+  · intro ⟨_, notDeferrable⟩
+    refine ⟨?_, fun implicit => notDeferrable (.inl implicit)⟩
+    -- With no unwrapped request, every request would be wrapped and the edge deferrable.
+    apply Classical.byContradiction
+    intro noUnwrapped
+    apply notDeferrable
+    right
+    intro wrapped req
+    cases wrapped with
+    | true => rfl
+    | false => exact absurd req noUnwrapped
+
+/-- The report's eager edges have no cycle when the compiler accepted the graph. `c` holds the
+dependencies the compiler sorted and `r` the ones the report lists. The report may leave a request
+out or mark it wrapped, as it does for a members injector's dependencies.
+
+The compiler only sorts the bindings that a root reaches. With `enableFullBindingGraphValidation`,
+a report also lists unused bindings, and `accepted` says nothing about a cycle among those. -/
+theorem eager_acyclic {c r : Report}
+    (unwrapped : ∀ u v, r.request u v false → c.request u v false)
+    (implicit : ∀ v, c.implicit v → r.implicit v) (accepted : ∃ D, c.compiler.Breaks D) :
+    Acyclic r.eager := by
+  have agree : ∀ u v, r.eager u v → c.compiler.eager u v :=
+    fun u v e => (c.eager_iff u v).mp ⟨unwrapped u v e.1, fun h => e.2 (implicit v h)⟩
+  exact fun v cycle => c.compiler.breakable_iff_eager_acyclic.mp accepted v (cycle.mono agree)
+
+end Report
 
 end GraphAnalysis
