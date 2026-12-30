@@ -936,6 +936,8 @@ internal class IrBindingGraph(
               }
             },
           shrinkUnusedBindings = metroContext.options.shrinkUnusedBindings,
+          // Full validation checks every binding, including the ones nothing requests.
+          reportUnusedCycles = metroContext.options.enableFullBindingGraphValidation,
           onPopulated = {
             writeDiagnostic(
               "keys-populated",

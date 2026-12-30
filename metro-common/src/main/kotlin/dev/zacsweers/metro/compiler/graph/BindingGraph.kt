@@ -136,6 +136,7 @@ public open class MutableBindingGraph<
     roots: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
     keep: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
     shrinkUnusedBindings: Boolean = true,
+    reportUnusedCycles: Boolean = false,
     ensureActive: () -> Unit = {},
     validateBindings:
       (
@@ -152,6 +153,7 @@ public open class MutableBindingGraph<
         roots = roots,
         keep = keep,
         shrinkUnusedBindings = shrinkUnusedBindings,
+        reportUnusedCycles = reportUnusedCycles,
         ensureActive = ensureActive,
         validateBindings = validateBindings,
       )
@@ -177,6 +179,8 @@ public open class MutableBindingGraph<
    * @param onPopulated a callback for when the graph is fully populated but not yet validated.
    * @param validateBindings a callback to perform optional extra validation during finalization.
    * @param keep optional set of keys to keep, even if they are unused.
+   * @param reportUnusedCycles also reports a strict cycle among bindings that no root or keep
+   *   reaches. Analysis only walks from those, so it doesn't see such a cycle.
    * @param ensureActive cancellation callback invoked throughout graph validation.
    */
   context(traceScope: TraceScope)
@@ -184,6 +188,7 @@ public open class MutableBindingGraph<
     roots: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
     keep: Map<ContextualTypeKey, BindingStackEntry> = emptyMap(),
     shrinkUnusedBindings: Boolean = true,
+    reportUnusedCycles: Boolean = false,
     onPopulated: () -> Unit = {},
     onSortedCycle: (List<TypeKey>) -> Unit = {},
     ensureActive: () -> Unit = {},
@@ -336,6 +341,16 @@ public open class MutableBindingGraph<
         val hardCycle = analysis.hardCycle
         if (hardCycle != null) {
           return reportHardCycle(hardCycle, roots, ensureActive)
+        }
+
+        if (reportUnusedCycles) {
+          val unusedCycle =
+            trace("Check unused bindings for cycles") {
+              findUnreachedHardCycle(input, analysis.output, ensureActive)
+            }
+          if (unusedCycle != null) {
+            return reportHardCycle(keysOf(unusedCycle), roots, ensureActive)
+          }
         }
 
         val topo = checkNotNull(analysis.topology)

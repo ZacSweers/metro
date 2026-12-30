@@ -196,6 +196,50 @@ public fun <V : Comparable<V>> metroSort(
 }
 
 /**
+ * Returns one cycle of eager edges among the vertices that [output] didn't reach, or null when
+ * there is none. [analyze] only walks from [AnalysisInput.roots], so [output] can't rule one out.
+ *
+ * A reached vertex only leads to reached vertices, so it shares no cycle with an unreached one.
+ * Walking from the unreached vertices therefore finds their cycles and no others, as long as
+ * [output] has no hard cycle of its own.
+ */
+context(traceScope: TraceScope)
+internal fun findUnreachedHardCycle(
+  input: AnalysisInput,
+  output: AnalysisOutput,
+  ensureActive: () -> Unit = {},
+): IntArray? {
+  val reached = BitSet(input.vertexCount)
+  for (vertex in output.componentMembers) {
+    reached.set(vertex)
+  }
+
+  val unreachedCount = input.vertexCount - reached.cardinality()
+  if (unreachedCount == 0) {
+    return null
+  }
+
+  val unreached = IntArray(unreachedCount)
+  var vertex = reached.nextClearBit(0)
+  for (index in unreached.indices) {
+    unreached[index] = vertex
+    vertex = reached.nextClearBit(vertex + 1)
+  }
+
+  val unreachedInput =
+    AnalysisInput(
+      vertexCount = input.vertexCount,
+      rowStarts = input.rowStarts,
+      targets = input.targets,
+      deferredEdges = input.deferredEdges,
+      implicitlyDeferrable = input.implicitlyDeferrable,
+      roots = unreached,
+    )
+
+  return analyze(unreachedInput, ensureActive).hardCycle
+}
+
+/**
  * Computes the components, deferrals, and order of a prepared graph. It reads only [input] and its
  * own local state, and only calls [ensureActive] and trace callbacks.
  *
