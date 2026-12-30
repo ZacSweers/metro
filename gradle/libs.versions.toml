@@ -41,7 +41,7 @@ kotlin = "2.5.0"
 kotlinPublished = "2.3.0"
 kotlinInject = "0.9.0"
 koin = "4.2.2"
-koin-compiler = "1.2.3"
+koin-compiler = "1.2.4"
 metro = "1.6.1"
 # Publishing builds supply VERSION_NAME. Samples resolve these modules from the included build.
 metroArtifacts = "unspecified"
