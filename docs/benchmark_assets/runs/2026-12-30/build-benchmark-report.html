@@ -1,0 +1,1676 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Metro Benchmark Results</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --baseline-color: #4CAF50; --metro-color: #4CAF50; --control-color: #607D8B; --metro-noop-color: #795548; --dagger-ksp-color: #2196F3; --dagger-kapt-color: #FF9800; --kotlin-inject-color: #9C27B0; --koin-color: #E91E63; }
+        * { box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; margin: 0; padding: 0; background: #f5f5f5; color: #333; }
+        .header { background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%); color: white; padding: 2rem; text-align: center; }
+        .header h1 { margin: 0 0 0.5rem 0; font-weight: 300; font-size: 2rem; }
+        .header .subtitle { opacity: 0.8; font-size: 0.9rem; }
+        .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+        .refs-info { display: flex; gap: 2rem; margin-bottom: 2rem; flex-wrap: wrap; }
+        .ref-card { background: white; border-radius: 8px; padding: 1rem 1.5rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); flex: 1; min-width: 250px; }
+        .ref-card.baseline { border-left: 4px solid var(--metro-color); }
+        .ref-card.comparison { border-left: 4px solid var(--dagger-ksp-color); }
+        .ref-card h3 { margin: 0 0 0.5rem 0; font-size: 0.85rem; text-transform: uppercase; color: #666; }
+        .ref-card .ref-name { font-size: 1.2rem; font-weight: 600; font-family: monospace; }
+        .ref-card .commit { font-size: 0.85rem; color: #888; margin-top: 0.25rem; }
+        .ref-card .commit a, .metadata-group a { color: inherit; text-underline-offset: 0.15em; }
+        .versions-section { background: white; border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .versions-section h2 { margin: 0 0 1rem 0; font-size: 1.1rem; font-weight: 500; color: #666; border-bottom: 2px solid #eee; padding-bottom: 0.5rem; }
+        .versions-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); border-top: 1px solid #e5e5e5; border-left: 1px solid #e5e5e5; }
+        .version-item { display: flex; justify-content: space-between; gap: 1rem; min-width: 0; border-right: 1px solid #e5e5e5; border-bottom: 1px solid #e5e5e5; padding: 0.55rem 0.75rem; }
+        .version-item .label { color: #666; }
+        .version-item .value { flex: 0 0 auto; min-width: 0; font-family: 'SF Mono', Monaco, monospace; text-align: right; white-space: nowrap; }
+        .versions-section p { margin: 1rem 0 0; color: #666; font-size: 0.85rem; }
+        .versions-section a { color: inherit; text-underline-offset: 0.15em; }
+        .benchmark-section { background: white; border-radius: 8px; padding: 1.5rem; margin-bottom: 2rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .benchmark-section h2 { margin: 0 0 0.25rem 0; font-size: 1.3rem; font-weight: 500; }
+        .benchmark-section .chart-hint { font-size: 0.8rem; color: #888; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid #eee; }
+        .chart-container { position: relative; height: 300px; margin-bottom: 1.5rem; }
+        table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        th, td { padding: 0.75rem 1rem; text-align: left; border-bottom: 1px solid #eee; }
+        th { background: #f8f9fa; font-weight: 600; color: #555; font-size: 0.8rem; text-transform: uppercase; }
+        td.numeric, th.numeric { text-align: right; font-family: 'SF Mono', Monaco, monospace; }
+        td.framework { font-weight: 500; }
+        .baseline-select { cursor: pointer; width: 30px; }
+        .baseline-radio { display: inline-block; width: 16px; height: 16px; border: 2px solid #ccc; border-radius: 50%; }
+        .baseline-radio.selected { border-color: var(--baseline-color); background: var(--baseline-color); }
+        .baseline-row { background: #f3f6f7; }
+        .vs-baseline { color: #888; font-size: 0.85em; }
+        .vs-baseline.baseline { font-weight: 500; }
+        .vs-baseline.slower { color: #e53935; }
+        .vs-baseline.faster { color: #43a047; }
+        .diff { font-weight: 500; }
+        .diff.positive { color: #e53935; }
+        .diff.negative { color: #43a047; }
+        .diff.neutral { color: #888; }
+        .legend { display: flex; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        .legend-item { display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; }
+        .legend-color { width: 16px; height: 16px; border-radius: 3px; }
+        .no-data { color: #999; font-style: italic; }
+        .summary-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+        .stat-card { background: white; border-radius: 8px; padding: 1.5rem; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .stat-card .value { font-size: 2rem; font-weight: 600; color: var(--metro-color); }
+        .stat-card .label { font-size: 0.85rem; color: #666; margin-top: 0.25rem; }
+        .metadata-section { background: white; border-radius: 8px; padding: 1.5rem; margin-top: 2rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .metadata-section h2 { margin: 0 0 1rem 0; font-size: 1.1rem; font-weight: 500; color: #666; border-bottom: 2px solid #eee; padding-bottom: 0.5rem; }
+        .metadata-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+        .metadata-group { min-width: 0; }
+        .metadata-group h3 { margin: 0 0 0.75rem 0; font-size: 0.9rem; font-weight: 600; color: #555; text-transform: uppercase; }
+        .metadata-group dl { margin: 0; display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); gap: 0.25rem 1rem; align-items: start; font-size: 0.85rem; }
+        .metadata-group dt { min-width: 0; color: #888; overflow-wrap: anywhere; }
+        .metadata-group dd { min-width: 0; margin: 0; font-family: 'SF Mono', Monaco, monospace; color: #333; overflow-wrap: anywhere; word-break: break-word; }
+        .notes-section { background: #fffdf4; border: 1px solid #f0e2a2; border-radius: 8px; padding: 1.25rem 1.5rem; margin: 2rem 0; font-size: 0.9rem; line-height: 1.5; }
+        .notes-section h2 { margin: 0 0 0.75rem 0; font-size: 1.1rem; font-weight: 500; color: #665c2c; }
+        .notes-section ul { margin: 0; padding-left: 1.25rem; }
+        .notes-section li + li { margin-top: 0.5rem; }
+        .gc-time { color: #888; font-size: 0.85em; }
+        .stability { display: block; color: #888; font-size: 0.78em; margin-top: 0.2rem; }
+        .sample-panel { border-top: 1px solid #e5e7eb; margin-top: 1.5rem; padding-top: 1.25rem; }
+        .sample-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+        .sample-heading h3 { margin: 0; font-size: 1rem; font-weight: 600; }
+        .sample-description, .sample-note { color: #666; font-size: 0.8rem; line-height: 1.5; }
+        .sample-description { margin: 0.35rem 0 0; }
+        .sample-controls { display: inline-flex; flex-shrink: 0; border: 1px solid #ccd2da; border-radius: 6px; overflow: hidden; }
+        .sample-controls button { border: 0; padding: 0.5rem 0.75rem; background: #fff; color: #536171; font: inherit; font-size: 0.8rem; cursor: pointer; }
+        .sample-controls button + button { border-left: 1px solid #ccd2da; }
+        .sample-controls button[aria-pressed="true"] { background: #263c54; color: #fff; }
+        .sample-controls button:focus-visible { outline: 2px solid #0078C6; outline-offset: -3px; }
+        .sample-chart { height: 240px; margin: 1rem 0 0.5rem; }
+        .sample-note { margin: 0.5rem 0 0; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Metro Build Benchmark Results</h1>
+        <div class="subtitle" id="date"></div>
+    </div>
+    <div class="container">
+        <div class="refs-info" id="refs-info"></div>
+        <div class="versions-section" id="versions"></div>
+        <div class="notes-section">
+            <h2>Notes</h2>
+            <ul>
+                <li>
+                    The Koin benchmarks deserve a couple notes because the work is not exactly like-for-like:
+                    <ul>
+                        <li>Koin's compiler plugin does less work. It aggregates definitions, generates module and factory wiring, and checks for missing dependencies and cycles, but leaves final graph resolution to runtime. Metro, Dagger, and kotlin-inject resolve and validate graphs from their roots and generate static implementations at compile time.</li>
+                        <li>Koin's runtime does more work as a result. The graph work deferred during compilation happens during startup.</li>
+                    </ul>
+                </li>
+                <li>
+                    <strong>Legend</strong>
+                    <ul>
+                        <li><strong>GC</strong> is time spent in garbage collection.</li>
+                        <li><strong>MAD</strong> shows variation around the median.</li>
+                        <li><strong>Half-run drift</strong> compares the first and second halves of the run.</li>
+                        <li><strong>Outliers</strong> are samples more than 20% from the median. All ten samples remain included.</li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+        <div id="benchmarks"></div>
+        <div class="metadata-section" id="metadata"></div>
+    </div>
+<script>
+const benchmarkData =
+{
+  "title": "Build Benchmark Comparison",
+  "date": "2026-12-30T08:15:36-05:00",
+  "moduleCount": 500,
+  "refs": {
+    "ref1": {
+      "label": "HEAD",
+      "commit": "5e01c261f Correct the native init guard's comments and say who may call recordCloseFailure (#3416)",
+      "dirtyDiffFingerprint": "sha256:dc1d0b44f817def96e0e8fe718ec0745b84c1b513385a9d590fcf32638a31d1b"
+    }
+  },
+  "metadata": {
+    "git": {
+      "branch": "main",
+      "sha": "5e01c261f0f39892cacf1a7d6d141c01ac412e70",
+      "shaShort": "5e01c261f",
+      "dirtyDiffFingerprint": "sha256:dc1d0b44f817def96e0e8fe718ec0745b84c1b513385a9d590fcf32638a31d1b"
+    },
+    "versions": {
+      "metro": "1.7.0-SNAPSHOT",
+      "kotlin": "2.4.20",
+      "dagger": "2.61",
+      "ksp": "2.3.16",
+      "kotlinInject": "0.9.0",
+      "anvil": "0.5.4",
+      "kotlinInjectAnvil": "0.1.7",
+      "koin": "4.2.2",
+      "koinCompiler": "1.2.4"
+    },
+    "build": {
+      "gradle": "9.9.4",
+      "gradleProfiler": "Gradle Profiler version 0.26.0",
+      "jdk": "25.0.5.1",
+      "jvmTarget": "11",
+      "kotlinCompilerExecutionStrategy": "in-process"
+    },
+    "workload": {
+      "seed": 0,
+      "fingerprint": "sha256:7b20f05437d03f4742fc1bfa884d66091e025d86651c5f519f4a3f97e28ebdf4",
+      "moduleCount": 500,
+      "modulesByLayer": {
+        "core": 80,
+        "features": 350,
+        "app": 70
+      },
+      "dependencyEdgeCount": 874,
+      "contributionCount": 2756,
+      "contributionsByKind": {
+        "binding": 887,
+        "plugin": 982,
+        "initializer": 887
+      },
+      "subcomponents": {
+        "l1": 7,
+        "l2PerL1": 0,
+        "l3PerL2": 0,
+        "total": 7
+      }
+    },
+    "daggerOptions": {
+      "mapMultibindingDuplicateDetectionFix": "ENABLED (explicit)",
+      "useBindingGraphFix": "ENABLED default",
+      "ignoreProvisionKeyWildcards": "ENABLED default",
+      "validateTransitiveComponentDependencies": "ENABLED default",
+      "strictSuperficialValidation": "ENABLED default",
+      "fullBindingGraphValidation": "NONE default",
+      "fastInit": "DISABLED",
+      "providerMultibindings": false
+    },
+    "system": {
+      "os": "Darwin",
+      "cpu": "Apple M5 Pro",
+      "ram": "64 GB",
+      "daemonJvmArgs": "-Xmx8g -Dfile.encoding=UTF-8 -Duser.country=US -Duser.language=en -Duser.variant -Dfile.encoding=UTF-8 -Dorg.gradle.profiler.scenario=abi_change",
+      "daemonJvmArgsSource": "Gradle Profiler profile.log",
+      "gradleUserHome": "benchmark/tmp/gradle-profiler-home",
+      "minimumIdleCpuPercent": 85,
+      "idleSamplesRequired": 3,
+      "cooldownSeconds": 30
+    },
+    "stability": {
+      "incrementalWarmups": 5,
+      "graphProcessingWarmups": 10,
+      "measuredSamples": 10,
+      "maxRelativeMadPercent": 10,
+      "maxHalfDriftPercent": 10,
+      "outlierThresholdPercent": 20,
+      "maxOutlierCount": 1,
+      "outliersDiscarded": false
+    },
+    "timestamp": "2026-12-30T08:15:30-05:00"
+  },
+  "benchmarks": [
+    {
+      "name": "ABI Change",
+      "key": "abi_change",
+      "results": [
+        {
+          "framework": "Metro",
+          "key": "metro",
+          "ref1": 6349.08,
+          "gc1": 160.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              6621.34,
+              6435.45,
+              6382.64,
+              6224.88,
+              6357.95,
+              6340.21,
+              6253.45,
+              6368.43,
+              6282.51,
+              6190.74
+            ],
+            "medianMs": 6349.08,
+            "relativeMadPercent": 1.2044264680867118,
+            "earlyMedianMs": 6382.64,
+            "lateMedianMs": 6282.51,
+            "halfDriftPercent": 1.5770788838697907,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Dagger (KSP)",
+          "key": "dagger_ksp",
+          "ref1": 15325.635,
+          "gc1": 374.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              15636.64,
+              15569.89,
+              15269.94,
+              15543.46,
+              15082.51,
+              15325.83,
+              15332.76,
+              15250.19,
+              15065.9,
+              15325.44
+            ],
+            "medianMs": 15325.635,
+            "relativeMadPercent": 0.9567955911777835,
+            "earlyMedianMs": 15543.46,
+            "lateMedianMs": 15325.44,
+            "halfDriftPercent": 1.4225837950597062,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Dagger (KAPT)",
+          "key": "dagger_kapt",
+          "ref1": 22387.56,
+          "gc1": 516.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              22544.93,
+              22230.19,
+              23157.7,
+              22868.34,
+              21939.59,
+              21940.64,
+              21036.09,
+              23124.86,
+              22950.9,
+              21994.12
+            ],
+            "medianMs": 22387.559999999998,
+            "relativeMadPercent": 2.0742546306966907,
+            "earlyMedianMs": 22544.93,
+            "lateMedianMs": 21994.12,
+            "halfDriftPercent": 2.4603395814461306,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "kotlin-inject",
+          "key": "kotlin_inject_anvil",
+          "ref1": 9786.96,
+          "gc1": 199.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              10074.39,
+              9842.01,
+              9884.46,
+              9675.63,
+              9739.53,
+              9842.19,
+              9834.39,
+              9738.86,
+              9677.19,
+              9706.56
+            ],
+            "medianMs": 9786.96,
+            "relativeMadPercent": 0.6929117928345525,
+            "earlyMedianMs": 9842.01,
+            "lateMedianMs": 9738.86,
+            "halfDriftPercent": 1.0539534237393393,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Koin",
+          "key": "koin",
+          "ref1": 6903.43,
+          "gc1": 159.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              7219.9,
+              6996.77,
+              6926.06,
+              6952.62,
+              6864.34,
+              6847.95,
+              6955.26,
+              6871.91,
+              6812.23,
+              6880.8
+            ],
+            "medianMs": 6903.43,
+            "relativeMadPercent": 0.7316652736393324,
+            "earlyMedianMs": 6952.62,
+            "lateMedianMs": 6871.91,
+            "halfDriftPercent": 1.1691289692225464,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        }
+      ]
+    },
+    {
+      "name": "Non-ABI Change",
+      "key": "non_abi_change",
+      "results": [
+        {
+          "framework": "Metro",
+          "key": "metro",
+          "ref1": 5080.445,
+          "gc1": 120.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              5253.79,
+              5159.92,
+              5089.82,
+              5119.0,
+              5073.22,
+              5010.92,
+              5087.67,
+              4982.66,
+              5026.24,
+              4984.35
+            ],
+            "medianMs": 5080.445,
+            "relativeMadPercent": 1.21770829130125,
+            "earlyMedianMs": 5119.0,
+            "lateMedianMs": 5010.92,
+            "halfDriftPercent": 2.127372700619728,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Dagger (KSP)",
+          "key": "dagger_ksp",
+          "ref1": 6199.91,
+          "gc1": 139.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              6386.49,
+              6264.37,
+              6191.95,
+              6085.51,
+              6157.55,
+              6156.08,
+              6244.22,
+              6207.87,
+              6141.14,
+              6336.94
+            ],
+            "medianMs": 6199.91,
+            "relativeMadPercent": 0.8313023898734009,
+            "earlyMedianMs": 6191.95,
+            "lateMedianMs": 6207.87,
+            "halfDriftPercent": 0.2567779209698217,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Dagger (KAPT)",
+          "key": "dagger_kapt",
+          "ref1": 10538.43,
+          "gc1": 283.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              10819.17,
+              10816.9,
+              10774.92,
+              10501.6,
+              10558.11,
+              10535.92,
+              10535.65,
+              10534.42,
+              10540.94,
+              10525.1
+            ],
+            "medianMs": 10538.43,
+            "relativeMadPercent": 0.15661725702974835,
+            "earlyMedianMs": 10774.92,
+            "lateMedianMs": 10535.65,
+            "halfDriftPercent": 2.2704520502579646,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "kotlin-inject",
+          "key": "kotlin_inject_anvil",
+          "ref1": 5775.99,
+          "gc1": 134.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              5996.31,
+              5953.8,
+              5829.71,
+              5824.17,
+              5744.4,
+              5765.64,
+              5750.91,
+              5786.34,
+              5649.25,
+              5755.92
+            ],
+            "medianMs": 5775.99,
+            "relativeMadPercent": 0.6905309739109697,
+            "earlyMedianMs": 5829.71,
+            "lateMedianMs": 5755.92,
+            "halfDriftPercent": 1.2775299126210393,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Koin",
+          "key": "koin",
+          "ref1": 5979.155,
+          "gc1": 131.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              6297.62,
+              6268.83,
+              6083.6,
+              5990.68,
+              5992.57,
+              5967.63,
+              5874.38,
+              5957.28,
+              5850.46,
+              5858.48
+            ],
+            "medianMs": 5979.155000000001,
+            "relativeMadPercent": 1.7495783267033573,
+            "earlyMedianMs": 6083.6,
+            "lateMedianMs": 5874.38,
+            "halfDriftPercent": 3.4991566534067147,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        }
+      ]
+    },
+    {
+      "name": "Plain Kotlin ABI",
+      "key": "plain_abi_change",
+      "results": [
+        {
+          "framework": "Metro",
+          "key": "metro",
+          "ref1": 6420.89,
+          "gc1": 151.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              6732.07,
+              6410.12,
+              6477.69,
+              6335.97,
+              6431.66,
+              6503.89,
+              6387.91,
+              6401.1,
+              6494.6,
+              6372.1
+            ],
+            "medianMs": 6420.889999999999,
+            "relativeMadPercent": 0.8222380386519568,
+            "earlyMedianMs": 6431.66,
+            "lateMedianMs": 6401.1,
+            "halfDriftPercent": 0.47594648093955033,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Dagger (KSP)",
+          "key": "dagger_ksp",
+          "ref1": 14959.555,
+          "gc1": 331.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              14875.58,
+              15039.01,
+              15065.33,
+              15293.5,
+              14730.68,
+              15010.38,
+              14942.39,
+              14811.67,
+              14976.72,
+              14898.61
+            ],
+            "medianMs": 14959.555,
+            "relativeMadPercent": 0.5462395104667227,
+            "earlyMedianMs": 15039.01,
+            "lateMedianMs": 14942.39,
+            "halfDriftPercent": 0.6458748271589684,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Dagger (KAPT)",
+          "key": "dagger_kapt",
+          "ref1": 22075.975,
+          "gc1": 518.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              22074.58,
+              22383.67,
+              21514.92,
+              21532.95,
+              21658.07,
+              22137.49,
+              22398.36,
+              22291.63,
+              21818.77,
+              22077.37
+            ],
+            "medianMs": 22075.975,
+            "relativeMadPercent": 1.2794451887175942,
+            "earlyMedianMs": 21658.07,
+            "lateMedianMs": 22137.49,
+            "halfDriftPercent": 2.1716821114356306,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "kotlin-inject",
+          "key": "kotlin_inject_anvil",
+          "ref1": 9885.82,
+          "gc1": 210.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              10513.94,
+              10384.84,
+              9818.13,
+              9946.94,
+              9768.9,
+              10159.2,
+              9698.13,
+              9824.7,
+              10059.5,
+              9658.26
+            ],
+            "medianMs": 9885.82,
+            "relativeMadPercent": 1.8277188943355271,
+            "earlyMedianMs": 9946.94,
+            "lateMedianMs": 9824.7,
+            "halfDriftPercent": 1.2365185690210807,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Koin",
+          "key": "koin",
+          "ref1": 7122.49,
+          "gc1": 151.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              7251.9,
+              7158.4,
+              7098.01,
+              6996.0,
+              7007.72,
+              6966.71,
+              7176.91,
+              7105.96,
+              7139.39,
+              7139.02
+            ],
+            "medianMs": 7122.49,
+            "relativeMadPercent": 0.6341181244199706,
+            "earlyMedianMs": 7098.01,
+            "lateMedianMs": 7139.02,
+            "halfDriftPercent": 0.5757817841794123,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        }
+      ]
+    },
+    {
+      "name": "Plain Kotlin Non-ABI",
+      "key": "plain_non_abi_change",
+      "results": [
+        {
+          "framework": "Metro",
+          "key": "metro",
+          "ref1": 4957.505,
+          "gc1": 126.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              5199.08,
+              5044.64,
+              5024.12,
+              4957.18,
+              4933.83,
+              4882.43,
+              4904.09,
+              4957.83,
+              4962.12,
+              4930.43
+            ],
+            "medianMs": 4957.505,
+            "relativeMadPercent": 0.8117994838129238,
+            "earlyMedianMs": 5024.12,
+            "lateMedianMs": 4930.43,
+            "halfDriftPercent": 1.8898619365991483,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Dagger (KSP)",
+          "key": "dagger_ksp",
+          "ref1": 5944.175,
+          "gc1": 152.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              6227.27,
+              6001.49,
+              5924.29,
+              5957.56,
+              5821.35,
+              5930.79,
+              5834.23,
+              5986.59,
+              5895.8,
+              5993.02
+            ],
+            "medianMs": 5944.175,
+            "relativeMadPercent": 0.8177753851459644,
+            "earlyMedianMs": 5957.56,
+            "lateMedianMs": 5930.79,
+            "halfDriftPercent": 0.4503568619699191,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Dagger (KAPT)",
+          "key": "dagger_kapt",
+          "ref1": 11224.985,
+          "gc1": 268.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              11445.71,
+              11234.08,
+              11272.35,
+              11203.01,
+              11095.65,
+              11215.89,
+              11127.44,
+              11283.82,
+              11605.76,
+              11115.64
+            ],
+            "medianMs": 11224.985,
+            "relativeMadPercent": 0.6965710867319609,
+            "earlyMedianMs": 11234.08,
+            "lateMedianMs": 11215.89,
+            "halfDriftPercent": 0.16204921431966732,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "kotlin-inject",
+          "key": "kotlin_inject_anvil",
+          "ref1": 5719.71,
+          "gc1": 141.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              5992.22,
+              5843.18,
+              5710.65,
+              5808.55,
+              5728.77,
+              5709.31,
+              5735.69,
+              5663.88,
+              5701.02,
+              5640.29
+            ],
+            "medianMs": 5719.71,
+            "relativeMadPercent": 0.651431628526617,
+            "earlyMedianMs": 5808.55,
+            "lateMedianMs": 5701.02,
+            "halfDriftPercent": 1.87999041909467,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Koin",
+          "key": "koin",
+          "ref1": 6016.785,
+          "gc1": 128.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              6186.93,
+              6173.3,
+              6047.58,
+              5992.78,
+              6025.79,
+              6007.78,
+              5966.01,
+              6041.29,
+              5882.23,
+              5990.75
+            ],
+            "medianMs": 6016.785,
+            "relativeMadPercent": 0.47226217988510416,
+            "earlyMedianMs": 6047.58,
+            "lateMedianMs": 5990.75,
+            "halfDriftPercent": 0.9445243597702083,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        }
+      ]
+    },
+    {
+      "name": "Graph Processing",
+      "key": "raw_compilation",
+      "results": [
+        {
+          "framework": "Metro",
+          "key": "metro",
+          "ref1": 7468.255,
+          "gc1": 170.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              7520.41,
+              7550.13,
+              7639.56,
+              7534.98,
+              7424.88,
+              7511.63,
+              7409.38,
+              7359.47,
+              7334.04,
+              7348.32
+            ],
+            "medianMs": 7468.255,
+            "relativeMadPercent": 0.9948776521422974,
+            "earlyMedianMs": 7534.98,
+            "lateMedianMs": 7359.47,
+            "halfDriftPercent": 2.3500804404777194,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Dagger (KSP)",
+          "key": "dagger_ksp",
+          "ref1": 17427.76,
+          "gc1": 361.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              17404.79,
+              17440.71,
+              17606.58,
+              16141.61,
+              17414.81,
+              16405.93,
+              16293.71,
+              17550.29,
+              17776.81,
+              17949.5
+            ],
+            "medianMs": 17427.760000000002,
+            "relativeMadPercent": 1.514451656437772,
+            "earlyMedianMs": 17414.81,
+            "lateMedianMs": 17550.29,
+            "halfDriftPercent": 0.7773804550900377,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Dagger (KAPT)",
+          "key": "dagger_kapt",
+          "ref1": 17078.17,
+          "gc1": 357.5,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              12890.16,
+              15897.23,
+              17246.06,
+              16069.99,
+              16984.8,
+              17281.43,
+              17249.32,
+              16419.69,
+              17354.01,
+              17171.54
+            ],
+            "medianMs": 17078.17,
+            "relativeMadPercent": 1.4026678502439145,
+            "earlyMedianMs": 16069.99,
+            "lateMedianMs": 17249.32,
+            "halfDriftPercent": 6.905482261858268,
+            "outlierCount": 1,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "kotlin-inject",
+          "key": "kotlin_inject_anvil",
+          "ref1": 20826.74,
+          "gc1": 320.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              20820.72,
+              20832.76,
+              20774.51,
+              19997.78,
+              20139.56,
+              21000.4,
+              20844.51,
+              20732.62,
+              22327.25,
+              21697.64
+            ],
+            "medianMs": 20826.739999999998,
+            "relativeMadPercent": 0.6428754572247085,
+            "earlyMedianMs": 20774.51,
+            "lateMedianMs": 21000.4,
+            "halfDriftPercent": 1.084615259037195,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        },
+        {
+          "framework": "Koin",
+          "key": "koin",
+          "ref1": 5884.725,
+          "gc1": 119.0,
+          "stability1": {
+            "status": "pass",
+            "reason": null,
+            "sampleCount": 10,
+            "samplesMs": [
+              5918.77,
+              5909.08,
+              5963.11,
+              5890.91,
+              5865.23,
+              5893.84,
+              5878.54,
+              5800.86,
+              5839.45,
+              5766.37
+            ],
+            "medianMs": 5884.725,
+            "relativeMadPercent": 0.4961999073873429,
+            "earlyMedianMs": 5909.08,
+            "lateMedianMs": 5839.45,
+            "halfDriftPercent": 1.183232861348663,
+            "outlierCount": 0,
+            "limits": {
+              "expectedSamples": 10,
+              "maxRelativeMadPercent": 10.0,
+              "maxHalfDriftPercent": 10.0,
+              "outlierThresholdPercent": 20.0,
+              "maxOutlierCount": 1
+            }
+          },
+          "ref2": null,
+          "gc2": null,
+          "stability2": null
+        }
+      ]
+    }
+  ]
+}
+;
+const colors = { 'control': '#607D8B', 'metro': '#4CAF50', 'metro_noop': '#795548', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
+const displayNames = { 'control': 'Control', 'metro': 'Metro', 'metro_noop': 'Metro-NOOP', 'dagger_ksp': 'Dagger (KSP)', 'dagger_kapt': 'Dagger (KAPT)', 'kotlin_inject_anvil': 'kotlin-inject', 'koin': 'Koin' };
+const benchmarkDescriptions = {
+    'abi_change': 'Lower is better. Measures recompilation after a public API change in a shared module.',
+    'non_abi_change': 'Lower is better. Measures recompilation after an implementation-only change in a shared module.',
+    'plain_abi_change': 'Lower is better. Measures a public API change in shared code that does not use dependency injection.',
+    'plain_non_abi_change': 'Lower is better. Measures an implementation-only change in shared code that does not use dependency injection.',
+    'raw_compilation': 'Lower is better. Measures the top-level graph or container processing task.',
+};
+
+// State for selectable baseline
+const firstBenchmarkResults = benchmarkData.benchmarks[0]?.results || [];
+const defaultBaselineResult = firstBenchmarkResults.find(result => result.key === 'metro' && result.ref1 !== null)
+    || firstBenchmarkResults.find(result => result.key === 'control' && result.ref1 !== null)
+    || firstBenchmarkResults.find(result => result.ref1 !== null);
+let selectedBaseline = defaultBaselineResult?.key;
+document.documentElement.style.setProperty('--baseline-color', colors[selectedBaseline] || '#888');
+
+function formatTime(ms) {
+    if (ms === null || ms === undefined) return '—';
+    return (ms / 1000).toFixed(1) + 's';
+}
+
+function formatGcTime(ms) {
+    if (ms === null || ms === undefined) return '';
+    return (ms / 1000).toFixed(2) + 's';
+}
+
+function formatTimeWithGc(time, gc, stability) {
+    if (time === null || time === undefined) return '—';
+    let result = formatTime(time);
+    if (gc !== null && gc !== undefined) {
+        result += ` <span class="gc-time">(gc: ${formatGcTime(gc)})</span>`;
+    }
+    if (stability) {
+        result += `<span class="stability">MAD ${stability.relativeMadPercent.toFixed(1)}% · half-run drift ${stability.halfDriftPercent.toFixed(1)}% · outliers ${stability.outlierCount}</span>`;
+    }
+    return result;
+}
+
+// Calculate percentage difference vs baseline: (value - baseline) / baseline * 100
+// e.g., 30s vs 24s baseline = (30-24)/24*100 = +25%
+function calculateVsBaseline(value, baselineValue) {
+    if (!value || !baselineValue) return { text: '—', class: '' };
+    if (value === baselineValue) return { text: 'baseline', class: 'baseline' };
+    const pct = ((value - baselineValue) / baselineValue * 100).toFixed(1);
+    const mult = (value / baselineValue).toFixed(2);
+    if (pct < 0) {
+        return { text: `${pct}% (${mult}x)`, class: 'faster' };
+    }
+    return { text: `+${pct}% (${mult}x)`, class: 'slower' };
+}
+
+function calculateDiff(newVal, oldVal) {
+    if (!newVal || !oldVal) return { text: '—', class: 'neutral' };
+    const pct = ((newVal - oldVal) / oldVal * 100).toFixed(2);
+    if (Math.abs(pct) < 0.01) return { text: '+0.00%', class: 'neutral' };
+    const prefix = pct > 0 ? '+' : '';
+    return { text: `${prefix}${pct}%`, class: pct > 0 ? 'positive' : 'negative' };
+}
+
+function displayMetroVersion(version) {
+    return version?.replace(/-SNAPSHOT$/, '') || '—';
+}
+
+function renderVersions() {
+    const container = document.getElementById('versions');
+    const m = benchmarkData.metadata;
+    if (!m) { container.style.display = 'none'; return; }
+    const items = [
+        ['Metro', displayMetroVersion(m.versions?.metro)],
+        ['Kotlin', m.versions?.kotlin],
+        ['Dagger', m.versions?.dagger],
+        ['KSP', m.versions?.ksp],
+        ['Anvil', m.versions?.anvil],
+        ['kotlin-inject', m.versions?.kotlinInject],
+        ['kotlin-inject-anvil', m.versions?.kotlinInjectAnvil],
+        ['Koin', m.versions?.koin],
+        ['Koin Compiler', m.versions?.koinCompiler],
+        ['Gradle', m.build?.gradle],
+        ['Gradle Profiler', m.build?.gradleProfiler?.replace(/^Gradle Profiler version\s+/, '')],
+        ['JDK', m.build?.jdk],
+        ['JVM Target', m.build?.jvmTarget],
+    ];
+    container.innerHTML = `
+        <h2>Versions</h2>
+        <div class="versions-grid">${items.map(([label, value]) => `<div class="version-item"><span class="label">${label}</span><span class="value">${value || '—'}</span></div>`).join('')}</div>
+        <p>See the <a href="#build-environment">full build environment and workload</a> at the bottom of the report.</p>`;
+}
+
+function formatCommit(commit) {
+    if (!commit) return 'unknown';
+    const [sha, ...subjectParts] = commit.split(' ');
+    if (!/^[0-9a-f]{7,40}$/i.test(sha)) return commit;
+    let subjectText = subjectParts.join(' ');
+    const recordedMetroVersion = benchmarkData.metadata?.versions?.metro;
+    if (recordedMetroVersion) {
+        subjectText = subjectText.replaceAll(recordedMetroVersion, displayMetroVersion(recordedMetroVersion));
+    }
+    const subject = subjectText ? ` ${subjectText}` : '';
+    return `<a href="https://github.com/ZacSweers/metro/commit/${sha}">${sha}</a>${subject}`;
+}
+
+function renderRefsInfo() {
+    const container = document.getElementById('refs-info');
+    let html = '';
+    if (benchmarkData.refs.ref1 && !benchmarkData.refs.ref2) {
+        html += `<div class="ref-card baseline"><h3>Source</h3><div class="ref-name">Metro ${frameworkVersion('metro')}</div><div class="commit">${formatCommit(benchmarkData.refs.ref1.commit)}</div></div>`;
+    } else if (benchmarkData.refs.ref1) {
+        html += `<div class="ref-card baseline"><h3>Baseline (ref1)</h3><div class="ref-name">${benchmarkData.refs.ref1.label}</div><div class="commit">${formatCommit(benchmarkData.refs.ref1.commit)}</div></div>`;
+    }
+    if (benchmarkData.refs.ref2) {
+        html += `<div class="ref-card comparison"><h3>Comparison (ref2)</h3><div class="ref-name">${benchmarkData.refs.ref2.label}</div><div class="commit">${formatCommit(benchmarkData.refs.ref2.commit)}</div></div>`;
+    }
+    container.innerHTML = html;
+}
+
+function renderSummaryStats() {
+    const container = document.getElementById('summary-stats');
+    let totalSpeedup = { dagger_ksp: 0, dagger_kapt: 0, kotlin_inject_anvil: 0, koin: 0 };
+    let counts = { dagger_ksp: 0, dagger_kapt: 0, kotlin_inject_anvil: 0, koin: 0 };
+    benchmarkData.benchmarks.forEach(benchmark => {
+        const metroResult = benchmark.results.find(r => r.key === 'metro');
+        if (!metroResult || !metroResult.ref1) return;
+        benchmark.results.forEach(result => {
+            if (result.key !== 'metro' && result.ref1) {
+                totalSpeedup[result.key] += result.ref1 / metroResult.ref1;
+                counts[result.key]++;
+            }
+        });
+    });
+    let html = '';
+    const names = { 'dagger_ksp': 'Dagger (KSP)', 'dagger_kapt': 'Dagger (KAPT)', 'kotlin_inject_anvil': 'kotlin-inject', 'koin': 'Koin' };
+    Object.keys(totalSpeedup).forEach(key => {
+        if (counts[key] > 0) {
+            const avgSpeedup = (totalSpeedup[key] / counts[key]).toFixed(1);
+            html += `<div class="stat-card"><div class="value">${avgSpeedup}x</div><div class="label">faster than ${names[key]}</div></div>`;
+        }
+    });
+    container.innerHTML = html;
+}
+
+function getBaselineLabel() {
+    const result = benchmarkData.benchmarks[0]?.results.find(r => r.key === selectedBaseline);
+    return result?.framework || 'Baseline';
+}
+
+function frameworkVersion(key) {
+    const versions = benchmarkData.metadata?.versions || {};
+    switch (key) {
+        case 'control':
+            return versions.kotlin ? `Kotlin ${versions.kotlin}` : '—';
+        case 'metro':
+            return displayMetroVersion(versions.metro);
+        case 'dagger_ksp':
+            if (versions.dagger && versions.ksp) {
+                return `${versions.dagger} / KSP ${versions.ksp}`;
+            }
+            return versions.dagger || (versions.ksp ? `KSP ${versions.ksp}` : '—');
+        case 'dagger_kapt':
+            return versions.dagger || '—';
+        case 'kotlin_inject_anvil':
+            const kotlinInjectVersions = [];
+            if (versions.kotlinInject) kotlinInjectVersions.push(versions.kotlinInject);
+            if (versions.kotlinInjectAnvil) kotlinInjectVersions.push(`anvil ${versions.kotlinInjectAnvil}`);
+            if (versions.ksp) kotlinInjectVersions.push(`KSP ${versions.ksp}`);
+            return kotlinInjectVersions.join(' / ') || '—';
+        case 'koin':
+            if (versions.koin && versions.koinCompiler) {
+                return `${versions.koin} / compiler ${versions.koinCompiler}`;
+            }
+            return versions.koin || versions.koinCompiler || '—';
+        default:
+            return '—';
+    }
+}
+
+// Each series owns its median and preserves the recorded measurement order.
+function getSampleSeries(benchmark) {
+    const series = [];
+    for (const result of benchmark.results) {
+        for (const ref of [1, 2]) {
+            const reference = benchmarkData.refs[`ref${ref}`];
+            const samples = result[`stability${ref}`]?.samplesMs;
+            const validSamples = Array.isArray(samples) && samples.length > 0
+                && samples.every(value => Number.isFinite(value) && value > 0);
+            if (!reference || !validSamples) {
+                continue;
+            }
+            // Sorting a copy keeps chronological samples intact for plotting and tooltips.
+            const sorted = [...samples].sort((a, b) => a - b);
+            const middle = Math.floor(sorted.length / 2);
+            const median = sorted.length % 2 === 0
+                ? (sorted[middle - 1] + sorted[middle]) / 2 : sorted[middle];
+            series.push({
+                label: benchmarkData.refs.ref2 ? `${result.framework} · ${reference.label}` : result.framework,
+                samples, median, color: colors[result.key] || '#607D8B', ref,
+            });
+        }
+    }
+    return series;
+}
+
+// Older reports with no measured samples keep their existing summary charts.
+function renderSamplePanel(benchmark, idx) {
+    if (!getSampleSeries(benchmark).length) {
+        return '';
+    }
+    return `<section class="sample-panel" id="samples-${idx}" aria-labelledby="sample-title-${idx}">
+        <div class="sample-heading">
+            <div><h3 id="sample-title-${idx}">Iteration times</h3>
+                <p class="sample-description">Each line follows one framework’s measured builds after warm-up.</p></div>
+            <div class="sample-controls" role="group" aria-label="${benchmark.name} chart view">
+                <button type="button" data-view="seconds" aria-pressed="true" onclick="setSampleView(${idx}, 'seconds')">Iteration times</button>
+                <button type="button" data-view="relative" aria-pressed="false" onclick="setSampleView(${idx}, 'relative')">Stability</button>
+            </div>
+        </div>
+        <p class="sample-note" id="sample-scale-note-${idx}" aria-live="polite"></p>
+        <div class="chart-container sample-chart"><canvas id="sample-chart-${idx}" role="img"></canvas></div>
+        <p class="sample-note">Build numbers show order within each run. Frameworks were measured separately. Click a legend label to hide a line.</p>
+    </section>`;
+}
+
+function formatSamplePercent(value) {
+    const rounded = Number(value.toFixed(1));
+    return `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)}%`;
+}
+
+const sampleCharts = [];
+
+// Switching views updates the title and chart in place so hidden framework lines stay hidden.
+function setSampleView(idx, view) {
+    const chart = sampleCharts[idx];
+    const relative = view === 'relative';
+    chart.data.datasets.forEach(dataset => {
+        dataset.data = dataset.samples.map(value => relative
+            ? (value / dataset.sampleMedian - 1) * 100 : value / 1000);
+    });
+    chart.options.scales.y.title.text = relative ? 'Deviation from own median (%)' : 'Time (seconds)';
+    chart.options.scales.y.ticks.callback = value => relative ? formatSamplePercent(value) : `${value}s`;
+    const note = relative
+        ? '0% is each line’s own median. A downward slope means later builds took less time.'
+        : 'Elapsed time for every measured build. Lower is faster.';
+    document.getElementById(`sample-title-${idx}`).textContent = relative ? 'Run stability' : 'Iteration times';
+    document.getElementById(`sample-scale-note-${idx}`).textContent = note;
+    document.getElementById(`sample-chart-${idx}`).setAttribute('aria-label', `${benchmarkData.benchmarks[idx].name}: measured build sequence. ${note}`);
+    document.querySelectorAll(`#samples-${idx} [data-view]`).forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.view === view));
+    });
+    chart.update('none');
+}
+
+// Every valid raw sample remains visible, including outliers and unequal series lengths.
+function renderSampleChart(benchmark, idx) {
+    const series = getSampleSeries(benchmark);
+    if (!series.length) {
+        return;
+    }
+    const count = Math.max(...series.map(item => item.samples.length));
+    sampleCharts[idx] = new Chart(document.getElementById(`sample-chart-${idx}`), {
+        type: 'line',
+        data: {
+            labels: Array.from({ length: count }, (_, index) => index + 1),
+            datasets: series.map(item => ({
+                label: item.label, samples: item.samples, sampleMedian: item.median, data: [],
+                borderColor: item.color, backgroundColor: item.color, borderWidth: 2,
+                borderDash: item.ref === 2 ? [5, 4] : [], pointStyle: item.ref === 2 ? 'rect' : 'circle',
+                pointRadius: 3, pointHoverRadius: 5, tension: 0, fill: false, spanGaps: false,
+            })),
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false, animation: false,
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: { position: 'bottom', labels: { boxWidth: 16, boxHeight: 3, padding: 16 } },
+                tooltip: { callbacks: {
+                    title: items => `Measured build ${items[0].label}`,
+                    label: context => {
+                        const sample = context.dataset.samples[context.dataIndex];
+                        const deviation = (sample / context.dataset.sampleMedian - 1) * 100;
+                        return `${context.dataset.label}: ${(sample / 1000).toFixed(3)}s (${formatSamplePercent(deviation)} from its median)`;
+                    },
+                } },
+            },
+            scales: {
+                x: { title: { display: true, text: 'Measured build' }, grid: { display: false }, ticks: { precision: 0 } },
+                y: {
+                    beginAtZero: true, title: { display: true, text: '' }, ticks: {},
+                    grid: { color: context => context.tick.value === 0 ? '#8492a3' : '#edf0f3' },
+                },
+            },
+        },
+    });
+    setSampleView(idx, 'seconds');
+}
+
+function renderBenchmarks() {
+    const container = document.getElementById('benchmarks');
+    const isComparison = Boolean(benchmarkData.refs.ref2);
+    let html = '';
+    benchmarkData.benchmarks.forEach((benchmark, idx) => {
+        html += `<div class="benchmark-section"><h2>${benchmark.name}</h2>
+            <div class="chart-hint">${benchmarkDescriptions[benchmark.key] || 'Lower is better.'}</div>
+            <div class="legend">${benchmark.results.map(r => `<div class="legend-item"><div class="legend-color" style="background: ${colors[r.key]}"></div><span>${r.framework}</span></div>`).join('')}</div>
+            <div class="chart-container"><canvas id="chart-${idx}"></canvas></div>
+            <table><thead><tr><th></th><th>Framework</th>${isComparison
+                ? `<th class="numeric">${benchmarkData.refs.ref1.label}</th><th class="numeric">vs <span class="baseline-header">${getBaselineLabel()}</span></th><th class="numeric">${benchmarkData.refs.ref2.label}</th><th class="numeric">vs <span class="baseline-header">${getBaselineLabel()}</span></th><th class="numeric">Difference</th>`
+                : `<th class="numeric">Time</th><th class="numeric">vs <span class="baseline-header">${getBaselineLabel()}</span></th>`}
+            </tr></thead><tbody id="table-${idx}"></tbody></table>
+            ${renderSamplePanel(benchmark, idx)}</div>`;
+    });
+    container.innerHTML = html;
+    benchmarkData.benchmarks.forEach((benchmark, idx) => {
+        renderChart(benchmark, idx);
+        renderTable(benchmark, idx);
+        renderSampleChart(benchmark, idx);
+    });
+}
+
+const charts = [];
+function renderChart(benchmark, idx) {
+    const ctx = document.getElementById(`chart-${idx}`).getContext('2d');
+    const isComparison = Boolean(benchmarkData.refs.ref2);
+    const labels = [], ref1Data = [], ref2Data = [], backgroundColors = [];
+    benchmark.results.forEach(result => {
+        labels.push(result.framework);
+        ref1Data.push(result.ref1 ? result.ref1 / 1000 : 0);
+        ref2Data.push(result.ref2 ? result.ref2 / 1000 : 0);
+        backgroundColors.push(colors[result.key]);
+    });
+    const datasets = [];
+    if (benchmarkData.refs.ref1) datasets.push({ label: benchmarkData.refs.ref1.label, data: ref1Data, backgroundColor: backgroundColors.map(c => c + 'CC'), borderColor: backgroundColors, borderWidth: 2 });
+    if (benchmarkData.refs.ref2) datasets.push({ label: benchmarkData.refs.ref2.label, data: ref2Data, backgroundColor: backgroundColors.map(c => c + '66'), borderColor: backgroundColors, borderWidth: 2, borderDash: [5, 5] });
+    charts[idx] = new Chart(ctx, { type: 'bar', data: { labels, datasets }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: datasets.length > 1 }, tooltip: { callbacks: { label: ctx => {
+        const label = isComparison ? ctx.dataset.label : benchmark.results[ctx.dataIndex].framework;
+        return label + ': ' + ctx.raw.toFixed(1) + 's';
+    } } } }, scales: { y: { beginAtZero: true, title: { display: true, text: 'Time (seconds)' } } } } });
+}
+
+function renderTable(benchmark, idx) {
+    const tbody = document.getElementById(`table-${idx}`);
+    const isComparison = Boolean(benchmarkData.refs.ref2);
+    const baselineRef1 = benchmark.results.find(r => r.key === selectedBaseline)?.ref1;
+    const baselineRef2 = benchmark.results.find(r => r.key === selectedBaseline)?.ref2;
+    let html = '';
+    benchmark.results.forEach(result => {
+        const isBaseline = result.key === selectedBaseline;
+        const vsBaseline1 = calculateVsBaseline(result.ref1, baselineRef1);
+        const vsBaseline2 = calculateVsBaseline(result.ref2, baselineRef2);
+        const diff = calculateDiff(result.ref2, result.ref1);
+        html += `<tr class="${isBaseline ? 'baseline-row' : ''}" data-key="${result.key}">
+            <td class="baseline-select" onclick="setBaseline('${result.key}')"><span class="baseline-radio ${isBaseline ? 'selected' : ''}"></span></td>
+            <td class="framework" style="color: ${colors[result.key]}">${result.framework}</td>
+            ${isComparison
+                ? `<td class="numeric">${result.ref1 ? formatTimeWithGc(result.ref1, result.gc1, result.stability1) : '<span class="no-data">N/A</span>'}</td><td class="numeric vs-baseline ${vsBaseline1.class}">${vsBaseline1.text}</td><td class="numeric">${result.ref2 ? formatTimeWithGc(result.ref2, result.gc2, result.stability2) : '<span class="no-data">(not run)</span>'}</td><td class="numeric vs-baseline ${vsBaseline2.class}">${vsBaseline2.text}</td><td class="numeric diff ${diff.class}">${diff.text}</td>`
+                : `<td class="numeric">${result.ref1 ? formatTimeWithGc(result.ref1, result.gc1, result.stability1) : '<span class="no-data">N/A</span>'}</td><td class="numeric vs-baseline ${vsBaseline1.class}">${vsBaseline1.text}</td>`}</tr>`;
+    });
+    tbody.innerHTML = html;
+}
+
+function setBaseline(key) {
+    selectedBaseline = key;
+    document.documentElement.style.setProperty('--baseline-color', colors[key] || '#888');
+    // Update all tables
+    benchmarkData.benchmarks.forEach((benchmark, idx) => { renderTable(benchmark, idx); });
+    // Update header labels
+    document.querySelectorAll('.baseline-header').forEach(el => { el.textContent = getBaselineLabel(); });
+}
+
+function renderMetadata() {
+    const container = document.getElementById('metadata');
+    if (!benchmarkData.metadata) { container.style.display = 'none'; return; }
+    const m = benchmarkData.metadata;
+    container.innerHTML = `
+        <h2 id="build-environment">Build Environment and Workload</h2>
+        <div class="metadata-grid">
+            <div class="metadata-group">
+                <h3>Generated Workload</h3>
+                <dl>
+                    <dt>Seed</dt><dd>${m.workload?.seed ?? '—'}</dd>
+                    <dt>Fingerprint</dt><dd>${m.workload?.fingerprint || '—'}</dd>
+                    <dt>Modules</dt><dd>${m.workload?.moduleCount ?? '—'} total (${m.workload?.modulesByLayer?.core ?? '—'} core, ${m.workload?.modulesByLayer?.features ?? '—'} feature, ${m.workload?.modulesByLayer?.app ?? '—'} app)</dd>
+                    <dt>Dependency edges</dt><dd>${m.workload?.dependencyEdgeCount ?? '—'}</dd>
+                    <dt>Contributions</dt><dd>${m.workload?.contributionCount ?? '—'} total (${m.workload?.contributionsByKind?.binding ?? '—'} bindings, ${m.workload?.contributionsByKind?.plugin ?? '—'} plugins, ${m.workload?.contributionsByKind?.initializer ?? '—'} initializers)</dd>
+                    <dt>Subcomponents</dt><dd>${m.workload?.subcomponents?.total ?? '—'} total (L1 ${m.workload?.subcomponents?.l1 ?? '—'}, L2/L1 ${m.workload?.subcomponents?.l2PerL1 ?? '—'}, L3/L2 ${m.workload?.subcomponents?.l3PerL2 ?? '—'})</dd>
+                </dl>
+            </div>
+            <div class="metadata-group">
+                <h3>Library Versions</h3>
+                <dl>
+                    <dt>Metro</dt><dd>${displayMetroVersion(m.versions?.metro)}</dd>
+                    <dt>Kotlin</dt><dd>${m.versions?.kotlin || '—'}</dd>
+                    <dt>Dagger</dt><dd>${m.versions?.dagger || '—'}</dd>
+                    <dt>KSP</dt><dd>${m.versions?.ksp || '—'}</dd>
+                    <dt>kotlin-inject</dt><dd>${m.versions?.kotlinInject || '—'}</dd>
+                    <dt>Anvil</dt><dd>${m.versions?.anvil || '—'}</dd>
+                    <dt>kotlin-inject-anvil</dt><dd>${m.versions?.kotlinInjectAnvil || '—'}</dd>
+                    <dt>Koin</dt><dd>${m.versions?.koin || '—'}</dd>
+                    <dt>Koin Compiler</dt><dd>${m.versions?.koinCompiler || '—'}</dd>
+                </dl>
+            </div>
+            <div class="metadata-group">
+                <h3>Build Tools</h3>
+                <dl>
+                    <dt>Gradle</dt><dd>${m.build?.gradle || '—'}</dd>
+                    <dt>Gradle Profiler</dt><dd>${m.build?.gradleProfiler || '—'}</dd>
+                    <dt>JDK</dt><dd>${m.build?.jdk || '—'}</dd>
+                    <dt>JVM Target</dt><dd>${m.build?.jvmTarget || '—'}</dd>
+                    <dt>Kotlin Compiler Execution</dt><dd>${m.build?.kotlinCompilerExecutionStrategy || '—'}</dd>
+                </dl>
+            </div>
+            <div class="metadata-group">
+                <h3>System</h3>
+                <dl>
+                    <dt>OS</dt><dd>${m.system?.os || '—'}</dd>
+                    <dt>CPU</dt><dd>${m.system?.cpu || '—'}</dd>
+                    <dt>RAM</dt><dd>${m.system?.ram || '—'}</dd>
+                    <dt>Daemon JVM Args</dt><dd>${m.system?.daemonJvmArgs || '—'}</dd>
+                    <dt>JVM Args Source</dt><dd>${m.system?.daemonJvmArgsSource || '—'}</dd>
+                    <dt>Gradle User Home</dt><dd>${m.system?.gradleUserHome || '—'}</dd>
+                    <dt>Minimum CPU Idle</dt><dd>${m.system?.minimumIdleCpuPercent ?? '—'}%</dd>
+                    <dt>Stable Idle Samples</dt><dd>${m.system?.idleSamplesRequired ?? '—'}</dd>
+                    <dt>Iteration Cooldown</dt><dd>${m.system?.cooldownSeconds ?? '—'} seconds</dd>
+                    <dt>Incremental Warmups</dt><dd>${m.stability?.incrementalWarmups ?? '—'}</dd>
+                    <dt>Graph Processing Warmups</dt><dd>${m.stability?.graphProcessingWarmups ?? '—'}</dd>
+                    <dt>Measured Samples</dt><dd>${m.stability?.measuredSamples ?? '—'}</dd>
+                    <dt>Maximum Relative MAD</dt><dd>${m.stability?.maxRelativeMadPercent ?? '—'}%</dd>
+                    <dt>Maximum Half-Run Drift</dt><dd>${m.stability?.maxHalfDriftPercent ?? '—'}%</dd>
+                    <dt>Outlier Threshold</dt><dd>${m.stability?.outlierThresholdPercent ?? '—'}%</dd>
+                    <dt>Maximum Outlier Count</dt><dd>${m.stability?.maxOutlierCount ?? '—'}</dd>
+                    <dt>Outliers Discarded</dt><dd>${m.stability?.outliersDiscarded === false ? 'No' : '—'}</dd>
+                </dl>
+            </div>
+            <div class="metadata-group">
+                <h3>Dagger Options (KSP and KAPT)</h3>
+                <dl>
+                    <dt>mapMultibindingDuplicateDetectionFix</dt><dd>${m.daggerOptions?.mapMultibindingDuplicateDetectionFix || '—'}</dd>
+                    <dt>useBindingGraphFix</dt><dd>${m.daggerOptions?.useBindingGraphFix || '—'}</dd>
+                    <dt>ignoreProvisionKeyWildcards</dt><dd>${m.daggerOptions?.ignoreProvisionKeyWildcards || '—'}</dd>
+                    <dt>validateTransitiveComponentDependencies</dt><dd>${m.daggerOptions?.validateTransitiveComponentDependencies || '—'}</dd>
+                    <dt>strictSuperficialValidation</dt><dd>${m.daggerOptions?.strictSuperficialValidation || '—'}</dd>
+                    <dt>fullBindingGraphValidation</dt><dd>${m.daggerOptions?.fullBindingGraphValidation || '—'}</dd>
+                    <dt>fastInit</dt><dd>${m.daggerOptions?.fastInit || '—'}</dd>
+                    <dt>providerMultibindings</dt><dd>${m.daggerOptions?.providerMultibindings ?? '—'}</dd>
+                </dl>
+            </div>
+        </div>`;
+}
+
+document.getElementById('date').textContent = new Date(benchmarkData.date).toLocaleString();
+renderRefsInfo(); renderVersions(); renderBenchmarks(); renderMetadata();
+</script>
+</body>
+</html>
