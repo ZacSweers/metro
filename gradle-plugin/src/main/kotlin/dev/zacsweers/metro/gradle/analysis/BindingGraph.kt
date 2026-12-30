@@ -72,8 +72,9 @@ private constructor(
       val bindings = metadata.bindings.associateBy { it.key }
       val bindingKeys = bindings.keys
 
-      // Build both full and eager graphs
-      val fullGraphBuilder = GraphBuilder.directed().allowsSelfLoops(false).build<String>()
+      // Build both full and eager graphs. A binding can depend on itself through a deferred
+      // request, like `Provider<Self>`, so only the full graph takes a self-loop.
+      val fullGraphBuilder = GraphBuilder.directed().allowsSelfLoops(true).build<String>()
       val eagerGraphBuilder = GraphBuilder.directed().allowsSelfLoops(false).build<String>()
 
       // Add all nodes first

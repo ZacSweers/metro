@@ -157,6 +157,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an inherited accessor to an interface contributed to a graph extension. Incremental builds now regenerate the child implementation.
 - **[IR/IC]** Fix a `NoSuchFieldError` after an injected object becomes a class. Incremental builds now resolve the binding again.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
+- **[Gradle]** Fix `analyzeMetroGraph` failing when a binding depends on itself through a `Provider`, or when an `@OnGraphInit` parameter depends on the graph.
 - **[Gradle/IC/interop]** Recompile graphs when a dependency adds or restores a Hilt `@AggregatedDeps` marker or changes its target components.
 - **[Runtime]** If an `@IntoSet` provider modifies an `@ElementsIntoSet` collection, `Provider<Set<T>>` and traced reads now include those changes, just like direct set requests. If you ever ran into this problem, you were probably having a bad day.
 - **[IDEA]** Resolve contribution priorities using the declaring module's Anvil settings and the priorities recorded on compiled bindings.

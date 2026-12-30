@@ -8,7 +8,12 @@ import dev.zacsweers.metro.graph.ExperimentalMetroGraphApi
 @ExperimentalMetroGraphApi
 public data class AnalysisEdge(val source: String, val target: String, val eager: Boolean)
 
-/** Resolves recorded dependencies and accessor edges for graph analysis. */
+/**
+ * Resolves recorded dependencies and root edges for graph analysis.
+ *
+ * Accessors and lifecycle callback parameters are roots. The compiler doesn't treat a root as a
+ * dependency of the graph instance, so a root edge is never eager.
+ */
 @ExperimentalMetroGraphApi
 public fun GraphMetadata.analysisEdges(): List<AnalysisEdge> = buildList {
   val bindingKeys = bindings.mapTo(mutableSetOf()) { it.key }
@@ -23,8 +28,7 @@ public fun GraphMetadata.analysisEdges(): List<AnalysisEdge> = buildList {
     for (parameter in callback.parameters) {
       val request = parameter.request
       if (request.key in bindingKeys) {
-        val eager = callback.phase == LifecyclePhase.INIT && !request.isDeferrable
-        add(AnalysisEdge(key, request.key, eager))
+        add(AnalysisEdge(key, request.key, eager = false))
       }
     }
   }
