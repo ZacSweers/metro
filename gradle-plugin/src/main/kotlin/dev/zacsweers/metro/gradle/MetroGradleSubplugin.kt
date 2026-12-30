@@ -27,7 +27,6 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 import org.jetbrains.kotlin.gradle.plugin.SubpluginArtifact
 import org.jetbrains.kotlin.gradle.plugin.SubpluginOption
 import org.jetbrains.kotlin.gradle.plugin.kotlinToolingVersion
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompileTool
 import org.jetbrains.kotlin.tooling.core.KotlinToolingVersion
 
@@ -44,6 +43,7 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
 
     private const val COMPILER_VERSION_OVERRIDE = "metro.compilerVersionOverride"
     private const val COMPILER_VERSION_OVERRIDE_PROPERTY = "metroCompilerVersionOverride"
+    private const val LANGUAGE_VERSION_PROPERTY = "metroLanguageVersion"
     private const val CIRCUIT_ANNOTATIONS_DEP =
       "com.slack.circuit:circuit-codegen-annotations:0.33.0"
     private const val METRO_GROUP = "dev.zacsweers.metro"
@@ -222,14 +222,20 @@ public class MetroGradleSubplugin @Inject constructor(problems: Problems) :
         project.providers.systemProperty(COMPILER_VERSION_OVERRIDE).orElse(VERSION),
       )
 
-      // Ensure that the languageVersion is compatible
-      task.doFirst { innerTask ->
-        val compilerOptions = (innerTask as KotlinCompilationTask<*>).compilerOptions
-        val languageVersion = compilerOptions.languageVersion.orNull ?: return@doFirst
-        check(languageVersion >= minKotlinVersion) {
-          "Compilation task '${innerTask.name}' targets language version '${languageVersion.version}' but Metro requires Kotlin '${minKotlinVersion.version}' or later."
-        }
-      }
+      // Checked in an input because a task action adds Metro's classloader to the build cache key.
+      val taskName = task.name
+      task.inputs
+        .property(
+          LANGUAGE_VERSION_PROPERTY,
+          task.compilerOptions.languageVersion.map { languageVersion ->
+            check(languageVersion >= minKotlinVersion) {
+              "Compilation task '$taskName' targets language version '${languageVersion.version}' but Metro requires Kotlin '${minKotlinVersion.version}' or later."
+            }
+
+            languageVersion.version
+          },
+        )
+        .optional(true)
     }
 
     val isJvmTarget =

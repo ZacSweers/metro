@@ -151,4 +151,36 @@ class VersionCompatibilityTest {
         "Compilation task 'compileKotlin' targets language version '1.9' but Metro requires",
       )
   }
+
+  @Test
+  fun `compile task cache key excludes the Metro plugin classloader`() {
+    val fixture =
+      object : MetroProject(multiplatform = false) {
+        override fun sources() = listOf(appGraph)
+
+        private val appGraph =
+          source(
+            """
+          @DependencyGraph(Unit::class)
+          interface AppGraph
+          """,
+          )
+      }
+
+    val project = fixture.gradleProject
+
+    val buildResult =
+      build(
+        project.rootDir,
+        "compileKotlin",
+        "--build-cache",
+        "-Dorg.gradle.caching.debug=true",
+      )
+
+    val implementations =
+      buildResult.output.lines().filter { "implementation to build cache key" in it }
+    assertThat(implementations.filter { "org.jetbrains.kotlin.gradle.tasks.KotlinCompile" in it })
+      .isNotEmpty()
+    assertThat(implementations.filter { "dev.zacsweers.metro" in it }).isEmpty()
+  }
 }
