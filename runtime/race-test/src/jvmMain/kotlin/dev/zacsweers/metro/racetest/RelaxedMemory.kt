@@ -22,11 +22,15 @@ import org.jetbrains.lincheck.LincheckSettings
  * Use this to pin a `@Volatile` field. Have racers read the object behind that field, then read a
  * plain `var` of the object. Without the `@Volatile`, one of them can see the `var` unset.
  *
- * Lincheck 4.0 handles much less code under this model than under its default one. A scenario here
- * can't use [RaceScope], whose racers hang under this model until Lincheck's timeout. Start the
- * racers with [raceReads] or [raceSuspendingReads], which only use threads and arrays. Stay away
- * from Kotlin collection functions like `listOf` and `map` too. Lincheck fails on them with an
- * internal error.
+ * Lincheck 4.0 has a bug under this model that a scenario has to work around. It breaks on some
+ * objects that library code allocates, like a boxed `Result`, a `Pair` from `to`, or a list from
+ * `listOf`. A racer that stores one in a field or an array can hang the run until Lincheck's
+ * timeout. A thread that reads such a list after another thread created it can fail the run with an
+ * internal error. Objects that the scenario creates with a constructor call are fine.
+ *
+ * [RaceScope] does both. It keeps the racers in a list and their outcomes as `Result`s, so a
+ * scenario here can't use it. Start the racers with [raceReads] or [raceSuspendingReads], which
+ * keep everything in arrays.
  */
 fun lincheckRelaxedMemoryTest(invocations: Int = lincheckInvocations, scenario: () -> Unit) {
   Lincheck.runConcurrentTest(invocations, LincheckSettings.MemoryModel.RelaxedJava) { scenario() }
@@ -79,7 +83,7 @@ fun raceSuspendingReads(vararg readers: suspend () -> Int): IntArray {
   for (index in readers.indices) {
     val reader = readers[index]
     threads[index] = thread {
-      // A reader started with startCoroutine and awaited on a monitor hung under this model.
+      // This returns the reader's value unless the reader suspends.
       val returned = reader.startCoroutineUninterceptedOrReturn(ReadContinuation(seen, index))
       if (returned !== COROUTINE_SUSPENDED) {
         seen[index] = returned as Int
@@ -93,7 +97,12 @@ fun raceSuspendingReads(vararg readers: suspend () -> Int): IntArray {
   return seen
 }
 
-/** Stores what a suspended reader returns once another thread resumes it. */
+/**
+ * Stores what a suspended reader returns once another thread resumes it.
+ *
+ * It keeps the value and drops the `Result` around it. A `Result` kept in a field is boxed, and
+ * Lincheck 4.0 can hang on that box under the relaxed model.
+ */
 private class ReadContinuation(private val seen: IntArray, private val index: Int) :
   Continuation<Int> {
   override val context: CoroutineContext
