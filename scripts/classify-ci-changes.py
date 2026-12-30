@@ -6,6 +6,7 @@
 """Select PR checks from the complete Git diff; unknown paths retain full coverage."""
 
 import argparse
+from collections.abc import Sequence
 import html
 import json
 import os
@@ -13,6 +14,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import tomllib
 
 
 DOC_PATHS = frozenset(
@@ -37,6 +39,18 @@ FULL = ("compiler", "fixtures", "js_box", "shaded", *GRADLE)
 # It has its own route outside FULL, so an unknown path doesn't select it.
 # Only the runtime projects that `jvmLincheckTest` builds from select it.
 LINCHECK_PREFIXES = ("runtime/race-test/", "runtime/runtime/", "runtime/runtime-coroutines/")
+
+CATALOG_PATH = "gradle/libs.versions.toml"
+# The Lincheck projects get their Lincheck, coroutines and test JDK versions from these entries.
+# A PR that changes the value of one selects Lincheck too. The catalog's other entries change
+# often and don't reach those projects, so the catalog's path alone doesn't select it.
+# `kotlin` isn't listed because the runtime build pins its own Kotlin version.
+LINCHECK_CATALOG_ENTRIES = (
+    ("libraries", "lincheck"),
+    ("libraries", "coroutines"),
+    ("libraries", "coroutines-test"),
+    ("versions", "jdk"),
+)
 
 
 def is_prose(path: str) -> bool:
@@ -79,10 +93,13 @@ def path_routes(path: str) -> tuple[str, ...]:
     return FULL
 
 
-def classify_paths(paths: list[str], event_name: str) -> dict[str, bool]:
+def classify_paths(
+    paths: list[str], event_name: str, catalog_entries: Sequence[str] | None = ()
+) -> dict[str, bool]:
     """Keep main/manual coverage and combine routes for every changed PR path.
 
-    Only a changed PR path selects Lincheck. Pushes to main and PRs with an empty diff skip it.
+    Only a changed PR path or catalog entry selects Lincheck. Pushes to main and PRs with an
+    empty diff skip it. `catalog_entries` is what `lincheck_catalog_changes` returned.
     """
     selected = set()
     if event_name != "pull_request" or not paths:
@@ -90,6 +107,10 @@ def classify_paths(paths: list[str], event_name: str) -> dict[str, bool]:
     else:
         for path in paths:
             selected.update(path_routes(path))
+
+        is_catalog_unreadable = catalog_entries is None
+        if is_catalog_unreadable or catalog_entries:
+            selected.add("lincheck")
     routes = {name: name in selected for name in (*FULL, "lincheck", "docs")}
     # Dokka includes the root README in the API landing page.
     routes["reuse_api"] = selected == {"docs"} and all(
@@ -109,8 +130,11 @@ def git(repository: Path, *arguments: str) -> bytes:
     ).stdout
 
 
-def changed_paths(repository: Path, base_sha: str, head_sha: str) -> list[str]:
-    """Read both sides of renames and all changed paths from the PR merge base."""
+def changed_paths(repository: Path, base_sha: str, head_sha: str) -> tuple[str, list[str]]:
+    """Read both sides of renames and all changed paths from the PR merge base.
+
+    Returns the merge base with the paths, so the catalog comparison reads the same two commits.
+    """
     for sha in (base_sha, head_sha):
         if re.fullmatch(r"[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", sha) is None:
             raise ValueError("PR base and head must be complete commit SHAs")
@@ -142,6 +166,8 @@ def changed_paths(repository: Path, base_sha: str, head_sha: str) -> list[str]:
     if len(bases) != 1:
         raise ValueError("PR history must have exactly one merge base")
 
+    merge_base = bases[0].decode("ascii")
+
     # Disabling rename detection yields the old deletion and new addition separately.
     # NUL delimiters preserve paths containing spaces, tabs, and newlines.
     output = git(
@@ -150,11 +176,87 @@ def changed_paths(repository: Path, base_sha: str, head_sha: str) -> list[str]:
         "--name-only",
         "--no-renames",
         "-z",
-        bases[0].decode("ascii"),
+        merge_base,
         head_sha,
         "--",
     )
-    return [os.fsdecode(path) for path in output.split(b"\0") if path]
+    return merge_base, [os.fsdecode(path) for path in output.split(b"\0") if path]
+
+
+def catalog_entry(catalog: dict, table: str, key: str):
+    """Read one catalog entry, with a library's `version.ref` replaced by the version it names.
+
+    A library that takes its version from `[versions]` then compares as changed when that version
+    is bumped.
+    """
+    entry = catalog.get(table, {}).get(key)
+    version = entry.get("version") if isinstance(entry, dict) else None
+    if isinstance(version, dict) and "ref" in version:
+        return {**entry, "version": catalog.get("versions", {}).get(version["ref"])}
+
+    return entry
+
+
+def changed_catalog_entries(base: dict, head: dict) -> list[str]:
+    """Name the Lincheck entries whose values differ between two parsed version catalogs."""
+    return [
+        f"{table}.{key}"
+        for table, key in LINCHECK_CATALOG_ENTRIES
+        if catalog_entry(base, table, key) != catalog_entry(head, table, key)
+    ]
+
+
+def read_catalog(repository: Path, sha: str) -> dict:
+    """Parse the version catalog as committed at `sha`.
+
+    This reads from Git because CI checks out the PR's merge commit. Its catalog also has the
+    bumps that landed on main after the PR branched. `changed_paths` fetches no file contents, so
+    Git fetches this one file on demand.
+    """
+    return tomllib.loads(git(repository, "show", f"{sha}:{CATALOG_PATH}").decode("utf-8"))
+
+
+def lincheck_catalog_changes(repository: Path, merge_base: str, head_sha: str) -> list[str] | None:
+    """Name the Lincheck catalog entries that a PR changes, or return None if that's unknown.
+
+    Compares the catalog at the merge base with the catalog at the PR head. None means one of
+    them couldn't be read or parsed, like a catalog the PR adds, deletes or breaks. Lincheck runs
+    then. This never fails the classifier, because every PR that changes the catalog gets here.
+    """
+    try:
+        base = read_catalog(repository, merge_base)
+        head = read_catalog(repository, head_sha)
+        changed = changed_catalog_entries(base, head)
+    except Exception as error:  # Broad on purpose, as the docstring explains.
+        # The error's type is enough to debug with. Its message can quote text from the PR.
+        print(
+            f"::warning::Could not compare {CATALOG_PATH} with the merge base "
+            f"({type(error).__name__}), so Lincheck runs.",
+            file=sys.stderr,
+        )
+        return None
+
+    # A renamed or deleted entry changes once and is never seen again, so say what to update.
+    removed = [
+        f"{table}.{key}"
+        for table, key in LINCHECK_CATALOG_ENTRIES
+        if catalog_entry(base, table, key) is not None and catalog_entry(head, table, key) is None
+    ]
+    if removed:
+        print(
+            f"::warning::{CATALOG_PATH} no longer has {', '.join(removed)}. Update "
+            "LINCHECK_CATALOG_ENTRIES in scripts/classify-ci-changes.py so their bumps still "
+            "select Lincheck.",
+            file=sys.stderr,
+        )
+
+    # Stdout is the action's outputs file, so this goes to the job log through stderr.
+    if changed:
+        print(f"{CATALOG_PATH} entries that select Lincheck: {', '.join(changed)}", file=sys.stderr)
+    else:
+        print(f"{CATALOG_PATH} changed no entry that selects Lincheck.", file=sys.stderr)
+
+    return changed
 
 
 def summary_code(value: str) -> str:
@@ -168,7 +270,12 @@ def summary_code(value: str) -> str:
     return f"<code>{escaped}</code>"
 
 
-def render_summary(paths: list[str], event_name: str, routes: dict[str, bool]) -> str:
+def render_summary(
+    paths: list[str],
+    event_name: str,
+    routes: dict[str, bool],
+    catalog_entries: Sequence[str] | None = (),
+) -> str:
     """Explain the existing routing result with bounded examples from each path group."""
     lines = [
         "## CI change classification",
@@ -214,17 +321,41 @@ def render_summary(paths: list[str], event_name: str, routes: dict[str, bool]) -
             if omitted:
                 lines.append(f"- {omitted} additional paths omitted.")
             lines.append("")
+
+        if catalog_entries is None:
+            lines.extend(
+                [
+                    f"Selected checks: lincheck. {summary_code(CATALOG_PATH)} could not be "
+                    "compared with the merge base.",
+                    "",
+                ]
+            )
+        elif catalog_entries:
+            lines.extend(
+                [
+                    f"Selected checks: lincheck. {summary_code(CATALOG_PATH)} changed these "
+                    "entries.",
+                    "",
+                ]
+            )
+            lines.extend(f"- {summary_code(name)}" for name in catalog_entries)
+            lines.append("")
     return "\n".join(lines) + "\n"
 
 
-def write_summary(paths: list[str], event_name: str, routes: dict[str, bool]) -> None:
+def write_summary(
+    paths: list[str],
+    event_name: str,
+    routes: dict[str, bool],
+    catalog_entries: Sequence[str] | None = (),
+) -> None:
     """Keep optional summary I/O failures separate from the required routing outputs."""
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
     if not summary_path:
         return
     try:
         with open(summary_path, "a", encoding="utf-8") as summary:
-            summary.write(render_summary(paths, event_name, routes))
+            summary.write(render_summary(paths, event_name, routes, catalog_entries))
     except OSError as error:
         print(f"Warning: Could not write CI classification summary: {error}", file=sys.stderr)
 
@@ -238,9 +369,10 @@ def main() -> int:
     arguments = parser.parse_args()
 
     paths = []
+    catalog_entries = []
     if arguments.event_name == "pull_request":
         try:
-            paths = changed_paths(Path.cwd(), arguments.base_sha, arguments.head_sha)
+            merge_base, paths = changed_paths(Path.cwd(), arguments.base_sha, arguments.head_sha)
         except subprocess.CalledProcessError as error:
             print(
                 f"Could not classify PR changes: git {error.cmd[1]} failed "
@@ -252,10 +384,13 @@ def main() -> int:
             print(f"Could not classify PR changes: {error}", file=sys.stderr)
             return 1
 
-    routes = classify_paths(paths, arguments.event_name)
+        if CATALOG_PATH in paths:
+            catalog_entries = lincheck_catalog_changes(Path.cwd(), merge_base, arguments.head_sha)
+
+    routes = classify_paths(paths, arguments.event_name, catalog_entries)
     for name, enabled in routes.items():
         print(f"{name}={str(enabled).lower()}")
-    write_summary(paths, arguments.event_name, routes)
+    write_summary(paths, arguments.event_name, routes, catalog_entries)
     return 0
 
 

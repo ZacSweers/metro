@@ -146,7 +146,7 @@ jobs:
 
   # Model-checks the runtime's race tests with Lincheck. This takes much longer than core's
   # runtime tests, so the classifier only selects it on PRs that change the runtime projects it
-  # builds from.
+  # builds from or the version catalog entries those projects use.
   runtime-lincheck:
     name: runtime / lincheck
     needs: changes
