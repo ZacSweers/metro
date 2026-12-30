@@ -4,6 +4,8 @@ package dev.zacsweers.metro.compiler.ir.graph
 
 import androidx.collection.MutableScatterMap
 import androidx.collection.ScatterMap
+import dev.zacsweers.metro.compiler.MetroIds
+import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.diagnostics.MetroSeverity
@@ -61,16 +63,21 @@ import dev.zacsweers.metro.compiler.ir.requireMapValueType
 import dev.zacsweers.metro.compiler.ir.requireSetElementType
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
+import dev.zacsweers.metro.compiler.ir.trackCallableLookup
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.ir.trackFunctionCall
 import dev.zacsweers.metro.compiler.ir.trackQualifierDefaults
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
+import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.runIf
 import java.util.Collections
 import java.util.TreeSet
+import org.jetbrains.kotlin.fir.backend.FirMetadataSource
+import org.jetbrains.kotlin.fir.declarations.FirDeclarationOrigin
+import org.jetbrains.kotlin.fir.lazy.AbstractFir2IrLazyDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.types.IrSimpleType
@@ -84,6 +91,8 @@ import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.util.TypeRemapper
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
+import org.jetbrains.kotlin.ir.util.fileOrNull
+import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isNullable
 import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.name.CallableId
@@ -1930,8 +1939,15 @@ internal class BindingLookup(
           trackClassLookup(sourceGraph, irClass)
         }
 
-        // Record a lookup of the class in case its kind changes
-        trackClassLookup(sourceGraph, classFactory.factoryClass)
+        if (binding.hasStableLocalFactory()) {
+          // Keep the factory in the classpath snapshot in case its owner moves to a dependency.
+          // Name it explicitly because resolving a fake override can lead to Provider.invoke.
+          val invoke = CallableId(classFactory.factoryClass.classIdOrFail, MetroIds.Names.invoke)
+          trackCallableLookup(sourceGraph, invoke)
+        } else {
+          // A factory from another compilation can change between an object and a class.
+          trackClassLookup(sourceGraph, classFactory.factoryClass)
+        }
       } else if (classAnnotations.isAssistedFactory) {
         val function = irClass.singleAbstractFunction().asMemberOf(key.type)
 
@@ -2004,6 +2020,45 @@ internal class BindingLookup(
       }
       bindings
     }
+  }
+
+  // Kotlin can mark a nested class dirty before comparing signatures.
+  // Ordinary local IR factories always use a class.
+  // The type and creator lookups already cover changes to injection and the constructor.
+  private fun IrBinding.ConstructorInjected.hasStableLocalFactory(): Boolean {
+    if (!metroContext.icCapabilities.canTrackJvmClassAnnotations) {
+      return false
+    }
+
+    val factory = classFactory as? ClassFactory.MetroFactory ?: return false
+    if (factory.signatureCarrier != SignatureCarrier.CREATOR_FUNCTION) {
+      return false
+    }
+
+    if (!canBypassFactory() || factory.factoryClass.isObject) {
+      return false
+    }
+
+    if (type.fileOrNull != null) {
+      return type.origin == Origins.FirstParty.DEFINED
+    }
+
+    // Both previous output and dependencies appear as external IR stubs.
+    // Check the FIR origin and module for the injected class and its nested factory.
+    val module = (sourceGraph.metadata as? FirMetadataSource.Class)?.fir?.moduleData ?: return false
+
+    fun IrClass.isPreviousOutput(): Boolean {
+      val fir = (this as? AbstractFir2IrLazyDeclaration<*>)?.fir ?: return false
+      return fir.origin == FirDeclarationOrigin.Precompiled && fir.moduleData === module
+    }
+
+    val bothLocal = type.isPreviousOutput() && factory.factoryClass.isPreviousOutput()
+    if (!bothLocal) {
+      return false
+    }
+
+    // Injected function classes can have FIR-generated factories even in IR mode.
+    return !type.hasAnnotation(MetroIds.ClassIds.metroInjectedFunctionClass)
   }
 }
 

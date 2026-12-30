@@ -51,6 +51,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
       Cache<C>(2) ──┘
     ```
 
+- **[IR/IC]** Allow the compiler to skip recompiling a graph after a private edit in the same file as a local `@Inject` class when `generateClassesInIr` is enabled.
 - **[Runtime]** `runtime`, `runtime-coroutines`, `metrox-android`, `metrox-viewmodel`, and `metrox-viewmodel-compose` now each ship an Android Baseline Profile.
 - **[compat]** Add support for Kotlin `2.5.20-Beta1`.
 - **[compat]** Move Kotlin 2.5.20 dev support from `2.5.20-dev-6103` to `2.5.20-dev-8861`.
