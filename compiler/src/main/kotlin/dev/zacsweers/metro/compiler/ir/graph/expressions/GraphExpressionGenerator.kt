@@ -1112,7 +1112,7 @@ private constructor(
                 "No matching included type instance found for type $ownerKey while processing ${node.typeKey}",
               )
 
-          val getterContextKey = IrContextualTypeKey.from(binding.getter)
+          val getterContextKey = binding.contextualTypeKey
 
           val graphInstanceAccess = generatePropertyAccess(graphInstanceBindingProperty)
 
