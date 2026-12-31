@@ -52,7 +52,14 @@ kotlin generate-projects.main.kts --mode metro --count 1000 --seed 1
 
 ## Benchmark Runner
 
-Build and startup runs that include Koin use Kotlin 2.4.20 across all modes because Koin compiler 1.2.4 fails on Kotlin 2.5.0.
+Build and startup benchmarks use Kotlin 2.5.0 for every mode except Koin. Koin uses Kotlin 2.4.20 because its compiler plugin 1.2.4 fails on Kotlin 2.5.0.
+
+To compare Metro with and without companion blocks, select `metro,metro-companion-blocks`. Both modes generate the same workload. The second enables Kotlin’s `-Xcompanion-blocks` and sets Metro’s `companion-mode` to `companion-block`. The companion blocks mode is opt-in and can run alongside Koin.
+
+```bash
+./run_benchmarks.sh single --ref main --modes metro,metro-companion-blocks 500
+./run_startup_benchmarks.sh single --ref main --modes metro,metro-companion-blocks --benchmark all --count 500
+```
 
 Use the `run_benchmarks.sh` script for comprehensive performance testing:
 

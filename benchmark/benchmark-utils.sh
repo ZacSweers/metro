@@ -11,11 +11,28 @@ if [ -n "${BENCHMARK_UTILS_SOURCED:-}" ]; then
 fi
 BENCHMARK_UTILS_SOURCED=true
 
+is_metro_mode() {
+    [[ "$1" == metro || "$1" == metro-companion-blocks ]]
+}
+
+BENCHMARK_KOTLIN_VERSION=2.5.0
+# Koin compiler 1.2.4 calls a removed Kotlin 2.5 IR API.
+KOIN_KOTLIN_VERSION=2.4.20
+
 configure_benchmark_kotlin() {
-    # Koin compiler 1.2.4 calls a removed Kotlin 2.5 IR API. Keep the whole matrix on one version.
-    if [[ ",$1," == *,koin,* ]]; then
-        export ORG_GRADLE_PROJECT_benchmarkKotlinVersion=2.4.20
+    if [ "$1" = koin ]; then
+        export ORG_GRADLE_PROJECT_benchmarkKotlinVersion="$KOIN_KOTLIN_VERSION"
+    else
+        export ORG_GRADLE_PROJECT_benchmarkKotlinVersion="$BENCHMARK_KOTLIN_VERSION"
     fi
+}
+
+benchmark_kotlin_summary() {
+    case ",$1," in
+        ,koin,) echo "$KOIN_KOTLIN_VERSION" ;;
+        *,koin,*) echo "$BENCHMARK_KOTLIN_VERSION (Koin uses $KOIN_KOTLIN_VERSION)" ;;
+        *) echo "$BENCHMARK_KOTLIN_VERSION" ;;
+    esac
 }
 
 # ============================================================================

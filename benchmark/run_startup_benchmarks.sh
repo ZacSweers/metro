@@ -78,14 +78,15 @@ validate_runtime_tracing_options() {
 
     IFS=',' read -ra MODE_ARRAY <<< "$MODES"
     for mode in "${MODE_ARRAY[@]}"; do
-        if [ "$mode" != "metro" ]; then
-            print_error "--enable-runtime-tracing is only supported with --modes metro"
+        if ! is_metro_mode "$mode"; then
+            print_error "--enable-runtime-tracing is only supported with Metro modes"
             exit 1
         fi
     done
 }
 
 validate_benchmark_inputs() {
+    local command="$1"
     if ! [[ "$MODULE_COUNT" =~ ^[1-9][0-9]*$ ]]; then
         print_error "--count must be a positive integer"
         exit 1
@@ -104,6 +105,10 @@ validate_benchmark_inputs() {
 
     IFS=',' read -ra MODE_ARRAY <<< "$MODES"
     for mode in "${MODE_ARRAY[@]}"; do
+        if [ "$command" = multiplatform ] && [ "$mode" = metro-companion-blocks ]; then
+            print_error "metro-companion-blocks is only supported for JVM and Android benchmarks"
+            exit 1
+        fi
         if ! mode_key "$mode" > /dev/null; then
             print_error "Unknown mode: $mode"
             exit 1
@@ -210,7 +215,7 @@ show_usage() {
     echo ""
     echo "Options:"
     echo "  --modes <list>          Comma-separated list of modes to benchmark"
-    echo "                          Available: metro, dagger-ksp, dagger-kapt, kotlin-inject-anvil, koin"
+    echo "                          Available: metro, metro-companion-blocks, dagger-ksp, dagger-kapt, kotlin-inject-anvil, koin"
     echo "                          Default: metro,dagger-ksp,kotlin-inject-anvil,koin"
     echo "  --count <n>             Number of modules to generate (default: 500)"
     echo "  --seed <n>              Deterministic workload seed (default: 0)"
@@ -235,7 +240,7 @@ show_usage() {
     echo "  --ref1 <ref>        First ref (baseline) - git ref or Metro version"
     echo "  --ref2 <ref>        Second ref to compare - git ref or Metro version"
     echo "  --benchmark <type>  Benchmark type for compare: jvm, jvm-r8, android, or all (default: all)"
-    echo "  --rerun-non-metro   Re-run non-baseline modes on ref2 (default: only run the preferred baseline)"
+    echo "  --rerun-non-metro   Re-run other frameworks on ref2 (default: baseline and selected Metro modes)"
     echo "                      Metro is preferred; otherwise the first selected mode is the baseline"
     echo ""
     echo "Feature Compare Options:"
@@ -299,6 +304,9 @@ get_generator_args() {
     local args=""
 
     case "$mode" in
+        metro-companion-blocks)
+            args="--mode metro --companion-blocks"
+            ;;
         metro)
             args="--mode metro"
             ;;
@@ -321,7 +329,7 @@ get_generator_args() {
     esac
 
     # Add feature flags for Metro mode
-    if [ "$mode" = "metro" ]; then
+    if is_metro_mode "$mode"; then
         if [ "$ENABLE_GRAPH_SHARDING" = "true" ]; then
             args="$args --enable-graph-sharding"
         elif [ "$ENABLE_GRAPH_SHARDING" = "false" ]; then
@@ -350,6 +358,7 @@ get_generator_args() {
 mode_key() {
     case "$1" in
         metro) echo "metro" ;;
+        metro-companion-blocks) echo "metro_companion_blocks" ;;
         dagger-ksp) echo "dagger_ksp" ;;
         dagger-kapt) echo "dagger_kapt" ;;
         kotlin-inject-anvil) echo "kotlin_inject_anvil" ;;
@@ -361,6 +370,7 @@ mode_key() {
 mode_display_name() {
     case "$1" in
         metro) echo "Metro" ;;
+        metro-companion-blocks) echo "Metro (companion blocks)" ;;
         dagger-ksp) echo "Dagger (KSP)" ;;
         dagger-kapt) echo "Dagger (KAPT)" ;;
         kotlin-inject-anvil) echo "kotlin-inject" ;;
@@ -430,6 +440,10 @@ verify_workload_manifest() {
     print_info "Verified workload fingerprint: $fingerprint"
 }
 
+startup_kotlin_summary() {
+    cat "$RESULTS_DIR/$TIMESTAMP/kotlin-version.txt" 2>/dev/null || echo "Unknown"
+}
+
 build_benchmark_metadata_json() {
     local benchmark_type="$1"
     local repo_root
@@ -457,8 +471,7 @@ build_benchmark_metadata_json() {
     fi
 
     local kotlin_version
-    kotlin_version=$(grep "^kotlin = " "$versions_file" 2>/dev/null | sed 's/.*= *"\([^"]*\)".*/\1/' | head -1)
-    kotlin_version=${ORG_GRADLE_PROJECT_benchmarkKotlinVersion:-$kotlin_version}
+    kotlin_version=$(startup_kotlin_summary)
     local dagger_version
     dagger_version=$(grep "^dagger = " "$versions_file" 2>/dev/null | sed 's/.*= *"\([^"]*\)".*/\1/' | head -1)
     local ksp_version
@@ -934,6 +947,7 @@ run_diffuse_diff() {
 # Setup project for a specific mode (clean and generate)
 setup_for_mode() {
     local mode="$1"
+    configure_benchmark_kotlin "$mode"
     clean_build_artifacts
     rm -rf app/component/build/metro-runtime-traces
 
@@ -944,6 +958,7 @@ setup_for_mode() {
         return 1
     fi
     verify_workload_manifest "$mode"
+    benchmark_kotlin_summary "$MODES" > "$RESULTS_DIR/$TIMESTAMP/kotlin-version.txt"
 }
 
 # Run JMH benchmark only (no clean/generate)
@@ -1160,6 +1175,7 @@ run_multiplatform_benchmark() {
     local target="${1:-all}"
 
     # Multiplatform only supports metro mode
+    configure_benchmark_kotlin metro
     clean_build_artifacts
 
     print_step "Generating multiplatform project for metro..."
@@ -1475,6 +1491,7 @@ generate_summary() {
 **Workload Seed:** $WORKLOAD_SEED
 **Workload Fingerprint:** $workload_fingerprint
 **Modes:** $MODES
+**Kotlin:** $(startup_kotlin_summary)
 
 **Notes:** Each runtime benchmark creates and initializes the same generated graph.
 
@@ -1889,7 +1906,7 @@ HTMLHEAD
 
     cat >> "$html_file" << 'HTMLTAIL'
 ;
-const colors = { 'metro': '#4CAF50', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
+const colors = { 'metro': '#4CAF50', 'metro_companion_blocks': '#009688', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
 const benchmarkDescriptions = {
     'jvm': 'Lower is better. Measures graph creation and initialization on the JVM.',
     'jvm_r8': 'Lower is better. Measures the same JVM graph after R8 minification.',
@@ -1990,6 +2007,7 @@ function formatMetadataMap(value) {
 function frameworkVersion(key) {
     const versions = benchmarkData.metadata?.versions || {};
     switch (key) {
+        case 'metro_companion_blocks':
         case 'metro':
             return displayMetroVersion(versions.metro);
         case 'dagger_ksp':
@@ -2014,7 +2032,7 @@ function chartGroupsFor(benchmark) {
     if (!benchmark.key.startsWith('android_micro')) {
         return [{ label: '', results: benchmark.results }];
     }
-    const detailKeys = new Set(['metro', 'dagger_ksp', 'dagger_kapt']);
+    const detailKeys = new Set(['metro', 'metro_companion_blocks', 'dagger_ksp', 'dagger_kapt']);
     if (benchmark.key === 'android_micro_r8') detailKeys.add('kotlin_inject_anvil');
     const detailResults = benchmark.results.filter(result => detailKeys.has(result.key));
     const hasOutsizedResults = benchmark.results.some(result => !detailKeys.has(result.key));
@@ -2236,14 +2254,8 @@ build_non_ref_benchmark_json() {
         local first_mode=true
         for mode in "${MODE_ARRAY[@]}"; do
             local mode_key mode_name
-            case "$mode" in
-                "metro") mode_key="metro"; mode_name="Metro" ;;
-                "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-                "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-                "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-                "koin") mode_key="koin"; mode_name="Koin" ;;
-                *) continue ;;
-            esac
+            mode_key=$(mode_key "$mode") || continue
+            mode_name=$(mode_display_name "$mode")
 
             if [ "$first_mode" = false ]; then echo ","; fi
             first_mode=false
@@ -2300,14 +2312,8 @@ build_non_ref_benchmark_json() {
             local first_mode=true
             for mode in "${MODE_ARRAY[@]}"; do
                 local mode_key mode_name
-                case "$mode" in
-                    "metro") mode_key="metro"; mode_name="Metro" ;;
-                    "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-                    "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-                    "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-                    "koin") mode_key="koin"; mode_name="Koin" ;;
-                    *) continue ;;
-                esac
+                mode_key=$(mode_key "$mode") || continue
+                mode_name=$(mode_display_name "$mode")
 
                 local score=""
                 local jvm_r8_dir="$RESULTS_DIR/${TIMESTAMP}/jvm-r8_${mode}"
@@ -2367,14 +2373,8 @@ build_non_ref_benchmark_json() {
             local first_mode=true
             for mode in "${MODE_ARRAY[@]}"; do
                 local mode_key mode_name
-                case "$mode" in
-                    "metro") mode_key="metro"; mode_name="Metro" ;;
-                    "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-                    "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-                    "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-                    "koin") mode_key="koin"; mode_name="Koin" ;;
-                    *) continue ;;
-                esac
+                mode_key=$(mode_key "$mode") || continue
+                mode_name=$(mode_display_name "$mode")
 
                 if [ "$first_mode" = false ]; then echo ","; fi
                 first_mode=false
@@ -2485,8 +2485,8 @@ run_benchmarks_for_ref() {
     ref2_baseline_mode=$(preferred_baseline_mode "$MODES")
     IFS=',' read -ra MODE_ARRAY <<< "$MODES"
     for mode in "${MODE_ARRAY[@]}"; do
-        # Skip non-baseline modes on second ref unless RERUN_NON_METRO is true.
-        if [ "$is_second_ref" = true ] && [ "$mode" != "$ref2_baseline_mode" ] && [ "$RERUN_NON_METRO" != true ]; then
+        # Skip non-baseline frameworks on second ref unless RERUN_NON_METRO is true.
+        if [ "$is_second_ref" = true ] && [ "$mode" != "$ref2_baseline_mode" ] && ! is_metro_mode "$mode" && [ "$RERUN_NON_METRO" != true ]; then
             print_info "Skipping $mode for $ref_label (using ref1 results for comparison)"
             continue
         fi
@@ -2813,6 +2813,7 @@ generate_comparison_summary() {
 **Module Count:** $MODULE_COUNT
 **Workload Seed:** $WORKLOAD_SEED
 **Workload Fingerprint:** $workload_fingerprint
+**Kotlin:** $(startup_kotlin_summary)
 **Modes benchmarked on ref1:** $MODES
 **Modes benchmarked on ref2:** ${ref2_modes:-$baseline_mode}
 
@@ -3465,6 +3466,7 @@ generate_single_summary() {
 **Workload Seed:** $WORKLOAD_SEED
 **Workload Fingerprint:** $workload_fingerprint
 **Modes:** $MODES
+**Kotlin:** $(startup_kotlin_summary)
 **Commit:** $ref_commit
 
 **Notes:** Each runtime benchmark creates and initializes the same generated graph.
@@ -3689,14 +3691,8 @@ build_startup_benchmark_json() {
         for mode in "${MODE_ARRAY[@]}"; do
             local mode_key
             local mode_name
-            case "$mode" in
-                "metro") mode_key="metro"; mode_name="Metro" ;;
-                "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-                "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-                "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-                "koin") mode_key="koin"; mode_name="Koin" ;;
-                *) continue ;;
-            esac
+            mode_key=$(mode_key "$mode") || continue
+            mode_name=$(mode_display_name "$mode")
 
             if [ "$first_mode" = false ]; then echo ","; fi
             first_mode=false
@@ -3753,14 +3749,8 @@ build_startup_benchmark_json() {
             for mode in "${MODE_ARRAY[@]}"; do
                 local mode_key
                 local mode_name
-                case "$mode" in
-                    "metro") mode_key="metro"; mode_name="Metro" ;;
-                    "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-                    "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-                    "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-                    "koin") mode_key="koin"; mode_name="Koin" ;;
-                    *) continue ;;
-                esac
+                mode_key=$(mode_key "$mode") || continue
+                mode_name=$(mode_display_name "$mode")
 
                 local score1=$(extract_jmh_r8_score_for_ref "$ref1_label" "$mode")
                 local score2=""
@@ -3823,14 +3813,8 @@ build_startup_benchmark_json() {
             for mode in "${MODE_ARRAY[@]}"; do
                 local mode_key
                 local mode_name
-                case "$mode" in
-                    "metro") mode_key="metro"; mode_name="Metro" ;;
-                    "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-                    "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-                    "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-                    "koin") mode_key="koin"; mode_name="Koin" ;;
-                    *) continue ;;
-                esac
+                mode_key=$(mode_key "$mode") || continue
+                mode_name=$(mode_display_name "$mode")
 
                 if [ "$first_mode" = false ]; then echo ","; fi
                 first_mode=false
@@ -3879,14 +3863,8 @@ build_startup_benchmark_json() {
     for mode in "${MODE_ARRAY[@]}"; do
         local mode_key
         local mode_name
-        case "$mode" in
-            "metro") mode_key="metro"; mode_name="Metro" ;;
-            "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-            "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-            "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-            "koin") mode_key="koin"; mode_name="Koin" ;;
-            *) continue ;;
-        esac
+        mode_key=$(mode_key "$mode") || continue
+        mode_name=$(mode_display_name "$mode")
 
         local metrics_file1="$RESULTS_DIR/${TIMESTAMP}/${ref1_label}/jvm_${mode}/class-metrics.json"
         local metrics_file2=""
@@ -3939,14 +3917,8 @@ build_startup_benchmark_json() {
     for mode in "${MODE_ARRAY[@]}"; do
         local mode_key
         local mode_name
-        case "$mode" in
-            "metro") mode_key="metro"; mode_name="Metro" ;;
-            "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-            "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-            "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-            "koin") mode_key="koin"; mode_name="Koin" ;;
-            *) continue ;;
-        esac
+        mode_key=$(mode_key "$mode") || continue
+        mode_name=$(mode_display_name "$mode")
 
         local jar_file1="$RESULTS_DIR/${TIMESTAMP}/${ref1_label}/jvm-r8_${mode}/jar-metrics.json"
         local jar_file2=""
@@ -3996,14 +3968,8 @@ build_startup_benchmark_json() {
     for mode in "${MODE_ARRAY[@]}"; do
         local mode_key
         local mode_name
-        case "$mode" in
-            "metro") mode_key="metro"; mode_name="Metro" ;;
-            "dagger-ksp") mode_key="dagger_ksp"; mode_name="Dagger (KSP)" ;;
-            "dagger-kapt") mode_key="dagger_kapt"; mode_name="Dagger (KAPT)" ;;
-            "kotlin-inject-anvil") mode_key="kotlin_inject_anvil"; mode_name="kotlin-inject" ;;
-            "koin") mode_key="koin"; mode_name="Koin" ;;
-            *) continue ;;
-        esac
+        mode_key=$(mode_key "$mode") || continue
+        mode_name=$(mode_display_name "$mode")
 
         local apk_file1="$RESULTS_DIR/${TIMESTAMP}/${ref1_label}/android_${mode}/apk-metrics.json"
         local apk_file2=""
@@ -4179,7 +4145,7 @@ HTMLHEAD
 
     cat >> "$html_file" << 'HTMLTAIL'
 ;
-const colors = { 'metro': '#4CAF50', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
+const colors = { 'metro': '#4CAF50', 'metro_companion_blocks': '#009688', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
 const benchmarkDescriptions = {
     'jvm': 'Lower is better. Measures graph creation and initialization on the JVM.',
     'jvm_r8': 'Lower is better. Measures the same JVM graph after R8 minification.',
@@ -4316,6 +4282,7 @@ function getBaselineLabel() {
 function frameworkVersion(key) {
     const versions = benchmarkData.metadata?.versions || {};
     switch (key) {
+        case 'metro_companion_blocks':
         case 'metro':
             return displayMetroVersion(versions.metro);
         case 'dagger_ksp':
@@ -4340,7 +4307,7 @@ function chartGroupsFor(benchmark) {
     if (!benchmark.key.startsWith('android_micro')) {
         return [{ label: '', results: benchmark.results }];
     }
-    const detailKeys = new Set(['metro', 'dagger_ksp', 'dagger_kapt']);
+    const detailKeys = new Set(['metro', 'metro_companion_blocks', 'dagger_ksp', 'dagger_kapt']);
     if (benchmark.key === 'android_micro_r8') detailKeys.add('kotlin_inject_anvil');
     const detailResults = benchmark.results.filter(result => detailKeys.has(result.key));
     const hasOutsizedResults = benchmark.results.some(result => !detailKeys.has(result.key));
@@ -4672,10 +4639,6 @@ function renderBinaryMetrics() {
         bm.classes.forEach(c => {
             const isBaseline = c.key === selectedBaseline;
             const rowClass = isBaseline ? 'baseline-row' : '';
-            const isMetro = c.key === 'metro';
-            // Only show ref2 data for metro (the actual framework that was benchmarked on ref2)
-            const hasRef2Data = isMetro && c.ref2;
-
             html += `<tr class="${rowClass}">`;
             if (showVsBaseline) html += `<td class="baseline-select" onclick="setBaseline('${c.key}')"><span class="baseline-radio ${isBaseline ? 'selected' : ''}"></span></td>`;
             html += `<td class="framework" style="color: ${colors[c.key]}">${c.framework}</td>`;
@@ -4686,14 +4649,13 @@ function renderBinaryMetrics() {
             html += `<td class="numeric">${c.ref1?.classes?.length ?? '—'}</td>`;
             if (showVsBaseline) html += `<td class="numeric">${formatVsBaseline(c.ref1?.sizeBytes, baselineData?.sizeBytes)}</td>`;
             if (hasRef2) {
-                if (hasRef2Data) {
+                if (c.ref2) {
                     // Show ref2 values with delta annotation (comparing to ref1)
                     html += `<td class="numeric">${formatCountWithDelta(c.ref2?.fields, c.ref1?.fields)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(c.ref2?.methods, c.ref1?.methods)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(c.ref2?.shards, c.ref1?.shards)}</td>`;
                     html += `<td class="numeric">${formatBytesWithDelta(c.ref2?.sizeBytes, c.ref1?.sizeBytes)}</td>`;
                 } else {
-                    // Other frameworks were not run on ref2.
                     html += '<td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td>';
                 }
             }
@@ -4735,10 +4697,6 @@ function renderBinaryMetrics() {
         bm.r8Jars.forEach(j => {
             const isBaseline = j.key === selectedBaseline;
             const rowClass = isBaseline ? 'baseline-row' : '';
-            const isMetro = j.key === 'metro';
-            // Only show ref2 data for metro (the actual framework that was benchmarked on ref2)
-            const hasRef2Data = isMetro && j.ref2;
-
             html += `<tr class="${rowClass}">`;
             if (showVsBaseline) html += `<td class="baseline-select" onclick="setBaseline('${j.key}')"><span class="baseline-radio ${isBaseline ? 'selected' : ''}"></span></td>`;
             html += `<td class="framework" style="color: ${colors[j.key]}">${j.framework}</td>`;
@@ -4748,14 +4706,13 @@ function renderBinaryMetrics() {
             html += `<td class="numeric">${j.ref1?.fields?.toLocaleString() ?? '—'}</td>`;
             if (showVsBaseline) html += `<td class="numeric">${formatVsBaseline(j.ref1?.sizeBytes, baselineData?.sizeBytes)}</td>`;
             if (hasRef2) {
-                if (hasRef2Data) {
+                if (j.ref2) {
                     // Show ref2 values with delta annotation (comparing to ref1)
                     html += `<td class="numeric">${formatBytesWithDelta(j.ref2?.sizeBytes, j.ref1?.sizeBytes)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(j.ref2?.classCount, j.ref1?.classCount)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(j.ref2?.methods, j.ref1?.methods)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(j.ref2?.fields, j.ref1?.fields)}</td>`;
                 } else {
-                    // Other frameworks were not run on ref2.
                     html += '<td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td>';
                 }
             }
@@ -4801,10 +4758,6 @@ function renderBinaryMetrics() {
         bm.apks.forEach(a => {
             const isBaseline = a.key === selectedBaseline;
             const rowClass = isBaseline ? 'baseline-row' : '';
-            const isMetro = a.key === 'metro';
-            // Only show ref2 data for metro (the actual framework that was benchmarked on ref2)
-            const hasRef2Data = isMetro && a.ref2;
-
             html += `<tr class="${rowClass}">`;
             if (showVsBaseline) html += `<td class="baseline-select" onclick="setBaseline('${a.key}')"><span class="baseline-radio ${isBaseline ? 'selected' : ''}"></span></td>`;
             html += `<td class="framework" style="color: ${colors[a.key]}">${a.framework}</td>`;
@@ -4815,7 +4768,7 @@ function renderBinaryMetrics() {
             html += `<td class="numeric">${a.ref1?.dexFields?.toLocaleString() ?? '—'}</td>`;
             if (showVsBaseline) html += `<td class="numeric">${formatVsBaseline(a.ref1?.sizeBytes, baselineData?.sizeBytes)}</td>`;
             if (hasRef2) {
-                if (hasRef2Data) {
+                if (a.ref2) {
                     // Show ref2 values with delta annotation (comparing to ref1)
                     html += `<td class="numeric">${formatBytesWithDelta(a.ref2?.sizeBytes, a.ref1?.sizeBytes)}</td>`;
                     html += `<td class="numeric">${formatBytesWithDelta(a.ref2?.dexSizeBytes, a.ref1?.dexSizeBytes)}</td>`;
@@ -4823,7 +4776,6 @@ function renderBinaryMetrics() {
                     html += `<td class="numeric">${formatCountWithDelta(a.ref2?.dexMethods, a.ref1?.dexMethods)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(a.ref2?.dexFields, a.ref1?.dexFields)}</td>`;
                 } else {
-                    // Other frameworks were not run on ref2.
                     html += '<td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td>';
                 }
             }
@@ -4929,9 +4881,9 @@ run_compare() {
     print_info "Modes:           $MODES"
     print_info "Runtime tracing: $ENABLE_RUNTIME_TRACING"
     if [ "$RERUN_NON_METRO" = true ]; then
-        print_info "Re-run non-baseline modes on ref2: yes"
+        print_info "Re-run other frameworks on ref2: yes"
     else
-        print_info "Re-run non-baseline modes on ref2: no (using ref1 results)"
+        print_info "Re-run other frameworks on ref2: no (using ref1 results)"
     fi
     echo ""
 
@@ -4948,7 +4900,7 @@ run_compare() {
     # Run benchmarks for ref1 (baseline) - run all modes
     run_benchmarks_for_ref "$COMPARE_REF1" "$benchmark_type" "$ref1_label" false
 
-    # Run benchmarks for ref2 using only the preferred baseline by default.
+    # Run benchmarks for ref2 including both Metro variants when selected.
     run_benchmarks_for_ref "$COMPARE_REF2" "$benchmark_type" "$ref2_label" true
 
     # Generate comparison summary
@@ -5039,10 +4991,8 @@ main() {
         esac
     done
 
-    validate_benchmark_inputs
+    validate_benchmark_inputs "$command"
     validate_runtime_tracing_options
-
-    configure_benchmark_kotlin "$MODES"
 
     mkdir -p "$RESULTS_DIR/${TIMESTAMP}"
 

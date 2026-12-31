@@ -74,6 +74,10 @@ class GenerateProjectsCommand : CliktCommand() {
     option("--enable-tracing", help = "Enable Metro compiler tracing (Metro mode only).")
       .flag(default = false)
 
+  private val companionBlocks by
+    option("--companion-blocks", help = "Generate Metro helpers in Kotlin companion blocks.")
+      .flag(default = false)
+
   private val enableRuntimeTracing by
     option("--enable-runtime-tracing", help = "Enable Metro runtime tracing (Metro mode only).")
       .flag(default = false)
@@ -118,6 +122,9 @@ class GenerateProjectsCommand : CliktCommand() {
     if (multiplatform && buildMode != BuildMode.METRO && buildMode != BuildMode.KOIN) {
       echo("Error: --multiplatform flag is only supported with Metro or Koin mode", err = true)
       return
+    }
+    if (companionBlocks && buildMode != BuildMode.METRO) {
+      throw UsageError("--companion-blocks is only supported with --mode metro")
     }
     if (enableRuntimeTracing && buildMode != BuildMode.METRO) {
       throw UsageError("--enable-runtime-tracing is only supported with --mode metro")
@@ -1770,6 +1777,9 @@ class PlainDataProcessor {
         if (enableReports)
           add("  reportsDestination.set(layout.buildDirectory.dir(\"metro-reports\"))")
         if (enableTracing) add("  traceDestination.set(layout.buildDirectory.dir(\"metro-trace\"))")
+        if (companionBlocks) {
+          add("""  compilerOptions.put("companion-mode", "companion-block")""")
+        }
         if (includeRuntimeTracing) {
           add("  enableRuntimeTracing.set(true)")
         }
@@ -1783,6 +1793,9 @@ class PlainDataProcessor {
         "@OptIn(dev.zacsweers.metro.gradle.DelicateMetroGradleApi::class, dev.zacsweers.metro.gradle.DangerousMetroGradleApi::class, dev.zacsweers.metro.gradle.ExperimentalMetroGradleApi::class)",
       )
       options.add("}")
+      if (companionBlocks) {
+        options.add("""kotlin { compilerOptions { freeCompilerArgs.add("-Xcompanion-blocks") } }""")
+      }
       options.joinToString("\n")
     }
   }
