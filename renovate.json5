@@ -106,6 +106,13 @@
       minimumGroupSize: 2,
     },
     {
+      description: 'Keep the Pillow ImageMath fix until a patched release is available',
+      matchPackageNames: [
+        'https://github.com/python-pillow/Pillow.git',
+      ],
+      allowedVersions: '>13.0.0',
+    },
+    {
       description: 'Disable Kotlin updates - manually managed due to compiler plugin compatibility',
       enabled: false,
       matchPackageNames: [
