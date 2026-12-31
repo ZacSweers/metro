@@ -11,10 +11,6 @@ if [ -n "${BENCHMARK_UTILS_SOURCED:-}" ]; then
 fi
 BENCHMARK_UTILS_SOURCED=true
 
-is_metro_mode() {
-    [[ "$1" == metro || "$1" == metro-companion-blocks ]]
-}
-
 BENCHMARK_KOTLIN_VERSION=2.5.0
 # Koin compiler 1.2.4 calls a removed Kotlin 2.5 IR API.
 KOIN_KOTLIN_VERSION=2.4.20

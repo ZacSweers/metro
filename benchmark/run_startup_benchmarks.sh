@@ -78,15 +78,14 @@ validate_runtime_tracing_options() {
 
     IFS=',' read -ra MODE_ARRAY <<< "$MODES"
     for mode in "${MODE_ARRAY[@]}"; do
-        if ! is_metro_mode "$mode"; then
-            print_error "--enable-runtime-tracing is only supported with Metro modes"
+        if [ "$mode" != "metro" ]; then
+            print_error "--enable-runtime-tracing is only supported with --modes metro"
             exit 1
         fi
     done
 }
 
 validate_benchmark_inputs() {
-    local command="$1"
     if ! [[ "$MODULE_COUNT" =~ ^[1-9][0-9]*$ ]]; then
         print_error "--count must be a positive integer"
         exit 1
@@ -105,10 +104,6 @@ validate_benchmark_inputs() {
 
     IFS=',' read -ra MODE_ARRAY <<< "$MODES"
     for mode in "${MODE_ARRAY[@]}"; do
-        if [ "$command" = multiplatform ] && [ "$mode" = metro-companion-blocks ]; then
-            print_error "metro-companion-blocks is only supported for JVM and Android benchmarks"
-            exit 1
-        fi
         if ! mode_key "$mode" > /dev/null; then
             print_error "Unknown mode: $mode"
             exit 1
@@ -215,7 +210,7 @@ show_usage() {
     echo ""
     echo "Options:"
     echo "  --modes <list>          Comma-separated list of modes to benchmark"
-    echo "                          Available: metro, metro-companion-blocks, dagger-ksp, dagger-kapt, kotlin-inject-anvil, koin"
+    echo "                          Available: metro, dagger-ksp, dagger-kapt, kotlin-inject-anvil, koin"
     echo "                          Default: metro,dagger-ksp,kotlin-inject-anvil,koin"
     echo "  --count <n>             Number of modules to generate (default: 500)"
     echo "  --seed <n>              Deterministic workload seed (default: 0)"
@@ -240,7 +235,7 @@ show_usage() {
     echo "  --ref1 <ref>        First ref (baseline) - git ref or Metro version"
     echo "  --ref2 <ref>        Second ref to compare - git ref or Metro version"
     echo "  --benchmark <type>  Benchmark type for compare: jvm, jvm-r8, android, or all (default: all)"
-    echo "  --rerun-non-metro   Re-run other frameworks on ref2 (default: baseline and selected Metro modes)"
+    echo "  --rerun-non-metro   Re-run non-baseline modes on ref2 (default: only run the preferred baseline)"
     echo "                      Metro is preferred; otherwise the first selected mode is the baseline"
     echo ""
     echo "Feature Compare Options:"
@@ -304,9 +299,6 @@ get_generator_args() {
     local args=""
 
     case "$mode" in
-        metro-companion-blocks)
-            args="--mode metro --companion-blocks"
-            ;;
         metro)
             args="--mode metro"
             ;;
@@ -329,7 +321,7 @@ get_generator_args() {
     esac
 
     # Add feature flags for Metro mode
-    if is_metro_mode "$mode"; then
+    if [ "$mode" = "metro" ]; then
         if [ "$ENABLE_GRAPH_SHARDING" = "true" ]; then
             args="$args --enable-graph-sharding"
         elif [ "$ENABLE_GRAPH_SHARDING" = "false" ]; then
@@ -358,7 +350,6 @@ get_generator_args() {
 mode_key() {
     case "$1" in
         metro) echo "metro" ;;
-        metro-companion-blocks) echo "metro_companion_blocks" ;;
         dagger-ksp) echo "dagger_ksp" ;;
         dagger-kapt) echo "dagger_kapt" ;;
         kotlin-inject-anvil) echo "kotlin_inject_anvil" ;;
@@ -370,7 +361,6 @@ mode_key() {
 mode_display_name() {
     case "$1" in
         metro) echo "Metro" ;;
-        metro-companion-blocks) echo "Metro (companion blocks)" ;;
         dagger-ksp) echo "Dagger (KSP)" ;;
         dagger-kapt) echo "Dagger (KAPT)" ;;
         kotlin-inject-anvil) echo "kotlin-inject" ;;
@@ -1906,7 +1896,7 @@ HTMLHEAD
 
     cat >> "$html_file" << 'HTMLTAIL'
 ;
-const colors = { 'metro': '#4CAF50', 'metro_companion_blocks': '#009688', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
+const colors = { 'metro': '#4CAF50', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
 const benchmarkDescriptions = {
     'jvm': 'Lower is better. Measures graph creation and initialization on the JVM.',
     'jvm_r8': 'Lower is better. Measures the same JVM graph after R8 minification.',
@@ -2007,7 +1997,6 @@ function formatMetadataMap(value) {
 function frameworkVersion(key) {
     const versions = benchmarkData.metadata?.versions || {};
     switch (key) {
-        case 'metro_companion_blocks':
         case 'metro':
             return displayMetroVersion(versions.metro);
         case 'dagger_ksp':
@@ -2032,7 +2021,7 @@ function chartGroupsFor(benchmark) {
     if (!benchmark.key.startsWith('android_micro')) {
         return [{ label: '', results: benchmark.results }];
     }
-    const detailKeys = new Set(['metro', 'metro_companion_blocks', 'dagger_ksp', 'dagger_kapt']);
+    const detailKeys = new Set(['metro', 'dagger_ksp', 'dagger_kapt']);
     if (benchmark.key === 'android_micro_r8') detailKeys.add('kotlin_inject_anvil');
     const detailResults = benchmark.results.filter(result => detailKeys.has(result.key));
     const hasOutsizedResults = benchmark.results.some(result => !detailKeys.has(result.key));
@@ -2485,8 +2474,8 @@ run_benchmarks_for_ref() {
     ref2_baseline_mode=$(preferred_baseline_mode "$MODES")
     IFS=',' read -ra MODE_ARRAY <<< "$MODES"
     for mode in "${MODE_ARRAY[@]}"; do
-        # Skip non-baseline frameworks on second ref unless RERUN_NON_METRO is true.
-        if [ "$is_second_ref" = true ] && [ "$mode" != "$ref2_baseline_mode" ] && ! is_metro_mode "$mode" && [ "$RERUN_NON_METRO" != true ]; then
+        # Skip non-baseline modes on second ref unless RERUN_NON_METRO is true.
+        if [ "$is_second_ref" = true ] && [ "$mode" != "$ref2_baseline_mode" ] && [ "$RERUN_NON_METRO" != true ]; then
             print_info "Skipping $mode for $ref_label (using ref1 results for comparison)"
             continue
         fi
@@ -4145,7 +4134,7 @@ HTMLHEAD
 
     cat >> "$html_file" << 'HTMLTAIL'
 ;
-const colors = { 'metro': '#4CAF50', 'metro_companion_blocks': '#009688', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
+const colors = { 'metro': '#4CAF50', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
 const benchmarkDescriptions = {
     'jvm': 'Lower is better. Measures graph creation and initialization on the JVM.',
     'jvm_r8': 'Lower is better. Measures the same JVM graph after R8 minification.',
@@ -4282,7 +4271,6 @@ function getBaselineLabel() {
 function frameworkVersion(key) {
     const versions = benchmarkData.metadata?.versions || {};
     switch (key) {
-        case 'metro_companion_blocks':
         case 'metro':
             return displayMetroVersion(versions.metro);
         case 'dagger_ksp':
@@ -4307,7 +4295,7 @@ function chartGroupsFor(benchmark) {
     if (!benchmark.key.startsWith('android_micro')) {
         return [{ label: '', results: benchmark.results }];
     }
-    const detailKeys = new Set(['metro', 'metro_companion_blocks', 'dagger_ksp', 'dagger_kapt']);
+    const detailKeys = new Set(['metro', 'dagger_ksp', 'dagger_kapt']);
     if (benchmark.key === 'android_micro_r8') detailKeys.add('kotlin_inject_anvil');
     const detailResults = benchmark.results.filter(result => detailKeys.has(result.key));
     const hasOutsizedResults = benchmark.results.some(result => !detailKeys.has(result.key));
@@ -4881,9 +4869,9 @@ run_compare() {
     print_info "Modes:           $MODES"
     print_info "Runtime tracing: $ENABLE_RUNTIME_TRACING"
     if [ "$RERUN_NON_METRO" = true ]; then
-        print_info "Re-run other frameworks on ref2: yes"
+        print_info "Re-run non-baseline modes on ref2: yes"
     else
-        print_info "Re-run other frameworks on ref2: no (using ref1 results)"
+        print_info "Re-run non-baseline modes on ref2: no (using ref1 results)"
     fi
     echo ""
 
@@ -4900,7 +4888,7 @@ run_compare() {
     # Run benchmarks for ref1 (baseline) - run all modes
     run_benchmarks_for_ref "$COMPARE_REF1" "$benchmark_type" "$ref1_label" false
 
-    # Run benchmarks for ref2 including both Metro variants when selected.
+    # Run benchmarks for ref2 using only the preferred baseline by default.
     run_benchmarks_for_ref "$COMPARE_REF2" "$benchmark_type" "$ref2_label" true
 
     # Generate comparison summary
@@ -4991,7 +4979,7 @@ main() {
         esac
     done
 
-    validate_benchmark_inputs "$command"
+    validate_benchmark_inputs
     validate_runtime_tracing_options
 
     mkdir -p "$RESULTS_DIR/${TIMESTAMP}"

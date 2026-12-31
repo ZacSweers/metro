@@ -493,8 +493,6 @@ generate_projects() {
         kotlin generate-projects.main.kts --mode "KOIN" --count "$count" --seed "$WORKLOAD_SEED"
     elif [ "$mode" = "control" ]; then
         kotlin generate-projects.main.kts --mode "CONTROL" --count "$count" --seed "$WORKLOAD_SEED"
-    elif [ "$mode" = "metro-companion-blocks" ]; then
-        kotlin generate-projects.main.kts --mode metro --companion-blocks --count "$count" --seed "$WORKLOAD_SEED"
     elif [ "$mode" = "metro-noop" ]; then
         kotlin generate-projects.main.kts --mode "METRO_NOOP" --count "$count" --seed "$WORKLOAD_SEED"
     else
@@ -686,8 +684,8 @@ run_scenarios() {
 
     # Determine mode name for output directory
     local mode_name
-    if is_metro_mode "$mode"; then
-        mode_name=$(mode_to_prefix "$mode")
+    if [ "$mode" = "metro" ]; then
+        mode_name="metro"
     elif [ "$mode" = "control" ]; then
         mode_name="control"
     elif [ "$mode" = "metro-noop" ]; then
@@ -711,7 +709,7 @@ run_scenarios() {
     # Determine the raw compilation variant for this mode
     local raw_compilation_variant
     case "$mode_name" in
-        metro|control|metro_noop|metro_companion_blocks|koin)
+        metro|control|metro_noop|koin)
             # Metro/Koin use pure K2 compiler plugins and Control uses no compiler plugin.
             # None of these modes need annotation-processing tasks for raw compilation.
             raw_compilation_variant="raw_compilation"
@@ -872,7 +870,6 @@ show_usage() {
     echo "Commands:"
     echo "  all                           Run all benchmark modes on current branch"
     echo "  metro [COUNT]                 Run only Metro mode on current branch"
-    echo "  metro-companion-blocks [COUNT] Run Metro with companion blocks on Kotlin 2.5.0"
     echo "  metro-noop [COUNT]            Run only Metro-NOOP mode (Metro plugin, no annotations)"
     echo "  dagger-ksp [COUNT]            Run only Dagger (KSP) mode"
     echo "  dagger-kapt [COUNT]           Run only Dagger (KAPT) mode"
@@ -892,7 +889,7 @@ show_usage() {
     echo "Single/Compare Options:"
     echo "  --ref <ref>                  Git ref (branch name/commit) or Metro version (e.g., 1.0.0)"
     echo "  --modes <list>               Comma-separated list of modes to benchmark, or 'all'"
-    echo "                               Available: metro, metro-companion-blocks, metro-noop, dagger-ksp, dagger-kapt, kotlin-inject-anvil, koin, all"
+    echo "                               Available: metro, metro-noop, dagger-ksp, dagger-kapt, kotlin-inject-anvil, koin, all"
     echo "                               Default: metro,dagger-ksp,dagger-kapt,kotlin-inject-anvil,koin"
     echo "                               Use 'all' to run all five published modes"
     echo "  --scenarios <list>           Comma-separated list of scenarios to run"
@@ -1001,7 +998,6 @@ mode_to_prefix() {
     case "$1" in
         control) echo "control" ;;
         metro) echo "metro" ;;
-        metro-companion-blocks) echo "metro_companion_blocks" ;;
         metro-noop) echo "metro_noop" ;;
         dagger-ksp) echo "dagger_ksp" ;;
         dagger-kapt) echo "dagger_kapt" ;;
@@ -1018,7 +1014,6 @@ mode_display_name() {
     case "$1" in
         control) echo "Control" ;;
         metro) echo "Metro" ;;
-        metro-companion-blocks) echo "Metro (companion blocks)" ;;
         metro-noop) echo "Metro-NOOP" ;;
         dagger-ksp) echo "Dagger (KSP)" ;;
         dagger-kapt) echo "Dagger (KAPT)" ;;
@@ -1082,7 +1077,7 @@ scenario_name_for_mode() {
     fi
 
     case "$mode_prefix" in
-        control|metro|metro_noop|metro_companion_blocks|koin) echo "raw_compilation" ;;
+        control|metro|metro_noop|koin) echo "raw_compilation" ;;
         kotlin_inject_anvil) echo "raw_compilation_ksp" ;;
         dagger_ksp|dagger_kapt) echo "raw_compilation_java" ;;
         *)
@@ -1193,7 +1188,7 @@ run_benchmarks_for_ref() {
     IFS=',' read -ra MODE_ARRAY <<< "$modes"
     for mode in "${MODE_ARRAY[@]}"; do
         # Skip non-metro modes on second ref unless RERUN_NON_METRO is true
-        if [ "$is_second_ref" = true ] && ! is_metro_mode "$mode" && [ "$RERUN_NON_METRO" != true ]; then
+        if [ "$is_second_ref" = true ] && [ "$mode" != "metro" ] && [ "$RERUN_NON_METRO" != true ]; then
             print_status "Skipping $mode for $ref_label (using ref1 results for comparison)"
             continue
         fi
@@ -1208,9 +1203,9 @@ run_benchmarks_for_ref() {
                 generator_mode="control"
                 mode_prefix="control"
                 ;;
-            metro|metro-companion-blocks)
-                generator_mode="$mode"
-                mode_prefix=$(mode_to_prefix "$mode")
+            metro)
+                generator_mode="metro"
+                mode_prefix="metro"
                 ;;
             metro-noop)
                 generator_mode="metro-noop"
@@ -1403,7 +1398,7 @@ validate_report_results() {
         fi
 
         if ! mode_was_run_for_ref "$ref_label" "$mode_prefix"; then
-            if [ "$allow_skipped_non_metro" = true ] && ! is_metro_mode "$mode"; then
+            if [ "$allow_skipped_non_metro" = true ] && [ "$mode" != "metro" ]; then
                 continue
             fi
             print_error "Missing selected mode results for $ref_label/$mode" >&2
@@ -1805,8 +1800,8 @@ HTMLHEAD
 
     cat >> "$html_file" << 'HTMLTAIL'
 ;
-const colors = { 'control': '#607D8B', 'metro': '#4CAF50', 'metro_companion_blocks': '#009688', 'metro_noop': '#795548', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
-const displayNames = { 'control': 'Control', 'metro': 'Metro', 'metro_companion_blocks': 'Metro (companion blocks)', 'metro_noop': 'Metro-NOOP', 'dagger_ksp': 'Dagger (KSP)', 'dagger_kapt': 'Dagger (KAPT)', 'kotlin_inject_anvil': 'kotlin-inject', 'koin': 'Koin' };
+const colors = { 'control': '#607D8B', 'metro': '#4CAF50', 'metro_noop': '#795548', 'dagger_ksp': '#2196F3', 'dagger_kapt': '#FF9800', 'kotlin_inject_anvil': '#9C27B0', 'koin': '#E91E63' };
+const displayNames = { 'control': 'Control', 'metro': 'Metro', 'metro_noop': 'Metro-NOOP', 'dagger_ksp': 'Dagger (KSP)', 'dagger_kapt': 'Dagger (KAPT)', 'kotlin_inject_anvil': 'kotlin-inject', 'koin': 'Koin' };
 const benchmarkDescriptions = {
     'abi_change': 'Lower is better. Measures recompilation after a public API change in a shared module.',
     'non_abi_change': 'Lower is better. Measures recompilation after an implementation-only change in a shared module.',
@@ -1957,7 +1952,6 @@ function frameworkVersion(key) {
     switch (key) {
         case 'control':
             return versions.kotlin ? `Kotlin ${versions.kotlin}` : '—';
-        case 'metro_companion_blocks':
         case 'metro':
             return displayMetroVersion(versions.metro);
         case 'dagger_ksp':
@@ -2902,7 +2896,7 @@ main() {
             COMPARE_MODES="all"
             run_single "$count" "$include_clean_builds" "$build_only"
             ;;
-        control|metro|metro-companion-blocks|metro-noop|dagger-ksp|dagger-kapt|kotlin-inject-anvil|koin)
+        control|metro|metro-noop|dagger-ksp|dagger-kapt|kotlin-inject-anvil|koin)
             # Single mode is shorthand for 'single --ref HEAD --modes <mode>' (current branch)
             SINGLE_REF="HEAD"
             COMPARE_MODES="$command"

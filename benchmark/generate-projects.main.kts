@@ -74,10 +74,6 @@ class GenerateProjectsCommand : CliktCommand() {
     option("--enable-tracing", help = "Enable Metro compiler tracing (Metro mode only).")
       .flag(default = false)
 
-  private val companionBlocks by
-    option("--companion-blocks", help = "Generate Metro helpers in Kotlin companion blocks.")
-      .flag(default = false)
-
   private val enableRuntimeTracing by
     option("--enable-runtime-tracing", help = "Enable Metro runtime tracing (Metro mode only).")
       .flag(default = false)
@@ -122,9 +118,6 @@ class GenerateProjectsCommand : CliktCommand() {
     if (multiplatform && buildMode != BuildMode.METRO && buildMode != BuildMode.KOIN) {
       echo("Error: --multiplatform flag is only supported with Metro or Koin mode", err = true)
       return
-    }
-    if (companionBlocks && buildMode != BuildMode.METRO) {
-      throw UsageError("--companion-blocks is only supported with --mode metro")
     }
     if (enableRuntimeTracing && buildMode != BuildMode.METRO) {
       throw UsageError("--enable-runtime-tracing is only supported with --mode metro")
@@ -873,7 +866,7 @@ dependencies {
   implementation(libs.dagger.runtime)
   implementation(project(":core:foundation"))
   ksp(libs.anvil.kspCompiler)
-  kapt(libs.dagger.compiler)
+$daggerKaptDependencies
 $dependencies
 }
 
@@ -903,6 +896,14 @@ ksp {
 $fastInitOption
 }"""
   }
+
+  // Dagger 2.61's transitive metadata reader rejects Kotlin 2.5 class metadata.
+  private val daggerKaptDependencies =
+    """
+  kapt(libs.dagger.compiler)
+  kapt("org.jetbrains.kotlin:kotlin-metadata-jvm:${'$'}{libs.versions.kotlin.get()}")
+"""
+      .trim('\n')
 
   fun daggerKaptOptions(): String {
     val fastInitOption =
@@ -1777,9 +1778,6 @@ class PlainDataProcessor {
         if (enableReports)
           add("  reportsDestination.set(layout.buildDirectory.dir(\"metro-reports\"))")
         if (enableTracing) add("  traceDestination.set(layout.buildDirectory.dir(\"metro-trace\"))")
-        if (companionBlocks) {
-          add("""  compilerOptions.put("companion-mode", "companion-block")""")
-        }
         if (includeRuntimeTracing) {
           add("  enableRuntimeTracing.set(true)")
         }
@@ -1793,9 +1791,6 @@ class PlainDataProcessor {
         "@OptIn(dev.zacsweers.metro.gradle.DelicateMetroGradleApi::class, dev.zacsweers.metro.gradle.DangerousMetroGradleApi::class, dev.zacsweers.metro.gradle.ExperimentalMetroGradleApi::class)",
       )
       options.add("}")
-      if (companionBlocks) {
-        options.add("""kotlin { compilerOptions { freeCompilerArgs.add("-Xcompanion-blocks") } }""")
-      }
       options.joinToString("\n")
     }
   }
@@ -2069,7 +2064,7 @@ dependencies {
   implementation(libs.dagger.runtime)
   implementation(project(":core:foundation"))
   ksp(libs.anvil.kspCompiler)
-  kapt(libs.dagger.compiler)
+$daggerKaptDependencies
 
   // Depend on all generated modules to aggregate everything
 ${allModules.joinToString("\n") { "  implementation(project(\":${it.layer.path}:${it.name}\"))" }}

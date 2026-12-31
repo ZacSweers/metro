@@ -103,12 +103,12 @@
 const benchmarkData =
 {
   "title": "Startup Benchmark Comparison",
-  "date": "2026-12-30T02:09:04-05:00",
+  "date": "2026-12-31T03:47:38-05:00",
   "moduleCount": 500,
   "metadata": {
     "versions": {
       "metro": "1.7.0-SNAPSHOT",
-      "kotlin": "2.4.20",
+      "kotlin": "2.5.0 (Koin uses 2.4.20)",
       "dagger": "2.61",
       "ksp": "2.3.16",
       "kotlinInject": "0.9.0",
@@ -148,10 +148,10 @@ const benchmarkData =
       }
     },
     "repository": {
-      "commit": "5e01c261f0f39892cacf1a7d6d141c01ac412e70",
-      "branch": "main",
-      "dirty": true,
-      "dirtyDiffFingerprint": "sha256:06feed0089481fd0f87d171b80b9b5ce6025297fe851ab9eaa9da5450a9c1db3"
+      "commit": "da168f5f8f8ce69fcac267309eb114a94229a7f5",
+      "branch": "z/updatedBenchmarks",
+      "dirty": false,
+      "dirtyDiffFingerprint": "clean"
     },
     "options": {
       "benchmarkType": "all",
@@ -199,8 +199,8 @@ const benchmarkData =
   },
   "refs": {
     "ref1": {
-      "label": "main",
-      "commit": "5e01c261f Correct the native init guard's comments and say who may call recordCloseFailure (#3416)"
+      "label": "HEAD",
+      "commit": "da168f5f8"
     }
   },
   "benchmarks": [
@@ -212,25 +212,25 @@ const benchmarkData =
         {
           "framework": "Metro",
           "key": "metro",
-          "ref1": 0.09499300875873985,
+          "ref1": 0.09650504986611205,
           "ref2": null
         },
         {
           "framework": "Dagger (KSP)",
           "key": "dagger_ksp",
-          "ref1": 0.17560610273281177,
+          "ref1": 0.17169176303689354,
           "ref2": null
         },
         {
           "framework": "kotlin-inject",
           "key": "kotlin_inject_anvil",
-          "ref1": 0.22945197227730768,
+          "ref1": 0.22384404662618654,
           "ref2": null
         },
         {
           "framework": "Koin",
           "key": "koin",
-          "ref1": 4.57447542155542,
+          "ref1": 3.5241505755710874,
           "ref2": null
         }
       ]
@@ -243,25 +243,25 @@ const benchmarkData =
         {
           "framework": "Metro",
           "key": "metro",
-          "ref1": 0.09511758384273834,
+          "ref1": 0.09617588591417024,
           "ref2": null
         },
         {
           "framework": "Dagger (KSP)",
           "key": "dagger_ksp",
-          "ref1": 0.1622967825809003,
+          "ref1": 0.15487265493999286,
           "ref2": null
         },
         {
           "framework": "kotlin-inject",
           "key": "kotlin_inject_anvil",
-          "ref1": 0.23214612760566494,
+          "ref1": 0.22565930924612038,
           "ref2": null
         },
         {
           "framework": "Koin",
           "key": "koin",
-          "ref1": 2.672640110102904,
+          "ref1": 2.1572802833164584,
           "ref2": null
         }
       ]
@@ -274,25 +274,25 @@ const benchmarkData =
         {
           "framework": "Metro",
           "key": "metro",
-          "ref1": 0.11321091379310345,
+          "ref1": 0.11146035541524574,
           "ref2": null
         },
         {
           "framework": "Dagger (KSP)",
           "key": "dagger_ksp",
-          "ref1": 0.15216609252873564,
+          "ref1": 0.1538232365953565,
           "ref2": null
         },
         {
           "framework": "kotlin-inject",
           "key": "kotlin_inject_anvil",
-          "ref1": 20.334259125,
+          "ref1": 20.096366875,
           "ref2": null
         },
         {
           "framework": "Koin",
           "key": "koin",
-          "ref1": 22.2045126,
+          "ref1": 20.60942595,
           "ref2": null
         }
       ]
@@ -305,25 +305,25 @@ const benchmarkData =
         {
           "framework": "Metro",
           "key": "metro",
-          "ref1": 0.08330749752607561,
+          "ref1": 0.08271663493452087,
           "ref2": null
         },
         {
           "framework": "Dagger (KSP)",
           "key": "dagger_ksp",
-          "ref1": 0.13202463468358444,
+          "ref1": 0.12739026656967986,
           "ref2": null
         },
         {
           "framework": "kotlin-inject",
           "key": "kotlin_inject_anvil",
-          "ref1": 0.28833052733578524,
+          "ref1": 0.29343408092323736,
           "ref2": null
         },
         {
           "framework": "Koin",
           "key": "koin",
-          "ref1": 12.380157444444444,
+          "ref1": 11.840477,
           "ref2": null
         }
       ]
@@ -453,7 +453,7 @@ const benchmarkData =
         "framework": "kotlin-inject",
         "key": "kotlin_inject_anvil",
         "ref1": {
-          "sizeBytes": 1346731,
+          "sizeBytes": 1344519,
           "fields": 3,
           "methods": 3792,
           "classCount": 1902
@@ -477,7 +477,7 @@ const benchmarkData =
         "framework": "Metro",
         "key": "metro",
         "ref1": {
-          "sizeBytes": 380275,
+          "sizeBytes": 380295,
           "dexSizeBytes": 326144,
           "dexClasses": 460,
           "dexMethods": 2110,
@@ -489,7 +489,7 @@ const benchmarkData =
         "framework": "Dagger (KSP)",
         "key": "dagger_ksp",
         "ref1": {
-          "sizeBytes": 371572,
+          "sizeBytes": 371596,
           "dexSizeBytes": 317030,
           "dexClasses": 453,
           "dexMethods": 2075,
@@ -501,7 +501,7 @@ const benchmarkData =
         "framework": "kotlin-inject",
         "key": "kotlin_inject_anvil",
         "ref1": {
-          "sizeBytes": 388525,
+          "sizeBytes": 388545,
           "dexSizeBytes": 334746,
           "dexClasses": 456,
           "dexMethods": 2072,
@@ -530,7 +530,7 @@ const benchmarkDescriptions = {
     'jvm': 'Lower is better. Measures graph creation and initialization on the JVM.',
     'jvm_r8': 'Lower is better. Measures the same JVM graph after R8 minification.',
     'android_micro_r8': 'Graph creation and initialization after R8 optimization. Times average two AndroidX medians.',
-    'android_micro': 'Lower is better. Measures graph creation and initialization on the connected Android device.',
+    'android_micro': 'Graph creation and initialization without R8. Times average two AndroidX medians.',
 };
 
 // State for selectable baseline
@@ -1018,10 +1018,6 @@ function renderBinaryMetrics() {
         bm.classes.forEach(c => {
             const isBaseline = c.key === selectedBaseline;
             const rowClass = isBaseline ? 'baseline-row' : '';
-            const isMetro = c.key === 'metro';
-            // Only show ref2 data for metro (the actual framework that was benchmarked on ref2)
-            const hasRef2Data = isMetro && c.ref2;
-
             html += `<tr class="${rowClass}">`;
             if (showVsBaseline) html += `<td class="baseline-select" onclick="setBaseline('${c.key}')"><span class="baseline-radio ${isBaseline ? 'selected' : ''}"></span></td>`;
             html += `<td class="framework" style="color: ${colors[c.key]}">${c.framework}</td>`;
@@ -1032,14 +1028,13 @@ function renderBinaryMetrics() {
             html += `<td class="numeric">${c.ref1?.classes?.length ?? '—'}</td>`;
             if (showVsBaseline) html += `<td class="numeric">${formatVsBaseline(c.ref1?.sizeBytes, baselineData?.sizeBytes)}</td>`;
             if (hasRef2) {
-                if (hasRef2Data) {
+                if (c.ref2) {
                     // Show ref2 values with delta annotation (comparing to ref1)
                     html += `<td class="numeric">${formatCountWithDelta(c.ref2?.fields, c.ref1?.fields)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(c.ref2?.methods, c.ref1?.methods)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(c.ref2?.shards, c.ref1?.shards)}</td>`;
                     html += `<td class="numeric">${formatBytesWithDelta(c.ref2?.sizeBytes, c.ref1?.sizeBytes)}</td>`;
                 } else {
-                    // Other frameworks were not run on ref2.
                     html += '<td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td>';
                 }
             }
@@ -1081,10 +1076,6 @@ function renderBinaryMetrics() {
         bm.r8Jars.forEach(j => {
             const isBaseline = j.key === selectedBaseline;
             const rowClass = isBaseline ? 'baseline-row' : '';
-            const isMetro = j.key === 'metro';
-            // Only show ref2 data for metro (the actual framework that was benchmarked on ref2)
-            const hasRef2Data = isMetro && j.ref2;
-
             html += `<tr class="${rowClass}">`;
             if (showVsBaseline) html += `<td class="baseline-select" onclick="setBaseline('${j.key}')"><span class="baseline-radio ${isBaseline ? 'selected' : ''}"></span></td>`;
             html += `<td class="framework" style="color: ${colors[j.key]}">${j.framework}</td>`;
@@ -1094,14 +1085,13 @@ function renderBinaryMetrics() {
             html += `<td class="numeric">${j.ref1?.fields?.toLocaleString() ?? '—'}</td>`;
             if (showVsBaseline) html += `<td class="numeric">${formatVsBaseline(j.ref1?.sizeBytes, baselineData?.sizeBytes)}</td>`;
             if (hasRef2) {
-                if (hasRef2Data) {
+                if (j.ref2) {
                     // Show ref2 values with delta annotation (comparing to ref1)
                     html += `<td class="numeric">${formatBytesWithDelta(j.ref2?.sizeBytes, j.ref1?.sizeBytes)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(j.ref2?.classCount, j.ref1?.classCount)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(j.ref2?.methods, j.ref1?.methods)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(j.ref2?.fields, j.ref1?.fields)}</td>`;
                 } else {
-                    // Other frameworks were not run on ref2.
                     html += '<td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td>';
                 }
             }
@@ -1147,10 +1137,6 @@ function renderBinaryMetrics() {
         bm.apks.forEach(a => {
             const isBaseline = a.key === selectedBaseline;
             const rowClass = isBaseline ? 'baseline-row' : '';
-            const isMetro = a.key === 'metro';
-            // Only show ref2 data for metro (the actual framework that was benchmarked on ref2)
-            const hasRef2Data = isMetro && a.ref2;
-
             html += `<tr class="${rowClass}">`;
             if (showVsBaseline) html += `<td class="baseline-select" onclick="setBaseline('${a.key}')"><span class="baseline-radio ${isBaseline ? 'selected' : ''}"></span></td>`;
             html += `<td class="framework" style="color: ${colors[a.key]}">${a.framework}</td>`;
@@ -1161,7 +1147,7 @@ function renderBinaryMetrics() {
             html += `<td class="numeric">${a.ref1?.dexFields?.toLocaleString() ?? '—'}</td>`;
             if (showVsBaseline) html += `<td class="numeric">${formatVsBaseline(a.ref1?.sizeBytes, baselineData?.sizeBytes)}</td>`;
             if (hasRef2) {
-                if (hasRef2Data) {
+                if (a.ref2) {
                     // Show ref2 values with delta annotation (comparing to ref1)
                     html += `<td class="numeric">${formatBytesWithDelta(a.ref2?.sizeBytes, a.ref1?.sizeBytes)}</td>`;
                     html += `<td class="numeric">${formatBytesWithDelta(a.ref2?.dexSizeBytes, a.ref1?.dexSizeBytes)}</td>`;
@@ -1169,7 +1155,6 @@ function renderBinaryMetrics() {
                     html += `<td class="numeric">${formatCountWithDelta(a.ref2?.dexMethods, a.ref1?.dexMethods)}</td>`;
                     html += `<td class="numeric">${formatCountWithDelta(a.ref2?.dexFields, a.ref1?.dexFields)}</td>`;
                 } else {
-                    // Other frameworks were not run on ref2.
                     html += '<td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td><td class="numeric no-data">—</td>';
                 }
             }
