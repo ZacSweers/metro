@@ -52,6 +52,8 @@ kotlin generate-projects.main.kts --mode metro --count 1000 --seed 1
 
 ## Benchmark Runner
 
+Build and startup benchmarks use Kotlin 2.5.0 for every mode except Koin. Koin uses Kotlin 2.4.20 because its compiler plugin 1.2.4 fails on Kotlin 2.5.0.
+
 Use the `run_benchmarks.sh` script for comprehensive performance testing:
 
 ```bash
@@ -338,6 +340,10 @@ The published Android comparison uses [AndroidX Microbenchmark](https://develope
 ./run_startup_benchmarks.sh android --seed 0
 ```
 
+Both `android` and `all` measure the same graph with and without R8 in non-debuggable APKs. The runner installs each APK with full AOT compilation on the connected device. Put `adb` and `apkanalyzer` on your path and use a device that supports `--dexopt-compiler-filter speed`. The self-instrumenting application lets R8 optimize the graph while keeping the benchmark harness.
+
+For each framework, the runner measures the optimized APK first and last. It measures the unminified APK twice in between and waits 25 seconds between passes. The Markdown and HTML reports show the mean of each variant's two AndroidX medians. Individual results and traces are under `android_<mode>/microbenchmark/<variant>-<pass>/`.
+
 An AndroidX Macrobenchmark that measures application startup is available through `--include-macrobenchmark`. It is diagnostic and is not part of the published framework comparison.
 
 ### Runtime Tracing
@@ -420,6 +426,18 @@ For quick testing of binary metrics (class analysis, JAR sizes, APK sizes) witho
 
 This mode is also available in the GitHub Actions workflow via the `binary-metrics-only` checkbox.
 
+### Comparing Git refs
+
+Both runners keep the generator, Gradle wrapper, build conventions, and benchmark modules in the checkout where you start the command. For each branch or commit, the runner creates a temporary local clone and points Gradle at that revision’s Metro build. It includes the separate runtime build when present. The runner removes the temporary clones on exit.
+
+```bash
+# Compare main with local edits using the same benchmark project
+./run_benchmarks.sh compare --ref1 main --ref2 HEAD --modes metro
+./run_startup_benchmarks.sh compare --ref1 main --ref2 HEAD --modes metro
+```
+
+Use a commit SHA to measure committed code without local edits. The selected revision must support the harness’s Gradle and Kotlin versions.
+
 ### Using Current Working State
 
 You can benchmark the current working state (including uncommitted changes) without needing to commit or stash:
@@ -460,7 +478,7 @@ The scripts detect Metro versions using a semantic version pattern (e.g., `1.0.0
 2. Git checkout is skipped (benchmarks run on current branch)
 3. The `settings.gradle.kts` picks up `METRO_VERSION` and:
    - Overrides the metro version in the version catalog
-   - Skips `includeBuild("..")` so Gradle fetches from Maven Central instead
+   - Skips the Metro included builds so Gradle fetches from Maven Central instead
 
 This allows comparing performance across Metro releases or testing a published version against local changes.
 

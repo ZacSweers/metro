@@ -1,7 +1,7 @@
 // Copyright (C) 2025 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
 pluginManagement {
-  includeBuild("../build-logic")
+  includeBuild("../build-logic") { name = "benchmark-build-logic" }
   extra["metro.repositories.mavenLocal"] = true // For local testing
   apply(from = "../gradle/repositories.gradle.kts")
   val metroSettingsRepositories: Action<Settings> by extra
@@ -13,10 +13,13 @@ dependencyResolutionManagement {
   versionCatalogs {
     maybeCreate("libs").apply {
       from(files("../gradle/libs.versions.toml"))
+      providers.gradleProperty("benchmarkKotlinVersion").orNull?.let { version("kotlin", it) }
+
       // Override Metro version if METRO_VERSION is set
       val metroVersion = System.getenv("METRO_VERSION")
       if (!metroVersion.isNullOrEmpty()) {
         version("metro", metroVersion)
+        version("metroArtifacts", metroVersion)
       }
     }
   }
@@ -26,13 +29,20 @@ plugins { id("com.gradle.develocity") }
 
 rootProject.name = "metro-benchmark"
 
-// Only include the parent build if METRO_VERSION is not set
-// This allows testing against external Metro versions
 val metroVersion = System.getenv("METRO_VERSION")
 
 if (metroVersion.isNullOrEmpty()) {
-  includeBuild("../runtime")
-  includeBuild("..")
+  // Keep the benchmark conventions and dependency catalog in this checkout.
+  val metroRoot =
+    file(providers.environmentVariable("METRO_LOCAL_CLONE").getOrElse("..")).canonicalFile
+  val runtimeRoot = metroRoot.resolve("runtime")
+
+  // Older revisions include :runtime in the main build.
+  if (runtimeRoot.resolve("settings.gradle.kts").isFile) {
+    includeBuild(runtimeRoot)
+  }
+
+  includeBuild(metroRoot)
 }
 
 val generatedProjects = file("generated-projects.txt")

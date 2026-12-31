@@ -4,7 +4,7 @@ plugins { alias(libs.plugins.android.test) }
 
 android {
   namespace = "dev.zacsweers.metro.benchmark.startup.android.benchmark"
-  compileSdk = 36
+  compileSdk = 37
 
   defaultConfig {
     minSdk = 28

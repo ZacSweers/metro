@@ -51,7 +51,38 @@ The benchmark README documents warm-ups, Kotlin compiler execution, cache settin
 
 #### Published Build Results
 
-=== "Current (2026-07-30)"
+=== "Current (2026-12-31)"
+
+    Exact median times are in milliseconds. The value in parentheses is the ratio to Metro within this run, and lower is better.
+
+    | Scenario | Metro | Dagger (KSP) | Dagger (KAPT) | kotlin-inject | Koin |
+    |---|---:|---:|---:|---:|---:|
+    | ABI Change | 6,632.365 (1.00×) | 14,794.295 (2.23×) | 21,325.590 (3.22×) | 9,700.430 (1.46×) | 7,134.370 (1.08×) |
+    | Non-ABI Change | 5,373.005 (1.00×) | 6,312.440 (1.17×) | 10,431.400 (1.94×) | 5,980.940 (1.11×) | 6,170.985 (1.15×) |
+    | Plain Kotlin ABI | 6,796.125 (1.00×) | 14,318.920 (2.11×) | 20,915.450 (3.08×) | 9,804.945 (1.44×) | 7,197.505 (1.06×) |
+    | Plain Kotlin Non-ABI | 5,226.870 (1.00×) | 6,074.900 (1.16×) | 10,884.455 (2.08×) | 5,902.080 (1.13×) | 6,253.805 (1.20×) |
+    | Graph Processing* | 7,540.055 (1.00×) | 16,376.080 (2.17×) | 16,323.720 (2.16×) | 23,054.200 (3.06×) | 6,035.460 (0.80×) |
+
+    \* Graph Processing reruns each framework's top-level graph or container processing task. Dagger and kotlin-inject also run the processors that generate their graph implementations, so this scenario does not use identical Gradle tasks across frameworks.
+
+    [Open the full interactive build report](benchmark_assets/runs/2026-12-31/build-benchmark-report.html).
+
+    ![Median build times for ABI Change in seconds.](benchmark_assets/runs/2026-12-31/benchmark_abi.png)
+
+    ![Median build times for Non-ABI Change in seconds.](benchmark_assets/runs/2026-12-31/benchmark_noabi.png)
+
+    ![Median build times for Graph Processing in seconds.](benchmark_assets/runs/2026-12-31/benchmark_graph_processing.png)
+
+    **Run metadata**
+
+    - [Metro 1.7.0-SNAPSHOT at `da168f5f8`](https://github.com/ZacSweers/metro/commit/da168f5f8f8ce69fcac267309eb114a94229a7f5) on an Apple M5 Pro with 64 GB RAM, macOS, JDK 25.0.5.1, and JVM target 11.
+    - All frameworks used Kotlin 2.5.0 except Koin. Koin used Kotlin 2.4.20 because its compiler plugin 1.2.4 fails on Kotlin 2.5.0. The framework versions were Dagger 2.61, KSP 2.3.16, Anvil 0.5.4, kotlin-inject 0.9.0, kotlin-inject-anvil 0.1.7, and Koin 4.2.2.
+    - Seed `0` generated 500 modules and 2,756 contributions. The workload fingerprint was `sha256:7b20f05437d03f4742fc1bfa884d66091e025d86651c5f519f4a3f97e28ebdf4`.
+    - Dagger KAPT used `kotlin-metadata-jvm:2.5.0` on the annotation processor classpath to read Kotlin 2.5 metadata.
+    - Gradle 9.9.4 and Gradle Profiler 0.26.0 ran each scenario with an isolated Gradle user home and in-process Kotlin compilation.
+    - All scenarios passed the stability checks. The highest relative median absolute deviation was 2.61%. The largest drift between halves was 5.47%. The run retained all measured builds.
+
+=== "2026-07-30"
 
     Exact median times are in milliseconds. The value in parentheses is the ratio to Metro within this run, and lower is better.
 
@@ -67,11 +98,11 @@ The benchmark README documents warm-ups, Kotlin compiler execution, cache settin
 
     [Open the full interactive build report](benchmark_assets/runs/2026-07-30/build-benchmark-report.html).
 
-    ![Current build-time chart for the ABI change benchmark.](benchmark_assets/runs/2026-07-30/benchmark_abi.png)
+    ![July 2026 build-time chart for the ABI change benchmark.](benchmark_assets/runs/2026-07-30/benchmark_abi.png)
 
-    ![Current build-time chart for the non-ABI change benchmark.](benchmark_assets/runs/2026-07-30/benchmark_noabi.png)
+    ![July 2026 build-time chart for the non-ABI change benchmark.](benchmark_assets/runs/2026-07-30/benchmark_noabi.png)
 
-    ![Current build-time chart for the Graph Processing benchmark.](benchmark_assets/runs/2026-07-30/benchmark_graph_processing.png)
+    ![July 2026 build-time chart for the Graph Processing benchmark.](benchmark_assets/runs/2026-07-30/benchmark_graph_processing.png)
 
     **Run metadata**
 
@@ -124,7 +155,53 @@ The JVM and R8 measurements use JMH average-time mode. Android uses an AndroidX 
 
 #### Published Runtime Results
 
-=== "Current (2026-07-30)"
+=== "Current (2026-12-31)"
+
+    Exact values are milliseconds per graph creation and initialization. The value in parentheses is the ratio to Metro within the same environment.
+
+    | Framework | JVM JMH | JVM R8 | Android | Android R8 |
+    |---|---:|---:|---:|---:|
+    | Metro | 0.09650504986611205 (1.00×) | 0.09617588591417024 (1.00×) | 0.11146035541524574 (1.00×) | 0.08271663493452087 (1.00×) |
+    | Dagger (KSP) | 0.17169176303689354 (1.78×) | 0.15487265493999286 (1.61×) | 0.1538232365953565 (1.38×) | 0.12739026656967986 (1.54×) |
+    | kotlin-inject | 0.22384404662618654 (2.32×) | 0.22565930924612038 (2.35×) | 20.096366875 (180.30×) | 0.29343408092323736 (3.55×) |
+    | Koin | 3.5241505755710874 (36.52×) | 2.1572802833164584 (22.43×) | 20.60942595 (184.90×) | 11.840477 (143.15×) |
+
+    Dagger KAPT is omitted from the current runtime matrix because its generated graph implementation is equivalent to Dagger KSP's for this workload.
+
+    [Open the full interactive runtime report](benchmark_assets/runs/2026-12-31/startup-benchmark-report.html).
+
+    ![Graph creation and initialization on JVM in milliseconds.](benchmark_assets/runs/2026-12-31/runtime_jvm.png)
+
+    ![Graph creation and initialization on JVM after R8 in milliseconds.](benchmark_assets/runs/2026-12-31/runtime_jvm_r8.png)
+
+    ![Graph creation and initialization on Pixel 9 · Metro and Dagger in milliseconds.](benchmark_assets/runs/2026-12-31/runtime_android_detail.png)
+
+    ![Graph creation and initialization on Pixel 9 · All frameworks in milliseconds.](benchmark_assets/runs/2026-12-31/runtime_android_full.png)
+
+    **Android with R8**
+
+    We ran each variant twice on the same Pixel 9, reversing the order on the second pass. Both Android columns and the table below use the mean of the two run medians. Allocations are per graph creation and initialization.
+
+    | Framework | Without R8 (ms) | With R8 (ms) | Time saved | Allocations without R8 | Allocations with R8 |
+    |---|---:|---:|---:|---:|---:|
+    | Metro | 0.111460 | 0.082717 | 25.8% | 3,680 | 1,880 |
+    | Dagger (KSP) | 0.153823 | 0.127390 | 17.2% | 4,657 | 3,755 |
+    | kotlin-inject | 20.096367 | 0.293434 | 98.5% | 3,751 | 3,747 |
+    | Koin | 20.609426 | 11.840477 | 42.5% | 204,819 | 149,026 |
+
+    ![Pixel 9 graph initialization after R8 for Metro, Dagger and kotlin-inject.](benchmark_assets/runs/2026-12-31/runtime_android_r8_detail.png)
+
+    ![Pixel 9 graph initialization after R8 for all four frameworks.](benchmark_assets/runs/2026-12-31/runtime_android_r8_full.png)
+
+    **Run metadata**
+
+    - [Metro 1.7.0-SNAPSHOT at `da168f5f8`](https://github.com/ZacSweers/metro/commit/da168f5f8f8ce69fcac267309eb114a94229a7f5) on an Apple M5 Pro with 64 GB RAM, macOS, JDK 25.0.5.1, and JVM target 11.
+    - All frameworks used Kotlin 2.5.0 except Koin. Koin used Kotlin 2.4.20 because its compiler plugin 1.2.4 fails on Kotlin 2.5.0. The framework versions were Dagger 2.61, KSP 2.3.16, Anvil 0.5.4, kotlin-inject 0.9.0, kotlin-inject-anvil 0.1.7, and Koin 4.2.2.
+    - Seed `0` generated 500 modules and 2,756 contributions. The workload fingerprint was `sha256:7b20f05437d03f4742fc1bfa884d66091e025d86651c5f519f4a3f97e28ebdf4`.
+    - JVM runs used JMH plugin 0.7.4 and JMH 1.37. Graph sharding was enabled and switching providers were disabled.
+    - AndroidX Benchmark 1.5.0 ran on a Pixel 9 with Android 17 (API 37, arm64-v8a, build `DP21.261204.009`). The benchmark used compile SDK 37 and the stable `BlackHole.consume` API. All APKs were non-debuggable and fully compiled with the `speed` filter. The optimized APKs used R8 9.2.14 in full mode.
+
+=== "2026-07-30"
 
     Exact values are milliseconds per graph creation and initialization. The value in parentheses is the ratio to Metro within the same environment.
 
@@ -135,7 +212,7 @@ The JVM and R8 measurements use JMH average-time mode. Android uses an AndroidX 
     | kotlin-inject | 0.2380900961010331 (1.42×) | 0.22299428354115663 (1.34×) | 17.6878621 (174.46×) |
     | Koin | 6.490582016559728 (38.62×) | 4.968557821007341 (29.85×) | 23.686009625 (233.62×) |
 
-    Dagger KAPT is omitted from the current runtime matrix because its generated graph implementation is equivalent to Dagger KSP's for this workload.
+    Dagger KAPT is omitted from the July 2026 runtime matrix because its generated graph implementation is equivalent to Dagger KSP's for this workload.
 
     [Open the full interactive runtime report](benchmark_assets/runs/2026-07-30/startup-benchmark-report.html).
 

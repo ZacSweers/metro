@@ -682,7 +682,7 @@ kotlin {
   sourceSets {
     commonMain {
       dependencies {
-        implementation("dev.zacsweers.metro:runtime:+")
+        implementation(libs.metro.runtime)
         implementation(project(":core:foundation"))
 $dependencies
       }
@@ -699,7 +699,7 @@ plugins {
 }
 ${metroDsl()}
 dependencies {
-  implementation("dev.zacsweers.metro:runtime:+")
+  implementation(libs.metro.runtime)
   implementation(project(":core:foundation"))
 $jvmDependencies
 }
@@ -866,7 +866,7 @@ dependencies {
   implementation(libs.dagger.runtime)
   implementation(project(":core:foundation"))
   ksp(libs.anvil.kspCompiler)
-  kapt(libs.dagger.compiler)
+$daggerKaptDependencies
 $dependencies
 }
 
@@ -896,6 +896,14 @@ ksp {
 $fastInitOption
 }"""
   }
+
+  // Dagger 2.61's transitive metadata reader rejects Kotlin 2.5 class metadata.
+  private val daggerKaptDependencies =
+    """
+  kapt(libs.dagger.compiler)
+  kapt("org.jetbrains.kotlin:kotlin-metadata-jvm:${'$'}{libs.versions.kotlin.get()}")
+"""
+      .trim('\n')
 
   fun daggerKaptOptions(): String {
     val fastInitOption =
@@ -1839,7 +1847,7 @@ kotlin {
   sourceSets {
     commonMain {
       dependencies {
-        implementation("dev.zacsweers.metro:runtime:+")
+        implementation(libs.metro.runtime)
         implementation(project(":core:foundation"))
 
         // Depend on all generated modules to aggregate everything
@@ -1858,7 +1866,7 @@ plugins {
 }
 ${metroDsl(includeRuntimeTracing = enableRuntimeTracing)}
 dependencies {
-  implementation("dev.zacsweers.metro:runtime:+")
+  implementation(libs.metro.runtime)
 ${if (enableRuntimeTracing) "  implementation(libs.androidx.tracing.wire)\n" else ""}  implementation(project(":core:foundation"))
 
   // Depend on all generated modules to aggregate everything
@@ -2056,7 +2064,7 @@ dependencies {
   implementation(libs.dagger.runtime)
   implementation(project(":core:foundation"))
   ksp(libs.anvil.kspCompiler)
-  kapt(libs.dagger.compiler)
+$daggerKaptDependencies
 
   // Depend on all generated modules to aggregate everything
 ${allModules.joinToString("\n") { "  implementation(project(\":${it.layer.path}:${it.name}\"))" }}
