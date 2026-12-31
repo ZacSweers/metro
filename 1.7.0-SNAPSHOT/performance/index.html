@@ -2621,8 +2621,79 @@
 </ul>
 </div>
 <h4 id="published-build-results">Published Build Results<a class="headerlink" href="#published-build-results" title="Permanent link">&para;</a></h4>
-<div class="tabbed-set tabbed-alternate" data-tabs="1:2"><input checked="checked" id="current-2026-07-30" name="__tabbed_1" type="radio" /><input id="2025-12-08" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="current-2026-07-30">Current (2026-07-30)</label><label for="2025-12-08">2025-12-08</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="1:3"><input checked="checked" id="current-2026-12-31" name="__tabbed_1" type="radio" /><input id="2026-07-30" name="__tabbed_1" type="radio" /><input id="2025-12-08" name="__tabbed_1" type="radio" /><div class="tabbed-labels"><label for="current-2026-12-31">Current (2026-12-31)</label><label for="2026-07-30">2026-07-30</label><label for="2025-12-08">2025-12-08</label></div>
 <div class="tabbed-content">
+<div class="tabbed-block">
+<p>Exact median times are in milliseconds. The value in parentheses is the ratio to Metro within this run, and lower is better.</p>
+<table>
+<thead>
+<tr>
+<th>Scenario</th>
+<th style="text-align: right;">Metro</th>
+<th style="text-align: right;">Dagger (KSP)</th>
+<th style="text-align: right;">Dagger (KAPT)</th>
+<th style="text-align: right;">kotlin-inject</th>
+<th style="text-align: right;">Koin</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ABI Change</td>
+<td style="text-align: right;">6,632.365 (1.00×)</td>
+<td style="text-align: right;">14,794.295 (2.23×)</td>
+<td style="text-align: right;">21,325.590 (3.22×)</td>
+<td style="text-align: right;">9,700.430 (1.46×)</td>
+<td style="text-align: right;">7,134.370 (1.08×)</td>
+</tr>
+<tr>
+<td>Non-ABI Change</td>
+<td style="text-align: right;">5,373.005 (1.00×)</td>
+<td style="text-align: right;">6,312.440 (1.17×)</td>
+<td style="text-align: right;">10,431.400 (1.94×)</td>
+<td style="text-align: right;">5,980.940 (1.11×)</td>
+<td style="text-align: right;">6,170.985 (1.15×)</td>
+</tr>
+<tr>
+<td>Plain Kotlin ABI</td>
+<td style="text-align: right;">6,796.125 (1.00×)</td>
+<td style="text-align: right;">14,318.920 (2.11×)</td>
+<td style="text-align: right;">20,915.450 (3.08×)</td>
+<td style="text-align: right;">9,804.945 (1.44×)</td>
+<td style="text-align: right;">7,197.505 (1.06×)</td>
+</tr>
+<tr>
+<td>Plain Kotlin Non-ABI</td>
+<td style="text-align: right;">5,226.870 (1.00×)</td>
+<td style="text-align: right;">6,074.900 (1.16×)</td>
+<td style="text-align: right;">10,884.455 (2.08×)</td>
+<td style="text-align: right;">5,902.080 (1.13×)</td>
+<td style="text-align: right;">6,253.805 (1.20×)</td>
+</tr>
+<tr>
+<td>Graph Processing*</td>
+<td style="text-align: right;">7,540.055 (1.00×)</td>
+<td style="text-align: right;">16,376.080 (2.17×)</td>
+<td style="text-align: right;">16,323.720 (2.16×)</td>
+<td style="text-align: right;">23,054.200 (3.06×)</td>
+<td style="text-align: right;">6,035.460 (0.80×)</td>
+</tr>
+</tbody>
+</table>
+<p>* Graph Processing reruns each framework&rsquo;s top-level graph or container processing task. Dagger and kotlin-inject also run the processors that generate their graph implementations, so this scenario does not use identical Gradle tasks across frameworks.</p>
+<p><a href="../benchmark_assets/runs/2026-12-31/build-benchmark-report.html">Open the full interactive build report</a>.</p>
+<p><img alt="Median build times for ABI Change in seconds." src="../benchmark_assets/runs/2026-12-31/benchmark_abi.png" /></p>
+<p><img alt="Median build times for Non-ABI Change in seconds." src="../benchmark_assets/runs/2026-12-31/benchmark_noabi.png" /></p>
+<p><img alt="Median build times for Graph Processing in seconds." src="../benchmark_assets/runs/2026-12-31/benchmark_graph_processing.png" /></p>
+<p><strong>Run metadata</strong></p>
+<ul>
+<li><a href="https://github.com/ZacSweers/metro/commit/da168f5f8f8ce69fcac267309eb114a94229a7f5">Metro 1.7.0-SNAPSHOT at <code>da168f5f8</code></a> on an Apple M5 Pro with 64 GB RAM, macOS, JDK 25.0.5.1, and JVM target 11.</li>
+<li>All frameworks used Kotlin 2.5.0 except Koin. Koin used Kotlin 2.4.20 because its compiler plugin 1.2.4 fails on Kotlin 2.5.0. The framework versions were Dagger 2.61, KSP 2.3.16, Anvil 0.5.4, kotlin-inject 0.9.0, kotlin-inject-anvil 0.1.7, and Koin 4.2.2.</li>
+<li>Seed <code>0</code> generated 500 modules and 2,756 contributions. The workload fingerprint was <code>sha256:7b20f05437d03f4742fc1bfa884d66091e025d86651c5f519f4a3f97e28ebdf4</code>.</li>
+<li>Dagger KAPT used <code>kotlin-metadata-jvm:2.5.0</code> on the annotation processor classpath to read Kotlin 2.5 metadata.</li>
+<li>Gradle 9.9.4 and Gradle Profiler 0.26.0 ran each scenario with an isolated Gradle user home and in-process Kotlin compilation.</li>
+<li>All scenarios passed the stability checks. The highest relative median absolute deviation was 2.61%. The largest drift between halves was 5.47%. The run retained all measured builds.</li>
+</ul>
+</div>
 <div class="tabbed-block">
 <p>Exact median times are in milliseconds. The value in parentheses is the ratio to Metro within this run, and lower is better.</p>
 <table>
@@ -2681,9 +2752,9 @@
 </table>
 <p>* Graph Processing reruns each framework&rsquo;s top-level graph or container processing task. Dagger and kotlin-inject also run the processors that generate their graph implementations, so this scenario does not use identical Gradle tasks across frameworks.</p>
 <p><a href="../benchmark_assets/runs/2026-07-30/build-benchmark-report.html">Open the full interactive build report</a>.</p>
-<p><img alt="Current build-time chart for the ABI change benchmark." src="../benchmark_assets/runs/2026-07-30/benchmark_abi.png" /></p>
-<p><img alt="Current build-time chart for the non-ABI change benchmark." src="../benchmark_assets/runs/2026-07-30/benchmark_noabi.png" /></p>
-<p><img alt="Current build-time chart for the Graph Processing benchmark." src="../benchmark_assets/runs/2026-07-30/benchmark_graph_processing.png" /></p>
+<p><img alt="July 2026 build-time chart for the ABI change benchmark." src="../benchmark_assets/runs/2026-07-30/benchmark_abi.png" /></p>
+<p><img alt="July 2026 build-time chart for the non-ABI change benchmark." src="../benchmark_assets/runs/2026-07-30/benchmark_noabi.png" /></p>
+<p><img alt="July 2026 build-time chart for the Graph Processing benchmark." src="../benchmark_assets/runs/2026-07-30/benchmark_graph_processing.png" /></p>
 <p><strong>Run metadata</strong></p>
 <ul>
 <li>Measurement commit <a href="https://github.com/ZacSweers/metro/commit/cf8e677835e3eb084e8d933e8b0568fb74505cb2"><code>cf8e67783</code></a> on <code>z/updateBenchmarks</code>, with a clean working tree. The matrix completed on 2026-07-30 at 07:14 EDT.</li>
@@ -2765,8 +2836,116 @@
 <h4 id="methodology_1">Methodology<a class="headerlink" href="#methodology_1" title="Permanent link">&para;</a></h4>
 <p>The JVM and R8 measurements use JMH average-time mode. Android uses an AndroidX microbenchmark and consumes each returned component through <code>BlackHole.consume</code>. The benchmark README documents the full runner configuration.</p>
 <h4 id="published-runtime-results">Published Runtime Results<a class="headerlink" href="#published-runtime-results" title="Permanent link">&para;</a></h4>
-<div class="tabbed-set tabbed-alternate" data-tabs="2:2"><input checked="checked" id="current-2026-07-30_1" name="__tabbed_2" type="radio" /><input id="2025-12-08_1" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="current-2026-07-30_1">Current (2026-07-30)</label><label for="2025-12-08_1">2025-12-08</label></div>
+<div class="tabbed-set tabbed-alternate" data-tabs="2:3"><input checked="checked" id="current-2026-12-31_1" name="__tabbed_2" type="radio" /><input id="2026-07-30_1" name="__tabbed_2" type="radio" /><input id="2025-12-08_1" name="__tabbed_2" type="radio" /><div class="tabbed-labels"><label for="current-2026-12-31_1">Current (2026-12-31)</label><label for="2026-07-30_1">2026-07-30</label><label for="2025-12-08_1">2025-12-08</label></div>
 <div class="tabbed-content">
+<div class="tabbed-block">
+<p>Exact values are milliseconds per graph creation and initialization. The value in parentheses is the ratio to Metro within the same environment.</p>
+<table>
+<thead>
+<tr>
+<th>Framework</th>
+<th style="text-align: right;">JVM JMH</th>
+<th style="text-align: right;">JVM R8</th>
+<th style="text-align: right;">Android</th>
+<th style="text-align: right;">Android R8</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metro</td>
+<td style="text-align: right;">0.09650504986611205 (1.00×)</td>
+<td style="text-align: right;">0.09617588591417024 (1.00×)</td>
+<td style="text-align: right;">0.11146035541524574 (1.00×)</td>
+<td style="text-align: right;">0.08271663493452087 (1.00×)</td>
+</tr>
+<tr>
+<td>Dagger (KSP)</td>
+<td style="text-align: right;">0.17169176303689354 (1.78×)</td>
+<td style="text-align: right;">0.15487265493999286 (1.61×)</td>
+<td style="text-align: right;">0.1538232365953565 (1.38×)</td>
+<td style="text-align: right;">0.12739026656967986 (1.54×)</td>
+</tr>
+<tr>
+<td>kotlin-inject</td>
+<td style="text-align: right;">0.22384404662618654 (2.32×)</td>
+<td style="text-align: right;">0.22565930924612038 (2.35×)</td>
+<td style="text-align: right;">20.096366875 (180.30×)</td>
+<td style="text-align: right;">0.29343408092323736 (3.55×)</td>
+</tr>
+<tr>
+<td>Koin</td>
+<td style="text-align: right;">3.5241505755710874 (36.52×)</td>
+<td style="text-align: right;">2.1572802833164584 (22.43×)</td>
+<td style="text-align: right;">20.60942595 (184.90×)</td>
+<td style="text-align: right;">11.840477 (143.15×)</td>
+</tr>
+</tbody>
+</table>
+<p>Dagger KAPT is omitted from the current runtime matrix because its generated graph implementation is equivalent to Dagger KSP&rsquo;s for this workload.</p>
+<p><a href="../benchmark_assets/runs/2026-12-31/startup-benchmark-report.html">Open the full interactive runtime report</a>.</p>
+<p><img alt="Graph creation and initialization on JVM in milliseconds." src="../benchmark_assets/runs/2026-12-31/runtime_jvm.png" /></p>
+<p><img alt="Graph creation and initialization on JVM after R8 in milliseconds." src="../benchmark_assets/runs/2026-12-31/runtime_jvm_r8.png" /></p>
+<p><img alt="Graph creation and initialization on Pixel 9 · Metro and Dagger in milliseconds." src="../benchmark_assets/runs/2026-12-31/runtime_android_detail.png" /></p>
+<p><img alt="Graph creation and initialization on Pixel 9 · All frameworks in milliseconds." src="../benchmark_assets/runs/2026-12-31/runtime_android_full.png" /></p>
+<p><strong>Android with R8</strong></p>
+<p>We ran each variant twice on the same Pixel 9, reversing the order on the second pass. Both Android columns and the table below use the mean of the two run medians. Allocations are per graph creation and initialization.</p>
+<table>
+<thead>
+<tr>
+<th>Framework</th>
+<th style="text-align: right;">Without R8 (ms)</th>
+<th style="text-align: right;">With R8 (ms)</th>
+<th style="text-align: right;">Time saved</th>
+<th style="text-align: right;">Allocations without R8</th>
+<th style="text-align: right;">Allocations with R8</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Metro</td>
+<td style="text-align: right;">0.111460</td>
+<td style="text-align: right;">0.082717</td>
+<td style="text-align: right;">25.8%</td>
+<td style="text-align: right;">3,680</td>
+<td style="text-align: right;">1,880</td>
+</tr>
+<tr>
+<td>Dagger (KSP)</td>
+<td style="text-align: right;">0.153823</td>
+<td style="text-align: right;">0.127390</td>
+<td style="text-align: right;">17.2%</td>
+<td style="text-align: right;">4,657</td>
+<td style="text-align: right;">3,755</td>
+</tr>
+<tr>
+<td>kotlin-inject</td>
+<td style="text-align: right;">20.096367</td>
+<td style="text-align: right;">0.293434</td>
+<td style="text-align: right;">98.5%</td>
+<td style="text-align: right;">3,751</td>
+<td style="text-align: right;">3,747</td>
+</tr>
+<tr>
+<td>Koin</td>
+<td style="text-align: right;">20.609426</td>
+<td style="text-align: right;">11.840477</td>
+<td style="text-align: right;">42.5%</td>
+<td style="text-align: right;">204,819</td>
+<td style="text-align: right;">149,026</td>
+</tr>
+</tbody>
+</table>
+<p><img alt="Pixel 9 graph initialization after R8 for Metro, Dagger and kotlin-inject." src="../benchmark_assets/runs/2026-12-31/runtime_android_r8_detail.png" /></p>
+<p><img alt="Pixel 9 graph initialization after R8 for all four frameworks." src="../benchmark_assets/runs/2026-12-31/runtime_android_r8_full.png" /></p>
+<p><strong>Run metadata</strong></p>
+<ul>
+<li><a href="https://github.com/ZacSweers/metro/commit/da168f5f8f8ce69fcac267309eb114a94229a7f5">Metro 1.7.0-SNAPSHOT at <code>da168f5f8</code></a> on an Apple M5 Pro with 64 GB RAM, macOS, JDK 25.0.5.1, and JVM target 11.</li>
+<li>All frameworks used Kotlin 2.5.0 except Koin. Koin used Kotlin 2.4.20 because its compiler plugin 1.2.4 fails on Kotlin 2.5.0. The framework versions were Dagger 2.61, KSP 2.3.16, Anvil 0.5.4, kotlin-inject 0.9.0, kotlin-inject-anvil 0.1.7, and Koin 4.2.2.</li>
+<li>Seed <code>0</code> generated 500 modules and 2,756 contributions. The workload fingerprint was <code>sha256:7b20f05437d03f4742fc1bfa884d66091e025d86651c5f519f4a3f97e28ebdf4</code>.</li>
+<li>JVM runs used JMH plugin 0.7.4 and JMH 1.37. Graph sharding was enabled and switching providers were disabled.</li>
+<li>AndroidX Benchmark 1.5.0 ran on a Pixel 9 with Android 17 (API 37, arm64-v8a, build <code>DP21.261204.009</code>). The benchmark used compile SDK 37 and the stable <code>BlackHole.consume</code> API. All APKs were non-debuggable and fully compiled with the <code>speed</code> filter. The optimized APKs used R8 9.2.14 in full mode.</li>
+</ul>
+</div>
 <div class="tabbed-block">
 <p>Exact values are milliseconds per graph creation and initialization. The value in parentheses is the ratio to Metro within the same environment.</p>
 <table>
@@ -2805,7 +2984,7 @@
 </tr>
 </tbody>
 </table>
-<p>Dagger KAPT is omitted from the current runtime matrix because its generated graph implementation is equivalent to Dagger KSP&rsquo;s for this workload.</p>
+<p>Dagger KAPT is omitted from the July 2026 runtime matrix because its generated graph implementation is equivalent to Dagger KSP&rsquo;s for this workload.</p>
 <p><a href="../benchmark_assets/runs/2026-07-30/startup-benchmark-report.html">Open the full interactive runtime report</a>.</p>
 <p><img alt="Linear JVM runtime chart with Metro at 0.16807883977409765 ms, Dagger KSP at 0.1778419859546272 ms, kotlin-inject at 0.2380900961010331 ms, and Koin at 6.490582016559728 ms." src="../benchmark_assets/runs/2026-07-30/runtime_jvm.png" /></p>
 <p><img alt="Linear R8-minified JVM runtime chart with Metro at 0.16645391862207762 ms, Dagger KSP at 0.1710602057899141 ms, kotlin-inject at 0.22299428354115663 ms, and Koin at 4.968557821007341 ms." src="../benchmark_assets/runs/2026-07-30/runtime_jvm_r8.png" /></p>
@@ -3228,7 +3407,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 28, 2026 19:57:35 UTC">December 28, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 31, 2026 17:32:33 UTC">December 31, 2026</span>
   </span>
 
     
