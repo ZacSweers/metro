@@ -12,11 +12,11 @@ import sys
 
 CI_JOBS = {
     "compiler": (),
-    "fixtures": ("generate-matrix", "compatibility"),
+    "fixtures": ("compatibility",),
     "js_box": ("js-box",),
     "shaded": ("shaded-compiler-smoke",),
     "core": ("core",),
-    "functional": ("generate-matrix", "functional-compatibility"),
+    "functional": ("functional-compatibility",),
     "samples": ("samples",),
     "benchmarks": ("benchmarks",),
     "idea_tests": ("idea-plugin",),
@@ -45,6 +45,11 @@ def check_results(needs, workflow, is_main=False):
         if routes[route] == "true":
             required.update(names)
     if workflow == "ci":
+        if routes["fixtures"] == "true" or routes["functional"] == "true":
+            for output in ("matrix", "default_kotlin_version", "latest_kotlin_version"):
+                if not routes.get(output):
+                    return [f"Missing compiler matrix output: {output}"]
+
         required.add("format")
         if is_main:
             required.add("multiplatform-tests")

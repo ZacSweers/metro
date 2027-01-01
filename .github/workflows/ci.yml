@@ -31,6 +31,9 @@ jobs:
       benchmarks: ${{ steps.changes.outputs.benchmarks }}
       docs: ${{ steps.changes.outputs.docs }}
       idea: ${{ steps.changes.outputs.idea }}
+      matrix: ${{ steps.generate.outputs.matrix }}
+      default_kotlin_version: ${{ steps.generate.outputs.default_kotlin_version }}
+      latest_kotlin_version: ${{ steps.generate.outputs.latest_kotlin_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: ./.github/actions/classify-changes
@@ -38,6 +41,10 @@ jobs:
         with:
           base-sha: ${{ github.event.pull_request.base.sha }}
           head-sha: ${{ github.event.pull_request.head.sha }}
+      - name: Generate compiler matrix
+        id: generate
+        if: steps.changes.outputs.fixtures == 'true' || steps.changes.outputs.functional == 'true'
+        run: ./scripts/generate-ci-matrix.sh ${{ github.event_name == 'pull_request' && '--pull-request' || '' }}
 
   docs:
     needs: changes
@@ -78,23 +85,6 @@ jobs:
 
       - name: Check formatting
         run: kempt check
-
-  generate-matrix:
-    name: "⊹ generate compiler matrix ⊹"
-    needs: changes
-    if: needs.changes.outputs.fixtures == 'true' || needs.changes.outputs.functional == 'true'
-    runs-on: ubuntu-slim
-    outputs:
-      matrix: ${{ steps.generate.outputs.matrix }}
-      default_kotlin_version: ${{ steps.generate.outputs.default_kotlin_version }}
-      latest_kotlin_version: ${{ steps.generate.outputs.latest_kotlin_version }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Generate matrix
-        id: generate
-        run: ./scripts/generate-ci-matrix.sh ${{ github.event_name == 'pull_request' && '--pull-request' || '' }}
 
   core:
     name: core artifacts
@@ -146,14 +136,14 @@ jobs:
   compatibility:
     name: "compiler / ${{ matrix.kotlin-compiler }}"
     runs-on: ubuntu-latest
-    needs: [changes, generate-matrix]
+    needs: changes
     if: needs.changes.outputs.fixtures == 'true'
     timeout-minutes: 40
     strategy:
-      matrix: ${{ fromJson(needs.generate-matrix.outputs.matrix) }}
+      matrix: ${{ fromJson(needs.changes.outputs.matrix) }}
       fail-fast: false
     env:
-      METRO_TEST_OMIT_REDUNDANT_MIRRORS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.default_kotlin_version || matrix.kotlin-compiler == needs.generate-matrix.outputs.latest_kotlin_version }}
+      METRO_TEST_OMIT_REDUNDANT_MIRRORS: ${{ matrix.kotlin-compiler == needs.changes.outputs.default_kotlin_version || matrix.kotlin-compiler == needs.changes.outputs.latest_kotlin_version }}
     permissions:
       contents: read
 
@@ -199,15 +189,15 @@ jobs:
   functional-compatibility:
     name: "functional / ${{ matrix.kotlin-compiler }}"
     runs-on: ubuntu-latest
-    needs: [changes, generate-matrix]
+    needs: changes
     if: needs.changes.outputs.functional == 'true'
     timeout-minutes: 40
     strategy:
-      matrix: ${{ fromJson(needs.generate-matrix.outputs.matrix) }}
+      matrix: ${{ fromJson(needs.changes.outputs.matrix) }}
       fail-fast: false
     env:
-      METRO_TEST_OMIT_REDUNDANT_MIRRORS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.default_kotlin_version || matrix.kotlin-compiler == needs.generate-matrix.outputs.latest_kotlin_version }}
-      METRO_TESTKIT_CONFIGURATION_CACHE: ${{ matrix.kotlin-compiler != needs.generate-matrix.outputs.default_kotlin_version }}
+      METRO_TEST_OMIT_REDUNDANT_MIRRORS: ${{ matrix.kotlin-compiler == needs.changes.outputs.default_kotlin_version || matrix.kotlin-compiler == needs.changes.outputs.latest_kotlin_version }}
+      METRO_TESTKIT_CONFIGURATION_CACHE: ${{ matrix.kotlin-compiler != needs.changes.outputs.default_kotlin_version }}
       # A fixed version gives local publications stable filenames and wins over transitive Metro releases.
       METRO_TESTKIT_VERSION: 9999.0.0-testkit
     permissions:
@@ -224,7 +214,7 @@ jobs:
           testkit: true
           # NativeICTests retains its per-version toolchain coverage in this job.
           konan: true
-          konan-cache-read-only: ${{ github.ref != 'refs/heads/main' || matrix.kotlin-compiler == needs.generate-matrix.outputs.default_kotlin_version }}
+          konan-cache-read-only: ${{ github.ref != 'refs/heads/main' || matrix.kotlin-compiler == needs.changes.outputs.default_kotlin_version }}
           kotlin-compiler-version: ${{ matrix.kotlin-compiler }}
 
       - name: Test Gradle plugin
@@ -246,7 +236,7 @@ jobs:
 
       # Multiplatform tests use the default compiler, which skips the companion-block fixtures.
       - name: Test companion blocks on every KMP target
-        if: github.ref == 'refs/heads/main' && matrix.kotlin-compiler == needs.generate-matrix.outputs.latest_kotlin_version
+        if: github.ref == 'refs/heads/main' && matrix.kotlin-compiler == needs.changes.outputs.latest_kotlin_version
         run: |
           ./scripts/run-ci-gradle.sh :gradle-plugin:functionalTest --continue --quiet \
             '-Pmetro.testCompilerVersion=${{ matrix.kotlin-compiler }}' \
@@ -339,7 +329,7 @@ jobs:
   js-box:
     name: ${{ matrix.suite == 'smoke' && 'web / smoke' || format('js box / {0}', matrix.suite) }}
     runs-on: ubuntu-latest
-    needs: [changes, generate-matrix]
+    needs: changes
     if: needs.changes.outputs.js_box == 'true'
     timeout-minutes: 40
     strategy:
@@ -348,7 +338,7 @@ jobs:
         suite: ${{ fromJSON(github.ref != 'refs/heads/main' && '["smoke"]' || '["standard", "fast-init", "contribution-providers"]') }}
     env:
       # PR smoke tests use the default compiler. Main runs the full JS suites with the latest compiler.
-      METRO_TEST_COMPILER_VERSION: ${{ matrix.suite == 'smoke' && needs.generate-matrix.outputs.default_kotlin_version || needs.generate-matrix.outputs.latest_kotlin_version }}
+      METRO_TEST_COMPILER_VERSION: ${{ matrix.suite == 'smoke' && needs.changes.outputs.default_kotlin_version || needs.changes.outputs.latest_kotlin_version }}
     permissions:
       contents: read
 
@@ -379,7 +369,7 @@ jobs:
         if: matrix.suite == 'smoke'
         run: |
           ./scripts/run-ci-gradle.sh :compiler-tests:test --quiet \
-            '-Pmetro.testCompilerVersion=${{ needs.generate-matrix.outputs.latest_kotlin_version }}' \
+            '-Pmetro.testCompilerVersion=${{ needs.changes.outputs.latest_kotlin_version }}' \
             --tests 'dev.zacsweers.metro.compiler.JsBoxTestGenerated$Companionblocks.testGraphBlockInheritedFactory' \
             -Dorg.gradle.configuration-cache.read-only=true
 
@@ -387,7 +377,7 @@ jobs:
         if: matrix.suite == 'smoke' && needs.changes.outputs.compiler == 'true'
         run: |
           ./gradlew :gradle-plugin:functionalTest --quiet \
-            '-Pmetro.testCompilerVersion=${{ needs.generate-matrix.outputs.latest_kotlin_version }}' \
+            '-Pmetro.testCompilerVersion=${{ needs.changes.outputs.latest_kotlin_version }}' \
             -Pmetro.functionalTestKmpTarget=wasmJs \
             --tests 'dev.zacsweers.metro.gradle.incremental.BindingContainerMultibindingICTests.contributionScopeChangeInMultiModuleProject*' \
             --tests 'dev.zacsweers.metro.gradle.incremental.GenerateContributionProvidersICTests.scopeChangeInContributionProviderTriggersDownstreamRecompilation*' \
@@ -702,7 +692,6 @@ jobs:
       - changes
       - docs
       - format
-      - generate-matrix
       - core
       - compatibility
       - functional-compatibility
