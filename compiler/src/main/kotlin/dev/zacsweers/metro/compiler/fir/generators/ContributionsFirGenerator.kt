@@ -13,14 +13,17 @@ import dev.zacsweers.metro.compiler.contributionProviderFunctionName
 import dev.zacsweers.metro.compiler.contributionSimpleName
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.FirRefTypeKey
+import dev.zacsweers.metro.compiler.fir.FunctionInputNames
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
+import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
 import dev.zacsweers.metro.compiler.fir.annotationsIn
-import dev.zacsweers.metro.compiler.fir.argumentAsOrNull
+import dev.zacsweers.metro.compiler.fir.bindingArgument
 import dev.zacsweers.metro.compiler.fir.buildClassReference
 import dev.zacsweers.metro.compiler.fir.buildFullSubstitutionMap
 import dev.zacsweers.metro.compiler.fir.buildHiddenFromObjCAnnotation
+import dev.zacsweers.metro.compiler.fir.buildSafeDefaultValueStub
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
 import dev.zacsweers.metro.compiler.fir.buildSimpleValueParameter
 import dev.zacsweers.metro.compiler.fir.classIds
@@ -33,11 +36,15 @@ import dev.zacsweers.metro.compiler.fir.forOwner
 import dev.zacsweers.metro.compiler.fir.generateMemberFunction
 import dev.zacsweers.metro.compiler.fir.getOrCompute
 import dev.zacsweers.metro.compiler.fir.hasImplicitClassKey
+import dev.zacsweers.metro.compiler.fir.hasMetroDefault
 import dev.zacsweers.metro.compiler.fir.hasOrigin
+import dev.zacsweers.metro.compiler.fir.ignoresQualifier
+import dev.zacsweers.metro.compiler.fir.injectedFunctionSource
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
 import dev.zacsweers.metro.compiler.fir.isKiaIntoMultibinding
 import dev.zacsweers.metro.compiler.fir.isResolved
+import dev.zacsweers.metro.compiler.fir.isSuspend
 import dev.zacsweers.metro.compiler.fir.mapKeyAnnotation
 import dev.zacsweers.metro.compiler.fir.mapKeyClassValueExpression
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
@@ -77,7 +84,6 @@ import org.jetbrains.kotlin.fir.declarations.toAnnotationClassIdSafe
 import org.jetbrains.kotlin.fir.expressions.FirAnnotation
 import org.jetbrains.kotlin.fir.expressions.FirAnnotationCall
 import org.jetbrains.kotlin.fir.expressions.FirGetClassCall
-import org.jetbrains.kotlin.fir.expressions.FirLiteralExpression
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationArgumentMapping
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationCallCopy
 import org.jetbrains.kotlin.fir.expressions.builder.buildAnnotationCopy
@@ -121,6 +127,13 @@ import org.jetbrains.kotlin.name.StandardClassIds
 import org.jetbrains.kotlin.types.ConstantValueKind
 import org.jetbrains.kotlin.types.Variance
 
+/** A generated wrapper has no imports. Resolve the contribution in the function's file. */
+internal fun FirClassSymbol<*>.contributionResolver(session: FirSession): MetroFirTypeResolver? {
+  val factory = session.metroFirCaches.typeResolverFactory
+  val source = injectedFunctionSource ?: return factory.create(this)
+  return with(session.compatContext) { factory.create(source) }
+}
+
 // TODO a bunch of this could probably be cleaned up now that the functions are generated in IR
 /**
  * Generates `@MetroContribution`-annotated nested contribution classes for
@@ -150,7 +163,7 @@ internal class ContributionsFirGenerator(
     scopeClassId: ClassId,
   ): List<Contribution.BindingContribution> {
     val contributions = findContributions(contributingClassSymbol) ?: return emptyList()
-    val resolver = typeResolverFactory.create(contributingClassSymbol)
+    val resolver = contributingClassSymbol.contributionResolver(session)
     return contributions.filterIsInstance<Contribution.BindingContribution>().filter {
       it.annotation.resolvedScopeClassId(session, resolver) == scopeClassId
     }
@@ -193,7 +206,8 @@ internal class ContributionsFirGenerator(
     get() = session.metroFirCaches.typeResolverFactory
 
   // A holder's name follows directly from the contributing class ID without resolving its scope.
-  private val topLevelContributionHolders = session.firValues<ClassId, ContributionsHolder>()
+  private val contributionHolders = session.firValues<ClassId, ContributionsHolder>()
+  private val functionHolderSources = session.firValues<ClassId, ClassId>()
   private val contributionContainerScopes:
     FirCache<ClassId, Map<ClassId, ClassId>, ContributionsHolder> =
     session.firCachesFactory.createCache { _, holder -> holder.computeContainerScopes() }
@@ -218,9 +232,24 @@ internal class ContributionsFirGenerator(
   /** Cache for [resolveDefaultBindingTypeKey] results to avoid redundant resolution. */
   private val defaultBindingTypeKeyCache = session.firValues<ClassId, FirRefTypeKey>()
 
-  /** Returns the holder for [classId] if it uses the contribution provider path, else null. */
+  /** Resolving a generated wrapper during top-level name enumeration re-enters the FIR provider. */
+  private fun functionHolder(classId: ClassId): ContributionsHolder? {
+    val wrapperId = functionHolderSources.getValueIfComputed(classId) ?: return null
+    val wrapper = session.metroFirCaches.contributingFunctionWrapper(wrapperId) ?: return null
+
+    return contributionHolders.getOrCompute(classId) { ContributionsHolder(wrapperId, wrapper) }
+  }
+
+  /**
+   * Returns the provider holder for [classId], or the function wrapper if it owns the containers.
+   */
   private fun getHolder(classId: ClassId): ContributionsHolder? {
-    val holder = topLevelContributionHolders.getValueIfComputed(classId) ?: return null
+    val existing = contributionHolders.getValueIfComputed(classId)
+    if (!generateContributionProviders) {
+      return existing
+    }
+
+    val holder = existing ?: functionHolder(classId) ?: return null
     if (!holder.contributingClassSymbol.usesContributionProviderPath(session)) return null
     return holder
   }
@@ -229,18 +258,24 @@ internal class ContributionsFirGenerator(
     contributionContainerScopes.getValue(contributingClassId, this)
 
   private fun ContributionsHolder.computeContainerScopes(): Map<ClassId, ClassId> {
-    val resolver = typeResolverFactory.create(contributingClassSymbol)
+    val resolver = contributingClassSymbol.contributionResolver(session)
     val annotations =
       contributingClassSymbol.resolvedCompilerAnnotationsWithClassIds.annotationsIn(
         session,
         session.classIds.allContributesAnnotations,
       )
     val scopes = annotations.mapNotNullToSet { it.resolvedScopeClassId(session, resolver) }
-    return MetroContributions.containerScopes(
-      contributingClassId,
-      scopes,
-      maxGeneratedClassNameLength,
-    )
+    if (generateContributionProviders) {
+      return MetroContributions.containerScopes(
+        contributingClassId,
+        scopes,
+        maxGeneratedClassNameLength,
+      )
+    }
+
+    return scopes.associateBy { scope ->
+      MetroContributions.metroContributionClassId(contributingClassId, scope)
+    }
   }
 
   private fun ContributionsHolder.scopeForContainer(containerClassId: ClassId): ClassId? =
@@ -317,6 +352,7 @@ internal class ContributionsFirGenerator(
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.contributesAnnotationPredicate)
+    register(session.predicates.functionContributionPredicate)
     register(session.predicates.contributesBindingLikeAnnotationsPredicate)
     register(session.predicates.bindingContainerPredicate)
     register(session.predicates.mapKeysPredicate)
@@ -340,16 +376,25 @@ internal class ContributionsFirGenerator(
         .getSymbolsByPredicate(session.predicates.contributesBindingLikeAnnotationsPredicate)
         .filterIsInstance<FirClassSymbol<*>>()
 
-    return contributingClasses.mapTo(mutableSetOf()) { contributingClass ->
-      val classId = holderClassId(contributingClass.classId)
-      topLevelContributionHolders.getOrCompute(classId) {
-        ContributionsHolder(
-          contributingClassId = contributingClass.classId,
-          contributingClassSymbol = contributingClass,
-        )
+    val ids =
+      contributingClasses.mapTo(mutableSetOf()) { contributingClass ->
+        val classId = holderClassId(contributingClass.classId)
+        contributionHolders.getOrCompute(classId) {
+          ContributionsHolder(
+            contributingClassId = contributingClass.classId,
+            contributingClassSymbol = contributingClass,
+          )
+        }
+        classId
       }
-      classId
+
+    for (wrapperId in session.metroFirCaches.contributingFunctionClassIds) {
+      val id = holderClassId(wrapperId)
+      functionHolderSources.getValue(id, wrapperId)
+      ids += id
     }
+
+    return ids
   }
 
   @ExperimentalTopLevelDeclarationsGenerationApi
@@ -417,7 +462,10 @@ internal class ContributionsFirGenerator(
           // binding type ref), so we can check it directly without full bound type resolution.
           val resolve = { resolveBindingAnnotations(contributingSymbol, annotation) }
           contributions +=
-            if (contributingSymbol.mapKeyAnnotation(session) != null) {
+            if (
+              contributingSymbol.injectedFunctionSource == null &&
+                contributingSymbol.mapKeyAnnotation(session) != null
+            ) {
               Contribution.ContributesIntoMapBinding(contributingSymbol, annotation, resolve) {
                 listOf(buildIntoMapAnnotation(), buildBindsAnnotation())
               }
@@ -449,15 +497,12 @@ internal class ContributionsFirGenerator(
     }
 
     // Private constructor for holder classes
-    if (getHolder(classSymbol.classId) != null) {
+    if (generateContributionProviders && getHolder(classSymbol.classId) != null) {
       return setOf(SpecialNames.INIT)
     }
 
     // Generate provides function names for nested contribution interfaces inside holder classes
-    if (
-      generateContributionProviders &&
-        classSymbol.hasOrigin(session, Keys.MetroContributionClassDeclaration)
-    ) {
+    if (classSymbol.hasOrigin(session, Keys.MetroContributionClassDeclaration)) {
       val holderClassId = classSymbol.classId.outerClassId ?: return emptySet()
       val holderInfo = getHolder(holderClassId) ?: return emptySet()
       val scopeClassId = holderInfo.scopeForContainer(classSymbol.classId) ?: return emptySet()
@@ -490,14 +535,13 @@ internal class ContributionsFirGenerator(
     }
 
     // Private constructor for holder classes
-    if (getHolder(context.owner.classId) != null) {
+    if (generateContributionProviders && getHolder(context.owner.classId) != null) {
       return listOf(createDefaultPrivateConstructor(context.owner, Keys.Default).symbol)
     }
 
     // Private constructor for nested contribution interfaces inside holder classes
     if (
-      generateContributionProviders &&
-        context.owner.hasOrigin(session, Keys.MetroContributionClassDeclaration) &&
+      context.owner.hasOrigin(session, Keys.MetroContributionClassDeclaration) &&
         getHolder(context.owner.classId.outerClassId ?: return emptyList()) != null
     ) {
       return listOf(createDefaultPrivateConstructor(context.owner, Keys.Default).symbol)
@@ -511,7 +555,6 @@ internal class ContributionsFirGenerator(
     context: MemberGenerationContext?,
   ): List<FirNamedFunctionSymbol> {
     if (context == null) return emptyList()
-    if (!generateContributionProviders) return emptyList()
     if (!context.owner.hasOrigin(session, Keys.MetroContributionClassDeclaration))
       return emptyList()
 
@@ -536,13 +579,13 @@ internal class ContributionsFirGenerator(
     val matchingContribution = providers[callableId.callableName] ?: return emptyList()
 
     // Resolve bound type for the return type
-    val boundType =
-      resolveBoundTypeRef(contributingClassSymbol, matchingContribution.annotation)
-        .first
-        ?.coneTypeOrNull ?: contributingClassSymbol.defaultType()
+    val boundType = matchingContribution.resolveBoundType() ?: contributingClassSymbol.defaultType()
 
+    val sourceFunction = contributingClassSymbol.injectedFunctionSource
     val function =
-      if (useSyntheticScoped) {
+      if (sourceFunction != null) {
+        generateFunctionProvider(sourceFunction, context.owner, callableId, boundType)
+      } else if (useSyntheticScoped) {
         // Each wrapper requests the same qualified scoped instance.
         val qualifierName = syntheticScopedQualifierName(contributingClassSymbol.classId)
         generateContributionFunction(
@@ -567,13 +610,15 @@ internal class ContributionsFirGenerator(
           }
           .also { it.isContributionProviderWrapper = true }
       } else {
-        // Direct provides function: constructor params, scope annotation
-        val injectConstructor =
-          contributingClassSymbol.findInjectLikeConstructors(session).firstOrNull()
-        val constructorParams =
-          injectConstructor?.constructor?.valueParameterSymbols.orEmpty().map {
-            MetroFirValueParameter(session, it)
-          }
+        // A direct provider takes the constructor and member injection inputs and the class scope.
+        val parameters =
+          contributingClassSymbol
+            .findInjectLikeConstructors(session)
+            .firstOrNull()
+            ?.constructor
+            ?.valueParameterSymbols
+            .orEmpty()
+        val inputs = parameters.map { MetroFirValueParameter(session, it) }
         generateContributionFunction(
           contributingClassSymbol = contributingClassSymbol,
           owner = context.owner,
@@ -582,7 +627,7 @@ internal class ContributionsFirGenerator(
         ) {
           copyParameters(
             functionBuilder = this,
-            sourceParameters = constructorParams,
+            sourceParameters = inputs,
             // IR copies and remaps generic default expressions.
             copyParameterDefaults = contributingClassSymbol.typeParameterSymbols.isEmpty(),
           ) { original ->
@@ -593,7 +638,7 @@ internal class ContributionsFirGenerator(
             // (including Provider/Lazy wrappers) — typeKey.type strips those.
             this.returnTypeRef = original.symbol.resolvedReturnTypeRef
           }
-          addContributionMemberParameters(this, contributingClassSymbol, constructorParams)
+          addContributionMemberParameters(this, contributingClassSymbol, inputs)
         }
       }
 
@@ -623,7 +668,7 @@ internal class ContributionsFirGenerator(
             // value is Nothing::class (sentinel) or absent. Build a new annotation with the
             // contributing class as the value instead of copying the sentinel.
             var added = false
-            if (mapKey.hasImplicitClassKey(session)) {
+            if (sourceFunction == null && mapKey.hasImplicitClassKey(session)) {
               val valueExpr = mapKey.mapKeyClassValueExpression()
               val valueClassId = valueExpr?.resolveClassId(session) ?: StandardClassIds.Nothing
               if (valueClassId == StandardClassIds.Nothing) {
@@ -679,17 +724,9 @@ internal class ContributionsFirGenerator(
           }
       }
 
-      // Copy qualifier annotation from contributing class, unless ignoreQualifier is set
-      val ignoreQualifier =
-        matchingContribution.annotation
-          .argumentAsOrNull<FirLiteralExpression>(
-            session,
-            MetroIds.Names.ignoreQualifier,
-            index = 4,
-          )
-          ?.value as? Boolean ?: false
-
-      if (!ignoreQualifier) {
+      // Copy the contribution's qualifier unless ignoreQualifier is set. For functions we already
+      // applied that flag when resolving the qualifier for the provider name.
+      if (sourceFunction != null || !matchingContribution.annotation.ignoresQualifier(session)) {
         matchingContribution.qualifier?.fir?.expectAsOrNull<FirAnnotation>()?.let {
           val anno =
             if (it is FirAnnotationCall) {
@@ -710,6 +747,39 @@ internal class ContributionsFirGenerator(
     function.replaceAnnotationsSafe(session, function.annotations + functionAnnotations)
 
     return listOf(function.symbol as FirNamedFunctionSymbol)
+  }
+
+  private fun generateFunctionProvider(
+    source: FirNamedFunctionSymbol,
+    owner: FirClassSymbol<*>,
+    callableId: CallableId,
+    boundType: ConeKotlinType,
+  ): FirFunction {
+    // The graph supplies context parameters as ordinary inputs before the value parameters.
+    val inputs = source.contextParameterSymbols + source.valueParameterSymbols
+    val names = FunctionInputNames(inputs)
+    return with(session.compatContext) {
+        createMemberFunction(owner, Keys.Default, callableId.callableName, boundType) {
+          setFunctionFlagsCompat(suspend = source.isSuspend(session))
+          for (input in inputs) {
+            valueParameter(
+              names.allocate(MetroFirValueParameter(session, input)),
+              typeProvider = { input.resolvedReturnType },
+              key = Keys.RegularParameter,
+              hasDefaultValue = input.hasMetroDefault(session),
+            )
+          }
+        }
+      }
+      .apply {
+        for ([parameter, input] in valueParameters.zip(inputs)) {
+          parameter.replaceAnnotationsSafe(session, input.resolvedCompilerAnnotationsWithClassIds)
+          if (parameter.defaultValue != null) {
+            // IR copies the default expression and remaps its references to the provider inputs.
+            parameter.replaceDefaultValue(buildSafeDefaultValueStub(session))
+          }
+        }
+      }
   }
 
   @OptIn(SymbolInternals::class)
@@ -770,12 +840,8 @@ internal class ContributionsFirGenerator(
       return session.builtinTypes.nullableAnyType.coneType
     }
 
-    val boundType = resolveBoundTypeRef(contributingClassSymbol, contribution.annotation).first
-    if (boundType == null) {
-      reportCompilerBug("No bound type for ${contributingClassSymbol.classId}")
-    }
-
-    return boundType.coneType
+    return contribution.resolveBoundType()
+      ?: reportCompilerBug("No bound type for ${contributingClassSymbol.classId}")
   }
 
   /** Generates the qualified provider that shares scoped instances between contributions. */
@@ -910,8 +976,7 @@ internal class ContributionsFirGenerator(
     val baseName = contributingClassSymbol.classId.contributionSimpleName()
 
     // Resolve the bound type to disambiguate multiple bindings from the same class
-    val boundType =
-      resolveBoundTypeRef(contributingClassSymbol, contribution.annotation).first?.coneTypeOrNull
+    val boundType = contribution.resolveBoundType()
     val boundSuffix =
       if (boundType != null) {
         val boundClassId = boundType.toRegularClassSymbol(session)?.classId
@@ -943,7 +1008,10 @@ internal class ContributionsFirGenerator(
       effectiveBoundType.toRegularClassSymbol(session)?.classId ?: contributingClassSymbol.classId
     val mapKey = contribution.mapKey
     val implicitMapKeyClass =
-      if (mapKey?.hasImplicitClassKey(session) == true) {
+      if (
+        contributingClassSymbol.injectedFunctionSource == null &&
+          mapKey?.hasImplicitClassKey(session) == true
+      ) {
         val valueClass =
           mapKey.mapKeyClassValueExpression()?.resolveClassId(session) ?: StandardClassIds.Nothing
         if (valueClass == StandardClassIds.Nothing) contributingClassSymbol.classId else null
@@ -979,7 +1047,7 @@ internal class ContributionsFirGenerator(
 
   /**
    * Resolves qualifier and map key annotations for a binding contribution, checking the explicit
-   * binding type ref first and falling back to the contributing class declaration.
+   * binding type ref first and falling back to the contributing declaration.
    */
   private fun resolveBindingAnnotations(
     contributingClassSymbol: FirClassSymbol<*>,
@@ -988,23 +1056,48 @@ internal class ContributionsFirGenerator(
     val [boundTypeRef, defaultBindingQualifier] =
       resolveBoundTypeRef(contributingClassSymbol, annotation)
     val boundTypeAnnotations = boundTypeRef?.annotations
-    val classAnnotations = contributingClassSymbol.resolvedCompilerAnnotationsWithClassIds
-    return Contribution.BindingAnnotations(
-      qualifier =
+    val source = contributingClassSymbol.injectedFunctionSource
+    val declarationAnnotations =
+      (source ?: contributingClassSymbol).resolvedCompilerAnnotationsWithClassIds
+    val isFunctionSet =
+      source != null &&
+        annotation.toAnnotationClassIdSafe(session) in
+          session.classIds.functionSetContributionAnnotations
+
+    // Function provider names must distinguish qualified and unqualified contributions.
+    val qualifier =
+      if (source != null && annotation.ignoresQualifier(session)) {
+        null
+      } else {
         boundTypeAnnotations?.qualifierAnnotation(session)
           ?: defaultBindingQualifier
-          ?: classAnnotations.qualifierAnnotation(session),
+          ?: declarationAnnotations.qualifierAnnotation(session)
+      }
+
+    return Contribution.BindingAnnotations(
+      qualifier = qualifier,
       mapKey =
-        boundTypeAnnotations?.mapKeyAnnotation(session)
-          ?: classAnnotations.mapKeyAnnotation(session),
+        when {
+          isFunctionSet -> null
+          source != null && annotation.bindingArgument(session) == null ->
+            source.mapKeyAnnotation(session)
+          else ->
+            boundTypeAnnotations?.mapKeyAnnotation(session)
+              ?: declarationAnnotations.mapKeyAnnotation(session)
+        },
     )
   }
 
+  /** Resolve the type for provider signatures and names. Keep the original ref for annotations. */
+  private fun Contribution.BindingContribution.resolveBoundType(): ConeKotlinType? {
+    val ref = resolveBoundTypeRef(annotatedType, annotation).first ?: return null
+    return ref.coneTypeOrNull ?: annotatedType.contributionResolver(session)?.resolveType(ref)
+  }
+
   /**
-   * Resolve the bound type ref for a binding contribution. Returns a [FirTypeRef] so callers can
-   * read both the type (via [FirTypeRef.coneType]) and any type annotations (qualifier, map key).
-   * Also returns any qualifier from a `@DefaultBinding` resolution (which may store the qualifier
-   * on the mirror function rather than the type ref).
+   * Returns the binding's type ref with its qualifier and map key annotations. The ref may still be
+   * unresolved when the holder is requested first. A `@DefaultBinding` mirror can carry its
+   * qualifier on the function, so we return that qualifier separately.
    */
   private fun resolveBoundTypeRef(
     contributingClassSymbol: FirClassSymbol<*>,
@@ -1016,10 +1109,14 @@ internal class ContributionsFirGenerator(
     }
 
     // The holder can be requested before the contributing class's nested declarations.
-    val resolver = typeResolverFactory.create(contributingClassSymbol)
+    val resolver = contributingClassSymbol.contributionResolver(session)
     val explicit = annotation.resolvedBindingArgument(session, resolver)
     if (explicit != null) {
       return explicit to null
+    }
+
+    contributingClassSymbol.injectedFunctionSource?.let {
+      return it.resolvedReturnTypeRef to null
     }
 
     // Collect non-Any supertypes
@@ -1081,10 +1178,23 @@ internal class ContributionsFirGenerator(
       }
     }
 
-    // Holder class: generate nested binding container objects per scope
+    // The composite registers each nested name after this callback returns.
+    // Without a separate provider holder, the wrapper owns its runtime containers.
+    val wrapperOwnsContainers =
+      !generateContributionProviders && classSymbol.injectedFunctionSource != null
+    if (
+      wrapperOwnsContainers &&
+        classSymbol.isAnnotatedWithAny(session, session.classIds.functionContributionAnnotations)
+    ) {
+      contributionHolders.getOrCompute(classSymbol.classId) {
+        ContributionsHolder(classSymbol.classId, classSymbol)
+      }
+    }
+
     val contributionHolder = getHolder(classSymbol.classId)
 
     if (contributionHolder != null) {
+      // Generate one nested binding container object per scope.
       // Resolve scope identities before computing their names. A shortened container name cannot
       // be decoded back to a scope's short name.
       return contributionHolder.containerScopes().keys.mapToSet { it.shortClassName }
@@ -1234,7 +1344,9 @@ internal class ContributionsFirGenerator(
             }
             // @ContributesTo(scope) — replaces are resolved from @Origin in IR via the
             // original contributing class's @ContributesBinding annotations
-            add(buildContributesToAnnotation(scopeArg))
+            if (generateContributionProviders) {
+              add(buildContributesToAnnotation(scopeArg))
+            }
           }
           replaceAnnotations(annotations + allAnnotations)
         }
@@ -1476,17 +1588,20 @@ internal class ContributionsFirGenerator(
       val annotation: FirAnnotation
       val buildAnnotations: () -> List<FirAnnotation>
 
-      /** Resolved qualifier annotation, checking binding type ref first then class declaration. */
+      /**
+       * A qualifier on the binding type takes precedence over one on the contributing declaration.
+       */
       val qualifier: MetroFirAnnotation?
 
-      /** Resolved map key annotation, checking binding type ref first then class declaration. */
+      /** The map key from the explicit binding type argument or the contributing declaration. */
       val mapKey: MetroFirAnnotation?
     }
 
     data class ContributesTo(override val origin: ClassId) : Contribution
 
     /**
-     * Qualifier and map key annotations resolved from the binding type ref or class declaration.
+     * Qualifier and map key annotations resolved from the binding type ref or contributing
+     * declaration.
      */
     data class BindingAnnotations(
       val qualifier: MetroFirAnnotation?,

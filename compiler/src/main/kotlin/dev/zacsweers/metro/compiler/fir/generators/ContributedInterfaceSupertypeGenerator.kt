@@ -18,6 +18,7 @@ import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.cliCached
 import dev.zacsweers.metro.compiler.fir.firValues
 import dev.zacsweers.metro.compiler.fir.forOwner
+import dev.zacsweers.metro.compiler.fir.injectedFunctionSource
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.isBindingContainer
 import dev.zacsweers.metro.compiler.fir.isExtensionGenerated
@@ -155,10 +156,12 @@ internal class ContributionSupertypes(
     val allSessions =
       sequenceOf(session).plus(session.moduleData.allDependsOnDependencies.map { it.session })
     return allSessions
-      .flatMap {
-        it.predicateBasedProvider.getSymbolsByPredicate(
-          it.predicates.contributesAnnotationPredicate,
-        )
+      .flatMap { current ->
+        val classes =
+          current.predicateBasedProvider.getSymbolsByPredicate(
+            current.predicates.contributesAnnotationPredicate,
+          )
+        classes + current.metroFirCaches.contributingFunctionWrappers()
       }
       .filterIsInstance<FirRegularClassSymbol>()
       .toList()
@@ -271,7 +274,7 @@ internal class ContributionSupertypes(
         }
 
         val generateClassesInIr = session.metroFirBuiltIns.options.generateClassesInIr
-        if (generateClassesInIr) {
+        if (generateClassesInIr || originClass.injectedFunctionSource != null) {
           // In IR-only mode MetroContribution marker classes are not generated in FIR. Keep only
           // source interfaces that directly contribute a user-visible supertype. Binding-like
           // contributions are still tracked for replacement logic, but filtered out when
@@ -363,7 +366,7 @@ internal class ContributionSupertypes(
     scopeClassId: ClassId,
   ): Boolean {
     return annotationsIn(session, session.classIds.contributesBindingLikeAnnotationsWithContainers)
-      .any { it.resolvedScopeClassId(session, typeResolverFactory.create(this)) == scopeClassId }
+      .any { it.resolvedScopeClassId(session, contributionResolver(session)) == scopeClassId }
   }
 
   /**
@@ -410,6 +413,7 @@ internal class ContributionSupertypes(
       register(
         dependencyGraphPredicate,
         contributesAnnotationPredicate,
+        functionContributionPredicate,
         graphExtensionFactoryPredicate,
         qualifiersPredicate,
         bindingContainerPredicate,
@@ -465,10 +469,10 @@ internal class ContributionSupertypes(
   }
 
   private fun MutableSet<ClassId>.addReplacements(
-    source: FirClassLikeSymbol<*>,
+    source: FirClassSymbol<*>,
     scopes: Set<ClassId>,
   ) {
-    val resolver = typeResolverFactory.create(source) ?: return
+    val resolver = source.contributionResolver(session) ?: return
     val annotations =
       source.annotationsIn(session, session.classIds.allContributesAnnotationsWithContainers)
 

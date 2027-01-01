@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.api.fir.metroGeneratedInjectClassData
 import dev.zacsweers.metro.compiler.capitalizeUS
 import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
+import dev.zacsweers.metro.compiler.fir.FunctionInputNames
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
@@ -39,6 +40,7 @@ import dev.zacsweers.metro.compiler.fir.isSuspend
 import dev.zacsweers.metro.compiler.fir.markAsDeprecatedHidden
 import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.predicates
+import dev.zacsweers.metro.compiler.fir.rawStatusCompat
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.fir.visibility
@@ -48,6 +50,7 @@ import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import kotlin.coroutines.cancellation.CancellationException
 import org.jetbrains.kotlin.descriptors.ClassKind
+import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.caches.FirCache
 import org.jetbrains.kotlin.fir.caches.firCachesFactory
@@ -177,7 +180,16 @@ internal class InjectedClassFirGenerator(session: FirSession) :
 
     val function = functionsByClassId.getValueIfComputed(classId) ?: return null
     val annotations = function.metroAnnotations(session)
+    val contributions =
+      function.annotationsIn(session, session.classIds.functionContributionAnnotations).toList()
     return createTopLevelClass(classId, Keys.TopLevelInjectFunctionClass) {
+        if (
+          contributions.isNotEmpty() &&
+            function.rawStatusCompat(session).visibility == Visibilities.Internal
+        ) {
+          visibility = Visibilities.Internal
+        }
+
         if (function.typeParameterSymbols.isNotEmpty()) {
           for (typeParameter in function.typeParameterSymbols) {
             typeParameter(typeParameter.name, typeParameter.variance, false) {
@@ -208,7 +220,9 @@ internal class InjectedClassFirGenerator(session: FirSession) :
             add(buildInjectAnnotation())
             add(buildInjectedFunctionClassAnnotation(function.callableId))
             buildHiddenFromObjCAnnotation(session)?.let(::add)
+            addAll(contributions)
             annotations.qualifier?.fir?.let(::add)
+
             if (annotations.isComposable) {
               add(buildStableAnnotation())
             }
@@ -649,11 +663,11 @@ internal class InjectedClassFirGenerator(session: FirSession) :
   override fun generateConstructors(context: MemberGenerationContext): List<FirConstructorSymbol> {
     if (context.owner.hasOrigin(session, Keys.TopLevelInjectFunctionClass)) {
       val function = functionFor(context.owner.classId)
-      val nonAssistedParams =
-        function.contextParameterSymbols
-          .plus(function.valueParameterSymbols)
-          .filterNot { it.isAnnotatedWithAny(session, session.classIds.assistedAnnotations) }
-          .map { MetroFirValueParameter(session, it) }
+      val inputs =
+        function.contextParameterSymbols.plus(function.valueParameterSymbols).filterNot {
+          it.isAnnotatedWithAny(session, session.classIds.assistedAnnotations)
+        }
+      val nonAssistedParams = inputs.map { MetroFirValueParameter(session, it) }
       val typeParamSubstitutor = typeParameterSubstitutor(function, context.owner)
       val defaultUsesSuspendProvider = function.isSuspend(session)
       return createConstructor(
@@ -664,21 +678,12 @@ internal class InjectedClassFirGenerator(session: FirSession) :
         ) {
           visibility = function.visibility(session)
 
-          val names = NameAllocator(preallocateKeywords = false)
-          for (param in nonAssistedParams) {
-            names.reserveName(param.symbol.name.asString())
-          }
+          val names = FunctionInputNames(inputs)
 
           for (param in nonAssistedParams) {
-            val name =
-              if (param.symbol.name == SpecialNames.UNDERSCORE_FOR_UNUSED_VAR) {
-                names.newName(param.name)
-              } else {
-                param.name
-              }
             val hasDefault = param.contextKey.hasDefault
             valueParameter(
-              name,
+              names.allocate(param),
               typeProvider = {
                 val type = param.factoryProviderType(session, defaultUsesSuspendProvider)
                 val provider = typeParamSubstitutor.substituteOrSelf(type)
