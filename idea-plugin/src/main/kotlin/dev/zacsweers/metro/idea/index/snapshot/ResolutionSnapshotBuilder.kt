@@ -38,6 +38,7 @@ import dev.zacsweers.metro.idea.model.KaBinding
 import dev.zacsweers.metro.idea.tracing.IdeTraceOperation
 import dev.zacsweers.metro.idea.tracing.phase
 import dev.zacsweers.metro.idea.tracing.phaseSuspend
+import java.util.Collections
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import org.jetbrains.kotlin.analysis.api.projectStructure.KaModule
@@ -614,8 +615,11 @@ internal class ResolutionSnapshotBuilder(
     includeDynamicGraphs: Boolean,
   ): Set<VirtualFile> {
     val searchScope = GlobalSearchScope.projectScope(project)
-    val files = LinkedHashSet<VirtualFile>()
+
+    // IntelliJ can call the processor concurrently for different files in the same word search.
+    val files = Collections.synchronizedSet(linkedSetOf<VirtualFile>())
     val shortNames = annotationIds.mapToSet { it.shortClassName.asString() }
+
     for (shortName in shortNames.sorted()) {
       ProgressManager.checkCanceled()
       for (entry in KotlinAnnotationsIndex[shortName, project, searchScope]) {

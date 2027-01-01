@@ -149,6 +149,26 @@ class ContributionMapKeysTest : BasePlatformTestCase() {
     )
   }
 
+  fun testMapKeyAliasesDeclaredAcrossMultipleFiles() {
+    val names = (1..16).map { "Key$it" }
+
+    // A shared alias would let the annotation index find every key from a single match.
+    for (name in names) {
+      myFixture.addFileToProject(
+        "keys/$name.kt",
+        """
+        package keys
+        typealias ${name}Marker = dev.zacsweers.metro.MapKey
+        @${name}Marker annotation class $name(val value: Int)
+        """
+          .trimIndent(),
+      )
+    }
+
+    val keys = choices("class Implementation").map { it.annotationText }
+    assertContainsElements(keys, names.map { "@keys.$it(value = 0)" })
+  }
+
   fun testBinaryCustomKeyKeepsDefaultsOmitted() {
     module.withMetroLibFixtureLibrary {
       val choice =
