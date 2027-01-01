@@ -332,7 +332,7 @@ internal class ExternalBindingContainerLoader(
       return null
     }
 
-    // Add any provider factories
+    // The producer's metadata determines which factories need stubs.
     val producerCompanionMode = graphProto.companion_mode.toCompanionMode()
     val providerFactories =
       trace("Load external provider factories") {
@@ -340,16 +340,6 @@ internal class ExternalBindingContainerLoader(
           .mapNotNull { entry ->
             val classId = ClassId.fromString(entry.class_id)
             if (entry.invisible) {
-              if (options.generateClassesInIr) {
-                reportCompat(
-                  declaration,
-                  metroDiagnostics.METRO_ERROR,
-                  "Invisible provider factory metadata for $classId is not supported when " +
-                    "generateClassesInIr is enabled. Recompile upstream modules with the same " +
-                    "Metro compiler options.",
-                )
-                return@mapNotNull null
-              }
               val providerFactory =
                 trace("Load invisible factory ${classId.shortClassName}") {
                   loadInvisibleProviderFactory(declaration, classId, entry, producerCompanionMode)
