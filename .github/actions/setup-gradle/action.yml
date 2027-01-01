@@ -56,14 +56,20 @@ runs:
 
     - name: Configure TestKit cache
       if: inputs.testkit == 'true'
-      shell: bash
+      shell: node {0}
       run: |
-        gradle_home="${GRADLE_USER_HOME:-$HOME/.gradle}"
-        testkit_dir="$gradle_home/metro-testkit"
-        # Share downloads with the outer build while TestKit keeps its own compiled scripts.
-        mkdir -p "$gradle_home/caches/modules-2" "$testkit_dir/caches"
-        ln -s "$gradle_home/caches/modules-2" "$testkit_dir/caches/"
-        echo "METRO_TESTKIT_DIR=$testkit_dir" >> "$GITHUB_ENV"
+        const fs = require('node:fs')
+        const { join } = require('node:path')
+        const gradleHome = process.env.GRADLE_USER_HOME || join(require('node:os').homedir(), '.gradle')
+        const testkitDir = join(gradleHome, 'metro-testkit')
+        const downloads = join(gradleHome, 'caches', 'modules-2')
+
+        // Share downloads with the outer build while TestKit keeps its own compiled scripts.
+        fs.mkdirSync(downloads, { recursive: true })
+        fs.mkdirSync(join(testkitDir, 'caches'), { recursive: true })
+        // Node uses a directory junction on Windows and a symlink on other hosts.
+        fs.symlinkSync(downloads, join(testkitDir, 'caches', 'modules-2'), 'junction')
+        fs.appendFileSync(process.env.GITHUB_ENV, `METRO_TESTKIT_DIR=${testkitDir}\n`)
 
     - name: Restore Gradle wrapper
       if: inputs.cache-read-only == 'true'
