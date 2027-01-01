@@ -194,6 +194,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[IDEA]** Refresh bindings and requests after edits to qualifiers, scopes, map keys or nested annotation defaults.
 - **[IDEA]** Refresh generic binding matches when a type argument gains or loses a supertype.
 - **[IDEA]** Use the requesting module's annotation defaults, including nested annotations and Java array class literals.
+- **[IDEA]** Fix a race that could hide custom map keys from the contribution picker or skip dynamic graph calls during indexing.
 
 ### Changes
 

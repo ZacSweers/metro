@@ -8,6 +8,7 @@ import com.intellij.psi.search.PsiSearchHelper
 import com.intellij.psi.search.UsageSearchContext
 import com.intellij.psi.util.PsiTreeUtil
 import dev.zacsweers.metro.compiler.MetroOptions
+import java.util.Collections
 import org.jetbrains.kotlin.analysis.api.KaExperimentalApi
 import org.jetbrains.kotlin.analysis.api.KaSession
 import org.jetbrains.kotlin.analysis.api.annotations.KaAnnotation
@@ -166,7 +167,9 @@ private fun KaSession.mapKeyCandidateIds(
       val klass = PsiTreeUtil.getParentOfType(entry, KtClass::class.java)
       if (klass?.isAnnotation() == true) klass.getClassId()?.let(candidates::add)
     }
-    val files = linkedSetOf<KtFile>()
+
+    // IntelliJ can report word matches from several files concurrently.
+    val files = Collections.synchronizedSet(linkedSetOf<KtFile>())
     searchHelper.processElementsWithWord(
       { element, _ ->
         ProgressManager.checkCanceled()

@@ -615,6 +615,40 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     assertEquals(listOf("test.AliasedService"), index.bindings.map { it.typeKey.renderedType })
   }
 
+  fun testColdIndexFindsDynamicGraphCallsAcrossFiles() {
+    myFixture.addFileToProject(
+      "test/Graph.kt",
+      """
+      package test
+      import dev.zacsweers.metro.*
+      @DependencyGraph interface AppGraph
+      @BindingContainer object FakeBindings
+      """
+        .trimIndent(),
+    )
+
+    val callers =
+      (1..16).mapTo(mutableSetOf()) { number ->
+        myFixture
+          .addFileToProject(
+            "test/Caller$number.kt",
+            """
+          package test
+          import dev.zacsweers.metro.*
+          val graph$number = createDynamicGraph<AppGraph>(FakeBindings)
+          """
+              .trimIndent(),
+          )
+          .virtualFile
+      }
+
+    // Start with a fresh index so file creation events can't supply missing search results.
+    withUnpublishedResolutionService { service ->
+      val index = service.awaitIndex(module)
+      assertEquals(callers, index.dynamicGraphs.mapTo(mutableSetOf()) { it.id.callerFile })
+    }
+  }
+
   fun testGraphTypeAliasNamedInject() {
     myFixture.addFileToProject(
       "test/AppGraph.kt",
