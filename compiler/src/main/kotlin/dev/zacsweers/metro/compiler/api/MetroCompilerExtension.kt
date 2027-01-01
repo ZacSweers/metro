@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.api
 
 import dev.zacsweers.metro.compiler.ClassIds
+import dev.zacsweers.metro.compiler.LocalContributionTracking
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.api.fir.FirContributionHintProvider
 import dev.zacsweers.metro.compiler.api.fir.FirContributionProvider
@@ -32,6 +33,7 @@ internal constructor(
   public val compatContext: CompatContext,
   public val isIde: Boolean,
   internal val headerMode: Boolean,
+  internal val localContributions: LocalContributionTracking?,
 ) {
   internal val classIds: ClassIds = ClassIds.fromOptions(options)
 

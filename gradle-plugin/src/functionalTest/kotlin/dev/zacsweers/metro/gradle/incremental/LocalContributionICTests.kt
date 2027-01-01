@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro.gradle.incremental
 
+import com.autonomousapps.kit.gradle.Dependency.Companion.implementation
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.gradle.KmpTarget
 import dev.zacsweers.metro.gradle.KotlinToolingVersion
@@ -10,6 +11,7 @@ import dev.zacsweers.metro.gradle.getTestCompilerToolingVersion
 import dev.zacsweers.metro.gradle.invokeMain
 import dev.zacsweers.metro.gradle.source as testSource
 import dev.zacsweers.metro.gradle.supportsTopLevelFirGen
+import dev.zacsweers.metro.gradle.toKotlinVersion
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -21,6 +23,65 @@ class LocalContributionICTests(target: KmpTarget) : BaseIncrementalCompilationTe
     @JvmStatic
     @Parameterized.Parameters(name = "{0}")
     fun targets(): List<KmpTarget> = KmpTarget.selectedTargets()
+  }
+
+  @Test
+  fun localContributionsWithoutHintsStayInTheirModule() {
+    assumeTrue(target == KmpTarget.JVM)
+    assumeTrue(getTestCompilerToolingVersion().supportsTopLevelFirGen())
+
+    val fixture =
+      object :
+        MetroProject(
+          multiplatform = false,
+          additionalGradleProperties =
+            listOf("kotlin.build.report.output=file", "org.gradle.caching=false"),
+        ) {
+        override fun StringBuilder.onBuildScript() {
+          appendLine("metro { generateContributionHints.set(false) }")
+        }
+
+        override fun buildGradleProject() = multiModuleProject {
+          root {
+            dependencies(implementation(":lib"))
+            sources(
+              source(
+                """
+                @DependencyGraph(AppScope::class)
+                interface Consumer {
+                  @Multibinds(allowEmpty = true) val parts: Set<Part>
+                }
+
+                fun main(): Int = createGraph<Consumer>().parts.size
+                """,
+                "Consumer",
+              ),
+            )
+          }
+
+          subproject("lib") { sources(source("interface Part", "Part")) }
+        }
+
+        val part = source("@ContributesIntoSet(AppScope::class) class Added : Part")
+      }
+
+    val project = fixture.gradleProject
+    project.compileKotlin(":compileKotlin")
+
+    val file = project.rootDir.resolve("lib/src/main/kotlin/test/Added.kt")
+    file.writeText(fixture.part.source)
+    val report = project.compileIncrementally(":compileKotlin")
+    assertThat(compiledSourceNames(report, ":lib:compileKotlin")).contains("Added.kt")
+    assertThat(compiledSourceNames(report, ":compileKotlin")).doesNotContain("Consumer.kt")
+
+    project.compileKotlin("clean", args = arrayOf(":compileKotlin"))
+    assertThat(project.invokeMain<Int>("test.ConsumerKt", target = null)).isEqualTo(0)
+  }
+
+  @Test
+  fun localContributionsWithoutHintsFollowScopeChanges() {
+    assumeTrue(target != KmpTarget.NATIVE_HOST)
+    checkScopeChanges(generateHints = false)
   }
 
   @Test
@@ -36,6 +97,9 @@ class LocalContributionICTests(target: KmpTarget) : BaseIncrementalCompilationTe
     assumeTrue(getTestCompilerToolingVersion().supportsTopLevelFirGen())
 
     val sourceSet = "${target.gradleTargetName}Main"
+    val web = target == KmpTarget.JS || target == KmpTarget.WASM_JS
+    val needsGraphLookup =
+      web && getTestCompilerToolingVersion().toKotlinVersion() == KotlinVersion(2, 4, 20)
     fun platform(source: String, name: String) = testSource(source, name, sourceSet = sourceSet)
 
     val fixture =
@@ -104,7 +168,13 @@ class LocalContributionICTests(target: KmpTarget) : BaseIncrementalCompilationTe
     }
 
     fun expectRecompiled(vararg files: String) {
-      assertThat(recompile()).containsExactlyElementsIn(files)
+      val compiled = recompile()
+      if (needsGraphLookup) {
+        assertThat(compiled).containsAtLeastElementsIn(files)
+        assertThat(compiled).containsNoneOf("Part.kt", "Unrelated.kt")
+      } else {
+        assertThat(compiled).containsExactlyElementsIn(files)
+      }
     }
 
     val part = sources.resolve("Added.kt")
@@ -115,7 +185,11 @@ class LocalContributionICTests(target: KmpTarget) : BaseIncrementalCompilationTe
     sources.resolve("Unrelated.kt").writeText("package test\nprivate fun unrelated() = 2\n")
     val unrelated = recompile()
     assertThat(unrelated).contains("Unrelated.kt")
-    assertThat(unrelated).containsNoneOf("AppGraph.kt", "OtherGraph.kt", "Unscoped.kt")
+    if (needsGraphLookup) {
+      assertThat(unrelated).doesNotContain("Part.kt")
+    } else {
+      assertThat(unrelated).containsNoneOf("AppGraph.kt", "OtherGraph.kt", "Unscoped.kt")
+    }
 
     part.writeText(fixture.part.source.replace("AppScope::class", "Unit::class"))
     expectRecompiled("Added.kt", "AppGraph.kt", "OtherGraph.kt")

@@ -22,6 +22,9 @@ import org.jetbrains.kotlin.config.CompilerConfiguration
 import org.jetbrains.kotlin.config.JVMConfigurationKeys
 import org.jetbrains.kotlin.config.languageVersionSettings
 import org.jetbrains.kotlin.incremental.components.ExpectActualTracker
+import org.jetbrains.kotlin.js.config.jsIncrementalCompilationEnabled
+import org.jetbrains.kotlin.js.config.wasmCompilation
+import org.jetbrains.kotlin.name.FqName
 
 public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
 
@@ -188,7 +191,13 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       supportsHeaderMode && configuration.languageVersionSettings.getFlag(AnalysisFlags.headerMode)
     val skipBodies = !isIde && configuration.getBoolean(JVMConfigurationKeys.SKIP_BODIES)
     val extensions =
-      MetroExtensionRegistrar(options, compatContext, isIde, headerMode = headerMode || skipBodies)
+      MetroExtensionRegistrar(
+        options,
+        compatContext,
+        isIde,
+        headerMode = headerMode || skipBodies,
+        localContributions = configuration.localContributionTracking(options, version),
+      )
     val service = MetroCompilerExtension::class.java
     for (extension in ServiceLoader.load(service, service.classLoader) + additionalExtensions) {
       with(extension) { extensions.register() }
@@ -245,6 +254,41 @@ public class MetroCompilerPluginRegistrar : CompilerPluginRegistrar() {
       }
     }
   }
+}
+
+internal sealed class LocalContributionTracking(val markerPackage: FqName?) {
+  class ByScope(packageName: FqName) : LocalContributionTracking(packageName)
+
+  data object GraphFiles : LocalContributionTracking(null)
+}
+
+private fun CompilerConfiguration.localContributionTracking(
+  options: MetroOptions,
+  version: KotlinToolingVersion?,
+): LocalContributionTracking? {
+  if (options.generateContributionHints || this[CommonConfigurationKeys.LOOKUP_TRACKER] == null) {
+    return null
+  }
+
+  if (version == null || !kotlinVersionSupportsTopLevelFirGen(version)) {
+    return null
+  }
+
+  if (jsIncrementalCompilationEnabled || wasmCompilation) {
+    if (!kotlinVersionSupportsJsIC(version)) {
+      return null
+    }
+
+    // Kotlin 2.4.20 rejects synthetic paths even before IR can link them to their sources.
+    // https://youtrack.jetbrains.com/issue/KT-89912
+    if (KotlinVersion(version.major, version.minor, version.patch) == KotlinVersion(2, 4, 20)) {
+      return LocalContributionTracking.GraphFiles
+    }
+  }
+
+  // A local edit should only invalidate scope lookups in the same module.
+  val module = this[CommonConfigurationKeys.MODULE_NAME].orEmpty()
+  return LocalContributionTracking.ByScope(FqName("metro.localContributions.${module.hashSuffix}"))
 }
 
 // Kotlin can skip FIR2IR for compilation headers when the module has no inline declarations.

@@ -54,7 +54,12 @@ internal class ContributionHintFirGenerator(
   session: FirSession,
   private val externalHintExtensions: List<FirContributionHintProvider>,
   private val hasMetroExtensionGenerators: Boolean,
+  localPackage: FqName?,
 ) : FirDeclarationGenerationExtension(session) {
+
+  // Local markers only signal scope membership changes. Graphs never discover bindings from them.
+  private val localOnly = localPackage != null
+  private val markerPackage = localPackage ?: MetroIds.FqNames.metroHintsPackage
 
   private fun contributedClassSymbols(): List<FirClassSymbol<*>> {
     val contributedClasses =
@@ -113,10 +118,13 @@ internal class ContributionHintFirGenerator(
       val callableIds = mutableMapOf<CallableId, MutableMap<FirClassSymbol<*>, ClassId?>>()
 
       fun hintsFor(scope: ClassId) =
-        callableIds.getOrPut(MetroHints.hintCallableId(scope)) { mutableMapOf() }
+        callableIds.getOrPut(CallableId(markerPackage, MetroHints.hintFunctionName(scope))) {
+          mutableMapOf()
+        }
 
       val builtIns = session.metroFirBuiltIns
-      val generateContributionProviders = builtIns.options.generateContributionProviders
+      val generateContributionProviders =
+        !localOnly && builtIns.options.generateContributionProviders
       val generateClassesInIr = builtIns.options.generateClassesInIr
 
       val contributingClasses = contributedClassSymbols()
@@ -246,7 +254,12 @@ internal class ContributionHintFirGenerator(
               session.builtinTypes.unitType.coneType,
               containingFileName = containingFileName,
             ) {
-              visibility = contributingClass.visibility(session)
+              visibility =
+                if (localOnly) {
+                  Visibilities.Internal
+                } else {
+                  contributingClass.visibility(session)
+                }
               valueParameter(MetroIds.Names.contributed, { contributingClass.constructType(it) })
             }
           }
@@ -261,7 +274,7 @@ internal class ContributionHintFirGenerator(
   }
 
   override fun hasPackage(packageFqName: FqName): Boolean {
-    return if (packageFqName == MetroIds.FqNames.metroHintsPackage) {
+    return if (packageFqName == markerPackage) {
       true
     } else {
       super.hasPackage(packageFqName)

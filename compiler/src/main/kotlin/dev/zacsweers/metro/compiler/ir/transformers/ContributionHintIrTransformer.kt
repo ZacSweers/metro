@@ -56,8 +56,7 @@ internal class ContributionHintIrTransformer(
   private val hintGenerator: HintGenerator,
 ) : IrMetroContext by context {
 
-  // Only executed if generateContributionHintsInFir is enabled
-  // Implements the FIR-generated declarations with empty bodies
+  // Published hints and local incremental compilation markers both need stub bodies in IR.
   fun visitFunction(declaration: IrSimpleFunction) {
     if (declaration.origin == Origins.ContributionHint) {
       declaration.apply { body = stubExpressionBody() }

@@ -269,7 +269,9 @@ The cost grows with the number of contributing files in the module you edit. You
 - Leave `enableTopLevelFunctionInjection` off unless you use it.
 - On older compilers, [give top-level function injection a dedicated annotation](injection-types.md#custom-function-injection-annotations) to narrow its annotation lookups.
 
-Disabling `generateContributionHints` in a module doesn't help if that module also has a graph. Graphs find contributions in their own compilation the same way.
+Setting `generateContributionHints` to `false` keeps a module's contributions local. On supported compilers, Metro emits hidden internal functions so Kotlin can track changes to each scope in that module. Adding the first contribution in a new file recompiles the graphs that use its scope. An unrelated edit can still recompile contributing files without recompiling those graphs.
+
+Kotlin 2.4.20 on JS and Wasm [has trouble tracking generated files](https://youtrack.jetbrains.com/issue/KT-89912). With contribution hints disabled, Metro asks Kotlin to recompile files containing `@DependencyGraph` on each incremental build for those targets. This keeps the graph up to date when you add the first contribution to a scope.
 
 ### Kotlin Multiplatform
 

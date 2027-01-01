@@ -138,12 +138,17 @@ internal class MetroFirExtensionRegistrar(
             )
           }
 
-          if (options.generateContributionHints && options.generateContributionHintsInFir) {
+          val generateHints =
+            options.generateContributionHints && options.generateContributionHintsInFir
+          val localPackage = extensions.localContributions?.markerPackage
+          if (generateHints || localPackage != null) {
             // Reuse registered generators so their hints see the same session state.
             val externalHintExtensions =
               buildList<FirContributionHintProvider> {
-                extensions.hintFactories.mapTo(this) { it(session) }
-                externalExtensions.filterIsInstanceTo(this)
+                if (generateHints) {
+                  extensions.hintFactories.mapTo(this) { it(session) }
+                  externalExtensions.filterIsInstanceTo(this)
+                }
               }
             add(
               wrapNativeGenerator("FirGen - ContributionHints", true) { session ->
@@ -151,6 +156,7 @@ internal class MetroFirExtensionRegistrar(
                   session,
                   externalHintExtensions,
                   hasMetroExtensionGenerators = externalExtensions.isNotEmpty(),
+                  localPackage = localPackage,
                 )
               }(session),
             )
