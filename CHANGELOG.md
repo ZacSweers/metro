@@ -67,6 +67,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[Compiler]** Keep separate trace files for FIR sessions and IR fragments that share a module name. Trace filenames now end in `-<index>.perfetto-trace`.
 - **[Compiler]** Keep log and lookup entries from every session and fragment in a compilation.
 - **[Compiler]** Fix a crash when the IDE reported a different Kotlin version. Metro ignored `compiler-version` and `compiler-version-aliases` when creating diagnostics and reading IR annotations.
+- **[FIR]** Report an error when an injected top-level function uses `@OptionalBinding` on a parameter without a default.
 - **[FIR]** Metro now rejects qualifiers and scopes with `SOURCE` retention. Use `BINARY` or `RUNTIME` so Metro can read them during incremental builds and across modules.
 - **[FIR]** Fix a compiler crash when a factory inherits a method that returns a generic graph.
 - **[FIR]** Fix a crash when a graph extension and its contributed factory share multiple scopes.
@@ -81,6 +82,9 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[FIR]** Fix an `INTERFACE_WITH_SUPERCLASS` error when a graph excludes a nested binding container.
 - **[FIR]** Fix a compiler crash when a class inherits injected members from a generic ancestor.
 - **[FIR/Circuit]** Report duplicate Circuit factory names when `generateClassesInIr` is enabled.
+- **[FIR/IR]** With contribution hints disabled, graphs now pick up new local contributions to their scopes on incremental builds.
+- **[FIR/IR]** Injected top-level functions now honor defaults for missing dependencies and keep unnamed context parameters with the same raw type distinct.
+- **[FIR/IR]** Keep separate contributions when generated provider names collide or two scopes have the same short name.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Fix a duplicate JVM signature for `@Inject fun members()`.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
@@ -88,6 +92,9 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[FIR/IR/interop]** Support replacements of Hilt modules that use a generated public wrapper.
 - **[FIR/IR/interop]** Update graphs when a missing Hilt component or entry point becomes available without changes to its aggregation metadata.
 - **[FIR/IR/interop]** Update graphs when a custom Hilt component changes scope during an incremental build.
+- **[IR]** Fix a JS and Wasm incremental build failure when a contribution changes scopes.
+- **[IR]** Recompile graphs when a map key uses an annotation default that changes in a dependency.
+- **[IR]** Allow graphs with IR class generation enabled to load provider factories from dependencies that use FIR class generation.
 - **[IR]** Changing a qualifier’s default value now recompiles graphs that use it to choose between an injected binding and a default argument, including across JVM modules.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.
