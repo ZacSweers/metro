@@ -290,6 +290,17 @@ setContent {
 
 For a `suspend` function, the generated `invoke()` function is also `suspend`.
 
+### Default arguments
+
+Each call to an injected function uses its [optional parameter defaults](bindings.md#optional-bindings) for missing bindings. A default can refer to an earlier argument, including an assisted one.
+
+```kotlin
+@Inject
+fun greeting(@Assisted name: String, message: String = "Hello, $name!"): String = message
+```
+
+Without a binding for `String`, calling `greeting("Ada")` on the injected `Greeting` returns `"Hello, Ada!"`. A binding for `String` supplies the message instead.
+
 ### Context parameters
 
 Top-level injected functions also support context parameters. Both regular and context parameters may be assisted.

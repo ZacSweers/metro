@@ -8,6 +8,7 @@ import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.fir.generators.firInjectedConstructor
+import dev.zacsweers.metro.compiler.fir.injectedFunctionSource
 import dev.zacsweers.metro.compiler.ir.ClassFactory
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -18,7 +19,7 @@ import dev.zacsweers.metro.compiler.ir.addHiddenFromObjCAnnotation
 import dev.zacsweers.metro.compiler.ir.addMetadataVisibleHiddenCompanionObject
 import dev.zacsweers.metro.compiler.ir.assignConstructorParamsToFields
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
-import dev.zacsweers.metro.compiler.ir.contextParameters
+import dev.zacsweers.metro.compiler.ir.copyInjectedDefault
 import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
 import dev.zacsweers.metro.compiler.ir.createAndAddTemporaryVariable
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
@@ -31,11 +32,11 @@ import dev.zacsweers.metro.compiler.ir.getOrCreateMetadataVisibleHiddenNestedCla
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.injectedFunctionOrNull
 import dev.zacsweers.metro.compiler.ir.injectedFunctionTarget
-import dev.zacsweers.metro.compiler.ir.irExprBodySafe
 import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isExternalParent
 import dev.zacsweers.metro.compiler.ir.metroAnnotationsOf
+import dev.zacsweers.metro.compiler.ir.parameters.Parameter
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import dev.zacsweers.metro.compiler.ir.parameters.dedupeParameters
 import dev.zacsweers.metro.compiler.ir.parameters.parameters
@@ -47,6 +48,7 @@ import dev.zacsweers.metro.compiler.ir.reportMissingRuntimeCoroutines
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
+import dev.zacsweers.metro.compiler.ir.useSourceFileForDefaults
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -56,17 +58,24 @@ import org.jetbrains.kotlin.ir.builders.declarations.addFunction
 import org.jetbrains.kotlin.ir.builders.declarations.addValueParameter
 import org.jetbrains.kotlin.ir.builders.irBlockBody
 import org.jetbrains.kotlin.ir.builders.irCallConstructor
+import org.jetbrains.kotlin.ir.builders.irExprBody
 import org.jetbrains.kotlin.ir.builders.irGet
 import org.jetbrains.kotlin.ir.builders.irGetField
+import org.jetbrains.kotlin.ir.builders.irIfNull
+import org.jetbrains.kotlin.ir.builders.irImplicitCast
+import org.jetbrains.kotlin.ir.builders.irNull
 import org.jetbrains.kotlin.ir.builders.irReturn
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrField
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
+import org.jetbrains.kotlin.ir.declarations.IrValueDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
+import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.defaultType
+import org.jetbrains.kotlin.ir.types.makeNotNull
 import org.jetbrains.kotlin.ir.types.typeWith
 import org.jetbrains.kotlin.ir.types.typeWithParameters
 import org.jetbrains.kotlin.ir.util.TypeRemapper
@@ -132,6 +141,14 @@ internal class InjectedClassTransformer(
     declaration: IrClass,
     targetConstructor: IrConstructor,
   ): ClassFactory? {
+    if (declaration.injectedFunctionSource != null) {
+      for (parameter in targetConstructor.regularParameters) {
+        if (parameter.defaultValue != null) {
+          parameter.defaultValue = createIrBuilder(parameter.symbol).run { irExprBody(irNull()) }
+        }
+      }
+    }
+
     // Match the FIR-generated origin before metadata is written.
     val injection = targetConstructor.firInjectedConstructor
     val isAssistedInject =
@@ -524,6 +541,7 @@ internal class InjectedClassTransformer(
         declaration.injectedFunctionTarget = targetCallable
       }
 
+      declaration.useSourceFileForDefaults(targetCallable.owner)
       val sourceParameters = targetCallable.owner.parameters()
       copyParameterDefaultValues(
         providerFunction = null,
@@ -542,97 +560,75 @@ internal class InjectedClassTransformer(
         return
       }
 
-      // Assign fields
       val constructorFields =
-        assignConstructorParamsToFields(
-          declaration.primaryConstructor!!,
-          declaration,
-          namer = memberNamer,
-        )
-      val constructorParametersToFields =
-        constructorFields.entries.withIndex().associate { (index, pair = value) ->
-          val [_, field] = pair
-          constructorParameters.regularParameters[index] to field
-        }
-
+        assignConstructorParamsToFields(constructorParameters, declaration, namer = memberNamer)
       val functionTypeRemapper = targetCallable.owner.typeRemapperFor(declaration.defaultType)
 
       invokeFunction.apply {
         val functionReceiver = dispatchReceiverParameter!!
         body =
-          pluginContext.createIrBuilder(symbol).run {
-            val constructorParameterNames =
-              constructorParameters.regularParameters.associateBy { it.originalName }
+          pluginContext.createIrBuilder(symbol).irBlockBody {
+            // FIR splits the source parameters into two ordered lists. Unnamed contexts of the
+            // same raw type can have different synthesized names in FIR and IR.
+            val injected = constructorParameters.regularParameters.iterator()
+            val assisted = invokeFunction.nonDispatchParameters.iterator()
 
-            val contextParameterNames =
-              invokeFunction.contextParameters.associate { it.name to irGet(it) }
+            val hasDefaults = constructorParameters.regularParameters.any { it.hasDefault }
+            val arguments = mutableMapOf<IrValueDeclaration, IrValueDeclaration>()
 
-            val functionParamsByName =
-              invokeFunction.regularParameters.associate { it.name to irGet(it) }
-
-            val contextArgs =
-              sourceParameters.contextParameters.map { targetParam ->
-                when (val parameterName = targetParam.originalName) {
-                  in constructorParameterNames -> {
-                    val constructorParam = constructorParameterNames.getValue(parameterName)
-                    val providerInstance =
-                      irGetField(
-                        irGet(functionReceiver),
-                        constructorParametersToFields.getValue(constructorParam),
-                      )
-                    val contextKey = targetParam.contextualTypeKey.remapType(functionTypeRemapper)
-                    typeAsProviderArgument(
-                      contextKey = contextKey,
-                      bindingCode = providerInstance,
-                      isAssisted = false,
-                      isGraphInstance = constructorParam.isGraphInstance,
-                      actualAccess = AccessType.of(constructorParam.contextualTypeKey),
-                    )
-                  }
-
-                  in functionParamsByName -> {
-                    functionParamsByName.getValue(targetParam.originalName)
-                  }
-
-                  in contextParameterNames -> {
-                    contextParameterNames.getValue(targetParam.originalName)
-                  }
-
-                  else -> {
-                    error("Unmatched top level injected function param: $targetParam")
-                  }
-                }
+            fun argument(targetParam: Parameter): IrExpression {
+              val source = targetParam.asValueParameter
+              if (targetParam.isAssisted || !injected.hasNext()) {
+                // Compose can append synthetic parameters to both functions.
+                val parameter = assisted.next()
+                arguments[source] = parameter
+                return irGet(parameter)
               }
 
-            val args =
-              sourceParameters.regularParameters.map { targetParam ->
-                when (val parameterName = targetParam.originalName) {
-                  in constructorParameterNames -> {
-                    val constructorParam = constructorParameterNames.getValue(parameterName)
-                    val providerInstance =
-                      irGetField(
-                        irGet(functionReceiver),
-                        constructorParametersToFields.getValue(constructorParam),
-                      )
-                    val contextKey = targetParam.contextualTypeKey.remapType(functionTypeRemapper)
-                    typeAsProviderArgument(
-                      contextKey = contextKey,
-                      bindingCode = providerInstance,
-                      isAssisted = false,
-                      isGraphInstance = constructorParam.isGraphInstance,
-                      actualAccess = AccessType.of(constructorParam.contextualTypeKey),
-                    )
-                  }
-
-                  in functionParamsByName -> {
-                    functionParamsByName.getValue(targetParam.originalName)
-                  }
-
-                  else ->
-                    reportCompilerBug("Unmatched top level injected function param: $targetParam")
+              val constructorParam = injected.next()
+              val field = constructorFields.getValue(constructorParam)
+              val provider = irGetField(irGet(functionReceiver), field)
+              val bindingCode =
+                if (constructorParam.hasDefault) {
+                  irImplicitCast(provider, field.type.makeNotNull())
+                } else {
+                  provider
                 }
+              val bound =
+                typeAsProviderArgument(
+                  contextKey = targetParam.contextualTypeKey.remapType(functionTypeRemapper),
+                  bindingCode = bindingCode,
+                  isAssisted = false,
+                  isGraphInstance = constructorParam.isGraphInstance,
+                  actualAccess = AccessType.of(constructorParam.contextualTypeKey),
+                )
+              if (!hasDefaults) {
+                return bound
               }
 
+              // Each default sees the exact values passed to this call, including assisted inputs.
+              val value =
+                if (constructorParam.hasDefault) {
+                  val fallback =
+                    source.copyInjectedDefault(invokeFunction, functionTypeRemapper) {
+                      arguments[it.symbol.owner]?.let { argument -> irGet(argument) }
+                    }
+                  irIfNull(
+                    functionTypeRemapper.remapType(source.type),
+                    irGetField(irGet(functionReceiver), field),
+                    fallback,
+                    bound,
+                  )
+                } else {
+                  bound
+                }
+              val temporary = createAndAddTemporaryVariable(value)
+              arguments[source] = temporary
+              return irGet(temporary)
+            }
+
+            val contextArgs = sourceParameters.contextParameters.map(::argument)
+            val args = sourceParameters.regularParameters.map(::argument)
             val invokeExpression =
               irInvoke(
                 callee = targetCallable,
@@ -647,7 +643,7 @@ internal class InjectedClassTransformer(
                 args = args,
               )
 
-            irExprBodySafe(invokeExpression)
+            +irReturn(invokeExpression)
           }
       }
 

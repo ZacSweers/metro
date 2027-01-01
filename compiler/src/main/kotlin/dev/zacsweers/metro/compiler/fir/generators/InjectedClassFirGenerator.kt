@@ -12,6 +12,7 @@ import dev.zacsweers.metro.compiler.compat.CompatTypeResolver
 import dev.zacsweers.metro.compiler.fir.Keys
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.MetroFirValueParameter
+import dev.zacsweers.metro.compiler.fir.annotationsIn
 import dev.zacsweers.metro.compiler.fir.buildHiddenFromObjCAnnotation
 import dev.zacsweers.metro.compiler.fir.buildSafeDefaultValueStub
 import dev.zacsweers.metro.compiler.fir.buildSimpleAnnotation
@@ -90,6 +91,8 @@ import org.jetbrains.kotlin.fir.toFirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.FirResolvedTypeRef
 import org.jetbrains.kotlin.fir.types.constructClassLikeType
 import org.jetbrains.kotlin.fir.types.constructType
+import org.jetbrains.kotlin.fir.types.typeContext
+import org.jetbrains.kotlin.fir.types.withNullability
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
@@ -321,6 +324,11 @@ internal class InjectedClassFirGenerator(session: FirSession) :
       session: FirSession,
       includeSelf: Boolean,
     ): Map<Name, List<MetroFirValueParameter>> {
+      // Wrappers have no injected members. Their context types may still be unresolved here.
+      if (classSymbol.hasOrigin(session, Keys.TopLevelInjectFunctionClass)) {
+        return emptyMap()
+      }
+
       // Name allocation is local to this traversal. Declared members already claimed their names.
       val parameterNameAllocator = NameAllocator()
       constructorParameters.forEach { parameterNameAllocator.reserveName(it.name.asString()) }
@@ -654,26 +662,55 @@ internal class InjectedClassFirGenerator(session: FirSession) :
           generateDelegatedNoArgConstructorCall = true,
         ) {
           visibility = Visibilities.Private
+
+          val names = NameAllocator(preallocateKeywords = false)
           for (param in nonAssistedParams) {
+            names.reserveName(param.symbol.name.asString())
+          }
+
+          for (param in nonAssistedParams) {
+            val name =
+              if (param.symbol.name == SpecialNames.UNDERSCORE_FOR_UNUSED_VAR) {
+                names.newName(param.name)
+              } else {
+                param.name
+              }
+            val hasDefault = param.contextKey.hasDefault
             valueParameter(
-              param.name,
+              name,
               typeProvider = {
-                typeParamSubstitutor.substituteOrSelf(
-                  param.factoryProviderType(session, defaultUsesSuspendProvider),
-                )
+                val type = param.factoryProviderType(session, defaultUsesSuspendProvider)
+                val provider = typeParamSubstitutor.substituteOrSelf(type)
+                // A missing provider selects the default even when a bound value can be null.
+                if (hasDefault) {
+                  provider.withNullability(nullable = true, session.typeContext)
+                } else {
+                  provider
+                }
               },
               key = Keys.RegularParameter,
+              hasDefaultValue = hasDefault,
             )
           }
         }
         .apply {
           for ((i = index, param = value) in valueParameters.withIndex()) {
             val metroParam = nonAssistedParams[i]
+            if (param.defaultValue != null) {
+              param.replaceDefaultValue(buildSafeDefaultValueStub(session))
+            }
+
             param.replaceAnnotationsSafe(
               session,
               buildList {
                 addAll(param.annotations)
                 metroParam.contextKey.typeKey.qualifier?.let { add(it.fir) }
+                addAll(
+                  metroParam.symbol.annotationsIn(
+                    session,
+                    session.classIds.optionalBindingAnnotations,
+                  ),
+                )
               },
             )
           }
