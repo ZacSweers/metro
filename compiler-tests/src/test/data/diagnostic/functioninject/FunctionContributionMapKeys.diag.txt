@@ -1,0 +1,11 @@
+/FunctionContributionMapKeys.kt:7:1: error: Each `@ContributesIntoMap` contribution requires exactly one map key on the function or the `binding` type argument.
+
+/FunctionContributionMapKeys.kt:11:46: error: Each `@ContributesIntoMap` contribution requires exactly one map key on the function or the `binding` type argument.
+
+/FunctionContributionMapKeys.kt:15:1: error: Each `@ContributesIntoMap` contribution requires exactly one map key on the function or the `binding` type argument.
+
+/FunctionContributionMapKeys.kt:20:46: error: Each `@ContributesIntoMap` contribution requires exactly one map key on the function or the `binding` type argument.
+
+/FunctionContributionMapKeys.kt:25:29: error: Each `@ContributesIntoMap` contribution requires exactly one map key on the function or the `binding` type argument.
+
+/FunctionContributionMapKeys.kt:37:21: error: `@MapKey` annotations are only allowed on `@ContributesIntoMap` declarations.

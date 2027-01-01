@@ -1,0 +1,1 @@
+/FunctionContributionNonPublic.kt:8:1: error: `@ContributesIntoSet`-annotated function hiddenSender is internal but contributes to a public scope `AppScope`. Consider making the function public or using a non-public scope.

@@ -1,0 +1,29 @@
+/FunctionContributionBinding.kt:7:46: error: Return type `kotlin.collections.List<kotlin.String>` is not a subtype of bound type `kotlin.collections.List<kotlin.Int>`.
+
+/FunctionContributionBinding.kt:11:46: error: Return type `kotlin.collections.List<kotlin.String>` is not a subtype of bound type `kotlin.collections.List<kotlin.Int>`.
+
+/FunctionContributionBinding.kt:14:46: error: Return type `kotlin.String?` is not a subtype of bound type `kotlin.CharSequence`.
+
+/FunctionContributionBinding.kt:17:46: error: The contributed type cannot be `Nothing`.
+
+/FunctionContributionBinding.kt:21:1: error: Duplicate `@ContributesIntoSet` annotations contributing to scope `AppScope`.
+
+/FunctionContributionBinding.kt:22:1: error: Duplicate `@ContributesIntoSet` annotations contributing to scope `AppScope`.
+
+/FunctionContributionBinding.kt:25:1: error: Duplicate `@ContributesIntoMap` annotations contributing to scope `AppScope`.
+
+/FunctionContributionBinding.kt:27:1: error: Duplicate `@ContributesIntoMap` annotations contributing to scope `AppScope`.
+
+/FunctionContributionBinding.kt:31:46: error: `@ContributesIntoSet` declarations may not return intrinsic types, but `provided` returns `Provider<String>`. Remove the wrapper and let Metro provide the underlying type directly.
+
+/FunctionContributionBinding.kt:36:22: error: `@ContributesIntoMap` declarations may not return intrinsic types, but `valueProvider` returns `Provider<String>`. Remove the wrapper and let Metro provide the underlying type directly.
+
+/FunctionContributionBinding.kt:39:15: error: `@ContributesIntoSet` declarations may not return intrinsic types, but `action` returns `() -> String`. Remove the wrapper and let Metro provide the underlying type directly. Note: `enableFunctionProviders` is enabled, so parameter-less Kotlin function types are treated as provider types by Metro and cannot be unique bindings on the graph.
+
+/FunctionContributionBinding.kt:47:1: error: At most one @Qualifier annotation should be be used on a given declaration but found 2.
+
+/FunctionContributionBinding.kt:48:1: error: At most one @Qualifier annotation should be be used on a given declaration but found 2.
+
+/FunctionContributionBinding.kt:55:46: error: At most one @Qualifier annotation should be be used on a given declaration but found 2.
+
+/FunctionContributionBinding.kt:55:60: error: At most one @Qualifier annotation should be be used on a given declaration but found 2.

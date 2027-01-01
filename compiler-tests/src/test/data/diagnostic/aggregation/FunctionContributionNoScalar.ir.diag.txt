@@ -1,0 +1,11 @@
+/FunctionContributionNoScalar.kt:13:7: error: [Metro/MissingBinding] No binding found for String
+
+  trace (in Graph):
+      String is requested at Graph.text
+
+  similar bindings:
+      - Set<String> (Multibinding. Type: Multibinding)
+
+  help: ensure String has an @Inject constructor or is provided by an @Provides or @Binds
+        declaration visible to Graph
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#missingbinding

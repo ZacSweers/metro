@@ -1,0 +1,7 @@
+/module_main_FunctionContributionExternalMapSuspendEager.kt:19:15: error: [Metro/MultibindingOverSuspendBindings] Map<String, String> aggregates suspend bindings and must be consumed as `Map<String, suspend () -> String>` so each value is initialized only when its provider is invoked.
+
+Trace:
+    Map<String, String> is requested at
+        [Graph] Graph.senders() // ❌ needs suspend support
+    @MultibindingElement("kotlin/String|kotlin/String", "test/NotesSender|dev/zacsweers/metro/AppScope|@dev/zacsweers/metro/StringKey("notes")") String is provided at
+        [Graph] suspend test.notesSender()

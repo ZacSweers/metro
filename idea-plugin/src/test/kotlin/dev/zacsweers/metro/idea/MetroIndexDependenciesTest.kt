@@ -1000,6 +1000,317 @@ class MetroIndexDependenciesTest : BasePlatformTestCase() {
     assertEquals(setOf("test.Consumer", "kotlin.String", "test.Tracker"), rootKeys)
   }
 
+  fun testFunctionContributionIndexesOneWrapperAndEachCollectionEntry() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "contributes-as-inject" to "true",
+      "generate-contribution-providers" to "false",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        interface Sender
+        class Notes(val label: String) : Sender
+
+        @Inject
+        @ContributesIntoSet(AppScope::class)
+        @ContributesIntoMap(AppScope::class, binding = binding<@StringKey("first") Sender>())
+        @ContributesIntoMap(AppScope::class, binding = binding<@StringKey("second") Sender>())
+        fun notesSender(name: String): Notes = Notes(name)
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val entries = index.bindingEntriesAt(declarations.function("notesSender"))
+    val wrapper = entries.single { it is KaBinding.ConstructorInjected }
+    assertEquals("test.NotesSender", wrapper.typeKey.renderedType)
+    assertTrue(entries.all { it.originClassId == wrapper.typeKey.type.classId })
+    assertTrue(entries.all { it.dependencies.single().typeKey.renderedType == "kotlin.String" })
+    val results = entries.filterIsInstance<KaBinding.Provided>()
+    assertEquals("test.Notes", results.single { it.mapKey == null }.typeKey.renderedType)
+    val maps = results.filter { it.mapKey != null }
+    assertEquals(2, maps.size)
+    assertTrue(maps.all { it.typeKey.renderedType == "test.Sender" })
+    assertEquals(2, maps.map { it.mapKeyValue }.distinct().size)
+    val consumer = index.consumerEntryAt(declarations.parameter("name"))!!
+    assertEquals(wrapper.originClassId, consumer.originClassId)
+  }
+
+  fun testFunctionContributionRespectsExplicitInjectionOverride() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "contributes-as-inject" to "false",
+      "function-inject-annotations-override" to "test/CustomInject",
+      "generate-contribution-providers" to "true",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        annotation class CustomInject
+
+        @CustomInject @ContributesIntoSet(AppScope::class)
+        fun custom(): String = "custom"
+
+        @Inject @ContributesIntoSet(AppScope::class)
+        fun ordinary(): String = "ordinary"
+
+        @ContributesIntoSet(AppScope::class)
+        fun implicit(): String = "implicit"
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val custom = index.bindingEntriesAt(declarations.function("custom")).single()
+    assertTrue(custom is KaBinding.Provided)
+    assertEquals("kotlin.String", custom.typeKey.renderedType)
+    assertTrue(index.bindingEntriesAt(declarations.function("ordinary")).isEmpty())
+    assertTrue(index.bindingEntriesAt(declarations.function("implicit")).isEmpty())
+  }
+
+  fun testFunctionContributionNeedsOneExplicitMapKey() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "generate-contribution-providers" to "true",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @ClassKey @ContributesIntoMap(AppScope::class)
+        fun implicit(): String = "implicit"
+
+        @ContributesIntoMap(AppScope::class, binding<@ClassKey(Nothing::class) String>())
+        fun sentinel(): String = "sentinel"
+
+        @StringKey("one") @ContributesIntoMap(AppScope::class, binding<@StringKey("two") String>())
+        fun conflicting(): String = "conflicting"
+
+        @ClassKey(String::class) @ContributesIntoMap(AppScope::class)
+        fun explicit(): String = "explicit"
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    for (name in listOf("implicit", "sentinel", "conflicting")) {
+      assertTrue(name, index.bindingEntriesAt(declarations.function(name)).isEmpty())
+    }
+    assertNotNull(index.bindingEntriesAt(declarations.function("explicit")).single().mapKey)
+  }
+
+  fun testFunctionContributionRejectsMapKeyOnReturnType() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "generate-contribution-providers" to "true",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @ContributesIntoMap(AppScope::class)
+        fun message(): @StringKey("message") String = "hello"
+
+        @ContributesIntoMap(AppScope::class, binding<@StringKey("label") CharSequence>())
+        fun label(): @StringKey("other") String = "label"
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    assertTrue(index.bindingEntriesAt(declarations.function("message")).isEmpty())
+    assertTrue(index.bindingEntriesAt(declarations.function("label")).isEmpty())
+  }
+
+  fun testFunctionContributionCountsImplicitMapKeyAlongsideExplicitKey() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "generate-contribution-providers" to "true",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        // The bare class key still counts as a second key.
+        @ClassKey @StringKey("message") @ContributesIntoMap(AppScope::class)
+        fun message(): String = "hello"
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    assertTrue(
+      index.bindingEntriesAt(file.declarationsIncludingNested().function("message")).isEmpty(),
+    )
+  }
+
+  fun testFunctionContributionIncompleteMapKeepsWrapperConsumers() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "generate-contribution-providers" to "false",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @ContributesIntoMap(AppScope::class)
+        fun message(label: String): String = label
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val wrapper = index.bindingEntriesAt(declarations.function("message")).single()
+    assertTrue(wrapper is KaBinding.ConstructorInjected)
+    val consumer = index.consumerEntryAt(declarations.parameter("label"))!!
+    assertEquals(wrapper.originClassId, consumer.originClassId)
+    assertEquals(wrapper.dependencies.single().typeKey, consumer.key)
+  }
+
+  fun testFunctionContributionSuspendSetRejectsWholeDeclaration() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "enable-suspend-providers" to "true",
+      "generate-contribution-providers" to "false",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @StringKey("label")
+        @ContributesIntoMap(AppScope::class)
+        @ContributesIntoSet(AppScope::class)
+        suspend fun message(label: String): String = label
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    assertTrue(index.bindingEntriesAt(declarations.function("message")).isEmpty())
+    assertNull(index.consumerEntryAt(declarations.parameter("label")))
+  }
+
+  fun testFunctionContributionRejectsUnsupportedDeclarations() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "generate-contribution-providers" to "false",
+    )
+    myFixture.addFileToProject(
+      "androidx/compose/runtime/Composable.kt",
+      """
+      package androidx.compose.runtime
+
+      @Target(AnnotationTarget.FUNCTION)
+      annotation class Composable
+      """
+        .trimIndent(),
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @ContributesIntoSet(AppScope::class)
+        fun String.extension(label: String): String = this + label
+
+        @SingleIn(AppScope::class)
+        @ContributesIntoSet(AppScope::class)
+        fun scoped(label: String): String = label
+
+        @androidx.compose.runtime.Composable
+        @ContributesIntoSet(AppScope::class)
+        fun composable(label: String): String = label
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+
+    for (name in listOf("extension", "scoped", "composable")) {
+      val function = declarations.function(name)
+      assertTrue(name, index.bindingEntriesAt(function).isEmpty())
+      assertNull(name, index.consumerEntryAt(function.valueParameters.single()))
+    }
+  }
+
+  fun testFunctionContributionCustomSetAnnotation() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "custom-contributes-into-set" to "test/FeatureSet",
+      "generate-contribution-providers" to "true",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        annotation class FeatureSet(val scope: kotlin.reflect.KClass<*>)
+
+        @FeatureSet(AppScope::class)
+        fun message(label: String): String = label
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val binding = index.bindingEntriesAt(declarations.function("message")).single()
+    assertTrue(binding is KaBinding.Provided)
+    assertNotNull(binding.multibindingContribution)
+    assertNull(binding.mapKey)
+    assertEquals(
+      binding.originClassId,
+      index.consumerEntryAt(declarations.parameter("label"))!!.originClassId,
+    )
+  }
+
+  fun testFunctionContributionCustomSetIgnoresQualifier() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "custom-contributes-into-set" to "test/FeatureSet",
+      "generate-contribution-providers" to "true",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        annotation class FeatureSet(val scope: kotlin.reflect.KClass<*>, val ignoreQualifier: Boolean)
+
+        // The function contributes to the unqualified set.
+        @Named("ignored") @FeatureSet(AppScope::class, ignoreQualifier = true)
+        fun message(): String = "hello"
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val binding =
+      index.bindingEntriesAt(file.declarationsIncludingNested().function("message")).single()
+    assertNull(binding.typeKey.qualifier)
+  }
+
+  fun testFunctionContributionCustomSetIgnoresPriority() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "custom-contributes-into-set" to "test/FeatureSet",
+      "generate-contribution-providers" to "true",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        annotation class FeatureSet(val scope: kotlin.reflect.KClass<*>, val priority: Int)
+
+        @FeatureSet(AppScope::class, priority = 12)
+        fun message(): String = "hello"
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val binding =
+      index.bindingEntriesAt(file.declarationsIncludingNested().function("message")).single()
+    assertEquals(Int.MIN_VALUE, binding.priority)
+  }
+
+  fun testFunctionContributionSuspendMapRetainsPriority() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "contributes-as-inject" to "true",
+      "enable-suspend-providers" to "true",
+      "generate-contribution-providers" to "true",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @StringKey("notes")
+        @ContributesIntoMap(AppScope::class, priority = 12)
+        suspend fun sender(): String = "notes"
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val binding =
+      index.bindingEntriesAt(file.declarationsIncludingNested().function("sender")).single()
+    assertTrue(binding.isSuspend)
+    assertEquals(12, binding.priority)
+    assertTrue(binding.mapKeyValue!!.contains("\"notes\""))
+  }
+
   fun testTopLevelFunctionInjectionOriginatesAClassBinding() {
     project.setMetroOptions("enable-top-level-function-injection" to "true")
     val file =

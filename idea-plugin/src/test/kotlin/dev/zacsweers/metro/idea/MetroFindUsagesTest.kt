@@ -26,6 +26,7 @@ import com.intellij.usages.rules.PsiElementUsage
 import com.intellij.util.Processor
 import dev.zacsweers.metro.idea.index.AutomaticRefreshWindow
 import dev.zacsweers.metro.idea.index.MetroResolutionService
+import dev.zacsweers.metro.idea.navigation.metroEditorTargets
 import dev.zacsweers.metro.idea.usages.MetroFindUsagesHandlerFactory
 import dev.zacsweers.metro.idea.usages.MetroUsageRelationship
 import dev.zacsweers.metro.idea.usages.MetroUsageSearcher
@@ -199,6 +200,92 @@ class MetroFindUsagesTest : BasePlatformTestCase() {
       listOf(FoundUsage("AppGraph.plugins", "Injected at")),
       metroUsages(declarations.klass("DebugPlugin")),
     )
+  }
+
+  fun testFunctionContributionFindsSetConsumersAndInjectedInputs() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "contributes-as-inject" to "true",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @Inject class NoteApi
+        class Sender(val dependency: NoteApi)
+
+        @ContributesIntoSet(AppScope::class)
+        fun notesSender(api: NoteApi): Sender = Sender(api)
+
+        @DependencyGraph(AppScope::class)
+        interface AppGraph {
+          val senders: Set<Sender>
+        }
+        """,
+      )
+    project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val function = declarations.function("notesSender")
+    assertTrue(MetroFindUsagesHandlerFactory().canFindUsages(function))
+    assertEquals(listOf(FoundUsage("AppGraph.senders", "Injected at")), metroUsages(function))
+    assertEquals(
+      listOf(FoundUsage("notesSender", "Provided by")),
+      metroUsages(declarations.property("senders")),
+    )
+    assertEquals(
+      listOf(FoundUsage("NoteApi", "Provided by")),
+      metroUsages(declarations.parameter("api")),
+    )
+  }
+
+  fun testFunctionContributionMapNavigatesToSourceFunction() {
+    project.setMetroOptions("enable-top-level-function-injection" to "true")
+    val file =
+      myFixture.configureMetroFile(
+        """
+        @Inject
+        @ContributesIntoMap(AppScope::class)
+        @StringKey("notes")
+        fun notesSender(): String = "notes"
+
+        @DependencyGraph(AppScope::class)
+        interface AppGraph {
+          val senders: Map<String, String>
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val accessor = declarations.property("senders")
+    val targets = metroEditorTargets(index, file, accessor.textOffset, null)
+    assertEquals(
+      declarations.function("notesSender"),
+      targets.navigation.single().bindings.single().pointer.element,
+    )
+  }
+
+  fun testFunctionContributionFromCompiledLibrary() {
+    module.withMetroLibFixtureLibrary {
+      val file =
+        myFixture.configureMetroFile(
+          """
+          import libtest.FunctionScope
+          import libtest.Sender
+
+          @DependencyGraph(FunctionScope::class)
+          interface AppGraph {
+            val senders: Set<Sender<*>>
+          }
+          """,
+        )
+      val index = project.service<MetroResolutionService>().awaitIndex(file)
+      val accessor = file.declarationsIncludingNested().property("senders")
+      val consumer = checkNotNull(index.consumerEntryAt(accessor))
+      val binding = index.resolveConsumer(consumer).uniformBindings.orEmpty().single()
+      assertEquals(
+        "libtest/NotesSender|libtest/FunctionScope",
+        binding.multibindingContribution?.elementId,
+      )
+    }
   }
 
   fun testPinnedGraphFiltersRelationshipsAndClearingRestoresTheirUnion() {

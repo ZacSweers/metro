@@ -99,6 +99,69 @@ class MetroImplicitUsageProviderTest : BasePlatformTestCase() {
     assertTrue(install.isMetroImplicitUsage())
   }
 
+  fun testFunctionContributionsRequireTopLevelInjection() {
+    val declarations =
+      myFixture
+        .configureMetroFile(
+          """
+        @ContributesIntoSet(AppScope::class) fun setEntry(): String = "set"
+        @ContributesIntoMap(AppScope::class) @StringKey("key") fun mapEntry(): String = "map"
+
+        class Consumer {
+          @ContributesIntoSet(AppScope::class) fun member(): String = "member"
+        }
+        """,
+        )
+        .declarationsIncludingNested()
+
+    val setEntry = declarations.function("setEntry")
+    val mapEntry = declarations.function("mapEntry")
+    assertFalse(setEntry.isMetroImplicitUsage())
+    assertFalse(mapEntry.isMetroImplicitUsage())
+
+    project.setMetroOptions("enable-top-level-function-injection" to "true")
+    assertTrue(setEntry.isMetroImplicitUsage())
+    assertTrue(mapEntry.isMetroImplicitUsage())
+    assertFalse(declarations.function("member").isMetroImplicitUsage())
+  }
+
+  fun testFunctionContributionsWithoutImplicitInjectionRequireConfiguredAnnotation() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "contributes-as-inject" to "false",
+      "function-inject-annotations-override" to "test/FunctionInject",
+    )
+    val declarations =
+      myFixture
+        .configureMetroFile(
+          """
+        annotation class FunctionInject
+
+        @ContributesIntoSet(AppScope::class) fun setEntry(): String = "set"
+        @ContributesIntoMap(AppScope::class) @StringKey("key") fun mapEntry(): String = "map"
+        @FunctionInject @ContributesIntoSet(AppScope::class) fun configured(): String = "ok"
+        """,
+        )
+        .declarationsIncludingNested()
+
+    assertFalse(declarations.function("setEntry").isMetroImplicitUsage())
+    assertFalse(declarations.function("mapEntry").isMetroImplicitUsage())
+    assertTrue(declarations.function("configured").isMetroImplicitUsage())
+  }
+
+  fun testUnusedDeclarationHighlightingRespectsFunctionContributions() {
+    project.setMetroOptions("enable-top-level-function-injection" to "true")
+    myFixture.configureMetroFile(
+      """
+      @ContributesIntoSet(AppScope::class) fun setEntry(): String = "set"
+      @ContributesIntoMap(AppScope::class) @StringKey("key") fun mapEntry(): String = "map"
+      fun unrelated(): String = "unused"
+      """,
+    )
+
+    assertEquals(setOf("unrelated"), unusedFunctions())
+  }
+
   fun testMarksMetroDeclarationsAsImplicitlyUsed() {
     val declarations = kotlinFileDeclarations()
 

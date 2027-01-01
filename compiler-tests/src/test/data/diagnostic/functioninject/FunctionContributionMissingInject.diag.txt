@@ -1,0 +1,1 @@
+/FunctionContributionMissingInject.kt:6:5: error: Annotate the function with a configured injection annotation or enable `contributesAsInject`.
