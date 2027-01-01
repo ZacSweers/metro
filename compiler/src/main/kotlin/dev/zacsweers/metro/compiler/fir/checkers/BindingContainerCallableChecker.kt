@@ -100,6 +100,7 @@ import org.jetbrains.kotlin.fir.symbols.impl.FirPropertySymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirTypeParameterSymbol
 import org.jetbrains.kotlin.fir.types.ConeDefinitelyNotNullType
 import org.jetbrains.kotlin.fir.types.ConeTypeParameterType
+import org.jetbrains.kotlin.fir.types.FirTypeRef
 import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.fir.types.coneType
 import org.jetbrains.kotlin.fir.types.coneTypeOrNull
@@ -109,7 +110,46 @@ import org.jetbrains.kotlin.fir.types.isSubtypeOf
 import org.jetbrains.kotlin.fir.types.renderReadableWithFqNames
 import org.jetbrains.kotlin.fir.types.resolvedType
 import org.jetbrains.kotlin.fir.types.type
+import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.StandardClassIds
+
+// Metro generates wrappers like Provider, Lazy, and Function0 (when `enableFunctionProviders` is
+// on). Returning one from `@Provides` or using one as a function contribution's bound type would
+// silently double-wrap the binding. Mirrors Dagger's BindingElementValidator.checkFrameworkType.
+context(context: CheckerContext, reporter: DiagnosticReporter)
+internal fun FirCallableDeclaration.rejectIntrinsicBinding(
+  typeRef: FirTypeRef,
+  source: KtSourceElement,
+  contributionAnnotation: ClassId? = null,
+): Boolean {
+  val session = context.session
+  val type = typeRef.coneTypeOrNull ?: return false
+  val returnClassId = type.fullyExpandedClassId(session)
+  if (!returnClassId.isIntrinsicType(session)) {
+    return false
+  }
+
+  val annotationName =
+    contributionAnnotation
+      ?: annotationsIn(session, session.classIds.providesAnnotations)
+        .firstOrNull()
+        ?.toAnnotationClassId(session)
+  val name = annotationName?.shortClassName?.asString() ?: "Provides"
+  val base =
+    "`@$name` declarations may not return intrinsic types, but " +
+      "`$nameOrSpecialName` returns `${type.render(short = true)}`. " +
+      "Remove the wrapper and let Metro provide the underlying type directly."
+  val message =
+    if (with(session.classIds) { returnClassId.isFunction0Like }) {
+      base +
+        " Note: `enableFunctionProviders` is enabled, so parameter-less Kotlin function types are treated as provider types by Metro and cannot be unique bindings on the graph."
+    } else {
+      base
+    }
+
+  reporter.reportOn(typeRef.source ?: source, metroDiagnostics.INTRINSIC_BINDING_ERROR, message)
+  return true
+}
 
 internal object BindingContainerCallableChecker :
   FirCallableDeclarationChecker(MppCheckerKind.Common) {
@@ -431,40 +471,8 @@ internal object BindingContainerCallableChecker :
         )
       }
 
-      // Reject intrinsic return types (Provider, Lazy, MembersInjector, and Function0 when
-      // `enableFunctionProviders` is on). These are wrappers Metro itself would generate, returning
-      // one from `@Provides` silently double-wraps the binding, which is almost always a
-      // bug. Mirrors Dagger's BindingElementValidator.checkFrameworkType.
-      if (annotations.isProvides) {
-        val returnClassId = returnTypeRef.coneTypeOrNull?.fullyExpandedClassId(session)
-        if (returnClassId.isIntrinsicType(session)) {
-          val rendered = returnTypeRef.coneType.render(short = true)
-          val annotationName =
-            declaration
-              .annotationsIn(session, classIds.providesAnnotations)
-              .firstOrNull()
-              ?.toAnnotationClassId(session)
-              ?.shortClassName
-              ?.toString() ?: "Provides"
-          val base =
-            "`@$annotationName` declarations may not return intrinsic types, but " +
-              "`${declaration.nameOrSpecialName}` returns `$rendered`. " +
-              "Remove the wrapper and let Metro provide the underlying type directly."
-
-          val message =
-            if (with(session.classIds) { returnClassId.isFunction0Like }) {
-              base +
-                " Note: `enableFunctionProviders` is enabled, so parameter-less Kotlin function types are treated as provider types by Metro and cannot be unique bindings on the graph."
-            } else {
-              base
-            }
-          reporter.reportOn(
-            returnTypeRef.source ?: source,
-            metroDiagnostics.INTRINSIC_BINDING_ERROR,
-            message,
-          )
-          return
-        }
+      if (annotations.isProvides && declaration.rejectIntrinsicBinding(returnTypeRef, source)) {
+        return
       }
 
       val isPrivate = declaration.visibility == Visibilities.Private
@@ -599,11 +607,17 @@ internal object BindingContainerCallableChecker :
 
         if (returnClass.usesContributionProviderPath(session)) {
           val fqName = returnClass.classId.diagnosticString
+          val suggestion =
+            if (returnClass.hasAnnotation(MetroIds.ClassIds.metroInjectedFunctionClass, session)) {
+              "Inject the collection containing the function result instead."
+            } else {
+              "Bind the contributed type instead, or annotate '$fqName' with `@ExposeImplBinding`."
+            }
+
           reporter.reportOn(
             returnTypeRef.source ?: source,
             metroDiagnostics.BINDS_ERROR,
-            "Parameter-less @Binds target '$fqName' is hidden by `generateContributionProviders`. " +
-              "Bind the contributed type instead, or annotate '$fqName' with `@ExposeImplBinding`.",
+            "Parameter-less @Binds target '$fqName' is hidden by `generateContributionProviders`. $suggestion",
           )
           return
         }
