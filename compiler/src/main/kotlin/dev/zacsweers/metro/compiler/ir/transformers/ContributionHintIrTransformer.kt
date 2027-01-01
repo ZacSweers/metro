@@ -69,9 +69,9 @@ internal class ContributionHintIrTransformer(
   /**
    * Links FIR-generated hints to their contributing source for incremental compilation. JVM hints
    * use the source path and retain their unique facade names. Clearing the plugin-file marker lets
-   * JVM output tracking use that source as the owner. KLIB hints use unique sibling paths so
-   * Native's file caches remain distinct. Hints for synthetic sources keep their FIR file entries.
-   * The original FIR file keeps its metadata and symbols. This works around
+   * JVM output tracking use that source as the owner. Native hints use unique sibling paths so
+   * their file caches remain distinct. Hints for synthetic sources keep their FIR file entries. The
+   * original FIR file keeps its metadata and symbols. This works around
    * https://youtrack.jetbrains.com/issue/KT-90002.
    */
   private fun prepareHintFile(hint: IrSimpleFunction) {
@@ -93,7 +93,8 @@ internal class ContributionHintIrTransformer(
       return
     }
 
-    val hintFileName = Path(file.fileEntry.name).fileName.toString()
+    val hintFile = Path(file.fileEntry.name)
+    val hintFileName = hintFile.fileName.toString()
     val platform = pluginContext.platform
     if (platform.isJvm()) {
       file.fileEntry = NaiveSourceBasedFileEntryImpl(sourceFileEntry.name)
@@ -116,6 +117,9 @@ internal class ContributionHintIrTransformer(
       if (platform.isNative()) {
         val hintPath = sourcePath.parent.resolve(hintFileName).absolutePathString()
         file.fileEntry = NaiveSourceBasedFileEntryImpl(hintPath)
+      } else if (!hintFile.isAbsolute) {
+        // JS and Wasm use relative paths for generated files. Kotlin's IC caches reject them.
+        return
       }
 
       trackClassLookup(hint, sourceClass)
