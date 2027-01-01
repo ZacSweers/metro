@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798829121342,
+  "lastUpdate": 1798831417243,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -34272,6 +34272,62 @@ window.BENCHMARK_DATA = {
             "value": 14126.588,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +0.29%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "915c6249~1",
+          "message": "[before] Update minimatch and protect the Pillow ImageMath ",
+          "timestamp": "2027-01-01T18:31:23Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/915c6249257c281d29e397f210a4109fbec42860"
+        },
+        "date": 1798831417243,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15869.682999999999,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "915c6249257c281d29e397f210a4109fbec42860",
+          "message": "[after] Update minimatch and protect the Pillow ImageMath ",
+          "timestamp": "2027-01-01T18:31:23Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/915c6249257c281d29e397f210a4109fbec42860"
+        },
+        "date": 1798831417244,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 15966.251,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +0.61%"
           }
         ]
       }
