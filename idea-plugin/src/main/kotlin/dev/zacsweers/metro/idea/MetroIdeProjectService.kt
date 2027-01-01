@@ -58,7 +58,7 @@ internal class MetroIdeAnnotationClassIds(private val options: MetroOptions) {
   }
 
   val topLevelFunctionAnnotations: Set<ClassId> by lazy {
-    functionAnnotations(options.topLevelFunctionInjectAnnotations)
+    functionAnnotations(options.effectiveTopLevelFunctionInjectAnnotations)
   }
 
   private fun functionAnnotations(injectAnnotations: Set<ClassId>): Set<ClassId> {
