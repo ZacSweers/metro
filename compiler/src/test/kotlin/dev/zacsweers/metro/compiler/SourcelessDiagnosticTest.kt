@@ -11,7 +11,6 @@ import org.jetbrains.kotlin.diagnostics.KtSourcelessDiagnosticFactory
 import org.jetbrains.kotlin.ir.IrDiagnosticReporter
 import org.jetbrains.kotlin.ir.IrDiagnosticReporter.IrDiagnosticContext
 import org.jetbrains.kotlin.ir.IrElement
-import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrFile
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -56,21 +55,15 @@ class SourcelessDiagnosticTest {
       diagnostics += ReportedDiagnostic(factory, message, location)
     }
 
-    override fun at(irDeclaration: IrDeclaration): IrDiagnosticContext =
-      error("This reporter only supports sourceless diagnostics")
-
-    override fun at(irElement: IrElement, containingIrFile: IrFile): IrDiagnosticContext =
-      error("This reporter only supports sourceless diagnostics")
-
     override fun at(
       irElement: IrElement,
-      containingIrDeclaration: IrDeclaration,
+      containingIrFile: IrFile,
+      sourceElement: AbstractKtSourceElement?,
     ): IrDiagnosticContext = error("This reporter only supports sourceless diagnostics")
 
-    override fun at(
-      sourceElement: AbstractKtSourceElement?,
+    override fun atPotentiallyNonSource(
       irElement: IrElement,
-      containingFile: IrFile,
+      containingIrFile: IrFile?,
     ): IrDiagnosticContext = error("This reporter only supports sourceless diagnostics")
   }
 }
