@@ -9,6 +9,7 @@ import dev.zacsweers.metro.compiler.capitalizeUS
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.joinSimpleNamesAndTruncate
 import dev.zacsweers.metro.compiler.truncate
+import dev.zacsweers.metro.compiler.uniqueContributionName
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 
@@ -123,24 +124,40 @@ public object MetroContributions {
       )
   }
 
+  /** Allocate the same container IDs for declarations and hints regardless of annotation order. */
+  internal fun containerScopes(
+    contributingClassId: ClassId,
+    scopes: Set<ClassId>,
+    maxBytes: Int,
+  ): Map<ClassId, ClassId> = buildMap {
+    for (scope in scopes.sortedBy { it.asString() }) {
+      val id = containerObjectClassId(contributingClassId, scope, maxBytes, keys)
+      put(id, scope)
+    }
+  }
+
   /**
    * Computes the [ClassId] of a per-scope container object inside the holder class. The container
-   * name is `To<ScopeShortName>`.
+   * name is `To<ScopeShortName>` unless another scope already claimed it.
    */
   internal fun containerObjectClassId(
     contributingClassId: ClassId,
     scopeClassId: ClassId,
     maxBytes: Int,
+    taken: Set<ClassId> = emptySet(),
   ): ClassId {
     val holder = holderClassId(contributingClassId, maxBytes)
     val scopeShortName = scopeClassId.shortClassName.asString()
-    return holder
-      .createNestedClassId(Name.identifier("To$scopeShortName"))
-      .truncate(
+    val candidate = holder.createNestedClassId(Name.identifier("To$scopeShortName"))
+    val identity =
+      "contribution-container:${contributingClassId.asString()}:${scopeClassId.asString()}"
+    return uniqueContributionName(identity, taken) { hashSource ->
+      candidate.truncate(
         maxLength = maxBytes,
         reservedNestedBytes = containerReservedBytes,
-        hashSource =
-          "contribution-container:${contributingClassId.asString()}:${scopeClassId.asString()}",
+        hashSource = hashSource,
+        forceHash = candidate in taken,
       )
+    }
   }
 }

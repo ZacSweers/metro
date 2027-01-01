@@ -58,6 +58,7 @@ import dev.zacsweers.metro.compiler.fir.scopeArgument
 import dev.zacsweers.metro.compiler.fir.substitutor
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.graph.identity.typeIdentity
+import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.withImplicitClassKey
@@ -234,18 +235,12 @@ internal class ContributionsFirGenerator(
         session,
         session.classIds.allContributesAnnotations,
       )
-    return buildMap {
-      for (annotation in annotations) {
-        val scope = annotation.resolvedScopeClassId(session, resolver) ?: continue
-        val classId =
-          MetroContributions.containerObjectClassId(
-            contributingClassId,
-            scope,
-            maxGeneratedClassNameLength,
-          )
-        putIfAbsent(classId, scope)
-      }
-    }
+    val scopes = annotations.mapNotNullToSet { it.resolvedScopeClassId(session, resolver) }
+    return MetroContributions.containerScopes(
+      contributingClassId,
+      scopes,
+      maxGeneratedClassNameLength,
+    )
   }
 
   private fun ContributionsHolder.scopeForContainer(containerClassId: ClassId): ClassId? =
@@ -301,7 +296,16 @@ internal class ContributionsFirGenerator(
               scopeClassId,
             )
 
-          contributionNamesToScopeArgs[nestedContributionName] =
+          val existingScope = contributionNamesToScopeArgs[nestedContributionName]?.classId
+          val needsFullName = existingScope != null && existingScope != scopeClassId
+          val markerName =
+            if (needsFullName && scopeClassId != null) {
+              MetroContributions.metroContributionName(scopeClassId)
+            } else {
+              nestedContributionName
+            }
+
+          contributionNamesToScopeArgs[markerName] =
             MarkerScope(
               scopeClassId,
               scopeClassId?.let { buildClassReference(session, it) } ?: scopeArgument,
@@ -470,16 +474,7 @@ internal class ContributionsFirGenerator(
             ),
           )
         }
-        for (contribution in contributions) {
-          add(
-            providesFunctionName(
-              contribution,
-              holderInfo.contributingClassSymbol,
-              classSymbol.classId,
-              scopeClassId,
-            ),
-          )
-        }
+        addAll(contributions.providersByName(classSymbol.classId, scopeClassId).keys)
       }
     }
 
@@ -537,11 +532,8 @@ internal class ContributionsFirGenerator(
       return listOf(generateSyntheticScopedFunction(context, contributions.first(), callableId))
     }
 
-    val matchingContribution =
-      contributions.find {
-        providesFunctionName(it, contributingClassSymbol, context.owner.classId, scopeClassId) ==
-          callableId.callableName
-      } ?: return emptyList()
+    val providers = contributions.providersByName(context.owner.classId, scopeClassId)
+    val matchingContribution = providers[callableId.callableName] ?: return emptyList()
 
     // Resolve bound type for the return type
     val boundType =
@@ -896,13 +888,25 @@ internal class ContributionsFirGenerator(
     }
   }
 
+  /** Allocate names in declaration order for both callable discovery and function generation. */
+  private fun List<Contribution.BindingContribution>.providersByName(
+    containerClassId: ClassId,
+    scopeClassId: ClassId,
+  ): Map<Name, Contribution.BindingContribution> = buildMap {
+    for (contribution in this@providersByName) {
+      val name = providesFunctionName(contribution, containerClassId, scopeClassId, keys)
+      put(name, contribution)
+    }
+  }
+
   /** Compute a unique function name for a binding contribution. */
   private fun providesFunctionName(
     contribution: Contribution.BindingContribution,
-    contributingClassSymbol: FirClassSymbol<*>,
     containerClassId: ClassId,
     scopeClassId: ClassId,
+    taken: Set<Name>,
   ): Name {
+    val contributingClassSymbol = contribution.annotatedType
     val baseName = contributingClassSymbol.classId.contributionSimpleName()
 
     // Resolve the bound type to disambiguate multiple bindings from the same class
@@ -968,6 +972,7 @@ internal class ContributionsFirGenerator(
         mapKey?.let { key ->
           { key.identity.withImplicitClassKey(implicitMapKeyClass?.asString()) }
         },
+      taken = taken,
       maxBytes = maxGeneratedClassNameLength,
     )
   }

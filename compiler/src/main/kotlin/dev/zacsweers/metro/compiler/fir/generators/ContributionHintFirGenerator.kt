@@ -169,20 +169,23 @@ internal class ContributionHintFirGenerator(
               classId !in session.classIds.contributesToAnnotations
             }
 
-        for (scope in otherScopes) {
-          if (!referenceContainer) {
-            // Process @ContributesTo last so it can't hide a binding in the same scope.
+        if (!referenceContainer) {
+          // Process @ContributesTo last so it can't hide a binding in the same scope.
+          for (scope in otherScopes) {
             hintsFor(scope).putIfAbsent(contributingClass, null)
-            continue
           }
 
-          // FIR-generated provider containers can be used directly as hint parameters.
-          val containerClassId =
-            MetroContributions.containerObjectClassId(
-              contributingClass.classId,
-              scope,
-              builtIns.options.maxGeneratedClassNameLength,
-            )
+          continue
+        }
+
+        // FIR-generated provider containers can be used directly as hint parameters.
+        val containers =
+          MetroContributions.containerScopes(
+            contributingClass.classId,
+            otherScopes,
+            builtIns.options.maxGeneratedClassNameLength,
+          )
+        for ([containerClassId, scope] in containers) {
           val containerSymbol =
             session.symbolProvider.getClassLikeSymbolByClassId(containerClassId)
               as? FirClassSymbol<*> ?: continue

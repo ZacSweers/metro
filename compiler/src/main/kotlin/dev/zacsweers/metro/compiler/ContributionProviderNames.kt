@@ -24,6 +24,21 @@ internal fun generatedNameIdentity(vararg parts: String?): String = buildString 
   }
 }
 
+/** Retry with a distinct digest input if shortening also produced a name already in use. */
+internal inline fun <T> uniqueContributionName(
+  identity: String,
+  taken: Set<T>,
+  generate: (String) -> T,
+): T {
+  var candidate = generate(identity)
+  var attempt = 0
+  while (candidate in taken) {
+    candidate = generate("$identity:${++attempt}")
+  }
+
+  return candidate
+}
+
 /** Implicit class keys use the contributing class in place of the annotation's sentinel. */
 internal fun AnnotationIdentity.withImplicitClassKey(classId: String?): AnnotationIdentity {
   if (classId == null) {
@@ -77,6 +92,7 @@ internal fun contributionProviderFunctionName(
   qualifier: (() -> AnnotationIdentity)?,
   mapKey: (() -> AnnotationIdentity)?,
   maxBytes: Int,
+  taken: Set<Name> = emptySet(),
 ): Name {
   val factorySuffix = MetroIds.StringNames.METRO_FACTORY
   val legacyFactoryName = legacyName.capitalizeUS() + factorySuffix
@@ -119,9 +135,12 @@ internal fun contributionProviderFunctionName(
     parentAndSuffixBytes + canonicalName.capitalizeUS().utf8Size() + legacyDisambiguatorBytes
   val legacyProjectedBytes =
     parentAndSuffixBytes - factorySuffix.length + legacyFactoryName.utf8Size()
-  if (canonicalProjectedBytes <= maxBytes && legacyProjectedBytes <= maxBytes) {
-    return Name.identifier(legacyName)
+  val fits = canonicalProjectedBytes <= maxBytes && legacyProjectedBytes <= maxBytes
+  val candidate = Name.identifier(legacyName)
+  if (fits && candidate !in taken) {
+    return candidate
   }
+
   val identity =
     generatedNameIdentity(
       "contribution-provider",
@@ -133,16 +152,18 @@ internal fun contributionProviderFunctionName(
       mapKey?.invoke()?.encoded,
       "${contributingClassId.asString()}#${if (kind == "scoped") "scoped-instance" else "<init>"}",
     )
-  val factoryName =
-    parentClassId
-      .createNestedClassId(Name.identifier(canonicalName.capitalizeUS() + factorySuffix))
-      .truncate(
-        maxLength = maxBytes,
-        reservedNestedBytes = GENERATED_COMPANION_NAME_BYTES,
-        hashSource = identity,
-        requiredSuffix = factorySuffix,
-        forceHash = true,
-      )
-      .shortClassName
-  return Name.identifier(factoryName.asString().removeSuffix(factorySuffix).decapitalizeUS())
+  return uniqueContributionName(identity, taken) { hashSource ->
+    val factoryName =
+      parentClassId
+        .createNestedClassId(Name.identifier(canonicalName.capitalizeUS() + factorySuffix))
+        .truncate(
+          maxLength = maxBytes,
+          reservedNestedBytes = GENERATED_COMPANION_NAME_BYTES,
+          hashSource = hashSource,
+          requiredSuffix = factorySuffix,
+          forceHash = true,
+        )
+        .shortClassName
+    Name.identifier(factoryName.asString().removeSuffix(factorySuffix).decapitalizeUS())
+  }
 }

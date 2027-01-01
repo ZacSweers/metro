@@ -23,6 +23,7 @@ import dev.zacsweers.metro.compiler.ir.addDeprecatedHiddenAnnotation
 import dev.zacsweers.metro.compiler.ir.addStaticAnnotations
 import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsCompat
+import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.copyParameterDefaultValues
 import dev.zacsweers.metro.compiler.ir.copyTo
@@ -48,12 +49,14 @@ import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.replaceAnnotationsCompat
 import dev.zacsweers.metro.compiler.ir.requireScope
 import dev.zacsweers.metro.compiler.ir.scopeAnnotations
+import dev.zacsweers.metro.compiler.ir.scopeOrNull
 import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeIdentity
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.joinSimpleNames
+import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.reserveName
 import dev.zacsweers.metro.compiler.tracing.TraceScope
@@ -199,12 +202,7 @@ internal class ContributionIrTransformer(
 
   /** Creates the IR-only equivalent of FIR's generated contribution-provider holder/container. */
   private fun IrClass.getOrCreateContributionProviderContainer(scope: ClassId): IrClass {
-    val containerClassId =
-      MetroContributions.containerObjectClassId(
-        classIdOrFail,
-        scope,
-        options.maxGeneratedClassNameLength,
-      )
+    val containerClassId = contributionContainerId(scope)
     val holderClassId = checkNotNull(containerClassId.outerClassId)
     val sourceFile = file
     val holder =
@@ -388,6 +386,7 @@ internal class ContributionIrTransformer(
         }
     }
 
+    val providerNames = mutableSetOf<Name>()
     for (contribution in contributions) {
       val (bindingTypeKey = typeKey, explicitBindingType) =
         boundTypeResolver.resolveBoundType(originClass, contribution.annotation)
@@ -431,9 +430,13 @@ internal class ContributionIrTransformer(
             mapKey?.let { annotation ->
               { annotation.identity.withImplicitClassKey(implicitMapKeyClass?.asString()) }
             },
+          taken = providerNames,
           maxBytes = options.maxGeneratedClassNameLength,
         )
-      if (name.asString() != legacyName) nameAllocator.reserveName(name)
+      providerNames += name
+      if (name.asString() != legacyName) {
+        nameAllocator.reserveName(name)
+      }
 
       container
         .addFunction {
@@ -962,4 +965,19 @@ private fun IrDeclaration.addMetroContributionAnnotation(scope: ClassId, priorit
       }
     },
   )
+}
+
+context(context: IrMetroContext)
+internal fun IrClass.contributionContainerId(scope: ClassId): ClassId {
+  val scopes =
+    annotationsIn(context.metroSymbols.classIds.allContributesAnnotations).mapNotNullToSet {
+      it.scopeOrNull()
+    }
+  val containers =
+    MetroContributions.containerScopes(
+      classIdOrFail,
+      scopes,
+      context.options.maxGeneratedClassNameLength,
+    )
+  return containers.entries.first { it.value == scope }.key
 }
