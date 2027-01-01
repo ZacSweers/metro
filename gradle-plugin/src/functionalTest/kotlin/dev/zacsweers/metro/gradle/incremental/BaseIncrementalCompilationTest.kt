@@ -7,6 +7,7 @@ import com.autonomousapps.kit.GradleBuilder.buildAndFail
 import com.autonomousapps.kit.GradleProject
 import com.autonomousapps.kit.Source
 import com.autonomousapps.kit.Subproject
+import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.gradle.KmpTarget
 import dev.zacsweers.metro.gradle.KotlinToolingVersion
 import dev.zacsweers.metro.gradle.copy
@@ -272,6 +273,20 @@ abstract class BaseIncrementalCompilationTest(
     enableDebugger: Boolean = false,
     vararg args: String,
   ) = buildAndFail(projectDir, *buildArgs(task, enableDebugger, quiet = true, *args))
+
+  /** Runs an edit with Kotlin file reports enabled and rejects a fallback to full compilation. */
+  protected fun GradleProject.compileIncrementally(task: String = compileTaskFor()): File {
+    val reportsDir = rootDir.resolve("build/reports/kotlin-build")
+    val previousReports = reportsDir.listFiles().orEmpty().toSet()
+    val result = compileKotlin(task)
+    assertThat(result.output).doesNotContain("Incremental compilation failed")
+
+    val report = reportsDir.listFiles().orEmpty().single { it !in previousReports }
+    val text = report.readText()
+    assertThat(text).doesNotContain("Non-incremental compilation will be performed")
+    assertThat(text).doesNotContain("IC_FAILED_TO_COMPILE_INCREMENTALLY")
+    return report
+  }
 
   /**
    * Returns the names of the source files that [taskPath] compiled across all incremental
