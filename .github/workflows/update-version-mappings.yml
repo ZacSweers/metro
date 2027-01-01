@@ -14,12 +14,25 @@ jobs:
   update-mappings:
     runs-on: ubuntu-slim
     timeout-minutes: 15
+    env:
+      MAPPING_FILES: |
+        compiler-compat/ide-mappings.txt
+        compiler-compat/prerelease-mappings.txt
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-python@v7
         with:
           python-version: '3.x'
+
+      # An IDE release can disappear from the feed before the weekly update.
+      - name: Restore pending comments for the checked-in mappings
+        id: comments
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.MAPPING_FILES }}
+          key: mapping-comments-${{ hashFiles('compiler-compat/*-mappings.txt') }}-${{ github.run_id }}
+          restore-keys: mapping-comments-${{ hashFiles('compiler-compat/*-mappings.txt') }}-
 
       - name: Fetch IDE Kotlin versions
         env:
@@ -35,17 +48,36 @@ jobs:
           cd compiler-compat
           python fetch-prerelease-kotlin-versions.py
 
+      - name: Batch comment-only changes until Monday
+        id: batch
+        if: github.event_name == 'schedule'
+        run: |
+          if [[ "$(date -u +%u)" == 1 ]] || git diff --quiet HEAD; then
+            exit 0
+          fi
+
+          # Match the lines ignored by BUILT_IN_COMPILER_VERSION_ALIASES.
+          if git diff --quiet --ignore-blank-lines -I '^#' -I '^[[:space:]]+$' HEAD; then
+            echo "defer=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Save pending comments
+        if: steps.batch.outputs.defer == 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ env.MAPPING_FILES }}
+          key: ${{ steps.comments.outputs.cache-primary-key }}
+
       - name: Create PR
         id: create-pr
+        if: steps.batch.outputs.defer != 'true'
         uses: peter-evans/create-pull-request@v8
         with:
           commit-message: Update IDE version mappings
           branch: auto/update-ide-mappings
           title: Update IDE version mappings
           body: Automated daily update of ide-mappings.txt and prerelease-mappings.txt with the latest IDE and Kotlin prerelease version aliases.
-          add-paths: |
-            compiler-compat/ide-mappings.txt
-            compiler-compat/prerelease-mappings.txt
+          add-paths: ${{ env.MAPPING_FILES }}
           token: ${{ secrets.UPDATE_MAPPINGS_PAT }}
 
       - name: Enable auto-merge
