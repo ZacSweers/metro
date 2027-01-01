@@ -23,7 +23,15 @@ public class ClassIds(private val options: MetroOptions = MetroOptions()) {
 
   internal val injectAnnotations = options.injectAnnotations
 
-  internal val topLevelFunctionInjectAnnotations = options.topLevelFunctionInjectAnnotations
+  internal val functionContributionAnnotations = options.functionContributionAnnotations
+
+  internal val functionSetContributionAnnotations = options.functionSetContributionAnnotations
+
+  internal val functionContributionAnnotationsWithContainers =
+    functionContributionAnnotations + functionContributionAnnotations.toContainerAnnotations()
+
+  internal val topLevelFunctionInjectAnnotations =
+    options.effectiveTopLevelFunctionInjectAnnotations
 
   internal val allInjectAnnotations = options.allInjectAnnotations
 
