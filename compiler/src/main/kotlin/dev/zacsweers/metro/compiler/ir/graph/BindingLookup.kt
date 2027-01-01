@@ -63,10 +63,10 @@ import dev.zacsweers.metro.compiler.ir.requireMapValueType
 import dev.zacsweers.metro.compiler.ir.requireSetElementType
 import dev.zacsweers.metro.compiler.ir.requireSimpleType
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
+import dev.zacsweers.metro.compiler.ir.trackAnnotationDefaults
 import dev.zacsweers.metro.compiler.ir.trackCallableLookup
 import dev.zacsweers.metro.compiler.ir.trackClassLookup
 import dev.zacsweers.metro.compiler.ir.trackFunctionCall
-import dev.zacsweers.metro.compiler.ir.trackQualifierDefaults
 import dev.zacsweers.metro.compiler.ir.wrapInProvider
 import dev.zacsweers.metro.compiler.mapToSet
 import dev.zacsweers.metro.compiler.metroAnnotations
@@ -1831,8 +1831,8 @@ internal class BindingLookup(
       }
 
       if (contextKey.hasDefault && requestQualifier != null) {
-        trackQualifierDefaults(sourceGraph, requestQualifier)
-        classAnnotations.qualifier?.let { trackQualifierDefaults(sourceGraph, it) }
+        trackAnnotationDefaults(sourceGraph, requestQualifier)
+        classAnnotations.qualifier?.let { trackAnnotationDefaults(sourceGraph, it) }
 
         // Keep the file link when a class lookup could miss a change to @Named's value.
         if (irClass.classId == null || !context.icCapabilities.canTrackJvmClassAnnotations) {

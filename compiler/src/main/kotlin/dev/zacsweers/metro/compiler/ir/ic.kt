@@ -155,7 +155,7 @@ internal fun trackClassLookup(
  * without changing the annotated class. Follow nested annotations just as annotation identity does.
  */
 context(context: IcTracker)
-internal fun trackQualifierDefaults(caller: IrDeclaration, qualifier: IrAnnotation) {
+internal fun trackAnnotationDefaults(caller: IrDeclaration, annotation: IrAnnotation) {
   fun visit(value: IrElement?) {
     when (value) {
       is IrConstructorCall -> {
@@ -172,7 +172,7 @@ internal fun trackQualifierDefaults(caller: IrDeclaration, qualifier: IrAnnotati
     }
   }
 
-  visit(qualifier.ir)
+  visit(annotation.ir)
 }
 
 /** Records the legacy fallback for a source-aware callable lookup. */

@@ -6,6 +6,7 @@ import dev.drewhamilton.poko.Poko
 import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.asName
 import dev.zacsweers.metro.compiler.compat.propertyIfAccessorCompat
+import dev.zacsweers.metro.compiler.fir.injectedFunctionSource
 import dev.zacsweers.metro.compiler.generatedContextParameterName
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
@@ -27,6 +28,7 @@ import dev.zacsweers.metro.compiler.reportCompilerBug
 import dev.zacsweers.metro.compiler.singleOrNullUnlessMultiple
 import dev.zacsweers.metro.compiler.symbols.Symbols
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrConstructor
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationWithName
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
@@ -465,6 +467,11 @@ context(context: IrMetroContext)
 internal fun Parameter.toFactoryProviderKey(
   defaultUsesSuspendProvider: Boolean = false,
 ): IrContextualTypeKey {
+  // An injected function already stores the canonical provider. Its nullability records absence.
+  if (hasDefault && (ir?.parent as? IrConstructor)?.parentAsClass?.injectedFunctionSource != null) {
+    return contextualTypeKey
+  }
+
   val wrappedType = contextualTypeKey.wrappedType
   if (!hasDefault && wrappedType.keepsDeclaredFactoryProviderType()) {
     return contextualTypeKey

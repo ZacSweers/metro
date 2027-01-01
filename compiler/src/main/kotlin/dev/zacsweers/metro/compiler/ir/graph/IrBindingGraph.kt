@@ -90,6 +90,7 @@ import dev.zacsweers.metro.compiler.ir.resolveImplicitClassKeyType
 import dev.zacsweers.metro.compiler.ir.shouldUnwrapMapKeyValues
 import dev.zacsweers.metro.compiler.ir.sourceGraphIfMetroGraph
 import dev.zacsweers.metro.compiler.ir.toDiagnosticSpan
+import dev.zacsweers.metro.compiler.ir.trackAnnotationDefaults
 import dev.zacsweers.metro.compiler.ir.withPopulatedImplicitClassKey
 import dev.zacsweers.metro.compiler.ir.writeDiagnostic
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -1670,6 +1671,7 @@ internal class IrBindingGraph(
     val annotation = declaredMapKey(source) ?: return null
 
     val emittedAnnotation = source.typeKey.multibindingKeyData?.mapKey ?: annotation
+    trackAnnotationDefaults(node.sourceGraph, emittedAnnotation)
     val mapKey = emittedAnnotation.ir
     val identity =
       if (!shouldUnwrapMapKeyValues(mapKey)) {

@@ -10,6 +10,7 @@ import dev.zacsweers.metro.compiler.ir.parameters.Parameters
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irReturn
+import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrDeclarationBase
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrValueParameter
@@ -19,10 +20,65 @@ import org.jetbrains.kotlin.ir.expressions.impl.IrGetValueImpl
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.typeOrFail
 import org.jetbrains.kotlin.ir.util.SYNTHETIC_OFFSET
+import org.jetbrains.kotlin.ir.util.TypeRemapper
+import org.jetbrains.kotlin.ir.util.addChild
 import org.jetbrains.kotlin.ir.util.classId
+import org.jetbrains.kotlin.ir.util.file
 import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.patchDeclarationParents
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
+
+/**
+ * Defaults can reference file-private declarations. Keep the generated class in the original file
+ * so JVM accessor lowering and KLIB serialization see the same owner as the source.
+ */
+internal fun IrClass.useSourceFileForDefaults(source: IrFunction) {
+  val destination = source.file
+  if (file == destination || source.parameters.none { it.defaultValue != null }) {
+    return
+  }
+
+  file.declarations.remove(this)
+  destination.addChild(this)
+}
+
+private abstract class DefaultValueTransformer(private val isTopLevelFunction: Boolean) :
+  IrElementTransformerVoid() {
+  override fun visitDeclaration(declaration: IrDeclarationBase): IrStatement {
+    // Copied declarations are emitted independently and need their own JVM lowering state.
+    // https://github.com/ZacSweers/metro/issues/3119
+    // https://youtrack.jetbrains.com/issue/KT-91562
+    declaration.attributeOwnerId = declaration
+    return super.visitDeclaration(declaration)
+  }
+
+  override fun visitExpression(expression: IrExpression): IrExpression {
+    if (isTopLevelFunction) {
+      // https://youtrack.jetbrains.com/issue/KT-81656
+      expression.startOffset = SYNTHETIC_OFFSET
+      expression.endOffset = SYNTHETIC_OFFSET
+    }
+    return super.visitExpression(expression)
+  }
+}
+
+context(context: IrMetroContext)
+internal fun IrValueParameter.copyInjectedDefault(
+  invoke: IrFunction,
+  remapper: TypeRemapper,
+  argument: (IrGetValue) -> IrExpression?,
+): IrExpression {
+  val transformer =
+    object : DefaultValueTransformer(isTopLevelFunction = true) {
+      override fun visitGetValue(expression: IrGetValue): IrExpression =
+        argument(expression) ?: super.visitGetValue(expression)
+    }
+  context.graphIntrinsics.copiedDefault(parent, invoke)
+  return checkNotNull(defaultValue)
+    .expression
+    .deepCopyWithSymbols(initialParent = invoke, remapper = remapper)
+    .transform(transformer, null)
+}
 
 /**
  * Remaps default value expressions from [sourceParameters] to [targetParameters].
@@ -53,24 +109,7 @@ internal fun copyParameterDefaultValues(
   }
 
   val transformer =
-    object : IrElementTransformerVoid() {
-      override fun visitDeclaration(declaration: IrDeclarationBase): IrStatement {
-        // Copied declarations are emitted independently and need their own JVM lowering state.
-        // https://github.com/ZacSweers/metro/issues/3119
-        // https://youtrack.jetbrains.com/issue/KT-91562
-        declaration.attributeOwnerId = declaration
-        return super.visitDeclaration(declaration)
-      }
-
-      override fun visitExpression(expression: IrExpression): IrExpression {
-        if (isTopLevelFunction) {
-          // https://youtrack.jetbrains.com/issue/KT-81656
-          expression.startOffset = SYNTHETIC_OFFSET
-          expression.endOffset = SYNTHETIC_OFFSET
-        }
-        return super.visitExpression(expression)
-      }
-
+    object : DefaultValueTransformer(isTopLevelFunction) {
       override fun visitGetValue(expression: IrGetValue): IrExpression {
         // Check if the expression is the instance receiver
         if (expression.symbol == providerFunction?.dispatchReceiverParameter?.symbol) {

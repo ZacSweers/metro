@@ -6,7 +6,6 @@ import dev.zacsweers.metro.Inject
 import dev.zacsweers.metro.SingleIn
 import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.PLUGIN_ID
-import dev.zacsweers.metro.compiler.api.fir.MetroContributions
 import dev.zacsweers.metro.compiler.fir.generators.contributionHintBindingScope
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
@@ -57,8 +56,7 @@ internal class ContributionHintIrTransformer(
   private val hintGenerator: HintGenerator,
 ) : IrMetroContext by context {
 
-  // Only executed if generateContributionHintsInFir is enabled
-  // Implements the FIR-generated declarations with empty bodies
+  // Published hints and local incremental compilation markers both need stub bodies in IR.
   fun visitFunction(declaration: IrSimpleFunction) {
     if (declaration.origin == Origins.ContributionHint) {
       declaration.apply { body = stubExpressionBody() }
@@ -70,9 +68,9 @@ internal class ContributionHintIrTransformer(
   /**
    * Links FIR-generated hints to their contributing source for incremental compilation. JVM hints
    * use the source path and retain their unique facade names. Clearing the plugin-file marker lets
-   * JVM output tracking use that source as the owner. KLIB hints use unique sibling paths so
-   * Native's file caches remain distinct. Hints for synthetic sources keep their FIR file entries.
-   * The original FIR file keeps its metadata and symbols. This works around
+   * JVM output tracking use that source as the owner. Native hints use unique sibling paths so
+   * their file caches remain distinct. Hints for synthetic sources keep their FIR file entries. The
+   * original FIR file keeps its metadata and symbols. This works around
    * https://youtrack.jetbrains.com/issue/KT-90002.
    */
   private fun prepareHintFile(hint: IrSimpleFunction) {
@@ -94,7 +92,8 @@ internal class ContributionHintIrTransformer(
       return
     }
 
-    val hintFileName = Path(file.fileEntry.name).fileName.toString()
+    val hintFile = Path(file.fileEntry.name)
+    val hintFileName = hintFile.fileName.toString()
     val platform = pluginContext.platform
     if (platform.isJvm()) {
       file.fileEntry = NaiveSourceBasedFileEntryImpl(sourceFileEntry.name)
@@ -117,6 +116,9 @@ internal class ContributionHintIrTransformer(
       if (platform.isNative()) {
         val hintPath = sourcePath.parent.resolve(hintFileName).absolutePathString()
         file.fileEntry = NaiveSourceBasedFileEntryImpl(hintPath)
+      } else if (!hintFile.isAbsolute) {
+        // JS and Wasm use relative paths for generated files. Kotlin's IC caches reject them.
+        return
       }
 
       trackClassLookup(hint, sourceClass)
@@ -129,12 +131,7 @@ internal class ContributionHintIrTransformer(
     // exact container ID using the binding scope that FIR resolved for this hint.
     val scope = hint.contributionHintBindingScope ?: return
     val contributingClass = hint.regularParameters.single().type.classOrFail.owner
-    val containerClassId =
-      MetroContributions.containerObjectClassId(
-        contributingClass.classIdOrFail,
-        scope,
-        options.maxGeneratedClassNameLength,
-      )
+    val containerClassId = contributingClass.contributionContainerId(scope)
     metadataDeclarationRegistrarCompat.addCustomMetadataExtension(
       hint,
       PLUGIN_ID,
@@ -184,12 +181,7 @@ internal class ContributionHintIrTransformer(
   }
 
   private fun IrClass.contributionProviderContainer(scope: ClassId): IrClass? {
-    val containerClassId =
-      MetroContributions.containerObjectClassId(
-        classIdOrFail,
-        scope,
-        options.maxGeneratedClassNameLength,
-      )
+    val containerClassId = contributionContainerId(scope)
     val holderClassId = containerClassId.outerClassId ?: return null
     val holder =
       file.declarations.filterIsInstance<IrClass>().firstOrNull {

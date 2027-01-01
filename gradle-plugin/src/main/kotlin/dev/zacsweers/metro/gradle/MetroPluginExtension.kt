@@ -95,7 +95,9 @@ constructor(
     objects.booleanProperty().convention(false)
 
   /**
-   * Generates contribution hints.
+   * Generates hints that let other modules discover contributions. When disabled, supported Kotlin
+   * compilers still use hidden internal functions to track local contributions in incremental
+   * builds.
    *
    * This does not have a convention default set here as it actually depends on the platform. You
    * can set a value to force it to one or the other, otherwise if unset it will default to the

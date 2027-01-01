@@ -13,6 +13,7 @@ import dev.zacsweers.metro.compiler.Origins
 import dev.zacsweers.metro.compiler.PLUGIN_ID
 import dev.zacsweers.metro.compiler.api.ContributionHint
 import dev.zacsweers.metro.compiler.api.ContributionProvider
+import dev.zacsweers.metro.compiler.api.MetroExtensionRegistrar
 import dev.zacsweers.metro.compiler.expectAsOrNull
 import dev.zacsweers.metro.compiler.fir.MetroFirTypeResolver
 import dev.zacsweers.metro.compiler.fir.generators.contributionTarget
@@ -72,7 +73,9 @@ internal class IrContributionData(
   private val metroContext: IrMetroContext,
   private val metroDeclarations: MetroDeclarations,
   val contributionProviders: List<ContributionProvider>,
+  extensions: MetroExtensionRegistrar,
 ) {
+  private val localContributionPackage = extensions.localContributions?.markerPackage
 
   // The main compiler thread can populate these caches after source contribution collection ends.
   private val externalContributions = MutableScatterMap<ScopeLookupKey, Set<IrType>>()
@@ -228,6 +231,16 @@ internal class IrContributionData(
 
     with(metroContext) {
       trackClassLookup(callingDeclaration, scopeHint.packageName, scopeHint.callableName.asString())
+
+      // This lookup also covers the first contribution added to a previously empty scope.
+      if (localContributionPackage != null) {
+        trackClassLookup(
+          callingDeclaration,
+          localContributionPackage,
+          scopeHint.callableName.asString(),
+        )
+      }
+
       for (name in markers) {
         trackClassLookup(callingDeclaration, name.parent(), name.shortName().asString())
       }

@@ -109,7 +109,7 @@ internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppChec
         typeRef = param.returnTypeRef,
         qualifier = annotations.qualifier,
         source = param.source ?: source,
-        isAccessor = annotations.isOptionalBinding,
+        isOptionalBinding = annotations.isOptionalBinding,
         hasDefault = param.symbol.hasDefaultValue,
       )
     }
