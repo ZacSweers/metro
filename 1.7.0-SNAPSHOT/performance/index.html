@@ -3199,7 +3199,8 @@
 <li>Leave <code>enableTopLevelFunctionInjection</code> off unless you use it.</li>
 <li>On older compilers, <a href="../injection-types/#custom-function-injection-annotations">give top-level function injection a dedicated annotation</a> to narrow its annotation lookups.</li>
 </ul>
-<p>Disabling <code>generateContributionHints</code> in a module doesn&rsquo;t help if that module also has a graph. Graphs find contributions in their own compilation the same way.</p>
+<p>Setting <code>generateContributionHints</code> to <code>false</code> keeps a module&rsquo;s contributions local. On supported compilers, Metro emits hidden internal functions so Kotlin can track changes to each scope in that module. Adding the first contribution in a new file recompiles the graphs that use its scope. An unrelated edit can still recompile contributing files without recompiling those graphs.</p>
+<p>Kotlin 2.4.20 on JS and Wasm <a href="https://youtrack.jetbrains.com/issue/KT-89912">has trouble tracking generated files</a>. With contribution hints disabled, Metro asks Kotlin to recompile files containing <code>@DependencyGraph</code> on each incremental build for those targets. This keeps the graph up to date when you add the first contribution to a scope.</p>
 <h3 id="kotlin-multiplatform">Kotlin Multiplatform<a class="headerlink" href="#kotlin-multiplatform" title="Permanent link">&para;</a></h3>
 <p>By default, Kotlin&rsquo;s JVM incremental compiler falls back to a full rebuild when a file in a shared source set like <code>commonMain</code> needs recompiling (<a href="https://youtrack.jetbrains.com/issue/KT-62686">KT-62686</a>). Contributing files always need recompiling. So a contribution in <code>commonMain</code> turns every incremental JVM build of that module into a full rebuild, including edits that only touch <code>jvmMain</code>.</p>
 <p>Kotlin has an opt-in for incremental compilation of common sources on JVM targets (<a href="https://youtrack.jetbrains.com/issue/KT-86703">KT-86703</a>). With it enabled, those builds stay incremental.</p>
@@ -3407,7 +3408,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 31, 2026 17:32:33 UTC">December 31, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="January 1, 2027 17:53:46 UTC">January 1, 2027</span>
   </span>
 
     

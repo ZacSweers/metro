@@ -961,6 +961,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#default-arguments" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Default arguments
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#context-parameters" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2229,6 +2240,17 @@
       <ul class="md-nav__list">
         
           <li class="md-nav__item">
+  <a href="#default-arguments" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Default arguments
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#context-parameters" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2543,6 +2565,12 @@
 <span class="p">}</span>
 </code></pre></div>
 <p>For a <code>suspend</code> function, the generated <code>invoke()</code> function is also <code>suspend</code>.</p>
+<h3 id="default-arguments">Default arguments<a class="headerlink" href="#default-arguments" title="Permanent link">&para;</a></h3>
+<p>Each call to an injected function uses its <a href="../bindings/#optional-bindings">optional parameter defaults</a> for missing bindings. A default can refer to an earlier argument, including an assisted one.</p>
+<div class="highlight"><pre><span></span><code><span class="nd">@Inject</span>
+<span class="kd">fun</span><span class="w"> </span><span class="nf">greeting</span><span class="p">(</span><span class="nd">@Assisted</span><span class="w"> </span><span class="n">name</span><span class="p">:</span><span class="w"> </span><span class="kt">String</span><span class="p">,</span><span class="w"> </span><span class="n">message</span><span class="p">:</span><span class="w"> </span><span class="kt">String</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s">"Hello, </span><span class="si">$</span><span class="n">name</span><span class="s">!"</span><span class="p">):</span><span class="w"> </span><span class="kt">String</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">message</span>
+</code></pre></div>
+<p>Without a binding for <code>String</code>, calling <code>greeting("Ada")</code> on the injected <code>Greeting</code> returns <code>"Hello, Ada!"</code>. A binding for <code>String</code> supplies the message instead.</p>
 <h3 id="context-parameters">Context parameters<a class="headerlink" href="#context-parameters" title="Permanent link">&para;</a></h3>
 <p>Top-level injected functions also support context parameters. Both regular and context parameters may be assisted.</p>
 <p>Any assisted context parameters will be carried as context parameters to the generated class&rsquo;s <code>invoke()</code> function.</p>
@@ -2622,7 +2650,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="December 22, 2026 19:26:59 UTC">December 22, 2026</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="January 1, 2027 17:53:46 UTC">January 1, 2027</span>
   </span>
 
     
