@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798741349094,
+  "lastUpdate": 1798829121342,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -34216,6 +34216,62 @@ window.BENCHMARK_DATA = {
             "value": 16393.851000000002,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +1.08%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "94b0ba3d~1",
+          "message": "[before] Fix some IC issues (#3423)",
+          "timestamp": "2027-01-01T12:53:46-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/94b0ba3d1f43f2dda256dcbe25c62dd7b3c3220d"
+        },
+        "date": 1798829121342,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14085.319,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "94b0ba3d1f43f2dda256dcbe25c62dd7b3c3220d",
+          "message": "[after] Fix some IC issues (#3423)",
+          "timestamp": "2027-01-01T12:53:46-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/94b0ba3d1f43f2dda256dcbe25c62dd7b3c3220d"
+        },
+        "date": 1798829121343,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 14126.588,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +0.29%"
           }
         ]
       }

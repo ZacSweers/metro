@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798741348850,
+  "lastUpdate": 1798829121189,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -34216,6 +34216,62 @@ window.BENCHMARK_DATA = {
             "value": 0.08046983018625094,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: +2.57%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "94b0ba3d~1",
+          "message": "[before] Fix some IC issues (#3423)",
+          "timestamp": "2027-01-01T12:53:46-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/94b0ba3d1f43f2dda256dcbe25c62dd7b3c3220d"
+        },
+        "date": 1798829121189,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06009814380720405,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "94b0ba3d1f43f2dda256dcbe25c62dd7b3c3220d",
+          "message": "[after] Fix some IC issues (#3423)",
+          "timestamp": "2027-01-01T12:53:46-05:00",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/94b0ba3d1f43f2dda256dcbe25c62dd7b3c3220d"
+        },
+        "date": 1798829121190,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06185434718214827,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: +2.92%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
