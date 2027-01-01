@@ -13,13 +13,13 @@ import dev.zacsweers.metro.compiler.ir.addAnnotationCompat
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
 import dev.zacsweers.metro.compiler.ir.builtinsFinderCompat
-import dev.zacsweers.metro.compiler.ir.linkDeclarationsInCompilation
+import dev.zacsweers.metro.compiler.ir.contributionSourceFunction
 import dev.zacsweers.metro.compiler.ir.lookupClass
 import dev.zacsweers.metro.compiler.ir.originClassId
 import dev.zacsweers.metro.compiler.ir.regularParameters
 import dev.zacsweers.metro.compiler.ir.scopeOrNull
 import dev.zacsweers.metro.compiler.ir.stubExpressionBody
-import dev.zacsweers.metro.compiler.ir.trackClassLookup
+import dev.zacsweers.metro.compiler.ir.trackContributionHint
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.mapNotNullToSet
 import dev.zacsweers.metro.compiler.scopeHintFunctionName
@@ -76,9 +76,10 @@ internal class ContributionHintIrTransformer(
   private fun prepareHintFile(hint: IrSimpleFunction) {
     val file = hint.file
     val contributingClass = hint.regularParameters.single().type.classOrFail.owner
+    val sourceFunction = contributingClass.contributionSourceFunction()
     val contributingFileEntry = contributingClass.fileOrNull?.fileEntry ?: return
     val sourceClass =
-      if (Path(contributingFileEntry.name).isAbsolute) {
+      if (sourceFunction != null || Path(contributingFileEntry.name).isAbsolute) {
         contributingClass
       } else {
         // Synthetic declarations use their origin's source file for output tracking.
@@ -86,7 +87,7 @@ internal class ContributionHintIrTransformer(
         hint.lookupClass(originClassId)?.owner ?: return
       }
 
-    val sourceFileEntry = sourceClass.fileOrNull?.fileEntry ?: return
+    val sourceFileEntry = (sourceFunction ?: sourceClass).fileOrNull?.fileEntry ?: return
     val sourcePath = Path(sourceFileEntry.name)
     if (!sourcePath.isAbsolute) {
       return
@@ -121,8 +122,7 @@ internal class ContributionHintIrTransformer(
         return
       }
 
-      trackClassLookup(hint, sourceClass)
-      linkDeclarationsInCompilation(callingFile = file, sourceClass)
+      trackContributionHint(hint, sourceClass, sourceFunction)
     }
   }
 
