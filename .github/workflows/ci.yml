@@ -209,7 +209,7 @@ jobs:
       METRO_TEST_OMIT_REDUNDANT_MIRRORS: ${{ matrix.kotlin-compiler == needs.generate-matrix.outputs.default_kotlin_version || matrix.kotlin-compiler == needs.generate-matrix.outputs.latest_kotlin_version }}
       METRO_TESTKIT_CONFIGURATION_CACHE: ${{ matrix.kotlin-compiler != needs.generate-matrix.outputs.default_kotlin_version }}
       # A fixed version gives local publications stable filenames and wins over transitive Metro releases.
-      METRO_TESTKIT_VERSION: 9999.0.0-testkit
+      METRO_TESTKIT_VERSION: &testkit-version 9999.0.0-testkit
     permissions:
       contents: read
     steps:
@@ -562,6 +562,8 @@ jobs:
     if: github.ref == 'refs/heads/main'
     name: multiplatform / ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    env:
+      METRO_TESTKIT_VERSION: *testkit-version
     permissions:
       contents: read
     # Windows runners default to PowerShell, which mis-parses gradle `-Pkey.with.dots=value` args
@@ -602,6 +604,7 @@ jobs:
           encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           # Each matrix row preserves its Gradle task outputs on main.
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+          testkit: ${{ matrix.partition != 'runtime' }}
           konan: true
           konan-cache-read-only: ${{ github.ref != 'refs/heads/main' || matrix.os == 'ubuntu-latest' || contains(fromJSON('["portable", "runtime"]'), matrix.partition) }}
 
@@ -612,6 +615,8 @@ jobs:
           ./scripts/run-ci-gradle.sh :gradle-plugin:functionalTest --continue --quiet \
             -Pmetro.functionalTestKmpTarget=all \
             -Pmetro.functionalTestMaxParallelForks=2 \
+            "-PVERSION_NAME=$METRO_TESTKIT_VERSION" -PRELEASE_SIGNING_ENABLED=false \
+            -Pmetro.testkitLightweightPublications=true \
             -Pmetro.testkitConfigurationCache=true \
             -Pmetro.testkitConfigurationCacheReadOnly=false
 
@@ -626,15 +631,24 @@ jobs:
             -Pmetro.functionalTestKmpTarget=all \
             -Pmetro.functionalTestMaxParallelForks=${{ matrix.forks }} \
             -Pmetro.functionalTestMacosPartition=${{ matrix.partition }} \
+            "-PVERSION_NAME=$METRO_TESTKIT_VERSION" -PRELEASE_SIGNING_ENABLED=false \
             -Pmetro.testkitLightweightPublications=true \
             -Pmetro.testkitConfigurationCache=true \
             -Pmetro.testkitConfigurationCacheReadOnly=false
 
-      - name: Check runtime and IC tests (Windows)
+      - name: Check runtime tests (Windows)
         if: runner.os == 'Windows'
+        run: ./gradlew :runtime:runtime:allTests :runtime:runtime-coroutines:allTests --continue --quiet
+
+      - name: Check IC tests (Windows)
+        if: ${{ !cancelled() && runner.os == 'Windows' }}
         # `all` exercises every KmpTarget entry on this OS — host native is OS-specific (macosArm64,
         # mingwX64, etc.), so each runner covers a different native target naturally.
-        run: ./gradlew :runtime:runtime:allTests :runtime:runtime-coroutines:allTests :gradle-plugin:functionalTest --continue --quiet -Pmetro.functionalTestKmpTarget=all
+        run: |
+          ./gradlew :gradle-plugin:functionalTest --continue --quiet \
+            -Pmetro.functionalTestKmpTarget=all \
+            "-PVERSION_NAME=$METRO_TESTKIT_VERSION" -PRELEASE_SIGNING_ENABLED=false \
+            -Pmetro.testkitLightweightPublications=true
 
       # This run covers the committed npm locks on every host.
       # The separate samples job regenerates its locks first.
