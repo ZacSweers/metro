@@ -82,18 +82,16 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[FIR]** Fix an `INTERFACE_WITH_SUPERCLASS` error when a graph excludes a nested binding container.
 - **[FIR]** Fix a compiler crash when a class inherits injected members from a generic ancestor.
 - **[FIR/Circuit]** Report duplicate Circuit factory names when `generateClassesInIr` is enabled.
-- **[FIR/IR]** With contribution hints disabled, graphs now pick up new local contributions to their scopes on incremental builds.
-- **[FIR/IR]** Injected top-level functions now honor defaults for missing dependencies and keep unnamed context parameters with the same raw type distinct.
+- **[FIR/IR]** Injected top-level functions now support default arguments for missing dependencies. Metro keeps unnamed context parameters with the same raw type distinct.
 - **[FIR/IR]** Keep separate contributions when generated provider names collide or two scopes have the same short name.
 - **[FIR/IR]** Fix a missing map key error when a property declares `@IntoMap` and its getter declares the key, or vice versa.
 - **[FIR/IR]** Fix a duplicate JVM signature for `@Inject fun members()`.
 - **[FIR/IR]** Metro now converts Anvil's `rank` to a priority when Anvil interop is enabled in the module that compiles the contribution. The graph module's interop setting no longer affects that priority.
+- **[FIR/IR/IC]** With contribution hints disabled, graphs now pick up new local contributions to their scopes on incremental builds.
 - **[FIR/IR/interop]** Fix strict IR verification for graphs that use Hilt wrappers around internal entry points and modules.
 - **[FIR/IR/interop]** Support replacements of Hilt modules that use a generated public wrapper.
 - **[FIR/IR/interop]** Update graphs when a missing Hilt component or entry point becomes available without changes to its aggregation metadata.
 - **[FIR/IR/interop]** Update graphs when a custom Hilt component changes scope during an incremental build.
-- **[IR]** Fix a JS and Wasm incremental build failure when a contribution changes scopes.
-- **[IR]** Recompile graphs when a map key uses an annotation default that changes in a dependency.
 - **[IR]** Allow graphs with IR class generation enabled to load provider factories from dependencies that use FIR class generation.
 - **[IR]** Changing a qualifier’s default value now recompiles graphs that use it to choose between an injected binding and a default argument, including across JVM modules.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
@@ -154,6 +152,8 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[IR]** Fix missing bindings for providers inherited from generic graph supertypes.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
+- **[IR/IC]** Fix a JS and Wasm incremental build failure when a contribution changes scopes.
+- **[IR/IC]** Recompile graphs when a map key uses an annotation default that changes in a dependency.
 - **[IR/IC]** Recompile graphs that use `@MergeContributionsInIr` when a contributed interface or one of its parents gains or loses an accessor.
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an accessor to a `@GraphExtension` in `main`. Incremental builds now regenerate the extension implementation in graphs that use it from `test`.
 - **[IR/IC]** Fix an `AbstractMethodError` when a graph extension gains an accessor after an unrelated edit with `generateClassesInIr` disabled.
