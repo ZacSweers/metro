@@ -106,9 +106,13 @@ internal class InjectedClassTransformer(
     val constructor =
       declaration.findInjectableConstructor(onlyUsePrimaryConstructor = false) ?: return
 
-    // Contribution providers handle construction in both generation modes.
-    // @ExposeImplBinding opts out of this skip.
-    if (declaration.usesContributionProviderPath(options, metroSymbols.classIds)) {
+    // Contribution providers handle class construction in both generation modes.
+    // @ExposeImplBinding opts a class out of this skip.
+    // Function wrappers still need an invoke body when their provider calls the function directly.
+    if (
+      declaration.injectedFunctionSource == null &&
+        declaration.usesContributionProviderPath(options, metroSymbols.classIds)
+    ) {
       return
     }
 
@@ -146,6 +150,13 @@ internal class InjectedClassTransformer(
         if (parameter.defaultValue != null) {
           parameter.defaultValue = createIrBuilder(parameter.symbol).run { irExprBody(irNull()) }
         }
+      }
+
+      if (declaration.usesContributionProviderPath(options, metroSymbols.classIds)) {
+        val parameters = targetConstructor.parameters()
+        reportMissingRuntimeCoroutinesIfNeeded(declaration, parameters, emptyList())
+        possiblyImplementInvoke(declaration, parameters)
+        return null
       }
     }
 

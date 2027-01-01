@@ -28,6 +28,8 @@ import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.UnknownLocationContext
 import dev.zacsweers.metro.compiler.ir.findAnnotations
+import dev.zacsweers.metro.compiler.ir.injectedFunctionIdOrNull
+import dev.zacsweers.metro.compiler.ir.injectedFunctionTarget
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.originClassOrNull
 import dev.zacsweers.metro.compiler.ir.originOrNull
@@ -56,12 +58,13 @@ import org.jetbrains.kotlin.ir.types.IrErrorType
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.util.callableId
 import org.jetbrains.kotlin.ir.util.classId
+import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.isPropertyAccessor
 import org.jetbrains.kotlin.ir.util.isSuspend
-import org.jetbrains.kotlin.ir.util.kotlinFqName
 import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.name.CallableId
 import org.jetbrains.kotlin.name.ClassId
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.StandardClassIds
 
 /** Map multibindings synthesize value wrappers. Other maps supply their declared values. */
@@ -365,9 +368,20 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       with(providerFactory) { originAnnotation?.originOrNull() }
     }
 
+    val contributionFunctionName: FqName? by irLazy {
+      originClass?.injectedFunctionIdOrNull()?.asSingleFqName()
+    }
+
+    /** Only a wrapper generated in this compilation has the original function symbol. */
+    val contributionFunction: IrSimpleFunction?
+      get() = originClass?.injectedFunctionTarget?.owner
+
+    private val contributionSource: IrDeclarationWithName?
+      get() = contributionFunction ?: originClass
+
     override val reportableDeclaration: IrDeclarationWithName
       get() =
-        originClass
+        contributionSource
           ?: (providerFactory.realDeclaration as? IrDeclarationWithName)
           ?: providerFactory.function
 
@@ -376,6 +390,9 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
 
     override val diagnosticTypeName: String
       get() {
+        contributionFunctionName?.let {
+          return "${it.shortName()} (Contributing function)"
+        }
         val name = originClass?.name?.asString() ?: originClassId?.shortClassName?.asString()
         return if (name != null) "$name (Contributing class)" else super.diagnosticTypeName
       }
@@ -397,8 +414,7 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       buildString {
         val originName = renderOriginName()
         if (originName != null) {
-          // For contribution provider bindings, show the origin class instead of the
-          // generated provides function
+          // Show the contributing class or function so users can find it in their source.
           val renderedType = providerFactory.typeKey.renderDeclaredKey(short)
           val content = "$originName contributes a binding of $renderedType"
           if (underlineTypeKey) {
@@ -424,12 +440,13 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       shortLocation: Boolean,
     ): LocationDiagnostic? {
       val originName = renderOriginName() ?: return null
-      val location = originClass?.renderSourceLocation(short = shortLocation)
+      val source = contributionSource
+      val location = source?.renderSourceLocation(short = shortLocation)
       val unknownLocationContext =
         if (location != null) {
           null
         } else {
-          originClass?.toUnknownLocationContext(subject = "binding")
+          source?.toUnknownLocationContext(subject = "binding")
             ?: UnknownLocationContext(
               description =
                 buildText {
@@ -447,20 +464,15 @@ internal sealed interface IrBinding : BaseBinding<IrType, IrTypeKey, IrContextua
       return LocationDiagnostic(
         location = location ?: LocationDiagnostic.NO_SOURCE_LOCATION,
         description = description,
-        span = originClass?.toNameDiagnosticSpan(shortDisplayPath = shortLocation),
+        span = source?.toNameDiagnosticSpan(shortDisplayPath = shortLocation),
         locationContext = unknownLocationContext?.description,
         notes = unknownLocationContext?.notes.orEmpty(),
       )
     }
 
     private fun renderOriginName(): String? {
-      originClass?.let { originClass ->
-        return originClass.kotlinFqName.asString()
-      }
-      originClassId?.let { originClassId ->
-        return originClassId.asSingleFqName().asString()
-      }
-      return null
+      val name = contributionFunctionName ?: originClass?.fqNameWhenAvailable
+      return (name ?: originClassId?.asSingleFqName())?.asString()
     }
 
     context(builder: StringBuilder)

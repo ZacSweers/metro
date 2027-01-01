@@ -13,6 +13,7 @@ import dev.zacsweers.metro.compiler.contributionProviderFunctionName
 import dev.zacsweers.metro.compiler.contributionSimpleName
 import dev.zacsweers.metro.compiler.fir.generators.contributionTarget
 import dev.zacsweers.metro.compiler.fir.generators.isContributionProviderWrapper
+import dev.zacsweers.metro.compiler.fir.injectedFunctionSource
 import dev.zacsweers.metro.compiler.ir.IrBoundTypeResolver
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
@@ -31,7 +32,9 @@ import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
 import dev.zacsweers.metro.compiler.ir.deepRemapperFor
 import dev.zacsweers.metro.compiler.ir.findInjectableConstructor
+import dev.zacsweers.metro.compiler.ir.injectedFunctionOrNull
 import dev.zacsweers.metro.compiler.ir.irExprBodySafe
+import dev.zacsweers.metro.compiler.ir.irInvoke
 import dev.zacsweers.metro.compiler.ir.irLazy
 import dev.zacsweers.metro.compiler.ir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.ir.isImplicitClassKeySentinel
@@ -54,6 +57,7 @@ import dev.zacsweers.metro.compiler.ir.setDispatchReceiver
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeIdentity
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
+import dev.zacsweers.metro.compiler.ir.useSourceFileForPrivateAccess
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.joinSimpleNames
 import dev.zacsweers.metro.compiler.mapNotNullToSet
@@ -97,8 +101,8 @@ import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.functions
 import org.jetbrains.kotlin.ir.util.isObject
 import org.jetbrains.kotlin.ir.util.nestedClasses
+import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.parentAsClass
-import org.jetbrains.kotlin.ir.util.parentClassOrNull
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.ir.util.remapTypes
 import org.jetbrains.kotlin.name.ClassId
@@ -138,11 +142,7 @@ internal class ContributionIrTransformer(
   private val contributionsByClass = mutableMapOf<ClassId, Map<ClassId, Set<Contribution>>>()
 
   fun completeFirMarker(declaration: IrClass, scope: ClassId) {
-    val isContributionProviderNested =
-      context.options.generateContributionProviders &&
-        declaration.parentClassOrNull?.origin == Origins.ContributionProviderHolderDeclaration
-
-    if (isContributionProviderNested) {
+    if (declaration.isObject) {
       // FIR has already declared @Provides functions on this container.
       trace("Transform contribution provider") provider@{
         if (declaration.classIdOrFail in transformedContributions) {
@@ -173,14 +173,17 @@ internal class ContributionIrTransformer(
       return null
     }
 
-    if (declaration.usesContributionProviderPath(options, metroSymbols.classIds)) {
+    val useHolder = declaration.usesContributionProviderPath(options, metroSymbols.classIds)
+
+    // A function contribution always needs a runtime provider to call the source function.
+    if (useHolder || declaration.injectedFunctionSource != null) {
       // Contribution providers live on a generated @BindingContainer object.
-      val container = declaration.getOrCreateContributionProviderContainer(scope)
+      val container = declaration.getOrCreateContributionProviderContainer(scope, useHolder)
       if (container.classIdOrFail !in transformedContributions) {
         generateContributionProviderFunctions(container, declaration, scope, bindings)
         transformTopLevelContributionProvider(container, declaration)
 
-        // The provider body transformation copies constructor defaults onto the parameters.
+        // The provider body transformation copies defaults from the constructor or source function.
         for (function in container.functions) {
           if (function.origin == Origins.MetroContributionCallableDeclaration) {
             addStaticAnnotations(function)
@@ -200,30 +203,47 @@ internal class ContributionIrTransformer(
     return marker
   }
 
-  /** Creates the IR-only equivalent of FIR's generated contribution-provider holder/container. */
-  private fun IrClass.getOrCreateContributionProviderContainer(scope: ClassId): IrClass {
-    val containerClassId = contributionContainerId(scope)
-    val holderClassId = checkNotNull(containerClassId.outerClassId)
+  /** Creates the IR-only equivalent of FIR's generated contribution-provider holder. */
+  private fun IrClass.getOrCreateContributionProviderHolder(holderClassId: ClassId): IrClass {
     val sourceFile = file
-    val holder =
-      sourceFile.declarations.filterIsInstance<IrClass>().firstOrNull {
-        it.classId == holderClassId
+    return sourceFile.declarations.filterIsInstance<IrClass>().firstOrNull {
+      it.classId == holderClassId
+    }
+      ?: irFactory
+        .buildClass {
+          name = holderClassId.shortClassName
+          origin = Origins.ContributionProviderHolderDeclaration
+          kind = ClassKind.CLASS
+          visibility = DescriptorVisibilities.PUBLIC
+          modality = Modality.ABSTRACT
+        }
+        .apply {
+          superTypes = listOf(irBuiltIns.anyType)
+          createThisReceiverParameter()
+          addDeprecatedHiddenAnnotation()
+          sourceFile.addChild(this)
+          metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(this)
+        }
+  }
+
+  /** Creates the per-scope container under the provider holder or the function wrapper. */
+  private fun IrClass.getOrCreateContributionProviderContainer(
+    scope: ClassId,
+    useHolder: Boolean,
+  ): IrClass {
+    val containerClassId =
+      if (useHolder) {
+        contributionContainerId(scope)
+      } else {
+        MetroContributions.metroContributionClassId(classIdOrFail, scope)
       }
-        ?: irFactory
-          .buildClass {
-            name = holderClassId.shortClassName
-            origin = Origins.ContributionProviderHolderDeclaration
-            kind = ClassKind.CLASS
-            visibility = DescriptorVisibilities.PUBLIC
-            modality = Modality.ABSTRACT
-          }
-          .apply {
-            superTypes = listOf(irBuiltIns.anyType)
-            createThisReceiverParameter()
-            addDeprecatedHiddenAnnotation()
-            sourceFile.addChild(this)
-            metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(this)
-          }
+
+    val holder =
+      if (useHolder) {
+        getOrCreateContributionProviderHolder(checkNotNull(containerClassId.outerClassId))
+      } else {
+        this
+      }
 
     holder.nestedClasses
       .firstOrNull {
@@ -248,7 +268,10 @@ internal class ContributionIrTransformer(
         holder.addChild(this)
         addMetroContributionAnnotation(scope)
         addBindingContainerAnnotation()
-        addContributesToAnnotation(scope)
+        if (useHolder) {
+          addContributesToAnnotation(scope)
+        }
+
         addOriginAnnotation(this@getOrCreateContributionProviderContainer)
         metadataDeclarationRegistrarCompat.registerClassAsMetadataVisible(this)
         addDefaultConstructor().apply {
@@ -346,8 +369,9 @@ internal class ContributionIrTransformer(
         null
       }
 
+    val source = originClass.injectedFunctionOrNull()?.owner
     val injectConstructor =
-      if (originClass.isObject) {
+      if (source != null || originClass.isObject) {
         null
       } else {
         originClass.findInjectableConstructor(onlyUsePrimaryConstructor = false)
@@ -389,7 +413,7 @@ internal class ContributionIrTransformer(
     val providerNames = mutableSetOf<Name>()
     for (contribution in contributions) {
       val (bindingTypeKey = typeKey, explicitBindingType) =
-        boundTypeResolver.resolveBoundType(originClass, contribution.annotation)
+        boundTypeResolver.resolveBoundType(originClass, contribution.annotation, source?.returnType)
           ?: reportCompilerBug(
             "Could not resolve bound type for ${originClass.classIdOrFail}. This should have been caught in FIR.",
           )
@@ -398,11 +422,20 @@ internal class ContributionIrTransformer(
           contribution.callableName.replace("bind", "provide") +
             originClass.classIdOrFail.contributionSimpleName(),
         )
-      val qualifier = explicitBindingType?.qualifier ?: bindingTypeKey.qualifier
+      val qualifier = bindingTypeKey.qualifier
       val mapKey =
-        explicitBindingType?.originalType?.mapKeyAnnotation() ?: originClass.mapKeyAnnotation()
+        if (source == null || contribution is Contribution.ContributesIntoMapBinding) {
+          explicitBindingType?.mapKeyAnnotation() ?: (source ?: originClass).mapKeyAnnotation()
+        } else {
+          null
+        }
+
       val implicitMapKeyClass =
         if (mapKey != null && isImplicitClassKeySentinel(mapKey.ir)) {
+          if (source != null) {
+            reportCompilerBug("Expected an explicit map key for ${source.fqNameWhenAvailable}")
+          }
+
           originClass.classIdOrFail
         } else {
           null
@@ -441,7 +474,16 @@ internal class ContributionIrTransformer(
       container
         .addFunction {
           this.name = name
-          returnType = bindingTypeKey.type
+
+          // The canonical key strips type annotations that Compose needs on the provider.
+          returnType =
+            if (source != null) {
+              bindingTypeKey.originalType
+            } else {
+              bindingTypeKey.type
+            }
+
+          isSuspend = source?.isSuspend == true
           modality = Modality.FINAL
           origin = Origins.MetroContributionCallableDeclaration
         }
@@ -456,6 +498,13 @@ internal class ContributionIrTransformer(
               context.createIrBuilder(symbol).run {
                 irExprBodySafe(irImplicitCast(irGet(regularParameters.single()), returnType))
               }
+          } else if (source != null) {
+            addParameters(
+              source.parameters().nonDispatchParameters,
+              wrapInProvider = false,
+              copyQualifiers = true,
+              stubDefaults = false,
+            )
           } else {
             addContributionProviderParameters(injectConstructor)
           }
@@ -471,7 +520,7 @@ internal class ContributionIrTransformer(
               addAnnotationCompat(buildIntoMapAnnotation())
               mapKey?.let { mk ->
                 val copied = mk.ir.deepCopyWithSymbols()
-                if (isImplicitClassKeySentinel(copied)) {
+                if (implicitMapKeyClass != null) {
                   populateImplicitClassKey(copied, originClass.defaultType)
                 }
                 addAnnotationCompat(copied)
@@ -622,8 +671,16 @@ internal class ContributionIrTransformer(
   ) {
     val classId = declaration.classIdOrFail
 
-    val injectConstructor by irLazy {
+    val source = originClass.injectedFunctionOrNull()?.owner
+    if (source != null) {
+      declaration.parentAsClass.useSourceFileForPrivateAccess(source)
+    }
+
+    val calleeCtor by irLazy {
       originClass.findInjectableConstructor(onlyUsePrimaryConstructor = false)
+        ?: reportCompilerBug(
+          "No inject constructor found in IR for provided contribution ${declaration.fqNameWhenAvailable}",
+        )
     }
 
     val memberInjectors by irLazy {
@@ -649,23 +706,27 @@ internal class ContributionIrTransformer(
             // Object: just reference the singleton instance
             irExprBodySafe(irGetObject(originClass.symbol))
           } else {
-            val calleeCtor =
-              injectConstructor
-                ?: reportCompilerBug(
-                  "No inject constructor found in IR for provided contribution ${declaration.fqNameWhenAvailable}",
-                )
-
+            val inputs = source?.nonDispatchParameters ?: calleeCtor.regularParameters
             copyParameterDefaultValues(
-              providerFunction = calleeCtor,
+              providerFunction = source ?: calleeCtor,
               sourceMetroParameters = Parameters.empty(),
-              sourceParameters = calleeCtor.regularParameters,
-              targetParameters = function.regularParameters.take(calleeCtor.regularParameters.size),
+              sourceParameters = inputs,
+              targetParameters = function.regularParameters.take(inputs.size),
               containerParameter = null,
               isTopLevelFunction = true,
             )
 
             if (headerMode) {
               return@run null
+            }
+
+            if (source != null) {
+              val call =
+                irInvoke(
+                  callee = source.symbol,
+                  args = function.regularParameters.map { irGet(it) },
+                )
+              return@run irExprBodySafe(call)
             }
 
             // Constructor call (synthetic scoped or direct)
@@ -739,12 +800,10 @@ internal class ContributionIrTransformer(
                 "Could not resolve bound type for ${annotatedType.classIdOrFail}. This should have been caught in FIR.",
               )
 
-          val qualifier = explicitBindingType?.qualifier ?: bindingTypeKey.qualifier
+          val qualifier = bindingTypeKey.qualifier
 
           // Original type has the original annotations, if any
-          val mapKey =
-            explicitBindingType?.originalType?.mapKeyAnnotation()
-              ?: annotatedType.mapKeyAnnotation()
+          val mapKey = explicitBindingType?.mapKeyAnnotation() ?: annotatedType.mapKeyAnnotation()
 
           // For map key hashing, use the effective key value. For implicit class keys
           // (sentinel Nothing::class), incorporate the annotated type's class ID instead
@@ -898,7 +957,10 @@ internal class ContributionIrTransformer(
         }
         in metroSymbols.classIds.customContributesIntoSetAnnotations -> {
           contributions +=
-            if (contributingSymbol.mapKeyAnnotation() != null) {
+            if (
+              contributingSymbol.injectedFunctionSource == null &&
+                contributingSymbol.mapKeyAnnotation() != null
+            ) {
               Contribution.ContributesIntoMapBinding(contributingSymbol, annotation) {
                 listOf(buildIntoMapAnnotation(), buildBindsAnnotation())
               }

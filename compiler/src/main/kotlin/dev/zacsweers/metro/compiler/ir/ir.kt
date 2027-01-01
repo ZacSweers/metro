@@ -2828,40 +2828,15 @@ internal fun Collection<IrClass>.toIrVararg() = ifNotEmpty {
   scope.irVararg(first().defaultType, map { value -> scope.kClassReference(value.symbol) })
 }
 
-// Also check ignoreQualifier for interop after entering interop block to prevent unnecessary
-// checks for non-interop
+/** Reads Metro's `binding<T>()` or Anvil's `boundType` class literal. */
 context(context: IrMetroContext)
-internal fun IrConstructorCall.bindingTypeOrNull(
-  contributingClass: IrClass,
-  ignoreQualifier: Boolean,
-): IrTypeKey? {
-  bindingTypeArgument()?.let { typeKey ->
-    // Return a binding defined using Metro's API
-    return typeKey.copy(qualifier = typeKey.qualifier ?: contributingClass.qualifierAnnotation())
+internal fun IrConstructorCall.bindingTypeOrNull(): IrType? {
+  val binding = getAnnotationArgument(MetroIds.Names.binding)?.expectAsOrNull<IrConstructorCall>()
+  val type = binding?.typeArguments?.getOrNull(0)
+  if (type != null && type != context.irBuiltIns.nothingType) {
+    return type
   }
-  val anvilBoundType = anvilKClassBoundTypeArgument() ?: return null
-  // Return a boundType defined using anvil KClass
-  val qualifier =
-    if (!ignoreQualifier) {
-      contributingClass.qualifierAnnotation()
-    } else {
-      null
-    }
-  return IrTypeKey(anvilBoundType, qualifier)
-}
 
-context(context: IrMetroContext)
-internal fun IrConstructorCall.bindingTypeArgument(): IrTypeKey? {
-  return getAnnotationArgument(MetroIds.Names.binding)?.expectAsOrNull<IrConstructorCall>()?.let {
-    bindingType ->
-    val type =
-      bindingType.typeArguments.getOrNull(0)?.takeUnless { it == context.irBuiltIns.nothingType }
-    type?.let { IrTypeKey(it, it.qualifierAnnotation()) }
-  }
-}
-
-context(context: IrAnnotationContext)
-internal fun IrConstructorCall.anvilKClassBoundTypeArgument(): IrType? {
   return classReferenceArgument(MetroIds.Names.boundType, fallbackIndex = 1)?.classType
 }
 
@@ -3087,6 +3062,39 @@ internal fun IrDeclaration.lookupFunctions(
   }
 }
 
+/** Finds the source function for a local contribution wrapper or its provider container. */
+context(context: IrMetroContext)
+internal fun IrClass.contributionSourceFunction(): IrSimpleFunction? {
+  val wrapper =
+    if (origin == Origins.MetroContributionClassDeclaration) {
+      val annotation = annotationsIn(context.metroSymbols.classIds.originAnnotations).firstOrNull()
+      annotation?.originClassOrNull() ?: return null
+    } else {
+      this
+    }
+
+  if (wrapper.injectedFunctionSource == null) {
+    return null
+  }
+
+  val contributions = context.metroSymbols.classIds.functionContributionAnnotationsWithContainers
+  if (!wrapper.isAnnotatedWithAny(contributions)) {
+    return null
+  }
+
+  return wrapper.injectedFunctionOrNull()?.owner
+}
+
+/** The generated wrapper records the source name even when a consumer can't see the function. */
+internal fun IrClass.injectedFunctionIdOrNull(): CallableId? {
+  val annotation =
+    getAnnotation(MetroIds.ClassIds.metroInjectedFunctionClass.asSingleFqName()) ?: return null
+  val callableName =
+    annotation.getAnnotationStringValue()?.asName()
+      ?: reportCompilerBug("Injected function class annotation is missing its callable name")
+  return CallableId(packageFqName!!, callableName)
+}
+
 /** The generated class owns the tracked lookup and any replacement made by Compose. */
 internal var IrClass.injectedFunctionTarget: IrSimpleFunctionSymbol? by
   irAttribute(copyByDefault = false)
@@ -3113,16 +3121,32 @@ internal fun IrClass.injectedFunctionOrNull(): IrSimpleFunctionSymbol? {
     return target
   }
 
-  // Compiled dependencies only carry the function name.
-  val annotation =
-    getAnnotation(MetroIds.ClassIds.metroInjectedFunctionClass.asSingleFqName()) ?: return null
-  val callableName =
-    annotation.getAnnotationStringValue()?.asName()
-      ?: reportCompilerBug("Injected function class annotation is missing its callable name")
-
   // The library may use a custom injection annotation unknown to the consumer.
-  val candidates = lookupFunctions(CallableId(packageFqName!!, callableName))
-  return candidates.singleOrNull() ?: candidates.injectedOverloadOrNull()
+  val callableId = injectedFunctionIdOrNull() ?: return null
+  val candidates = lookupFunctions(callableId)
+  candidates.singleOrNull()?.let {
+    return it
+  }
+
+  // The library and the consumer can register different custom set annotations.
+  val contributionAnnotations =
+    annotationsCompat()
+      .asSequence()
+      .filter { it.getAnnotationArgument(MetroIds.Names.scope) is IrClassReference }
+      .mapToSet { it.annotationClass.classIdOrFail }
+      // Older Kotlin versions can hide repeated annotations on the wrapper.
+      .ifEmpty { context.metroSymbols.classIds.functionContributionAnnotationsWithContainers }
+
+  val contribution = candidates.singleOrNull {
+    it.owner
+      .repeatableAnnotationsIn(
+        contributionAnnotations,
+        irBody = { annotations -> annotations },
+        firBody = { _, annotations -> annotations },
+      )
+      .any()
+  }
+  return contribution ?: candidates.injectedOverloadOrNull()
 }
 
 context(context: IrMetroContext)

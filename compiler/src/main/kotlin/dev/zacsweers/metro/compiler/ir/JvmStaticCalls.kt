@@ -63,6 +63,8 @@ internal fun IrSimpleFunctionSymbol.jvmStaticOrSelf(): IrSimpleFunctionSymbol {
   if (staticOwner.isValue) return this
   val stub =
     function.deepCopyWithSymbols(initialParent = staticOwner).apply {
+      // Compose can only rewrite this detached signature at the call site.
+      origin = Origins.FirstParty.IR_EXTERNAL_DECLARATION_STUB
       parent = staticOwner
       setDispatchReceiver(null)
       body = null

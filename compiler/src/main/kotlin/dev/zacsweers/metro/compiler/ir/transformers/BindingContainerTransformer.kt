@@ -34,6 +34,7 @@ import dev.zacsweers.metro.compiler.ir.allocateName
 import dev.zacsweers.metro.compiler.ir.annotationClass
 import dev.zacsweers.metro.compiler.ir.annotationsIn
 import dev.zacsweers.metro.compiler.ir.buildAnnotation
+import dev.zacsweers.metro.compiler.ir.contributionSourceFunction
 import dev.zacsweers.metro.compiler.ir.copyTo
 import dev.zacsweers.metro.compiler.ir.createIrBuilder
 import dev.zacsweers.metro.compiler.ir.deepCopyWithSymbols
@@ -899,6 +900,12 @@ internal class BindingContainerTransformer(
       reference.parameters.nonDispatchParameters.firstOrNull {
         it.contextualTypeKey.wrappedType.containsSuspendLazy()
       } ?: return
+
+    // The wrapper already reports this on the source function, once for all its contributions.
+    if (reference.parent.owner.contributionSourceFunction() != null) {
+      return
+    }
+
     val declaration =
       parameter.ir ?: reference.callee?.owner ?: reference.backingField ?: reference.parent.owner
     val callableName = reference.callableId.asSingleFqName().asString()
