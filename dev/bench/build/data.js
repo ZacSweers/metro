@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798831417243,
+  "lastUpdate": 1798850286866,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -34328,6 +34328,62 @@ window.BENCHMARK_DATA = {
             "value": 15966.251,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +0.61%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "e99b110d~1",
+          "message": "[before] Update Kotlin compile testing to v0.16.0 (#3417)",
+          "timestamp": "2027-01-01T23:41:27Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/e99b110df2d80d4135ea8beab72df97b78d91df4"
+        },
+        "date": 1798850286866,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20039.129999999997,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "e99b110df2d80d4135ea8beab72df97b78d91df4",
+          "message": "[after] Update Kotlin compile testing to v0.16.0 (#3417)",
+          "timestamp": "2027-01-01T23:41:27Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/e99b110df2d80d4135ea8beab72df97b78d91df4"
+        },
+        "date": 1798850286867,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 20449.722,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +2.05%"
           }
         ]
       }

@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798831417048,
+  "lastUpdate": 1798850286697,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Startup Benchmark": [
@@ -34328,6 +34328,62 @@ window.BENCHMARK_DATA = {
             "value": 0.07475296135405826,
             "unit": "ms/op",
             "extra": "after (HEAD)\ndelta: -3.82%\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "e99b110d~1",
+          "message": "[before] Update Kotlin compile testing to v0.16.0 (#3417)",
+          "timestamp": "2027-01-01T23:41:27Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/e99b110df2d80d4135ea8beab72df97b78d91df4"
+        },
+        "date": 1798850286697,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06875402190273663,
+            "unit": "ms/op",
+            "extra": "before (HEAD~1)\niterations: 10\nforks: 2\nthreads: 1"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "renovate[bot]",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "e99b110df2d80d4135ea8beab72df97b78d91df4",
+          "message": "[after] Update Kotlin compile testing to v0.16.0 (#3417)",
+          "timestamp": "2027-01-01T23:41:27Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/e99b110df2d80d4135ea8beab72df97b78d91df4"
+        },
+        "date": 1798850286698,
+        "tool": "jmh",
+        "benches": [
+          {
+            "name": "Startup",
+            "value": 0.06780141246151872,
+            "unit": "ms/op",
+            "extra": "after (HEAD)\ndelta: -1.39%\niterations: 10\nforks: 2\nthreads: 1"
           }
         ]
       }
