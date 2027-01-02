@@ -1501,6 +1501,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#switching-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Switching providers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#incremental-compilation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -1623,6 +1634,56 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         When this does not matter
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#indexed-caching" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Indexed caching
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Indexed caching">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#caveats" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Caveats
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-the-generated-code-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How the generated code changes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-to-measure" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What to measure
       </span>
     </span>
   </a>
@@ -2357,6 +2418,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#switching-providers" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Switching providers
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#incremental-compilation" class="md-nav__link">
     <span class="md-ellipsis">
       <span class="md-typeset">
@@ -2479,6 +2551,56 @@
     <span class="md-ellipsis">
       <span class="md-typeset">
         When this does not matter
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#indexed-caching" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Indexed caching
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Indexed caching">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#caveats" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Caveats
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#how-the-generated-code-changes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        How the generated code changes
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#what-to-measure" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What to measure
       </span>
     </span>
   </a>
@@ -3188,6 +3310,42 @@
 <p>Metro consolidated all the best practices from other popular frameworks, while leaving out the not-so-best practices on the side, allowed us to enable K2 and immediately experience significant build time improvements, while also unlocking incremental compilation, which means that the builds will be getting even faster</p>
 </blockquote>
 </div>
+<h2 id="switching-providers">Switching providers<a class="headerlink" href="#switching-providers" title="Permanent link">&para;</a></h2>
+<div class="admonition note">
+<p class="admonition-title">Providers TL;DR</p>
+<p>A provider is an object the graph calls to get (or instantiate) a dependency.</p>
+<p>Suppose you declare <code>@Inject class Client</code>. Metro generates a small class called <code>Client.MetroFactory</code>. This factory implements <code>Provider&lt;Client&gt;</code> and calls <code>Client()</code> when you invoke it.</p>
+</div>
+<p>A large graph can load factory classes at startup for screens you never open. Switching providers can reduce that work.</p>
+<p>Suppose your graph has two scoped dependencies, <code>Database</code> and <code>Client</code>. With <a href="../dependency-graphs/#switching-providers">switching providers</a>, the two providers share a dispatcher that chooses which dependency to create based on an ID. Here&rsquo;s the generated code in simplified pseudocode.</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// Before</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">databaseProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">provider</span><span class="p">(</span><span class="n">Database</span><span class="p">.</span><span class="na">MetroFactory</span><span class="p">.</span><span class="na">create</span><span class="p">())</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">clientProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">provider</span><span class="p">(</span><span class="n">Client</span><span class="p">.</span><span class="na">MetroFactory</span><span class="p">.</span><span class="na">create</span><span class="p">())</span>
+
+<span class="c1">// After</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">dispatcher</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">SwitchingProvider</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="o">-&gt;</span>
+<span class="w">  </span><span class="k">when</span><span class="w"> </span><span class="p">(</span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="m">0</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Database</span><span class="p">()</span>
+<span class="w">    </span><span class="m">1</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">Client</span><span class="p">()</span>
+<span class="w">    </span><span class="k">else</span><span class="w"> </span><span class="o">-&gt;</span><span class="w"> </span><span class="n">error</span><span class="p">(</span><span class="s">"Unknown binding ID"</span><span class="p">)</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">databaseProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">switchingProvider</span><span class="o">&lt;</span><span class="n">Database</span><span class="o">&gt;</span><span class="p">(</span><span class="n">dispatcher</span><span class="p">,</span><span class="w"> </span><span class="m">0</span><span class="p">)</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">clientProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">switchingProvider</span><span class="o">&lt;</span><span class="n">Client</span><span class="o">&gt;</span><span class="p">(</span><span class="n">dispatcher</span><span class="p">,</span><span class="w"> </span><span class="m">1</span><span class="p">)</span>
+</code></pre></div>
+<p>The graph still creates two providers. It can now do that without loading <code>Database.MetroFactory</code> or <code>Client.MetroFactory</code>. The first time a provider needs its value, it passes the binding&rsquo;s ID to the shared dispatcher. Metro assigns consecutive IDs so the JVM backend can lower the <code>when</code> to a <code>tableswitch</code>.</p>
+<p>Switching providers are <strong>off</strong> by default. If your graph is small or you use most of it right away, there&rsquo;s usually little work to defer. Only enable them if you&rsquo;ve measured a benefit from loading fewer classes at startup.</p>
+<div class="admonition warning">
+<p class="admonition-title">Provider lifetime</p>
+<p>A switching provider that creates a fresh value on every call keeps its graph or <a href="../dependency-graphs/#sharding">shard</a> alive. A provider that caches a scoped value or an assisted factory drops its reference to the dispatcher once it has cached the result. The value itself can still hold a reference to the graph.</p>
+</div>
+<p>To enable switching providers, set <code>enableSwitchingProviders</code> in Gradle.</p>
+<div class="highlight"><pre><span></span><code><span class="n">metro</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">enableSwitchingProviders</span><span class="p">.</span><span class="na">set</span><span class="p">(</span><span class="kc">true</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>On Android and the JVM, check which classes load during a cold start. Setting up <code>Client.MetroFactory</code> can load its class before the app needs a <code>Client</code>. Switching providers can reduce the number of factory classes loaded at startup. Use <a href="#runtime-tracing">runtime tracing</a> to see which bindings the app actually requests.</p>
+<p>For large graphs, <a href="#indexed-caching">indexed caching</a> can further reduce provider allocations and field count.</p>
 <h2 id="incremental-compilation">Incremental compilation<a class="headerlink" href="#incremental-compilation" title="Permanent link">&para;</a></h2>
 <p>On Kotlin 2.3.20 and later, Metro generates contribution hints as top-level declarations in FIR. Kotlin can&rsquo;t tell which source file a generated top-level declaration came from. To keep them up to date, it regenerates them on every incremental build. That means recompiling every file the plugin found them through (<a href="https://youtrack.jetbrains.com/issue/KT-75864">KT-75864</a>).</p>
 <p>For Metro, every file with a <code>@Contributes*</code>-annotated class recompiles on every incremental build of its module. This happens even when you only edit an unrelated file. When an edit changes a public API, Kotlin runs a second compile pass and recompiles these files again.</p>
@@ -3281,6 +3439,120 @@
 <h4 id="when-this-does-not-matter">When this does not matter<a class="headerlink" href="#when-this-does-not-matter" title="Permanent link">&para;</a></h4>
 <p><strong>Builds shrunk by R8/ProGuard:</strong> Private generated field names are renamed/inlined/etc by the shrinker regardless of what Metro emits. There is effectively no artifact-size difference between <code>DESCRIPTIVE</code>, <code>TYPED</code>, and <code>MINIMAL</code> once R8 has run. The option is most useful for pipelines that ship un-minified bytecode (pure JVM server apps, distributed library AARs at author dev time, debug Android builds).</p>
 <p>Default is <code>DESCRIPTIVE</code> so generated code stays readable. Opt in only if you have a specific size constraint that benefits.</p>
+<h3 id="indexed-caching">Indexed caching<a class="headerlink" href="#indexed-caching" title="Permanent link">&para;</a></h3>
+<p>Indexed caching is experimental and <strong>requires <a href="#switching-providers">switching providers</a></strong>. Set <code>enableSwitchingProviders</code> to <code>true</code> in Gradle before using the <code>indexed-binding-cache</code> compiler option.</p>
+<p>With switching providers enabled, the graph still allocates a provider for each scoped binding and stores it in a field. In a large graph, indexed caching can reduce the number of fields, provider allocations, and classes loaded at startup. It replaces eligible fields with slots in an <code>AtomicArray</code> shared by bindings that use the same dispatcher. Each unused binding takes up one empty slot.</p>
+<p>Suppose our graph has two scoped bindings, <code>Database</code> and <code>Client</code>. We only request them directly.</p>
+<div class="highlight"><pre><span></span><code><span class="c1">// Before</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">databaseProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">switchingProvider</span><span class="o">&lt;</span><span class="n">Database</span><span class="o">&gt;</span><span class="p">(</span><span class="n">dispatcher</span><span class="p">,</span><span class="w"> </span><span class="m">0</span><span class="p">)</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">clientProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">switchingProvider</span><span class="o">&lt;</span><span class="n">Client</span><span class="o">&gt;</span><span class="p">(</span><span class="n">dispatcher</span><span class="p">,</span><span class="w"> </span><span class="m">1</span><span class="p">)</span>
+
+<span class="kd">val</span><span class="w"> </span><span class="nv">database</span><span class="p">:</span><span class="w"> </span><span class="n">Database</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">databaseProvider</span><span class="p">()</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">client</span><span class="p">:</span><span class="w"> </span><span class="n">Client</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">clientProvider</span><span class="p">()</span>
+
+<span class="c1">// After</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">cache</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">IndexedBindingCache</span><span class="p">(</span><span class="n">dispatcher</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">2</span><span class="p">)</span>
+
+<span class="kd">val</span><span class="w"> </span><span class="nv">database</span><span class="p">:</span><span class="w"> </span><span class="n">Database</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cache</span><span class="p">.</span><span class="na">get</span><span class="o">&lt;</span><span class="n">Database</span><span class="o">&gt;</span><span class="p">(</span><span class="m">0</span><span class="p">)</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">client</span><span class="p">:</span><span class="w"> </span><span class="n">Client</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cache</span><span class="p">.</span><span class="na">get</span><span class="o">&lt;</span><span class="n">Client</span><span class="o">&gt;</span><span class="p">(</span><span class="m">1</span><span class="p">)</span>
+</code></pre></div>
+<div class="admonition tip">
+<p class="admonition-title">Tip</p>
+<p>By default, Metro needs at least eight eligible bindings to generate a cache. This example lowers that threshold to 2 for demonstration purposes.</p>
+</div>
+<p>The switching provider ID is now also the array index. The first time we request <code>client</code>, the cache calls <code>dispatcher(1)</code> and stores the resulting <code>Client</code> in slot <code>1</code>. Subsequent requests just read that slot. If we never request <code>database</code>, slot <code>0</code> stays empty.</p>
+<p>The <code>indexed-binding-cache</code> option has three modes. If you&rsquo;re trying this out, start with <code>value_only</code>. It gives you the savings in the example above and keeps provider lookups as simple field reads.</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>What Metro stores in the array</th>
+<th>When to try it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>none</code> (default)</td>
+<td>No array. The graph keeps its provider fields.</td>
+<td>You want to share factory code and keep frequent reads cheap.</td>
+</tr>
+<tr>
+<td><code>value_only</code></td>
+<td>Scoped values that callers only request directly.</td>
+<td>You only use a small part of a large graph on a typical screen or request.</td>
+</tr>
+<tr>
+<td><code>all</code></td>
+<td>The same values, plus scoped providers created on first use.</td>
+<td>You inject a lot of providers and can defer creating most of them.</td>
+</tr>
+</tbody>
+</table>
+<div class="highlight"><pre><span></span><code><span class="n">metro</span><span class="w"> </span><span class="p">{</span>
+<span class="w">  </span><span class="n">enableSwitchingProviders</span><span class="p">.</span><span class="na">set</span><span class="p">(</span><span class="kc">true</span><span class="p">)</span>
+<span class="w">  </span><span class="n">compilerOptions</span><span class="p">.</span><span class="na">put</span><span class="p">(</span><span class="s">"indexed-binding-cache"</span><span class="p">,</span><span class="w"> </span><span class="s">"value_only"</span><span class="p">)</span>
+<span class="w">  </span><span class="c1">// Use 2 for the two-binding example above. The default is 8.</span>
+<span class="w">  </span><span class="n">compilerOptions</span><span class="p">.</span><span class="na">put</span><span class="p">(</span><span class="s">"indexed-binding-cache-threshold"</span><span class="p">,</span><span class="w"> </span><span class="s">"2"</span><span class="p">)</span>
+<span class="p">}</span>
+</code></pre></div>
+<h4 id="caveats">Caveats<a class="headerlink" href="#caveats" title="Permanent link">&para;</a></h4>
+<p>Indexed caching only applies to <strong>scoped bindings</strong>, even in <code>all</code> mode. Unscoped providers keep their fields.</p>
+<p>The graph allocates the array up front. The first read of each value slot also allocates a temporary guard so two callers can&rsquo;t initialize the same binding at once. If you use most of the graph right away, you may just be moving allocations from graph initialization to the first request.</p>
+<p>If you inject both <code>Client</code> and <code>Provider&lt;Client&gt;</code>, <code>all</code> can add an extra lookup to every request for <code>Client</code>.</p>
+<ul>
+<li>In <code>value_only</code> mode, the graph calls the provider directly through the <code>clientProvider</code> field.</li>
+<li>In <code>all</code> mode, the graph first looks up the provider in the array, even if the provider has already cached the client.</li>
+</ul>
+<p>Injecting <code>Lazy&lt;Client&gt;</code> also requires a provider. A generated factory can take <code>Provider&lt;Client&gt;</code> even when the constructor takes a plain <code>Client</code>. If that factory needs the provider during graph construction, <code>all</code> can&rsquo;t defer the allocation.</p>
+<p>Metro counts eligible values and providers separately. Each group needs at least eight bindings by default. A dispatcher with ten values and six providers indexes only the values, even in <code>all</code>. Setting <code>compilerOptions.put("indexed-binding-cache-threshold", "6")</code> lets it index both groups. Metro uses separate dispatchers for synchronous and <a href="../coroutines/">suspend providers</a> in each graph shard. The threshold applies to each dispatcher independently.</p>
+<h4 id="how-the-generated-code-changes">How the generated code changes<a class="headerlink" href="#how-the-generated-code-changes" title="Permanent link">&para;</a></h4>
+<p>Let&rsquo;s compare the generated code now that one screen requests <code>Client</code> and another requests <code>Provider&lt;Client&gt;</code>. Both screens get the same client in every configuration. We still request <code>Database</code> directly.</p>
+<p>We reuse the <a href="#switching-providers">same dispatcher</a> whenever switching providers are enabled. ID <code>0</code> creates the database and ID <code>1</code> creates the client.</p>
+<p>When switching providers are on, each tab shows a different <code>indexed-binding-cache</code> setting. For this comparison, we lower the threshold to <code>1</code> because we have one value and one provider.</p>
+<div class="tabbed-set tabbed-alternate" data-tabs="3:4"><input checked="checked" id="off-default" name="__tabbed_3" type="radio" /><input id="on-none" name="__tabbed_3" type="radio" /><input id="on-value_only" name="__tabbed_3" type="radio" /><input id="on-all" name="__tabbed_3" type="radio" /><div class="tabbed-labels"><label for="off-default">Off (default)</label><label for="on-none">On (none)</label><label for="on-value_only">On (value_only)</label><label for="on-all">On (all)</label></div>
+<div class="tabbed-content">
+<div class="tabbed-block">
+<p>The graph sets up a separate factory for each binding. Each <code>DoubleCheck</code> provider caches its value on the first call.</p>
+<div class="highlight"><pre><span></span><code><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">databaseProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">provider</span><span class="p">(</span><span class="n">Database</span><span class="p">.</span><span class="na">MetroFactory</span><span class="p">.</span><span class="na">create</span><span class="p">())</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">clientProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">provider</span><span class="p">(</span><span class="n">Client</span><span class="p">.</span><span class="na">MetroFactory</span><span class="p">.</span><span class="na">create</span><span class="p">())</span>
+
+<span class="kd">val</span><span class="w"> </span><span class="nv">database</span><span class="p">:</span><span class="w"> </span><span class="n">Database</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">databaseProvider</span><span class="p">()</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">client</span><span class="p">:</span><span class="w"> </span><span class="n">Client</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">clientProvider</span><span class="p">()</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<p>The graph creates two providers. Each calls the shared dispatcher with its ID the first time it needs a value.</p>
+<div class="highlight"><pre><span></span><code><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">databaseProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">switchingProvider</span><span class="o">&lt;</span><span class="n">Database</span><span class="o">&gt;</span><span class="p">(</span><span class="n">dispatcher</span><span class="p">,</span><span class="w"> </span><span class="m">0</span><span class="p">)</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">clientProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">switchingProvider</span><span class="o">&lt;</span><span class="n">Client</span><span class="o">&gt;</span><span class="p">(</span><span class="n">dispatcher</span><span class="p">,</span><span class="w"> </span><span class="m">1</span><span class="p">)</span>
+
+<span class="kd">val</span><span class="w"> </span><span class="nv">database</span><span class="p">:</span><span class="w"> </span><span class="n">Database</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">databaseProvider</span><span class="p">()</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">client</span><span class="p">:</span><span class="w"> </span><span class="n">Client</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">clientProvider</span><span class="p">()</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<p>Slot <code>0</code> holds the database once it&rsquo;s created. The graph still allocates a client provider because a screen requests it.</p>
+<div class="highlight"><pre><span></span><code><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">cache</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">IndexedBindingCache</span><span class="p">(</span><span class="n">dispatcher</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">1</span><span class="p">)</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">clientProvider</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">DoubleCheck</span><span class="p">.</span><span class="na">switchingProvider</span><span class="o">&lt;</span><span class="n">Client</span><span class="o">&gt;</span><span class="p">(</span><span class="n">dispatcher</span><span class="p">,</span><span class="w"> </span><span class="m">1</span><span class="p">)</span>
+
+<span class="kd">val</span><span class="w"> </span><span class="nv">database</span><span class="p">:</span><span class="w"> </span><span class="n">Database</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cache</span><span class="p">.</span><span class="na">get</span><span class="o">&lt;</span><span class="n">Database</span><span class="o">&gt;</span><span class="p">(</span><span class="m">0</span><span class="p">)</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">client</span><span class="p">:</span><span class="w"> </span><span class="n">Client</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">clientProvider</span><span class="p">()</span>
+</code></pre></div>
+</div>
+<div class="tabbed-block">
+<p>Slot <code>0</code> still holds the database. Slot <code>1</code> holds the client provider. Metro creates that provider the first time either screen needs it.</p>
+<div class="highlight"><pre><span></span><code><span class="kd">private</span><span class="w"> </span><span class="kd">val</span><span class="w"> </span><span class="nv">cache</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">IndexedBindingCache</span><span class="p">(</span><span class="n">dispatcher</span><span class="p">,</span><span class="w"> </span><span class="n">size</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="m">2</span><span class="p">)</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">clientProvider</span><span class="p">:</span><span class="w"> </span><span class="n">Provider</span><span class="o">&lt;</span><span class="n">Client</span><span class="o">&gt;</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cache</span><span class="p">.</span><span class="na">provider</span><span class="o">&lt;</span><span class="n">Client</span><span class="o">&gt;</span><span class="p">(</span><span class="m">1</span><span class="p">)</span>
+
+<span class="kd">val</span><span class="w"> </span><span class="nv">database</span><span class="p">:</span><span class="w"> </span><span class="n">Database</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cache</span><span class="p">.</span><span class="na">get</span><span class="o">&lt;</span><span class="n">Database</span><span class="o">&gt;</span><span class="p">(</span><span class="m">0</span><span class="p">)</span>
+<span class="kd">val</span><span class="w"> </span><span class="nv">client</span><span class="p">:</span><span class="w"> </span><span class="n">Client</span><span class="w"> </span><span class="k">get</span><span class="p">()</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">cache</span><span class="p">.</span><span class="na">provider</span><span class="o">&lt;</span><span class="n">Client</span><span class="o">&gt;</span><span class="p">(</span><span class="m">1</span><span class="p">)()</span>
+</code></pre></div>
+<p>Each direct read of <code>client</code> looks up the provider in slot <code>1</code> and calls it. A caller that already holds the provider skips the lookup.</p>
+</div>
+</div>
+</div>
+<h4 id="what-to-measure">What to measure<a class="headerlink" href="#what-to-measure" title="Permanent link">&para;</a></h4>
+<p>Measure graph creation time and allocations on each target you ship. Include the first screen or request in your benchmark. It may immediately do the work you deferred. Check how much repeated reads cost once the values are cached.</p>
+<p>On Android, compare DEX size in minified release builds. A graph with fewer fields can still take more space after R8 runs.</p>
 <h2 id="tracing">Tracing<a class="headerlink" href="#tracing" title="Permanent link">&para;</a></h2>
 <h3 id="compiler-tracing">Compiler tracing<a class="headerlink" href="#compiler-tracing" title="Permanent link">&para;</a></h3>
 <p>If you want to investigate the performance of Metro&rsquo;s compiler pipeline, you can enable tracing in the Gradle DSL.</p>
@@ -3408,7 +3680,7 @@
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="January 1, 2027 17:53:46 UTC">January 1, 2027</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="January 2, 2027 05:08:33 UTC">January 2, 2027</span>
   </span>
 
     
