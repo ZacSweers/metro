@@ -369,7 +369,8 @@ internal class InjectedClassTransformer(
     // Function injection carries its params on the injected function, not the synthetic
     // constructor.
     val injectedFunction = declaration.injectedFunctionOrNull()?.owner
-    val injectedFunctionParams = injectedFunction?.parameters()?.regularParameters.orEmpty()
+    val injectedFunctionParams =
+      injectedFunction?.parameters()?.nonDispatchParameters.orEmpty().filterNot { it.isAssisted }
     val allParams =
       constructorParameters.allParameters +
         memberInjectParameters.flatMap { it.regularParameters } +

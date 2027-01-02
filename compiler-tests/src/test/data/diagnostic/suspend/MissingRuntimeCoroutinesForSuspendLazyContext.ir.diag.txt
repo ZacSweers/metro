@@ -1,0 +1,1 @@
+/MissingRuntimeCoroutinesForSuspendLazyContext.kt:12:5: error: [Metro/MissingRuntimeCoroutines] 'Message' requests a `SuspendLazy` value, which needs the optional runtime-coroutines artifact. Add `dev.zacsweers.metro:runtime-coroutines` to the compile and runtime classpath.
