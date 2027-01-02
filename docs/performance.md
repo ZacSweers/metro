@@ -330,6 +330,55 @@ Below are some results from real-world projects, shared with the developers' per
 
     > Metro consolidated all the best practices from other popular frameworks, while leaving out the not-so-best practices on the side, allowed us to enable K2 and immediately experience significant build time improvements, while also unlocking incremental compilation, which means that the builds will be getting even faster
 
+## Switching providers
+
+!!! note "Providers TL;DR"
+
+    A provider is an object the graph calls to get (or instantiate) a dependency.
+
+    Suppose you declare `@Inject class Client`. Metro generates a small class called `Client.MetroFactory`. This factory implements `Provider<Client>` and calls `Client()` when you invoke it.
+
+A large graph can load factory classes at startup for screens you never open. Switching providers can reduce that work.
+
+Suppose your graph has two scoped dependencies, `Database` and `Client`. With [switching providers](dependency-graphs.md#switching-providers), the two providers share a dispatcher that chooses which dependency to create based on an ID. Here's the generated code in simplified pseudocode.
+
+```kotlin
+// Before
+val databaseProvider = DoubleCheck.provider(Database.MetroFactory.create())
+val clientProvider = DoubleCheck.provider(Client.MetroFactory.create())
+
+// After
+val dispatcher = SwitchingProvider { id ->
+  when (id) {
+    0 -> Database()
+    1 -> Client()
+    else -> error("Unknown binding ID")
+  }
+}
+val databaseProvider = DoubleCheck.switchingProvider<Database>(dispatcher, 0)
+val clientProvider = DoubleCheck.switchingProvider<Client>(dispatcher, 1)
+```
+
+The graph still creates two providers. It can now do that without loading `Database.MetroFactory` or `Client.MetroFactory`. The first time a provider needs its value, it passes the binding's ID to the shared dispatcher. Metro assigns consecutive IDs so the JVM backend can lower the `when` to a `tableswitch`.
+
+Switching providers are **off** by default. If your graph is small or you use most of it right away, there's usually little work to defer. Only enable them if you've measured a benefit from loading fewer classes at startup.
+
+!!! warning "Provider lifetime"
+
+    A switching provider that creates a fresh value on every call keeps its graph or [shard](dependency-graphs.md#sharding) alive. A provider that caches a scoped value or an assisted factory drops its reference to the dispatcher once it has cached the result. The value itself can still hold a reference to the graph.
+
+To enable switching providers, set `enableSwitchingProviders` in Gradle.
+
+```kotlin
+metro {
+  enableSwitchingProviders.set(true)
+}
+```
+
+On Android and the JVM, check which classes load during a cold start. Setting up `Client.MetroFactory` can load its class before the app needs a `Client`. Switching providers can reduce the number of factory classes loaded at startup. Use [runtime tracing](#runtime-tracing) to see which bindings the app actually requests.
+
+For large graphs, [indexed caching](#indexed-caching) can further reduce provider allocations and field count.
+
 ## Incremental compilation
 
 On Kotlin 2.3.20 and later, Metro generates contribution hints as top-level declarations in FIR. Kotlin can't tell which source file a generated top-level declaration came from. To keep them up to date, it regenerates them on every incremental build. That means recompiling every file the plugin found them through ([KT-75864](https://youtrack.jetbrains.com/issue/KT-75864)).
@@ -475,6 +524,131 @@ When sharding is active and a graph splits into multiple shard classes, each sha
 **Builds shrunk by R8/ProGuard:** Private generated field names are renamed/inlined/etc by the shrinker regardless of what Metro emits. There is effectively no artifact-size difference between `DESCRIPTIVE`, `TYPED`, and `MINIMAL` once R8 has run. The option is most useful for pipelines that ship un-minified bytecode (pure JVM server apps, distributed library AARs at author dev time, debug Android builds).
 
 Default is `DESCRIPTIVE` so generated code stays readable. Opt in only if you have a specific size constraint that benefits.
+
+### Indexed caching
+
+Indexed caching is experimental and **requires [switching providers](#switching-providers)**. Set `enableSwitchingProviders` to `true` in Gradle before using the `indexed-binding-cache` compiler option.
+
+With switching providers enabled, the graph still allocates a provider for each scoped binding and stores it in a field. In a large graph, indexed caching can reduce the number of fields, provider allocations, and classes loaded at startup. It replaces eligible fields with slots in an `AtomicArray` shared by bindings that use the same dispatcher. Each unused binding takes up one empty slot.
+
+Suppose our graph has two scoped bindings, `Database` and `Client`. We only request them directly.
+
+```kotlin
+// Before
+val databaseProvider = DoubleCheck.switchingProvider<Database>(dispatcher, 0)
+val clientProvider = DoubleCheck.switchingProvider<Client>(dispatcher, 1)
+
+val database: Database get() = databaseProvider()
+val client: Client get() = clientProvider()
+
+// After
+val cache = IndexedBindingCache(dispatcher, size = 2)
+
+val database: Database get() = cache.get<Database>(0)
+val client: Client get() = cache.get<Client>(1)
+```
+
+!!! Tip
+
+    By default, Metro needs at least eight eligible bindings to generate a cache. This example lowers that threshold to 2 for demonstration purposes.
+
+The switching provider ID is now also the array index. The first time we request `client`, the cache calls `dispatcher(1)` and stores the resulting `Client` in slot `1`. Subsequent requests just read that slot. If we never request `database`, slot `0` stays empty.
+
+The `indexed-binding-cache` option has three modes. If you're trying this out, start with `value_only`. It gives you the savings in the example above and keeps provider lookups as simple field reads.
+
+| Mode | What Metro stores in the array | When to try it |
+| --- | --- | --- |
+| `none` (default) | No array. The graph keeps its provider fields. | You want to share factory code and keep frequent reads cheap. |
+| `value_only` | Scoped values that callers only request directly. | You only use a small part of a large graph on a typical screen or request. |
+| `all` | The same values, plus scoped providers created on first use. | You inject a lot of providers and can defer creating most of them. |
+
+```kotlin
+metro {
+  enableSwitchingProviders.set(true)
+  compilerOptions.put("indexed-binding-cache", "value_only")
+  // Use 2 for the two-binding example above. The default is 8.
+  compilerOptions.put("indexed-binding-cache-threshold", "2")
+}
+```
+
+#### Caveats
+
+Indexed caching only applies to **scoped bindings**, even in `all` mode. Unscoped providers keep their fields.
+
+The graph allocates the array up front. The first read of each value slot also allocates a temporary guard so two callers can't initialize the same binding at once. If you use most of the graph right away, you may just be moving allocations from graph initialization to the first request.
+
+If you inject both `Client` and `Provider<Client>`, `all` can add an extra lookup to every request for `Client`.
+
+- In `value_only` mode, the graph calls the provider directly through the `clientProvider` field.
+- In `all` mode, the graph first looks up the provider in the array, even if the provider has already cached the client.
+
+Injecting `Lazy<Client>` also requires a provider. A generated factory can take `Provider<Client>` even when the constructor takes a plain `Client`. If that factory needs the provider during graph construction, `all` can't defer the allocation.
+
+Metro counts eligible values and providers separately. Each group needs at least eight bindings by default. A dispatcher with ten values and six providers indexes only the values, even in `all`. Setting `compilerOptions.put("indexed-binding-cache-threshold", "6")` lets it index both groups. Metro uses separate dispatchers for synchronous and [suspend providers](coroutines.md) in each graph shard. The threshold applies to each dispatcher independently.
+
+#### How the generated code changes
+
+Let's compare the generated code now that one screen requests `Client` and another requests `Provider<Client>`. Both screens get the same client in every configuration. We still request `Database` directly.
+
+We reuse the [same dispatcher](#switching-providers) whenever switching providers are enabled. ID `0` creates the database and ID `1` creates the client.
+
+When switching providers are on, each tab shows a different `indexed-binding-cache` setting. For this comparison, we lower the threshold to `1` because we have one value and one provider.
+
+=== "Off (default)"
+
+    The graph sets up a separate factory for each binding. Each `DoubleCheck` provider caches its value on the first call.
+
+    ```kotlin
+    private val databaseProvider = DoubleCheck.provider(Database.MetroFactory.create())
+    val clientProvider = DoubleCheck.provider(Client.MetroFactory.create())
+
+    val database: Database get() = databaseProvider()
+    val client: Client get() = clientProvider()
+    ```
+
+=== "On (none)"
+
+    The graph creates two providers. Each calls the shared dispatcher with its ID the first time it needs a value.
+
+    ```kotlin
+    private val databaseProvider = DoubleCheck.switchingProvider<Database>(dispatcher, 0)
+    val clientProvider = DoubleCheck.switchingProvider<Client>(dispatcher, 1)
+
+    val database: Database get() = databaseProvider()
+    val client: Client get() = clientProvider()
+    ```
+
+=== "On (value_only)"
+
+    Slot `0` holds the database once it's created. The graph still allocates a client provider because a screen requests it.
+
+    ```kotlin
+    private val cache = IndexedBindingCache(dispatcher, size = 1)
+    val clientProvider = DoubleCheck.switchingProvider<Client>(dispatcher, 1)
+
+    val database: Database get() = cache.get<Database>(0)
+    val client: Client get() = clientProvider()
+    ```
+
+=== "On (all)"
+
+    Slot `0` still holds the database. Slot `1` holds the client provider. Metro creates that provider the first time either screen needs it.
+
+    ```kotlin
+    private val cache = IndexedBindingCache(dispatcher, size = 2)
+    val clientProvider: Provider<Client> get() = cache.provider<Client>(1)
+
+    val database: Database get() = cache.get<Database>(0)
+    val client: Client get() = cache.provider<Client>(1)()
+    ```
+
+    Each direct read of `client` looks up the provider in slot `1` and calls it. A caller that already holds the provider skips the lookup.
+
+#### What to measure
+
+Measure graph creation time and allocations on each target you ship. Include the first screen or request in your benchmark. It may immediately do the work you deferred. Check how much repeated reads cost once the values are cached.
+
+On Android, compare DEX size in minified release builds. A graph with fewer fields can still take more space after R8 runs.
 
 ## Tracing
 
