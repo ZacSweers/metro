@@ -11,7 +11,7 @@ fun Message(number: Int): Int = number
 @Inject
 internal fun Label(number: Int): String = number.toString()
 
-// The default argument keeps the wrapper in the same file as this private function.
+// Even a graph in the same module needs a factory for this private constructor.
 @Inject
 private fun IsEven(number: Int = 0): Boolean = number % 2 == 0
 

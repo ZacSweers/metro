@@ -7,6 +7,7 @@ import dev.zacsweers.metro.compiler.OptionalBindingBehavior
 import dev.zacsweers.metro.compiler.graph.WrappedType
 import dev.zacsweers.metro.compiler.ir.graph.expressions.BindingExpressionGenerator.AccessType
 import dev.zacsweers.metro.compiler.ir.parameters.Parameters
+import org.jetbrains.kotlin.descriptors.DescriptorVisibilities
 import org.jetbrains.kotlin.ir.IrStatement
 import org.jetbrains.kotlin.ir.builders.IrBuilderWithScope
 import org.jetbrains.kotlin.ir.builders.irReturn
@@ -29,12 +30,16 @@ import org.jetbrains.kotlin.ir.util.patchDeclarationParents
 import org.jetbrains.kotlin.ir.visitors.IrElementTransformerVoid
 
 /**
- * Defaults can reference file-private declarations. Keep the generated class in the original file
- * so JVM accessor lowering and KLIB serialization see the same owner as the source.
+ * The injected function can be private. Its defaults can reference file-private declarations. Keep
+ * the wrapper in the original file so JVM accessor lowering and KLIB serialization see the same
+ * owner as the source.
  */
-internal fun IrClass.useSourceFileForDefaults(source: IrFunction) {
+internal fun IrClass.useSourceFileForPrivateAccess(source: IrFunction) {
   val destination = source.file
-  if (file == destination || source.parameters.none { it.defaultValue != null }) {
+  val needsPrivateAccess =
+    source.visibility == DescriptorVisibilities.PRIVATE ||
+      source.parameters.any { it.defaultValue != null }
+  if (file == destination || !needsPrivateAccess) {
     return
   }
 
