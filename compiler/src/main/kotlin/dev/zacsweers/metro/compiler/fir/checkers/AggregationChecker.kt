@@ -32,6 +32,7 @@ import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.memoize
 import dev.zacsweers.metro.compiler.tracing.trace
+import org.jetbrains.kotlin.KtSourceElement
 import org.jetbrains.kotlin.descriptors.ClassKind
 import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.descriptors.isObject
@@ -42,6 +43,8 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirClassChecker
 import org.jetbrains.kotlin.fir.analysis.checkers.fullyExpandedClassId
 import org.jetbrains.kotlin.fir.declarations.FirClass
+import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.declarations.FirMemberDeclaration
 import org.jetbrains.kotlin.fir.declarations.toAnnotationClassId
 import org.jetbrains.kotlin.fir.declarations.utils.classId
 import org.jetbrains.kotlin.fir.declarations.utils.nameOrSpecialName
@@ -112,11 +115,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
           .annotationsIn(session, classIds.allContributesAnnotationsWithContainers)
           .any { it.toAnnotationClassId(session) in mapContributionAnnotations }
       if (!hasMapContribution) {
-        reporter.reportOn(
-          classMapKey.fir.source ?: declaration.source,
-          metroDiagnostics.MULTIBINDS_ERROR,
-          "`@MapKey` annotations are only allowed on `@ContributesIntoMap` declarations.",
-        )
+        reportUnexpectedMapKey(classMapKey.fir.source ?: declaration.source)
         return
       }
     }
@@ -134,31 +133,7 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
         if (!annotation.isResolved) continue
         val classId = annotation.toAnnotationClassId(session) ?: continue
         if (classId in classIds.allContributesAnnotations) {
-          val scope = annotation.resolvedScopeClassId(session) ?: continue
-
-          // Check if the target looks suspicious
-          // - If it's a `@Scope` annotation class that's prolly not right
-          // - If it's a graph class
-          val scopeClass = scope.toLookupTag().toClassSymbolCompat(session) ?: continue
-          if (scopeClass.classKind == ClassKind.ANNOTATION_CLASS) {
-            scopeClass.annotationsIn(session, classIds.scopeAnnotations).firstOrNull()?.let {
-              reporter.reportOn(
-                annotation.scopeArgument(session)?.source ?: annotation.source,
-                metroDiagnostics.SUSPICIOUS_AGGREGATION_SCOPE,
-                "Suspicious aggregation scope '${scope.diagnosticString}' is a concrete `@Scope` annotation type, and probably not what you meant. Aggregation scopes are usually simple abstract classes like 'dev.zacsweers.metro.AppScope'.",
-              )
-            }
-          } else {
-            for (graphLikeAnno in
-              scopeClass.annotationsIn(session, classIds.graphLikeAnnotations)) {
-              if (graphLikeAnno !is FirAnnotationCall) continue
-              reporter.reportOn(
-                annotation.scopeArgument(session)?.source ?: annotation.source,
-                metroDiagnostics.SUSPICIOUS_AGGREGATION_SCOPE,
-                "Suspicious aggregation scope '${scope.diagnosticString}' appears to be a dependency graph or graph extension and probably not what you meant. Aggregation scopes are usually simple abstract classes like 'dev.zacsweers.metro.AppScope'.",
-              )
-            }
-          }
+          val scope = checkedContributionScope(annotation) ?: continue
 
           val checkIntoSet by memoize {
             checkBindingContribution(
@@ -361,10 +336,8 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
     val explicitBindingType = annotation.resolvedBindingArgument(session)
     val explicitBindingMapKey = explicitBindingType?.annotations?.mapKeyAnnotation(session)
     if (!isMapBinding && explicitBindingMapKey != null) {
-      reporter.reportOn(
+      reportUnexpectedMapKey(
         explicitBindingMapKey.fir.source ?: explicitBindingType.source ?: annotation.source,
-        metroDiagnostics.MULTIBINDS_ERROR,
-        "`@MapKey` annotations are only allowed on `@ContributesIntoMap` declarations.",
       )
       return false
     }
@@ -536,6 +509,61 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
   }
 
   context(context: CheckerContext, reporter: DiagnosticReporter)
+  internal fun checkedContributionScope(annotation: FirAnnotation): ClassId? {
+    val session = context.session
+    val scope = annotation.resolvedScopeClassId(session) ?: return null
+
+    // Check for two common mistakes when choosing an aggregation scope.
+    // - Passing the `@Scope` annotation class itself.
+    // - Passing the graph or graph extension that uses the scope.
+    val scopeClass = scope.toLookupTag().toClassSymbolCompat(session) ?: return null
+    val reason =
+      if (scopeClass.classKind == ClassKind.ANNOTATION_CLASS) {
+        if (!scopeClass.isAnnotatedWithAny(session, session.classIds.scopeAnnotations)) {
+          return scope
+        }
+
+        "is a concrete `@Scope` annotation type, and probably not what you meant"
+      } else {
+        val graphAnnotations =
+          scopeClass.annotationsIn(session, session.classIds.graphLikeAnnotations)
+        if (graphAnnotations.none { it is FirAnnotationCall }) {
+          return scope
+        }
+
+        "appears to be a dependency graph or graph extension and probably not what you meant"
+      }
+
+    reporter.reportOn(
+      annotation.scopeArgument(session)?.source ?: annotation.source,
+      metroDiagnostics.SUSPICIOUS_AGGREGATION_SCOPE,
+      "Suspicious aggregation scope '${scope.diagnosticString}' $reason. Aggregation scopes are usually simple abstract classes like 'dev.zacsweers.metro.AppScope'.",
+    )
+    return scope
+  }
+
+  context(context: CheckerContext, reporter: DiagnosticReporter)
+  internal fun reportUnexpectedMapKey(source: KtSourceElement?) {
+    reporter.reportOn(
+      source,
+      metroDiagnostics.MULTIBINDS_ERROR,
+      "`@MapKey` annotations are only allowed on `@ContributesIntoMap` declarations.",
+    )
+  }
+
+  context(context: CheckerContext, reporter: DiagnosticReporter)
+  internal fun reportDuplicateContribution(
+    annotation: FirAnnotation,
+    existing: FirAnnotation,
+    kind: ContributionKind,
+    scope: ClassId,
+  ) {
+    val message = "Duplicate `@$kind` annotations contributing to scope `${scope.shortClassName}`."
+    reporter.reportOn(annotation.source, metroDiagnostics.AGGREGATION_ERROR, message)
+    reporter.reportOn(existing.source, metroDiagnostics.AGGREGATION_ERROR, message)
+  }
+
+  context(context: CheckerContext, reporter: DiagnosticReporter)
   private inline fun <T : Contribution> addContributionAndCheckForDuplicate(
     session: FirSession,
     contribution: T,
@@ -548,19 +576,8 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
     checkContributionKind(session, kind, annotation, contribution) { onError() }
     val added = collection.add(contribution)
     if (!added) {
-      reporter.reportOn(
-        annotation.source,
-        metroDiagnostics.AGGREGATION_ERROR,
-        "Duplicate `@${kind}` annotations contributing to scope `${scope.shortClassName}`.",
-      )
-
       val existing = collection.first { it == contribution }
-      reporter.reportOn(
-        existing.annotation.source,
-        metroDiagnostics.AGGREGATION_ERROR,
-        "Duplicate `@${kind}` annotations contributing to scope `${scope.shortClassName}`.",
-      )
-
+      reportDuplicateContribution(annotation, existing.annotation, kind, scope)
       onError()
     }
     // Check for non-public contributions
@@ -600,18 +617,18 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
   /**
    * Checks if a contribution has valid visibility. Private is never allowed.
    *
-   * Checks if a contributed class (or any containing class) has non-public effective visibility. If
-   * it does, and the scope is not also non-public, reports a diagnostic based on the configured
-   * severity.
+   * Checks the effective visibility of a contributed function or class, including any containing
+   * classes. For a non-public contribution to a public scope, reports a diagnostic based on the
+   * configured severity.
    *
    * Note: We treat `protected` as non-public for contributions, even though it's technically part
    * of the public API from an inheritance perspective. A protected class can't be accessed from
    * outside its class hierarchy, making it unsuitable for contributions to public scopes.
    */
   context(context: CheckerContext, reporter: DiagnosticReporter)
-  private fun checkContributionVisibility(
+  internal fun checkContributionVisibility(
     session: FirSession,
-    declaration: FirClass,
+    declaration: FirMemberDeclaration,
     annotation: FirAnnotation,
     kind: ContributionKind,
     scope: ClassId,
@@ -649,9 +666,15 @@ internal object AggregationChecker : FirClassChecker(MppCheckerKind.Common) {
 
     val visibilityName = effectiveVisibility.name
 
+    val [target, name] =
+      when (declaration) {
+        is FirClass -> "class" to declaration.classId.asSingleFqName()
+        is FirFunction -> "function" to declaration.symbol.callableId.asSingleFqName()
+        else -> return
+      }
     val message =
-      "`@${annotation.toAnnotationClassId(session)?.shortClassName ?: kind.readableName}`-annotated class ${declaration.classId.asSingleFqName()} is $visibilityName but contributes to a public scope `${scope.shortClassName}`. " +
-        "Consider making the class public or using a non-public scope."
+      "`@${annotation.toAnnotationClassId(session)?.shortClassName ?: kind.readableName}`-annotated $target $name is $visibilityName but contributes to a public scope `${scope.shortClassName}`. " +
+        "Consider making the $target public or using a non-public scope."
 
     val diagnosticFactory =
       when (severity) {

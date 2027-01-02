@@ -277,6 +277,7 @@ tasks.named<KotlinJvmCompile>("compileCompiledLibFixtureKotlin") {
   val options =
     listOf(
       "enable-derived-bindings=true",
+      "enable-top-level-function-injection=true",
       "generate-contribution-hints-in-fir=true",
       "generate-classes-in-ir=true",
       "generate-contribution-providers=true",

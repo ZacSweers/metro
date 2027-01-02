@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.fir.generators.injectedFunctionClassId
 import dev.zacsweers.metro.compiler.metroAnnotations
 import kotlin.properties.ReadOnlyProperty
 import org.jetbrains.kotlin.fir.FirSession
@@ -10,10 +11,15 @@ import org.jetbrains.kotlin.fir.caches.FirCache
 import org.jetbrains.kotlin.fir.caches.firCachesFactory
 import org.jetbrains.kotlin.fir.declarations.FirFile
 import org.jetbrains.kotlin.fir.extensions.FirExtensionSessionComponent
+import org.jetbrains.kotlin.fir.extensions.predicateBasedProvider
 import org.jetbrains.kotlin.fir.resolve.providers.firProvider
+import org.jetbrains.kotlin.fir.resolve.providers.symbolProvider
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassLikeSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirFunctionSymbol
+import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.name.ClassId
 
 /** Shares lookups across Metro's generators and checkers for the lifetime of one FIR session. */
 internal class MetroFirCaches(session: FirSession) : FirExtensionSessionComponent(session) {
@@ -21,6 +27,27 @@ internal class MetroFirCaches(session: FirSession) : FirExtensionSessionComponen
     session.firCachesFactory.createCache { file, _ -> MetroFirTypeResolver.forFile(session, file) }
 
   val typeResolverFactory = MetroFirTypeResolver.createFactory(session)
+
+  // Resolving wrappers while enumerating top-level IDs would re-enter Kotlin's symbol provider.
+  val contributingFunctionClassIds by session.cliCached {
+    if (session.metroFirBuiltIns.options.enableTopLevelFunctionInjection) {
+      session.predicateBasedProvider
+        .getSymbolsByPredicate(session.predicates.functionContributionPredicate)
+        .filterIsInstance<FirNamedFunctionSymbol>()
+        .filter { it.callableId.classId == null }
+        .map { it.injectedFunctionClassId }
+    } else {
+      emptyList()
+    }
+  }
+
+  fun contributingFunctionWrapper(id: ClassId): FirClassSymbol<*>? {
+    val wrapper = session.symbolProvider.getClassLikeSymbolByClassId(id) as? FirClassSymbol<*>
+    return wrapper?.takeIf { it.injectedFunctionSource != null }
+  }
+
+  fun contributingFunctionWrappers(): List<FirClassSymbol<*>> =
+    contributingFunctionClassIds.mapNotNull(::contributingFunctionWrapper)
 
   private val allSessions by lazy { session.allSessions }
 

@@ -41,6 +41,11 @@ internal class ExtensionPredicates(private val classIds: ClassIds, compatContext
   internal val contributesAnnotationPredicate =
     compatContext.matchingClasses(annotated(classIds.allContributesAnnotations.asFqNames()))
 
+  internal val functionContributionPredicate =
+    compatContext.matchingTopLevelFunctions(
+      annotated(classIds.functionContributionAnnotations.asFqNames()),
+    )
+
   internal val contributesBindingLikeAnnotationsPredicate =
     compatContext.matchingClasses(
       annotated(classIds.contributesBindingLikeAnnotationsWithContainers.asFqNames()),

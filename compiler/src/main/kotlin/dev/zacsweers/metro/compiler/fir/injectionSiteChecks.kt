@@ -25,6 +25,7 @@ import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.declarations.DirectDeclarationsAccess
 import org.jetbrains.kotlin.fir.declarations.FirClass
+import org.jetbrains.kotlin.fir.declarations.hasAnnotation
 import org.jetbrains.kotlin.fir.resolve.providers.firProvider
 import org.jetbrains.kotlin.fir.symbols.FirBasedSymbol
 import org.jetbrains.kotlin.fir.types.ConeKotlinType
@@ -218,14 +219,18 @@ internal fun validateInjectionSiteType(
       clazz.usesContributionProviderPath(session)
   ) {
     val fqName = clazz.classId.diagnosticString
-    reporter.reportOn(
-      typeRef.source ?: source,
-      metroDiagnostics.NON_EXPOSED_IMPL_TYPE,
-      "Directly injecting '$fqName' (which has one or more `@Contributes*` annotations) and will not be " +
-        "visible since `generateContributionProviders` is enabled. This is probably a bug! " +
-        "Inject the bound supertype instead, or annotate '$fqName' with `@ExposeImplBinding` " +
-        "to expose the underlying binding.",
-    )
+    val message =
+      if (clazz.hasAnnotation(MetroIds.ClassIds.metroInjectedFunctionClass, session)) {
+        "The generated function wrapper '$fqName' is hidden by `generateContributionProviders`. " +
+          "Inject the collection containing the function result instead."
+      } else {
+        "Directly injecting '$fqName' (which has one or more `@Contributes*` annotations) and will not be " +
+          "visible since `generateContributionProviders` is enabled. This is probably a bug! " +
+          "Inject the bound supertype instead, or annotate '$fqName' with `@ExposeImplBinding` " +
+          "to expose the underlying binding."
+      }
+
+    reporter.reportOn(typeRef.source ?: source, metroDiagnostics.NON_EXPOSED_IMPL_TYPE, message)
   }
 
   if (!isAccessor && (isOptionalBinding || hasDefault)) {

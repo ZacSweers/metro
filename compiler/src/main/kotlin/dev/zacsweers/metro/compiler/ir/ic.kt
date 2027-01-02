@@ -20,6 +20,7 @@ import org.jetbrains.kotlin.ir.declarations.IrOverridableDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.expressions.IrConstructorCall
 import org.jetbrains.kotlin.ir.expressions.IrVararg
+import org.jetbrains.kotlin.ir.util.callableId
 import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.classIdOrFail
 import org.jetbrains.kotlin.ir.util.fileOrNull
@@ -65,6 +66,27 @@ internal fun trackClassMemberChanges(callingDeclaration: IrDeclaration, calleeCl
   trackCallableLookup(callingDeclaration, members)
 }
 
+context(context: IrMetroContext)
+internal fun trackContributionHint(
+  hint: IrSimpleFunction,
+  sourceClass: IrClass,
+  sourceFunction: IrSimpleFunction?,
+  metadataSourceClass: IrClass = sourceClass,
+) {
+  // A change to the contribution must invalidate its hint.
+  // https://github.com/ZacSweers/metro/pull/1349
+  if (sourceFunction != null) {
+    trackCallableLookup(hint, sourceFunction.callableId)
+  } else {
+    trackClassLookup(hint, sourceClass)
+  }
+
+  // Link the files so Kotlin also removes old hints when a scope changes or disappears.
+  // https://github.com/ZacSweers/metro/pull/1637
+  // https://github.com/ZacSweers/metro/issues/1393
+  linkDeclarationsInCompilation(hint.fileOrNull, metadataSourceClass, sourceFunction)
+}
+
 /**
  * This is a hack for IC using the [IcTracker.expectActualTracker] to link the [callingDeclaration]
  * file's compilation to the [calleeDeclaration]. This (ab)uses the expect/actual IC support for
@@ -80,13 +102,19 @@ internal fun linkDeclarationsInCompilation(
   callingDeclaration: IrDeclaration,
   calleeDeclaration: IrClass,
 ) {
-  linkDeclarationsInCompilation(callingDeclaration.fileOrNull, calleeDeclaration)
+  val file = callingDeclaration.fileOrNull ?: return
+  linkDeclarationsInCompilation(file, calleeDeclaration)
 }
 
 context(context: IrMetroContext)
-internal fun linkDeclarationsInCompilation(callingFile: IrFile?, calleeDeclaration: IrClass) {
+private fun linkDeclarationsInCompilation(
+  callingFile: IrFile?,
+  calleeDeclaration: IrClass,
+  sourceFunction: IrSimpleFunction? = calleeDeclaration.contributionSourceFunction(),
+) {
   val actualFile = callingFile?.getIoFile() ?: return
-  val expectedFile = calleeDeclaration.fileOrNull?.getIoFile() ?: return
+  val source = sourceFunction ?: calleeDeclaration
+  val expectedFile = source.fileOrNull?.getIoFile() ?: return
   if (expectedFile == actualFile) {
     return
   }

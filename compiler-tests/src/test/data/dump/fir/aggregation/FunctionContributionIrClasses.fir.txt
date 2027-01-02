@@ -1,0 +1,17 @@
+FILE: FunctionContributionIrClasses.kt
+    @R|dev/zacsweers/metro/ContributesIntoSet|(scope = <getClass>(Q|dev/zacsweers/metro/AppScope|) [evaluated = <getClass>(Q|dev/zacsweers/metro/AppScope|)]) public final fun notesSender(value: R|kotlin/Int|): R|kotlin/String| {
+        ^notesSender R|<local>/value|.R|kotlin/Int.toString|()
+    }
+FILE: /NotesSender.kt
+    @R|dev/zacsweers/metro/Inject|() @R|dev/zacsweers/metro/internal/InjectedFunctionClass|(callableName = String(notesSender)) @R|kotlin/native/HiddenFromObjC|() @R|dev/zacsweers/metro/ContributesIntoSet|(scope = <getClass>(Q|dev/zacsweers/metro/AppScope|) [evaluated = <getClass>(Q|dev/zacsweers/metro/AppScope|)]) public final class NotesSender : R|kotlin/Any| {
+        public final operator fun invoke(): R|kotlin/String|
+
+        @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) public constructor(value: R|dev/zacsweers/metro/Provider<kotlin/Int>|): R|NotesSender| {
+            super<R|kotlin/Any|>()
+        }
+
+    }
+FILE: metro/hints/notesSenderDev_zacsweers_metro_AppScope.kt
+    package metro.hints
+
+    @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) public final fun dev_zacsweers_metro_AppScope(contributed: R|NotesSender|): R|kotlin/Unit|

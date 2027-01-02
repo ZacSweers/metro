@@ -148,8 +148,11 @@ internal fun IrDeclarationWithName.toUnknownLocationContext(
     if (metadataDeclaration.parentClassOrNull?.parent is IrClass) {
       metadataDeclaration.humanReadableDiagnosticMetadata()
     } else {
+      val injectedFunction = (metadataDeclaration as? IrClass)?.injectedFunctionIdOrNull()
       val fullPath =
-        if (metadataDeclaration is IrDeclarationParent) {
+        if (injectedFunction != null) {
+          injectedFunction.asSingleFqName().asString()
+        } else if (metadataDeclaration is IrDeclarationParent) {
           metadataDeclaration.kotlinFqName.asString()
         } else {
           metadataDeclaration.fqNameWhenAvailable?.asString() ?: metadataDeclaration.name.asString()

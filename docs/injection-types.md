@@ -188,7 +188,7 @@ The third option uses the `MembersInjector` runtime interface and generated inje
 
 ## Top-level Function Injection
 
-Top-level function injection is opt-in. Use it for composable functions or standalone applications with a `main` function.
+Top-level function injection is opt-in. Use it for composable functions, standalone applications with a `main` function, or [set and map contributions](aggregation.md#top-level-function-contributions).
 
 ```kotlin
 @Inject
@@ -342,9 +342,10 @@ Top-level function injection is opt-in for three reasons:
 2. IDE support requires enabling a custom registry flag. See [the docs for how to enable IDE support](installation.md#ide-support).
 3. Before Kotlin 2.3.20, generating top-level declarations in FIR isn't compatible with incremental compilation or with non-JVM targets. Kotlin/JS gained incremental compilation support for generated top-level declarations in Kotlin 2.3.21 and Kotlin 2.4.0-Beta2. See [KT-82395](https://youtrack.jetbrains.com/issue/KT-82395).
 
-Enable it in the Gradle DSL:
+Enable it in the Gradle DSL of the module that declares the function.
 
 ```kotlin
+@OptIn(dev.zacsweers.metro.gradle.DelicateMetroGradleApi::class)
 metro {
   enableTopLevelFunctionInjection.set(true)
 }

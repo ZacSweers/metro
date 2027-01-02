@@ -9364,6 +9364,44 @@ class MetroResolutionServiceTest : BasePlatformTestCase() {
     )
   }
 
+  fun testFunctionContributionResolvesQualifiedSetAndMapWithClassContribution() {
+    project.setMetroOptions(
+      "enable-top-level-function-injection" to "true",
+      "contributes-as-inject" to "true",
+      "generate-contribution-providers" to "true",
+    )
+    val file =
+      myFixture.configureMetroFile(
+        """
+        interface Sender
+        class Notes : Sender
+
+        @Named("all") @ContributesIntoSet(AppScope::class)
+        class Email : Sender
+
+        @Named("all") @StringKey("notes")
+        @ContributesIntoSet(AppScope::class, binding = binding<Sender>())
+        @ContributesIntoMap(AppScope::class, binding = binding<@Named("byId") Sender>())
+        fun notesSender(): Notes = Notes()
+
+        @DependencyGraph(AppScope::class)
+        interface Graph {
+          @Named("all") val senders: Set<Sender>
+          @Named("byId") val byId: Map<String, Sender>
+        }
+        """,
+      )
+    val index = project.service<MetroResolutionService>().awaitIndex(file)
+    val declarations = file.declarationsIncludingNested()
+    val set = index.consumerEntryAt(declarations.property("senders"))!!
+    val map = index.consumerEntryAt(declarations.property("byId"))!!
+    val senders = index.resolveConsumer(set).uniformBindings.orEmpty()
+    assertEquals(setOf("Email", "notesSender"), senders.map { it.implementationName }.toSet())
+    val byId = index.resolveConsumer(map).uniformBindings.orEmpty().single()
+    assertEquals(declarations.function("notesSender"), byId.pointer.element)
+    assertTrue(byId.mapKeyValue!!.contains("\"notes\""))
+  }
+
   fun testGeneratedSetContributionProvidersStayAdditive() {
     project.setMetroOptions("generate-contribution-providers" to "true")
     val file =

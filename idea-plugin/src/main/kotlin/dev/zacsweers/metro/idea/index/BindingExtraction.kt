@@ -111,14 +111,34 @@ private fun KaAnnotation.priority(options: MetroOptions, origin: KaSymbolOrigin)
   return intArgument("rank") ?: Int.MIN_VALUE
 }
 
+private fun KaAnnotation.multibindingPriority(
+  options: MetroOptions,
+  origin: KaSymbolOrigin,
+  isMap: Boolean,
+): Int =
+  if (isMap) {
+    priority(options, origin)
+  } else {
+    Int.MIN_VALUE
+  }
+
 /** Kotlin Inject Anvil routes binding contributions with this flag into a set instead. */
 private fun KaAnnotation.isMultibindingContribution(): Boolean {
   return booleanArgument("multibinding")
 }
 
-/** Anvil contributions can suppress the qualifier declared on their implementation class. */
-private fun KaAnnotation.ignoresContributionQualifier(): Boolean {
-  return booleanArgument("ignoreQualifier")
+/** Anvil contributions can suppress the qualifier on the bound type or declaration. */
+private fun KaSession.contributionQualifier(
+  annotation: KaAnnotation,
+  boundType: KaAnnotated?,
+  qualifier: KaAnnotationSnapshot?,
+  options: MetroOptions,
+): KaAnnotationSnapshot? {
+  if (annotation.booleanArgument("ignoreQualifier")) {
+    return null
+  }
+
+  return boundType?.let { qualifierAnnotation(it, options) } ?: qualifier
 }
 
 private fun KaAnnotation.booleanArgument(name: String): Boolean {
@@ -323,12 +343,21 @@ private fun KaSession.mapKeyInfo(
   annotation: KaAnnotation,
   options: MetroOptions,
   implicitClassId: ClassId? = null,
+  requireExplicitClassKey: Boolean = false,
 ): KaMapKey? {
   val classId = annotation.classId ?: return null
   val annotationClass = findClass(classId) as? KaNamedClassSymbol ?: return null
   val mapKeyMeta =
     annotationClass.annotations.firstOrNull { it.classId in options.mapKeyAnnotations }
       ?: return null
+  if (requireExplicitClassKey && mapKeyMeta.booleanArgument("implicitClassKey")) {
+    val value = annotation.arguments.singleOrNull()?.expression ?: return null
+    val explicitClass = classLiteralClassId(value) ?: return null
+    if (explicitClass == StandardClassIds.Nothing) {
+      return null
+    }
+  }
+
   val unwrapValue =
     mapKeyMeta.arguments
       .firstOrNull { it.name.asString() == "unwrapValue" }
@@ -355,11 +384,9 @@ private fun KaAnnotationSnapshot.resolveImplicitClassKey(
 ): KaAnnotationSnapshot {
   if (implicitClassId == null) return this
 
-  val usesImplicitClassKey =
-    mapKeyMeta.arguments
-      .firstOrNull { it.name.asString() == "implicitClassKey" }
-      ?.let { (it.expression as? KaAnnotationValue.ConstantValue)?.value?.value } == true
-  if (!usesImplicitClassKey) return this
+  if (!mapKeyMeta.booleanArgument("implicitClassKey")) {
+    return this
+  }
 
   val valueArgument = arguments.firstOrNull { it.first.asString() == "value" }
   val existingClassReference = valueArgument?.second as? KaAnnotationValueSnapshot.KClassRef
@@ -753,6 +780,90 @@ private fun KtParameter.instanceBindingData(
     CallableParameterView(symbol, symbol.returnType).instanceBindingData(this, options)
   }
 
+private fun generatedContribution(
+  elementKey: KaTypeKey,
+  originClassId: ClassId?,
+  scopes: Set<ClassId>,
+  mapKey: KaMapKey?,
+): MultibindingContribution? {
+  val origin = originClassId ?: return null
+  val scope = scopes.singleOrNull() ?: return null
+  val bindingId =
+    if (mapKey != null) {
+      createMapBindingId(mapKey.keyType, elementKey)
+    } else {
+      elementKey.computeMultibindingId()
+    }
+  val elementId = generatedMultibindingElementId(origin, scope, mapKey?.annotationIdentity)
+  return MultibindingContribution(bindingId, elementId)
+}
+
+/** The generated provider calls the function directly in both contribution modes. */
+internal fun KaSession.functionContributionData(
+  function: KtNamedFunction,
+  symbol: KaNamedFunctionSymbol,
+  wrapperId: ClassId,
+  dependencies: List<KaContextualTypeKey>,
+  qualifier: KaAnnotationSnapshot?,
+  options: MetroOptions,
+): List<BindingData> = buildList {
+  fun isMapKey(annotation: KaAnnotation): Boolean {
+    val id = annotation.classId ?: return false
+    return findClass(id)?.hasAnyAnnotation(options.mapKeyAnnotations) == true
+  }
+
+  val returnType = symbol.returnType
+  if ((returnType as? KaAnnotated)?.annotations?.any(::isMapKey) == true) {
+    return@buildList
+  }
+
+  for ((index, annotation = value) in symbol.annotations.withIndex()) {
+    checkCanceledEvery(index)
+    if (annotation.classId !in options.functionContributionAnnotations) {
+      continue
+    }
+
+    val isMap = annotation.classId == MetroClassIds.contributesIntoMap
+    val explicit = explicitContributedBoundType(function, annotation)
+    val boundType = explicit ?: returnType
+    val annotatedType = boundType as? KaAnnotated
+    val boundQualifier = contributionQualifier(annotation, annotatedType, qualifier, options)
+    val elementType = unannotatedBoundType(boundType)
+    val elementKey = typeKey(elementType, boundQualifier)
+    val mapKey =
+      if (isMap) {
+        val annotations = symbol.annotations + (explicit as? KaAnnotated)?.annotations.orEmpty()
+
+        // An implicit class key still counts toward the one-key limit.
+        val key = annotations.singleOrNull(::isMapKey) ?: continue
+        mapKeyInfo(key, options, requireExplicitClassKey = true) ?: continue
+      } else {
+        null
+      }
+
+    val canonicalKey = contextualTypeKey(elementType, boundQualifier, options).typeKey
+    val scopes = annotationScopeKeys(annotation)
+    val contribution = generatedContribution(canonicalKey, wrapperId, scopes, mapKey) ?: continue
+    add(
+      BindingData(
+        key = elementKey,
+        kind = BindingData.Kind.PROVIDED,
+        scope = null,
+        implementationName = function.name,
+        multibindingContribution = contribution,
+        originClassId = wrapperId,
+        replaces = classListArgument(annotation, "replaces").toSet(),
+        contributionScopes = scopes,
+        priority = annotation.multibindingPriority(options, symbol.origin, isMap),
+        dependencies = dependencies,
+        isSuspend = symbol.isSuspend,
+        mapKey = mapKey,
+        isClassContribution = true,
+      ),
+    )
+  }
+}
+
 private fun KtClassOrObject.classBindingData(
   session: KaSession,
   options: MetroOptions,
@@ -827,15 +938,9 @@ private fun KtClassOrObject.classBindingData(
 
       val boundType = contributedBoundType(ktClass, classSymbol, annotation) ?: continue
       val annotatedBoundType = boundType as? KaAnnotated
-      val boundTypeQualifier = annotatedBoundType?.let { qualifierAnnotation(it, options) }
-      val contributionQualifier =
-        if (annotation.ignoresContributionQualifier()) {
-          null
-        } else {
-          boundTypeQualifier ?: qualifier
-        }
+      val boundQualifier = contributionQualifier(annotation, annotatedBoundType, qualifier, options)
       val elementType = unannotatedBoundType(boundType)
-      val elementKey = typeKey(elementType, contributionQualifier)
+      val elementKey = typeKey(elementType, boundQualifier)
       val contributionScopes = annotationScopeKeys(annotation)
       val replaces = classListArgument(annotation, "replaces").toSet()
       val bindingKind =
@@ -860,20 +965,8 @@ private fun KtClassOrObject.classBindingData(
         } else {
           classMapKeyInfo
         }
-      val isKeyedCustomSetContribution = isCustomSetContribution && classMapKeyInfo != null
-      val isMapContribution = isMapAnnotation || isKeyedCustomSetContribution
-
-      fun contribution(bindingId: String): MultibindingContribution? {
-        val origin = originClassId ?: return null
-        val targetScope = contributionScopes.singleOrNull() ?: return null
-        val elementId =
-          generatedMultibindingElementId(
-            origin,
-            targetScope,
-            contributionMapKeyInfo?.annotationIdentity,
-          )
-        return MultibindingContribution(bindingId, elementId)
-      }
+      val isMapContribution = isMapAnnotation || contributionMapKeyInfo != null
+      val isSetContribution = classId in intoSetIds || isMultibindingBindingContribution
 
       when {
         isBindingAnnotation && !isMultibindingBindingContribution -> {
@@ -901,8 +994,21 @@ private fun KtClassOrObject.classBindingData(
             )
         }
 
-        isMapContribution -> {
-          val mapKeyInfo = contributionMapKeyInfo ?: continue
+        isMapContribution || isSetContribution -> {
+          if (isMapContribution && contributionMapKeyInfo == null) {
+            continue
+          }
+
+          val contribution =
+            generatedContribution(
+              elementKey,
+              originClassId,
+              contributionScopes,
+              contributionMapKeyInfo,
+            ) ?: continue
+          val priority =
+            annotation.multibindingPriority(options, classSymbol.origin, isMapContribution)
+
           result +=
             BindingData(
               key = elementKey,
@@ -910,36 +1016,17 @@ private fun KtClassOrObject.classBindingData(
               scope = scope,
               implementationName = ktClass.name,
               consumedKey = consumedKey,
-              multibindingContribution =
-                contribution(createMapBindingId(mapKeyInfo.keyType, elementKey)) ?: continue,
+              multibindingContribution = contribution,
               originClassId = originClassId,
               replaces = replaces,
               contributionScopes = contributionScopes,
-              priority = annotation.priority(options, classSymbol.origin),
+              priority = priority,
               dependencies = providerDependencies,
               memberInjectionOwnerIds = memberInjectionOwnerIds,
-              mapKey = mapKeyInfo,
+              mapKey = contributionMapKeyInfo,
               isClassContribution = true,
             )
         }
-
-        classId in intoSetIds || isMultibindingBindingContribution ->
-          result +=
-            BindingData(
-              key = elementKey,
-              kind = bindingKind,
-              scope = scope,
-              implementationName = ktClass.name,
-              consumedKey = consumedKey,
-              multibindingContribution =
-                contribution(elementKey.computeMultibindingId()) ?: continue,
-              originClassId = originClassId,
-              replaces = replaces,
-              contributionScopes = contributionScopes,
-              dependencies = providerDependencies,
-              memberInjectionOwnerIds = memberInjectionOwnerIds,
-              isClassContribution = true,
-            )
       }
     }
     result
@@ -955,6 +1042,19 @@ private fun KaSession.contributedBoundType(
   classSymbol: KaNamedClassSymbol,
   annotation: KaAnnotation,
 ): KaType? {
+  explicitContributedBoundType(ktClass, annotation)?.let {
+    return it
+  }
+  return when (val resolution = implicitContributedBoundType(classSymbol)) {
+    is BoundTypeResolution.Resolved -> resolution.type
+    else -> null
+  }
+}
+
+private fun KaSession.explicitContributedBoundType(
+  declaration: KtDeclaration,
+  annotation: KaAnnotation,
+): KaType? {
   // Anvil interop: boundType is a KClass argument, available structurally even from binaries
   val anvilBoundType =
     annotation.arguments
@@ -967,7 +1067,7 @@ private fun KaSession.contributedBoundType(
   // KaAnnotation.psi is null, but the decompiled class renders its annotation entries.
   val entryPsi =
     annotation.psi as? KtAnnotationEntry
-      ?: ktClass.annotationEntries.firstOrNull {
+      ?: declaration.annotationEntries.firstOrNull {
         it.shortName == annotation.classId?.shortClassName
       }
   val explicitTypeRef =
@@ -979,13 +1079,7 @@ private fun KaSession.contributedBoundType(
         null
       }
     }
-  if (explicitTypeRef != null) {
-    return explicitTypeRef.type
-  }
-  return when (val resolution = implicitContributedBoundType(classSymbol)) {
-    is BoundTypeResolution.Resolved -> resolution.type
-    else -> null
-  }
+  return explicitTypeRef?.type
 }
 
 /** Keeps contribution indexing and source actions on the same implicit bound-type decision. */

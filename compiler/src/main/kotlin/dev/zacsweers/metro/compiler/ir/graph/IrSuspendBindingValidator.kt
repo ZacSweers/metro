@@ -294,10 +294,9 @@ internal class IrSuspendBindingValidator(
     }
     if (path.sourceIsSuspend) {
       val source = bindings[path.sourceKey]
-      val sourceFunction = (source as? Provided)?.providerFactory?.function
-      if (source != null && sourceFunction != null) {
+      if (source is Provided) {
         // The source function is already suspend, so its providedAt entry needs no annotation.
-        result += IrBindingStack.Entry.providedAt(source.contextualTypeKey, sourceFunction)
+        result += IrBindingStack.Entry.providedAt(source)
       }
     }
     return result

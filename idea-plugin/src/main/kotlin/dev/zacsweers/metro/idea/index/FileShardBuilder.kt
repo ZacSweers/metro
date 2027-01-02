@@ -156,7 +156,8 @@ internal class FileShardBuilder(
       trace.stage("source.file.imports") {
         file.explicitAnnotationImports(sweepAnnotationIds(options))
       }
-    val injectIds = options.allInjectAnnotations + options.topLevelFunctionInjectAnnotations
+    val injectIds =
+      options.allInjectAnnotations + options.effectiveTopLevelFunctionInjectAnnotations
     val graphIds = options.dependencyGraphAnnotations + options.graphExtensionAnnotations
 
     trace.stage("source.file.annotationScan") {
@@ -489,8 +490,8 @@ internal class FileShardBuilder(
         analyze(declaration) {
           val symbol = declaration.symbol as? KaNamedFunctionSymbol ?: return@analyze
           val injectAnnotations =
-            if (declaration.isTopLevel && options.functionInjectAnnotationsOverride != null) {
-              options.topLevelFunctionInjectAnnotations
+            if (declaration.isTopLevel) {
+              options.effectiveTopLevelFunctionInjectAnnotations
             } else {
               options.allInjectAnnotations
             }
@@ -528,31 +529,108 @@ internal class FileShardBuilder(
   ) {
     val name = function.name?.capitalizeUS() ?: return
     val classId = ClassId(function.containingKtFile.packageFqName, Name.identifier(name))
-    val snapshot =
-      KaTypeSnapshot(
-        classId.asSingleFqName().asString(),
-        name,
-        classId,
-        TypeIdentity.Class(classId.asString()),
-      )
-    val typeKey = KaTypeKey(snapshot)
-    val dependencies =
-      symbol.valueParameters
-        .onEach { checkCanceled() }
-        .filterNot { it.hasAnyAnnotation(options.assistedAnnotations) }
-        .map { dependencyKey(it, options) }
-    bindings +=
-      KaBinding.ConstructorInjected(
-        pointer = ptr(function),
-        typeKey = typeKey,
-        scope = scopeAnnotation(symbol, options),
-        implementationName = name,
-        originClassId = classId,
-        constructorDependencies = dependencies,
-      )
+    val isContribution = symbol.hasAnyAnnotation(options.functionContributionAnnotations)
+    val contextParameters = symbol.bindingContextParameters()
+    val parameters = contextParameters + symbol.valueParameters
+    val inputs = parameters.filterNot { it.hasAnyAnnotation(options.assistedAnnotations) }
+    val scope = scopeAnnotation(symbol, options)
+    if (isContribution) {
+      val unsupportedInputs = inputs.size != parameters.size || symbol.typeParameters.isNotEmpty()
+      if (unsupportedInputs || function.hasModifier(KtTokens.PRIVATE_KEYWORD)) {
+        return
+      }
+
+      if (symbol.receiverParameter != null || scope != null) {
+        return
+      }
+
+      if (symbol.annotations.any { it.classId == MetroClassIds.composable }) {
+        return
+      }
+
+      // A suspend set invalidates the function even when it also contributes to a map.
+      if (symbol.isSuspend) {
+        val contributesSet = symbol.hasAnyAnnotation(options.functionSetContributionAnnotations)
+        if (contributesSet || !options.enableSuspendProviders) {
+          return
+        }
+      }
+    }
+
+    recordAnnotationDependencies(symbol, function)
+    val dependencies = inputs.map {
+      checkCanceled()
+      dependencyKey(it, options, cacheDependencies::add)
+    }
+    val pointer = ptr(function)
+    val qualifier = qualifierAnnotation(symbol, options)
+    val hasWrapper = !isContribution || !options.generateContributionProviders
+    if (hasWrapper) {
+      val snapshot =
+        KaTypeSnapshot(
+          classId.asSingleFqName().asString(),
+          name,
+          classId,
+          TypeIdentity.Class(classId.asString()),
+        )
+      bindings +=
+        KaBinding.ConstructorInjected(
+          pointer = pointer,
+          typeKey = KaTypeKey(snapshot, qualifier),
+          scope = scope,
+          implementationName = name,
+          originClassId = classId,
+          constructorDependencies = dependencies,
+        )
+    }
+
+    val entries =
+      if (isContribution) {
+        functionContributionData(function, symbol, classId, dependencies, qualifier, options)
+      } else {
+        emptyList()
+      }
+
+    // An incomplete map entry can still leave an injectable wrapper with dependencies.
+    if (entries.isEmpty() && !hasWrapper) {
+      return
+    }
+
+    val contributionScopes = entries.flatMapToSet { it.contributionScopes }
+    if (entries.isNotEmpty()) {
+      contributions +=
+        ContributionEntry(
+          pointer,
+          contributionScopes,
+          classId,
+          replacementsByScope = symbol.replacementsByScope(options),
+        )
+
+      for (entry in entries) {
+        bindings += entry.toKaBinding(pointer)
+      }
+    }
+
+    for (parameter in contextParameters) {
+      checkCanceled()
+      val source = parameter.psi as? KtElement ?: continue
+      if (parameter in inputs) {
+        addConsumer(
+          source,
+          parameter,
+          originClassId = classId,
+          contributionScopes = contributionScopes,
+        )
+      }
+    }
+
     for (parameter in function.valueParameters) {
       checkCanceled()
-      addParameterConsumer(parameter, originClassId = classId)
+      addParameterConsumer(
+        parameter,
+        originClassId = classId,
+        contributionScopes = contributionScopes,
+      )
     }
   }
 

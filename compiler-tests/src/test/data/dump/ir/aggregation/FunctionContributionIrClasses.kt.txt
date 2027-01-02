@@ -1,0 +1,110 @@
+// FILE: FunctionContributionIrClasses.kt
+
+@ContributesIntoSet(scope = AppScope::class)
+fun notesSender(value: Int): String {
+  return value.toString()
+}
+
+// FILE: FunctionContributionIrClasses.kt
+@file:JvmName(name = "NotesSenderDev_zacsweers_metro_AppScopeKt")
+package metro.hints
+
+@Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+fun dev_zacsweers_metro_AppScope(contributed: NotesSender) {
+  return error(message = "Never called")
+}
+
+// FILE: NotesSender.kt
+
+@Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+abstract class NotesSenderContributions {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroContribution(scope = AppScope::class)
+  @BindingContainer
+  @ContributesTo(scope = AppScope::class)
+  @Origin(value = NotesSender::class, context = "contribution_provider")
+  object ToAppScope {
+    @CallableMetadata(callableName = "provideIntoSetNotesSender", propertyName = "", startOffset = -1, endOffset = -1, newInstanceName = "provideIntoSetNotesSender")
+    class ProvideIntoSetNotesSenderMetroFactory : Factory<String> {
+      private /* final field */ val value: Provider<Int> = value
+      companion object Companion {
+        constructor() /* primary */ {
+          super/*Any*/()
+          /* <init>() */
+
+        }
+
+        @HiddenFromObjC
+        @JvmStatic
+        @JsStatic
+        fun create(value: Provider<Int>): ProvideIntoSetNotesSenderMetroFactory {
+          return ProvideIntoSetNotesSenderMetroFactory(value = value)
+        }
+
+        @HiddenFromObjC
+        @JvmStatic
+        @JsStatic
+        fun provideIntoSetNotesSender(value: Int): String {
+          return provideIntoSetNotesSender(value = value)
+        }
+
+      }
+
+      @HiddenFromObjC
+      private constructor(value: Provider<Int>) /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @IntoSet
+      @ComptimeOnly
+      @HiddenFromObjC
+      fun declarationMirror(value: Int): String {
+        return error(message = "Never called")
+      }
+
+      @HiddenFromObjC
+      override operator fun invoke(): String {
+        return ProvideIntoSetNotesSenderMetroFactory/* companion */.provideIntoSetNotesSender(value = <this>.#value.invoke())
+      }
+
+    }
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @Provides
+    @IntoSet
+    @JvmStatic
+    @JsStatic
+    fun provideIntoSetNotesSender(value: Int): String {
+      return notesSender(value = value)
+    }
+
+  }
+
+}
+
+@Inject
+@InjectedFunctionClass(callableName = "notesSender")
+@HiddenFromObjC
+@ContributesIntoSet(scope = AppScope::class)
+class NotesSender {
+  private /* final field */ val value: Provider<Int> = value
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  constructor(value: Provider<Int>) /* primary */ {
+    super/*Any*/()
+    /* <init>() */
+
+  }
+
+  operator fun invoke(): String {
+    return notesSender(value = <this>.#value.invoke())
+  }
+
+}
+

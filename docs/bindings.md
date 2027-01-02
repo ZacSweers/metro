@@ -164,7 +164,7 @@ interface MapMultibinding {
 ```
 
 !!! idea
-    Metro infers class-based map key values, such as `@ClassKey`, on classes and `@Binds` declarations.
+    Metro infers class-based map key values, such as `@ClassKey`, on classes and `@Binds` declarations. On a [contributed top-level function](aggregation.md#top-level-function-contributions), specify the class explicitly, as in `@ClassKey(DiskCache::class)`.
 
 Declare a multibinding explicitly with an `@Multibinds` accessor property or function. Metro implements the accessor. Use this when the collection may be empty.
 

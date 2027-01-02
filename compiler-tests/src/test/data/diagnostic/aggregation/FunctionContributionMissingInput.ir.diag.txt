@@ -1,0 +1,12 @@
+/FunctionContributionMissingInput.kt:9:17: error: [Metro/MissingBinding] No binding found for NoteApi
+
+  Graph.senders -> Set<String> -> Set<String> -> NoteApi
+
+  trace (in Graph):
+      NoteApi is injected at notesSender(…, api)
+      Set<String> is a defined multibinding
+      Set<String> is requested at Graph.senders
+
+  help: ensure NoteApi has an @Inject constructor or is provided by an @Provides or @Binds
+        declaration visible to Graph
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#missingbinding

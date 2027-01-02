@@ -1,0 +1,1 @@
+/FunctionContributionAssistedUnderscore.kt:9:19: error: Contributed functions cannot have `@Assisted` parameters.

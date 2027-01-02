@@ -1,0 +1,1 @@
+/FunctionContributionMapSuspendMixed.kt:10:13: error: Suspend functions cannot contribute to sets.

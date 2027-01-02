@@ -21,6 +21,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 
 ### Enhancements
 
+- **[core]** Injected top-level functions now support [`@ContributesIntoSet` and `@ContributesIntoMap`](docs/aggregation.md#top-level-function-contributions).
 - **[Compiler]** Graph metadata JSON now omits empty roots and extensions, zero counters, and optional fields that match their defaults. Scripts that read the JSON directly should treat missing counters as zero.
 - **[Compiler]** Metro now respects Kotlin's `-Xheader-mode` and `JVMConfigurationKeys.SKIP_BODIES`. It defers binding graph validation to full compilation and warns when a FIR-only header may be missing generated declarations.
 - **[FIR]** FIR contribution hints skip the `@GraphExtension` scan on unrelated edits unless a Metro extension or a Kotlin plugin other than serialization registers a declaration generator.

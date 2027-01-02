@@ -1,0 +1,15 @@
+/FunctionContributionDeclarations.kt:10:7: error: Only top-level functions can contribute to multibindings.
+
+/FunctionContributionDeclarations.kt:14:13: error: Contributed functions cannot be private.
+
+/FunctionContributionDeclarations.kt:18:7: error: Only top-level functions can contribute to multibindings.
+
+/FunctionContributionDeclarations.kt:24:24: error: Contributed functions cannot have `@Assisted` parameters.
+
+/FunctionContributionDeclarations.kt:27:19: error: Contributed functions cannot have `@Assisted` parameters.
+
+/FunctionContributionDeclarations.kt:31:5: error: Injected functions cannot have receiver parameters.
+
+/FunctionContributionDeclarations.kt:34:9: error: Functions with type parameters cannot contribute to multibindings.
+
+/FunctionContributionDeclarations.kt:37:1: error: Injected functions are stateless and should not be scoped.

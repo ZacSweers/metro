@@ -1,0 +1,3 @@
+/FunctionContributionSuspend.kt:8:13: error: Suspend functions cannot contribute to sets.
+
+/FunctionContributionSuspend.kt:12:13: error: Suspend provider support is disabled. Enable the `enable-suspend-providers` compiler option or set `metro.enableSuspendProviders` to true.

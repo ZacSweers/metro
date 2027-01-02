@@ -863,6 +863,9 @@ internal fun generateStubCreatorFunctions(
   // Companion-block helpers can share a name with instance members of the factory class.
   if (creatorClass.functions.none { it.isStaticIsh && it.name.asString() == callableName }) {
     creatorClass.addFunction(callableName, returnType, isStatic = isStaticHelper).apply {
+      // Compose rewrites the signatures of external stubs at their call sites.
+      origin = Origins.FirstParty.IR_EXTERNAL_DECLARATION_STUB
+
       val [_, typeRemapper] =
         copyFactoryTypeParameters(sourceClass, sourceFunction.typeParameters, keepReified = false)
       this.returnType = typeRemapper.remapType(returnType)

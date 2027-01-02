@@ -40,6 +40,7 @@ import org.jetbrains.kotlin.ir.util.classId
 import org.jetbrains.kotlin.ir.util.fileOrNull
 import org.jetbrains.kotlin.ir.util.isFromJava
 import org.jetbrains.kotlin.ir.util.kotlinFqName
+import org.jetbrains.kotlin.ir.util.nonDispatchParameters
 import org.jetbrains.kotlin.ir.util.parentAsClass
 import org.jetbrains.kotlin.ir.util.primaryConstructor
 import org.jetbrains.kotlin.name.FqName
@@ -212,6 +213,7 @@ internal interface IrBindingStack :
         displayTypeKey: IrTypeKey = contextKey.typeKey,
         isSynthetic: Boolean = false,
         isSignatureFunction: Boolean = false,
+        contributionFunctionName: FqName? = null,
         diagnosticNotes: List<Note> = emptyList(),
       ): Entry {
         return Entry(
@@ -248,9 +250,10 @@ internal interface IrBindingStack :
                 } else {
                   functionToUse.parent
                 }
-              val targetFqName = parentClassToReport.kotlinFqName
+              val targetFqName = contributionFunctionName ?: parentClassToReport.kotlinFqName
               val middle =
                 when {
+                  contributionFunctionName != null -> ""
                   functionToUse is IrConstructor -> ""
                   treatAsConstructor -> ""
                   functionToUse.isPropertyAccessor ->
@@ -307,23 +310,32 @@ internal interface IrBindingStack :
       kotlin.Int is provided at
             [com.slack.circuit.star.ExampleGraph] provideInt(...): kotlin.Int
       */
-      fun providedAt(
-        contextualTypeKey: IrContextualTypeKey,
-        function: IrFunction,
-        displayTypeKey: IrTypeKey = contextualTypeKey.typeKey,
-      ): Entry {
+      fun providedAt(binding: IrBinding.Provided): Entry {
+        val function = binding.contributionFunction ?: binding.providerFactory.function
         return Entry(
-          contextKey = contextualTypeKey,
-          displayTypeKey = displayTypeKey,
+          contextKey = binding.contextualTypeKey,
           usage = "is provided at",
           graphContext = null,
           declaration = function,
           graphContextProvider = {
-            val targetFqName = function.parent.kotlinFqName
-            val middle = if (function is IrConstructor) "" else ".${function.name.asString()}"
             val suspendPrefix =
-              if (function is IrSimpleFunction && function.isSuspend) "suspend " else ""
-            "$suspendPrefix$targetFqName$middle(…)"
+              if (function.isSuspend) {
+                "suspend "
+              } else {
+                ""
+              }
+            val name = binding.contributionFunctionName
+            if (name != null) {
+              val arguments =
+                if (function.nonDispatchParameters.isEmpty()) {
+                  "()"
+                } else {
+                  "(…)"
+                }
+              "$suspendPrefix$name$arguments"
+            } else {
+              "$suspendPrefix${function.parent.kotlinFqName}.${function.name.asString()}(…)"
+            }
           },
         )
       }
@@ -602,15 +614,31 @@ internal fun bindingStackEntryForDependency(
       )
     }
     is Provided -> {
-      // For contribution provider bindings, use the origin class constructor for the
-      // diagnostic trace instead of the generated provides function
-      val originConstructor = callingBinding.originClass?.primaryConstructor
+      val source = callingBinding.contributionFunction
+      val parameter = callingBinding.parameterFor(contextKey)
+
+      // The generated provider flattens context and value parameters in source order.
+      val sourceParameter = source?.let { function ->
+        val index =
+          callingBinding.parameters.nonDispatchParameters.indexOfFirst { it.ir == parameter }
+        function.parameters.getOrNull(index)
+      }
+
+      // Point the diagnostic trace at the original constructor or function when it's available.
+      val functionName = callingBinding.contributionFunctionName
+      val original =
+        if (functionName != null) {
+          source
+        } else {
+          callingBinding.originClass?.primaryConstructor
+        }
       Entry.injectedAt(
         contextKey,
-        originConstructor ?: callingBinding.providerFactory.function,
-        callingBinding.parameterFor(contextKey),
+        original ?: callingBinding.providerFactory.function,
+        sourceParameter ?: parameter,
         displayTypeKey = targetKey,
         isSignatureFunction = false,
+        contributionFunctionName = functionName,
         diagnosticNotes = callingBinding.diagnosticNotes,
       )
     }

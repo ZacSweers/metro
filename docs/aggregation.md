@@ -317,6 +317,37 @@ class CompositeCacheAlternate(private val caches: Map<String, () -> Cache>) {
 
 `contributesAsInject` is enabled by default. When enabled, it treats `@ContributesIntoSet` and `@ContributesIntoMap` types as implicitly injected. Disable it to require explicit `@Inject` annotations.
 
+### Top-level function contributions
+
+You can also annotate an [injected top-level function](injection-types.md#top-level-function-injection) with `@ContributesIntoSet` or `@ContributesIntoMap` to contribute its return value.
+
+Suppose a library provides `DiskCache`, an implementation of `Cache`. You want to clear all disk caches on logout and look up individual caches by name.
+
+```kotlin
+@ContributesIntoSet(AppScope::class)
+@ContributesIntoMap(AppScope::class, binding = binding<Cache>())
+@StringKey("disk")
+internal fun provideDiskCache(fileSystem: FileSystem): DiskCache = DiskCache(fileSystem)
+
+@DependencyGraph(AppScope::class)
+interface AppGraph {
+  val diskCaches: Set<DiskCache>
+  val caches: Map<String, Cache>
+}
+```
+
+Metro uses `DiskCache` as the set element type because it's the function's return type. Specifying `binding<Cache>()` lets the map include other `Cache` implementations alongside `"disk"`.
+
+Put the map key on the function or on the `binding` type argument. For `@ClassKey` and custom keys with `implicitClassKey = true`, specify the class explicitly, as in `@ClassKey(DiskCache::class)`.
+
+Only map contributions support [suspend providers](coroutines.md). For a `suspend` function bound to `Cache` with a string key, request `Map<String, suspend () -> Cache>`.
+
+Metro generates a callable class named `ProvideDiskCache` for `provideDiskCache`. Use `excludes = [ProvideDiskCache::class]` on a graph or `replaces = [ProvideDiskCache::class]` on another contribution to remove its contributions from a scope.
+
+By default, only graphs in the same module or a friend module can use contributions from an `internal` function. Enabling [`generateContributionProviders`](#generatecontributionproviders) in the declaring module exposes those contributions to other modules and hides `ProvideDiskCache` from direct injection.
+
+Contributed functions can't be scoped, use `@Assisted` parameters, or declare type parameters or an extension receiver. They don't support `@Composable` or `@ExposeImplBinding`.
+
 ## Contributing Binding Containers
 
 Binding containers (see [Binding Containers](dependency-graphs.md#binding-containers)) can also be contributed to scopes via `@ContributesTo`:

@@ -1,0 +1,11 @@
+/FunctionContributionMapImplicitKeys.kt:12:1: error: Contributed functions require an explicit class key value.
+
+/FunctionContributionMapImplicitKeys.kt:16:46: error: Contributed functions require an explicit class key value.
+
+/FunctionContributionMapImplicitKeys.kt:19:1: error: Contributed functions require an explicit class key value.
+
+/FunctionContributionMapImplicitKeys.kt:23:46: error: Contributed functions require an explicit class key value.
+
+/FunctionContributionMapImplicitKeys.kt:26:11: error: `Nothing::class` is a reserved "unset" sentinel value for implicit class keys and cannot be used as an explicit map key value.
+
+/FunctionContributionMapImplicitKeys.kt:30:64: error: `Nothing::class` is a reserved "unset" sentinel value for implicit class keys and cannot be used as an explicit map key value.

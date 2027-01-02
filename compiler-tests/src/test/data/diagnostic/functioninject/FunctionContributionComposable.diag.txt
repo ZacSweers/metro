@@ -1,0 +1,1 @@
+/Main.kt:23:5: error: Composable functions cannot contribute to multibindings.

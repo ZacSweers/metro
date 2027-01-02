@@ -3,9 +3,12 @@
 package dev.zacsweers.metro.compiler.fir
 
 import dev.zacsweers.metro.compiler.MetroIds
+import dev.zacsweers.metro.compiler.NameAllocator
 import dev.zacsweers.metro.compiler.generatedContextParameterName
 import dev.zacsweers.metro.compiler.letIf
 import dev.zacsweers.metro.compiler.memoize
+import dev.zacsweers.metro.compiler.newName
+import dev.zacsweers.metro.compiler.reserveName
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.declarations.FirResolvePhase
 import org.jetbrains.kotlin.fir.resolve.isContextParameter
@@ -14,6 +17,25 @@ import org.jetbrains.kotlin.fir.types.classId
 import org.jetbrains.kotlin.name.ClassId
 import org.jetbrains.kotlin.name.Name
 import org.jetbrains.kotlin.name.SpecialNames.UNDERSCORE_FOR_UNUSED_VAR
+
+/** Reserve explicit names before naming unnamed context parameters in source order. */
+internal class FunctionInputNames(inputs: List<FirCallableSymbol<*>>) {
+  private val names = NameAllocator(preallocateKeywords = false)
+
+  init {
+    for (input in inputs) {
+      names.reserveName(input.name)
+    }
+  }
+
+  fun allocate(input: MetroFirValueParameter): Name {
+    return if (input.symbol.name == UNDERSCORE_FOR_UNUSED_VAR) {
+      names.newName(input.name)
+    } else {
+      input.name
+    }
+  }
+}
 
 internal interface MetroFirValueParameter {
   val symbol: FirCallableSymbol<*>

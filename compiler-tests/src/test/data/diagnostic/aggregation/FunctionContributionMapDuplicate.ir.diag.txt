@@ -1,0 +1,16 @@
+/FunctionContributionMapDuplicate.kt:17:7: error: [Metro/DuplicateMapKeys] Duplicate map keys found for multibinding Map<String, String>
+
+  The following bindings contribute the same map key '@dev.zacsweers.metro.StringKey("same")'
+      FunctionContributionMapDuplicate.kt:9:1
+        firstValue contributes a binding of kotlin.String
+
+      FunctionContributionMapDuplicate.kt:13:1
+        secondValue contributes a binding of kotlin.String
+
+  trace (in Graph):
+      Map<String, String> is requested at Graph.values
+
+  note: These bindings use @dev.zacsweers.metro.StringKey("same") with unwrapValue = true. Metro
+        uses the value inside each annotation as the map key, and those values are equal.
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#duplicatemapkeys
+

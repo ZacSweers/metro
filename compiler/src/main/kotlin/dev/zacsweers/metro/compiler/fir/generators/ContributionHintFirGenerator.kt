@@ -67,7 +67,8 @@ internal class ContributionHintFirGenerator(
         session.predicates.contributesAnnotationPredicate,
       )
 
-    return (contributedClasses + nestedGraphExtensionFactories())
+    val wrappers = session.metroFirCaches.contributingFunctionWrappers()
+    return (contributedClasses + nestedGraphExtensionFactories() + wrappers)
       .filterIsInstance<FirClassSymbol<*>>()
       .filterNot { it.visibility(session) == Visibilities.Private }
       .distinct()
@@ -138,8 +139,7 @@ internal class ContributionHintFirGenerator(
           continue
         }
 
-        val typeResolver =
-          session.metroFirCaches.typeResolverFactory.create(contributingClass) ?: continue
+        val typeResolver = contributingClass.contributionResolver(session) ?: continue
 
         val useContributionProviders =
           generateContributionProviders && contributingClass.usesContributionProviderPath(session)
@@ -216,6 +216,7 @@ internal class ContributionHintFirGenerator(
 
   override fun FirDeclarationPredicateRegistrar.registerPredicates() {
     register(session.predicates.contributesAnnotationPredicate)
+    register(session.predicates.functionContributionPredicate)
     register(session.predicates.graphExtensionPredicate)
     register(session.predicates.graphExtensionFactoryPredicate)
 

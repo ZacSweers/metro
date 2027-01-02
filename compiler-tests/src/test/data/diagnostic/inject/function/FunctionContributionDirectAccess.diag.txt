@@ -1,0 +1,3 @@
+/FunctionContributionDirectAccess.kt:12:25: warning: The generated function wrapper 'Message' is hidden by `generateContributionProviders`. Inject the collection containing the function result instead.
+
+/FunctionContributionDirectAccess.kt:15:25: error: Parameter-less @Binds target 'Message' is hidden by `generateContributionProviders`. Inject the collection containing the function result instead.

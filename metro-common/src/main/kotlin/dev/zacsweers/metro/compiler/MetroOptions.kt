@@ -109,6 +109,8 @@ public object MetroClassIds {
   public val contributesBinding: ClassId = metroRuntimePackage.classId("ContributesBinding")
   public val contributesIntoSet: ClassId = metroRuntimePackage.classId("ContributesIntoSet")
   public val contributesIntoMap: ClassId = metroRuntimePackage.classId("ContributesIntoMap")
+  public val functionContributionAnnotations: Set<ClassId> =
+    setOf(contributesIntoSet, contributesIntoMap)
   public val graphExtension: ClassId = metroRuntimePackage.classId("GraphExtension")
   public val graphExtensionFactory: ClassId = graphExtension.nested("Factory")
   public val provider: ClassId = metroRuntimePackage.classId("Provider")
@@ -1666,13 +1668,32 @@ public class MetroOptions(
   public val injectAnnotations: Set<ClassId> =
     MetroClassIds.inject.withCustom(customInjectAnnotations)
 
-  /** Annotations used to discover and validate injected top-level functions. */
+  /** Explicit injection annotations for top-level functions, including the configured override. */
   @Transient
   public val topLevelFunctionInjectAnnotations: Set<ClassId> =
     if (enableTopLevelFunctionInjection && functionInjectAnnotationsOverride != null) {
       functionInjectAnnotationsOverride
     } else {
       injectAnnotations
+    }
+
+  /** Contribution annotations supported on top-level functions. */
+  @Transient
+  public val functionContributionAnnotations: Set<ClassId> =
+    MetroClassIds.functionContributionAnnotations + customContributesIntoSetAnnotations
+
+  /** Custom set annotations always contribute to sets on functions, even alongside a map key. */
+  @Transient
+  public val functionSetContributionAnnotations: Set<ClassId> =
+    functionContributionAnnotations - MetroClassIds.contributesIntoMap
+
+  /** Annotations that trigger top-level function injection, including implicit contributions. */
+  @Transient
+  public val effectiveTopLevelFunctionInjectAnnotations: Set<ClassId> =
+    if (enableTopLevelFunctionInjection && contributesAsInject) {
+      topLevelFunctionInjectAnnotations + functionContributionAnnotations
+    } else {
+      topLevelFunctionInjectAnnotations
     }
 
   @Transient

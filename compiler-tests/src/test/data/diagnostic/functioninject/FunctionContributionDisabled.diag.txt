@@ -1,0 +1,1 @@
+/FunctionContributionDisabled.kt:6:5: error: Enable `enableTopLevelFunctionInjection` to contribute a top-level function.

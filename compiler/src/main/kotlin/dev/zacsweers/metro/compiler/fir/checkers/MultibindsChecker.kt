@@ -3,6 +3,7 @@
 package dev.zacsweers.metro.compiler.fir.checkers
 
 import dev.zacsweers.metro.compiler.MetroAnnotations
+import dev.zacsweers.metro.compiler.MetroClassIds
 import dev.zacsweers.metro.compiler.MetroIds
 import dev.zacsweers.metro.compiler.fir.MetroFirAnnotation
 import dev.zacsweers.metro.compiler.fir.annotationsIn
@@ -34,6 +35,7 @@ import org.jetbrains.kotlin.fir.declarations.FirConstructor
 import org.jetbrains.kotlin.fir.declarations.FirFunction
 import org.jetbrains.kotlin.fir.declarations.FirPropertyAccessor
 import org.jetbrains.kotlin.fir.declarations.FirValueParameter
+import org.jetbrains.kotlin.fir.declarations.hasAnnotation
 import org.jetbrains.kotlin.fir.declarations.utils.isEnumClass
 import org.jetbrains.kotlin.fir.resolve.defaultType
 import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
@@ -99,6 +101,11 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
 
     // Must check this early
     if (!annotations.isIntoMap && declaredMapKey != null) {
+      // FunctionInjectionChecker validates each contribution with its own binding type.
+      if (declaration.hasAnnotation(MetroClassIds.contributesIntoMap, session)) {
+        return
+      }
+
       val mapKeySource = declaredMapKey.fir.source ?: source
       val isProvidesOrBinds = annotations.isProvides || annotations.isBinds
       val isMultibinding = isMultibinds || isIntoSet || isElementsIntoSet
@@ -379,6 +386,7 @@ internal object MultibindsChecker : FirCallableDeclarationChecker(MppCheckerKind
 /**
  * Checks implicit class key usage on a map key annotation. If the map key has `implicitClassKey =
  * true`:
+ * - Requires an explicit value for contributed functions.
  * - Reports an error if the value is explicitly `Nothing::class` (reserved sentinel).
  * - Reports a warning if [implicitType] is provided and the value matches it (redundant).
  */
@@ -388,10 +396,23 @@ internal fun checkImplicitClassKeyUsage(
   mapKey: MetroFirAnnotation,
   implicitType: ClassId?,
   source: KtSourceElement?,
+  requireExplicitValue: Boolean = false,
 ) {
   if (!mapKey.hasImplicitClassKey(session)) return
 
-  val valueArg = mapKey.mapKeyClassValueExpression() ?: return
+  val valueArg = mapKey.mapKeyClassValueExpression()
+  if (valueArg == null) {
+    if (requireExplicitValue) {
+      reporter.reportOn(
+        mapKey.fir.source ?: source,
+        metroDiagnostics.MAP_KEY_IMPLICIT_CLASS_KEY_ERROR,
+        "Contributed functions require an explicit class key value.",
+      )
+    }
+
+    return
+  }
+
   val valueClassId = valueArg.resolveClassId(session) ?: return
   val argSource = valueArg.source ?: mapKey.fir.source ?: source
 

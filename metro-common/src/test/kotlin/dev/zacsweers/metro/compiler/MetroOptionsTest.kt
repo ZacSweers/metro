@@ -9,6 +9,37 @@ import org.jetbrains.kotlin.name.ClassId
 
 class MetroOptionsTest {
   @Test
+  fun `implicit function contributions preserve the explicit injection override`() {
+    val custom = ClassId.fromString("test/FunctionInject")
+    val options = MetroOptions.buildOptions {
+      enableTopLevelFunctionInjection = true
+      contributesAsInject = true
+      functionInjectAnnotationsOverride = setOf(custom)
+    }
+
+    assertThat(options.topLevelFunctionInjectAnnotations).containsExactly(custom)
+    assertThat(options.effectiveTopLevelFunctionInjectAnnotations)
+      .containsExactly(custom, MetroClassIds.contributesIntoSet, MetroClassIds.contributesIntoMap)
+  }
+
+  @Test
+  fun `implicit function contributions require both options`() {
+    val options = MetroOptions.buildOptions {
+      enableTopLevelFunctionInjection = true
+      contributesAsInject = false
+    }
+    val disabled = MetroOptions.buildOptions {
+      enableTopLevelFunctionInjection = false
+      contributesAsInject = true
+    }
+
+    assertThat(options.effectiveTopLevelFunctionInjectAnnotations)
+      .containsExactly(MetroClassIds.inject)
+    assertThat(disabled.effectiveTopLevelFunctionInjectAnnotations)
+      .containsExactly(MetroClassIds.inject)
+  }
+
+  @Test
   fun `reusing a builder preserves the options from the first build`() {
     val inject = ClassId.fromString("test/CustomInject")
     val builder =

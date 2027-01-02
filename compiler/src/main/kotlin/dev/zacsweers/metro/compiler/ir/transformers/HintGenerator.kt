@@ -10,11 +10,11 @@ import dev.zacsweers.metro.compiler.capitalizeUS
 import dev.zacsweers.metro.compiler.decapitalizeUS
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrScope
+import dev.zacsweers.metro.compiler.ir.contributionSourceFunction
 import dev.zacsweers.metro.compiler.ir.effectiveVisibility
-import dev.zacsweers.metro.compiler.ir.linkDeclarationsInCompilation
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.stubExpressionBody
-import dev.zacsweers.metro.compiler.ir.trackClassLookup
+import dev.zacsweers.metro.compiler.ir.trackContributionHint
 import dev.zacsweers.metro.compiler.joinSimpleNames
 import kotlin.io.path.Path
 import kotlin.io.path.absolutePathString
@@ -124,7 +124,9 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
     and we can keep an eye on https://youtrack.jetbrains.com/issue/KT-74778 for a better long term
     solution.
     */
-    val fakeNewPath = Path(metadataSourceClass.fileEntry.name).parent.resolve(fileName)
+    val sourceFunction = metadataSourceClass.contributionSourceFunction()
+    val sourceFile = (sourceFunction ?: metadataSourceClass).fileEntry
+    val fakeNewPath = Path(sourceFile.name).parent.resolve(fileName)
     val hintFile =
       with(compatContext) {
         moduleFragment.createFileCompat(
@@ -136,15 +138,7 @@ internal class HintGenerator(context: IrMetroContext, val moduleFragment: IrModu
     moduleFragment.addFile(hintFile)
     hintFile.addChild(function)
     metadataDeclarationRegistrarCompat.registerFunctionAsMetadataVisible(function)
-    // Link the hint back to the source class so source class changes in IC also mark this hint
-    // https://github.com/ZacSweers/metro/pull/1349
-    trackClassLookup(function, sourceClass)
-    // We do this extra step to cover cases where the scope changes or is removed from the source,
-    // and thus this hint file should ostensibly be recompiled or even removed. This appears to work
-    // for this scenario.
-    // https://github.com/ZacSweers/metro/pull/1637
-    // https://github.com/ZacSweers/metro/issues/1393
-    linkDeclarationsInCompilation(callingFile = hintFile, metadataSourceClass)
+    trackContributionHint(function, sourceClass, sourceFunction, metadataSourceClass)
     hintFile.dumpToMetroLog(fileName)
     return function
   }

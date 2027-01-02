@@ -24,8 +24,9 @@ internal interface DefaultBindingLookup {
  *
  * Consolidates the resolution logic:
  * 1. Explicit `binding` parameter on the annotation
- * 2. Single supertype (excluding `Any`)
+ * 2. Return type for contributed functions
  * 3. `@DefaultBinding` on a supertype (via [defaultBindingLookup])
+ * 4. Single supertype (excluding `Any`)
  */
 @Inject
 @SingleIn(IrScope::class)
@@ -39,51 +40,42 @@ internal class IrBoundTypeResolver(
   /**
    * Resolves the bound type for [contributingClass] given its contributing [annotation].
    *
-   * Handles explicit binding parameters, implicit single supertypes, and `@DefaultBinding`
-   * fallback. Returns null if no bound type could be resolved.
+   * An explicit bound type takes precedence over [functionReturnType]. Class contributions can also
+   * bind to a single supertype or use a supertype's `@DefaultBinding`. Returns null if no bound
+   * type could be resolved.
    *
-   * @param contributingClass The class annotated with a contributing annotation.
-   * @param annotation The contributing annotation (e.g., `@ContributesBinding`).
+   * @param contributingClass The annotated class or the generated wrapper for a contributed
+   *   function.
+   * @param annotation The contribution annotation, such as `@ContributesBinding`.
+   * @param functionReturnType The source function's return type for a function contribution.
    */
   fun resolveBoundType(
     contributingClass: IrClass,
     annotation: IrConstructorCall,
-  ): BoundTypeResult? {
-    val ignoreQualifier = with(metroContext) { annotation.anvilIgnoreQualifier() }
-    val explicitBindingType =
-      with(metroContext) { annotation.bindingTypeOrNull(contributingClass, ignoreQualifier) }
+    functionReturnType: IrType? = null,
+  ): BoundTypeResult? =
+    with(metroContext) {
+      val explicitBindingType = annotation.bindingTypeOrNull()
+      val type = explicitBindingType ?: functionReturnType
 
-    val boundType =
-      explicitBindingType
-        ?: resolveImplicitBoundType(contributingClass, ignoreQualifier)
-        ?: return null
-    return BoundTypeResult(typeKey = boundType, explicitBindingType = explicitBindingType)
-  }
+      // Anvil's ignoreQualifier applies to both the bound type and the contributing declaration.
+      val qualifier =
+        if (annotation.anvilIgnoreQualifier()) {
+          null
+        } else {
+          type?.qualifierAnnotation() ?: contributingClass.qualifierAnnotation()
+        }
 
-  /**
-   * Resolves the bound type for [contributingClass] with an already-resolved [explicitBindingType]
-   * (e.g., from FIR annotation processing). Falls back to implicit resolution if
-   * [explicitBindingType] is null.
-   */
-  fun resolveBoundType(
-    contributingClass: IrClass,
-    explicitBindingType: IrTypeKey?,
-    ignoreQualifier: Boolean,
-  ): IrTypeKey? {
-    return explicitBindingType ?: resolveImplicitBoundType(contributingClass, ignoreQualifier)
-  }
+      if (type != null) {
+        return BoundTypeResult(IrTypeKey(type, qualifier), explicitBindingType)
+      }
 
-  private fun resolveImplicitBoundType(clazz: IrClass, ignoreQualifier: Boolean): IrTypeKey? {
-    val cacheKey =
-      IrTypeKey(
-        type = clazz.defaultType,
-        qualifier =
-          if (ignoreQualifier) {
-            null
-          } else {
-            with(metroContext) { clazz.qualifierAnnotation() }
-          },
-      )
+      val implicit = resolveImplicitBoundType(contributingClass, qualifier) ?: return null
+      return BoundTypeResult(implicit, null)
+    }
+
+  private fun resolveImplicitBoundType(clazz: IrClass, qualifier: IrAnnotation?): IrTypeKey? {
+    val cacheKey = IrTypeKey(clazz.defaultType, qualifier)
     return implicitBoundTypeCache
       .getOrPut(cacheKey) { // TODO iter once
         val supertypesExcludingAny =
@@ -102,16 +94,7 @@ internal class IrBoundTypeResolver(
         // resolution and establishes IC links. Fall back to single supertype if no default found.
         val result =
           resolveDefaultBinding(clazz, supertypesExcludingAny)
-            ?: supertypesExcludingAny.keys.singleOrNull()?.let {
-              IrTypeKey(
-                it,
-                if (ignoreQualifier) {
-                  null
-                } else {
-                  with(metroContext) { clazz.qualifierAnnotation() }
-                },
-              )
-            }
+            ?: supertypesExcludingAny.keys.singleOrNull()?.let { IrTypeKey(it, qualifier) }
         Optional.ofNullable(result)
       }
       .getOrNull()
@@ -134,5 +117,5 @@ internal class IrBoundTypeResolver(
    * @property explicitBindingType The explicit binding type from the annotation's `binding`
    *   parameter, or null if the type was implicitly resolved.
    */
-  data class BoundTypeResult(val typeKey: IrTypeKey, val explicitBindingType: IrTypeKey?)
+  data class BoundTypeResult(val typeKey: IrTypeKey, val explicitBindingType: IrType?)
 }
