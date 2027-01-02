@@ -27,6 +27,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[FIR]** Starting with Kotlin `2.5.20-dev-7612`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-8861`, other compiler plugins can add members to Metro's generated graph companions.
+- **[FIR/IR]** The generated constructor for an injected top-level function now matches the function's visibility. This lets Metro generate slightly more efficient code by calling the constructor directly when the graph can access it.
 - **[IR]** `Metro/MissingBinding` now points out when a direct graph extension declares the requested binding.
 - **[IR]** On JVM builds with IR-generated classes and annotation tracking, a private body edit in the requested class no longer forces a graph to recompile solely because it uses a qualified default argument.
 - **[IR]** Build `Map<K, Provider<V>>` on demand for direct requests.

@@ -28,7 +28,7 @@ FILE: /ComposableApp.kt
     @R|dev/zacsweers/metro/Inject|() @R|dev/zacsweers/metro/internal/InjectedFunctionClass|(callableName = String(ComposableApp)) @R|kotlin/native/HiddenFromObjC|() @R|androidx/compose/runtime/Stable|() public final class ComposableApp : R|kotlin/Any| {
         @R|androidx/compose/runtime/Composable|() @R|androidx/compose/runtime/NonRestartableComposable|() public final operator fun invoke(): R|kotlin/Unit|
 
-        private constructor(message: R|dev/zacsweers/metro/Provider<kotlin/String>|): R|ComposableApp| {
+        @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) public constructor(message: R|dev/zacsweers/metro/Provider<kotlin/String>|): R|ComposableApp| {
             super<R|kotlin/Any|>()
         }
 
@@ -47,7 +47,7 @@ FILE: /NonComposableApp.kt
     @R|dev/zacsweers/metro/Inject|() @R|dev/zacsweers/metro/internal/InjectedFunctionClass|(callableName = String(NonComposableApp)) @R|kotlin/native/HiddenFromObjC|() public final class NonComposableApp : R|kotlin/Any| {
         public final operator fun invoke(): R|kotlin/Unit|
 
-        private constructor(message: R|dev/zacsweers/metro/Provider<kotlin/String>|): R|NonComposableApp| {
+        @R|kotlin/Deprecated|(message = String(This synthesized declaration should not be used directly), level = Q|kotlin/DeprecationLevel|.R|kotlin/DeprecationLevel.HIDDEN|) public constructor(message: R|dev/zacsweers/metro/Provider<kotlin/String>|): R|NonComposableApp| {
             super<R|kotlin/Any|>()
         }
 

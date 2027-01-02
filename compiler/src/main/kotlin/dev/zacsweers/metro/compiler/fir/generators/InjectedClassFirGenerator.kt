@@ -41,13 +41,13 @@ import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.predicates
 import dev.zacsweers.metro.compiler.fir.replaceAnnotationsSafe
 import dev.zacsweers.metro.compiler.fir.usesContributionProviderPath
+import dev.zacsweers.metro.compiler.fir.visibility
 import dev.zacsweers.metro.compiler.mapToArray
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.newName
 import dev.zacsweers.metro.compiler.reportCompilerBug
 import kotlin.coroutines.cancellation.CancellationException
 import org.jetbrains.kotlin.descriptors.ClassKind
-import org.jetbrains.kotlin.descriptors.Visibilities
 import org.jetbrains.kotlin.fir.FirSession
 import org.jetbrains.kotlin.fir.caches.FirCache
 import org.jetbrains.kotlin.fir.caches.firCachesFactory
@@ -661,7 +661,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
           isPrimary = true,
           generateDelegatedNoArgConstructorCall = true,
         ) {
-          visibility = Visibilities.Private
+          visibility = function.visibility(session)
 
           val names = NameAllocator(preallocateKeywords = false)
           for (param in nonAssistedParams) {
@@ -694,6 +694,9 @@ internal class InjectedClassFirGenerator(session: FirSession) :
           }
         }
         .apply {
+          // Keep calls like Message() bound to the original function.
+          markAsDeprecatedHidden(session)
+
           for ((i = index, param = value) in valueParameters.withIndex()) {
             val metroParam = nonAssistedParams[i]
             if (param.defaultValue != null) {
