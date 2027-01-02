@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1798868329733,
+  "lastUpdate": 1798870617114,
   "repoUrl": "https://github.com/ZacSweers/metro",
   "entries": {
     "Build Time Benchmark": [
@@ -34440,6 +34440,62 @@ window.BENCHMARK_DATA = {
             "value": 20817.191,
             "unit": "ms",
             "extra": "after (HEAD)\ndelta: +1.65%"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "1e609eaa~1",
+          "message": "[before] Small IR fixes (#3433)",
+          "timestamp": "2027-01-02T05:14:03Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/1e609eaa1fd69eea6f7825a474bf8967acb926dd"
+        },
+        "date": 1798870617114,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 22441.229,
+            "unit": "ms",
+            "extra": "before (HEAD~1)"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "committer": {
+            "name": "Zac Sweers",
+            "username": "ZacSweers"
+          },
+          "distinct": true,
+          "id": "1e609eaa1fd69eea6f7825a474bf8967acb926dd",
+          "message": "[after] Small IR fixes (#3433)",
+          "timestamp": "2027-01-02T05:14:03Z",
+          "tree_id": "",
+          "url": "https://github.com/ZacSweers/metro/commit/1e609eaa1fd69eea6f7825a474bf8967acb926dd"
+        },
+        "date": 1798870617115,
+        "tool": "customSmallerIsBetter",
+        "benches": [
+          {
+            "name": "Build Time",
+            "value": 22952.14,
+            "unit": "ms",
+            "extra": "after (HEAD)\ndelta: +2.28%"
           }
         ]
       }
