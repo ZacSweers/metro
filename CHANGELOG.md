@@ -69,6 +69,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[Compiler]** Keep log and lookup entries from every session and fragment in a compilation.
 - **[Compiler]** Fix a crash when the IDE reported a different Kotlin version. Metro ignored `compiler-version` and `compiler-version-aliases` when creating diagnostics and reading IR annotations.
 - **[FIR]** Report an error when an injected top-level function uses `@OptionalBinding` on a parameter without a default.
+- **[FIR]** Report an error when the generated class name for an injected top-level function conflicts with another declaration.
 - **[FIR]** Metro now rejects qualifiers and scopes with `SOURCE` retention. Use `BINARY` or `RUNTIME` so Metro can read them during incremental builds and across modules.
 - **[FIR]** Fix a compiler crash when a factory inherits a method that returns a generic graph.
 - **[FIR]** Fix a crash when a graph extension and its contributed factory share multiple scopes.
@@ -95,6 +96,8 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[FIR/IR/interop]** Update graphs when a custom Hilt component changes scope during an incremental build.
 - **[IR]** Allow graphs with IR class generation enabled to load provider factories from dependencies that use FIR class generation.
 - **[IR]** Fix an IR validation error when injecting a private top-level function without default arguments.
+- **[IR]** Fix a compiler crash when a library uses a custom function injection annotation that the consuming module hasn't configured.
+- **[IR]** Report a missing `runtime-coroutines` dependency when an injected top-level function requests `SuspendLazy` through a context parameter.
 - **[IR]** Changing a qualifier’s default value now recompiles graphs that use it to choose between an injected binding and a default argument, including across JVM modules.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.

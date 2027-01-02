@@ -5,9 +5,13 @@ package dev.zacsweers.metro.compiler.fir.checkers
 import dev.zacsweers.metro.compiler.compat.CompatContext
 import dev.zacsweers.metro.compiler.fir.classIds
 import dev.zacsweers.metro.compiler.fir.compatContext
+import dev.zacsweers.metro.compiler.fir.generators.injectedFunctionClassId
+import dev.zacsweers.metro.compiler.fir.injectedFunctionSource
 import dev.zacsweers.metro.compiler.fir.isAnnotatedWithAny
 import dev.zacsweers.metro.compiler.fir.metroDiagnostics
+import dev.zacsweers.metro.compiler.fir.metroFirBuiltIns
 import dev.zacsweers.metro.compiler.fir.reportOn
+import dev.zacsweers.metro.compiler.fir.toClassSymbolCompat
 import dev.zacsweers.metro.compiler.fir.validateInjectionSiteType
 import dev.zacsweers.metro.compiler.metroAnnotations
 import dev.zacsweers.metro.compiler.tracing.trace
@@ -18,6 +22,8 @@ import org.jetbrains.kotlin.fir.analysis.checkers.context.CheckerContext
 import org.jetbrains.kotlin.fir.analysis.checkers.declaration.FirCallableDeclarationChecker
 import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirFunction
+import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
+import org.jetbrains.kotlin.fir.types.toLookupTag
 import org.jetbrains.kotlin.name.SpecialNames
 
 /**
@@ -48,6 +54,20 @@ internal object FunctionInjectionChecker : FirCallableDeclarationChecker(MppChec
     if (declaration.dispatchReceiverType != null) return // Instance function, setter injection
     if (!declaration.isAnnotatedWithAny(session, classIds.topLevelFunctionInjectAnnotations)) {
       return
+    }
+
+    if (session.metroFirBuiltIns.options.enableTopLevelFunctionInjection) {
+      val symbol = declaration.symbol as? FirNamedFunctionSymbol ?: return
+      val wrapperId = symbol.injectedFunctionClassId
+      val wrapper = wrapperId.toLookupTag().toClassSymbolCompat(session)
+      if (wrapper != null && wrapper.injectedFunctionSource != symbol) {
+        reporter.reportOn(
+          source,
+          metroDiagnostics.FUNCTION_INJECT_ERROR,
+          "Another declaration uses the generated class name `${wrapperId.asSingleFqName()}`. Rename the injected function.",
+        )
+        return
+      }
     }
 
     if (declaration.typeParameters.isNotEmpty()) {

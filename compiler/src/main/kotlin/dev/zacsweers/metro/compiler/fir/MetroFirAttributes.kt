@@ -8,6 +8,8 @@ import org.jetbrains.kotlin.fir.declarations.FirCallableDeclaration
 import org.jetbrains.kotlin.fir.declarations.FirClass
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataKey
 import org.jetbrains.kotlin.fir.declarations.FirDeclarationDataRegistry
+import org.jetbrains.kotlin.fir.symbols.SymbolInternals
+import org.jetbrains.kotlin.fir.symbols.impl.FirClassSymbol
 import org.jetbrains.kotlin.fir.symbols.impl.FirNamedFunctionSymbol
 import org.jetbrains.kotlin.ir.declarations.IrClass
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -65,6 +67,10 @@ internal val IrClass.isExtensionGenerated: Boolean
 
 internal var FirClass.injectedFunctionSource: FirNamedFunctionSymbol? by
   FirDeclarationDataRegistry.data(MetroFirAttributes.InjectedFunctionSource)
+
+@OptIn(SymbolInternals::class)
+internal val FirClassSymbol<*>.injectedFunctionSource: FirNamedFunctionSymbol?
+  get() = fir.injectedFunctionSource
 
 internal val IrClass.injectedFunctionSource: FirNamedFunctionSymbol?
   get() = (metadata as? FirMetadataSource.Class)?.fir?.injectedFunctionSource
