@@ -26,6 +26,14 @@ public object SuspendDiagnosticMessages {
     }
   }
 
+  public fun implicitAssistedFactory(
+    member: String,
+    target: String,
+    dependency: String,
+  ): String =
+    "'$member' creates '$target', which depends on suspend binding '$dependency'. " +
+      "Graph members can't await suspend dependencies. Use a suspend function on an @AssistedFactory instead."
+
   public fun scopedSuspendRuntimeTrigger(keyRender: String): String =
     "The scoped suspend binding `$keyRender` caches its awaited value, which needs the optional " +
       "runtime-coroutines artifact."

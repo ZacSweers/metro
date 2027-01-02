@@ -1,0 +1,8 @@
+/ImplicitExtensionFactoryUnusedInput.kt:18:5: warning: [Metro/UnusedGraphInputs] Graph input Int is unused and can be removed
+
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#unusedgraphinputs
+
+
+/ImplicitExtensionFactoryUnusedInput.kt:19:5: warning: [Metro/UnusedGraphInputs] Graph input UnusedContainer is unused and can be removed
+
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#unusedgraphinputs

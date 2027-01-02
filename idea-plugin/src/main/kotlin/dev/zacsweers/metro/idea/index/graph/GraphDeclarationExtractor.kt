@@ -50,8 +50,7 @@ internal class GraphDeclarationExtractor(
   private val onFactoryInput: (FactoryInputEntry) -> Unit,
   private val onDeclarationFile: (PsiFile) -> Unit,
   private val recordAnnotations: AnnotationDependencyRecorder,
-  /** Source annotation sweeps already capture these parameters; binary callers supply a sink. */
-  private val onInstanceBinding: ((KaBinding.BoundInstance) -> Unit)? = null,
+  private val onInstanceBinding: (KaBinding.BoundInstance) -> Unit,
 ) {
   private var cancellationWorkIndex = 0
   private var missingParents: SourceClassDependencies.Builder? = null
@@ -117,6 +116,9 @@ internal class GraphDeclarationExtractor(
               continue
             }
             if (!memberSymbol.hasAnyAnnotation(factoryAnnotations)) continue
+            // Source extension inputs come from the selected SAM, including inherited parameters.
+            val extractInstances =
+              extensionAnnotations.isNotEmpty() || classSymbol.origin == KaSymbolOrigin.LIBRARY
             val graphInputs =
               memberSymbol.graphFactoryInputs(
                 this,
@@ -124,9 +126,9 @@ internal class GraphDeclarationExtractor(
                 pointerManager,
                 graphId,
                 recordAnnotations,
-                includeInstanceBindings = onInstanceBinding != null,
+                includeInstanceBindings = extractInstances,
               )
-            for (binding in graphInputs.instanceBindings) onInstanceBinding?.invoke(binding)
+            graphInputs.instanceBindings.forEach(onInstanceBinding)
             graphInputs.cacheDependencies.forEach(onDeclarationFile)
             includedBindingContainers += graphInputs.bindingContainers
             includedDependencies += graphInputs.graphDependencies
@@ -213,6 +215,7 @@ internal class GraphDeclarationExtractor(
         supertypeKeys = supertypeKeys,
         supertypeDeclarations = supertypeDeclarations,
         extensionFactories = extensionFactories,
+        implicitExtensionCreators = memberTarget.implicitExtensionCreators,
         memberOverrides = memberTarget.memberOverrides,
       )
     }

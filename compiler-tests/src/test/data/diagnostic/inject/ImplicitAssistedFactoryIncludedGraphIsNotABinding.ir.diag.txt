@@ -1,0 +1,5 @@
+/module_main_ImplicitAssistedFactoryIncludedGraphIsNotABinding.kt:21:7: error: [Metro/InvalidBinding] Clock uses assisted injection and cannot be injected directly into
+    AppGraph.clockProvider
+
+  help: inject a corresponding @AssistedFactory type instead
+  docs: https://zacsweers.github.io/metro/latest/diagnostics/#invalidbinding

@@ -20,6 +20,9 @@ message DependencyGraphProto {
 
   // The producer's mode determines the helper owner of each provider factory.
   CompanionMode companion_mode = 6;
+
+  // No-arg assisted factories look like accessors but can't supply bindings to including graphs.
+  repeated string implicit_assisted_factory_names = 7;
 }
 
 // Extended provider factory entry with visibility metadata.

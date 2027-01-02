@@ -141,6 +141,7 @@ internal class GraphEmitter(
             .asSequence()
             .map { it.metroFunction.ir }
             .plus(node.injectors.map { it.metroFunction.ir })
+            .plus(node.implicitAssistedFactories.map { it.metroFunction.ir })
             .plus(node.bindsCallables.values.flatten().map { it.callableMetadata.function })
             .plus(node.graphExtensions.flatMap { it.value }.map { it.accessor.ir })
             .plus(listOfNotNull(node.lifecycleClose))

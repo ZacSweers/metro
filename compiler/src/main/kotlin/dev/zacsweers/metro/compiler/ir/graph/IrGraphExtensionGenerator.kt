@@ -62,6 +62,15 @@ internal class IrGraphExtensionGenerator(
 
     val returnType = accessor.accessor.ir.returnType
     val factoryFunction = accessor.factoryFunction
+    if (accessor.isImplicitFactory) {
+      return generateImpl(
+        returnType.rawType(),
+        accessor.accessor.ir,
+        typeKey,
+        isImplicitCreator = true,
+      )
+    }
+
     if (factoryFunction == null) {
       return generateImpl(returnType.rawType(), creatorFunction = null, typeKey)
     }
@@ -80,12 +89,20 @@ internal class IrGraphExtensionGenerator(
     }
   }
 
+  /**
+   * Generates the extension implementation for [sourceGraph].
+   *
+   * [creatorFunction]'s parameters become constructor parameters. When [isImplicitCreator] is true,
+   * it's a parent graph function that returns the extension directly, so there's no factory to
+   * implement.
+   */
   context(traceScope: TraceScope)
   private fun generateImpl(
     sourceGraph: IrClass,
     creatorFunction: IrSimpleFunction?,
     typeKey: IrTypeKey,
     factorySupertype: IrType? = null,
+    isImplicitCreator: Boolean = false,
   ): IrClass {
     val graphExtensionAnno =
       sourceGraph.annotationsIn(metroSymbols.classIds.graphExtensionAnnotations).firstOrNull()
@@ -137,14 +154,22 @@ internal class IrGraphExtensionGenerator(
         origin = Origins.GeneratedGraphExtension,
         supertype = graphType,
         creatorFunction = implementationMethod,
+        generateFactoryImpl = !isImplicitCreator,
       )
 
+    val implicitCreator =
+      if (isImplicitCreator) {
+        creatorFunction?.originalDeclarationIfOverride() as? IrSimpleFunction
+      } else {
+        null
+      }
     graphImpl.generatedGraphExtensionData =
       GeneratedGraphExtensionData(
         typeKey = typeKey,
         parentGraph = parentGraph,
-        factoryFunction = creatorFunction,
+        factoryFunction = creatorFunction.takeUnless { isImplicitCreator },
         factoryImpl = factoryImpl,
+        implicitCreator = implicitCreator,
       )
 
     return graphImpl
@@ -209,12 +234,18 @@ private inline fun firstUnusedName(base: Name, isTaken: (Name) -> Boolean): Name
   return name
 }
 
-/** [parentGraph] supplies inherited bindings and exclusions even when the implementation moves. */
+/**
+ * [parentGraph] supplies inherited bindings and exclusions even when the implementation moves.
+ *
+ * [implicitCreator] is the source declaration of a parent graph function that creates this
+ * extension directly with parameters. Unused-input diagnostics point at its parameters.
+ */
 internal class GeneratedGraphExtensionData(
   val typeKey: IrTypeKey,
   val parentGraph: IrClass,
   val factoryFunction: IrSimpleFunction?,
   val factoryImpl: IrClass? = null,
+  val implicitCreator: IrSimpleFunction? = null,
 )
 
 internal var IrClass.generatedGraphExtensionData: GeneratedGraphExtensionData? by

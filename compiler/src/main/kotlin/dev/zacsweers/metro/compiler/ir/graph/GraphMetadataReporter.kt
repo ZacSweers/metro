@@ -127,6 +127,39 @@ internal class GraphMetadataReporter(
           }
         },
       )
+      // Implicit assisted factory members are roots for their targets' dependencies.
+      putIfNotEmpty(
+        "implicitAssistedFactories",
+        buildJsonArray {
+          for (member in node.implicitAssistedFactories) {
+            val targetBinding = bindingGraph.implicitAssistedFactoryTarget(member)
+            val function = member.metroFunction.ir
+            val property = function.correspondingPropertySymbol?.owner
+            val name = property?.name ?: function.name
+            add(
+              buildJsonObject {
+                put("target", JsonPrimitive(targetBinding.typeKey.identity.encoded))
+                put(
+                  "renderedTarget",
+                  JsonPrimitive(
+                    targetBinding.typeKey.render(short = false, includeQualifier = true),
+                  ),
+                )
+                put("name", JsonPrimitive(name.asString()))
+                putIfTrue("isProperty", property != null)
+                putIfNotEmpty(
+                  "dependencies",
+                  buildJsonArray {
+                    for (dependency in targetBinding.dependencies) {
+                      add(buildDependencyJson(dependency))
+                    }
+                  },
+                )
+              },
+            )
+          }
+        },
+      )
     }
 
     val extensions = buildExtensions(node.graphExtensions.values.flatten())
@@ -293,6 +326,7 @@ internal class GraphMetadataReporter(
       optionalBindings = node.optionalKeys.values.sumOf { it.size },
       accessors = node.accessors.size,
       injectors = node.injectors.size,
+      implicitAssistedFactories = node.implicitAssistedFactories.size,
       graphExtensionAccessors = extensions.accessors.size,
       graphExtensionFactories = extensions.factoryAccessors.size,
       includedGraphs = node.includedGraphNodes.size,

@@ -17,7 +17,7 @@ interface ExampleGraph {
   // The omission of ExampleClassFactory from accessors is intentional, prevents
   // regression of https://github.com/ZacSweers/metro/issues/538 caused by existence
   // of other dependents short-circuiting the check on roots
-  val exampleClass: <!INVALID_ASSISTED_BINDING!>ExampleClass<!>
+  val <!ASSISTED_INJECTION_ERROR!>exampleClass<!>: ExampleClass
 
   @Provides val string: String get() = "Hello, world!"
 }

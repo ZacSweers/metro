@@ -102,6 +102,8 @@ internal fun BindingData.toKaBinding(
   hintAvailability: HintAvailability? = null,
   ownerDependency: KaContextualTypeKey? = null,
   key: KaTypeKey = this.key,
+  /** See [KaBinding.BoundInstance.isImplicitExtensionInput]. */
+  isImplicitExtensionInput: Boolean = false,
 ): KaBinding {
   return when (kind) {
     BindingData.Kind.CONSTRUCTOR_INJECTED ->
@@ -187,6 +189,7 @@ internal fun BindingData.toKaBinding(
         containerId = containerId,
         ownerGraphId = ownerGraphId,
         isGraphPrivate = isGraphPrivate,
+        isImplicitExtensionInput = isImplicitExtensionInput,
       )
     BindingData.Kind.CUSTOM_WRAPPER ->
       KaBinding.CustomWrapper(
@@ -222,6 +225,17 @@ internal fun KaSession.instanceBindingContainerId(parameter: KtParameter): Class
     return it
   }
   return factory?.getClassId()
+}
+
+/** Whether the parameter's enclosing function returns a graph extension. */
+internal fun KaSession.returnsGraphExtension(
+  parameter: KtParameter,
+  options: MetroOptions,
+): Boolean {
+  val function = parameter.ownerFunction as? KtNamedFunction ?: return false
+  val symbol = function.symbol as? KaNamedFunctionSymbol ?: return false
+  val type = symbol.returnType.fullyExpandedType as? KaClassType ?: return false
+  return type.symbol.hasAnyAnnotation(options.graphExtensionAnnotations)
 }
 
 /**

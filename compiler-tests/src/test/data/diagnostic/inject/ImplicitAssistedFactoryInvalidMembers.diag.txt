@@ -1,0 +1,36 @@
+/ImplicitAssistedFactoryInvalidMembers.kt:22:37: error: Graph function parameters for @Assisted constructor parameters must be unique. Found duplicate: kotlin.String (id)
+
+/ImplicitAssistedFactoryInvalidMembers.kt:23:37: error: Graph function parameters for @Assisted constructor parameters must be unique. Found duplicate: kotlin.String (id)
+
+/ImplicitAssistedFactoryInvalidMembers.kt:30:40: error: Graph function parameter 'extra: Int' has no matching @Assisted constructor parameter.
+
+/ImplicitAssistedFactoryInvalidMembers.kt:39:7: error: Graph function 'createLoginScreen' is missing parameters for @Assisted constructor parameters: count: Int
+
+/ImplicitAssistedFactoryInvalidMembers.kt:45:7: error: Parameter mismatch. Graph function and assisted inject constructor parameters must match (name and type) but found differences:
+  Missing from function:
+    - token: String
+  Missing from constructor:
+    - id: String
+
+
+/ImplicitAssistedFactoryInvalidMembers.kt:54:7: error: Graph function 'loginScreen' is missing parameters for @Assisted constructor parameters: token: String
+
+/ImplicitAssistedFactoryInvalidMembers.kt:63:7: error: Graph property 'loginScreen' can't supply @Assisted constructor parameters: token: String. Declare a function with matching parameters instead.
+
+/ImplicitAssistedFactoryInvalidMembers.kt:73:7: error: Graph members that return an @AssistedInject class cannot be annotated with @OptionalBinding.
+
+/ImplicitAssistedFactoryInvalidMembers.kt:79:3: error: Graph functions that return an @AssistedInject class cannot have qualifier annotations.
+
+/ImplicitAssistedFactoryInvalidMembers.kt:91:7: error: Graph members that return an @AssistedInject class cannot have extension receivers.
+
+/ImplicitAssistedFactoryInvalidMembers.kt:93:11: error: Graph members that return an @AssistedInject class cannot have context parameters.
+
+/ImplicitAssistedFactoryInvalidMembers.kt:100:3: error: Graph accessor members cannot have scope annotations. Did you mean to use a qualifier annotation?
+
+/ImplicitAssistedFactoryInvalidMembers.kt:103:3: error: Graph accessor members cannot have scope annotations. Did you mean to use a qualifier annotation?
+
+/ImplicitAssistedFactoryInvalidMembers.kt:110:15: error: Graph functions that return an @AssistedInject class cannot be suspend. Use a suspend function on an @AssistedFactory instead.
+
+/ImplicitAssistedFactoryInvalidMembers.kt:112:15: error: Graph functions that return an @AssistedInject class cannot be suspend. Use a suspend function on an @AssistedFactory instead.
+
+/ImplicitAssistedFactoryInvalidMembers.kt:121:11: error: Graph members that return an @AssistedInject class cannot have type parameters.

@@ -6,6 +6,7 @@ import androidx.collection.ScatterMap
 import com.intellij.openapi.progress.ProgressManager
 import dev.zacsweers.metro.compiler.MetroOptions
 import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnostic
+import dev.zacsweers.metro.compiler.diagnostics.MetroDiagnosticId
 import dev.zacsweers.metro.compiler.diagnostics.MetroSeverity
 import dev.zacsweers.metro.compiler.diagnostics.Note
 import dev.zacsweers.metro.compiler.diagnostics.textOf
@@ -13,6 +14,7 @@ import dev.zacsweers.metro.compiler.graph.SuspendAssistedFactoryMetadata
 import dev.zacsweers.metro.compiler.graph.SuspendBindingKind
 import dev.zacsweers.metro.compiler.graph.SuspendBindingMetadata
 import dev.zacsweers.metro.compiler.graph.SuspendBindingValidator
+import dev.zacsweers.metro.compiler.graph.SuspendDiagnosticMessages
 import dev.zacsweers.metro.compiler.graph.SuspendGraphRequest
 import dev.zacsweers.metro.compiler.graph.SuspendGraphRequestKind
 import dev.zacsweers.metro.compiler.graph.SuspendMemberInjectionMetadata
@@ -53,6 +55,8 @@ internal class KaSuspendBindingValidator(
               SuspendGraphRequestKind.MEMBERS_INJECTOR
             ConsumerEntry.GraphRequestKind.LIFECYCLE_PARAMETER ->
               SuspendGraphRequestKind.LIFECYCLE_PARAMETER
+            // Implicit assisted factory members get their own check below.
+            ConsumerEntry.GraphRequestKind.IMPLICIT_ASSISTED_FACTORY,
             null -> SuspendGraphRequestKind.OTHER
           },
         isSuspend = consumer.isSuspend,
@@ -89,7 +93,69 @@ internal class KaSuspendBindingValidator(
         issue.relatedBindings,
       )
     }
+    if (validation.suspendKeys.isNotEmpty()) {
+      validateImplicitAssistedFactories(validation.suspendKeys)
+    }
     return validation.suspendKeys
+  }
+
+  /**
+   * Rejects implicit assisted factory members whose targets depend on suspend bindings. The member
+   * calls the target's generated factory, which can't await them. Dependencies already deferred as
+   * suspend forms stay valid. Each member reports its first offending dependency, like the
+   * compiler.
+   */
+  private fun validateImplicitAssistedFactories(suspendKeys: Set<KaTypeKey>) {
+    val checkedMembers = HashSet<Any>()
+    for (consumer in graphConsumers) {
+      ProgressManager.checkCanceled()
+      val request = consumer.implicitAssistedFactoryRequest ?: continue
+      val member = consumer.sourceIdentity ?: consumer.pointer
+      if (member in checkedMembers) {
+        continue
+      }
+
+      val dependency = request.dependency
+      val isSuspend = dependency.typeKey in suspendKeys
+      val isDeferredAsSuspend = dependency.wrappedType.containsSuspendWrapper()
+      if (!isSuspend || isDeferredAsSuspend) {
+        continue
+      }
+
+      checkedMembers += member
+      val targetShortName = request.targetClassId.shortClassName.asString()
+      // The compiler's target depends on one MembersInjector key for all of its injected members.
+      val dependencyName =
+        if (request.isMemberInjection) {
+          "MembersInjector<$targetShortName>"
+        } else {
+          dependency.typeKey.render(short = true)
+        }
+      val title =
+        SuspendDiagnosticMessages.implicitAssistedFactory(
+          request.memberName,
+          request.targetClassId.asFqNameString(),
+          dependencyName,
+        )
+      val stack = KaBindingStack(graph)
+      stack.push(
+        KaBindingStack.Entry.requestedAt(
+          consumer.contextKey,
+          consumer,
+          graphName,
+          sources.name(consumer),
+        ),
+      )
+      report(
+        MetroDiagnostic(
+          id = MetroDiagnosticId.ASSISTED_FACTORY_SUSPEND_REQUIRED,
+          severity = MetroSeverity.ERROR,
+          title = textOf(title),
+        ),
+        stack,
+        emptyList(),
+      )
+    }
   }
 
   private fun suspendBindingKind(binding: KaBinding): SuspendBindingKind {

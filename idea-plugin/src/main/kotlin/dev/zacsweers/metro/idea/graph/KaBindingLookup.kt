@@ -242,6 +242,7 @@ internal class KaBindingLookup(
         contextKey,
         queryPlan,
         derivedBindingVerifier = derivedBindingVerifier,
+        isGraphRoot = requestingKey == null,
       ) ?: return emptySet()
 
     return when (selection.tier) {

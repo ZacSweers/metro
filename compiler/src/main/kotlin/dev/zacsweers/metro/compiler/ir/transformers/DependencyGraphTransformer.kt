@@ -246,9 +246,9 @@ internal class DependencyGraphTransformer(
   /**
    * Checks that the parent doesn't return an extension directly when its init callbacks suspend.
    *
-   * Only the extension's suspend factory runs those callbacks. FIR reports a direct accessor on the
-   * graphs it sees in full. An accessor that merges in IR, like one contributed to another
-   * extension, only shows up here.
+   * Only a suspend creator, like the extension's suspend factory, runs those callbacks. FIR skips
+   * extensions without a factory because a parent function with parameters may create them. This
+   * reports the parent's direct accessors, including ones that merge in IR.
    */
   private fun validateExtensionInit(
     parent: GraphNode.Local,
@@ -487,7 +487,8 @@ internal class DependencyGraphTransformer(
             continue
           }
 
-          if (!extensionAccessor.isFactorySAM) {
+          // SAMs and implicit factory functions take inputs, so they can't back a binding.
+          if (extensionAccessor.isSimpleAccessor) {
             parentKeys.add(typeKey)
             directExtensions.add(typeKey)
           }

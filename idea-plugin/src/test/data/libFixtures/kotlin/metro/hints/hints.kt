@@ -42,6 +42,8 @@ fun libtest_LibChildScope(contributed: libtest.LibGrandchildGraph.Factory) {}
 
 fun libtest_LibSharedInputScope(contributed: libtest.LibSharedInputChild.Factory) {}
 
+fun libtest_LibImplicitCreatorScope(contributed: libtest.LibImplicitChildCreator) {}
+
 internal fun libtest_LibParentScope(contributed: libtest.LibHiddenChildGraph.Factory) {}
 
 fun dev_zacsweers_metro_AppScope(contributed: LibServiceImpl) {}

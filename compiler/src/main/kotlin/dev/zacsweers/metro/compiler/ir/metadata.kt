@@ -120,14 +120,17 @@ internal var IrClass.metroMetadata: MetroMetadata?
   }
 
 /**
- * Downstream compilers discover accessors from the class and only need the graph's own factories.
+ * Downstream compilers discover accessors from the class. No-arg factories need an explicit marker.
  */
 context(context: IrMetroContext)
-internal fun BindingContainer?.graphMetadata(): MetroMetadata {
+internal fun BindingContainer?.graphMetadata(
+  implicitAssistedFactoryNames: List<String> = emptyList(),
+): MetroMetadata {
   // Consumers resolve factories from included binding containers independently.
   val graphProto =
     createGraphProto(
       isGraph = true,
+      implicitAssistedFactoryNames = implicitAssistedFactoryNames,
       providerFactories = this?.providerFactories?.values.orEmpty().toSet(),
       generateClassesInIr = context.options.generateClassesInIr,
       companionMode = context.options.companionMode,
@@ -156,9 +159,11 @@ private fun createGraphProto(
   generateClassesInIr: Boolean,
   companionMode: CompanionMode,
   includedBindingContainers: Collection<String> = emptyList(),
+  implicitAssistedFactoryNames: List<String> = emptyList(),
 ): DependencyGraphProto {
   return DependencyGraphProto(
     is_graph = isGraph,
+    implicit_assisted_factory_names = implicitAssistedFactoryNames,
     provider_factories =
       providerFactories
         .map { factory ->
