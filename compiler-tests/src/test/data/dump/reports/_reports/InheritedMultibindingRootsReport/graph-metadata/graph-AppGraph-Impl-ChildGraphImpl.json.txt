@@ -81,6 +81,7 @@
       "isScoped": false,
       "nameHint": "ChildGraphImplProvider",
       "isGraphInput": false,
+      "isImplicitlyDeferrable": true,
       "dependencies": [],
       "declaration": "ChildGraphImpl"
     },
@@ -99,6 +100,7 @@
       "bindingKind": "GraphExtension",
       "isScoped": false,
       "nameHint": "GrandchildGraph",
+      "isImplicitlyDeferrable": true,
       "dependencies": [
         {
           "key": "AppGraph.Impl.ChildGraphImpl",
@@ -114,6 +116,7 @@
       "bindingKind": "AssistedFactory",
       "isScoped": false,
       "nameHint": "ValueFactory",
+      "isImplicitlyDeferrable": true,
       "dependencies": [],
       "declaration": "ValueFactory",
       "assistedTarget": {

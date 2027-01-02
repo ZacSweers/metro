@@ -239,6 +239,11 @@ public data class BindingMetadata(
   val renderedKey: String = key,
   /** The generic provider this binding was derived from. It's null for other bindings. */
   val derivedFrom: DerivedFromMetadata? = null,
+  /**
+   * Whether the compiler can break a cycle at any dependency on this binding, wrapped or not. Graph
+   * inputs, the graph instance and objects are examples.
+   */
+  val isImplicitlyDeferrable: Boolean = false,
 )
 
 /**

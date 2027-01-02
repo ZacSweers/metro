@@ -38,6 +38,7 @@
       "isScoped": false,
       "nameHint": "inputInstance",
       "isGraphInput": true,
+      "isImplicitlyDeferrable": true,
       "dependencies": [],
       "declaration": "input"
     }

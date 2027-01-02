@@ -152,6 +152,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[IR]** Fix generated `@Provides` factories that exposed `Map<K, Provider<V>>` as `Map<K, V>`.
 - **[IR]** Fix missing scoped entries from generic binding containers in a graph extension’s sets and maps.
 - **[IR]** Fix missing bindings for providers inherited from generic graph supertypes.
+- **[IR]** Report a dependency cycle between unused bindings when `enableFullBindingGraphValidation` is enabled. A build with such a cycle now fails.
 - **[IR/JS]** Fix an `IrPropertySymbolImpl is already bound` crash when a multibinding initializer and another property in the same graph shard have the same name.
 - **[IR/JS]** Fix a Kotlin/JS compiler crash when a generic `@Inject` constructor or `@Provides` function takes a function provider such as `() -> T`.
 - **[IR/IC]** Fix a JS and Wasm incremental build failure when a contribution changes scopes.
@@ -167,6 +168,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[IR/IC]** Fix an `AbstractMethodError` after adding an inherited accessor to an interface contributed to a graph extension. Incremental builds now regenerate the child implementation.
 - **[IR/IC]** Fix a `NoSuchFieldError` after an injected object becomes a class. Incremental builds now resolve the binding again.
 - **[IR/Circuit]** Fix a `ClassCastException` when generated Circuit factories pass `dagger.Lazy` or `javax.inject.Provider` to `@CircuitInject` classes and functions.
+- **[Gradle]** Fix `analyzeMetroGraph` failing when a binding depends on itself through a `Provider`, or when an `@OnGraphInit` parameter depends on the graph.
 - **[Gradle/IC/interop]** Recompile graphs when a dependency adds or restores a Hilt `@AggregatedDeps` marker or changes its target components.
 - **[Gradle]** Keep Metro's classloader out of compile task cache keys. Previously it would accidentally capture the buildscript classpath in `KotlinCompile` task inputs, causing build cache misses if anything about the buildscript classpath changed even if it was unrelated.
 - **[Runtime]** If an `@IntoSet` provider modifies an `@ElementsIntoSet` collection, `Provider<Set<T>>` and traced reads now include those changes, just like direct set requests. If you ever ran into this problem, you were probably having a bad day.
@@ -203,6 +205,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[core]** **One-time upgrade note:** When upgrading to this release, recompile upstream libraries that use contribution priorities. Metro may otherwise miss their priorities and report duplicate bindings or map keys.
 - **[core]** If `Feature` and `Feature.Bindings` both contribute to a graph, excluding `Feature` now still keeps `Feature.Bindings`. Previously Metro would sometimes exclude nested classes.
 - **[Compiler]** If a script reads metadata dumps, update it to use paths such as `graph-metadata/org/example/AppGraph.kt`. Read accessor names from the JSON report. The raw dump no longer lists them.
+- **[Gradle]** `analyzeMetroGraph` now uses the compiler's rule for eager dependencies. A dependency on a graph input, the graph instance, an object or another implicitly deferrable binding no longer counts, so longest paths don't end at those bindings. Graph metadata JSON marks them with `isImplicitlyDeferrable`.
 - **[Runtime]** Update `androidx.core:core` to `1.20.0`.
 - **[Gradle/interop]** We've made some changes to better support incremental builds/compilation with Hilt interop.
   - Configure experimental Hilt interop now with its nested DSL: `metro { interop { hilt {} } }`

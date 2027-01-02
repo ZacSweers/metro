@@ -172,7 +172,8 @@ public open class MutableBindingGraph<
    * generation.
    *
    * [PreparedGraphSeal.finish] reports strict cycles to [errorReporter] and validates the reachable
-   * bindings. It then visits the sorted keys if the caller supplied [onSortedKey].
+   * bindings. It also reports a strict cycle among bindings that no root or keep reaches. It then
+   * visits the sorted keys if the caller supplied [onSortedKey].
    *
    * @param onPopulated a callback for when the graph is fully populated but not yet validated.
    * @param validateBindings a callback to perform optional extra validation during finalization.
@@ -336,6 +337,18 @@ public open class MutableBindingGraph<
         val hardCycle = analysis.hardCycle
         if (hardCycle != null) {
           return reportHardCycle(hardCycle, roots, ensureActive)
+        }
+
+        // Analysis only walks from the roots, so it can't see a cycle among the other bindings.
+        val hasUnreachedBindings = analysis.output.componentMembers.size < input.vertexCount
+        if (hasUnreachedBindings) {
+          val unusedCycle =
+            trace("Check unused bindings for cycles") {
+              findUnreachedHardCycle(input, analysis.output, ensureActive)
+            }
+          if (unusedCycle != null) {
+            return reportHardCycle(keysOf(unusedCycle), roots, ensureActive)
+          }
         }
 
         val topo = checkNotNull(analysis.topology)

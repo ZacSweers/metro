@@ -81,6 +81,7 @@
       "bindingKind": "AssistedFactory",
       "isScoped": false,
       "nameHint": "ValueFactory",
+      "isImplicitlyDeferrable": true,
       "dependencies": [],
       "declaration": "ValueFactory",
       "assistedTarget": {

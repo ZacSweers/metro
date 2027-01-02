@@ -642,6 +642,35 @@ class BindingGraphTest : TraceScope by TraceScope.noop() {
   }
 
   @Test
+  fun `a strict cycle between unused bindings is reported`() {
+    val root = "Root".contextualTypeKey
+    val graph = newStringBindingGraph()
+    graph.tryPut(root.typeKey.toBinding())
+    graph.tryPut("A".typeKey.toBinding("B".typeKey))
+    graph.tryPut("B".typeKey.toBinding("A".typeKey))
+
+    val prepared = graph.prepareSeal(roots = mapOf(root to StringBindingStack.Entry(root)))
+    val failure = assertFailsWith<IllegalStateException> { prepared.finish(prepared.analyze()) }
+
+    assertThat(failure).hasMessageThat().contains("+-> B -> A --+")
+  }
+
+  @Test
+  fun `a deferred cycle between unused bindings is accepted`() {
+    val root = "Root".contextualTypeKey
+    val graph = newStringBindingGraph()
+    graph.tryPut(root.typeKey.toBinding())
+    graph.tryPut("A".typeKey.toBinding("Lazy<B>".contextualTypeKey))
+    graph.tryPut("B".typeKey.toBinding("A".typeKey))
+
+    val prepared = graph.prepareSeal(roots = mapOf(root to StringBindingStack.Entry(root)))
+    val topology = assertIs<GraphTopology<StringTypeKey>>(prepared.finish(prepared.analyze()))
+
+    assertThat(topology.sortedKeys).containsExactly(root.typeKey)
+    assertThat(topology.deferredTypes).isEmpty()
+  }
+
+  @Test
   fun `preparation scans absent defaults once`() {
     for (count in listOf(64, 128)) {
       val dependencies = absentDefaults(count)
