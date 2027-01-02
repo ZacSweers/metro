@@ -9283,6 +9283,7 @@
 <li><strong>[FIR]</strong> Starting with Kotlin <code>2.5.20-dev-7612</code>, top-level function injection no longer causes incremental builds to recompile files that only use <code>@Inject</code> on classes, constructors, or members.</li>
 <li><strong>[FIR]</strong> Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.</li>
 <li><strong>[FIR]</strong> Starting with Kotlin <code>2.5.20-dev-8861</code>, other compiler plugins can add members to Metro&rsquo;s generated graph companions.</li>
+<li><strong>[FIR/IR]</strong> The generated constructor for an injected top-level function now matches the function&rsquo;s visibility. This lets Metro generate slightly more efficient code by calling the constructor directly when the graph can access it.</li>
 <li><strong>[IR]</strong> <code>Metro/MissingBinding</code> now points out when a direct graph extension declares the requested binding.</li>
 <li><strong>[IR]</strong> On JVM builds with IR-generated classes and annotation tracking, a private body edit in the requested class no longer forces a graph to recompile solely because it uses a qualified default argument.</li>
 <li><strong>[IR]</strong> Build <code>Map&lt;K, Provider&lt;V&gt;&gt;</code> on demand for direct requests.</li>
@@ -9350,6 +9351,7 @@ After (3 caches, 1 switching provider)
 <li><strong>[FIR/IR/interop]</strong> Update graphs when a missing Hilt component or entry point becomes available without changes to its aggregation metadata.</li>
 <li><strong>[FIR/IR/interop]</strong> Update graphs when a custom Hilt component changes scope during an incremental build.</li>
 <li><strong>[IR]</strong> Allow graphs with IR class generation enabled to load provider factories from dependencies that use FIR class generation.</li>
+<li><strong>[IR]</strong> Fix an IR validation error when injecting a private top-level function without default arguments.</li>
 <li><strong>[IR]</strong> Changing a qualifier’s default value now recompiles graphs that use it to choose between an injected binding and a default argument, including across JVM modules.</li>
 <li><strong>[IR]</strong> Fix missing entries from generic binding containers in nullable <code>@Multibinds</code> sets and maps.</li>
 <li><strong>[IR]</strong> Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.</li>
@@ -12311,7 +12313,7 @@ Possible fixes:
     <span class="md-icon" title="Last update">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M21 13.1c-.1 0-.3.1-.4.2l-1 1 2.1 2.1 1-1c.2-.2.2-.6 0-.8l-1.3-1.3c-.1-.1-.2-.2-.4-.2m-1.9 1.8-6.1 6V23h2.1l6.1-6.1zM12.5 7v5.2l4 2.4-1 1L11 13V7zM11 21.9c-5.1-.5-9-4.8-9-9.9C2 6.5 6.5 2 12 2c5.3 0 9.6 4.1 10 9.3-.3-.1-.6-.2-1-.2s-.7.1-1 .2C19.6 7.2 16.2 4 12 4c-4.4 0-8 3.6-8 8 0 4.1 3.1 7.5 7.1 7.9l-.1.2z"/></svg>
     </span>
-    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="January 1, 2027 23:54:03 UTC">January 1, 2027</span>
+    <span class="git-revision-date-localized-plugin git-revision-date-localized-plugin-date" title="January 2, 2027 04:44:01 UTC">January 2, 2027</span>
   </span>
 
     
