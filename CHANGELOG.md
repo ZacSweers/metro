@@ -96,6 +96,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[FIR/IR/interop]** Update graphs when a custom Hilt component changes scope during an incremental build.
 - **[IR]** Allow graphs with IR class generation enabled to load provider factories from dependencies that use FIR class generation.
 - **[IR]** Fix an IR validation error when injecting a private top-level function without default arguments.
+- **[IR]** Fix a compiler crash when a library uses a custom function injection annotation that the consuming module hasn't configured.
 - **[IR]** Changing a qualifier’s default value now recompiles graphs that use it to choose between an injected binding and a default argument, including across JVM modules.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.

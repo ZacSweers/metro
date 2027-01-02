@@ -3104,7 +3104,11 @@ internal fun IrClass.injectedFunctionOrNull(): IrSimpleFunctionSymbol? {
     val match = candidates.firstOrNull {
       (it.owner.metadata as? FirMetadataSource.Function)?.fir?.symbol == source
     }
-    val target = match ?: candidates.singleInjectedFunction()
+    val target = match ?: candidates.injectedOverloadOrNull()
+    if (target == null) {
+      reportCompilerBug("Could not resolve the injected function ${source.callableId}.")
+    }
+
     injectedFunctionTarget = target
     return target
   }
@@ -3115,12 +3119,15 @@ internal fun IrClass.injectedFunctionOrNull(): IrSimpleFunctionSymbol? {
   val callableName =
     annotation.getAnnotationStringValue()?.asName()
       ?: reportCompilerBug("Injected function class annotation is missing its callable name")
-  return lookupFunctions(CallableId(packageFqName!!, callableName)).singleInjectedFunction()
+
+  // The library may use a custom injection annotation unknown to the consumer.
+  val candidates = lookupFunctions(CallableId(packageFqName!!, callableName))
+  return candidates.singleOrNull() ?: candidates.injectedOverloadOrNull()
 }
 
 context(context: IrMetroContext)
-private fun Collection<IrSimpleFunctionSymbol>.singleInjectedFunction(): IrSimpleFunctionSymbol =
-  single {
+private fun Collection<IrSimpleFunctionSymbol>.injectedOverloadOrNull(): IrSimpleFunctionSymbol? =
+  singleOrNull {
     it.owner.isAnnotatedWithAny(context.metroSymbols.classIds.topLevelFunctionInjectAnnotations)
   }
 
