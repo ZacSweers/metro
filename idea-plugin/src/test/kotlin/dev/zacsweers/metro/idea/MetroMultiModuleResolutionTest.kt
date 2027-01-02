@@ -14,6 +14,7 @@ import com.intellij.openapi.roots.ModuleRootModificationUtil
 import com.intellij.openapi.roots.ProjectRootModificationTracker
 import com.intellij.psi.PsiAnnotationMethod
 import com.intellij.psi.PsiDocumentManager
+import com.intellij.psi.PsiFile
 import com.intellij.psi.PsiManager
 import com.intellij.psi.SmartPointerManager
 import com.intellij.testFramework.IndexingTestUtil
@@ -118,6 +119,109 @@ class MetroMultiModuleResolutionTest : UsefulTestCase() {
     } finally {
       super.tearDown()
     }
+  }
+
+  fun testExtensionConversionOnlyEditsParentsThatMergeItsFactory() {
+    val librarySource =
+      """
+      package lib
+      import dev.zacsweers.metro.*
+      @DependencyGraph(AppScope::class) interface LibraryGraph
+      """
+        .trimIndent()
+    val library = fixture.addFileToProject("library/lib/LibraryGraph.kt", librarySource)
+    val app =
+      fixture.addFileToProject(
+        "indirectApp/test/Graph.kt",
+        "package test\nimport dev.zacsweers.metro.*\n@DependencyGraph(AppScope::class) interface AppGraph",
+      )
+    val bridge =
+      fixture.addFileToProject(
+        "bridge/test/Child.kt",
+        """
+        package test
+        import dev.zacsweers.metro.*
+        /** Bindings that `test.Child` takes from its parent graphs. */
+        interface ChildDependencies
+        @GraphExtension interface Child {
+          @ContributesTo(AppScope::class)
+          @GraphExtension.Factory interface Factory { fun create(): Child }
+        }
+        """
+          .trimIndent(),
+      )
+    fixture.configureFromExistingVirtualFile(bridge.virtualFile)
+    fixture.editor.caretModel.moveToOffset(bridge.text.indexOf("Child {"))
+    fixture.project.service<MetroResolutionService>().awaitIndex(bridge)
+    fixture.launchAction(fixture.findSingleIntention("Convert graph extension to standalone graph"))
+    assertTrue(app.text, "AppGraph : ChildDependencies" in app.text)
+    assertEquals(librarySource, library.text)
+  }
+
+  fun testExtensionConversionRequiresDependenciesVisibleToTheParent() {
+    val child =
+      fixture.addFileToProject(
+        "library/lib/Child.kt",
+        """
+        package lib
+        import dev.zacsweers.metro.*
+        /** Bindings that `lib.Child` takes from its parent graphs. */
+        internal interface ChildDependencies
+        @GraphExtension interface Child
+        """
+          .trimIndent(),
+      )
+    fixture.addFileToProject(
+      "app/test/Graph.kt",
+      """
+      package test
+      import dev.zacsweers.metro.*
+      @DependencyGraph interface AppGraph { val child: lib.Child }
+      """
+        .trimIndent(),
+    )
+    assertConversionUnavailable(child)
+  }
+
+  fun testExtensionConversionRequiresInputsVisibleFromTheExtension() {
+    val child =
+      fixture.addFileToProject(
+        "library/lib/Child.kt",
+        """
+        package lib
+        import dev.zacsweers.metro.*
+        import kotlin.reflect.KClass
+
+        @Qualifier annotation class For(val type: KClass<*>)
+        /** Bindings that `lib.Child` takes from its parent graphs. */
+        interface ChildDependencies
+        @GraphExtension interface Child
+        """
+          .trimIndent(),
+      )
+    fixture.addFileToProject(
+      "app/test/Graph.kt",
+      """
+      package test
+      import dev.zacsweers.metro.*
+      import lib.*
+
+      class Settings
+      @DependencyGraph interface AppGraph {
+        fun child(@Provides @For(Settings::class) settings: String): Child
+      }
+      """
+        .trimIndent(),
+    )
+    checkNotNull(ModuleUtilCore.findModuleForPsiElement(child)).addKotlinStdlibLibrary()
+    assertConversionUnavailable(child)
+  }
+
+  private fun assertConversionUnavailable(child: PsiFile) {
+    fixture.configureFromExistingVirtualFile(child.virtualFile)
+    fixture.editor.caretModel.moveToOffset(child.text.lastIndexOf("Child"))
+    fixture.project.service<MetroResolutionService>().awaitIndex(child)
+    assertEmpty(fixture.filterAvailableIntentions("Convert graph extension to standalone graph"))
   }
 
   fun testModuleFacetAdditionalArgumentsOverrideProjectOptions() {

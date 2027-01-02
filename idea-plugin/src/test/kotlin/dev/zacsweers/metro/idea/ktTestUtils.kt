@@ -262,14 +262,11 @@ internal fun CodeInsightTestFixture.configureMetroFile(
   @Language("kotlin") source: String,
   fileName: String = "Test.kt",
 ): KtFile {
-  val text = buildString {
-    appendLine("package test")
-    appendLine()
-    appendLine("import dev.zacsweers.metro.*")
-    appendLine()
-    appendLine(source.trimIndent())
-  }
-  return configureByText(fileName, text) as KtFile
+  return configureByText(fileName, metroSource(source)) as KtFile
+}
+
+internal fun metroSource(@Language("kotlin") source: String): String {
+  return "package test\n\nimport dev.zacsweers.metro.*\n\n${source.trimIndent()}\n"
 }
 
 /** Waits outside the fixture's EDT read action for the current index generation. */

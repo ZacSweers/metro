@@ -18,6 +18,8 @@ The new experimental `generate<Target><Compilation>MetroGraphDependencies` Gradl
 
 If `LoggedInGraph` uses a `Clock` from `AppGraph`, the generated `LoggedInGraphDependencies` interface includes a `Clock` accessor. Have `AppGraph` implement the interface, then pass it to the new graph's factory as an `@Includes` parameter.
 
+- **[IDEA]** Once you've generated a dependencies interface for a graph extension, invoke **Convert graph extension to standalone graph** on the extension. The IDE plugin updates the graph, its factory and the parent graphs. You'll still need to update the call sites.
+
 See the [conversion guide](https://zacsweers.github.io/metro/latest/graph-analysis#generating-graph-dependencies-interfaces) for the full example.
 
 #### [**[MEEP-2341]**](https://github.com/ZacSweers/metro/discussions/2341) Reporting binding overrides in graph extensions
