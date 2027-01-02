@@ -27,6 +27,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[FIR]** Starting with Kotlin `2.5.20-dev-7612`, top-level function injection no longer causes incremental builds to recompile files that only use `@Inject` on classes, constructors, or members.
 - **[FIR]** Add supertypes when generating graph companions, Circuit factories and graphs supplied by Metro extensions.
 - **[FIR]** Starting with Kotlin `2.5.20-dev-8861`, other compiler plugins can add members to Metro's generated graph companions.
+- **[FIR/IR]** The generated constructor for an injected top-level function now matches the function's visibility. This lets Metro generate slightly more efficient code by calling the constructor directly when the graph can access it.
 - **[IR]** `Metro/MissingBinding` now points out when a direct graph extension declares the requested binding.
 - **[IR]** On JVM builds with IR-generated classes and annotation tracking, a private body edit in the requested class no longer forces a graph to recompile solely because it uses a qualified default argument.
 - **[IR]** Build `Map<K, Provider<V>>` on demand for direct requests.
@@ -93,6 +94,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[FIR/IR/interop]** Update graphs when a missing Hilt component or entry point becomes available without changes to its aggregation metadata.
 - **[FIR/IR/interop]** Update graphs when a custom Hilt component changes scope during an incremental build.
 - **[IR]** Allow graphs with IR class generation enabled to load provider factories from dependencies that use FIR class generation.
+- **[IR]** Fix an IR validation error when injecting a private top-level function without default arguments.
 - **[IR]** Changing a qualifier’s default value now recompiles graphs that use it to choose between an injected binding and a default argument, including across JVM modules.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.

@@ -48,7 +48,7 @@ import dev.zacsweers.metro.compiler.ir.reportMissingRuntimeCoroutines
 import dev.zacsweers.metro.compiler.ir.thisReceiverOrFail
 import dev.zacsweers.metro.compiler.ir.typeAsProviderArgument
 import dev.zacsweers.metro.compiler.ir.typeRemapperFor
-import dev.zacsweers.metro.compiler.ir.useSourceFileForDefaults
+import dev.zacsweers.metro.compiler.ir.useSourceFileForPrivateAccess
 import dev.zacsweers.metro.compiler.ir.usesContributionProviderPath
 import dev.zacsweers.metro.compiler.proto.SignatureCarrier
 import dev.zacsweers.metro.compiler.reportCompilerBug
@@ -541,7 +541,7 @@ internal class InjectedClassTransformer(
         declaration.injectedFunctionTarget = targetCallable
       }
 
-      declaration.useSourceFileForDefaults(targetCallable.owner)
+      declaration.useSourceFileForPrivateAccess(targetCallable.owner)
       val sourceParameters = targetCallable.owner.parameters()
       copyParameterDefaultValues(
         providerFunction = null,

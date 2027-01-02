@@ -1,0 +1,119 @@
+// MODULE: lib
+// FILE: Functions.kt
+
+@Inject
+fun greeting(greeter: Greeter): String {
+  return greeter.greet()
+}
+
+// FILE: Greeting.kt
+
+@Inject
+@InjectedFunctionClass(callableName = "greeting")
+@HiddenFromObjC
+class Greeting {
+  private /* final field */ val greeter: Provider<Greeter> = greeter
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  class MetroFactory : Factory<Greeting> {
+    private /* final field */ val greeter: Provider<Greeter> = greeter
+    companion object Companion {
+      private constructor() /* primary */ {
+        super/*Any*/()
+        /* <init>() */
+
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun create(greeter: Provider<Greeter>): MetroFactory {
+        return MetroFactory(greeter = greeter)
+      }
+
+      @HiddenFromObjC
+      @JvmStatic
+      @JsStatic
+      fun newInstance(greeter: Provider<Greeter>): Greeting {
+        return Greeting(greeter = greeter)
+      }
+
+    }
+
+    @HiddenFromObjC
+    private constructor(greeter: Provider<Greeter>) /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @ComptimeOnly
+    @HiddenFromObjC
+    fun declarationMirror(greeter: Provider<Greeter>): Greeting {
+      return error(message = "Never called")
+    }
+
+    @HiddenFromObjC
+    override operator fun invoke(): Greeting {
+      return MetroFactory/* companion */.newInstance(greeter = <this>.#greeter)
+    }
+
+  }
+
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  constructor(greeter: Provider<Greeter>) /* primary */ {
+    super/*Any*/()
+    /* <init>() */
+
+  }
+
+  operator fun invoke(): String {
+    return greeting(greeter = <this>.#greeter.invoke())
+  }
+
+}
+
+// MODULE: main
+// FILE: module_main_FunctionInjectionConstructor.kt
+
+@DependencyGraph
+interface Graph {
+  @Deprecated(message = "This synthesized declaration should not be used directly", level = DeprecationLevel.HIDDEN)
+  @MetroImplMarker
+  class Impl : Graph {
+    private val greeterProvider: Provider<Greeter>
+      field = create()
+
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    override val greeting: Greeting
+      override get(): Greeting {
+        return Greeting(greeter = <this>.#greeterProvider)
+      }
+
+  }
+
+  companion object Companion {
+    private constructor() /* primary */ {
+      super/*Any*/()
+      /* <init>() */
+
+    }
+
+    @GraphFactoryInvokeFunctionMarker
+    @JvmStatic
+    @JsStatic
+    operator fun invoke(): Graph {
+      return Impl()
+    }
+
+  }
+
+  abstract val greeting: Greeting
+    abstract get
+
+}
+
