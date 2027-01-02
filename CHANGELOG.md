@@ -6,6 +6,20 @@ Changelog
 
 ### New
 
+#### Moving a graph extension to its own dependency graph
+
+If you want a graph extension's module to compile in parallel with its parent's module, you can move the extension to a standalone `@DependencyGraph`. The tricky part is figuring out which bindings the extension gets from its parents.
+
+The new experimental `generate<Target><Compilation>MetroGraphDependencies` Gradle task reads Metro's graph reports and generates an interface for those bindings. This command enables reports and generates the interface for `LoggedInGraph`.
+
+```bash
+./gradlew :app:compileKotlin --rerun :app:generateMainMetroGraphDependencies --graph=LoggedInGraph -Pmetro.reportsDestination=metro
+```
+
+If `LoggedInGraph` uses a `Clock` from `AppGraph`, the generated `LoggedInGraphDependencies` interface includes a `Clock` accessor. Have `AppGraph` implement the interface, then pass it to the new graph's factory as an `@Includes` parameter.
+
+See the [conversion guide](https://zacsweers.github.io/metro/latest/graph-analysis#generating-graph-dependencies-interfaces) for the full example.
+
 #### [**[MEEP-2341]**](https://github.com/ZacSweers/metro/discussions/2341) Reporting binding overrides in graph extensions
 
 By default, if a graph extension provides a binding that it already inherits from a parent graph, the child's binding then [overrides that inherited binding](docs/dependency-graphs.md#overriding-inherited-bindings) in the child graph. This can be undesirable behavior for some though, so this release introduces a new experimental `parentBindingOverrideSeverity` option in your buildscript to allow configuring this behavior.
@@ -96,6 +110,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[IR]** Allow graphs with IR class generation enabled to load provider factories from dependencies that use FIR class generation.
 - **[IR]** Fix an IR validation error when injecting a private top-level function without default arguments.
 - **[IR]** Changing a qualifier’s default value now recompiles graphs that use it to choose between an injected binding and a default argument, including across JVM modules.
+- **[IR]** Metro now uses the type arguments of an `@Includes` parameter when resolving its accessors. For example, `@Includes dependencies: Dependencies<String>` supplies a `String` through `val value: T` on `Dependencies<T>`.
 - **[IR]** Fix missing entries from generic binding containers in nullable `@Multibinds` sets and maps.
 - **[IR]** Fix warnings on declarations from compiled libraries failing the build even when configured as warnings.
 - **[IR]** Fix a compiler crash when Metro splits initialization for a generic graph across methods.

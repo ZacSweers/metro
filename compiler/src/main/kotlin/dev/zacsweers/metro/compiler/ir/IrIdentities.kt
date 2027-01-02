@@ -99,7 +99,7 @@ private fun IrDeclarationParent.identityId(): String =
     else -> kotlinFqName.asString()
   }
 
-private fun Variance.toProjectionVariance(): ProjectionVariance =
+internal fun Variance.toProjectionVariance(): ProjectionVariance =
   when (this) {
     Variance.INVARIANT -> ProjectionVariance.Invariant
     Variance.IN_VARIANCE -> ProjectionVariance.In

@@ -2,6 +2,7 @@
   "graph": "AppGraph.Impl.ChildGraphImpl",
   "key": "AppGraph.Impl.ChildGraphImpl",
   "graphType": "ChildGraph",
+  "extensionClassId": "ChildGraph",
   "parentGraph": "AppGraph",
   "scopes": [],
   "aggregationScopes": [],
@@ -34,6 +35,12 @@
     {
       "key": "AppGraph",
       "renderedKey": "AppGraph",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "AppGraph"
+        }
+      },
       "bindingKind": "BoundInstance",
       "isScoped": false,
       "nameHint": "parent",
@@ -44,6 +51,12 @@
     {
       "key": "FirstParentConsumer",
       "renderedKey": "FirstParentConsumer",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "FirstParentConsumer"
+        }
+      },
       "bindingKind": "ConstructorInjected",
       "isScoped": false,
       "nameHint": "FirstParentConsumer",
@@ -59,6 +72,12 @@
     {
       "key": "ParentValue",
       "renderedKey": "ParentValue",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "ParentValue"
+        }
+      },
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "ChildGraphImplParentValue",
@@ -78,6 +97,12 @@
     {
       "key": "SecondParentConsumer",
       "renderedKey": "SecondParentConsumer",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "SecondParentConsumer"
+        }
+      },
       "bindingKind": "ConstructorInjected",
       "isScoped": false,
       "nameHint": "SecondParentConsumer",

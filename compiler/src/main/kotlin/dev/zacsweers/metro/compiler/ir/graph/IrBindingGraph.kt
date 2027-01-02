@@ -1155,7 +1155,8 @@ internal class IrBindingGraph(
     // Flush any remaining collected errors
     flush()
 
-    // Clear out the binding lookup now that we're done
+    // The report needs the original declarations before we clear the lookup.
+    decisionCapture?.inheritedFrom = bindingLookup.inheritedFromSnapshot(node, realGraph.bindings)
     _bindingLookup = null
 
     return BindingGraphResult(

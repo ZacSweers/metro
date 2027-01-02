@@ -74,6 +74,7 @@ import dev.zacsweers.metro.compiler.ir.qualifierAnnotation
 import dev.zacsweers.metro.compiler.ir.rawType
 import dev.zacsweers.metro.compiler.ir.rawTypeOrNull
 import dev.zacsweers.metro.compiler.ir.regularParameters
+import dev.zacsweers.metro.compiler.ir.remapType
 import dev.zacsweers.metro.compiler.ir.render
 import dev.zacsweers.metro.compiler.ir.reportCompat
 import dev.zacsweers.metro.compiler.ir.singleAbstractFunction
@@ -551,7 +552,7 @@ internal class GraphNodes(
 
           // Still tie to the parameter key because that's what gets the instance binding
           if (parameter.isIncludes) {
-            includedGraphNodes[parameter.typeKey] = node
+            includedGraphNodes[parameter.typeKey] = node.forInclude(parameter.typeKey)
           } else if (parameter.ir?.origin == Origins.DynamicContainerParam) {
             // Do nothing, it'll be checked separately in IrGraphGen
           } else {
@@ -561,6 +562,23 @@ internal class GraphNodes(
       }
 
       return creator
+    }
+
+    /**
+     * The node cache is keyed by class. Each `@Includes` can specialize its accessors differently.
+     */
+    private fun GraphNode.forInclude(key: IrTypeKey): GraphNode {
+      val klass = key.type.rawType()
+      if (klass.typeParameters.isEmpty()) {
+        return this
+      }
+
+      val remapper = klass.deepRemapperFor(key.type)
+      val specialized = accessors.map { it.copy(contextKey = it.contextKey.remapType(remapper)) }
+      return when (this) {
+        is GraphNode.External -> copy(typeKey = key, accessors = specialized)
+        is GraphNode.Local -> copy(typeKey = key, accessors = specialized)
+      }
     }
 
     private fun checkGraphSelfCycle(

@@ -5,6 +5,7 @@ package dev.zacsweers.metro.gradle.analysis
 import dev.zacsweers.metro.compiler.graph.explanation.BindingExplanation
 import dev.zacsweers.metro.graph.ExperimentalMetroGraphApi
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 
 /** Aggregated graph metadata for a project. */
@@ -47,6 +48,15 @@ public data class GraphMetadata(
   val parentGraph: String? = null,
   /** Graph dependency instances supplied through Includes. */
   val includedGraphs: List<IncludedGraphMetadata> = emptyList(),
+  /**
+   * Absolute path of the source file that declares the user's graph class. For an extension, it's
+   * the file of the `@GraphExtension` type. It's null when the class comes from another module.
+   */
+  val sourceFile: String? = null,
+  /** ClassId of the declared extension, like `com/example/AppGraph.ChildGraph`. */
+  val extensionClassId: String? = null,
+  /** Type parameter declarations and their arguments in the parent graph. */
+  val extensionTypeParameters: JsonArray? = null,
 )
 
 /** A graph instance supplied through Includes. */
@@ -114,6 +124,19 @@ public data class RootsMetadata(
   val injectors: List<InjectorMetadata> = emptyList(),
   /** `@OnGraphInit` and `@OnGraphClose` callbacks and the bindings their parameters request. */
   val lifecycleCallbacks: List<LifecycleCallbackMetadata> = emptyList(),
+  /** Assisted factory members and the bindings their targets request. */
+  val implicitAssistedFactories: List<ImplicitAssistedFactoryMetadata> = emptyList(),
+)
+
+/** A graph member that creates an assisted class with dependencies from the graph. */
+@Serializable
+@ExperimentalMetroGraphApi
+public data class ImplicitAssistedFactoryMetadata(
+  val name: String,
+  val target: String,
+  val renderedTarget: String = target,
+  val isProperty: Boolean = false,
+  val dependencies: List<DependencyMetadata> = emptyList(),
 )
 
 /** A lifecycle entry point and its requests in declaration order. */
@@ -160,6 +183,9 @@ public data class AccessorMetadata(
   val origin: String? = null,
   /** The compiler's rendering of the full request, for display. Defaults to [key]. */
   val renderedKey: String = key,
+  val isSuspend: Boolean = false,
+  /** Whether the accessor explicitly declares a `@Multibinds` collection. */
+  val isMultibinds: Boolean = false,
 )
 
 /** Metadata for an injector function. */
@@ -239,6 +265,23 @@ public data class BindingMetadata(
   val renderedKey: String = key,
   /** The generic provider this binding was derived from. It's null for other bindings. */
   val derivedFrom: DerivedFromMetadata? = null,
+  /**
+   * Fully qualified name of the ancestor supplying a copied binding or an empty multibinding. It
+   * uses the same form as [GraphDependencyMetadata.ownerGraph]. It's null for other bindings,
+   * including scoped parent bindings reached through [graphDependency].
+   */
+  val inheritedFrom: String? = null,
+  /**
+   * Qualifier constructor parameters in the same order as the arguments in [identity]. Only
+   * extension reports include them. A qualifier with no parameters has an empty list.
+   */
+  val qualifierParameters: List<String>? = null,
+  /** Qualifier targets when they restrict the choice of a property or function accessor. */
+  val qualifierTargets: Set<AnnotationTarget>? = null,
+  /** Whether the extension needs a suspend accessor to resolve the unwrapped value. */
+  val requiresSuspend: Boolean = false,
+  /** The compiler's structured type and qualifier for a binding in a graph extension. */
+  val identity: JsonObject? = null,
 )
 
 /**

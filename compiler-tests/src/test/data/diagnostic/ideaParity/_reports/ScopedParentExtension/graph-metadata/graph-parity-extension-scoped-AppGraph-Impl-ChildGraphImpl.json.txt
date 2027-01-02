@@ -2,6 +2,7 @@
   "graph": "parity.extension.scoped.AppGraph.Impl.ChildGraphImpl",
   "key": "parity/extension/scoped/AppGraph.Impl.ChildGraphImpl",
   "graphType": "parity/extension/scoped/ChildGraph",
+  "extensionClassId": "parity/extension/scoped/ChildGraph",
   "parentGraph": "parity.extension.scoped.AppGraph",
   "scopes": [],
   "aggregationScopes": [],
@@ -28,6 +29,12 @@
     {
       "key": "parity/extension/scoped/AppGraph",
       "renderedKey": "parity.extension.scoped.AppGraph",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/extension/scoped/AppGraph"
+        }
+      },
       "bindingKind": "BoundInstance",
       "isScoped": false,
       "nameHint": "parent",
@@ -38,6 +45,12 @@
     {
       "key": "parity/extension/scoped/Cache",
       "renderedKey": "parity.extension.scoped.Cache",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/extension/scoped/Cache"
+        }
+      },
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "ChildGraphImplCache",
@@ -57,6 +70,12 @@
     {
       "key": "parity/extension/scoped/ChildThing",
       "renderedKey": "parity.extension.scoped.ChildThing",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/extension/scoped/ChildThing"
+        }
+      },
       "bindingKind": "ConstructorInjected",
       "isScoped": false,
       "nameHint": "ChildThing",

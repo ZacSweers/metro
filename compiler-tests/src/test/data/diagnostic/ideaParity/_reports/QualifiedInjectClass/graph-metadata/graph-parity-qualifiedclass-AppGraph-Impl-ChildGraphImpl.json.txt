@@ -2,6 +2,7 @@
   "graph": "parity.qualifiedclass.AppGraph.Impl.ChildGraphImpl",
   "key": "parity/qualifiedclass/AppGraph.Impl.ChildGraphImpl",
   "graphType": "parity/qualifiedclass/ChildGraph",
+  "extensionClassId": "parity/qualifiedclass/ChildGraph",
   "parentGraph": "parity.qualifiedclass.AppGraph",
   "scopes": [],
   "aggregationScopes": [],
@@ -43,6 +44,16 @@
     {
       "key": "@parity/qualifiedclass/Chosen parity/qualifiedclass/Battery",
       "renderedKey": "@parity.qualifiedclass.Chosen parity.qualifiedclass.Battery",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/qualifiedclass/Battery"
+        },
+        "qualifier": {
+          "classId": "parity/qualifiedclass/Chosen"
+        }
+      },
+      "qualifierParameters": [],
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "ChildGraphImplBattery",
@@ -62,6 +73,12 @@
     {
       "key": "parity/qualifiedclass/Antenna",
       "renderedKey": "parity.qualifiedclass.Antenna",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/qualifiedclass/Antenna"
+        }
+      },
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "ChildGraphImplAntenna",
@@ -81,6 +98,12 @@
     {
       "key": "parity/qualifiedclass/AppGraph",
       "renderedKey": "parity.qualifiedclass.AppGraph",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/qualifiedclass/AppGraph"
+        }
+      },
       "bindingKind": "BoundInstance",
       "isScoped": false,
       "nameHint": "parent",
@@ -91,6 +114,12 @@
     {
       "key": "parity/qualifiedclass/Battery",
       "renderedKey": "parity.qualifiedclass.Battery",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/qualifiedclass/Battery"
+        }
+      },
       "bindingKind": "Alias",
       "isScoped": false,
       "nameHint": "Battery",
@@ -107,6 +136,12 @@
     {
       "key": "parity/qualifiedclass/Radio",
       "renderedKey": "parity.qualifiedclass.Radio",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/qualifiedclass/Radio"
+        }
+      },
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "ChildGraphImplRadio",

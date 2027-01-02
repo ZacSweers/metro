@@ -125,6 +125,15 @@ internal sealed class GraphNode {
 
   val allParentGraphs: Map<IrTypeKey, GraphNode> by irLazy { buildMap(::recurseParents) }
 
+  /** Visits ancestors nearest first, skipping graphs that keep [key] private. */
+  inline fun forEachVisibleAncestor(key: IrTypeKey, visit: (GraphNode) -> Unit) {
+    for (ancestor in allParentGraphs.values) {
+      if (key !in ancestor.graphPrivateKeys) {
+        visit(ancestor)
+      }
+    }
+  }
+
   private fun recurseIncludedNodes(builder: MutableMap<IrTypeKey, GraphNode>) {
     for ([key, includedNode] in includedGraphNodes) {
       if (key !in builder) {

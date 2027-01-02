@@ -2,6 +2,7 @@
   "graph": "AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
   "key": "AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
   "graphType": "GrandchildGraph",
+  "extensionClassId": "GrandchildGraph",
   "parentGraph": "AppGraph.Impl.ChildGraphImpl",
   "scopes": [],
   "aggregationScopes": [],
@@ -17,6 +18,7 @@
         "key": "kotlin/collections/Set<kotlin/String>",
         "renderedKey": "kotlin.collections.Set<kotlin.String>",
         "name": "names",
+        "isMultibinds": true,
         "isInherited": true,
         "declaringGraph": "AppGraph.Impl.ChildGraphImpl",
         "declaringType": "ChildGraph"
@@ -26,9 +28,10 @@
         "renderedKey": "kotlin.collections.Set<ValueFactory>",
         "name": "factories",
         "isProperty": true,
+        "isMultibinds": true,
+        "declaringType": "ParentRoots",
         "isInherited": true,
-        "declaringGraph": "AppGraph",
-        "declaringType": "ParentRoots"
+        "declaringGraph": "AppGraph"
       }
     ]
   },
@@ -45,6 +48,32 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"ValueFactory\",\"610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory\") ValueFactory",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"ValueFactory\", \"610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory\") ValueFactory",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "ValueFactory"
+        },
+        "qualifier": {
+          "classId": "dev/zacsweers/metro/internal/MultibindingElement",
+          "arguments": [
+            {
+              "tag": "constant",
+              "kind": "String",
+              "value": "ValueFactory"
+            },
+            {
+              "tag": "constant",
+              "kind": "String",
+              "value": "610231206#AppGraph.Companion.factory(AppGraph.Companion,ValueFactory): ValueFactory"
+            }
+          ]
+        }
+      },
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
+      "inheritedFrom": "AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "factory",
@@ -60,6 +89,32 @@
     {
       "key": "@dev/zacsweers/metro/internal/MultibindingElement(\"kotlin/String\",\"-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String\") kotlin/String",
       "renderedKey": "@dev.zacsweers.metro.internal.MultibindingElement(\"kotlin/String\", \"-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String\") kotlin.String",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "kotlin/String"
+        },
+        "qualifier": {
+          "classId": "dev/zacsweers/metro/internal/MultibindingElement",
+          "arguments": [
+            {
+              "tag": "constant",
+              "kind": "String",
+              "value": "kotlin/String"
+            },
+            {
+              "tag": "constant",
+              "kind": "String",
+              "value": "-1409686752#AppGraph.Companion.name(AppGraph.Companion): kotlin/String"
+            }
+          ]
+        }
+      },
+      "qualifierParameters": [
+        "bindingId",
+        "elementId"
+      ],
+      "inheritedFrom": "AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "name",
@@ -69,6 +124,12 @@
     {
       "key": "ChildValue",
       "renderedKey": "ChildValue",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "ChildValue"
+        }
+      },
       "bindingKind": "ConstructorInjected",
       "isScoped": false,
       "nameHint": "ChildValue",
@@ -78,6 +139,12 @@
     {
       "key": "ValueFactory",
       "renderedKey": "ValueFactory",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "ValueFactory"
+        }
+      },
       "bindingKind": "AssistedFactory",
       "isScoped": false,
       "nameHint": "ValueFactory",
@@ -102,6 +169,22 @@
     {
       "key": "kotlin/collections/Set<ValueFactory>",
       "renderedKey": "kotlin.collections.Set<ValueFactory>",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "kotlin/collections/Set",
+          "arguments": [
+            {
+              "tag": "projection",
+              "variance": "Invariant",
+              "type": {
+                "tag": "class",
+                "classId": "ValueFactory"
+              }
+            }
+          ]
+        }
+      },
       "bindingKind": "Multibinding",
       "isScoped": false,
       "nameHint": "setOfValueFactory",
@@ -124,6 +207,22 @@
     {
       "key": "kotlin/collections/Set<kotlin/String>",
       "renderedKey": "kotlin.collections.Set<kotlin.String>",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "kotlin/collections/Set",
+          "arguments": [
+            {
+              "tag": "projection",
+              "variance": "Invariant",
+              "type": {
+                "tag": "class",
+                "classId": "kotlin/String"
+              }
+            }
+          ]
+        }
+      },
       "bindingKind": "Multibinding",
       "isScoped": false,
       "nameHint": "setOfString",

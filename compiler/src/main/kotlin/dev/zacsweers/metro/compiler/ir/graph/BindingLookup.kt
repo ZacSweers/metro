@@ -27,6 +27,7 @@ import dev.zacsweers.metro.compiler.ir.BindsCallable
 import dev.zacsweers.metro.compiler.ir.BindsOptionalOfCallable
 import dev.zacsweers.metro.compiler.ir.ClassFactory
 import dev.zacsweers.metro.compiler.ir.IrAnnotation
+import dev.zacsweers.metro.compiler.ir.IrBindingContainerCallable
 import dev.zacsweers.metro.compiler.ir.IrContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.IrMetroContext
 import dev.zacsweers.metro.compiler.ir.IrTypeKey
@@ -34,6 +35,7 @@ import dev.zacsweers.metro.compiler.ir.MemberInjectClass
 import dev.zacsweers.metro.compiler.ir.NOOP_TYPE_REMAPPER
 import dev.zacsweers.metro.compiler.ir.ParentContext
 import dev.zacsweers.metro.compiler.ir.ParentContextReader
+import dev.zacsweers.metro.compiler.ir.ProviderFactory
 import dev.zacsweers.metro.compiler.ir.allowEmpty
 import dev.zacsweers.metro.compiler.ir.asContextualTypeKey
 import dev.zacsweers.metro.compiler.ir.asMemberOf
@@ -495,6 +497,72 @@ internal class BindingLookup(
     }
 
     return duplicateBindings[key]?.toList() ?: listOfNotNull(bindingsCache[key])
+  }
+
+  /** Records the owners of copied bindings before sealing clears the lookup. */
+  fun inheritedFromSnapshot(
+    node: GraphNode.Local,
+    bindings: ScatterMap<IrTypeKey, IrBinding>,
+  ): Map<IrTypeKey, IrClass> {
+    if (node.parentGraph == null) {
+      return emptyMap()
+    }
+
+    return buildMap {
+      bindings.forEach { key, binding ->
+        val owner = inheritedOwner(node, binding) ?: return@forEach
+        put(key, owner.sourceGraph)
+      }
+    }
+  }
+
+  private fun inheritedOwner(node: GraphNode.Local, binding: IrBinding): GraphNode? {
+    val key = binding.typeKey
+    if (binding is IrBinding.Multibinding) {
+      // Nonempty collections report an owner for each contribution.
+      if (binding.sourceBindings.isNotEmpty()) {
+        return null
+      }
+
+      val depth = multibindsDeclarations[key]?.depth ?: return null
+      return node.allParentGraphs.values.elementAtOrNull(depth - 1)
+    }
+
+    if (key in locallyDeclaredKeys) {
+      return null
+    }
+
+    // A derived binding has a concrete key. Find the original declaration by its pattern.
+    val declaration = copiedDeclaration(binding) ?: return null
+    node.forEachVisibleAncestor(declaration.typeKey) { ancestor ->
+      val candidates =
+        when (declaration) {
+          is ProviderFactory -> ancestor.providerFactories[declaration.typeKey]
+          is BindsCallable -> ancestor.bindsCallables[declaration.typeKey]
+          else -> null
+        }
+
+      // A dynamic replacement can win over a nearer declaration of the same key.
+      if (candidates?.any { it === declaration } == true) {
+        return ancestor
+      }
+    }
+
+    return null
+  }
+
+  private fun copiedDeclaration(binding: IrBinding): IrBindingContainerCallable? {
+    return when (val candidate = derivedBindingFor(binding.typeKey)?.candidate) {
+      is GenericBindingCandidate.Provider -> candidate.providerFactory
+      is GenericBindingCandidate.Binds -> candidate.bindsCallable
+      null ->
+        when (binding) {
+          is IrBinding.Provided -> binding.providerFactory
+          is IrBinding.Alias -> binding.bindsCallable
+          is IrBinding.ConstructorInjected -> binding.explicitBinding
+          else -> null
+        }
+    }
   }
 
   /** Returns the set of graph-private keys from parent graphs, for missing binding hints. */

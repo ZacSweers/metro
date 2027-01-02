@@ -8,13 +8,17 @@
       {
         "key": "kotlin/collections/Set<kotlin/String>",
         "renderedKey": "kotlin.collections.Set<kotlin.String>",
-        "name": "names"
+        "name": "names",
+        "isMultibinds": true,
+        "declaringType": "ParentRoots"
       },
       {
         "key": "kotlin/collections/Set<ValueFactory>",
         "renderedKey": "kotlin.collections.Set<ValueFactory>",
         "name": "factories",
-        "isProperty": true
+        "isProperty": true,
+        "isMultibinds": true,
+        "declaringType": "ParentRoots"
       }
     ]
   },

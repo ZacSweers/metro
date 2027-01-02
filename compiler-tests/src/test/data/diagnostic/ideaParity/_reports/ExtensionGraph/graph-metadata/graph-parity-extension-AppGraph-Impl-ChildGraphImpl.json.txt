@@ -2,6 +2,7 @@
   "graph": "parity.extension.AppGraph.Impl.ChildGraphImpl",
   "key": "parity/extension/AppGraph.Impl.ChildGraphImpl",
   "graphType": "parity/extension/ChildGraph",
+  "extensionClassId": "parity/extension/ChildGraph",
   "parentGraph": "parity.extension.AppGraph",
   "scopes": [],
   "aggregationScopes": [],
@@ -29,6 +30,12 @@
     {
       "key": "parity/extension/AppGraph",
       "renderedKey": "parity.extension.AppGraph",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/extension/AppGraph"
+        }
+      },
       "bindingKind": "BoundInstance",
       "isScoped": false,
       "nameHint": "parent",
@@ -39,6 +46,12 @@
     {
       "key": "parity/extension/ChildValue",
       "renderedKey": "parity.extension.ChildValue",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/extension/ChildValue"
+        }
+      },
       "bindingKind": "ConstructorInjected",
       "isScoped": false,
       "nameHint": "ChildValue",
@@ -54,6 +67,13 @@
     {
       "key": "parity/extension/ParentApi",
       "renderedKey": "parity.extension.ParentApi",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "parity/extension/ParentApi"
+        }
+      },
+      "inheritedFrom": "parity.extension.AppGraph",
       "bindingKind": "Provided",
       "isScoped": false,
       "nameHint": "parentApi",

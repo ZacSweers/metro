@@ -2,6 +2,7 @@
   "graph": "AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
   "key": "AppGraph.Impl.ChildGraphImpl.GrandchildGraphImpl",
   "graphType": "GrandchildGraph",
+  "extensionClassId": "GrandchildGraph",
   "parentGraph": "AppGraph.Impl.ChildGraphImpl",
   "scopes": [],
   "aggregationScopes": [],
@@ -25,6 +26,12 @@
     {
       "key": "AppGraph",
       "renderedKey": "AppGraph",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "AppGraph"
+        }
+      },
       "bindingKind": "BoundInstance",
       "isScoped": false,
       "nameHint": "parent",
@@ -35,6 +42,12 @@
     {
       "key": "Cache",
       "renderedKey": "Cache",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "Cache"
+        }
+      },
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "GrandchildGraphImplCache",
@@ -54,6 +67,12 @@
     {
       "key": "Value",
       "renderedKey": "Value",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "Value"
+        }
+      },
       "bindingKind": "ConstructorInjected",
       "isScoped": false,
       "nameHint": "Value",
@@ -74,6 +93,12 @@
     {
       "key": "kotlin/String",
       "renderedKey": "kotlin.String",
+      "identity": {
+        "type": {
+          "tag": "class",
+          "classId": "kotlin/String"
+        }
+      },
       "bindingKind": "GraphDependency",
       "isScoped": false,
       "nameHint": "GrandchildGraphImplString",

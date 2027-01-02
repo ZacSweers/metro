@@ -1,8 +1,13 @@
 // Copyright (C) 2026 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
+@file:OptIn(kotlinx.serialization.ExperimentalSerializationApi::class)
+
 package dev.zacsweers.metro.compiler.graph.identity
 
 import dev.zacsweers.metro.compiler.memoize
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonClassDiscriminator
 
 /**
  * What makes two binding keys the same key. Key equality, ordering, and generated IDs all use it.
@@ -10,9 +15,10 @@ import dev.zacsweers.metro.compiler.memoize
  * [encoded] is a string form of this identity. Two identities are equal exactly when their encoded
  * strings are equal, so ordering compares those strings.
  */
+@Serializable
 public class TypeKeyIdentity(
   public val type: TypeIdentity,
-  public val qualifier: AnnotationIdentity?,
+  public val qualifier: AnnotationIdentity? = null,
 ) : Comparable<TypeKeyIdentity> {
   public val encoded: String by
     lazy(LazyThreadSafetyMode.PUBLICATION) {
@@ -59,6 +65,8 @@ public enum class ProjectionVariance {
 }
 
 /** The identity of a type. Class and owner IDs use [org.jetbrains.kotlin.name.ClassId] strings. */
+@Serializable
+@JsonClassDiscriminator("tag")
 public sealed class TypeIdentity {
   internal abstract fun encodeTo(builder: StringBuilder)
 
@@ -70,6 +78,8 @@ public sealed class TypeIdentity {
 
   override fun toString(): String = encoded
 
+  @Serializable
+  @SerialName("class")
   public data class Class(
     val classId: String,
     val arguments: List<TypeArgumentIdentity> = emptyList(),
@@ -93,6 +103,8 @@ public sealed class TypeIdentity {
    * A type parameter, identified by its declaring class or function and its position. Overloads can
    * share an owner ID, so the name is included too.
    */
+  @Serializable
+  @SerialName("typeParameter")
   public data class TypeParameter(
     val ownerId: String,
     val index: Int,
@@ -110,6 +122,8 @@ public sealed class TypeIdentity {
     }
   }
 
+  @Serializable
+  @SerialName("flexible")
   public data class Flexible(val lower: TypeIdentity, val upper: TypeIdentity) : TypeIdentity() {
     override fun encodeTo(builder: StringBuilder) {
       builder.append('(')
@@ -121,6 +135,8 @@ public sealed class TypeIdentity {
   }
 
   /** An intersection type. [types] are sorted so declaration order doesn't matter. */
+  @Serializable
+  @SerialName("intersection")
   public data class Intersection(val types: List<TypeIdentity>) : TypeIdentity() {
     override fun encodeTo(builder: StringBuilder) {
       builder.append('{')
@@ -133,6 +149,8 @@ public sealed class TypeIdentity {
   }
 
   /** A type the compiler or IDE couldn't resolve. */
+  @Serializable
+  @SerialName("unresolved")
   public data class Unresolved(val description: String) : TypeIdentity() {
     override fun encodeTo(builder: StringBuilder) {
       builder.append("!error")
@@ -141,6 +159,8 @@ public sealed class TypeIdentity {
   }
 }
 
+@Serializable
+@JsonClassDiscriminator("tag")
 public sealed class TypeArgumentIdentity {
   internal abstract fun encodeTo(builder: StringBuilder)
 
@@ -148,12 +168,16 @@ public sealed class TypeArgumentIdentity {
 
   final override fun hashCode(): Int = cachedHashCode
 
+  @Serializable
+  @SerialName("star")
   public data object Star : TypeArgumentIdentity() {
     override fun encodeTo(builder: StringBuilder) {
       builder.append('*')
     }
   }
 
+  @Serializable
+  @SerialName("projection")
   public data class Projection(val variance: ProjectionVariance, val type: TypeIdentity) :
     TypeArgumentIdentity() {
     override fun encodeTo(builder: StringBuilder) {
@@ -168,6 +192,7 @@ public sealed class TypeArgumentIdentity {
 }
 
 /** An annotation with its arguments in constructor-parameter order and defaults filled in. */
+@Serializable
 public data class AnnotationIdentity(
   val classId: String,
   val arguments: List<AnnotationValueIdentity> = emptyList(),
@@ -235,6 +260,8 @@ public enum class ConstantKind {
   }
 }
 
+@Serializable
+@JsonClassDiscriminator("tag")
 public sealed class AnnotationValueIdentity {
   internal abstract fun encodeTo(builder: StringBuilder)
 
@@ -243,12 +270,16 @@ public sealed class AnnotationValueIdentity {
   final override fun hashCode(): Int = cachedHashCode
 
   /** No explicit value and no available default. */
+  @Serializable
+  @SerialName("absent")
   public data object Absent : AnnotationValueIdentity() {
     override fun encodeTo(builder: StringBuilder) {
       builder.append('_')
     }
   }
 
+  @Serializable
+  @SerialName("constant")
   public data class Constant(val kind: ConstantKind, val value: String) :
     AnnotationValueIdentity() {
     override fun encodeTo(builder: StringBuilder) {
@@ -263,6 +294,8 @@ public sealed class AnnotationValueIdentity {
     }
   }
 
+  @Serializable
+  @SerialName("enumEntry")
   public data class EnumEntry(val classId: String, val name: String) : AnnotationValueIdentity() {
     override fun encodeTo(builder: StringBuilder) {
       builder.append("enum(")
@@ -273,6 +306,8 @@ public sealed class AnnotationValueIdentity {
     }
   }
 
+  @Serializable
+  @SerialName("classLiteral")
   public data class ClassLiteral(val type: TypeIdentity) : AnnotationValueIdentity() {
     override fun encodeTo(builder: StringBuilder) {
       builder.append("class(")
@@ -281,6 +316,8 @@ public sealed class AnnotationValueIdentity {
     }
   }
 
+  @Serializable
+  @SerialName("array")
   public data class Array(val elements: List<AnnotationValueIdentity>) : AnnotationValueIdentity() {
     override fun encodeTo(builder: StringBuilder) {
       builder.append('[')
@@ -292,6 +329,8 @@ public sealed class AnnotationValueIdentity {
     }
   }
 
+  @Serializable
+  @SerialName("nested")
   public data class Nested(val annotation: AnnotationIdentity) : AnnotationValueIdentity() {
     override fun encodeTo(builder: StringBuilder) {
       annotation.encodeTo(builder)
@@ -299,6 +338,8 @@ public sealed class AnnotationValueIdentity {
   }
 
   /** A value the compiler or IDE couldn't resolve. */
+  @Serializable
+  @SerialName("unresolved")
   public data class Unresolved(val description: String) : AnnotationValueIdentity() {
     override fun encodeTo(builder: StringBuilder) {
       builder.append("!error")

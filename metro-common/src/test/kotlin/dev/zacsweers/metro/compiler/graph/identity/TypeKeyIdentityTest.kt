@@ -5,6 +5,7 @@ package dev.zacsweers.metro.compiler.graph.identity
 import com.google.common.truth.Truth.assertThat
 import dev.zacsweers.metro.compiler.graph.StringTypeKey
 import dev.zacsweers.metro.compiler.graph.createMapBindingId
+import kotlinx.serialization.json.Json
 import org.junit.Test
 
 class TypeKeyIdentityTest {
@@ -21,6 +22,18 @@ class TypeKeyIdentityTest {
     assertThat(left).isEqualTo(right)
     assertThat(left.hashCode()).isEqualTo(right.hashCode())
     assertThat(left.compareTo(right)).isEqualTo(0)
+  }
+
+  @Test
+  fun `graph reports preserve projections and class literals in nested qualifiers`() {
+    val literal = AnnotationValueIdentity.ClassLiteral(string)
+    val nested = AnnotationValueIdentity.Nested(AnnotationIdentity("test/ForType", listOf(literal)))
+    val original = key(list(ProjectionVariance.Out), AnnotationIdentity("test/Key", listOf(nested)))
+
+    val restored = Json.decodeFromString<TypeKeyIdentity>(Json.encodeToString(original))
+
+    assertThat(restored).isEqualTo(original)
+    assertThat(restored.encoded).isEqualTo(original.encoded)
   }
 
   @Test

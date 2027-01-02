@@ -31,19 +31,22 @@
         "key": "A",
         "renderedKey": "A",
         "name": "a",
-        "isProperty": true
+        "isProperty": true,
+        "declaringType": "ContributedA"
       },
       {
         "key": "B",
         "renderedKey": "B",
         "name": "b",
-        "isProperty": true
+        "isProperty": true,
+        "declaringType": "ContributedB"
       },
       {
         "key": "C",
         "renderedKey": "C",
         "name": "c",
-        "isProperty": true
+        "isProperty": true,
+        "declaringType": "ContributedC"
       }
     ]
   },

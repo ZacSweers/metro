@@ -16,7 +16,9 @@ import dev.zacsweers.metro.compiler.graph.explanation.BindingReason
 import dev.zacsweers.metro.gradle.analysis.AggregatedGraphMetadata
 import dev.zacsweers.metro.gradle.analysis.FullAnalysisReport
 import java.io.File
+import kotlin.io.path.Path
 import kotlin.io.path.exists
+import kotlin.io.path.name
 import kotlin.io.path.readText
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
@@ -41,12 +43,12 @@ class MetroArtifactsTest {
     prettyPrintIndent = "  "
   }
 
-  /** The tests check compiler options and binding explanations separately. */
+  /** The tests check compiler options, source paths and binding explanations separately. */
   private fun reportSnapshot(content: String): String {
     val report = reportJson.parseToJsonElement(content).jsonObject
     val graphs =
       report.getValue("graphs").jsonArray.map { graph ->
-        JsonObject(graph.jsonObject - "bindingExplanations" - "config")
+        JsonObject(graph.jsonObject - "bindingExplanations" - "config" - "sourceFile")
       }
     return reportJson.encodeToString(
       JsonObject.serializer(),
@@ -435,6 +437,10 @@ class MetroArtifactsTest {
 
     val candidates = graph.bindingExplanations.flatMap { it.candidates }
     assertTrue(candidates.any { it.reason == BindingReason.SELECTED_EXPLICIT })
+
+    val sourceFile = Path(assertNotNull(graph.sourceFile))
+    assertThat(sourceFile.isAbsolute).isTrue()
+    assertThat(sourceFile.name).isEqualTo("AppGraph.kt")
     assertThat(reportSnapshot(content))
       .isEqualTo(
         // language=JSON

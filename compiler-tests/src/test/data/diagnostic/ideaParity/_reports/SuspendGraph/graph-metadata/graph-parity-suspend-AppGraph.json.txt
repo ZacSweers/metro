@@ -8,7 +8,8 @@
       {
         "key": "parity/suspend/Repository",
         "renderedKey": "parity.suspend.Repository",
-        "name": "repository"
+        "name": "repository",
+        "isSuspend": true
       },
       {
         "key": "parity/suspend/DeferredRepository",
