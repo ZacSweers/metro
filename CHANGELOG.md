@@ -69,6 +69,7 @@ With `WARN`, the compiler and the IDE report `Metro/ParentBindingOverride` on th
 - **[Compiler]** Keep log and lookup entries from every session and fragment in a compilation.
 - **[Compiler]** Fix a crash when the IDE reported a different Kotlin version. Metro ignored `compiler-version` and `compiler-version-aliases` when creating diagnostics and reading IR annotations.
 - **[FIR]** Report an error when an injected top-level function uses `@OptionalBinding` on a parameter without a default.
+- **[FIR]** Report an error when the generated class name for an injected top-level function conflicts with another declaration.
 - **[FIR]** Metro now rejects qualifiers and scopes with `SOURCE` retention. Use `BINARY` or `RUNTIME` so Metro can read them during incremental builds and across modules.
 - **[FIR]** Fix a compiler crash when a factory inherits a method that returns a generic graph.
 - **[FIR]** Fix a crash when a graph extension and its contributed factory share multiple scopes.

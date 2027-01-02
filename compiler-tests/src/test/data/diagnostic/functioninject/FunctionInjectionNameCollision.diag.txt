@@ -1,0 +1,3 @@
+/FunctionInjectionNameCollision.kt:8:5: error: Another declaration uses the generated class name `Label`. Rename the injected function.
+
+/FunctionInjectionNameCollision.kt:16:5: error: Another declaration uses the generated class name `Message`. Rename the injected function.

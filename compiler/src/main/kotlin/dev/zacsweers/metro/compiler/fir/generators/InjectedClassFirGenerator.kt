@@ -100,6 +100,9 @@ import org.jetbrains.kotlin.name.SpecialNames
 import org.jetbrains.kotlin.platform.jvm.isJvm
 import org.jetbrains.kotlin.types.ConstantValueKind
 
+internal val FirNamedFunctionSymbol.injectedFunctionClassId: ClassId
+  get() = ClassId(callableId.packageName, callableId.callableName.capitalizeUS())
+
 /** Generates factory and membersinjector declarations for `@Inject`-annotated classes. */
 internal class InjectedClassFirGenerator(session: FirSession) :
   FirDeclarationGenerationExtension(session) {
@@ -125,9 +128,7 @@ internal class InjectedClassFirGenerator(session: FirSession) :
           .getSymbolsByPredicate(predicate)
           .filterIsInstance<FirNamedFunctionSymbol>()
           .filter { it.callableId.classId == null }
-          .associateBy {
-            ClassId(it.callableId.packageName, it.callableId.callableName.capitalizeUS())
-          }
+          .associateBy { it.injectedFunctionClassId }
 
       for ([classId, function] in functions) {
         functionsByClassId.getValue(classId, function)
