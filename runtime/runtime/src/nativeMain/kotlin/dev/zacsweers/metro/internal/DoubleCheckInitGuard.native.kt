@@ -5,11 +5,9 @@
 package dev.zacsweers.metro.internal
 
 import kotlin.concurrent.atomics.AtomicArray
-import kotlin.concurrent.atomics.AtomicInt
 import kotlin.concurrent.atomics.AtomicLong
 import kotlin.concurrent.atomics.ExperimentalAtomicApi
 import kotlin.concurrent.atomics.atomicArrayOfNulls
-import kotlin.concurrent.atomics.decrementAndFetch
 import kotlin.concurrent.atomics.incrementAndFetch
 import kotlin.contracts.ExperimentalContracts
 import kotlin.contracts.InvocationKind
@@ -37,9 +35,11 @@ internal fun syntheticThreadId(): Long = SyntheticThread.id
  * Those sections are a few instructions long, so they rarely contend either.
  *
  * Each guard has its own [owner] field, so unrelated [MemoizingProvider] instances can initialize
- * at the same time. Contended callers share a process-wide parker (see [awaitGuardRelease]) only
+ * at the same time. Contended callers share a process-wide parker (see [NativeGuardParker]) only
  * while they go to sleep or are woken; provider code never runs under that shared parker. On Apple
  * platforms, waiters additionally donate their QoS class to the initializing thread while parked.
+ *
+ * The acquire, park and wake steps live in [GuardParker] and [withGuard], in common code.
  */
 public actual open class DoubleCheckInitGuard actual constructor() {
   /** 0 when unowned, otherwise the [currentThreadId] of the thread currently initializing. */
@@ -49,61 +49,29 @@ public actual open class DoubleCheckInitGuard actual constructor() {
 @OptIn(ExperimentalContracts::class)
 internal actual inline fun <T> DoubleCheckInitGuard.guarded(block: () -> T): T {
   contract { callsInPlace(block, InvocationKind.EXACTLY_ONCE) }
-  val self = currentThreadId()
-  if (owner.load() == self) {
-    // Same-thread reentrancy from a recursive provider: run the block directly and let
-    // reentrantCheck handle the recursion semantics. No depth counter is needed because recursive
-    // frames do not acquire or release the guard; only the frame that won the CAS clears owner.
-    return block()
-  }
-  while (true) {
-    if (owner.compareAndSet(0L, self)) {
-      try {
-        return block()
-      } finally {
-        owner.store(0L)
-        wakeGuardWaiters()
-      }
-    }
-    awaitGuardRelease(this)
-  }
+  return NativeGuardParker.withGuard(owner, currentThreadId(), block)
 }
-
-/** Number of threads currently parked in the shared parker, across all guards. */
-private val guardWaiters = AtomicInt(0)
 
 /**
- * Parks the current thread until [guard] is released.
- *
- * The parker is shared across all guards, so a wakeup can come from an unrelated guard. Callers
- * loop and recheck their own guard's [DoubleCheckInitGuard.owner] before proceeding.
+ * The process-wide parker that every [DoubleCheckInitGuard] shares. Each platform backs it with one
+ * pthread mutex and condition variable.
  */
-internal fun awaitGuardRelease(guard: DoubleCheckInitGuard) {
-  parkerLock()
-  guardWaiters.incrementAndFetch()
-  try {
-    while (true) {
-      val owner = guard.owner.load()
-      if (owner == 0L) break
-      parkerWait(owner)
-    }
-  } finally {
-    guardWaiters.decrementAndFetch()
+internal object NativeGuardParker : GuardParker() {
+  override fun lock() {
+    parkerLock()
+  }
+
+  override fun unlock() {
     parkerUnlock()
   }
-}
 
-/** Wakes all threads in the shared parker; each waiter rechecks its own guard. */
-internal fun wakeGuardWaiters() {
-  // Skip the parker entirely when nothing is waiting (the common case). This unsynchronized
-  // read is safe: waiters increment guardWaiters before reading owner under the parker mutex,
-  // and releasers clear owner before this read. Both are seq-cst, so if we read 0 here, a
-  // late-arriving waiter reads owner after our clear. It observes owner == 0 and doesn't park,
-  // or it observes a thread that took the guard since, and that thread's release wakes it.
-  if (guardWaiters.load() == 0) return
-  parkerLock()
-  parkerBroadcast()
-  parkerUnlock()
+  override fun await(guardOwner: Long) {
+    parkerWait(guardOwner)
+  }
+
+  override fun signalAll() {
+    parkerBroadcast()
+  }
 }
 
 /**

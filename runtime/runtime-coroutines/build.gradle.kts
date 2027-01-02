@@ -13,7 +13,10 @@ metroArtifact {
   name.set("Metro Runtime (Coroutines)")
 }
 
-metroProject { configureCommonKmpTargets("metro-runtime-coroutines") }
+metroProject {
+  configureCommonKmpTargets("metro-runtime-coroutines")
+  configureLincheckTests()
+}
 
 kotlin {
   android { namespace = "dev.zacsweers.metro.coroutines" }
@@ -29,6 +32,7 @@ kotlin {
       dependencies {
         implementation(libs.kotlin.test)
         implementation(libs.coroutines.test)
+        implementation(project(":race-test"))
       }
     }
   }
@@ -36,6 +40,8 @@ kotlin {
   compilerOptions { freeCompilerArgs.add("-Xexpect-actual-classes") }
 }
 
-tasks.withType<Test>().configureEach {
-  maxParallelForks = Runtime.getRuntime().availableProcessors() * 2
-}
+// jvmLincheckTest sets its own fork count. Its forks get a larger heap than these tests need.
+tasks
+  .withType<Test>()
+  .named { it != "jvmLincheckTest" }
+  .configureEach { maxParallelForks = Runtime.getRuntime().availableProcessors() * 2 }

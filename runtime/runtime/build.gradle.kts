@@ -13,7 +13,10 @@ metroArtifact {
   name.set("Metro Runtime")
 }
 
-metroProject { configureCommonKmpTargets("metro-runtime") }
+metroProject {
+  configureCommonKmpTargets("metro-runtime")
+  configureLincheckTests()
+}
 
 kotlin {
   android {
@@ -33,6 +36,7 @@ kotlin {
         implementation(libs.kotlin.test)
         implementation(libs.coroutines)
         implementation(libs.coroutines.test)
+        implementation(project(":race-test"))
       }
     }
   }

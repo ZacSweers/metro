@@ -38,6 +38,7 @@ val metroMavenCentralContent =
     includeGroupAndSubgroups("com.google.inject")
     includeGroupAndSubgroups("com.google.j2objc")
     includeGroupAndSubgroups("com.google.jimfs")
+    includeGroupAndSubgroups("com.google.re2j")
     includeGroupAndSubgroups("com.google.testparameterinjector")
     includeGroupAndSubgroups("com.google.truth")
     includeGroupAndSubgroups("com.googlecode")

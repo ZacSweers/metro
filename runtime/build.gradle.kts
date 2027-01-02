@@ -25,7 +25,11 @@ plugins {
   id("metro.yarnNode")
 }
 
+// Test helpers that aren't published. They skip API validation and the publish lifecycle tasks.
+val unpublishedProjects = setOf(":race-test")
+
 apiValidation {
+  ignoredProjects += unpublishedProjects.map { it.removePrefix(":") }
   ignoredPackages += metroApiIgnoredPackages
   nonPublicMarkers += metroApiNonPublicMarkers
   @OptIn(ExperimentalBCVApi::class) klib { enabled = true }
@@ -33,15 +37,23 @@ apiValidation {
 
 tasks.register("installForFunctionalTest")
 
-// Root lifecycle commands include all runtime projects in the same task graph.
+// Root lifecycle commands include all runtime projects in the same task graph. Unpublished
+// projects have no publish tasks to depend on.
 for (taskName in listOf("check", "publish", "publishToMavenLocal")) {
   tasks.register("${taskName}Libraries") {
-    dependsOn(subprojects.map { "${it.path}:$taskName" })
+    val projects =
+      if (taskName == "check") {
+        subprojects
+      } else {
+        subprojects.filter { it.path !in unpublishedProjects }
+      }
+    dependsOn(projects.map { "${it.path}:$taskName" })
   }
 }
 
-// These targets are available in the runtime build's Kotlin 2.3 Gradle plugin.
-configure(listOf(project(":runtime"), project(":runtime-coroutines"))) {
+// These targets are available in the runtime build's Kotlin 2.3 Gradle plugin. race-test needs
+// every target that the modules testing with it have.
+configure(listOf(project(":race-test"), project(":runtime"), project(":runtime-coroutines"))) {
   plugins.withId("org.jetbrains.kotlin.multiplatform") {
     extensions.configure<KotlinMultiplatformExtension> {
       @Suppress("DEPRECATION") macosX64()

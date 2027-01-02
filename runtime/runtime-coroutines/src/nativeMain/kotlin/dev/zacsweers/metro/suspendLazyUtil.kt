@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package dev.zacsweers.metro
 
-import dev.zacsweers.metro.internal.SafePublicationSuspendLazy
+import dev.zacsweers.metro.internal.AtomicSafePublicationSuspendLazy
 import dev.zacsweers.metro.internal.SuspendDoubleCheck
 import dev.zacsweers.metro.internal.UnsafeSuspendLazy
 
@@ -13,6 +13,6 @@ public actual fun <T> suspendLazy(
 ): SuspendLazy<T> =
   when (mode) {
     LazyThreadSafetyMode.SYNCHRONIZED -> SuspendDoubleCheck.lazy { initializer() }
-    LazyThreadSafetyMode.PUBLICATION -> SafePublicationSuspendLazy(initializer)
+    LazyThreadSafetyMode.PUBLICATION -> AtomicSafePublicationSuspendLazy(initializer)
     LazyThreadSafetyMode.NONE -> UnsafeSuspendLazy(initializer)
   }

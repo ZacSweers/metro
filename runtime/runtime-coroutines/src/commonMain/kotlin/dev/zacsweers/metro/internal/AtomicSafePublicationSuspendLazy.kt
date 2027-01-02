@@ -1,14 +1,15 @@
 // Copyright (C) 2026 Zac Sweers
 // SPDX-License-Identifier: Apache-2.0
-@file:OptIn(ExperimentalMetroCoroutinesApi::class)
+@file:OptIn(ExperimentalMetroCoroutinesApi::class, ExperimentalAtomicApi::class)
 
 package dev.zacsweers.metro.internal
 
 import dev.zacsweers.metro.ExperimentalMetroCoroutinesApi
 import dev.zacsweers.metro.SuspendLazy
 import dev.zacsweers.metro.SuspendProvider
-import kotlin.concurrent.AtomicReference
 import kotlin.concurrent.Volatile
+import kotlin.concurrent.atomics.AtomicReference
+import kotlin.concurrent.atomics.ExperimentalAtomicApi
 
 private val UNINITIALIZED = Any()
 
@@ -17,8 +18,12 @@ private val UNINITIALIZED = Any()
  *
  * Multiple threads may compute the value redundantly, but only the first to CAS wins. Modeled after
  * Kotlin stdlib's `SafePublicationLazyImpl`.
+ *
+ * Native uses this for `LazyThreadSafetyMode.PUBLICATION`. It's written against the common atomics
+ * so the JVM tests can model-check it too. JVM has its own `SafePublicationSuspendLazy`, which
+ * saves the [AtomicReference] allocation with a field updater.
  */
-internal class SafePublicationSuspendLazy<T>(initializer: suspend () -> T) :
+internal class AtomicSafePublicationSuspendLazy<T>(initializer: suspend () -> T) :
   SuspendLazy<T>, SuspendProvider<T> {
   @Volatile private var initializer: (suspend () -> T)? = initializer
   private val atomicValue = AtomicReference<Any?>(UNINITIALIZED)
@@ -27,7 +32,7 @@ internal class SafePublicationSuspendLazy<T>(initializer: suspend () -> T) :
 
   @Suppress("UNCHECKED_CAST")
   override suspend fun await(): T {
-    val result = atomicValue.value
+    val result = atomicValue.load()
     if (result !== UNINITIALIZED) {
       return result as T
     }
@@ -42,14 +47,14 @@ internal class SafePublicationSuspendLazy<T>(initializer: suspend () -> T) :
       }
     }
 
-    return atomicValue.value as T
+    return atomicValue.load() as T
   }
 
-  override fun isInitialized(): Boolean = atomicValue.value !== UNINITIALIZED
+  override fun isInitialized(): Boolean = atomicValue.load() !== UNINITIALIZED
 
   override fun toString(): String =
     if (isInitialized()) {
-      "SuspendLazy(value=${atomicValue.value})"
+      "SuspendLazy(value=${atomicValue.load()})"
     } else {
       "SuspendLazy(value=<not initialized>)"
     }
